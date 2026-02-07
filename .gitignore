@@ -1,0 +1,5 @@
+build/
+scripts/*.sage.py
+.cache/
+__pycache__/
+*.pyc

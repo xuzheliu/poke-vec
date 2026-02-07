@@ -1,0 +1,843 @@
+#ifndef FP431_VEC_H
+#define FP431_VEC_H
+
+#include <immintrin.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <string.h>
+#define FP52_LIMBS   9
+#define FP52_RADIX   52
+#define FP52_MASK    ((uint64_t)((1ULL << FP52_RADIX) - 1))
+#define FP52_VEC_MASK _mm512_set1_epi64((long long)FP52_MASK)
+#define FP52_ZERO     _mm512_setzero_si512()
+#define FP52_4Wlimbs 4  /* 每个512bit寄存器能装4个52bit limb */
+
+// 掩码：选中偶数位置 (Lane 0, 2, 4, 6) -> 对应 Limb 0, 1, 2, 3, 4
+static const __mmask8 MASK_LO = 0x55; 
+// 掩码：选中奇数位置 (Lane 1, 3, 5, 7) -> 对应 Limb 5, 6, 7, 8
+static const __mmask8 MASK_HI = 0xAA;
+// 4-way layout P常量需要提前定义 //
+typedef struct {
+    __m512i limb[FP52_LIMBS];  
+} fp8_52;
+typedef struct {
+    __m512i zmm[5];
+} fp4_52;
+typedef struct vfp2_t
+{
+    fp8_52 re;
+    fp8_52 im;
+}vfp2_t;
+// for 4-way parallel fp2 elements 2x2x2 
+typedef struct vfp2_4t
+{
+    fp4_52 re;
+    fp4_52 im;
+}vfp2_4t;
+// AVX-512 header file
+
+
+// packed 64-bit integer arithmetics (AVX-512IFMA)
+#define VADD(X, Y)            _mm512_add_epi64(X, Y)
+#define VMADD(W, X, Y, Z)     _mm512_mask_add_epi64(W, X, Y, Z)
+#define VSUB(X, Y)            _mm512_sub_epi64(X, Y)
+#define VMSUB(W, X, Y, Z)     _mm512_mask_sub_epi64(W, X, Y, Z)
+#define VMUL(X, Y)            _mm512_mul_epu32(X, Y)
+#define VMACLO(X, Y, Z)       _mm512_madd52lo_epu64(X, Y, Z)
+#define VMACHI(X, Y, Z)       _mm512_madd52hi_epu64(X, Y, Z)
+
+// bitwise logical operations
+#define VAND(X, Y)            _mm512_and_si512(X, Y)
+#define VMAND(W, X, Y, Z)     _mm512_mask_and_epi64(W, X, Y, Z)
+#define VZAND(X, Y, Z)        _mm512_maskz_and_epi64(X, Y, Z)
+#define VOR(X, Y)             _mm512_or_si512(X, Y)
+#define VMOR(W, X, Y, Z)      _mm512_mask_or_epi64(W, X, Y, Z)
+#define VRDCOR(X)             _mm512_reduce_or_epi64(X)
+#define VXOR(X, Y)            _mm512_xor_si512(X, Y)
+#define VMXOR(X, Y, Z, W)     _mm512_mask_xor_epi64(X, Y, Z, W)
+#define VSHR(X, Y)            _mm512_srli_epi64(X, Y)
+#define VSHL(X, Y)            _mm512_slli_epi64(X, Y)
+#define VSRA(X, Y)            _mm512_srai_epi64(X, Y)
+#define VZSRA(X, Y, Z)        _mm512_maskz_srai_epi64(X, Y, Z)
+
+// broadcast operations
+#define VZERO                 _mm512_setzero_si512()
+#define VSET1(X)              _mm512_set1_epi64(X)
+#define VSET(X7, X6, X5, X4, X3, X2, X1, X0) \
+                              _mm512_set_epi64(X7, X6, X5, X4, X3, X2, X1, X0)
+#define VEXTR256(X, Y)        _mm512_extracti64x4_epi64(X, Y)
+#define VEXTR64(X, Y)         _mm256_extract_epi64(X, Y) 
+
+// permutation & shuffle operations
+#define VPERM(X, Y)           _mm512_permutex_epi64(X, Y)     // 256-bit lane
+#define VZPERM(X, Y, Z)       _mm512_maskz_permutex_epi64(X, Y, Z) 
+#define VPERMV(X, Y)          _mm512_permutexvar_epi64(X, Y)  // 512-bit lane
+#define VSHUF(X, Y)           _mm512_shuffle_epi32(X, Y)      // 128-bit lane
+#define VZSHUF(X, Y, Z)       _mm512_maskz_shuffle_epi32(X, Y, Z)
+#define VMBLEND(X, Y, Z)      _mm512_mask_blend_epi64(X, Y, Z)
+#define VALIGNR(X, Y, Z)      _mm512_alignr_epi64(X, Y, Z)
+static __m512i set_vector(const uint64_t a7, const uint64_t a6, const uint64_t a5, const uint64_t a4, 
+                          const uint64_t a3, const uint64_t a2, const uint64_t a1, const uint64_t a0)
+{
+  __m512i r;
+
+  ((uint64_t *)&r)[0] = a0; ((uint64_t *)&r)[1] = a1;
+  ((uint64_t *)&r)[2] = a2; ((uint64_t *)&r)[3] = a3;
+  ((uint64_t *)&r)[4] = a4; ((uint64_t *)&r)[5] = a5;
+  ((uint64_t *)&r)[6] = a6; ((uint64_t *)&r)[7] = a7;
+
+  return r;
+}
+
+#define _SET set_vector
+// 8x1x1 way fp2 add/sub/mul/sqr
+void fp2_add_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
+void fp2_sub_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
+void fp2_mul_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
+void fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a);
+
+// 4x1x2 way fp2 add/sub/mul/sqr
+void fp2_add_4x1x2w(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b);
+void fp2_sub_4x1x2w(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b);
+void fp2_mul_4x1x2w(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b);
+void fp2_sqr_4x1x2w(vfp2_4t *r, const vfp2_4t *a);
+
+// 4x2x1 way fp2 mul/sqr
+void fp2_mul_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
+void fp2_sqr_4x2x1w(fp8_52 *r, const fp8_52 *a);
+
+// 2x4x1 way fp2 mul
+void fp2_mul_2x4x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
+
+// 2x2x2 way fp2 mul/sqr
+void fp2_mul_2x2x2w(fp4_52 *r, const fp4_52 *a, const fp4_52 *b);
+void fp2_sqr_2x2x2w(fp4_52 *r, const fp4_52 *a);
+
+//1-way layout  //
+#define sspint int64_t
+#define spint uint64_t
+#define dpint __uint128_t
+#define sdpint __int128_t
+#define Wordlength 64
+#define Nlimbs 9
+#define Radix 52
+#define Nbits 431
+#define Nbytes 54
+
+
+typedef uint64_t digit_t;
+typedef digit_t fp52_t[Nlimbs]; 
+// Structure for representing elements in GF(p^2)
+typedef struct fp2_52t
+{
+    fp52_t re, im;
+} fp2_52t;
+
+/* LSB 小端序 */
+/* p = 2^129*3^164*5^18-1*/
+
+static const uint64_t P52[9] = {
+    0x000fffffffffffffULL,  /* p[0] */
+    0x000fffffffffffffULL,  /* p[1] */
+    0x0005f69451ffffffULL,  /* p[2] */
+    0x00099d03d346b3e6ULL,  /* p[3] */
+    0x00077ef3ecff1930ULL,  /* p[4] */
+    0x000ff93faead9147ULL,  /* p[5] */
+    0x000673c50d17a556ULL,  /* p[6] */
+    0x0000f4180690c6124ULL,/* p[7] */
+    0x000000000006a0bULL    /* p[8] */
+};
+static const uint64_t ONE_52[9]={0x000000269fdeeb47ULL,
+    0x0000000000000000ULL,
+    0x0001599742000000ULL,  
+    0x000a1bc03f963f8dULL,  
+    0x000a2cb73c8997f2ULL,  
+    0x000991a20c852dbbULL,  
+    0x000a6c384f847e3aULL,  
+    0x0003c07b53c0a88aULL,  
+    0x0000000000000b36ULL
+};
+
+// 暂时作为P的别名使用 别名移植自sike参数 实际参数为当前P431对应的P
+static const uint64_t vp434x2[9] = {
+     0x000fffffffffffffULL,  /* p[0] */
+    0x000fffffffffffffULL,  /* p[1] */
+    0x0005f69451ffffffULL,  /* p[2] */
+    0x00099d03d346b3e6ULL,  /* p[3] */
+    0x00077ef3ecff1930ULL,  /* p[4] */
+    0x000ff93faead9147ULL,  /* p[5] */
+    0x000673c50d17a556ULL,  /* p[6] */
+    0x0000f4180690c6124ULL,/* p[7] */
+    0x000000000006a0bULL    /* p[8] */
+};
+/* R = B^9 mod p, i.e. 1 in Montgomery representation */
+static const uint64_t R52[9] = {
+    0x000000269fdeeb47ULL,
+    0x0000000000000000ULL,
+    0x0001599742000000ULL,  
+    0x000a1bc03f963f8dULL,  
+    0x000a2cb73c8997f2ULL,  
+    0x000991a20c852dbbULL,  
+    0x000a6c384f847e3aULL,  
+    0x0003c07b53c0a88aULL,  
+    0x0000000000000b36ULL
+};
+/* R^2 = B^18 mod p */
+static const uint64_t R2_52[9] = {
+    0x0000764ba201b9153ULL,
+    0x0000d3f3063f1c72fULL,
+    0x000080de388cb4478ULL,
+    0x0000916d2d27754b9ULL,
+    0x000075f4427ed08ffULL,
+    0x000012f3ebd53cd48ULL,
+    0x0000a27240a49d5f5ULL,
+    0x0000a9db74508e56eULL,
+    0x0000000000037fdULL
+};
+// 2^448 mod p
+static const uint64_t montRdiv[7] = {
+    0x00000000000269fdULL,
+    0x0000000000000000ULL,
+    0x2cb89f95efd5c8f6ULL,
+    0xa2bbf42df84119b0ULL,
+    0x09c30100b522c4edULL,
+    0x342359a9b41222ebULL,
+    0x000062e1dc6e958aULL
+};
+// 2^468 mod p
+static const uint64_t montRmul[7] = {
+    0x000000269fdeeb47ULL,
+    0x0000000000000000ULL,
+    0x03f963f8d1599742ULL,
+    0x2cb73c8997f2a1bcULL,
+    0x3a991a20c852dbbaULL,
+    0x0a88aa6c384f847eULL,
+    0x00000b363c07b53cULL
+};
+/* ============================================================================
+ * 8-way and 4-way vectorized finite field arithmetic for GF(p431)
+ * ============================================================================ */
+/* 
+1.模数p的预处理
+2.平方的卷积乘 配套2limb大小的约简REDC
+3.手工展开循环
+4.__restrict对于指针指向的内存不重叠的变量
+5.没有lazy_reduction 加减乘平方单次运算都立刻约简到modp内
+*/
+
+/* 把一个64bit的整数复制到8个lane中*/
+static  __m512i fp_broadcast_u64(uint64_t c) {
+    return _mm512_set1_epi64((long long)c);
+}
+/* 将一个9个limb的标量 放到向量的第一个lane */
+static void fp8_load_scalar(fp8_52 *r, const uint64_t a[FP52_LIMBS]) {
+    for (int i = 0; i < FP52_LIMBS; i++)
+        r->limb[i] = _mm512_set1_epi64((long long)a[i]);  
+}
+
+// 将8个独立的 fp_t 打包到一个 fp8_52 中 //
+static void fp8_pack_8elements(fp8_52 *r, const fp52_t arr[8]) {
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        // 将第i个limb的8个值打包到一个 __m512i 中，并掩码到52位 //
+        r->limb[i] = _mm512_setr_epi64(
+            (long long)(arr[0][i] & FP52_MASK),  /* lane 0 */
+            (long long)(arr[1][i] & FP52_MASK),  /* lane 1 */
+            (long long)(arr[2][i] & FP52_MASK),  /* lane 2 */
+            (long long)(arr[3][i] & FP52_MASK),  /* lane 3 */
+            (long long)(arr[4][i] & FP52_MASK),  /* lane 4 */
+            (long long)(arr[5][i] & FP52_MASK),  /* lane 5 */
+            (long long)(arr[6][i] & FP52_MASK),  /* lane 6 */
+            (long long)(arr[7][i] & FP52_MASK)   /* lane 7 */
+        );
+    }
+}
+
+// 将一个 fp8_52 解包到8个独立的 fp_t 中 (SoA -> AoS 转换) //
+static void fp8_unpack_8elements(fp52_t arr[8], const fp8_52 *a) {
+    // 临时存储，用于从 __m512i 中提取数据 //
+    uint64_t temp[8];
+    
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        // 将 __m512i 存储到临时数组 //
+        _mm512_storeu_si512((__m512i*)temp, a->limb[i]);
+        
+        // 分发到8个独立元素，并掩码到52位以清除高位垃圾数据 //
+        for (int j = 0; j < 8; j++) {
+            arr[j][i] = temp[j];// & FP52_MASK;
+        }
+    }
+}
+/* r = a + b  结果放在(0,2p)*/
+static inline void mp8_add(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
+{
+    __m512i mask = _mm512_set1_epi64((long long)FP52_MASK);
+    __m512i carry = _mm512_setzero_si512();
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        // lane-wise 的加法
+        __m512i t = _mm512_add_epi64(a->limb[i], b->limb[i]);
+        t = _mm512_add_epi64(t, carry);
+        r->limb[i] = _mm512_and_si512(t, mask);
+        // 右移高位用0填充 取高52位
+        carry = _mm512_srli_epi64(t, FP52_RADIX);
+    }
+    
+    
+}
+
+/* r = a - p if a >= p */
+static inline void fp8_cond_sub_p(fp8_52 *r, const fp8_52 *a) {
+    __m512i borrow = FP52_ZERO, tmp[FP52_LIMBS];
+    // 先执行a-p
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        __m512i pi = fp_broadcast_u64(P52[i]);
+      
+        __m512i t  = _mm512_sub_epi64(_mm512_sub_epi64(a->limb[i], pi), borrow);  // t的结果如果下溢则最高位为1 够减则最高位为0 
+        
+        
+        __m512i sign = _mm512_srai_epi64(t, 63);  // 对每个lane执行右移 高位用符号位填充 算术右移 正数用0填充 负数用1填充 得到64位掩码 全为1则为负 全为0则为正                
+        
+        borrow = _mm512_and_si512(sign, _mm512_set1_epi64(1));    // 按位与 先将1广播到8lane中，最后与全0掩码或者全1掩码按位与，返回64位0或1的掩码 且有8个lane
+        tmp[i] = t;
+    }
+    __mmask8 no_borrow = _mm512_cmpeq_epi64_mask(borrow, FP52_ZERO);// 对八个lane分别比较 返回一个8个lane的64位掩码 对应8个lane的比较结果 borrow ==0  no_borrow == 1 说明没有借位
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        
+        __m512i sel = _mm512_mask_blend_epi64(no_borrow, a->limb[i], tmp[i]); // 根据no_borrow掩码选择tmp[i]或a->limb[i] 常数时间选择 掩码为1选择第三个变量
+       
+        r->limb[i] = _mm512_and_si512(sel, FP52_VEC_MASK);  // 按位与取低52位
+    }
+}
+
+/* a + b mod p */
+static inline void fp8_add_mod(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
+    mp8_add(r, a, b);
+    fp8_cond_sub_p(r, r);
+}
+
+/* a - b (lazy)  结果放在[0,2p] 连续用会有问题*/
+static inline void fp8_sub_raw(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
+    // 先计算 a + p
+    __m512i carry = FP52_ZERO;
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        __m512i pi = fp_broadcast_u64(P52[i]);
+        __m512i t = _mm512_add_epi64(_mm512_add_epi64(a->limb[i], pi), carry);
+        r->limb[i] = _mm512_and_si512(t, FP52_VEC_MASK);
+        carry = _mm512_srli_epi64(t, FP52_RADIX);
+    }
+    
+    // 再减去 b
+    __m512i borrow = FP52_ZERO;
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        __m512i t = _mm512_sub_epi64(_mm512_sub_epi64(r->limb[i], b->limb[i]), borrow);
+        // 得到t的符号位
+        __m512i sign = _mm512_srai_epi64(t, 63);
+        // 根据符号位判断是否借位 全为1则借位
+        borrow = _mm512_and_si512(sign, _mm512_set1_epi64(1));
+        r->limb[i] = _mm512_and_si512(t, FP52_VEC_MASK);
+    }
+    // 结果在 [0, 2p)，不需要立即归约！
+    // borrow 应该总是 0（因为 a+p >= b，假设 a,b ∈ [0, p)）
+}
+
+/* a - b mod p */
+static inline void fp8_sub_mod(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
+    fp8_sub_raw(r, a, b);
+    fp8_cond_sub_p(r, r);  
+}
+
+
+
+// Montgomery multiplication: r = a * b * R^{-1} mod p 输入的a,b在mont域中 当前的输出在[0,p]
+static inline void fp8_montgomery_mul(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
+    __m512i t[FP52_LIMBS + 1];
+    #pragma unroll
+    for (int k = 0; k < FP52_LIMBS + 1; k++) t[k] = FP52_ZERO;
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        __m512i carry = FP52_ZERO;
+        //逐个limb 计算t_i[j]=t_i-1[j]+a[j]*b[i] j为limb个数
+        for (int j = 0; j < FP52_LIMBS; j++) {
+            // IFMA 指令集的乘加
+            __m512i acc = _mm512_madd52lo_epu64(t[j], a->limb[j], b->limb[i]);
+            __m512i hi  = _mm512_madd52hi_epu64(FP52_ZERO, a->limb[j], b->limb[i]);
+
+
+            /* 是否可以不立即处理进位？ */
+            acc = _mm512_add_epi64(acc, carry);
+            t[j] = _mm512_and_si512(acc, FP52_VEC_MASK);
+            carry = _mm512_add_epi64(hi, _mm512_srli_epi64(acc, FP52_RADIX));
+        }
+        // 这里的t的设置多一位
+        t[FP52_LIMBS] = _mm512_add_epi64(t[FP52_LIMBS], carry);
+
+        // Montgomery step
+        /* m = t0 * ninv mod B */
+        __m512i m = _mm512_and_si512(t[0], FP52_VEC_MASK);
+        carry = FP52_ZERO;
+        /* t = t + mp */
+        for (int j = 0; j < FP52_LIMBS; j++) {
+
+            // IFMA 指令集的乘加
+            __m512i acc = _mm512_madd52lo_epu64(t[j], m, fp_broadcast_u64(P52[j]));
+            __m512i hi  = _mm512_madd52hi_epu64(FP52_ZERO, m, fp_broadcast_u64(P52[j]));
+
+            acc = _mm512_add_epi64(acc, carry);
+            /* 取低52位 modβ下的值 */
+            t[j] = _mm512_and_si512(acc, FP52_VEC_MASK);
+            /* 得到进位值 hi是mp的高52位 与t+mp+carry的进位值加和 */
+            carry = _mm512_add_epi64(hi, _mm512_srli_epi64(acc, FP52_RADIX));
+        }
+        t[FP52_LIMBS] = _mm512_add_epi64(t[FP52_LIMBS], carry);
+
+        /* t = t[0] + t[1]×β + t[2]×β² + ... + t[9]×β⁹ 除以β 这里的t[0]=0  */
+        for (int k = 0; k < FP52_LIMBS; k++) t[k] = t[k + 1];
+        t[FP52_LIMBS] = FP52_ZERO;
+    }
+    // 得到的ab*R 落在（0，2p） 最后的规约可以舍去把结果保持在[0,2P]//
+    for (int i = 0; i < FP52_LIMBS; i++) r->limb[i] = t[i];
+    /* 立即归约 */
+    fp8_cond_sub_p(r, r);
+}
+
+/* Montgomery square: r = a^2 * R^{-1} mod p （可以改用schoolbook利用对称结构减少乘法次数）*/
+
+static inline void fp8_montgomery_reduce(fp8_52 *r, __m512i t[FP52_LIMBS + 1]) {
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        /* m = (t0 * (-p^{-1} mod B)) mod B ; here p0 = 2^52-1 => ninv = 1 */
+        __m512i m = _mm512_and_si512(t[0], FP52_VEC_MASK);  /* since ninv = 1 */
+
+        /* t = t + m * p */
+        __m512i carry = FP52_ZERO;
+        for (int j = 0; j < FP52_LIMBS; j++) {
+            __m512i pj = fp_broadcast_u64(P52[j]);
+            // IFMA 指令集的乘加
+            __m512i acc = _mm512_madd52lo_epu64(t[j], m, pj);
+            __m512i hi  = _mm512_madd52hi_epu64(FP52_ZERO, m, pj);
+
+            acc = _mm512_add_epi64(acc, carry);
+            t[j] = _mm512_and_si512(acc, FP52_VEC_MASK);
+            carry = _mm512_add_epi64(hi, _mm512_srli_epi64(acc, FP52_RADIX));
+        }
+        t[FP52_LIMBS] = _mm512_add_epi64(t[FP52_LIMBS], carry);
+
+        /* shift right by one limb: drop t[0], move others down */
+        for (int k = 0; k < FP52_LIMBS; k++) t[k] = t[k + 1];
+        t[FP52_LIMBS] = FP52_ZERO;
+    }
+    for (int i = 0; i < FP52_LIMBS; i++) r->limb[i] = t[i];
+    fp8_cond_sub_p(r, r);
+}
+static inline void fp8_montgomery_sqr(fp8_52 *r, const fp8_52 *a) {
+    fp8_montgomery_mul(r, a, a);
+}
+static inline void fp8_from_mont(fp8_52 *r, const fp8_52 *a) { fp8_52 one;fp8_load_scalar(&one, ONE_52);fp8_montgomery_mul(r, a, &one); }
+static inline void fp8_to_mont(fp8_52 *r, const fp8_52 *a)   { fp8_load_scalar((fp8_52 *)r, R2_52); fp8_montgomery_mul(r, a, r); }
+
+/* 4x2的AVX-512实现 做5个512bit寄存器 每个寄存器装4个元素的2个limb 
+zmm[0]=[a0.limb0,a0.limb5,a1.limb0,a1.limb5,a2.limb0,a2.limb5,a3.limb0,a3.limb5]*/
+
+/* 把一个uint64_t 广播到fp4_52中 */
+static inline void fp4_load_scalar(fp4_52 *vec, const uint64_t scalar[9]) {
+    uint64_t tmp[10];
+    /* 复制数据并清零高位 */
+    memcpy(tmp, scalar, 9 * sizeof(uint64_t));
+    tmp[9] = 0; // 第10个limb总是0，用于填充最后一个寄存器的高位
+    /* 2. 填充 5 个 ZMM 寄存器 */
+    for (int i = 0; i < 5; i++) {
+        uint64_t lo = tmp[i];     // 低位部分: Limb 0, 1, 2, 3, 4
+        uint64_t hi = tmp[i + 5]; // 高位部分: Limb 5, 6, 7, 8, 0
+
+        /* * 使用 setr (set reverse) 按顺序填充:
+         * Lane 0: Instance 0 Low  (lo)
+         * Lane 1: Instance 0 High (hi)
+         * Lane 2: Instance 1 Low  (lo)
+         * Lane 3: Instance 1 High (hi)
+         * ... 以此类推，将常数广播到 4 个并行实例
+         */
+        vec->zmm[i] = _mm512_setr_epi64(
+            (long long)lo, (long long)hi,
+            (long long)lo, (long long)hi,
+            (long long)lo, (long long)hi,
+            (long long)lo, (long long)hi
+        );
+    }
+}
+// 4个fp元素打包成一个mm_512中
+static inline void fp4_pack_4elements(fp4_52 *r, const fp52_t arr[4]) {
+    for (int i = 0; i < 4; i++) {
+        /* 将第i个limb的8个值打包到一个 __m512i 中，并掩码到52位 */
+        r->zmm[i] = _mm512_setr_epi64(
+            (long long)(arr[0][i] & FP52_MASK),  /* lane 0 */
+            (long long)(arr[0][i+5] & FP52_MASK),  /* lane 1 */
+            (long long)(arr[1][i] & FP52_MASK),  /* lane 2 */
+            (long long)(arr[1][i+5] & FP52_MASK),/* lane 3 */
+            (long long)((arr[2][i]) &FP52_MASK),  /* lane 4 */
+            (long long)((arr[2][i+5]) &FP52_MASK),  /* lane 5 */
+            (long long)((arr[3][i]) &FP52_MASK),  /* lane 6 */
+            (long long)((arr[3][i+5]) &FP52_MASK)   /* lane 7 */
+        );
+     // 第五个寄存器的处理
+    r->zmm[4] = _mm512_setr_epi64(
+        (long long)(arr[0][4] & FP52_MASK), 0,
+        (long long)(arr[1][4] & FP52_MASK), 0,
+        (long long)(arr[2][4] & FP52_MASK), 0,
+        (long long)(arr[3][4] & FP52_MASK), 0
+    );
+    }
+}
+static inline void fp4_unpack_4elements(fp52_t arr[4], const fp4_52 *a) {
+    
+    //装第j个fp元素的limb[i] 第1个元素在前两个lane 
+    for (int i = 0; i < 5; i++) {    
+        /* 分发到4个独立元素，并掩码到52位以清除高位垃圾数据 */
+        for (int j = 0; j < 4; j++) {
+            // 
+            arr[j][i] = a->zmm[i][2*j];// & FP52_MASK;
+            if(i+5<9)
+                arr[j][i+5] = a->zmm[i][2*j+1];// & FP52_MASK;
+        }
+    }
+}
+/* ============================================================================
+ * 4x2 Layout Helper Constants
+ * ============================================================================ */
+
+// swap lane0<->1, 2<->3, 4<->5, 6<->7  (pair swap)
+static __m512i zmm_swap_pairs(__m512i x) {
+    const __m512i idx = _mm512_setr_epi64(1,0,3,2,5,4,7,6);
+    //  按照索引重排512bit寄存器中的lane
+    return _mm512_permutexvar_epi64(idx, x);
+}
+/* 把一个只有奇数lane或者偶数lane的值扩充为所有lane都有值的512bit寄存器
+     1. x_one_lane_per_pair: 假设只有偶数位有值 [A, 0, B, 0, ...]
+     2. zmm_swap_pairs:      交换位置得到       [0, A, 0, B, ...]
+     3. _mm512_or_si512:     按位或运算         [A, A, B, B, ...]*/
+static  __m512i zmm_dup_pair(__m512i x_one_lane_per_pair) {
+    return _mm512_or_si512(x_one_lane_per_pair, zmm_swap_pairs(x_one_lane_per_pair));
+}
+//  从 4x2的数据中提取第 i 个 limb 并复制到对应的一对 lane 中  
+static  __m512i fp4_get_bi_dup(const fp4_52 *b, int i) {
+    __m512i x;
+    if (i < 5) {
+        // limb i is in even lanes of zmm[i]
+        // 从b[i]中提取指定lane的值 提取偶数位奇数位全部清0
+        x = _mm512_maskz_mov_epi64(MASK_LO, b->zmm[i]);
+    } else {
+        // limb i is in odd lanes of zmm[i-5]
+        // 从b[i-5]中提取指定lane的值 提取奇数位偶数位全部清0
+        x = _mm512_maskz_mov_epi64(MASK_HI, b->zmm[i - 5]);
+    }
+    return zmm_dup_pair(x);
+}
+// 右移 1 limb 在 9-limb CIOS 乘法:
+// digits: [0..4] in even lanes of t[0..4], [5..9] in odd lanes of t[0..4] (digit9 is extra)
+// After shift: digit9 becomes 0 (like scalar code t[n]=0).
+static  void fp4_shift1(__m512i t[5]) {
+    __m512i old0 = t[0], old1 = t[1], old2 = t[2], old3 = t[3], old4 = t[4];
+
+    t[0] = old1; // (a1, a6)
+    t[1] = old2; // (a2, a7)
+    t[2] = old3; // (a3, a8)
+    t[3] = old4; // (a4, a9)
+
+    // 交换两个相邻lane的值这样就有 v4=[a5,a0,b5,b0,c5,c0,d5,d0]
+    __m512i v4 = zmm_swap_pairs(old0);
+    // v4取偶数lane的值 奇数lane置0
+    v4 = _mm512_maskz_mov_epi64(MASK_LO, v4); // odd lanes cleared => digit9 := 0
+    t[4] = v4;
+}
+// generic "t += x * k" with full carry chain across 9 limbs,
+// where x is in 4x2 layout (x[j] holds limb j in even lanes, limb j+5 in odd lanes).
+// digit9 (extra) is stored in odd lanes of t[4] and may temporarily exceed 52 bits.
+static inline void fp4_os_muladd_9(__m512i t[5], const __m512i x[5], __m512i k_dup) {
+    // -------- 低位: digits 0..4 (偶数通道) --------
+    __m512i carry = FP52_ZERO; // carry lives in even lanes only
+    for (int j = 0; j < 5; j++) {
+        // 挑选偶数lane出来 只算低位 奇数lane置0 
+        __m512i xlo = _mm512_maskz_mov_epi64(MASK_LO, x[j]);
+        // acc的奇数lane为0
+        __m512i acc = _mm512_madd52lo_epu64(t[j], xlo, k_dup);
+        __m512i hi  = _mm512_madd52hi_epu64(FP52_ZERO, xlo, k_dup);
+
+        acc = _mm512_add_epi64(acc, carry);
+
+        __m512i out = _mm512_and_si512(acc, FP52_VEC_MASK);
+    
+        t[j] = _mm512_mask_mov_epi64(t[j], MASK_LO, out);
+
+        carry = _mm512_add_epi64(hi, _mm512_srli_epi64(acc, FP52_RADIX));
+        //只保留偶数lane的有效进位
+        carry = _mm512_maskz_mov_epi64(MASK_LO, carry);
+    }
+
+    // move even-lane carry into odd lanes 把关于第四个limb产生的进位放到奇数lane中
+    carry = zmm_swap_pairs(carry); // now carry in odd lanes
+
+    // -------- high half: digits 5..8 (odd lanes) + digit9 extra --------
+    for (int j = 0; j < 4; j++) {
+        // 挑选奇数lane出来 只算高位[0,aj+5,0,bj+5,...]
+        __m512i xhi = _mm512_maskz_mov_epi64(MASK_HI, x[j]);
+        // 只加了乘积的低半部分
+        __m512i acc = _mm512_madd52lo_epu64(t[j], xhi, k_dup);
+        __m512i hi  = _mm512_madd52hi_epu64(FP52_ZERO, xhi, k_dup);
+    
+        acc = _mm512_add_epi64(acc, carry);
+
+        __m512i out = _mm512_and_si512(acc, FP52_VEC_MASK);
+        // 只取了奇数lane部分作为t[j]
+        t[j] = _mm512_mask_mov_epi64(t[j], MASK_HI, out);
+
+        carry = _mm512_add_epi64(hi, _mm512_srli_epi64(acc, FP52_RADIX));
+        carry = _mm512_maskz_mov_epi64(MASK_HI, carry);
+    }
+
+    // add final carry into digit9 (odd lanes of t[4]); keep it as accumulator (no masking here)
+    t[4] = _mm512_mask_add_epi64(t[4], MASK_HI, t[4], carry);
+}
+
+
+// r = a - p if a >= p else a   (constant-time, per-element)
+static inline void fp4_cond_sub_p(fp4_52 *r, const fp4_52 *a)
+{
+    fp4_52 p;
+    fp4_load_scalar(&p, P52);
+
+    fp4_52 diff;
+    for (int i = 0; i < 5; i++) diff.zmm[i] = FP52_ZERO;
+
+    const __m512i ONE = _mm512_set1_epi64(1);
+
+    __m512i t, borrow = FP52_ZERO;
+
+    // Phase 1: limbs 0..4 in even lanes
+    for (int i = 0; i < 5; i++) {
+        t = _mm512_mask_sub_epi64(FP52_ZERO, MASK_LO, a->zmm[i], p.zmm[i]);
+        t = _mm512_mask_sub_epi64(t,        MASK_LO, t,         borrow);
+
+        diff.zmm[i] = _mm512_mask_and_epi64(diff.zmm[i], MASK_LO, t, FP52_VEC_MASK);
+
+        __m512i s = _mm512_srai_epi64(t, 63);                  // all-1 if negative
+        borrow = _mm512_and_si512(s, ONE);                     // 1 if underflow
+        borrow = _mm512_maskz_mov_epi64(MASK_LO, borrow);      // keep only even lanes
+    }
+
+    // borrow from limb4 -> limb5 (odd lanes)
+    borrow = zmm_swap_pairs(borrow);
+
+    // Phase 2: limbs 5..8 in odd lanes of zmm[0..3]
+    for (int i = 0; i < 4; i++) {
+        t = _mm512_mask_sub_epi64(diff.zmm[i], MASK_HI, a->zmm[i], p.zmm[i]);
+        t = _mm512_mask_sub_epi64(t,          MASK_HI, t,         borrow);
+
+        diff.zmm[i] = _mm512_mask_and_epi64(diff.zmm[i], MASK_HI, t, FP52_VEC_MASK);
+
+        __m512i s = _mm512_srai_epi64(t, 63);
+        borrow = _mm512_and_si512(s, ONE);
+        borrow = _mm512_maskz_mov_epi64(MASK_HI, borrow);      // keep only odd lanes
+    }
+
+    // borrow==1 means a < p => keep a; else use diff
+    __mmask8 m_hi   = _mm512_test_epi64_mask(borrow, ONE);     // bits only on odd lanes
+    __mmask8 m_pair = (m_hi | (m_hi >> 1));                    // expand to (lo,hi) pair
+
+    for (int i = 0; i < 5; i++) {
+        r->zmm[i] = _mm512_mask_blend_epi64(m_pair, diff.zmm[i], a->zmm[i]);
+    }
+
+    r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[4]);
+}
+
+// 素数P可以提前计算好放在5个512bit寄存器中
+static inline void fp4_mont_mul(fp4_52 *r, const fp4_52 *a, const fp4_52 *b) {
+    // 设置常数 p in 4x2 的形式 可以作为初始化不在乘法内部做
+    __m512i pvec[5];
+    for (int i = 0; i < 5; i++) {
+        const uint64_t lo = P52[i];
+        const uint64_t hi = (i + 5 < 9) ? P52[i + 5] : 0;
+        pvec[i] = _mm512_setr_epi64(lo, hi, lo, hi, lo, hi, lo, hi);
+    }
+
+    __m512i t[5] = { FP52_ZERO, FP52_ZERO, FP52_ZERO, FP52_ZERO, FP52_ZERO };
+
+    // 9-limb CIOS (operand-scanning): for i=0..8
+    for (int i = 0; i < 9; i++) {
+        __m512i bi = fp4_get_bi_dup(b, i);
+
+        // t = t + a * b_i
+        fp4_os_muladd_9(t, a->zmm, bi);
+
+        // m = t0 * n0' mod beta; here n0'=1 since p0 = 2^52-1 in your params
+        __m512i m = _mm512_maskz_mov_epi64(MASK_LO, t[0]);       // keep digit0 in even lanes
+        m = _mm512_and_si512(m, FP52_VEC_MASK);                  // mod 2^52
+        m = zmm_dup_pair(m);                                     // duplicate to both lanes per pair
+
+        // t = t + m * p
+        fp4_os_muladd_9(t, pvec, m);
+
+        // t = t / beta  (drop digit0, shift down, digit9 := 0)
+        fp4_shift1(t);
+    }
+
+    // pack result: zmm[0..3] keep both lanes; zmm[4] must have odd lanes cleared (since limb9 doesn't exist)
+    r->zmm[0] = t[0];
+    r->zmm[1] = t[1];
+    r->zmm[2] = t[2];
+    r->zmm[3] = t[3];
+    r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, t[4]);
+
+    // final correction (keep same semantics as your fp8/old fp4 code)
+    fp4_cond_sub_p(r, r);
+}
+/* ============================================================================
+ * 4x2 Modular Addition
+ * r = a + b mod p
+ * ============================================================================ */
+
+// r = a + b  (RADIX-52) 两段时加法 先加偶数lane的低半部分
+static inline void fp4_add_raw(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
+{
+    __m512i t, carry = FP52_ZERO;
+
+    // 防止未初始化 lane 污染
+    for (int i = 0; i < 5; i++) r->zmm[i] = FP52_ZERO;
+
+    // Phase 1: limbs 0..4 live in even lanes of zmm[0..4]
+    for (int i = 0; i < 5; i++) {
+        t = _mm512_mask_add_epi64(FP52_ZERO, MASK_LO, a->zmm[i], b->zmm[i]);
+        t = _mm512_mask_add_epi64(t,        MASK_LO, t,         carry);
+
+        // store even lanes
+        r->zmm[i] = _mm512_mask_and_epi64(r->zmm[i], MASK_LO, t, FP52_VEC_MASK);
+
+        // carry out of 52-bit (only even lanes)
+        carry = _mm512_maskz_mov_epi64(MASK_LO, _mm512_srli_epi64(t, 52));
+    }
+
+    // carry from limb4 (even lanes) must go into limb5 (odd lanes)
+    carry = zmm_swap_pairs(carry);  // swap within each (lo,hi) pair
+
+    // Phase 2: limbs 5..8 live in odd lanes of zmm[0..3]
+    for (int i = 0; i < 4; i++) {
+        t = _mm512_mask_add_epi64(r->zmm[i], MASK_HI, a->zmm[i], b->zmm[i]);
+        t = _mm512_mask_add_epi64(t,         MASK_HI, t,         carry);
+
+        r->zmm[i] = _mm512_mask_and_epi64(r->zmm[i], MASK_HI, t, FP52_VEC_MASK);
+
+        carry = _mm512_maskz_mov_epi64(MASK_HI, _mm512_srli_epi64(t, 52));
+    }
+
+    // zmm[4] odd lanes are padding -> keep them 0
+    r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[4]);
+}
+// r = a - p if a >= p else a   (constant-time, per-element)
+
+// r = a + b mod p  (assumes a,b in [0,p), so sum < 2p and one conditional subtract suffices)
+static inline void fp4_add_mod(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
+{
+    fp4_add_raw(r, a, b);
+    fp4_cond_sub_p(r, r);
+}
+// r = a - b (mod 2^(52*9)), returns per-element borrow mask expanded to pairs
+static inline __mmask8 fp4_sub_raw(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
+{
+    __m512i t, borrow = FP52_ZERO;
+    const __m512i ONE = _mm512_set1_epi64(1);
+
+    for (int i = 0; i < 5; i++) r->zmm[i] = FP52_ZERO;
+
+    // Phase 1: limbs 0..4 in even lanes
+    for (int i = 0; i < 5; i++) {
+        t = _mm512_mask_sub_epi64(FP52_ZERO, MASK_LO, a->zmm[i], b->zmm[i]);
+        t = _mm512_mask_sub_epi64(t,        MASK_LO, t,         borrow);
+
+        r->zmm[i] = _mm512_mask_and_epi64(r->zmm[i], MASK_LO, t, FP52_VEC_MASK);
+
+        __m512i s = _mm512_srai_epi64(t, 63);
+        borrow = _mm512_and_si512(s, ONE);
+        borrow = _mm512_maskz_mov_epi64(MASK_LO, borrow);
+    }
+
+    // limb4 borrow -> limb5 (odd lanes)
+    borrow = zmm_swap_pairs(borrow);
+
+    // Phase 2: limbs 5..8 in odd lanes of zmm[0..3]
+    for (int i = 0; i < 4; i++) {
+        t = _mm512_mask_sub_epi64(r->zmm[i], MASK_HI, a->zmm[i], b->zmm[i]);
+        t = _mm512_mask_sub_epi64(t,        MASK_HI, t,         borrow);
+
+        r->zmm[i] = _mm512_mask_and_epi64(r->zmm[i], MASK_HI, t, FP52_VEC_MASK);
+
+        __m512i s = _mm512_srai_epi64(t, 63);
+        borrow = _mm512_and_si512(s, ONE);
+        borrow = _mm512_maskz_mov_epi64(MASK_HI, borrow);
+    }
+
+    r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[4]);
+
+    // expand odd-lane borrow bits to whole pair
+    __mmask8 m_hi   = _mm512_test_epi64_mask(borrow, ONE);
+    __mmask8 m_pair = (m_hi | (m_hi >> 1));
+    return m_pair;
+}
+
+// r += p on lanes selected by add_mask_pair (constant-time)
+static inline void fp4_cond_add_p(fp4_52 *r, __mmask8 add_mask_pair)
+{
+    fp4_52 p;
+    fp4_load_scalar(&p, P52);
+
+    __mmask8 k_lo = add_mask_pair & MASK_LO;
+    __mmask8 k_hi = add_mask_pair & MASK_HI;
+
+    __m512i t, carry = FP52_ZERO;
+
+    // add to limbs 0..4 (even lanes)
+    for (int i = 0; i < 5; i++) {
+        t = _mm512_mask_add_epi64(r->zmm[i], k_lo, r->zmm[i], p.zmm[i]);
+        t = _mm512_mask_add_epi64(t,        k_lo, t,         carry);
+
+        r->zmm[i] = _mm512_mask_and_epi64(r->zmm[i], k_lo, t, FP52_VEC_MASK);
+        carry = _mm512_maskz_mov_epi64(k_lo, _mm512_srli_epi64(t, 52));
+    }
+
+    carry = zmm_swap_pairs(carry);
+
+    // add to limbs 5..8 (odd lanes)
+    for (int i = 0; i < 4; i++) {
+        t = _mm512_mask_add_epi64(r->zmm[i], k_hi, r->zmm[i], p.zmm[i]);
+        t = _mm512_mask_add_epi64(t,        k_hi, t,         carry);
+
+        r->zmm[i] = _mm512_mask_and_epi64(r->zmm[i], k_hi, t, FP52_VEC_MASK);
+        carry = _mm512_maskz_mov_epi64(k_hi, _mm512_srli_epi64(t, 52));
+    }
+
+    r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[4]);
+}
+
+// r = a - b mod p
+static inline void fp4_sub_mod(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
+{
+    __mmask8 borrow_pair = fp4_sub_raw(r, a, b);  // borrow_pair==1 on (lo,hi) if a<b
+    fp4_cond_add_p(r, borrow_pair);               // if a<b, add p
+}
+
+
+// 对应的 fp4_montgomery_sqr 可以直接调用 mul 或者用同样逻辑优化
+static inline void fp4_montgomery_sqr(fp4_52 *r, const fp4_52 *a) {
+    fp4_mont_mul(r, a, a);
+}
+static void fp4_to_mont(fp4_52 *r, const fp4_52 *a) {
+    fp4_52 r2;
+    fp4_load_scalar(&r2, R2_52);
+    fp4_mont_mul(r, a, &r2);
+}
+
+static inline void fp4_from_mont(fp4_52 *r, const fp4_52 *a) {
+    fp4_52 one;
+    fp4_load_scalar(&one, ONE_52);
+    fp4_mont_mul(r, a, &one);
+}
+#endif // FP431_VEC_H
