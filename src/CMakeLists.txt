@@ -4,6 +4,7 @@ add_subdirectory(quaternion)
 add_subdirectory(precomp)
 add_subdirectory(klpt)
 add_subdirectory(gf)
+add_subdirectory(gf_vec)
 add_subdirectory(ec)
 
 add_subdirectory(id2iso)
