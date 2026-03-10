@@ -1,0 +1,1 @@
+- Unresolved: Determine whether Layer4 failure (`no degradation signal ...`, `encrypt pipeline localization: FAIL`) is expected for current debug branch or indicates new regression after enabling the test target.

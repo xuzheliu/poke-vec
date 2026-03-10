@@ -1,0 +1,31 @@
+=== Running Full Test Matrix ===
+Internal ctest changing into directory: /home/luuuxuuz/work/poke/build
+Test project /home/luuuxuuz/work/poke/build
+      Start  8: vec-ec.test_poke_lvl1
+ 1/12 Test  #8: vec-ec.test_poke_lvl1 .............................   Passed    0.25 sec
+      Start 10: ladder3pt-compare.test_poke_lvl1
+ 2/12 Test #10: ladder3pt-compare.test_poke_lvl1 ..................   Passed    0.78 sec
+      Start 11: biscalar-8x.test_poke_lvl1
+ 3/12 Test #11: biscalar-8x.test_poke_lvl1 ........................   Passed    2.49 sec
+      Start 17: poke-encrypt-vec-tail.test_poke_lvl1
+ 4/12 Test #17: poke-encrypt-vec-tail.test_poke_lvl1 ..............   Passed    0.03 sec
+      Start 20: poke-encrypt-vec-layout.test_poke_lvl1
+ 5/12 Test #20: poke-encrypt-vec-layout.test_poke_lvl1 ............   Passed    0.01 sec
+      Start 21: poke-encrypt-fixture.test_poke_lvl1
+ 6/12 Test #21: poke-encrypt-fixture.test_poke_lvl1 ...............   Passed    0.02 sec
+      Start 23: poke-encrypt-stage-kernel.test_poke_lvl1
+ 7/12 Test #23: poke-encrypt-stage-kernel.test_poke_lvl1 ..........   Passed    0.03 sec
+      Start 24: poke-encrypt-stage-isog.test_poke_lvl1
+ 8/12 Test #24: poke-encrypt-stage-isog.test_poke_lvl1 ............   Passed    0.03 sec
+      Start 25: poke-encrypt-stage-mask.test_poke_lvl1
+ 9/12 Test #25: poke-encrypt-stage-mask.test_poke_lvl1 ............   Passed    0.04 sec
+      Start 26: poke-encrypt-ct-fields.test_poke_lvl1
+10/12 Test #26: poke-encrypt-ct-fields.test_poke_lvl1 .............   Passed    0.08 sec
+      Start 27: poke-encrypt-full-diff.test_poke_lvl1
+11/12 Test #27: poke-encrypt-full-diff.test_poke_lvl1 .............   Passed    0.02 sec
+      Start 28: poke-encrypt-decrypt-correlation.test_poke_lvl1
+12/12 Test #28: poke-encrypt-decrypt-correlation.test_poke_lvl1 ...   Passed    0.10 sec
+
+100% tests passed, 0 tests failed out of 12
+
+Total Test time (real) =   3.89 sec

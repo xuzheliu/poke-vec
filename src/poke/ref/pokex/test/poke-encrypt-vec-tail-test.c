@@ -30,6 +30,99 @@ basis_equal_local(const ec_basis_t *a, const ec_basis_t *b)
 }
 
 static int
+compare_tail_slots_against_oracle(const ec_point_52t R_vec[8],
+                                  const ec_point_t R_oracle[8])
+{
+    int pass = 1;
+    ec_point_t converted;
+
+    for (int i = 0; i < 8; ++i) {
+        ec52to64(&converted, &R_vec[i]);
+        if (!projective_point_equal(&converted, &R_oracle[i])) {
+            printf("FAIL: R[%d] mismatch against scalar oracle\n", i);
+            pass = 0;
+        }
+    }
+
+    return pass;
+}
+
+static int
+validate_production_tail_mapping(const poke_ct_t *ct,
+                                 const ec_basis_t *EAB_xy,
+                                 const ec_point_52t pts_vec[6],
+                                 const ec_point_52t pts1_vec[6],
+                                 const ec_point_52t R_vec[8])
+{
+    int pass = 1;
+    ec_point_t expected;
+
+    ec52to64(&expected, &pts_vec[0]);
+    if (!projective_point_equal(&ct->PQ2_B.P, &expected)) {
+        printf("FAIL: production mapping mismatch ct->PQ2_B.P\n");
+        pass = 0;
+    }
+    ec52to64(&expected, &pts_vec[1]);
+    if (!projective_point_equal(&ct->PQ2_B.Q, &expected)) {
+        printf("FAIL: production mapping mismatch ct->PQ2_B.Q\n");
+        pass = 0;
+    }
+    ec52to64(&expected, &pts1_vec[0]);
+    if (!projective_point_equal(&ct->PQ2_AB.P, &expected)) {
+        printf("FAIL: production mapping mismatch ct->PQ2_AB.P\n");
+        pass = 0;
+    }
+    ec52to64(&expected, &pts1_vec[1]);
+    if (!projective_point_equal(&ct->PQ2_AB.Q, &expected)) {
+        printf("FAIL: production mapping mismatch ct->PQ2_AB.Q\n");
+        pass = 0;
+    }
+
+    ec52to64(&expected, &R_vec[0]);
+    if (!projective_point_equal(&ct->PQ2_B.PmQ, &expected)) {
+        printf("FAIL: production mapping mismatch ct->PQ2_B.PmQ\n");
+        pass = 0;
+    }
+    ec52to64(&expected, &R_vec[1]);
+    if (!projective_point_equal(&ct->PQxy_B.P, &expected)) {
+        printf("FAIL: production mapping mismatch ct->PQxy_B.P\n");
+        pass = 0;
+    }
+    ec52to64(&expected, &R_vec[2]);
+    if (!projective_point_equal(&ct->PQxy_B.Q, &expected)) {
+        printf("FAIL: production mapping mismatch ct->PQxy_B.Q\n");
+        pass = 0;
+    }
+    ec52to64(&expected, &R_vec[3]);
+    if (!projective_point_equal(&ct->PQxy_B.PmQ, &expected)) {
+        printf("FAIL: production mapping mismatch ct->PQxy_B.PmQ\n");
+        pass = 0;
+    }
+    ec52to64(&expected, &R_vec[4]);
+    if (!projective_point_equal(&ct->PQ2_AB.PmQ, &expected)) {
+        printf("FAIL: production mapping mismatch ct->PQ2_AB.PmQ\n");
+        pass = 0;
+    }
+    ec52to64(&expected, &R_vec[5]);
+    if (!projective_point_equal(&EAB_xy->P, &expected)) {
+        printf("FAIL: production mapping mismatch EAB_xy.P\n");
+        pass = 0;
+    }
+    ec52to64(&expected, &R_vec[6]);
+    if (!projective_point_equal(&EAB_xy->Q, &expected)) {
+        printf("FAIL: production mapping mismatch EAB_xy.Q\n");
+        pass = 0;
+    }
+    ec52to64(&expected, &R_vec[7]);
+    if (!projective_point_equal(&EAB_xy->PmQ, &expected)) {
+        printf("FAIL: production mapping mismatch EAB_xy.PmQ\n");
+        pass = 0;
+    }
+
+    return pass;
+}
+
+static int
 build_frozen_tail_fixture(poke_encrypt_vec_fixture_t *fixture,
                           ec_point_52t e0_two_isog[3],
                           ec_point_52t ea_two_isog[3])
@@ -168,6 +261,7 @@ main(void)
     poke_ct_t ct_oracle;
     ec_basis_t EAB_xy_vec;
     ec_basis_t EAB_xy_oracle;
+    ec_point_t R_scalar_oracle[8] = { 0 };
     int pass = 1;
 
     memset(&ct_vec, 0, sizeof(ct_vec));
@@ -337,6 +431,18 @@ main(void)
         copy_ec_point_local(&EAB_xy_oracle.P, &R_scalar[5]);
         copy_ec_point_local(&EAB_xy_oracle.Q, &R_scalar[6]);
         copy_ec_point_local(&EAB_xy_oracle.PmQ, &R_scalar[7]);
+
+        for (int i = 0; i < 8; ++i) {
+            copy_ec_point_local(&R_scalar_oracle[i], &R_scalar[i]);
+        }
+    }
+
+    if (!compare_tail_slots_against_oracle(R_vec, R_scalar_oracle)) {
+        pass = 0;
+    }
+
+    if (!validate_production_tail_mapping(&ct_vec, &EAB_xy_vec, pts_vec, pts1_vec, R_vec)) {
+        pass = 0;
     }
 
     if (!basis_equal_local(&ct_vec.PQ2_B, &ct_oracle.PQ2_B)) {
@@ -361,6 +467,9 @@ main(void)
         pass = 0;
     }
 
+    if (pass) {
+        printf("TAIL_MAPPING_CONFIRMED\n");
+    }
     printf("[tail] post-xMUL vxadd+vec_biscalar ciphertext mapping: %s\n", pass ? "PASS" : "FAIL");
     return pass ? 0 : 1;
 }

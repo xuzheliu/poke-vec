@@ -1,0 +1,2 @@
+- `xmul-layers-test_poke_lvl1` executes and captures boundary state, but currently exits FAIL at Layer4 (`encrypt pipeline localization: FAIL`) despite Layer1-3 PASS.
+- CTest command itself succeeded operationally; functional failure is inside test assertions, not target registration/build.

@@ -1,0 +1,3 @@
+- 2026-03-10: Active build-debug run confirms vec-ec.test_poke_lvl1 executes and reports xMUL_4x overall PASS across 10 rounds.
+- 2026-03-10: vec_3isog section prints trace lines followed by standalone PASS marker; status extraction should account for this multi-line format.
+- 2026-03-10: vec_biscalar_8x1w vs xDBLMUL reports PASS in active build-debug baseline run.

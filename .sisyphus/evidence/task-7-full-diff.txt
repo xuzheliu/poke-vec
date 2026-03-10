@@ -1,0 +1,27 @@
+Internal ctest changing into directory: /home/luuuxuuz/work/poke/build
+UpdateCTestConfiguration  from :/home/luuuxuuz/work/poke/build/DartConfiguration.tcl
+Parse Config file:/home/luuuxuuz/work/poke/build/DartConfiguration.tcl
+UpdateCTestConfiguration  from :/home/luuuxuuz/work/poke/build/DartConfiguration.tcl
+Parse Config file:/home/luuuxuuz/work/poke/build/DartConfiguration.tcl
+Test project /home/luuuxuuz/work/poke/build
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 27
+    Start 27: poke-encrypt-full-diff.test_poke_lvl1
+
+27: Test command: /home/luuuxuuz/work/poke/build/src/poke/ref/poke_lvl1/test/poke-encrypt-full-diff.test_poke_lvl1 "1"
+27: Working Directory: /home/luuuxuuz/work/poke/build/src/poke/ref/poke_lvl1/test
+27: Test timeout computed to be: 1500
+27: FIRST_MISMATCH_STAGE=KERNEL_EA
+1/1 Test #27: poke-encrypt-full-diff.test_poke_lvl1 ...   Passed    0.02 sec
+
+The following tests passed:
+	poke-encrypt-full-diff.test_poke_lvl1
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.02 sec

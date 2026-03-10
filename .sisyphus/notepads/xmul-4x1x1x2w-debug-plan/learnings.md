@@ -1,0 +1,3 @@
+- Task 3: Enabling xmul-layers-test in `src/poke/ref/poke_lvl1/test/CMakeLists.txt` required uncommenting lines 9-44 and line 160 in this tagged CMake format.
+- Reconfiguring with `cmake -S . -B build-debug` is required before `cmake --build build-debug --target xmul-layers-test_poke_lvl1` can see the newly enabled target.
+- `ctest --test-dir build-debug -V -R xmul-layers-test_poke_lvl1` now emits pre-xMUL boundary traces (`[xMUL_4x TRACE] input points`, curve params, lane dumps), which is suitable evidence for frozen-boundary capture.

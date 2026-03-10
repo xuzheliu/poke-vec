@@ -1,0 +1,2 @@
+- 2026-03-10: Used active build-debug ctest output as source of truth and archived full command output to .sisyphus/evidence/task-1-build-debug-baseline.log.
+- 2026-03-10: Classified xMUL/vec_3isog/vec_biscalar statuses from fresh vec-ec.test_poke_lvl1 evidence despite missing xmul-layers/poke-test registrations in build-debug.

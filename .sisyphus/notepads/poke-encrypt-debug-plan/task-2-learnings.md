@@ -1,0 +1,4 @@
+- Added shared stage manifest in poke-encrypt-comparison.{h,c} so differential tests can report stable stage names from one source.
+- Added canonical comparison helpers that always convert RADIX-52 points with ec52to64 before projective equality checks.
+- Added curve canonicalization helper that reconstructs (A,C) from RADIX-52 A24 via A24_to_AC; curve equality must compare (A:C) projectively, not raw A/C limbs.
+- Self-test now validates both positive roundtrip and negative perturbation checks and prints CANONICAL_COMPARE_PASS and A24_TO_AC_PASS markers.

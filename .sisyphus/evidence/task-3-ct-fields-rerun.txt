@@ -1,0 +1,22 @@
+Run A: ctest --test-dir build -R "poke-encrypt-ct-fields"
+Internal ctest changing into directory: /home/luuuxuuz/work/poke/build
+Test project /home/luuuxuuz/work/poke/build
+    Start 23: poke-encrypt-ct-fields.test_poke_lvl1
+1/1 Test #23: poke-encrypt-ct-fields.test_poke_lvl1 ...   Passed    0.07 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.07 sec
+
+Run B: ctest --test-dir build -R "poke-encrypt-ct-fields"
+Internal ctest changing into directory: /home/luuuxuuz/work/poke/build
+Test project /home/luuuxuuz/work/poke/build
+    Start 23: poke-encrypt-ct-fields.test_poke_lvl1
+1/1 Test #23: poke-encrypt-ct-fields.test_poke_lvl1 ...   Passed    0.07 sec
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.07 sec
+
+diff /tmp/t3a.txt /tmp/t3b.txt
+(no output; files identical)

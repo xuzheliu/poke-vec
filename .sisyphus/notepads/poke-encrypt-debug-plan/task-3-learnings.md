@@ -1,0 +1,3 @@
+- Added `poke-encrypt-ct-fields.test_poke_lvl1` to classify ct-field root cause using three explicit graft modes against the deterministic fixture from Task 1.
+- Mode execution now runs decrypt-prep through `eval_dimtwo_isog` in subprocesses so mode-local assertion aborts in `theta_chain_comput_strategy` are captured as failures instead of killing the whole test process.
+- The observed stable classification is `ROOT_CAUSE=UPSTREAM_STATE`: replacing only `EB/EAB` curves (Mode B) or only post-isogeny basis fields (Mode C) does not cure the `(2,2)`-kernel assertion failure seen in untouched vector ciphertext (Mode A).
