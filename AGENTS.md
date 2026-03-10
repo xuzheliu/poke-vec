@@ -1,0 +1,182 @@
+# AGENTS.md — poke-vec Knowledge Base
+
+**Generated:** 2026-03-04  
+**Project:** C99 isogeny-based post-quantum cryptography (POKE + INKE protocols)
+
+## OVERVIEW
+
+poke-vec implements POKE (point-based key exchange) and INKE (intermediate-curve-based key exchange) — the most efficient isogeny-based PKE/KEM schemes. Core stack: **C99, Clang-only, GMP, CMake, SageMath** for constant generation. Six security variants: `poke_lvl1`, `poke_lvl3`, `poke_lvl5`, `inke_lvl1`, `inke_lvl3`, `inke_lvl5`.
+
+## STRUCTURE
+
+```
+poke-vec/
+├── CMakeLists.txt         # Root: defines SVARIANT_S list, options
+├── .cmake/                # Build logic modules (poke_variant.cmake, flags.cmake, target.cmake)
+├── include/               # Single public header: rng.h
+├── scripts/               # SageMath/Python scripts for precomputation
+├── src/
+│   ├── common/generic/    # AES, FIPS202, RNG, bench.h — variant-independent
+│   ├── intbig/ref/generic/# GMP wrapper (ibz_t, ibq_t)
+│   ├── gf/ref/            # Finite field: fp_t (RADIX-64), fp2_t
+│   ├── gf_vec/ref/        # Vectorized fp arithmetic: RADIX-52, AVX-512 (lvl1 only)
+│   ├── ec/ref/            # Elliptic curves, isogenies, biextension, basis
+│   ├── quaternion/ref/    # Quaternion algebra, ideals, LLL lattice reduction
+│   ├── klpt/ref/          # KLPT algorithm (ideal decomposition)
+│   ├── id2iso/ref/        # Ideal-to-isogeny translation
+│   ├── hd/ref/            # Higher-dimensional (theta-based) isogenies
+│   ├── poke/ref/          # Protocol layer: POKE + INKE, KEM wrappers
+│   └── precomp/ref/       # Generated C constants (per variant)
+└── verify_constants.py    # Sanity-check generated constants against SageMath
+```
+
+## WHERE TO LOOK
+
+| Task | Location |
+|------|----------|
+| Field arithmetic | `src/gf/ref/gfx/fp.c`, `fp2.c` |
+| Vectorized field arithmetic | `src/gf_vec/ref/poke_lvl1/fp2_vec.c` |
+| Curve / isogeny operations | `src/ec/ref/ecx/` |
+| POKE-specific EC | `src/ec/ref/poke_ecx/` |
+| Quaternion / LLL / ideals | `src/quaternion/ref/generic/` |
+| KLPT algorithm | `src/klpt/ref/klptx/`, per-variant `klpt.c` |
+| Ideal-to-isogeny | `src/id2iso/ref/id2isox/id2iso.c` |
+| HD theta isogenies | `src/hd/ref/hdx/theta_isogenies.c` |
+| Protocol entry points | `src/poke/ref/pokex/poke.c`, `inkex/inke.c` |
+| KEM API | `src/poke/ref/pokex/poke_1way.c` |
+| Generated constants | `src/precomp/ref/<variant>/include/` |
+| Constant generation | `scripts/precompute_*.sage`, `scripts/ec_params.py` |
+| Public headers | `src/gf/ref/include/`, `src/ec/ref/include/`, `src/poke/ref/include/` |
+| Benchmarking | `src/common/generic/include/bench.h` |
+
+## SOURCE CODE PATTERN — `*x` directories
+
+Modules use a **`<module>x/` pattern** for variant-independent shared code compiled into each variant:
+- `src/gf/ref/gfx/` — shared fp/fp2 implementation; compiled into each `poke_lvl*/inke_lvl*` target
+- `src/ec/ref/ecx/` — shared EC implementation
+- `src/ec/ref/poke_ecx/` — POKE-specific EC extensions
+- `src/poke/ref/pokex/` — POKE protocol core
+- `src/poke/ref/inkex/` — INKE protocol core
+- `src/hd/ref/hdx/` — theta structure + isogenies
+- `src/id2iso/ref/id2isox/` — ideal-to-isogeny core
+- `src/klpt/ref/klptx/` — KLPT shared tools
+- `src/quaternion/ref/generic/` — all quaternion algebra (no variant specialization)
+
+Per-variant dirs (`poke_lvl1/`, `inke_lvl3/`, etc.) provide only: `CMakeLists.txt` (wires up includes/libraries) + any variant-specific files (e.g. `fp431_vec.h`).
+
+## BUILD SYSTEM
+
+```bash
+# Initial build
+mkdir -p build && cd build
+cmake -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release ..
+make precomp   # Run SageMath scripts → generate src/precomp/ref/<variant>/
+make           # Build all targets
+
+# Windows/Ninja
+cmake -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release ..
+ninja precomp && ninja
+```
+
+**CMake options:**
+| Option | Default | Effect |
+|--------|---------|--------|
+| `ENABLE_STRICT` | OFF | `-Werror -Wextra` |
+| `ENABLE_TESTS` | ON | Compile test binaries |
+| `ENABLE_CT_TESTING` | OFF | Constant-time testing |
+| `ENABLE_GMP_BUILD` | OFF | Download+build GMP from source |
+| `POKE_BUILD_TYPE` | `ref` | Implementation type (`ref`/`opt`/`broadwell`) |
+
+**Variant loop:** `.cmake/poke_variant.cmake` iterates `SVARIANT_S`, setting `SVARIANT_LOWER`/`SVARIANT_UPPER`. Add a new variant → append to `SVARIANT_S` in root `CMakeLists.txt`.
+
+**AVX-512:** `src/ec/ref/poke_lvl1/CMakeLists.txt` adds `-mavx512f -mavx512ifma` for vectorized code. Only `poke_lvl1` has vectorized support.
+
+## TESTS
+
+```bash
+cd build
+ctest -V                          # All tests
+ctest -V -R "poke-test*"           # POKE protocol tests (all variants)
+ctest -V -R "inke*"               # INKE tests
+ctest -V -R "poke-test_poke_lvl5" # Specific variant
+ctest -V -R "kem-test"            # KEM API tests
+ctest -V -R "gf_vec_test_poke_lvl1"  # Vectorized field tests
+ctest -V -R "vec-ec.test_poke_lvl1"  # Vectorized EC vs scalar
+ctest -V -R "ladder3pt"           # Ladder comparison tests
+
+# Run directly (first arg = iteration count):
+./src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100
+./src/gf/ref/poke_lvl5/test/fp-test_poke_lvl5 test 100
+```
+
+**Test naming:** `<category>-test_<variant>` or `<category>.test_<variant>`.
+**⚠ biextension tests** are non-constant-time — testing only, never production.
+
+## CODE CONVENTIONS
+
+### Functions
+```c
+// Return type on its own line; brace on parameter line
+void
+fp2_mul(fp2_t *out, const fp2_t *a, const fp2_t *b)
+{
+    // 4 spaces, no tabs
+}
+```
+
+### Naming
+- Functions: `snake_case` with module prefix — `fp_add`, `fp2_mul`, `quat_alg_norm`
+- Types: `snake_case` + `_t` suffix — `fp_t`, `fp2_t`, `quat_alg_elem_t`
+- Constants/macros: `UPPER_SNAKE_CASE` — `NWORDS_FIELD`, `FP_ENCODED_BYTES`
+- Struct members: `snake_case` — `elem->denom`, `elem->coord[i]`
+
+### Includes
+- System: `#include <stdint.h>` (angle brackets)
+- Local/internal: `#include "internal.h"` (quotes)
+- Public API: `#include <quaternion.h>` (angle brackets)
+
+### Memory: init/finalize pairs
+```c
+ibz_t a, b;
+ibz_init(&a); ibz_init(&b);
+// ...
+ibz_finalize(&b); ibz_finalize(&a);  // reverse order
+```
+Types requiring this: `ibz_t`, `ibq_t`, `quat_alg_elem_t`, `quat_order_t`, `quat_left_ideal_t`.
+
+### Error handling
+- Failable functions return `int`: `1` = success, `0` = failure
+- Programming invariants: `assert()`
+- Boolean results: `uint32_t` — `0xFFFFFFFF` = true, `0x00000000` = false
+
+### Constant-time
+- Use `fp_select()`, `fp_cswap()` — never data-dependent branches in crypto
+- Control mask: must be `0x00000000` or `0xFFFFFFFF` (not arbitrary bool)
+
+## COMMON PITFALLS
+
+1. **Missing init/finalize** — `ibz_t`, quaternion types must be init'd before use, finalized in reverse order
+2. **Montgomery form** — `fp_t` stored in Montgomery rep; use `fp_tomont()`/`fp_frommont()` at boundaries
+3. **Radix mismatch** — scalar uses RADIX-64, vectorized uses RADIX-52; **cannot compare limbs directly** — convert to canonical form first (`fp_frommont` → byte representation)
+4. **Variant-specific includes** — always include `<fp_constants.h>` from the correct precomp variant
+5. **GMP linking** — always link `${GMP}` when using `ibz_*` / `ibq_*`
+6. **Pointer dereference in macros** — use `&((*x)[i])` not `&(*x[i])`
+7. **Zero divisor** — `ibz_t` division and `quat_alg_elem_t` denominator must never be 0
+8. **FIPS202 state** — do not use shake state after `_finalize`
+9. **Vectorized bugs** — `gf_vec` 4x2-way `fp2_sqr`/`fp2_mul` have known zero-poison bugs (see `src/ec/ref/poke_lvl1/test/ladder3pt-debug-summary.md`)
+10. **id2iso edge case** — `scalars_minus = (0,0)` path in `id2iso.c:735` is known-buggy
+
+## ANTI-PATTERNS
+
+- Branching on secret data (violates constant-time)
+- Using `uint32_t` conditionals with values other than `0x00000000`/`0xFFFFFFFF`
+- Comparing vectorized and scalar `fp_t` limb-by-limb
+- Calling FIPS202 API after `_finalize`
+- Linking without `${GMP}` when using big-integer operations
+- Hard-coding field element widths — use `NWORDS_FIELD`
+
+## REFERENCES
+
+- [POKE Paper](https://eprint.iacr.org/2024/624)
+- [INKE Paper](https://eprint.iacr.org/2025/1458)
+- [SQISign Reference](https://github.com/SQISign/sqisign2d-west-ac24)

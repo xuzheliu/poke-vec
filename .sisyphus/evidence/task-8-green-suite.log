@@ -1,0 +1,16 @@
+# Task 8 - Green Suite Verification Log
+# Generated: 2026-03-08
+# Command: ctest --test-dir build -V -R "vec-ec.test_poke_lvl1|poke-encrypt-vec-layout.test_poke_lvl1|poke-encrypt-vec-tail.test_poke_lvl1|biscalar-8x.test_poke_lvl1"
+
+Test results:
+1. vec-ec.test_poke_lvl1 - PASSED (4 rounds, all 5 routines verified)
+2. biscalar-8x.test_poke_lvl1 - PASSED
+3. poke-encrypt-vec-tail.test_poke_lvl1 - PASSED
+4. poke-encrypt-vec-layout.test_poke_lvl1 - PASSED
+
+Summary: 100% tests passed (4/4)
+
+Key outputs:
+- vec-ec: All 5 vectorized routines (ladder3pt_2x4x1x1w, vec_3isog, xMUL_4x1x1x2w, vxadd_2x4x1x1w, vec_biscalar_8x1w) match scalar oracles
+- layout: vec_biscalar_8x1w lane layout matches poke.c production semantics
+- tail: post-xMUL vxadd+vec_biscalar ciphertext mapping matches scalar replay

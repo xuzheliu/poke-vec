@@ -1,0 +1,37 @@
+    ec_basis_t EAB_xy_vec;
+    ec_basis_t EAB_xy_oracle;
+    memset(&EAB_xy_vec, 0, sizeof(EAB_xy_vec));
+    memset(&EAB_xy_oracle, 0, sizeof(EAB_xy_oracle));
+    ec52to64(&ct_vec.PQ2_B.P, &pts_vec[0]);
+    ec52to64(&ct_vec.PQ2_B.Q, &pts_vec[1]);
+    ec52to64(&ct_vec.PQ2_AB.P, &pts1_vec[0]);
+    ec52to64(&ct_vec.PQ2_AB.Q, &pts1_vec[1]);
+    ec52to64(&ct_vec.PQ2_B.PmQ, &R_vec[0]);
+    ec52to64(&ct_vec.PQxy_B.P, &R_vec[1]);
+    ec52to64(&ct_vec.PQxy_B.Q, &R_vec[2]);
+    ec52to64(&ct_vec.PQxy_B.PmQ, &R_vec[3]);
+    ec52to64(&ct_vec.PQ2_AB.PmQ, &R_vec[4]);
+    ec52to64(&EAB_xy_vec.P, &R_vec[5]);
+    ec52to64(&EAB_xy_vec.Q, &R_vec[6]);
+    ec52to64(&EAB_xy_vec.PmQ, &R_vec[7]);
+        copy_ec_point_local(&ct_oracle.PQ2_B.P, &pts_scalar[0]);
+        copy_ec_point_local(&ct_oracle.PQ2_B.Q, &pts_scalar[1]);
+        copy_ec_point_local(&ct_oracle.PQ2_AB.P, &pts1_scalar[0]);
+        copy_ec_point_local(&ct_oracle.PQ2_AB.Q, &pts1_scalar[1]);
+        copy_ec_point_local(&ct_oracle.PQ2_B.PmQ, &R_scalar[0]);
+        copy_ec_point_local(&ct_oracle.PQxy_B.P, &R_scalar[1]);
+        copy_ec_point_local(&ct_oracle.PQxy_B.Q, &R_scalar[2]);
+        copy_ec_point_local(&ct_oracle.PQxy_B.PmQ, &R_scalar[3]);
+        copy_ec_point_local(&ct_oracle.PQ2_AB.PmQ, &R_scalar[4]);
+        copy_ec_point_local(&EAB_xy_oracle.P, &R_scalar[5]);
+        copy_ec_point_local(&EAB_xy_oracle.Q, &R_scalar[6]);
+        copy_ec_point_local(&EAB_xy_oracle.PmQ, &R_scalar[7]);
+    if (!basis_equal_local(&ct_vec.PQ2_B, &ct_oracle.PQ2_B)) {
+        printf("FAIL: ct->PQ2_B mismatch\n");
+    if (!basis_equal_local(&ct_vec.PQxy_B, &ct_oracle.PQxy_B)) {
+        printf("FAIL: ct->PQxy_B mismatch\n");
+    if (!basis_equal_local(&ct_vec.PQ2_AB, &ct_oracle.PQ2_AB)) {
+        printf("FAIL: ct->PQ2_AB mismatch\n");
+    if (!basis_equal_local(&EAB_xy_vec, &EAB_xy_oracle)) {
+        printf("FAIL: EAB_xy mismatch\n");
+    if (!validate_slot_mapping(R_vec, &ct_oracle, &EAB_xy_oracle)) {

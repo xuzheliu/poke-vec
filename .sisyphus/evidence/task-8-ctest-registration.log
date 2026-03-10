@@ -1,0 +1,10 @@
+# Task 8 - Test Registration Verification
+# Generated: 2026-03-08
+# Command: ctest --test-dir build -N -R "poke-encrypt-vec"
+
+Registered tests:
+  Test #17: poke-encrypt-vec-tail.test_poke_lvl1
+  Test #18: poke-encrypt-vec-diag.test_poke_lvl1
+  Test #19: poke-encrypt-vec-layout.test_poke_lvl1
+
+Verification: All three new targets appear exactly once in ctest listing.
