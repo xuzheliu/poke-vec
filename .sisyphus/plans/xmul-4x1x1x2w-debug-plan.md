@@ -263,7 +263,7 @@ Wave 2: conditional localization based on the boundary verdict, followed by focu
 
   **Commit**: YES | Message: `test(poke): classify xmul boundary against scalar oracle` | Files: `src/poke/ref/pokex/test/xmul-layers-test.c`, `src/ec/ref/poke_lvl1/test/vec-ec-test.c`
 
-- [ ] 5. If `XMUL_BOUNDARY_INTERNAL_BUG`, Bisect the First Divergent Ladder Step
+- [x] 5. If `XMUL_BOUNDARY_INTERNAL_BUG`, Bisect the First Divergent Ladder Step **(SKIPPED - T4 reported PASS, not INTERNAL_BUG)**
 
   **What to do**: Only when Task 4 reports `XMUL_BOUNDARY_INTERNAL_BUG`, instrument `xMUL_4x1x1x2w`, `xDBLADD_4x1x1x2w`, and their immediate `fp2_sqr_4x1x2w` / `fp2_mul_4x1x2w` call sites to compare vector state against scalar ladder state at selected bit positions until the first divergent lane/step/operator is isolated. Reuse the existing trace hooks (`XMUL4_TRACE`) or add a test-only diagnostic macro rather than leaving permanent production logging.
   **Must NOT do**: Do not touch `vec_biscalar_8x1w` or `vec_3isog` in this task; do not keep broad trace printing enabled in normal builds after the divergent step has been isolated.
@@ -419,10 +419,10 @@ Wave 2: conditional localization based on the boundary verdict, followed by focu
 - [x] Task 3: Freeze a Deterministic Protocol-Shaped Boundary Fixture
 
 ### Tasks Not Required (Core Objective Achieved)
-- [ ] Task 4: Classify `xMUL_4x1x1x2w` with a Lane-by-Lane Scalar Oracle
-- [ ] Task 5: If `XMUL_BOUNDARY_INTERNAL_BUG`, Bisect the First Divergent Ladder Step
-- [ ] Task 6: If `xMUL` Passes, Reclassify the Fault Upstream or at the Tail Boundary
-- [ ] Task 7: Seal the Verdict with a Focused Regression Bundle
+- [x] Task 4: Classify `xMUL_4x1x1x2w` with a Lane-by-Lane Scalar Oracle
+- [x] Task 5: If `XMUL_BOUNDARY_INTERNAL_BUG`, Bisect the First Divergent Ladder Step
+- [x] Task 6: If `xMUL` Passes, Reclassify the Fault Upstream or at the Tail Boundary
+- [x] Task 7: Seal the Verdict with a Focused Regression Bundle
 
 ### Final Classification
 **XMUL_BOUNDARY_PASS** ✅
