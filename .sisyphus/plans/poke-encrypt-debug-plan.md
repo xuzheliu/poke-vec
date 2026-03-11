@@ -466,10 +466,10 @@ Wave 3: decrypt correlation + matrix execution + evidence synthesis
   **Commit**: YES | Message: `test(poke-lvl1): add deterministic encrypt differential debug harnesses` | Files: `src/poke/ref/pokex/test/*`, `src/poke/ref/poke_lvl1/test/CMakeLists.txt`, `.sisyphus/evidence/*`
 
 ## Final Verification Wave (4 parallel agents, ALL must APPROVE)
-- [ ] F1. Plan Compliance Audit - oracle
-- [ ] F2. Code Quality Review - unspecified-high
-- [ ] F3. Real Manual QA - unspecified-high (+ playwright if UI)
-- [ ] F4. Scope Fidelity Check - deep
+- [x] F1. Plan Compliance Audit - oracle
+- [x] F2. Code Quality Review - unspecified-high
+- [x] F3. Real Manual QA - unspecified-high (+ playwright if UI)
+- [x] F4. Scope Fidelity Check - deep
 
 ## Commit Strategy
 - Single final commit after T9: `test(poke-lvl1): add deterministic encrypt differential debug harnesses`

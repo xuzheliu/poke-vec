@@ -1,9 +1,11 @@
 {
   "active_plan": "/home/luuuxuuz/work/poke/.sisyphus/plans/poke-encrypt-debug-plan.md",
   "started_at": "2026-03-11T11:40:00.000Z",
+  "completed_at": "2026-03-11T11:50:00.000Z",
   "session_ids": ["ses_323b02d5affeebuEe6iXBZjedJ"],
   "plan_name": "poke-encrypt-debug-plan",
   "worktree_path": "/home/luuuxuuz/work/poke",
   "agent": "atlas",
-  "status": "in_progress"
+  "status": "completed",
+  "result": "SUCCESS - All tasks T1-T9 and F1-F4 completed. Final: FIRST_MISMATCH_STAGE=KERNEL_EA, ROOT_CAUSE=MULTIPLE_FACTORS"
 }
