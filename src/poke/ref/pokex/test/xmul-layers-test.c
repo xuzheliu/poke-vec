@@ -179,6 +179,42 @@ fp2_52_equal_local(const fp2_52t *a, const fp2_52t *b)
     return fp52_equal_local(a->re, b->re) && fp52_equal_local(a->im, b->im);
 }
 
+static int
+cmp_point_projective_local(const ec_point_t *a, const ec_point_t *b)
+{
+    int a_zero = fp2_is_zero(&a->x) && fp2_is_zero(&a->z);
+    int b_zero = fp2_is_zero(&b->x) && fp2_is_zero(&b->z);
+    fp2_t lhs;
+    fp2_t rhs;
+
+    if (a_zero || b_zero) {
+        return a_zero && b_zero;
+    }
+
+    fp2_mul(&lhs, &a->x, &b->z);
+    fp2_mul(&rhs, &b->x, &a->z);
+    fp2_sub(&lhs, &lhs, &rhs);
+    return fp2_is_zero(&lhs);
+}
+
+static int
+point64_all_zero(const ec_point_t *p)
+{
+    return fp2_is_zero(&p->x) && fp2_is_zero(&p->z);
+}
+
+static void
+clear_scalar_bits(digit_t out[7])
+{
+    memset(out, 0, 7 * sizeof(digit_t));
+}
+
+static void
+copy_scalar_words(digit_t dst[7], const digit_t src[7])
+{
+    memcpy(dst, src, 7 * sizeof(digit_t));
+}
+
 static void
 pack_fp4_4(fp4_52 *v,
            const fp52_t a0,
@@ -564,6 +600,35 @@ typedef struct layer4_snapshot_t {
     int c24_all_zero;
 } layer4_snapshot_t;
 
+typedef struct xmul_boundary_t {
+    ec_point_52t slot_points[4];
+    fp2_52t eb_a24_x;
+    fp2_52t eb_a24_z;
+    fp2_52t eab_a24_x;
+    fp2_52t eab_a24_z;
+    digit_t w1[7];
+    digit_t w2[7];
+    unsigned kbits;
+} xmul_boundary_t;
+
+typedef enum xmul_case_class_t {
+    XMUL_CASE_PASS = 0,
+    XMUL_CASE_INPUT_BUG,
+    XMUL_CASE_INTERNAL_BUG
+} xmul_case_class_t;
+
+static const char *
+xmul_case_class_name(xmul_case_class_t c)
+{
+    if (c == XMUL_CASE_PASS) {
+        return "PASS";
+    }
+    if (c == XMUL_CASE_INPUT_BUG) {
+        return "INPUT_BUG";
+    }
+    return "INTERNAL_BUG";
+}
+
 static int
 local_ibz_random_unit(ibz_t *q, const ibz_t *modulus)
 {
@@ -588,7 +653,8 @@ run_encrypt_prefix_case(const poke_pk_t *pk,
                         const digit_t beta_scalar[NWORDS_ORDER],
                         const digit_t omega_scalar[NWORDS_ORDER],
                         const digit_t omega_inv_scalar[NWORDS_ORDER],
-                        layer4_snapshot_t *snap)
+                        layer4_snapshot_t *snap,
+                        xmul_boundary_t *captured_boundary)
 {
     ec_basis_52t e0_two, e0_xy, e0_three, ea_two, ea_xy, ea_three;
     ec_curve_t e0_64;
@@ -730,6 +796,20 @@ run_encrypt_prefix_case(const poke_pk_t *pk,
     snap->inputs_all_zero_count += point52_all_zero(&pts1[0]);
     snap->inputs_all_zero_count += point52_all_zero(&pts1[1]);
 
+    if (captured_boundary != NULL) {
+        captured_boundary->slot_points[0] = pts[0];
+        captured_boundary->slot_points[1] = pts[1];
+        captured_boundary->slot_points[2] = pts1[0];
+        captured_boundary->slot_points[3] = pts1[1];
+        memcpy(&captured_boundary->eb_a24_x, &eb_a24.X, sizeof(fp2_52t));
+        memcpy(&captured_boundary->eb_a24_z, &eb_a24.Z, sizeof(fp2_52t));
+        memcpy(&captured_boundary->eab_a24_x, &eab_a24.X, sizeof(fp2_52t));
+        memcpy(&captured_boundary->eab_a24_z, &eab_a24.Z, sizeof(fp2_52t));
+        copy_scalar_words(captured_boundary->w1, omega_scalar);
+        copy_scalar_words(captured_boundary->w2, omega_inv_scalar);
+        captured_boundary->kbits = 129;
+    }
+
     xMUL_4x1x1x2w(&pts[0],
                   &pts[1],
                   &pts1[0],
@@ -788,8 +868,8 @@ run_layer4_pipeline_localization(int rounds)
             return 0;
         }
 
-        run_encrypt_prefix_case(&pk, 0, beta_scalar, omega_scalar, omega_inv_scalar, &buggy);
-        run_encrypt_prefix_case(&pk, 1, beta_scalar, omega_scalar, omega_inv_scalar, &fixed);
+        run_encrypt_prefix_case(&pk, 0, beta_scalar, omega_scalar, omega_inv_scalar, &buggy, NULL);
+        run_encrypt_prefix_case(&pk, 1, beta_scalar, omega_scalar, omega_inv_scalar, &fixed, NULL);
 
         ibz_finalize(&A);
         ibz_finalize(&omega_inv);
@@ -853,6 +933,203 @@ run_layer4_pipeline_localization(int rounds)
     return pass;
 }
 
+static int
+capture_real_boundary(xmul_boundary_t *boundary)
+{
+    poke_sk_t sk;
+    poke_pk_t pk;
+    ibz_t beta, omega, omega_inv, A;
+    digit_t beta_scalar[NWORDS_ORDER] = {0};
+    digit_t omega_scalar[NWORDS_ORDER] = {0};
+    digit_t omega_inv_scalar[NWORDS_ORDER] = {0};
+    layer4_snapshot_t snap;
+
+    memset(&sk, 0, sizeof(sk));
+    memset(&pk, 0, sizeof(pk));
+    memset(boundary, 0, sizeof(*boundary));
+
+    ibz_init(&beta);
+    ibz_init(&omega);
+    ibz_init(&omega_inv);
+    ibz_init(&A);
+
+    ibz_div_2exp(&A, &TORSION_PLUS_2POWER, 2);
+    local_ibz_random_unit(&beta, &TORSION_PLUS_3POWER);
+    local_ibz_random_unit(&omega, &A);
+    ibz_invmod(&omega_inv, &omega, &A);
+    ibz_to_digits(beta_scalar, &beta);
+    ibz_to_digits(omega_scalar, &omega);
+    ibz_to_digits(omega_inv_scalar, &omega_inv);
+
+    if (!keygen(&sk, &pk)) {
+        ibz_finalize(&A);
+        ibz_finalize(&omega_inv);
+        ibz_finalize(&omega);
+        ibz_finalize(&beta);
+        printf("[xMUL-boundary] keygen failed during boundary capture\n");
+        return 0;
+    }
+
+    run_encrypt_prefix_case(&pk, 0, beta_scalar, omega_scalar, omega_inv_scalar, &snap, boundary);
+
+    ibz_finalize(&A);
+    ibz_finalize(&omega_inv);
+    ibz_finalize(&omega);
+    ibz_finalize(&beta);
+    return 1;
+}
+
+static xmul_case_class_t
+run_lane_oracle_case(const char *label,
+                     const xmul_boundary_t *boundary,
+                     const digit_t w1[7],
+                     const digit_t w2[7],
+                     unsigned kbits,
+                     int print_lane_lines)
+{
+    ec_point_52t vec_in[4];
+    ec_point_52t vec_out52[4];
+    ec_point_t scalar_in[4], vec_out[4], scalar_out[4];
+    ec_point_t eb_a24_64, eab_a24_64;
+    int has_internal = 0;
+    int has_input = 0;
+
+    vec_in[0] = boundary->slot_points[0];
+    vec_in[1] = boundary->slot_points[1];
+    vec_in[2] = boundary->slot_points[2];
+    vec_in[3] = boundary->slot_points[3];
+
+    ec52to64(&scalar_in[0], &vec_in[0]);
+    ec52to64(&scalar_in[1], &vec_in[1]);
+    ec52to64(&scalar_in[2], &vec_in[2]);
+    ec52to64(&scalar_in[3], &vec_in[3]);
+
+    vec_out52[0] = vec_in[0];
+    vec_out52[1] = vec_in[1];
+    vec_out52[2] = vec_in[2];
+    vec_out52[3] = vec_in[3];
+
+    xMUL_4x1x1x2w(&vec_out52[0],
+                  &vec_out52[1],
+                  &vec_out52[2],
+                  &vec_out52[3],
+                  w1,
+                  w2,
+                  kbits,
+                  &boundary->eb_a24_x,
+                  &boundary->eab_a24_x,
+                  &boundary->eb_a24_z,
+                  &boundary->eab_a24_z);
+
+    ec52to64(&vec_out[0], &vec_out52[0]);
+    ec52to64(&vec_out[1], &vec_out52[1]);
+    ec52to64(&vec_out[2], &vec_out52[2]);
+    ec52to64(&vec_out[3], &vec_out52[3]);
+
+    fp2_52to64_local(&eb_a24_64.x, &boundary->eb_a24_x);
+    fp2_52to64_local(&eb_a24_64.z, &boundary->eb_a24_z);
+    fp2_52to64_local(&eab_a24_64.x, &boundary->eab_a24_x);
+    fp2_52to64_local(&eab_a24_64.z, &boundary->eab_a24_z);
+
+    for (int lane = 0; lane < 4; lane++) {
+        const digit_t *lane_scalar = (lane == 0 || lane == 2) ? w1 : w2;
+        const ec_point_t *lane_a24 = (lane < 2) ? &eb_a24_64 : &eab_a24_64;
+        const char *curve_id = (lane < 2) ? "EB" : "EAB";
+        const char *scalar_id = (lane == 0 || lane == 2) ? "w1" : "w2";
+        int input_zero = point64_all_zero(&scalar_in[lane]);
+        int scalar_zero;
+        int vec_zero;
+        int eq;
+
+        xMULv2(&scalar_out[lane], &scalar_in[lane], lane_scalar, (int)kbits, lane_a24);
+        scalar_zero = point64_all_zero(&scalar_out[lane]);
+        vec_zero = point64_all_zero(&vec_out[lane]);
+        eq = cmp_point_projective_local(&scalar_out[lane], &vec_out[lane]);
+
+        if (print_lane_lines) {
+            printf("XMUL_LANE case=%s lane=%d curve=%s scalar=%s input_zero=%d output_zero_scalar=%d output_zero_vector=%d eq=%s\n",
+                   label,
+                   lane,
+                   curve_id,
+                   scalar_id,
+                   input_zero,
+                   scalar_zero,
+                   vec_zero,
+                   eq ? "PASS" : "FAIL");
+        }
+
+        if (!eq) {
+            if (input_zero) {
+                has_input = 1;
+            } else {
+                has_internal = 1;
+            }
+        }
+
+        if (scalar_zero && vec_zero && !input_zero) {
+            has_internal = 1;
+        }
+    }
+
+    if (has_internal) {
+        return XMUL_CASE_INTERNAL_BUG;
+    }
+    if (has_input) {
+        return XMUL_CASE_INPUT_BUG;
+    }
+    return XMUL_CASE_PASS;
+}
+
+static int
+run_xmul_boundary_classification(void)
+{
+    xmul_boundary_t boundary;
+    digit_t zero_scalar[7];
+    digit_t one_scalar[7];
+    digit_t topbit_scalar[7];
+    xmul_case_class_t real_case;
+    xmul_case_class_t case_k0;
+    xmul_case_class_t case_k1;
+    xmul_case_class_t case_top;
+    xmul_case_class_t case_real_mix;
+    const char *token;
+
+    clear_scalar_bits(zero_scalar);
+    clear_scalar_bits(one_scalar);
+    clear_scalar_bits(topbit_scalar);
+    one_scalar[0] = 1;
+    topbit_scalar[2] = 1;
+
+    if (!capture_real_boundary(&boundary)) {
+        return 0;
+    }
+
+    printf("[xMUL-boundary] frozen real boundary lane oracle\n");
+    real_case = run_lane_oracle_case("real_boundary", &boundary, boundary.w1, boundary.w2, boundary.kbits, 1);
+
+    printf("[xMUL-boundary] edge-case matrix\n");
+    case_k0 = run_lane_oracle_case("kbits0", &boundary, zero_scalar, zero_scalar, 0, 1);
+    case_k1 = run_lane_oracle_case("kbits1", &boundary, one_scalar, zero_scalar, 1, 1);
+    case_top = run_lane_oracle_case("top_bit_only_129", &boundary, topbit_scalar, topbit_scalar, 129, 1);
+    case_real_mix = run_lane_oracle_case("mixed_real_captured", &boundary, boundary.w1, boundary.w2, boundary.kbits, 1);
+
+    printf("XMUL_EDGE_CASE case=kbits0 verdict=%s\n", xmul_case_class_name(case_k0));
+    printf("XMUL_EDGE_CASE case=kbits1 verdict=%s\n", xmul_case_class_name(case_k1));
+    printf("XMUL_EDGE_CASE case=top_bit_only_129 verdict=%s\n", xmul_case_class_name(case_top));
+    printf("XMUL_EDGE_CASE case=mixed_real_captured verdict=%s\n", xmul_case_class_name(case_real_mix));
+
+    if (real_case == XMUL_CASE_PASS) {
+        token = "XMUL_BOUNDARY_PASS";
+    } else if (real_case == XMUL_CASE_INPUT_BUG) {
+        token = "XMUL_BOUNDARY_INPUT_BUG";
+    } else {
+        token = "XMUL_BOUNDARY_INTERNAL_BUG";
+    }
+
+    printf("%s\n", token);
+    return 1;
+}
+
 int
 main(int argc, char **argv)
 {
@@ -879,13 +1156,15 @@ main(int argc, char **argv)
     int l2 = run_layer2_xdbladd_from_keygen(rounds);
     int l3 = run_layer3_xmul_4way(rounds);
     int l4 = run_layer4_pipeline_localization(rounds);
+    int l5 = run_xmul_boundary_classification();
 
     printf("------------------------------------------------------------\n");
     printf("Layer1: %s\n", l1 ? "PASS" : "FAIL");
     printf("Layer2: %s\n", l2 ? "PASS" : "FAIL");
     printf("Layer3: %s\n", l3 ? "PASS" : "FAIL");
     printf("Layer4: %s\n", l4 ? "PASS" : "FAIL");
+    printf("Layer5: %s\n", l5 ? "PASS" : "FAIL");
     printf("------------------------------------------------------------\n");
 
-    return (l1 && l2 && l3 && l4) ? 0 : 1;
+    return (l1 && l2 && l3 && l4 && l5) ? 0 : 1;
 }

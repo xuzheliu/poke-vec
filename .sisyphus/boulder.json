@@ -1,8 +1,8 @@
 {
-  "active_plan": "/home/luuuxuuz/work/poke/.sisyphus/plans/poke-ladder3pt-kernel-debug.md",
-  "started_at": "2026-03-11T10:33:58.720Z",
+  "active_plan": "/home/luuuxuuz/work/poke/.sisyphus/plans/xmul-4x1x1x2w-debug-plan.md",
+  "started_at": "2026-03-11T11:15:00.000Z",
   "session_ids": ["ses_323b02d5affeebuEe6iXBZjedJ"],
-  "plan_name": "poke-ladder3pt-kernel-debug",
+  "plan_name": "xmul-4x1x1x2w-debug-plan",
   "worktree_path": "/home/luuuxuuz/work/poke",
   "agent": "atlas",
   "status": "in_progress"

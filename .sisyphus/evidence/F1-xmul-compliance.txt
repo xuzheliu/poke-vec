@@ -1,0 +1,13 @@
+F1 Plan Compliance Audit
+
+Result: PASS (with one documentation drift note)
+
+Checks
+- Acceptance criteria for Task 4 evidence are met: lane-by-lane outputs present, edge-case matrix present, and final token `XMUL_BOUNDARY_PASS` present in `.sisyphus/evidence/task-4-xmul-boundary-classification.log`.
+- Acceptance criteria for Task 6 evidence are met: handoff log includes `HANDOFF_VERDICT: XMUL_VALIDATED_SHIFT_UPSTREAM` and first non-xMUL boundary at `vec_biscalar_8x1w_vs_xDBLMUL`.
+- Acceptance criteria for Task 7 evidence are met: regression bundle links Task 6 and includes `FINAL_CLASSIFICATION: xMUL validated and upstream fault remains at vec_biscalar_8x1w`.
+- Required evidence files exist: Task 4 main + edge logs, Task 6 handoff log, Task 7 regression log.
+- Classification tokens are present in evidence: `XMUL_BOUNDARY_PASS`, `XMUL_VALIDATED_SHIFT_UPSTREAM`, `FINAL_CLASSIFICATION`.
+
+Note
+- `.sisyphus/plans/xmul-4x1x1x2w-debug-plan.md` still contains an older "Tasks Not Required" status section that does not reflect current T4/T6/T7 completion, but evidence artifacts do reflect completion.

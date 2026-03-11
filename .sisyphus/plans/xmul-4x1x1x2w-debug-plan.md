@@ -221,7 +221,7 @@ Wave 2: conditional localization based on the boundary verdict, followed by focu
 
   **Commit**: YES | Message: `test(poke): freeze pre-xmul vector boundary` | Files: `src/poke/ref/pokex/test/xmul-layers-test.c`, `src/poke/ref/pokex/test/poke-encrypt-vec-fixtures.h`, `src/poke/ref/poke_lvl1/test/CMakeLists.txt`
 
-- [ ] 4. Classify `xMUL_4x1x1x2w` with a Lane-by-Lane Scalar Oracle
+- [x] 4. Classify `xMUL_4x1x1x2w` with a Lane-by-Lane Scalar Oracle
 
   **What to do**: On the frozen boundary from Task 3, run scalar `xMULv2` per lane with the exact curve/scalar mapping from the real call site; compare vector and scalar outputs using the existing projective-equality pattern plus explicit zero-input and zero-output checks; emit one final classification token: `XMUL_BOUNDARY_PASS`, `XMUL_BOUNDARY_INPUT_BUG`, or `XMUL_BOUNDARY_INTERNAL_BUG`. Include a minimal edge-case matrix alongside the real boundary: `kbits=0`, `kbits=1`, top-bit-only within 129 bits, and one mixed real captured case.
   **Must NOT do**: Do not compare RADIX-52 and RADIX-64 limbs directly; do not mark xMUL green if both scalar and vector collapse to invalid all-zero states without explaining why.
@@ -305,7 +305,7 @@ Wave 2: conditional localization based on the boundary verdict, followed by focu
 
   **Commit**: YES | Message: `fix(ec): localize and correct xmul 4-way divergence` | Files: `src/ec/ref/poke_ecx/curve.c`, `src/gf/ref/poke_lvl1/fp2_vec.c`, `src/poke/ref/pokex/test/xmul-layers-test.c`
 
-- [ ] 6. If `xMUL` Passes, Reclassify the Fault Upstream or at the Tail Boundary
+- [x] 6. If `xMUL` Passes, Reclassify the Fault Upstream or at the Tail Boundary
 
   **What to do**: When Task 4 reports `XMUL_BOUNDARY_PASS` or `XMUL_BOUNDARY_INPUT_BUG`, stop treating `xMUL_4x1x1x2w` as the primary suspect. Use the existing `vec_3isog`, vector-tail layout, and tail-replay tests to identify the first non-xMUL boundary that diverges, and emit a clean handoff verdict such as `XMUL_VALIDATED_SHIFT_UPSTREAM` or `XMUL_INPUT_CONTRACT_BROKEN`. Use `build/` for these tail tests because that tree already registers `poke-encrypt-vec-tail.test_poke_lvl1` and `poke-encrypt-vec-layout.test_poke_lvl1`; keep the xMUL verdict anchored to `build-debug/` evidence.
   **Must NOT do**: Do not sneak in fixes for `vec_biscalar_8x1w` or ciphertext mapping unless the task is explicitly scoped to classification/handoff; do not rewrite historical markdown as part of this task.
@@ -349,7 +349,7 @@ Wave 2: conditional localization based on the boundary verdict, followed by focu
 
   **Commit**: YES | Message: `test(poke): reclassify xmul and isolate upstream vector faults` | Files: `src/poke/ref/pokex/test/xmul-layers-test.c`, `src/poke/ref/pokex/test/poke-encrypt-vec-tail-test.c`, `src/poke/ref/pokex/test/poke-encrypt-vec-layout-test.c`
 
-- [ ] 7. Seal the Verdict with a Focused Regression Bundle
+- [x] 7. Seal the Verdict with a Focused Regression Bundle
 
   **What to do**: After either Task 5 or Task 6 completes, run the minimum regression set that proves the final classification is stable and store a concise verdict bundle. If xMUL was fixed internally, confirm the frozen-boundary classification and the xMUL section in `vec-ec.test_poke_lvl1` are green in `build-debug/`. If xMUL was validated and scope shifted, confirm the xMUL boundary remains green while the upstream/downstream handoff marker remains unchanged.
   **Must NOT do**: Do not expand this task into a full protocol cleanup; do not reopen boundary-classification logic unless the regression bundle contradicts the earlier verdict.
@@ -390,10 +390,10 @@ Wave 2: conditional localization based on the boundary verdict, followed by focu
   **Commit**: YES | Message: `test(poke): lock xmul verdict with regression evidence` | Files: `src/poke/ref/pokex/test/xmul-layers-test.c`, `src/ec/ref/poke_lvl1/test/vec-ec-test.c`, `src/poke/ref/pokex/test/poke-encrypt-vec-tail-test.c`, `src/poke/ref/pokex/test/poke-encrypt-vec-layout-test.c`
 
 ## Final Verification Wave (4 parallel agents, ALL must APPROVE)
-- [ ] F1. Plan Compliance Audit - oracle
-- [ ] F2. Code Quality Review - unspecified-high
-- [ ] F3. Real Manual QA - unspecified-high
-- [ ] F4. Scope Fidelity Check - deep
+- [x] F1. Plan Compliance Audit - oracle
+- [x] F2. Code Quality Review - unspecified-high
+- [x] F3. Real Manual QA - unspecified-high
+- [x] F4. Scope Fidelity Check - deep
 
 ## Commit Strategy
 - Commit only after the xMUL boundary verdict is stable.
