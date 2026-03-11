@@ -1,0 +1,31 @@
+Internal ctest changing into directory: /home/luuuxuuz/work/poke/build
+UpdateCTestConfiguration  from :/home/luuuxuuz/work/poke/build/DartConfiguration.tcl
+Parse Config file:/home/luuuxuuz/work/poke/build/DartConfiguration.tcl
+UpdateCTestConfiguration  from :/home/luuuxuuz/work/poke/build/DartConfiguration.tcl
+Parse Config file:/home/luuuxuuz/work/poke/build/DartConfiguration.tcl
+Test project /home/luuuxuuz/work/poke/build
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 24
+    Start 24: poke-encrypt-ladder-protocol-shape.test_poke_lvl1
+
+24: Test command: /home/luuuxuuz/work/poke/build/src/poke/ref/poke_lvl1/test/poke-encrypt-ladder-protocol-shape.test_poke_lvl1 "1"
+24: Working Directory: /home/luuuxuuz/work/poke/build/src/poke/ref/poke_lvl1/test
+24: Test timeout computed to be: 1500
+24: PROTOCOL_SHAPE_INPUT lane=0 label=E0 fingerprint=1ac6cbc266a8547ae3aa3f112dd848b0
+24: PROTOCOL_SHAPE_INPUT lane=1 label=EA fingerprint=e7b067bfcf877ba94cca065169921a82
+24: PROTOCOL_SHAPE_LANE lane=0 label=E0 status=PASS
+24: PROTOCOL_SHAPE_LANE lane=1 label=EA status=FAIL
+24: PROTOCOL_SHAPE_RESULT=E0_PASS_EA_FAIL
+1/1 Test #24: poke-encrypt-ladder-protocol-shape.test_poke_lvl1 ...   Passed    0.02 sec
+
+The following tests passed:
+	poke-encrypt-ladder-protocol-shape.test_poke_lvl1
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.02 sec

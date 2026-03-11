@@ -1,0 +1,32 @@
+Internal ctest changing into directory: /home/luuuxuuz/work/poke/build
+UpdateCTestConfiguration  from :/home/luuuxuuz/work/poke/build/DartConfiguration.tcl
+Parse Config file:/home/luuuxuuz/work/poke/build/DartConfiguration.tcl
+UpdateCTestConfiguration  from :/home/luuuxuuz/work/poke/build/DartConfiguration.tcl
+Parse Config file:/home/luuuxuuz/work/poke/build/DartConfiguration.tcl
+Test project /home/luuuxuuz/work/poke/build
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 25
+    Start 25: poke-encrypt-ladder-lane-swap.test_poke_lvl1
+
+25: Test command: /home/luuuxuuz/work/poke/build/src/poke/ref/poke_lvl1/test/poke-encrypt-ladder-lane-swap.test_poke_lvl1 "1"
+25: Working Directory: /home/luuuxuuz/work/poke/build/src/poke/ref/poke_lvl1/test
+25: Test timeout computed to be: 1500
+25: LANE_SWAP_MODE mode=A lane=0 payload=E0 status=PASS
+25: LANE_SWAP_MODE mode=A lane=1 payload=EA status=FAIL
+25: LANE_SWAP_MODE mode=B lane=0 payload=EA status=FAIL
+25: LANE_SWAP_MODE mode=B lane=1 payload=E0 status=PASS
+25: LANE_SWAP_RESULT=FOLLOWS_EA_DATA
+25: LANE_SWAP_HYPOTHESIS=CALL_ORDER_HYPOTHESIS_DOWNGRADED
+1/1 Test #25: poke-encrypt-ladder-lane-swap.test_poke_lvl1 ...   Passed    0.03 sec
+
+The following tests passed:
+	poke-encrypt-ladder-lane-swap.test_poke_lvl1
+
+100% tests passed, 0 tests failed out of 1
+
+Total Test time (real) =   0.03 sec

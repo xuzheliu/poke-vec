@@ -1,0 +1,37 @@
+FINAL_VERDICT=EA_INPUT_CLASS_FAILURE
+
+This is not a `poke.c` call-order bug.
+
+Rationale:
+
+1. Lane-swap experiment (T3): LANE_SWAP_RESULT=FOLLOWS_EA_DATA
+   The mismatch follows the EA payload class, not the lane index.
+   When lanes are swapped (EA in lane 0, E0 in lane 1), the failure
+   follows the EA data, proving it's not a call-order or packing issue.
+
+2. Lane-decouple experiment (T4): LANE_DECOUPLE_RESULT=NO_CROSS_LANE_COUPLING
+   - E0_E0 mode: both lanes PASS
+   - EA_EA mode: both lanes FAIL
+   - E0_EA mode: E0 PASS, EA FAIL
+   
+   The EA-side failure occurs even in homogeneous EA/EA mode where
+   no cross-lane interference is possible. This proves the EA inputs
+   are intrinsically problematic, not affected by lane coupling.
+
+3. Why ladder3pt-compare.test_poke_lvl1 passes:
+   The standalone test uses same-curve (E0/E0) homogeneous inputs only.
+   It exercises BASIS_THREE on CURVE_E0 for both lanes, never touching
+   the EA-side basis/curve combination that fails in the protocol.
+   
+   The protocol-shaped mixed-lane test (E0/EA heterogeneous) reveals
+   the failure that the same-curve sanity test cannot detect.
+
+Conclusion:
+The discrepancy is caused by EA_INPUT_CLASS_FAILURE - the vectorized
+ladder3pt_2x4x1x1w fails specifically for EA-side inputs (pk->PQ3 on
+pk->EA curve), not due to poke.c call order or cross-lane coupling.
+
+Evidence files:
+- .sisyphus/evidence/task-3-lane-swap.txt
+- .sisyphus/evidence/task-4-lane-decouple.txt
+- .sisyphus/evidence/task-6-regression-output.txt

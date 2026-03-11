@@ -1,13 +1,9 @@
 {
-  "active_plan": "/home/luuuxuuz/work/poke/.sisyphus/plans/poke-encrypt-debug-plan.md",
-  "started_at": "2026-03-10T12:17:29.075Z",
-  "completed_at": null,
-  "session_ids": [
-    "ses_32866d01cffe4dzyufxu27UuE6"
-  ],
-  "plan_name": "poke-encrypt-debug-plan",
+  "active_plan": "/home/luuuxuuz/work/poke/.sisyphus/plans/poke-ladder3pt-kernel-debug.md",
+  "started_at": "2026-03-11T10:33:58.720Z",
+  "session_ids": ["ses_323b02d5affeebuEe6iXBZjedJ"],
+  "plan_name": "poke-ladder3pt-kernel-debug",
   "worktree_path": "/home/luuuxuuz/work/poke",
   "agent": "atlas",
-  "status": "in_progress",
-  "result": null
+  "status": "in_progress"
 }

@@ -1,0 +1,11 @@
+Command run #1: ctest --test-dir build -V -R "poke-encrypt-ladder-protocol-shape.test_poke_lvl1"
+PROTOCOL_SHAPE_INPUT lane=0 label=E0 fingerprint=1ac6cbc266a8547ae3aa3f112dd848b0
+PROTOCOL_SHAPE_INPUT lane=1 label=EA fingerprint=e7b067bfcf877ba94cca065169921a82
+PROTOCOL_SHAPE_RESULT=E0_PASS_EA_FAIL
+
+Command run #2: ctest --test-dir build -V -R "poke-encrypt-ladder-protocol-shape.test_poke_lvl1"
+PROTOCOL_SHAPE_INPUT lane=0 label=E0 fingerprint=1ac6cbc266a8547ae3aa3f112dd848b0
+PROTOCOL_SHAPE_INPUT lane=1 label=EA fingerprint=e7b067bfcf877ba94cca065169921a82
+PROTOCOL_SHAPE_RESULT=E0_PASS_EA_FAIL
+
+Determinism check: fingerprints and final result token are identical across both runs.

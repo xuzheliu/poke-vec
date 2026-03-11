@@ -1,0 +1,5 @@
+Test  #9: ladder3pt-deep.test_poke_lvl1
+Test #10: ladder3pt-compare.test_poke_lvl1
+Test #24: poke-encrypt-ladder-protocol-shape.test_poke_lvl1
+Test #25: ladder3pt-protocol-shaped-mixed-lane.test_poke_lvl1
+Both test types are registered

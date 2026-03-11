@@ -198,6 +198,9 @@ main(int argc, char **argv)
         loops = (unsigned)parsed;
     }
 
+    printf("COVERAGE_CLASS=SAME_CURVE_SANITY\n");
+    printf("SAME_CURVE_SANITY loops=%u\n", loops);
+
     ec_curve_normalize_A24(&curve);
 
     for (unsigned i = 0; i < loops; i++) {
@@ -222,6 +225,6 @@ main(int argc, char **argv)
         }
     }
 
-    printf("PASS loops=%u\n", loops);
+    printf("SAME_CURVE_SANITY result=PASS loops=%u\n", loops);
     return 0;
 }

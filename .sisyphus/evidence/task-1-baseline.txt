@@ -1,0 +1,11 @@
+Task 1 baseline evidence bundle (frozen current behavior)
+
+Command: ctest --test-dir build -V -R "poke-encrypt-stage-kernel.test_poke_lvl1|poke-encrypt-full-diff.test_poke_lvl1"
+KERNEL_STAGE_STATUS stage=KERNEL_E0 status=PASS
+KERNEL_STAGE_STATUS stage=KERNEL_EA status=FAIL
+FIRST_MISMATCH_STAGE=KERNEL_EA
+
+Command: ctest --test-dir build -V -R "ladder3pt-compare.test_poke_lvl1"
+ladder3pt-compare.test_poke_lvl1 PASS loops=200
+
+Audit note: The standalone EC ladder compare is same-curve sanity coverage only and does not cover heterogeneous E0/EA lanes, so it does not reproduce the mixed-lane protocol call shape.
