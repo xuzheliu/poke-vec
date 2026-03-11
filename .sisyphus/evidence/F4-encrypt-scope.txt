@@ -1,0 +1,17 @@
+Final Verification F4 - Scope Fidelity Check
+Date: 2026-03-11
+Verdict: PARTIAL_PASS
+
+Scope checks:
+1) No changes to src/poke/ref/pokex/poke.c: CONFIRMED.
+2) No changes to core crypto implementation modules (gf/ec/hd/id2iso/klpt/quaternion runtime sources): CONFIRMED for audited debug harness commit set.
+3) Harness/debug code changes are present under src/poke/ref/pokex/test/: CONFIRMED.
+
+Deviation from strict path-only scope:
+- Additional non-harness files were modified in the audited change set:
+  - src/poke/ref/poke_lvl1/test/CMakeLists.txt (test registration)
+  - .sisyphus/* plan/evidence/notepad files
+
+Conclusion:
+- Cryptographic implementation fidelity is preserved (no production-path edits).
+- Strict "only src/poke/ref/pokex/test/ modified" criterion is not fully met due to expected test registration and evidence bookkeeping files.

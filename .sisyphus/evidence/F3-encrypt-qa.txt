@@ -1,0 +1,41 @@
+Final Verification F3 - Real Manual QA
+Date: 2026-03-11
+Verdict: PARTIAL_FAIL
+
+Executed QA runs:
+1) Core debug harness set (fixture/comparison/ct-fields/kernel/isog/mask/layout/tail): PASS (8/8)
+   - SCALAR_REPLAY_READY observed
+   - CANONICAL_COMPARE_PASS observed
+   - A24_TO_AC_PASS observed
+   - FIRST_MISMATCH_STAGE=KERNEL_EA (kernel)
+   - FIRST_MISMATCH_STAGE=ISOG_EAB_CURVE (isog)
+   - FIRST_MISMATCH_STAGE=XMUL_EAB_PQ2 (mask)
+   - ROOT_CAUSE=MULTIPLE_FACTORS (ct-fields)
+   - TAIL_MAPPING_CONFIRMED observed
+
+2) Determinism checks:
+   - poke-encrypt-full-diff.test_poke_lvl1 run twice: FIRST_MISMATCH_STAGE=KERNEL_EA in both runs.
+   - poke-encrypt-ct-fields.test_poke_lvl1 run twice: ROOT_CAUSE=MULTIPLE_FACTORS in both runs.
+
+3) Correlation check:
+   - poke-encrypt-decrypt-correlation.test_poke_lvl1: FIRST_MISMATCH_STAGE=KERNEL_EA, CORRELATION=NO_FAIL, DECRYPT_PREP/DIM2_EVAL pass in all tested modes.
+
+4) Regression guards:
+   - vec-ec.test_poke_lvl1: PASS
+   - ladder3pt-compare.test_poke_lvl1: PASS
+   - biscalar-8x.test_poke_lvl1: PASS
+   - poke-encrypt-vec-layout.test_poke_lvl1: PASS
+   - poke-encrypt-vec-tail.test_poke_lvl1: PASS
+
+5) Build status:
+   - Targeted lvl1 debug targets build: PASS.
+   - Full repository build currently fails outside verification scope at poke_lvl3 due to missing fp431_vec.h include.
+
+Compliance findings:
+- Manual QA runtime outputs are consistent and deterministic.
+- Stored evidence classification is stale:
+  - task-3-ct-fields.txt contains ROOT_CAUSE=UPSTREAM_STATE
+  - Current verified result is ROOT_CAUSE=MULTIPLE_FACTORS
+
+Conclusion:
+- Runtime QA passes, but evidence-package correctness check fails due to stale classification artifact(s).

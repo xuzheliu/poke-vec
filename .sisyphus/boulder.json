@@ -1,11 +1,9 @@
 {
-  "active_plan": "/home/luuuxuuz/work/poke/.sisyphus/plans/xmul-4x1x1x2w-debug-plan.md",
-  "started_at": "2026-03-11T11:15:00.000Z",
-  "completed_at": "2026-03-11T11:35:00.000Z",
+  "active_plan": "/home/luuuxuuz/work/poke/.sisyphus/plans/poke-encrypt-debug-plan.md",
+  "started_at": "2026-03-11T11:40:00.000Z",
   "session_ids": ["ses_323b02d5affeebuEe6iXBZjedJ"],
-  "plan_name": "xmul-4x1x1x2w-debug-plan",
+  "plan_name": "poke-encrypt-debug-plan",
   "worktree_path": "/home/luuuxuuz/work/poke",
   "agent": "atlas",
-  "status": "completed",
-  "result": "SUCCESS - T4/T6/T7 completed. Final verdict: xMUL validated, fault at vec_biscalar_8x1w"
+  "status": "in_progress"
 }
