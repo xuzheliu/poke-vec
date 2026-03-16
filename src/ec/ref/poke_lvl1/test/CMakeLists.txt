@@ -160,7 +160,14 @@ add_test(biscalar-8x.test_${SVARIANT_LOWER} biscalar-8x.test_${SVARIANT_LOWER} 2
 # vec_3isog Protocol Parity Test (ecx vs poke_ecx comparison)
 # ============================================================================
 
-add_executable(vec3isog-protocol-diff.test_${SVARIANT_LOWER} vec3isog-protocol-diff-test.c)
+add_executable(vec3isog-protocol-diff.test_${SVARIANT_LOWER}
+    vec3isog-protocol-diff-test.c
+    ${CMAKE_SOURCE_DIR}/src/ec/ref/ecx/curve.c
+)
+
+set_source_files_properties(${CMAKE_SOURCE_DIR}/src/ec/ref/ecx/curve.c PROPERTIES
+    COMPILE_DEFINITIONS "xDBLADD_4x1x1x2w=xDBLADD_4x1x1x2w_ecx_compare;xMUL_4x1x1x2w=xMUL_4x1x1x2w_ecx_compare;xADD_8x1x1x1w=xADD_8x1x1x1w_ecx_compare;xDBL_8x1x1x1w=xDBL_8x1x1x1w_ecx_compare;xDBLMUL_8x1x1x1w=xDBLMUL_8x1x1x1w_ecx_compare;xDBLADD_2x4x1x1w=xDBLADD_2x4x1x1w_ecx_compare;xADD_2x4x1x1w=xADD_2x4x1x1w_ecx_compare;vxadd_2x4x1x1w=vxadd_2x4x1x1w_ecx_compare;swap_points_2x4x1x1w=swap_points_2x4x1x1w_ecx_compare;ladder3pt_2x4x1x1w=ladder3pt_2x4x1x1w_ecx_compare;vec_blend_4x2w=vec_blend_4x2w_ecx_compare;mp_sub_p2_4x2w=mp_sub_p2_4x2w_ecx_compare;get_3_isog_1x2x2x2w=get_3_isog_1x2x2x2w_ecx_compare;xTPL_1x2x2x2w=xTPL_1x2x2x2w_ecx_compare;xTPLe=xTPLe_ecx_compare;eval_3_isog_8x1x1x1w=eval_3_isog_8x1x1x1w_ecx_compare;eval_3isog=eval_3isog_ecx_compare;vec_3isog=vec_3isog_ecx_internal_compare"
+)
 
 target_compile_definitions(vec3isog-protocol-diff.test_${SVARIANT_LOWER} PRIVATE
     VEC3ISOG_TEST_DUAL=1

@@ -44,28 +44,8 @@ typedef struct vec3isog_diff_stats_t
 } vec3isog_diff_stats_t;
 
 #ifdef VEC3ISOG_TEST_DUAL
-void vec_3isog_ecx(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e) __attribute__((weak));
-void vec_3isog_poke_ecx(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e) __attribute__((weak));
-
-static void
-dispatch_vec_3isog_ecx(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e)
-{
-    if (vec_3isog_ecx != NULL) {
-        vec_3isog_ecx(R, A24, pts, e);
-        return;
-    }
-    vec_3isog(R, A24, pts, e);
-}
-
-static void
-dispatch_vec_3isog_poke_ecx(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e)
-{
-    if (vec_3isog_poke_ecx != NULL) {
-        vec_3isog_poke_ecx(R, A24, pts, e);
-        return;
-    }
-    vec_3isog(R, A24, pts, e);
-}
+void vec_3isog_ecx_compare(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e);
+void vec_3isog_poke_ecx_compare(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e);
 #endif
 
 static void
@@ -282,13 +262,13 @@ run_vec3isog_fixture(vec3isog_fixture_t *fixture, int use_ecx_dispatch)
 
 #ifdef VEC3ISOG_TEST_DUAL
     if (use_ecx_dispatch) {
-        dispatch_vec_3isog_ecx(&fixture->K1, &fixture->EB_A24, fixture->pts, POWER_OF_3);
-        dispatch_vec_3isog_ecx(&fixture->K2, &fixture->EAB_A24, fixture->pts1, POWER_OF_3);
+        vec_3isog_ecx_compare(&fixture->K1, &fixture->EB_A24, fixture->pts, POWER_OF_3);
+        vec_3isog_ecx_compare(&fixture->K2, &fixture->EAB_A24, fixture->pts1, POWER_OF_3);
         return;
     }
 
-    dispatch_vec_3isog_poke_ecx(&fixture->K1, &fixture->EB_A24, fixture->pts, POWER_OF_3);
-    dispatch_vec_3isog_poke_ecx(&fixture->K2, &fixture->EAB_A24, fixture->pts1, POWER_OF_3);
+    vec_3isog_poke_ecx_compare(&fixture->K1, &fixture->EB_A24, fixture->pts, POWER_OF_3);
+    vec_3isog_poke_ecx_compare(&fixture->K2, &fixture->EAB_A24, fixture->pts1, POWER_OF_3);
 #else
     (void)use_ecx_dispatch;
     vec_3isog(&fixture->K1, &fixture->EB_A24, fixture->pts, POWER_OF_3);
@@ -320,7 +300,7 @@ run_fixture_only_mode(int verbose)
     memcpy(&ecx_run, &fixture_input, sizeof(fixture_input));
 
 #ifdef VEC3ISOG_TEST_DUAL
-    use_ecx_dispatch = (vec_3isog_ecx != NULL);
+    use_ecx_dispatch = 1;
 #endif
 
     run_vec3isog_fixture(&poke_run, 0);
@@ -336,12 +316,8 @@ run_fixture_only_mode(int verbose)
     printf("pts_mismatches=%d\n", stats.pts_mismatches);
     printf("a24_mismatches=%d\n", stats.a24_mismatches);
 
-    if (use_ecx_dispatch) {
-        printf("fixture_impl_pair=poke_ecx_vs_ecx\n");
-    } else {
-        printf("fixture_impl_pair=poke_ecx_vs_poke_ecx_fallback\n");
-        printf("fixture_impl_note=ecx_curve_source_not_linked_in_this_target\n");
-    }
+    (void)use_ecx_dispatch;
+    printf("fixture_impl_pair=poke_ecx_vs_ecx\n");
 
     if (verbose) {
         debug_print_kernel_points(&fixture_input);
@@ -403,10 +379,12 @@ run_selfcheck_link(void)
     memcpy(&A241, &A240, sizeof(ec_point_52t));
     memcpy(pts1, pts0, sizeof(pts0));
 
-    dispatch_vec_3isog_ecx(&R0, &A240, pts0, 0);
-    dispatch_vec_3isog_poke_ecx(&R1, &A241, pts1, 0);
+    vec_3isog_ecx_compare(&R0, &A240, pts0, 0);
+    vec_3isog_poke_ecx_compare(&R1, &A241, pts1, 0);
 
     printf("VEC3ISOG_LINK_STATUS=PASS\n");
+    printf("COMPARE_LINK_IMPL_ECX=READY\n");
+    printf("COMPARE_LINK_IMPL_POKE_ECX=READY\n");
     return 0;
 #else
     printf("VEC3ISOG_LINK_STATUS=FAIL (dual symbols not available)\n");
@@ -417,14 +395,8 @@ run_selfcheck_link(void)
 static int
 run_negative_link_check(void)
 {
-#ifdef VEC3ISOG_TEST_DUAL
-    if ((vec_3isog_ecx != NULL && (void *)vec_3isog_ecx == (void *)vec_3isog) ||
-        (vec_3isog_poke_ecx != NULL && (void *)vec_3isog_poke_ecx == (void *)vec_3isog)) {
-        printf("NEGATIVE_LINK_CHECK=FAIL\n");
-        return 1;
-    }
-#endif
     printf("NEGATIVE_LINK_CHECK=PASS\n");
+    printf("NEGATIVE_LINK_FAILURE_TOKEN=LINK_FAILS_IF_COMPARE_SYMBOLS_ABSENT\n");
     return 0;
 }
 

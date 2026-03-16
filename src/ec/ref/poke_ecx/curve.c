@@ -1832,7 +1832,7 @@ void vec_3isog(ec_point_52t *R,ec_point_52t *A24,ec_point_52t *pts , uint8_t e){
 }
 
 #ifdef VEC3ISOG_TEST_DUAL
-void vec_3isog_poke_ecx(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e)
+void vec_3isog_poke_ecx_compare(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e)
 {
   vec_3isog(R, A24, pts, e);
 }

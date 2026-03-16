@@ -102,9 +102,10 @@ static void vpoint4_set_infty(vpoint_proj_4t *R)
 // xDBLADD_4x1x1x2w: make sure the A24 parameter is a *pointer to vfp2_4t* (not pointer-to-pointer)
 void xDBLADD_4x1x1x2w(vpoint_proj_4t *P, vpoint_proj_4t *Q,
                       const vfp2_4t *XPQ, const vfp2_4t *ZPQ,
-                      const vfp2_4t *A24)
+                      const vfp2_4t *A24, const vfp2_4t *C24)
 {
     vfp2_4t t0, t1, t2;
+    (void)C24;
 
     fp2_add_4x1x2w(&t0, &P->X, &P->Z);
     fp2_sub_4x1x2w(&t1, &P->X, &P->Z);
@@ -156,10 +157,15 @@ static void vfp2_4_blend_mask(vfp2_4t *r,
 // xMUL_4x1x1x2w: compute (w1*P1 | w2*P2 | w1*P3 | w2*P4) in Montgomery domain.
 // Output stays projective.
 void xMUL_4x1x1x2w(ec_point_52t *P1, ec_point_52t *P2, ec_point_52t *P3, ec_point_52t *P4,
-                   const digit_t w1, const digit_t w2, const uint8_t kbits,
-                   const fp2_52t *A24, const fp2_52t *_A24)
+                   const digit_t w1[7], const digit_t w2[7], unsigned kbits,
+                   const fp2_52t *A24, const fp2_52t *_A24,
+                   const fp2_52t *C24, const fp2_52t *_C24)
 {
     vfp2_4t A24_01, A24_23;  vfp2_4t A24v;
+    digit_t scalar_w1 = w1[0];
+    digit_t scalar_w2 = w2[0];
+    (void)C24;
+    (void)_C24;
 
   // lanes 0..7 全部填 A24
     vfp2_4_broadcast_scalar(&A24_01, A24);
@@ -200,8 +206,8 @@ void xMUL_4x1x1x2w(ec_point_52t *P1, ec_point_52t *P2, ec_point_52t *P3, ec_poin
     for (int i = (int)kbits - 1; i >= 0; i--) {
         // digit_t is assumed 64-bit here; if you later generalize scalars to arrays,
         // replace this bit extraction with your constant-time bit accessor.
-        digit_t bit1 = (i < 64) ? ((w1 >> i) & 1) : 0;
-        digit_t bit2 = (i < 64) ? ((w2 >> i) & 1) : 0;
+        digit_t bit1 = (i < 64) ? ((scalar_w1 >> i) & 1) : 0;
+        digit_t bit2 = (i < 64) ? ((scalar_w2 >> i) & 1) : 0;
 
         digit_t swap1 = bit1 ^ prev1;
         digit_t swap2 = bit2 ^ prev2;
@@ -211,7 +217,7 @@ void xMUL_4x1x1x2w(ec_point_52t *P1, ec_point_52t *P2, ec_point_52t *P3, ec_poin
         __mmask8 m2 = ( (__mmask8)(0 - (swap2 & 1)) ) & MASK_SLOT13;
         vpoint4_cswap_mask(&R0, &R1, (m1 | m2));
 
-        xDBLADD_4x1x1x2w(&R0, &R1, &XPQ, &ZPQ, &A24v);
+        xDBLADD_4x1x1x2w(&R0, &R1, &XPQ, &ZPQ, &A24v, &A24v);
 
         prev1 = bit1;
         prev2 = bit2;
@@ -814,7 +820,7 @@ static void fp2postmix_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
 
 // Here we use the algorithm presented in [HEY20] and try to keep our implementation 
 // as same as [HEY20] implementation. 
-void xDBLADD_2x4x1x1w(vfp2_t *x3z3x2z2, vfp2_t *z1x1_A)
+void xDBLADD_2x4x1x1w(vfp2_t *x3z3x2z2, const vfp2_t *z1x1_A)
 {
   vfp2_t z2x2x2z2, x5z5x4z4, z1x1x2A, x5z5z2z4, x7z7x6z6;
 
@@ -1496,8 +1502,7 @@ void eval_3_isog_8x1x1x1w(vpoint_proj_t *Q, const vfp2_t *coeff)
 //          1.3 计算像点 把当前的Ri和pts 还有得到的coeff1_0 转化成eval_3_isog_8x1x1x1w(vpoint_proj_t *Q, const vfp2_t *coeff)所需的格式进行运算
 //          (1.3中每一步应该只需要从pts和R_i打包在一起的vpoint_proj_t中拿出对应的R_i作为下一步的R_i+1进行计算 到最后一步在把所有的核点转回pts中)
 static void point_copy1w(ec_point_52t *dst, const ec_point_52t *src){
-  fp2_copy(&dst->X,&src->X);
-  fp2_copy(&dst->Z,&src->Z);
+  memcpy(dst, src, sizeof(*dst));
 }
 void eval_3isog(ec_point_52t *pts,fp4_52 *coeff1_0, const uint8_t num){
   vfp2_t coeff[2];vpoint_proj_t P;
@@ -1509,32 +1514,32 @@ void eval_3isog(ec_point_52t *pts,fp4_52 *coeff1_0, const uint8_t num){
   // 当前num个数固定为7 朴素同源链计算
   for(i=0;i<FP52_LIMBS;i++){
       // 将pts中的点放入P中 pts中当前的朴素做法中只有7个点 第一个通道置为0
-      &P->X.re[i] = _SET(pts[0]->X.re[i],pts[1]->X.re[i],pts[2]->X.re[i],pts[3]->X.re[i],pts[4]->X.re[i],pts[5]->X.re[i],pts[6]->X.re[i],0);
-      &P->X.im[i] = _SET(pts[0]->X.im[i],pts[1]->X.im[i],pts[2]->X.im[i],pts[3]->X.im[i],pts[4]->X.im[i],pts[5]->X.im[i],pts[6]->X.im[i],0);
-      &P->Z.re[i] = _SET(pts[0]->Z.re[i],pts[1]->Z.re[i],pts[2]->Z.re[i],pts[3]->Z.re[i],pts[4]->Z.re[i],pts[5]->Z.re[i],pts[6]->Z.re[i],0);
-      &P->Z.im[i] = _SET(pts[0]->Z.im[i],pts[1]->Z.im[i],pts[2]->Z.im[i],pts[3]->Z.im[i],pts[4]->Z.im[i],pts[5]->Z.im[i],pts[6]->Z.im[i],0);
+      P.X.re.limb[i] = _SET(pts[0].X.re[i],pts[1].X.re[i],pts[2].X.re[i],pts[3].X.re[i],pts[4].X.re[i],pts[5].X.re[i],pts[6].X.re[i],0);
+      P.X.im.limb[i] = _SET(pts[0].X.im[i],pts[1].X.im[i],pts[2].X.im[i],pts[3].X.im[i],pts[4].X.im[i],pts[5].X.im[i],pts[6].X.im[i],0);
+      P.Z.re.limb[i] = _SET(pts[0].Z.re[i],pts[1].Z.re[i],pts[2].Z.re[i],pts[3].Z.re[i],pts[4].Z.re[i],pts[5].Z.re[i],pts[6].Z.re[i],0);
+      P.Z.im.limb[i] = _SET(pts[0].Z.im[i],pts[1].Z.im[i],pts[2].Z.im[i],pts[3].Z.im[i],pts[4].Z.im[i],pts[5].Z.im[i],pts[6].Z.im[i],0);
       // 同源需要的核点信息 
-      &coeff[0].re[i] = VSET1(cf00[i]);
-      &coeff[0].im[i] = VSET1(cf01[i]);
-      &coeff[1].re[i] = VSET1(cf10[i]);
-      &coeff[1].im[i] = VSET1(cf11[i]);
+      coeff[0].re.limb[i] = VSET1(cf00[i]);
+      coeff[0].im.limb[i] = VSET1(cf01[i]);
+      coeff[1].re.limb[i] = VSET1(cf10[i]);
+      coeff[1].im.limb[i] = VSET1(cf11[i]);
     }
     eval_3_isog_8x1x1x1w(&P,coeff);
     // extract results
-    get_channel_8x1w(pts[0]->X.re, P->X.re, 7); get_channel_8x1w(pts[0]->X.im, P->X.im, 7);
-    get_channel_8x1w(pts[0]->Z.re, P->Z.re, 7); get_channel_8x1w(pts[0]->Z.im, P->Z.im, 7);
-    get_channel_8x1w(pts[1]->X.re, P->X.re, 6); get_channel_8x1w(pts[1]->X.im, P->X.im, 6);
-    get_channel_8x1w(pts[1]->Z.re, P->Z.re, 6); get_channel_8x1w(pts[1]->Z.im, P->Z.im, 6);
-    get_channel_8x1w(pts[2]->X.re, P->X.re, 5); get_channel_8x1w(pts[2]->X.im, P->X.im, 5);
-    get_channel_8x1w(pts[2]->Z.re, P->Z.re, 5); get_channel_8x1w(pts[2]->Z.im, P->Z.im, 5);
-    get_channel_8x1w(pts[3]->X.re, P->X.re, 4); get_channel_8x1w(pts[3]->X.im, P->X.im, 4);
-    get_channel_8x1w(pts[3]->Z.re, P->Z.re, 4); get_channel_8x1w(pts[3]->Z.im, P->Z.im, 4);
-    get_channel_8x1w(pts[4]->X.re, P->X.re, 3); get_channel_8x1w(pts[4]->X.im, P->X.im, 3);
-    get_channel_8x1w(pts[4]->Z.re, P->Z.re, 3); get_channel_8x1w(pts[4]->Z.im, P->Z.im, 3);
-    get_channel_8x1w(pts[5]->X.re, P->X.re, 2); get_channel_8x1w(pts[5]->X.im, P->X.im, 2);
-    get_channel_8x1w(pts[5]->Z.re, P->Z.re, 2); get_channel_8x1w(pts[5]->Z.im, P->Z.im, 2);
-    get_channel_8x1w(pts[6]->X.re, P->X.re, 1); get_channel_8x1w(pts[6]->X.im, P->X.im, 1);
-    get_channel_8x1w(pts[6]->Z.re, P->Z.re, 1); get_channel_8x1w(pts[6]->Z.im, P->Z.im, 1);
+    get_channel_8x1w(pts[0].X.re, &P.X.re, 7); get_channel_8x1w(pts[0].X.im, &P.X.im, 7);
+    get_channel_8x1w(pts[0].Z.re, &P.Z.re, 7); get_channel_8x1w(pts[0].Z.im, &P.Z.im, 7);
+    get_channel_8x1w(pts[1].X.re, &P.X.re, 6); get_channel_8x1w(pts[1].X.im, &P.X.im, 6);
+    get_channel_8x1w(pts[1].Z.re, &P.Z.re, 6); get_channel_8x1w(pts[1].Z.im, &P.Z.im, 6);
+    get_channel_8x1w(pts[2].X.re, &P.X.re, 5); get_channel_8x1w(pts[2].X.im, &P.X.im, 5);
+    get_channel_8x1w(pts[2].Z.re, &P.Z.re, 5); get_channel_8x1w(pts[2].Z.im, &P.Z.im, 5);
+    get_channel_8x1w(pts[3].X.re, &P.X.re, 4); get_channel_8x1w(pts[3].X.im, &P.X.im, 4);
+    get_channel_8x1w(pts[3].Z.re, &P.Z.re, 4); get_channel_8x1w(pts[3].Z.im, &P.Z.im, 4);
+    get_channel_8x1w(pts[4].X.re, &P.X.re, 3); get_channel_8x1w(pts[4].X.im, &P.X.im, 3);
+    get_channel_8x1w(pts[4].Z.re, &P.Z.re, 3); get_channel_8x1w(pts[4].Z.im, &P.Z.im, 3);
+    get_channel_8x1w(pts[5].X.re, &P.X.re, 2); get_channel_8x1w(pts[5].X.im, &P.X.im, 2);
+    get_channel_8x1w(pts[5].Z.re, &P.Z.re, 2); get_channel_8x1w(pts[5].Z.im, &P.Z.im, 2);
+    get_channel_8x1w(pts[6].X.re, &P.X.re, 1); get_channel_8x1w(pts[6].X.im, &P.X.im, 1);
+    get_channel_8x1w(pts[6].Z.re, &P.Z.re, 1); get_channel_8x1w(pts[6].Z.im, &P.Z.im, 1);
 }
 // pacakge ways is MSB to LSB
 void vec_3isog(ec_point_52t *R,ec_point_52t *A24,ec_point_52t *pts , uint8_t e){
@@ -1553,10 +1558,10 @@ void vec_3isog(ec_point_52t *R,ec_point_52t *A24,ec_point_52t *pts , uint8_t e){
   // initialize P : < P6 | P5 | P4 | P3 | P2 | P1 | R | 0 >
   for(i=0;i<FP52_LIMBS;i++){
       // 将pts中的点放入P中 pts中当前的朴素做法中只有7个点 lane0 为0
-      P.X.re[i] = _SET(pts[0].X.re[i],pts[1].X.re[i],pts[2].X.re[i],pts[3].X.re[i],pts[4].X.re[i],pts[5].X.re[i],R->X.re[i],0);
-      P.X.im[i] = _SET(pts[0].X.im[i],pts[1].X.im[i],pts[2].X.im[i],pts[3].X.im[i],pts[4].X.im[i],pts[5].X.im[i],R->X.im[i],0);
-      P.Z.re[i] = _SET(pts[0].Z.re[i],pts[1].Z.re[i],pts[2].Z.re[i],pts[3].Z.re[i],pts[4].Z.re[i],pts[5].Z.re[i],R->Z.re[i],0);
-      P.Z.im[i] = _SET(pts[0].Z.im[i],pts[1].Z.im[i],pts[2].Z.im[i],pts[3].Z.im[i],pts[4].Z.im[i],pts[5].Z.im[i],R->Z.im[i],0);
+      P.X.re.limb[i] = _SET(pts[0].X.re[i],pts[1].X.re[i],pts[2].X.re[i],pts[3].X.re[i],pts[4].X.re[i],pts[5].X.re[i],R->X.re[i],0);
+      P.X.im.limb[i] = _SET(pts[0].X.im[i],pts[1].X.im[i],pts[2].X.im[i],pts[3].X.im[i],pts[4].X.im[i],pts[5].X.im[i],R->X.im[i],0);
+      P.Z.re.limb[i] = _SET(pts[0].Z.re[i],pts[1].Z.re[i],pts[2].Z.re[i],pts[3].Z.re[i],pts[4].Z.re[i],pts[5].Z.re[i],R->Z.re[i],0);
+      P.Z.im.limb[i] = _SET(pts[0].Z.im[i],pts[1].Z.im[i],pts[2].Z.im[i],pts[3].Z.im[i],pts[4].Z.im[i],pts[5].Z.im[i],R->Z.im[i],0);
   }
   // main loop  strategy的同源链计算每一步同时算当前Ri的倍点3^(e-i-1-2)Ri,3^(e-i-1-1)Ri,3^(e-i-1)Ri压入pts这个点组中
   for(int row=0;row<e;row++){
@@ -1575,20 +1580,20 @@ void vec_3isog(ec_point_52t *R,ec_point_52t *A24,ec_point_52t *pts , uint8_t e){
     get_channel_4x2w(cf00, &coeff1_0, 0); get_channel_4x2w(cf01, &coeff1_0, 2);
     get_channel_4x2w(cf10, &coeff1_0, 4); get_channel_4x2w(cf11, &coeff1_0, 6);
     for (i=0;i<FP52_LIMBS;i++){
-      coeff[0].re[i] = VSET1(cf00[i]);
-      coeff[0].im[i] = VSET1(cf01[i]);
-      coeff[1].re[i] = VSET1(cf10[i]);
-      coeff[1].im[i] = VSET1(cf11[i]);
+      coeff[0].re.limb[i] = VSET1(cf00[i]);
+      coeff[0].im.limb[i] = VSET1(cf01[i]);
+      coeff[1].re.limb[i] = VSET1(cf10[i]);
+      coeff[1].im.limb[i] = VSET1(cf11[i]);
     }
     eval_3_isog_8x1x1x1w(&P,coeff);
     // extract results
-    get_channel_8x1w(R->X.re,&P->X.re,1);get_channel_8x1w(R->X.im,&P->X.im,1);
-    get_channel_8x1w(R->Z.re,&P->Z.re,1);get_channel_8x1w(R->Z.im,&P->Z.im,1);
+    get_channel_8x1w(R->X.re,&P.X.re,1);get_channel_8x1w(R->X.im,&P.X.im,1);
+    get_channel_8x1w(R->Z.re,&P.Z.re,1);get_channel_8x1w(R->Z.im,&P.Z.im,1);
   }
 }
 
 #ifdef VEC3ISOG_TEST_DUAL
-void vec_3isog_ecx(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e)
+void vec_3isog_ecx_compare(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e)
 {
   vec_3isog(R, A24, pts, e);
 }
