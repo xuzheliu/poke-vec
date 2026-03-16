@@ -1778,57 +1778,85 @@ void eval_3isog(ec_point_52t *pts,fp4_52 *coeff1_0, const uint8_t num){
 }
 // pacakge ways is MSB to LSB
 void vec_3isog(ec_point_52t *R,ec_point_52t *A24,ec_point_52t *pts , uint8_t e){
-  ec_isog_odd_t phi;
-  ec_curve_t image;
-  ec_point_t A24_64;
-  ec_point_t scalar_pts[6];
+  fp4_52 vR,C24_A24plus,coeff1_0;
   int i;
+  ec_point_52t R_tmp;
+  vfp2_t coeff[2];vpoint_proj_t P;
+  fp52_t cf00, cf01, cf10, cf11;
 
-  ec52to64(&A24_64, A24);
-  A24_to_AC(&phi.curve, &A24_64);
-  ec52to64(&phi.ker_plus, R);
-  ec_set_zero(&phi.ker_minus);
-
-  for (i = 0; i < P_LEN + M_LEN; i++) {
-    phi.degree[i] = 0;
-  }
-  phi.degree[0] = (uint16_t)e;
-
-  for (i = 0; i < 6; i++) {
-    ec52to64(&scalar_pts[i], &pts[i]);
+  for (i = 0; i < 5; i++) {
+    C24_A24plus.zmm[i] = _SET(
+      (i + 5 < FP52_LIMBS ? A24->Z.im[i + 5] : 0), A24->Z.im[i],
+      (i + 5 < FP52_LIMBS ? A24->Z.re[i + 5] : 0), A24->Z.re[i],
+      (i + 5 < FP52_LIMBS ? A24->X.im[i + 5] : 0), A24->X.im[i],
+      (i + 5 < FP52_LIMBS ? A24->X.re[i + 5] : 0), A24->X.re[i]);
   }
 
-#ifdef VEC3_ISOG_TRACE
-  printf("[VEC3_ISOG_TRACE] vec_3isog inputs to ec_eval_three:\n");
-  printf("  phi.ker_plus.x.re[0] = 0x%016lx\n", (unsigned long)phi.ker_plus.x.re[0]);
-  printf("  phi.curve.A.re[0] = 0x%016lx\n", (unsigned long)phi.curve.A.re[0]);
-  printf("  phi.curve.C.re[0] = 0x%016lx\n", (unsigned long)phi.curve.C.re[0]);
-  printf("  phi.degree[0] = %d\n", phi.degree[0]);
-  printf("  scalar_pts[0].x.re[0] = 0x%016lx\n", (unsigned long)scalar_pts[0].x.re[0]);
-#endif
-
-  ec_eval_three(&image, &phi, scalar_pts, 6);
-  A24_to_AC(&phi.curve, &A24_64);
-  ec52to64(&phi.ker_plus, R);
-  ec_set_zero(&phi.ker_minus);
-
-  for (i = 0; i < P_LEN + M_LEN; i++) {
-    phi.degree[i] = 0;
-  }
-  phi.degree[0] = (uint16_t)e;
-
-  for (i = 0; i < 6; i++) {
-    ec52to64(&scalar_pts[i], &pts[i]);
+  for (i = 0; i < FP52_LIMBS; i++) {
+    P.X.re.limb[i] = _SET(pts[0].X.re[i],pts[1].X.re[i],pts[2].X.re[i],pts[3].X.re[i],pts[4].X.re[i],pts[5].X.re[i],R->X.re[i],0);
+    P.X.im.limb[i] = _SET(pts[0].X.im[i],pts[1].X.im[i],pts[2].X.im[i],pts[3].X.im[i],pts[4].X.im[i],pts[5].X.im[i],R->X.im[i],0);
+    P.Z.re.limb[i] = _SET(pts[0].Z.re[i],pts[1].Z.re[i],pts[2].Z.re[i],pts[3].Z.re[i],pts[4].Z.re[i],pts[5].Z.re[i],R->Z.re[i],0);
+    P.Z.im.limb[i] = _SET(pts[0].Z.im[i],pts[1].Z.im[i],pts[2].Z.im[i],pts[3].Z.im[i],pts[4].Z.im[i],pts[5].Z.im[i],R->Z.im[i],0);
   }
 
-  ec_eval_three(&image, &phi, scalar_pts, 6);
+  for (int row = 0; row < e; row++) {
+    for (i = 0; i < 5; i++) {
+      vR.zmm[i] = _SET(
+        (i + 5 < FP52_LIMBS ? R->X.im[i + 5] : 0), R->X.im[i],
+        (i + 5 < FP52_LIMBS ? R->X.re[i + 5] : 0), R->X.re[i],
+        (i + 5 < FP52_LIMBS ? R->Z.im[i + 5] : 0), R->Z.im[i],
+        (i + 5 < FP52_LIMBS ? R->Z.re[i + 5] : 0), R->Z.re[i]);
+    }
 
-  for (i = 0; i < 6; i++) {
-    ec64to52(&pts[i], &scalar_pts[i]);
+    xTPLe(&vR,&R_tmp,&C24_A24plus,e-row-1);
+    get_3_isog_1x2x2x2w(&vR,&C24_A24plus,&coeff1_0);
+    get_channel_4x2w(cf00, &coeff1_0, 0);
+    get_channel_4x2w(cf01, &coeff1_0, 2);
+    get_channel_4x2w(cf10, &coeff1_0, 4);
+    get_channel_4x2w(cf11, &coeff1_0, 6);
+
+    for (i = 0; i < FP52_LIMBS; i++) {
+      coeff[0].re.limb[i] = VSET1(cf00[i]);
+      coeff[0].im.limb[i] = VSET1(cf01[i]);
+      coeff[1].re.limb[i] = VSET1(cf10[i]);
+      coeff[1].im.limb[i] = VSET1(cf11[i]);
+    }
+
+    eval_3_isog_8x1x1x1w(&P,coeff);
+    get_channel_8x1w(R->X.re, &P.X.re, 1);
+    get_channel_8x1w(R->X.im, &P.X.im, 1);
+    get_channel_8x1w(R->Z.re, &P.Z.re, 1);
+    get_channel_8x1w(R->Z.im, &P.Z.im, 1);
   }
 
-  AC_to_A24(&A24_64, &image);
-  ec64to52(A24, &A24_64);
+  get_channel_8x1w(pts[0].X.re, &P.X.re, 7);
+  get_channel_8x1w(pts[0].X.im, &P.X.im, 7);
+  get_channel_8x1w(pts[0].Z.re, &P.Z.re, 7);
+  get_channel_8x1w(pts[0].Z.im, &P.Z.im, 7);
+  get_channel_8x1w(pts[1].X.re, &P.X.re, 6);
+  get_channel_8x1w(pts[1].X.im, &P.X.im, 6);
+  get_channel_8x1w(pts[1].Z.re, &P.Z.re, 6);
+  get_channel_8x1w(pts[1].Z.im, &P.Z.im, 6);
+  get_channel_8x1w(pts[2].X.re, &P.X.re, 5);
+  get_channel_8x1w(pts[2].X.im, &P.X.im, 5);
+  get_channel_8x1w(pts[2].Z.re, &P.Z.re, 5);
+  get_channel_8x1w(pts[2].Z.im, &P.Z.im, 5);
+  get_channel_8x1w(pts[3].X.re, &P.X.re, 4);
+  get_channel_8x1w(pts[3].X.im, &P.X.im, 4);
+  get_channel_8x1w(pts[3].Z.re, &P.Z.re, 4);
+  get_channel_8x1w(pts[3].Z.im, &P.Z.im, 4);
+  get_channel_8x1w(pts[4].X.re, &P.X.re, 3);
+  get_channel_8x1w(pts[4].X.im, &P.X.im, 3);
+  get_channel_8x1w(pts[4].Z.re, &P.Z.re, 3);
+  get_channel_8x1w(pts[4].Z.im, &P.Z.im, 3);
+  get_channel_8x1w(pts[5].X.re, &P.X.re, 2);
+  get_channel_8x1w(pts[5].X.im, &P.X.im, 2);
+  get_channel_8x1w(pts[5].Z.re, &P.Z.re, 2);
+  get_channel_8x1w(pts[5].Z.im, &P.Z.im, 2);
+  get_channel_4x2w(A24->X.re,&C24_A24plus,0);
+  get_channel_4x2w(A24->X.im,&C24_A24plus,2);
+  get_channel_4x2w(A24->Z.re,&C24_A24plus,4);
+  get_channel_4x2w(A24->Z.im,&C24_A24plus,6);
 }
 
 #ifdef VEC3ISOG_TEST_DUAL

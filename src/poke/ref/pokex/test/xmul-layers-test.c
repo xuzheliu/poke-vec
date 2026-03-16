@@ -1146,6 +1146,7 @@ main(int argc, char **argv)
     srand(20260215);
 
     printf("============================================================\n");
+    printf("CONTRACT_STATUS=NORMALIZED_A_OVER_C\n");
     printf("xMUL 4-way layered debug test (Layer1->Layer4)\n");
     printf("Layer2 uses keygen-generated legal points as requested\n");
     printf("============================================================\n");

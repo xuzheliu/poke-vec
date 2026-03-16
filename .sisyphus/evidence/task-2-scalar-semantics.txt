@@ -1,0 +1,47 @@
+TASK=2_SCALAR_SEMANTICS
+TEST=ctest --test-dir build -V -R poke-encrypt-ladder-scalar-shape.test_poke_lvl1
+RUN_COUNT=2
+REPRODUCIBLE=YES
+CONTRACT_STATUS=NORMALIZED_A_OVER_C
+EA_SCALAR_SEMANTICS=DISAGREE
+SCALAR_ORACLE_STATUS=MISMATCH
+SCALAR_PROTOCOL_LANE_E0=PASS
+SCALAR_PROTOCOL_LANE_EA=FAIL
+VECTOR_PROTOCOL_LANE_E0=PASS
+VECTOR_PROTOCOL_LANE_EA=PASS
+SCALAR_SAME_CURVE_LANE_E0=PASS
+SCALAR_SAME_CURVE_LANE_EA=PASS
+VECTOR_SAME_CURVE_LANE_E0=PASS
+VECTOR_SAME_CURVE_LANE_EA=PASS
+STANDALONE_SHAPE_STATUS=UNDER_COVERS_PROTOCOL
+VECTOR_PATH_PRE_REBASE=NO
+INTERPRETATION=after_contract_rebase_scalar_xDBLMUL_still_splits_from_the_bounded_scalar_ladder_on_EA_protocol_inputs_while_the_vector_ladder_matches_the_bounded_scalar_ladder_on_both_protocol_lanes
+
+RUN1 SCALAR_ORACLE_SHAPE shape=PROTOCOL lane=0 status=PASS
+RUN1 SCALAR_ORACLE_SHAPE shape=PROTOCOL lane=1 status=FAIL
+RUN1 VECTOR_ORACLE_SHAPE shape=PROTOCOL lane=0 status=PASS
+RUN1 VECTOR_ORACLE_SHAPE shape=PROTOCOL lane=1 status=PASS
+RUN1 SCALAR_ORACLE_SHAPE shape=SAME_CURVE lane=0 status=PASS
+RUN1 SCALAR_ORACLE_SHAPE shape=SAME_CURVE lane=1 status=PASS
+RUN1 VECTOR_ORACLE_SHAPE shape=SAME_CURVE lane=0 status=PASS
+RUN1 VECTOR_ORACLE_SHAPE shape=SAME_CURVE lane=1 status=PASS
+RUN1 SCALAR_ORACLE_STATUS=MISMATCH
+RUN1 STANDALONE_SHAPE_STATUS=UNDER_COVERS_PROTOCOL
+
+RUN2 SCALAR_ORACLE_SHAPE shape=PROTOCOL lane=0 status=PASS
+RUN2 SCALAR_ORACLE_SHAPE shape=PROTOCOL lane=1 status=FAIL
+RUN2 VECTOR_ORACLE_SHAPE shape=PROTOCOL lane=0 status=PASS
+RUN2 VECTOR_ORACLE_SHAPE shape=PROTOCOL lane=1 status=PASS
+RUN2 SCALAR_ORACLE_SHAPE shape=SAME_CURVE lane=0 status=PASS
+RUN2 SCALAR_ORACLE_SHAPE shape=SAME_CURVE lane=1 status=PASS
+RUN2 VECTOR_ORACLE_SHAPE shape=SAME_CURVE lane=0 status=PASS
+RUN2 VECTOR_ORACLE_SHAPE shape=SAME_CURVE lane=1 status=PASS
+RUN2 SCALAR_ORACLE_STATUS=MISMATCH
+RUN2 STANDALONE_SHAPE_STATUS=UNDER_COVERS_PROTOCOL
+
+REFERENCE src/poke/ref/pokex/test/poke-encrypt-ladder-scalar-shape.c:131 ROLE=EA_xDBLMUL_oracle
+REFERENCE src/poke/ref/pokex/test/poke-encrypt-ladder-scalar-shape.c:153 ROLE=EA_bounded_scalar_ladder_oracle
+REFERENCE src/poke/ref/pokex/test/poke-encrypt-ladder-scalar-shape.c:320 ROLE=aggregate_scalar_oracle_status
+REFERENCE src/poke/ref/pokex/test/poke-encrypt-ladder-scalar-shape.c:321 ROLE=standalone_under_covers_logic
+
+SUMMARY=after_contract_rebase_the_scalar_shape_harness_reproducibly_shows_that_protocol_shaped_EA_inputs_break_xDBLMUL_vs_bounded_scalar_ladder_agreement_while_the_vector_ladder_matches_the_bounded_scalar_ladder_and_same_curve_sanity_still_passes

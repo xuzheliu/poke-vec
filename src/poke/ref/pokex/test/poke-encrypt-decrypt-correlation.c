@@ -270,6 +270,8 @@ main(void)
     int any_dim2_fail = 0;
     int ok = 1;
 
+    printf("CONTRACT_STATUS=NORMALIZED_A_OVER_C\n");
+
     if (!encrypt(&vector_ct,
                  &fixture->pk,
                  fixture->message,

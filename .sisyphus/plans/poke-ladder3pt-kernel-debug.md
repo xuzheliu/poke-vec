@@ -1,399 +1,417 @@
 # POKE Ladder3pt Kernel Debug
 
 ## TL;DR
-> **Summary**: Prove why protocol-level POKE encrypt replay fails first at `KERNEL_EA` even though `ladder3pt-compare.test_poke_lvl1` passes, by reproducing the exact heterogeneous-lane call shape from `poke.c` and falsifying three competing explanations: lane order, EA-side input class, and cross-lane coupling.
+> **Summary**: Refactor the current ladder-kernel debug work so the executor first audits and normalizes the caller contract for `ladder3pt_2x4x1x1w` across the entire encrypt-debug harness family, then re-runs the EA-shaped scalar/vector matrix to decide whether the remaining mismatch is a bad test setup, an EA-domain precondition issue, or a real kernel bug.
 > **Deliverables**:
-> - Protocol-shaped ladder differential harnesses that classify root cause without modifying production code
-> - Evidence showing whether mismatch follows lane index, EA-side data, or lane coupling
-> - Permanent regression coverage that distinguishes standalone same-curve sanity from protocol-shaped mixed-lane correctness
+> - Contract-audit evidence covering every current encrypt-ladder caller/harness
+> - Rebased scalar-oracle and protocol-shaped kernel evidence under the normalized `A:C = (A/C:1)` contract
+> - Updated lane-swap / lane-decouple interpretation after contract cleanup
+> - A final problem-summary document with `PRE_NORMALIZATION_MISSET_TESTS=` and `POST_NORMALIZATION_VERDICT=`
 > **Effort**: Medium
 > **Parallel**: YES - 2 waves
-> **Critical Path**: T1 -> T2 -> T3/T4/T5 -> T6 -> T7
+> **Critical Path**: T1 -> T2/T3 -> T4 -> T5/T6 -> T7
 
 ## Context
 ### Original Request
-Explain why `ladder3pt_2x4x1x1w` and `xDBLMUL` diverge immediately in `poke.c` / `poke_1way` encryption-stage comparison, while `src/ec/ref/poke_lvl1/test/ladder3pt-compare-test.c` passes, and produce a debug plan that determines whether the issue is call order in `poke.c` or a problem in test setup.
+Deeply debug why `poke.c` and `poke_1way.c` encryption-stage computation of `P + beta * Q` does not align between vector `ladder3pt_2x4x1x1w` and scalar `xDBLMUL`, first checking whether the current tests are set up correctly, and refactor the existing plan based on `.sisyphus/plans/poke-ladder3pt-kernel-debug.md`.
 
 ### Interview Summary
-- Existing protocol-shaped evidence already isolates the first mismatch to `KERNEL_EA`, not `KERNEL_E0`, via `.sisyphus/evidence/task-4-kernel.txt:19`, `.sisyphus/evidence/task-4-kernel.txt:20`, `.sisyphus/evidence/task-4-kernel.txt:23`, and `.sisyphus/evidence/task-7-full-diff.txt:19`.
-- `poke-encrypt-ct-fields` already falsifies the hypothesis that missing `ct->EB` / `ct->EAB` assignment alone explains the symptom; it reports `ROOT_CAUSE=UPSTREAM_STATE` in `.sisyphus/evidence/task-3-ct-fields.txt:46`.
-- The failing protocol call is heterogeneous: `src/poke/ref/pokex/poke.c:480` passes lane 0 on `BASIS_THREE` / `CURVE_E0` and lane 1 on `pk->PQ3` / `pk->EA`.
-- The passing standalone guard is homogeneous: `src/ec/ref/poke_lvl1/test/ladder3pt-compare-test.c:180`, `src/ec/ref/poke_lvl1/test/ladder3pt-compare-test.c:181`, `src/ec/ref/poke_lvl1/test/ladder3pt-compare-test.c:183`, and `src/ec/ref/poke_lvl1/test/ladder3pt-compare-test.c:188` use one curve for both lanes and only a swapped-operand variant for lane 2.
-- Oracle review: highest-probability explanation is missing heterogeneous-lane coverage in the standalone EC guard test, not a generic call-order bug, but the plan must still explicitly falsify lane-order and lane-coupling hypotheses before that conclusion is accepted.
+- Use fixed replay inputs: one fixed public key, fixed seed, and fixed integer randomness so scalar/vector comparison is deterministic.
+- The user observed mismatch on `E0` and `EA` in the current protocol/debug tests, while dedicated `ladder3pt` compare coverage on `CURVE_E0` can still align.
+- The user confirmed the algorithm contract: `ladder3pt_2x4x1x1w` needs normalized `A:C = (A/C:1)` input, not `A24`.
+- The user clarified that `poke.c` `keygen()` already normalizes `EA` to `(A/C:1)`, so the debug plan must preserve that value and must not renormalize `EA` again in replay/debug code.
+- Repo grounding shows the current test family is internally inconsistent: `src/poke/ref/pokex/poke.c:481` passes raw normalized `A`, but several debug harnesses still pass `A24.X`, while other harnesses already use raw `A`.
+- `src/ec/ref/poke_lvl1/test/ladder3pt-compare-test.c:201` is explicitly same-curve-only sanity coverage, so it cannot answer the mixed-lane protocol question by itself.
 
 ### Metis Review (gaps addressed)
-- Do not over-trust `ladder3pt-compare.test_poke_lvl1`; treat it as same-curve sanity coverage only.
-- Do not assume `ROOT_CAUSE=UPSTREAM_STATE` means “not the ladder”; it only proves ciphertext field assignment is not the first root cause.
-- Reuse existing harness families in `src/poke/ref/pokex/test/` and `src/ec/ref/poke_lvl1/test/` rather than inventing a new debug subsystem.
-- Require one fixed-fixture baseline plus at least one scalar/basis permutation so the diagnosis is not fixture-only.
+- Add one first-class caller inventory task for the whole encrypt-ladder replay family, not only `stage-kernel` and `protocol-shape`.
+- Rewrite stale “add harness” work into “normalize and rebaseline existing harnesses,” because the harnesses already exist and are registered in `src/poke/ref/poke_lvl1/test/CMakeLists.txt:251`, `src/poke/ref/poke_lvl1/test/CMakeLists.txt:291`, `src/poke/ref/poke_lvl1/test/CMakeLists.txt:333`, `src/poke/ref/poke_lvl1/test/CMakeLists.txt:373`, and `src/poke/ref/poke_lvl1/test/CMakeLists.txt:413`.
+- Surface the prior curve-convention suspicion already recorded in `src/ec/ref/poke_lvl1/test/ladder3pt-debug-summary.md:97` instead of rediscovering it indirectly.
+- Require the final report to separate `PRE_NORMALIZATION_MISSET_TESTS=` from `POST_NORMALIZATION_VERDICT=`.
 
 ## Work Objectives
 ### Core Objective
-Produce agent-executable evidence that answers, without ambiguity, which of the following explains the observed discrepancy:
-- `poke.c` packs or orders the ladder call incorrectly,
-- `ladder3pt-compare.test_poke_lvl1` is under-covering the protocol-shaped failing case,
-- `ladder3pt_2x4x1x1w` fails only for EA-side inputs, or
-- `ladder3pt_2x4x1x1w` has cross-lane coupling where one lane corrupts the other.
+Produce decision-complete evidence that answers all three questions without ambiguity:
+- which current tests are mis-set before contract normalization,
+- whether scalar oracles already disagree on EA-shaped protocol inputs even after contract normalization, and
+- if scalar semantics are clean, whether the remaining mismatch is a true vector kernel issue or an EA-domain/precondition problem.
 
 ### Deliverables
-- A baseline evidence matrix confirming current `KERNEL_EA` failure and the limits of the standalone compare test
-- A protocol-shaped heterogeneous-lane ladder harness
-- Lane-swap and lane-decoupling falsification harnesses with explicit root-cause-class outputs
-- A scalar-shape/oracle-equivalence harness for exact 260-bit protocol inputs
-- A permanent regression update so future passes distinguish same-curve sanity from protocol-shaped correctness
-- A final synthesis artifact that states whether the problem is call order, test-coverage gap, EA-input-class failure, or lane coupling
+- A full caller inventory for the encrypt-ladder replay family, classified by curve-parameter contract (`A` vs `A24.X`)
+- A normalized-contract scalar-oracle matrix for `xDBLMUL` vs bounded scalar ladder on exact EA-shaped protocol inputs
+- Rebased outputs for existing protocol-shaped harnesses (`stage-kernel`, `protocol-shape`, `full-diff`, `stage-mask`, `stage-isog`, `decrypt-correlation`, `lane-swap`, `lane-decouple`)
+- A final problem-summary markdown artifact explaining why same-curve `E0` sanity can pass while protocol-shaped EA replay fails
 
 ### Definition of Done (verifiable conditions with commands)
-- `ctest --test-dir build -V -R "poke-encrypt-stage-kernel.test_poke_lvl1|poke-encrypt-full-diff.test_poke_lvl1|ladder3pt-compare.test_poke_lvl1"` reproduces the current baseline and the plan documents why the third test pass does not contradict the first two results.
-- New planned harnesses emit stable result tokens: `PROTOCOL_SHAPE_RESULT=...`, `LANE_SWAP_RESULT=...`, `LANE_DECOUPLE_RESULT=...`, `SCALAR_ORACLE_STATUS=...`, and `STANDALONE_SHAPE_STATUS=...`.
-- Two consecutive runs of each new classification harness report the same result token.
-- The final synthesis command reports one final verdict line beginning with `FINAL_VERDICT=` that explicitly answers “call order bug or test setup gap?” with evidence-backed rationale.
+- `ctest --test-dir build -V -R "poke-encrypt-stage-kernel.test_poke_lvl1|poke-encrypt-ladder-protocol-shape.test_poke_lvl1|poke-encrypt-ladder-lane-swap.test_poke_lvl1|poke-encrypt-ladder-lane-decouple.test_poke_lvl1|poke-encrypt-ladder-scalar-shape.test_poke_lvl1|poke-encrypt-full-diff.test_poke_lvl1|poke-encrypt-stage-isog.test_poke_lvl1|poke-encrypt-stage-mask.test_poke_lvl1|poke-encrypt-decrypt-correlation.test_poke_lvl1|ladder3pt-compare.test_poke_lvl1"` completes and every updated harness prints the expected classification tokens.
+- One evidence artifact reports `PRE_NORMALIZATION_MISSET_TESTS=` with concrete test names and contract labels.
+- One final summary artifact reports `POST_NORMALIZATION_VERDICT=` and explicitly states whether this is or is not a bad test setup after normalization.
+- Two consecutive runs of the normalized kernel/protocol matrix report the same final classification lines.
 
 ### Must Have
-- Exact reproduction of the `src/poke/ref/pokex/poke.c:480` mixed-lane call shape
-- Canonical RADIX-64 or projective comparisons only; never raw RADIX-52 vs RADIX-64 limb equality
-- Explicit lane-swap and lane-decoupling experiments
-- Exact-260-bit scalar replay using the same fixture checkpoints as `src/poke/ref/pokex/test/poke-encrypt-stage-kernel.c:39`
-- One permanent regression path that keeps `ladder3pt-compare` but labels it same-curve coverage, not protocol-shaped coverage
+- Fixed replay inputs from the existing fixture in `src/poke/ref/pokex/test/poke-encrypt-fixture.c:310`
+- One frozen ladder contract: normalized `A:C = (A/C:1)` input for every rebased vector-ladder comparison
+- Preserve the `EA` normalized by `src/poke/ref/pokex/poke.c:371` through `src/poke/ref/pokex/poke.c:377`; only verify caller preservation, do not recompute normalization in debug replay
+- Canonical RADIX-64 / projective comparisons only; never raw RADIX-52 vs RADIX-64 limb equality
+- Explicit classification of stale/mis-set tests before any kernel blame
+- An EA-specific precondition audit for `pk->EA`, `pk->PQ3`, and differential-triple coherence
 
 ### Must NOT Have (guardrails, AI slop patterns, scope boundaries)
-- No production-code edits to `src/poke/ref/pokex/poke.c` or `src/ec/ref/poke_ecx/curve.c` before the hypothesis matrix is resolved
-- No downstream `vec_3isog`, `xMUL`, mask, or decrypt debugging unless a ladder-only experiment fails to classify the cause
-- No raw Montgomery or limb-level equality across RADIX formats
-- No claims that `poke.c` call order is wrong unless a lane-swap harness proves the mismatch follows lane index rather than EA-side data
-- No acceptance criteria that require a human to inspect traces manually
+- No production arithmetic fixes in `src/poke/ref/pokex/poke.c` or `src/ec/ref/poke_ecx/curve.c` before the caller contract and scalar semantics are settled
+- No mixed-contract test run where some harnesses use `A` and others use `A24.X` in the same evidence pass
+- No redundant `(A:C) -> (A/C:1)` renormalization of `EA` in replay/debug code; `keygen()` is the normalization source of truth
+- No claim that lane-index packing is the root cause until the rebased lane-swap and lane-decouple tests still support it
+- No use of same-curve `ladder3pt-compare` as proof of protocol-shaped correctness
+- No acceptance criteria that require a human to eyeball raw traces without a machine-searchable result token
 
 ## Verification Strategy
-> ZERO HUMAN INTERVENTION - all verification is agent-executed.
-- Test decision: tests-after with existing `ctest` infrastructure in `src/ec/ref/poke_lvl1/test/CMakeLists.txt:121` and `src/poke/ref/poke_lvl1/test/CMakeLists.txt:289`
-- QA policy: every task includes a binary classification or pass/fail command, plus deterministic rerun
-- Evidence: `.sisyphus/evidence/task-{N}-{slug}.txt`
+> ZERO HUMAN INTERVENTION — all verification is agent-executed.
+- Test decision: tests-after with existing `ctest` infrastructure in `src/poke/ref/poke_lvl1/test/CMakeLists.txt:251` and `src/ec/ref/poke_lvl1/test/CMakeLists.txt:123`
+- QA policy: every task emits machine-searchable tokens and deterministic rerun evidence
+- Evidence: `.sisyphus/evidence/task-{N}-{slug}.txt` and one markdown summary `.sisyphus/evidence/task-7-problem-summary.md`
 
 ## Execution Strategy
 ### Parallel Execution Waves
-> Target: use the existing protocol replay harness as the foundation, then branch into falsification experiments.
+> Target: first freeze the contract and scalar semantics, then branch into rebased protocol tests and summary synthesis.
 
-Wave 1: baseline confirmation + protocol-shaped reproduction + lane-order and lane-coupling falsification setup
+Wave 1: contract inventory + scalar-oracle normalization + existing-harness rebasing
 
-Wave 2: scalar-shape validation + regression coverage update + final verdict synthesis
+Wave 2: rebased protocol matrix + EA precondition audit + lane-mechanics revalidation + final summary
 
 ### Dependency Matrix (full, all tasks)
 - T1 blocks T2-T7
-- T2 blocks T3-T6
-- T3, T4, and T5 can run in parallel after T2
-- T6 depends on T1-T5
-- T7 depends on T6
+- T2 and T3 can run in parallel after T1
+- T4 depends on T2 and T3
+- T5 and T6 can run in parallel after T4
+- T7 depends on T1-T6
 
 ### Agent Dispatch Summary (wave -> task count -> categories)
-- Wave 1 -> 4 tasks -> `unspecified-high`, `deep`
-- Wave 2 -> 3 tasks -> `unspecified-high`, `writing`
+- Wave 1 -> 3 tasks -> `unspecified-high`, `deep`
+- Wave 2 -> 4 tasks -> `deep`, `unspecified-high`, `writing`
 
 ## TODOs
 > Implementation + Test = ONE task. Never separate.
 > EVERY task MUST have: Agent Profile + Parallelization + QA Scenarios.
 
-- [x] 1. Freeze the current baseline and document the trust boundary of existing tests
+- [x] 1. Audit every encrypt-ladder caller and freeze the comparison contract
 
-  **What to do**: Run the existing kernel, full-diff, and standalone EC ladder tests and capture one baseline evidence bundle that states: `KERNEL_E0=PASS`, `KERNEL_EA=FAIL`, `FIRST_MISMATCH_STAGE=KERNEL_EA`, and `ladder3pt-compare` still passes. Write a short audit note in `.sisyphus/evidence/task-1-baseline.txt` explaining that the EC test is same-curve sanity coverage only and does not reproduce the heterogeneous `E0`/`EA` protocol call shape.
-  **Must NOT do**: Do not change any production or test code in this task. Do not interpret the passing standalone test as proof that the mixed-lane protocol call is correct.
+  **What to do**: Inventory every current caller/harness that feeds `ladder3pt_2x4x1x1w` in the encryption-debug family, record whether it preserves the normalized `A` produced by `keygen()` or incorrectly derives/feeds `A24.X`, and write one baseline audit artifact listing all mismatched callers under `PRE_NORMALIZATION_MISSET_TESTS=`. The executor must also declare one frozen comparison contract for the rest of the plan: normalized `A:C = (A/C:1)` only.
+  **Must NOT do**: Do not change any production code in this task. Do not jump to kernel conclusions before the inventory is complete. Do not treat two harnesses as equivalent if they use different curve-parameter conventions. Do not add a second `EA` normalization step anywhere in the replay path.
 
   **Recommended Agent Profile**:
-  - Category: `unspecified-high` - Reason: evidence capture and scope framing with zero implementation risk.
-  - Skills: `[]` - Existing harnesses are already present.
-  - Omitted: `git-master` - No git work is required.
+  - Category: `unspecified-high` — Reason: this is a repository-wide audit and evidence-framing task.
+  - Skills: `[]` — Existing code and tests already expose the relevant call sites.
+  - Omitted: `artistry` — Conventional audit work.
 
   **Parallelization**: Can Parallel: NO | Wave 1 | Blocks: T2-T7 | Blocked By: none
 
-  **References** (executor has NO interview context - be exhaustive):
-  - Evidence: `.sisyphus/evidence/task-4-kernel.txt:19` - `KERNEL_E0` currently passes.
-  - Evidence: `.sisyphus/evidence/task-4-kernel.txt:20` - `KERNEL_EA` currently fails.
-  - Evidence: `.sisyphus/evidence/task-7-full-diff.txt:19` - first full-flow mismatch is already `KERNEL_EA`.
-  - Evidence: `.sisyphus/evidence/task-3-ct-fields.txt:46` - ciphertext field grafting already classified the issue as upstream of `ct->EB` / `ct->EAB` assignment.
-  - Test registration: `src/ec/ref/poke_lvl1/test/CMakeLists.txt:121` - `vec-ec` registration.
-  - Test registration: `src/ec/ref/poke_lvl1/test/CMakeLists.txt:123` - `ladder3pt-compare` registration.
-  - Test registration: `src/poke/ref/poke_lvl1/test/CMakeLists.txt:289` - `poke-encrypt-stage-kernel` registration.
-  - Test registration: `src/poke/ref/poke_lvl1/test/CMakeLists.txt:449` - `poke-encrypt-full-diff` registration.
+  **References** (executor has NO interview context — be exhaustive):
+  - Pattern: `src/poke/ref/pokex/poke.c:371` — `keygen()` stores `pk->EA` before normalization handoff.
+  - Pattern: `src/poke/ref/pokex/poke.c:373` — `keygen()` inverts `C` for `EA` normalization.
+  - Pattern: `src/poke/ref/pokex/poke.c:375` — `keygen()` writes normalized `EA.A`.
+  - Pattern: `src/poke/ref/pokex/poke.c:376` — `keygen()` sets `EA.C = 1`.
+  - Pattern: `src/poke/ref/pokex/poke.c:481` — production vector ladder call uses normalized `A`.
+  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-stage-kernel.c:114` — existing diagnostic harness passes `A24.X`.
+  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-ladder-protocol-shape.c:124` — protocol-shaped harness passes `A24.X`.
+  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-full-diff.c:230` — full-diff harness passes `A24.X`.
+  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-stage-mask.c:124` — stage-mask harness passes `A24.X`.
+  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-stage-isog.c:118` — stage-isog harness passes `A24.X`.
+  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-decrypt-correlation.c:238` — decrypt-correlation harness passes `A24.X`.
+  - Pattern: `src/poke/ref/pokex/test/xmul-layers-test.c:721` — xmul-layers harness passes `A24.X`.
+  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-ladder-lane-swap.c:77` — lane-swap harness already uses normalized `A`.
+  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-ladder-lane-decouple.c:93` — lane-decouple harness already uses normalized `A`.
+  - Pattern: `src/ec/ref/poke_ecx/curve.c:1176` — vector ladder comment names packed input as `z1x1_A`.
+  - Pattern: `src/ec/ref/poke_ecx/curve.c:1028` — algebra comment uses `A`, not `A24.X`.
+  - Summary: `src/ec/ref/poke_lvl1/test/ladder3pt-debug-summary.md:109` — prior suspicion already mentions curve constant convention mismatch.
 
   **Acceptance Criteria** (agent-executable only):
-  - [ ] `ctest --test-dir build -V -R "poke-encrypt-stage-kernel.test_poke_lvl1|poke-encrypt-full-diff.test_poke_lvl1|ladder3pt-compare.test_poke_lvl1"` completes and the captured evidence contains `KERNEL_STAGE_STATUS stage=KERNEL_E0 status=PASS`, `KERNEL_STAGE_STATUS stage=KERNEL_EA status=FAIL`, `FIRST_MISMATCH_STAGE=KERNEL_EA`, and the standalone compare pass line.
-  - [ ] `.sisyphus/evidence/task-1-baseline.txt` contains one explicit sentence saying the standalone test does not cover heterogeneous `E0`/`EA` lanes.
+  - [ ] `.sisyphus/evidence/task-1-contract-audit.txt` exists and contains `PRE_NORMALIZATION_MISSET_TESTS=` plus every caller/harness classified as `A` or `A24_X`.
+  - [ ] The same file contains one explicit line `FROZEN_LADDER_CONTRACT=NORMALIZED_A_OVER_C`.
 
-  **QA Scenarios** (MANDATORY - task incomplete without these):
+  **QA Scenarios** (MANDATORY — task incomplete without these):
   ```text
-  Scenario: Baseline mismatch is reproducible
+  Scenario: Caller inventory is complete
     Tool: Bash
-    Steps: Run `ctest --test-dir build -V -R "poke-encrypt-stage-kernel.test_poke_lvl1|poke-encrypt-full-diff.test_poke_lvl1"` and save stdout.
-    Expected: Output includes `KERNEL_STAGE_STATUS stage=KERNEL_E0 status=PASS`, `KERNEL_STAGE_STATUS stage=KERNEL_EA status=FAIL`, and `FIRST_MISMATCH_STAGE=KERNEL_EA`.
-    Evidence: .sisyphus/evidence/task-1-baseline.txt
+    Steps: Search the repo for `ladder3pt_2x4x1x1w(` and classify each encrypt-ladder caller by curve-parameter argument.
+    Expected: Evidence file contains every current encrypt-ladder caller and no mixed/unknown contract remains unclassified.
+    Evidence: .sisyphus/evidence/task-1-contract-audit.txt
 
-  Scenario: Standalone guard still passes
+  Scenario: Frozen contract is machine-searchable
     Tool: Bash
-    Steps: Run `ctest --test-dir build -V -R "ladder3pt-compare.test_poke_lvl1"` and append the result to the same evidence file.
-    Expected: Test passes and the evidence note states why that pass is insufficient for protocol-shaped coverage.
-    Evidence: .sisyphus/evidence/task-1-baseline.txt
+    Steps: Search the evidence file for `FROZEN_LADDER_CONTRACT=` and `PRE_NORMALIZATION_MISSET_TESTS=`.
+    Expected: Both tokens exist with non-empty values.
+    Evidence: .sisyphus/evidence/task-1-contract-audit.txt
   ```
 
-  **Commit**: NO | Message: `test(poke-lvl1): capture ladder kernel baseline` | Files: `.sisyphus/evidence/task-1-baseline.txt`
+  **Commit**: NO | Message: `docs(poke-lvl1): audit ladder caller contract` | Files: `.sisyphus/evidence/task-1-contract-audit.txt`
 
-- [x] 2. Add a protocol-shaped heterogeneous-lane ladder harness
+- [x] 2. Rebaseline scalar semantics on exact EA-shaped protocol inputs
 
-  **What to do**: Create a new debug test under `src/poke/ref/pokex/test/` that reproduces only the ladder stage from `src/poke/ref/pokex/poke.c:480` using the fixed fixture and existing comparison helpers. The harness must print lane-specific input fingerprints immediately before the vector call, compute scalar oracles with `xDBLMUL` for both lanes, convert vector outputs canonically, and emit `PROTOCOL_SHAPE_RESULT=E0_PASS_EA_FAIL` or `PROTOCOL_SHAPE_RESULT=NO_MISMATCH`.
-  **Must NOT do**: Do not proceed into `vec_3isog`, masking, or decrypt code. Do not use raw `ec52to64` equality without canonical/projective comparison helpers.
-
-  **Recommended Agent Profile**:
-  - Category: `deep` - Reason: this establishes the exact reproduction contract that all later hypotheses depend on.
-  - Skills: `[]` - Reuse existing fixture/comparison helpers.
-  - Omitted: `artistry` - Conventional diagnosis.
-
-  **Parallelization**: Can Parallel: NO | Wave 1 | Blocks: T3-T7 | Blocked By: T1
-
-  **References**:
-  - Pattern: `src/poke/ref/pokex/poke.c:480` - exact failing mixed-lane vector call.
-  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-stage-kernel.c:69` - scalar `K1` oracle.
-  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-stage-kernel.c:76` - scalar `K2` oracle using `fixture->pk.PQ3` and `fixture->pk.EA`.
-  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-stage-kernel.c:106` - existing vector replay for the same stage.
-  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-stage-kernel.c:119` - canonical vector-to-scalar comparison helper usage.
-  - Pattern: `src/poke/ref/pokex/test/xmul-layers-test.c:647` - mixed-lane snapshot style using `E0` and `EA` together.
-  - Pattern: `src/poke/ref/pokex/test/xmul-layers-test.c:671` - exact-260-bit scalar replay against a scalar ladder oracle.
-  - Test registration: `src/poke/ref/poke_lvl1/test/CMakeLists.txt:251` - existing kernel-test registration pattern.
-
-  **Acceptance Criteria**:
-  - [ ] `ctest --test-dir build -V -R "poke-encrypt-ladder-protocol-shape.test_poke_lvl1"` emits the per-lane input fingerprints and one final line: `PROTOCOL_SHAPE_RESULT=E0_PASS_EA_FAIL`.
-  - [ ] The same command run twice emits the same final result and the same input fingerprints for the fixed fixture.
-
-  **QA Scenarios**:
-  ```text
-  Scenario: Exact protocol-shaped ladder mismatch is reproduced in isolation
-    Tool: Bash
-    Steps: Run `ctest --test-dir build -V -R "poke-encrypt-ladder-protocol-shape.test_poke_lvl1"`.
-    Expected: Output shows lane 0 scalar/vector equality, lane 1 scalar/vector mismatch, and final `PROTOCOL_SHAPE_RESULT=E0_PASS_EA_FAIL`.
-    Evidence: .sisyphus/evidence/task-2-protocol-shape.txt
-
-  Scenario: Protocol-shaped harness is deterministic
-    Tool: Bash
-    Steps: Run the same test twice and compare the final result plus printed fingerprints.
-    Expected: Both runs are identical.
-    Evidence: .sisyphus/evidence/task-2-protocol-shape-rerun.txt
-  ```
-
-  **Commit**: NO | Message: `test(poke-lvl1): add protocol-shaped ladder harness` | Files: `src/poke/ref/pokex/test/*`, `src/poke/ref/poke_lvl1/test/CMakeLists.txt`
-
-- [x] 3. Add a lane-swap falsification harness for call-order bugs
-
-  **What to do**: Add a second protocol debug test that runs two modes using the same fixed fixture: mode A reproduces the original call order from `src/poke/ref/pokex/poke.c:480`, and mode B swaps the heterogeneous lane payloads while keeping the scalar oracles attached to the data rather than the lane index. The test must emit one final result line: `LANE_SWAP_RESULT=FOLLOWS_LANE_INDEX` or `LANE_SWAP_RESULT=FOLLOWS_EA_DATA`.
-  **Must NOT do**: Do not change production `poke.c` for this experiment. Do not swap only scalar references; the vector inputs and scalar oracles must be swapped together so the experiment isolates lane index versus payload class.
+  **What to do**: Using the fixed replay fixture and the frozen normalized-`A` contract, compare scalar `xDBLMUL` against the bounded scalar three-point ladder on exact 260-bit protocol inputs for both `E0` and `EA`. This task must decide whether scalar semantics already split on EA before any vector result is interpreted.
+  **Must NOT do**: Do not compare vector outputs yet. Do not use same-curve-only inputs as the primary oracle. Do not widen the scalar past the protocol's 260-bit replay shape.
 
   **Recommended Agent Profile**:
-  - Category: `deep` - Reason: this is the decisive falsification step for the “poke.c call order is wrong” hypothesis.
+  - Category: `deep` — Reason: this decides whether the scalar oracle is trustworthy on the failing EA-shaped inputs.
   - Skills: `[]`
-  - Omitted: `git-master` - Not relevant.
+  - Omitted: `git-master` — No git work.
 
-  **Parallelization**: Can Parallel: YES | Wave 1 | Blocks: T6-T7 | Blocked By: T2
+  **Parallelization**: Can Parallel: YES | Wave 1 | Blocks: T4-T7 | Blocked By: T1
 
   **References**:
-  - Pattern: `src/poke/ref/pokex/poke.c:480` - original lane ordering to preserve in mode A.
-  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-stage-kernel.c:98` - E0-side lane inputs.
-  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-stage-kernel.c:102` - EA-side lane inputs.
-  - Evidence: `.sisyphus/evidence/task-4-kernel.txt:21` - current mismatch is reported on lane 1 / `K2`.
-  - Guide: `.sisyphus/evidence/task-9-summary.txt:15` - current narrative ties the mismatch to EA-side kernel generation.
+  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-fixture.c:372` — fixed scalar replay entry.
+  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-ladder-scalar-shape.c:92` — protocol-shape scalar matrix.
+  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-ladder-scalar-shape.c:131` — EA-shaped `xDBLMUL` oracle.
+  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-ladder-scalar-shape.c:153` — EA-shaped bounded scalar ladder.
+  - Pattern: `src/poke/ref/pokex/poke_1way.c:457` — scalar `E0` kernel generation.
+  - Pattern: `src/poke/ref/pokex/poke_1way.c:485` — scalar `EA` kernel generation.
+  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-fixture.c:508` — replay captures `beta_scalar` checkpoints.
+  - External: `https://www.rfc-editor.org/rfc/rfc7748` — compare only after using the correct curve/coordinate contract.
 
   **Acceptance Criteria**:
-  - [ ] `ctest --test-dir build -V -R "poke-encrypt-ladder-lane-swap.test_poke_lvl1"` prints both mode results and one final line: `LANE_SWAP_RESULT=FOLLOWS_LANE_INDEX` or `LANE_SWAP_RESULT=FOLLOWS_EA_DATA`.
-  - [ ] If the mismatch follows lane index, the evidence explicitly names call-order/packing as still viable; if it follows EA-side data, the evidence explicitly downgrades the call-order hypothesis.
+  - [ ] `ctest --test-dir build -V -R "poke-encrypt-ladder-scalar-shape.test_poke_lvl1"` prints `SCALAR_ORACLE_STATUS=` and the result is captured in `.sisyphus/evidence/task-2-scalar-semantics.txt`.
+  - [ ] The evidence file explicitly states whether `EA` scalar semantics already disagree before vector comparison, using a line `EA_SCALAR_SEMANTICS=`.
 
   **QA Scenarios**:
   ```text
-  Scenario: Lane-swap distinguishes lane index from EA payload
+  Scenario: Scalar oracle matrix is reproducible
+    Tool: Bash
+    Steps: Run `ctest --test-dir build -V -R "poke-encrypt-ladder-scalar-shape.test_poke_lvl1"` twice.
+    Expected: Both runs report the same `SCALAR_ORACLE_STATUS=` and `EA_SCALAR_SEMANTICS=` values.
+    Evidence: .sisyphus/evidence/task-2-scalar-semantics.txt
+
+  Scenario: EA semantics are explicitly classified
+    Tool: Bash
+    Steps: Search the evidence file for `EA_SCALAR_SEMANTICS=`.
+    Expected: The token exists and is one of `AGREE`, `DISAGREE`, or `UNRESOLVED`.
+    Evidence: .sisyphus/evidence/task-2-scalar-semantics.txt
+  ```
+
+  **Commit**: NO | Message: `test(poke-lvl1): classify EA scalar semantics` | Files: `.sisyphus/evidence/task-2-scalar-semantics.txt`
+
+- [x] 3. Normalize the existing protocol harness family to the frozen contract
+
+  **What to do**: Rework the existing protocol debug harnesses so they all use the frozen normalized-`A` contract, then label each harness output with `CONTRACT_STATUS=NORMALIZED_A_OVER_C`. This task covers the already-existing harnesses rather than creating new ones: `stage-kernel`, `protocol-shape`, `full-diff`, `stage-isog`, `stage-mask`, `decrypt-correlation`, and `xmul-layers` where relevant.
+  **Must NOT do**: Do not create duplicate harnesses for work that existing targets already cover. Do not leave mixed `A` / `A24.X` usage anywhere in the rebased harness family.
+
+  **Recommended Agent Profile**:
+  - Category: `deep` — Reason: this is the key contract-rebase across the active debug surface.
+  - Skills: `[]`
+  - Omitted: `artistry` — Conventional normalization/refactor.
+
+  **Parallelization**: Can Parallel: YES | Wave 1 | Blocks: T4-T7 | Blocked By: T1
+
+  **References**:
+  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-stage-kernel.c:106` — existing vector call site to rebase.
+  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-ladder-protocol-shape.c:116` — protocol-shaped vector call to rebase.
+  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-full-diff.c:184` — full-diff vector call to rebase.
+  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-stage-isog.c:120` — stage-isog vector call to rebase.
+  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-stage-mask.c:126` — stage-mask vector call to rebase.
+  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-decrypt-correlation.c:240` — decrypt-correlation vector call to rebase.
+  - Pattern: `src/poke/ref/pokex/test/xmul-layers-test.c:713` — protocol-prefix vector call to rebase.
+  - Registration: `src/poke/ref/poke_lvl1/test/CMakeLists.txt:251` — `stage-kernel` target already exists.
+  - Registration: `src/poke/ref/poke_lvl1/test/CMakeLists.txt:291` — `protocol-shape` target already exists.
+  - Registration: `src/poke/ref/poke_lvl1/test/CMakeLists.txt:453` — `stage-isog` target already exists.
+  - Registration: `src/poke/ref/poke_lvl1/test/CMakeLists.txt:493` — `stage-mask` target already exists.
+  - Registration: `src/poke/ref/poke_lvl1/test/CMakeLists.txt:573` — `full-diff` target already exists.
+  - Registration: `src/poke/ref/poke_lvl1/test/CMakeLists.txt:613` — `decrypt-correlation` target already exists.
+
+  **Acceptance Criteria**:
+  - [ ] Every rebased harness prints `CONTRACT_STATUS=NORMALIZED_A_OVER_C` exactly once.
+  - [ ] No rebased harness still passes `A24.X` into `ladder3pt_2x4x1x1w`.
+
+  **QA Scenarios**:
+  ```text
+  Scenario: Rebased harnesses advertise one contract
+    Tool: Bash
+    Steps: Run the normalized harness family and capture stdout.
+    Expected: Each updated test prints `CONTRACT_STATUS=NORMALIZED_A_OVER_C`.
+    Evidence: .sisyphus/evidence/task-3-contract-rebase.txt
+
+  Scenario: Mixed contract use is eliminated
+    Tool: Bash
+    Steps: Search the updated harness sources for `ladder3pt_2x4x1x1w(` call arguments.
+    Expected: No rebased harness call passes `A24.X`.
+    Evidence: .sisyphus/evidence/task-3-contract-rebase.txt
+  ```
+
+  **Commit**: NO | Message: `test(poke-lvl1): normalize ladder harness contract` | Files: `src/poke/ref/pokex/test/*`, `src/poke/ref/poke_lvl1/test/CMakeLists.txt`, `.sisyphus/evidence/task-3-contract-rebase.txt`
+
+- [x] 4. Re-run the normalized protocol kernel matrix and classify the surviving mismatch
+
+  **What to do**: After contract rebasing, run the normalized `stage-kernel`, `protocol-shape`, and `full-diff` matrix and classify the first surviving mismatch with both pre-normalization and post-normalization labels. This task must explicitly answer whether the earlier failures were caused by bad test setup alone or whether a real EA/protocol mismatch remains.
+  **Must NOT do**: Do not cite pre-normalization failures as if they still represent current truth. Do not skip `full-diff`; kernel-only evidence is insufficient once the contract changes.
+
+  **Recommended Agent Profile**:
+  - Category: `unspecified-high` — Reason: focused matrix execution and evidence capture.
+  - Skills: `[]`
+  - Omitted: `oracle` — strategic framing already handled.
+
+  **Parallelization**: Can Parallel: NO | Wave 2 | Blocks: T5-T7 | Blocked By: T2, T3
+
+  **References**:
+  - Test: `src/poke/ref/pokex/test/poke-encrypt-stage-kernel.c:125` — current kernel stage status token format.
+  - Test: `src/poke/ref/pokex/test/poke-encrypt-ladder-protocol-shape.c:135` — current protocol-shape lane status format.
+  - Test: `src/poke/ref/pokex/test/poke-encrypt-full-diff.c:179` — kernel comparison path inside full diff.
+  - Baseline plan: `.sisyphus/plans/poke-ladder3pt-kernel-debug.md` — stale assumptions to replace.
+
+  **Acceptance Criteria**:
+  - [ ] `.sisyphus/evidence/task-4-rebased-matrix.txt` contains `PRE_NORMALIZATION_MISSET_TESTS=` and `POST_NORMALIZATION_KERNEL_STATUS=`.
+  - [ ] The same file explicitly states one of `POST_NORMALIZATION_TEST_SETUP_ONLY`, `POST_NORMALIZATION_EA_PRECONDITION`, `POST_NORMALIZATION_SCALAR_SEMANTICS`, or `POST_NORMALIZATION_VECTOR_KERNEL`.
+
+  **QA Scenarios**:
+  ```text
+  Scenario: Rebased matrix yields one post-normalization classification
+    Tool: Bash
+    Steps: Run `ctest --test-dir build -V -R "poke-encrypt-stage-kernel.test_poke_lvl1|poke-encrypt-ladder-protocol-shape.test_poke_lvl1|poke-encrypt-full-diff.test_poke_lvl1"`.
+    Expected: Evidence file contains one `POST_NORMALIZATION_KERNEL_STATUS=` line and one final post-normalization class.
+    Evidence: .sisyphus/evidence/task-4-rebased-matrix.txt
+
+  Scenario: Rebased matrix is deterministic
+    Tool: Bash
+    Steps: Run the same matrix twice and compare final classification lines.
+    Expected: Both runs report identical post-normalization classifications.
+    Evidence: .sisyphus/evidence/task-4-rebased-matrix-rerun.txt
+  ```
+
+  **Commit**: NO | Message: `test(poke-lvl1): rebaseline protocol kernel matrix` | Files: `.sisyphus/evidence/task-4-rebased-matrix.txt`
+
+- [x] 5. Audit EA-domain and differential-triple preconditions after normalization
+
+  **What to do**: Validate that the `pk->EA` already normalized by `keygen()`, together with `pk->PQ3` and the replayed differential triple, stays coherent as `{P,Q,PmQ}` input for both scalar and vector paths. The task must determine whether EA failure is caused by invalid/coherently mismatched inputs rather than the kernel implementation itself, without recomputing `EA` normalization in the debug path.
+  **Must NOT do**: Do not assume `pk->EA.is_A24_computed_and_normalized` alone proves correctness. Do not treat `PmQ` as trustworthy unless the triple is validated directly. Do not renormalize `EA` again from `(A:C)` during replay.
+
+  **Recommended Agent Profile**:
+  - Category: `deep` — Reason: this is the main non-SIMD alternative explanation after contract cleanup.
+  - Skills: `[]`
+  - Omitted: `frontend-ui-ux` — Irrelevant.
+
+  **Parallelization**: Can Parallel: YES | Wave 2 | Blocks: T7 | Blocked By: T4
+
+  **References**:
+  - Pattern: `src/poke/ref/pokex/poke.c:371` — `pk->EA.is_A24_computed_and_normalized = false` despite stored field updates.
+  - Pattern: `src/poke/ref/pokex/poke.c:472` — EA 3-torsion basis conversion into vector path.
+  - Pattern: `src/poke/ref/pokex/poke_1way.c:478` — scalar EA isogeny curve usage.
+  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-fixture.c:394` — replay already checks `EA.C == 1`.
+  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-fixture.c:473` — scalar EA kernel oracle in replay fixture.
+  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-stage-kernel.c:76` — EA scalar comparison target.
+
+  **Acceptance Criteria**:
+  - [ ] `.sisyphus/evidence/task-5-ea-preconditions.txt` contains `EA_DOMAIN_STATUS=` and `EA_DIFF_TRIPLE_STATUS=`.
+  - [ ] The file explicitly says whether EA inputs are valid/coherent under the normalized-curve contract.
+
+  **QA Scenarios**:
+  ```text
+  Scenario: EA domain validity is classified
+    Tool: Bash
+    Steps: Run the dedicated EA precondition audit harness/commands.
+    Expected: Evidence file contains `EA_DOMAIN_STATUS=` with `VALID`, `INVALID`, or `INCONSISTENT`.
+    Evidence: .sisyphus/evidence/task-5-ea-preconditions.txt
+
+  Scenario: Differential triple coherence is classified
+    Tool: Bash
+    Steps: Check the same evidence file for the differential-triple token.
+    Expected: Evidence file contains `EA_DIFF_TRIPLE_STATUS=` with a non-empty classification.
+    Evidence: .sisyphus/evidence/task-5-ea-preconditions.txt
+  ```
+
+  **Commit**: NO | Message: `test(poke-lvl1): audit EA ladder preconditions` | Files: `.sisyphus/evidence/task-5-ea-preconditions.txt`
+
+- [x] 6. Re-interpret lane swap and lane decouple only after contract cleanup
+
+  **What to do**: Re-run the existing `lane-swap` and `lane-decouple` harnesses under the normalized contract and classify whether any residual failure follows lane index, follows EA payload data, or disappears entirely after normalization. This task exists to confirm whether lane mechanics remain relevant after the caller contract is fixed.
+  **Must NOT do**: Do not use pre-normalization lane results in the final verdict. Do not elevate lane-index hypotheses if EA payload data still dominates after rebasing.
+
+  **Recommended Agent Profile**:
+  - Category: `unspecified-high` — Reason: targeted post-normalization classification.
+  - Skills: `[]`
+  - Omitted: `artistry` — Not needed.
+
+  **Parallelization**: Can Parallel: YES | Wave 2 | Blocks: T7 | Blocked By: T4
+
+  **References**:
+  - Test: `src/poke/ref/pokex/test/poke-encrypt-ladder-lane-swap.c:167` — existing mode-A/mode-B comparison.
+  - Test: `src/poke/ref/pokex/test/poke-encrypt-ladder-lane-decouple.c:199` — existing E0_E0 / EA_EA / E0_EA comparison.
+  - Registration: `src/poke/ref/poke_lvl1/test/CMakeLists.txt:333` — lane-swap target already exists.
+  - Registration: `src/poke/ref/poke_lvl1/test/CMakeLists.txt:373` — lane-decouple target already exists.
+  - Evidence: `.sisyphus/evidence/task-4-rebased-matrix.txt` — rebased protocol result to compare against post-normalization lane behavior.
+
+  **Acceptance Criteria**:
+  - [ ] `.sisyphus/evidence/task-6-lane-recheck.txt` contains `POST_NORMALIZATION_LANE_SWAP_RESULT=` and `POST_NORMALIZATION_LANE_DECOUPLE_RESULT=`.
+  - [ ] The evidence explicitly states whether lane-index mechanics still matter after normalization.
+
+  **QA Scenarios**:
+  ```text
+  Scenario: Lane-swap result is rebased
     Tool: Bash
     Steps: Run `ctest --test-dir build -V -R "poke-encrypt-ladder-lane-swap.test_poke_lvl1"`.
-    Expected: Output includes both mode A and mode B plus a final `LANE_SWAP_RESULT=` classification.
-    Evidence: .sisyphus/evidence/task-3-lane-swap.txt
+    Expected: Evidence file contains `POST_NORMALIZATION_LANE_SWAP_RESULT=`.
+    Evidence: .sisyphus/evidence/task-6-lane-recheck.txt
 
-  Scenario: Lane-swap classification is deterministic
-    Tool: Bash
-    Steps: Run the same lane-swap test twice and compare the final classification line.
-    Expected: Both runs report the same `LANE_SWAP_RESULT=` value.
-    Evidence: .sisyphus/evidence/task-3-lane-swap-rerun.txt
-  ```
-
-  **Commit**: NO | Message: `test(poke-lvl1): classify ladder lane-order hypothesis` | Files: `src/poke/ref/pokex/test/*`, `src/poke/ref/poke_lvl1/test/CMakeLists.txt`
-
-- [x] 4. Add a lane-decoupling harness for cross-lane-coupling bugs
-
-  **What to do**: Add a third protocol debug test with three modes: duplicated `E0/E0`, duplicated `EA/EA`, and mixed `E0/EA`. Reuse the fixed fixture and the same 260-bit scalar. The test must classify whether the EA-side failure appears only in mixed-lane mode or also when both lanes carry EA data, and emit one final line: `LANE_DECOUPLE_RESULT=CROSS_LANE_COUPLING` or `LANE_DECOUPLE_RESULT=NO_CROSS_LANE_COUPLING`.
-  **Must NOT do**: Do not change the scalar or point data between modes except for the lane payload duplication itself. Do not reuse the standalone compare harness because its homogeneous same-curve setup is exactly what this task is testing against.
-
-  **Recommended Agent Profile**:
-  - Category: `deep` - Reason: this isolates whether a healthy EA lane fails only when paired with a different lane.
-  - Skills: `[]`
-  - Omitted: `artistry` - Not needed.
-
-  **Parallelization**: Can Parallel: YES | Wave 1 | Blocks: T6-T7 | Blocked By: T2
-
-  **References**:
-  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-stage-kernel.c:106` - existing mixed-lane vector call to clone.
-  - Pattern: `src/poke/ref/pokex/test/xmul-layers-test.c:643` - EA-side point preparation.
-  - Pattern: `src/poke/ref/pokex/test/xmul-layers-test.c:660` - scalar `EA` curve prep for mixed-lane snapshots.
-  - Evidence: `.sisyphus/evidence/task-4-kernel.txt:20` - only EA currently fails in the mixed-lane baseline.
-  - Summary: `.sisyphus/evidence/task-9-summary.txt:34` - stage table showing only the EA branch diverges first.
-
-  **Acceptance Criteria**:
-  - [ ] `ctest --test-dir build -V -R "poke-encrypt-ladder-lane-decouple.test_poke_lvl1"` prints results for `E0_E0`, `EA_EA`, and `E0_EA` modes and one final `LANE_DECOUPLE_RESULT=` line.
-  - [ ] The final classification clearly distinguishes “EA is intrinsically bad” from “EA only fails when mixed with another lane.”
-
-  **QA Scenarios**:
-  ```text
-  Scenario: Decoupling distinguishes intrinsic EA failure from mixed-lane interference
+  Scenario: Lane-decouple result is rebased
     Tool: Bash
     Steps: Run `ctest --test-dir build -V -R "poke-encrypt-ladder-lane-decouple.test_poke_lvl1"`.
-    Expected: Output includes three mode labels and a final `LANE_DECOUPLE_RESULT=` classification.
-    Evidence: .sisyphus/evidence/task-4-lane-decouple.txt
-
-  Scenario: Decoupling result is stable
-    Tool: Bash
-    Steps: Run the same test twice and compare the final classification line.
-    Expected: Both runs report the same `LANE_DECOUPLE_RESULT=` value.
-    Evidence: .sisyphus/evidence/task-4-lane-decouple-rerun.txt
+    Expected: Evidence file contains `POST_NORMALIZATION_LANE_DECOUPLE_RESULT=`.
+    Evidence: .sisyphus/evidence/task-6-lane-recheck.txt
   ```
 
-  **Commit**: NO | Message: `test(poke-lvl1): classify ladder lane coupling` | Files: `src/poke/ref/pokex/test/*`, `src/poke/ref/poke_lvl1/test/CMakeLists.txt`
+  **Commit**: NO | Message: `test(poke-lvl1): recheck lane hypotheses after contract cleanup` | Files: `.sisyphus/evidence/task-6-lane-recheck.txt`
 
-- [x] 5. Add an exact-260-bit scalar and oracle-equivalence harness
+- [x] 7. Write the final problem-summary document and explicit verdict
 
-  **What to do**: Add a fourth debug test that compares three references on the exact same fixed protocol inputs: scalar `xDBLMUL`, scalar ladder replay using the local bit-ladder helper pattern from `xmul-layers-test.c`, and vector `ladder3pt_2x4x1x1w`. Run this for both the original protocol shape and a compare-test-like same-curve shape. Emit one final line: `SCALAR_ORACLE_STATUS=AGREE_260` or `SCALAR_ORACLE_STATUS=MISMATCH`, plus `STANDALONE_SHAPE_STATUS=UNDER_COVERS_PROTOCOL` or `MATCHES_PROTOCOL`.
-  **Must NOT do**: Do not compare against full-width random scalars only; the exact protocol 260-bit shape is mandatory. Do not use this task to edit `ladder3pt-compare-test.c` yet; this task only proves oracle equivalence and coverage gap.
+  **What to do**: Produce both a machine-searchable summary and a human-readable markdown summary that answer the user's actual question: which tests were set incorrectly, why same-curve `E0` coverage can pass, and what the remaining post-normalization verdict is. The markdown summary must be concise, evidence-backed, and suitable to hand off directly to the executor.
+  **Must NOT do**: Do not leave the answer as scattered evidence files. Do not state “kernel bug” unless T2, T5, and T6 no longer offer a non-kernel explanation.
 
   **Recommended Agent Profile**:
-  - Category: `unspecified-high` - Reason: localized but correctness-critical oracle validation.
+  - Category: `writing` — Reason: evidence synthesis and final explanation.
   - Skills: `[]`
-  - Omitted: `frontend-ui-ux` - Irrelevant.
+  - Omitted: `git-master` — Not relevant.
 
-  **Parallelization**: Can Parallel: YES | Wave 1 | Blocks: T6-T7 | Blocked By: T2
+  **Parallelization**: Can Parallel: NO | Wave 2 | Blocks: none | Blocked By: T4, T5, T6
 
   **References**:
-  - Pattern: `src/poke/ref/pokex/test/xmul-layers-test.c:671` - scalar bit-ladder helper usage.
-  - Pattern: `src/poke/ref/pokex/test/xmul-layers-test.c:678` - EA-side scalar ladder replay.
-  - Pattern: `src/ec/ref/poke_lvl1/test/ladder3pt-compare-test.c:153` - current 260-bit truncation setup.
-  - Pattern: `src/ec/ref/poke_lvl1/test/ladder3pt-compare-test.c:164` - `xDBLMUL` oracle for same-curve lane A.
-  - Pattern: `src/ec/ref/poke_lvl1/test/ladder3pt-compare-test.c:196` - current vector 260-bit compare call.
-  - Pattern: `src/poke/ref/pokex/test/poke-encrypt-stage-kernel.c:116` - exact protocol scalar width of `260`.
+  - Evidence: `.sisyphus/evidence/task-1-contract-audit.txt` — pre-normalization mis-set tests.
+  - Evidence: `.sisyphus/evidence/task-2-scalar-semantics.txt` — scalar EA semantics.
+  - Evidence: `.sisyphus/evidence/task-3-contract-rebase.txt` — normalized harness contract.
+  - Evidence: `.sisyphus/evidence/task-4-rebased-matrix.txt` — post-normalization matrix result.
+  - Evidence: `.sisyphus/evidence/task-5-ea-preconditions.txt` — EA-domain and triple status.
+  - Evidence: `.sisyphus/evidence/task-6-lane-recheck.txt` — post-normalization lane interpretation.
+  - Pattern: `src/ec/ref/poke_lvl1/test/ladder3pt-compare-test.c:201` — same-curve sanity label to explain scope.
 
   **Acceptance Criteria**:
-  - [ ] `ctest --test-dir build -V -R "poke-encrypt-ladder-scalar-shape.test_poke_lvl1"` prints both `SCALAR_ORACLE_STATUS=` and `STANDALONE_SHAPE_STATUS=` lines.
-  - [ ] The test proves whether `xDBLMUL` and scalar ladder replay agree on exact protocol inputs before any vector comparison is interpreted.
+  - [ ] `.sisyphus/evidence/task-7-problem-summary.txt` contains `PRE_NORMALIZATION_MISSET_TESTS=` and `POST_NORMALIZATION_VERDICT=`.
+  - [ ] `.sisyphus/evidence/task-7-problem-summary.md` exists and includes one sentence explicitly answering whether the mismatch was caused by bad test setup, real kernel failure, or both in sequence.
+  - [ ] The summary explicitly explains why `ladder3pt-compare` on `E0` can pass while protocol-shaped EA replay fails.
 
   **QA Scenarios**:
   ```text
-  Scenario: Scalar oracles agree on exact protocol inputs
+  Scenario: Final summary is machine-searchable
     Tool: Bash
-    Steps: Run `ctest --test-dir build -V -R "poke-encrypt-ladder-scalar-shape.test_poke_lvl1"`.
-    Expected: Output includes `SCALAR_ORACLE_STATUS=AGREE_260` unless a true scalar-reference mismatch is found.
-    Evidence: .sisyphus/evidence/task-5-scalar-shape.txt
+    Steps: Search `.sisyphus/evidence/task-7-problem-summary.txt` for the final tokens.
+    Expected: Both `PRE_NORMALIZATION_MISSET_TESTS=` and `POST_NORMALIZATION_VERDICT=` exist with non-empty values.
+    Evidence: .sisyphus/evidence/task-7-problem-summary.txt
 
-  Scenario: Same-curve standalone shape is classified against protocol shape
+  Scenario: Final markdown summary resolves the user's question
     Tool: Bash
-    Steps: Use the same test output and inspect the final coverage line.
-    Expected: Output includes `STANDALONE_SHAPE_STATUS=UNDER_COVERS_PROTOCOL` if same-curve conditions remain insufficient.
-    Evidence: .sisyphus/evidence/task-5-scalar-shape.txt
+    Steps: Read `.sisyphus/evidence/task-7-problem-summary.md`.
+    Expected: The file explicitly states which tests were mis-set and what the remaining verdict is after normalization.
+    Evidence: .sisyphus/evidence/task-7-problem-summary.md
   ```
 
-  **Commit**: NO | Message: `test(poke-lvl1): validate ladder scalar oracle and shape` | Files: `src/poke/ref/pokex/test/*`, `src/poke/ref/poke_lvl1/test/CMakeLists.txt`
-
-- [x] 6. Add permanent regression coverage and label the old standalone test correctly
-
-  **What to do**: Keep `ladder3pt-compare.test_poke_lvl1` as a same-curve sanity guard, but add one permanent protocol-shaped regression target that uses heterogeneous `E0`/`EA` inputs from the fixed fixture or a shared fixture helper. Update test names, comments, and/or output so future failures distinguish `SAME_CURVE_SANITY` from `PROTOCOL_SHAPED_MIXED_LANE`. Register the new target in the appropriate lvl1 CMake file and preserve AVX-512 compile flags.
-  **Must NOT do**: Do not delete `ladder3pt-compare.test_poke_lvl1`. Do not keep ambiguous naming where a passing same-curve test can still be mistaken for proof of protocol correctness.
-
-  **Recommended Agent Profile**:
-  - Category: `unspecified-high` - Reason: limited code movement, but high value for future debugging accuracy.
-  - Skills: `[]`
-  - Omitted: `git-master` - No git-specific work.
-
-  **Parallelization**: Can Parallel: NO | Wave 2 | Blocks: T7 | Blocked By: T3, T4, T5
-
-  **References**:
-  - Test registration: `src/ec/ref/poke_lvl1/test/CMakeLists.txt:29` - current standalone compare target.
-  - Test registration: `src/ec/ref/poke_lvl1/test/CMakeLists.txt:112` - AVX-512 flags for the compare target.
-  - Test registration: `src/poke/ref/poke_lvl1/test/CMakeLists.txt:251` - current protocol-kernel debug target family.
-  - Pattern: `src/ec/ref/poke_lvl1/test/ladder3pt-compare-test.c:277` - current same-curve basis coverage entry points.
-  - Evidence summary: `.sisyphus/evidence/task-9-summary.txt:49` - old guard tests all pass despite protocol-shaped failure.
-
-  **Acceptance Criteria**:
-  - [ ] `ctest --test-dir build -N | grep "ladder3pt"` shows both the original same-curve target and the new protocol-shaped mixed-lane target.
-  - [ ] Running both targets produces output that explicitly labels one as same-curve sanity and the other as protocol-shaped mixed-lane coverage.
-
-  **QA Scenarios**:
-  ```text
-  Scenario: Both ladder coverage classes are visible in test registration
-    Tool: Bash
-    Steps: Run `ctest --test-dir build -N` and search for the ladder compare targets.
-    Expected: Output lists both the old same-curve test and the new protocol-shaped regression target.
-    Evidence: .sisyphus/evidence/task-6-regression-registration.txt
-
-  Scenario: Coverage labels prevent future misinterpretation
-    Tool: Bash
-    Steps: Run both ladder-related tests and capture their stdout.
-    Expected: One test prints `SAME_CURVE_SANITY`, the other prints `PROTOCOL_SHAPED_MIXED_LANE`.
-    Evidence: .sisyphus/evidence/task-6-regression-output.txt
-  ```
-
-  **Commit**: NO | Message: `test(poke-lvl1): separate same-curve and protocol-shaped ladder coverage` | Files: `src/ec/ref/poke_lvl1/test/*`, `src/poke/ref/pokex/test/*`, `src/ec/ref/poke_lvl1/test/CMakeLists.txt`, `src/poke/ref/poke_lvl1/test/CMakeLists.txt`
-
-- [x] 7. Produce the final verdict matrix and explicit answer to the user question
-
-  **What to do**: Run the full experiment matrix from T1-T6 and write a final synthesis artifact to `.sisyphus/evidence/task-7-verdict.txt`. The artifact must answer, in one top-level verdict line, whether the observed discrepancy is primarily a `CALL_ORDER_BUG`, `STANDALONE_COVERAGE_GAP`, `EA_INPUT_CLASS_FAILURE`, or `CROSS_LANE_COUPLING`, and must explicitly state why `ladder3pt-compare` can pass while the protocol harness fails.
-  **Must NOT do**: Do not leave the verdict as a prose paragraph without a machine-searchable final line. Do not cite downstream mask/isogeny failures as root cause if the first mismatch remains at `KERNEL_EA`.
-
-  **Recommended Agent Profile**:
-  - Category: `writing` - Reason: this is evidence synthesis over already-executed experiments.
-  - Skills: `[]`
-  - Omitted: `artistry` - Not needed.
-
-  **Parallelization**: Can Parallel: NO | Wave 2 | Blocks: none | Blocked By: T6
-
-  **References**:
-  - Evidence: `.sisyphus/evidence/task-1-baseline.txt` - baseline trust boundary.
-  - Evidence: `.sisyphus/evidence/task-2-protocol-shape.txt` - exact mixed-lane reproduction.
-  - Evidence: `.sisyphus/evidence/task-3-lane-swap.txt` - call-order falsification.
-  - Evidence: `.sisyphus/evidence/task-4-lane-decouple.txt` - lane-coupling falsification.
-  - Evidence: `.sisyphus/evidence/task-5-scalar-shape.txt` - scalar oracle and coverage-shape verdict.
-  - Evidence: `.sisyphus/evidence/task-6-regression-output.txt` - permanent coverage labeling.
-  - Baseline summary: `.sisyphus/evidence/task-9-summary.txt:56` - current conclusion that protocol failure is rooted at EA-side kernel generation.
-
-  **Acceptance Criteria**:
-  - [ ] `.sisyphus/evidence/task-7-verdict.txt` contains exactly one final verdict line beginning with `FINAL_VERDICT=`.
-  - [ ] The same file contains one sentence that explicitly answers: “This is / is not a `poke.c` call-order bug.”
-  - [ ] The final verdict is consistent with the classification outputs from T3-T5.
-
-  **QA Scenarios**:
-  ```text
-  Scenario: Final verdict is machine-searchable and evidence-backed
-    Tool: Bash
-    Steps: Run the T1-T6 commands, then generate `.sisyphus/evidence/task-7-verdict.txt`.
-    Expected: File contains one `FINAL_VERDICT=` line plus a concise rationale tied to the earlier evidence files.
-    Evidence: .sisyphus/evidence/task-7-verdict.txt
-
-  Scenario: Final answer explicitly resolves the user's binary question
-    Tool: Bash
-    Steps: Search the verdict file for the phrase `call-order bug`.
-    Expected: The verdict file explicitly says whether the mismatch is or is not caused by `poke.c` call order.
-    Evidence: .sisyphus/evidence/task-7-verdict.txt
-  ```
-
-  **Commit**: NO | Message: `docs(poke-lvl1): summarize ladder kernel root cause` | Files: `.sisyphus/evidence/task-7-verdict.txt`
+  **Commit**: NO | Message: `docs(poke-lvl1): summarize ladder kernel test drift and verdict` | Files: `.sisyphus/evidence/task-7-problem-summary.txt`, `.sisyphus/evidence/task-7-problem-summary.md`
 
 ## Final Verification Wave (4 parallel agents, ALL must APPROVE)
-- [x] F1. Plan Compliance Audit - oracle
-- [x] F2. Code Quality Review - unspecified-high
-- [x] F3. Real Manual QA - unspecified-high (+ playwright if UI)
-- [x] F4. Scope Fidelity Check - deep
+- [ ] F1. Plan Compliance Audit — oracle
+- [ ] F2. Code Quality Review — unspecified-high
+- [ ] F3. Real Manual QA — unspecified-high
+- [ ] F4. Scope Fidelity Check — deep
 
 ## Commit Strategy
-- Commit only after the final synthesis harness and regression coverage both pass.
-- Prefer one commit for harness additions and one commit for any follow-up documentation/regression labeling if the implementation agent chooses to separate concerns.
-- Suggested style: `test(poke-lvl1): classify ladder3pt kernel mismatch`
+- Do not commit until the normalized contract audit, scalar-semantics classification, and final summary all agree on the same post-normalization story.
+- Prefer one commit for harness normalization and evidence generation, then one optional follow-up commit for summary-only cleanup if the executor wants separation.
+- Suggested style: `test(poke-lvl1): rebaseline ladder kernel debug contract`
 
 ## Success Criteria
-- The executor can answer, with one command and one evidence file, whether the observed discrepancy is caused by lane order, EA-side input coverage gaps, or cross-lane coupling.
-- `ladder3pt-compare.test_poke_lvl1` remains green but is no longer treated as proof of protocol-shaped correctness.
-- No business-logic or arithmetic fix is attempted before the cause class is proven.
+- The executor can say exactly which current tests were mis-set before normalization.
+- The executor can prove whether EA scalar semantics already diverge on protocol-shaped inputs or not.
+- No one can mistake same-curve `E0` sanity coverage for proof of mixed-lane protocol correctness.
+- The final summary answers the user's test-setup question directly and leaves zero judgment calls for the implementation agent.

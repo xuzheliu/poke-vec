@@ -1,0 +1,2 @@
+case=selfcheck branch=EB slot=3 mismatch=1
+NEGATIVE_COMPARE_CHECK=PASS

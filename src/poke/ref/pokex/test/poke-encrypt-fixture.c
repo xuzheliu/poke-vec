@@ -372,6 +372,7 @@ int
 scalar_encrypt_replay(poke_ct_t *ct, scalar_encrypt_replay_checkpoints_t *checkpoints)
 {
     const poke_encrypt_fixture_t *fixture = poke_encrypt_fixture_get();
+    int input_ea_c_is_one;
 
     ibz_mat_2x2_t mask_xy;
     ec_isog_odd_t isogB, isogB_prime;
@@ -389,6 +390,12 @@ scalar_encrypt_replay(poke_ct_t *ct, scalar_encrypt_replay_checkpoints_t *checkp
 
     unsigned char hash_input[4 * NWORDS_FIELD * RADIX / 8] = {0};
     unsigned char hash_output[32] = {0};
+
+    input_ea_c_is_one = fp2_is_one(&fixture->pk.EA.C);
+    printf("INPUT_EA_C_CHECK status=%s\n", input_ea_c_is_one ? "PASS" : "FAIL");
+    if (!input_ea_c_is_one) {
+        return 0;
+    }
 
     ibz_init(&beta);
     ibz_init(&omega);

@@ -55,6 +55,8 @@ main(void)
     ec_basis_52t E0_three = {0};
     ec_basis_52t EA_three = {0};
     ec_curve_t E0_64;
+
+    printf("CONTRACT_STATUS=NORMALIZED_A_OVER_C\n");
     ec_curve_52t E0 = {0};
     ec_curve_52t EA = {0};
     ec_point_52t vec_k1_52 = {0};

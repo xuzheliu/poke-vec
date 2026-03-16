@@ -1,0 +1,48 @@
+TASK=1_CONTRACT_AUDIT
+FROZEN_LADDER_CONTRACT=NORMALIZED_A_OVER_C
+EA_NORMALIZATION_SOURCE=src/poke/ref/pokex/poke.c:371-377
+EA_RENORMALIZATION_ALLOWED=NO
+AUDIT_SCOPE=encrypt_debug_family_plus_reference_callers
+
+PRE_NORMALIZATION_MISSET_TESTS=src/poke/ref/pokex/test/poke-encrypt-stage-kernel.c,src/poke/ref/pokex/test/poke-encrypt-ladder-protocol-shape.c,src/poke/ref/pokex/test/poke-encrypt-full-diff.c,src/poke/ref/pokex/test/poke-encrypt-stage-isog.c,src/poke/ref/pokex/test/poke-encrypt-stage-mask.c,src/poke/ref/pokex/test/poke-encrypt-decrypt-correlation.c,src/poke/ref/pokex/test/xmul-layers-test.c,src/poke/ref/pokex/test/poke-encrypt-ladder-scalar-shape.c,src/poke/ref/pokex/test/poke-encrypt-vec-tail-test.c
+NORMALIZED_A_CALLERS=src/poke/ref/pokex/poke.c,src/poke/ref/pokex/test/poke-encrypt-ladder-lane-swap.c,src/poke/ref/pokex/test/poke-encrypt-ladder-lane-decouple.c
+REFERENCE_ONLY_A_CALLERS=src/ec/ref/poke_lvl1/test/ladder3pt-compare-test.c,src/ec/ref/poke_lvl1/test/vec-ec-test.c
+
+CALLER src/poke/ref/pokex/poke.c:481 CONTRACT=A CATEGORY=production_encrypt STATUS=SOURCE_OF_TRUTH NOTES=passes_E0.A_and_EA.A_after_keygen_normalization
+CALLER src/poke/ref/pokex/test/poke-encrypt-stage-kernel.c:106 CONTRACT=A24_X CATEGORY=protocol_debug STATUS=MISSET NOTES=compares_scalar_xDBLMUL_to_vector_but_feeds_E0.A24.X_and_EA.A24.X
+CALLER src/poke/ref/pokex/test/poke-encrypt-ladder-protocol-shape.c:116 CONTRACT=A24_X CATEGORY=protocol_debug STATUS=MISSET NOTES=protocol_shaped_replay_and_lane_fingerprint_use_A24.X
+CALLER src/poke/ref/pokex/test/poke-encrypt-full-diff.c:222 CONTRACT=A24_X CATEGORY=protocol_debug STATUS=MISSET NOTES=full_encrypt_diff_replay_feeds_A24.X_at_kernel_step
+CALLER src/poke/ref/pokex/test/poke-encrypt-stage-isog.c:110 CONTRACT=A24_X CATEGORY=protocol_debug STATUS=MISSET NOTES=kernel_prefix_for_isog_stage_feeds_A24.X
+CALLER src/poke/ref/pokex/test/poke-encrypt-stage-mask.c:116 CONTRACT=A24_X CATEGORY=protocol_debug STATUS=MISSET NOTES=kernel_prefix_for_mask_stage_feeds_A24.X
+CALLER src/poke/ref/pokex/test/poke-encrypt-decrypt-correlation.c:230 CONTRACT=A24_X CATEGORY=protocol_debug STATUS=MISSET NOTES=kernel_prefix_for_decrypt_correlation_feeds_A24.X
+CALLER src/poke/ref/pokex/test/xmul-layers-test.c:713 CONTRACT=A24_X CATEGORY=protocol_prefix_debug STATUS=MISSET NOTES=prefix_snapshot_harness_feeds_A24.X_and_recomputes_scalar_A24_if_flag_false
+CALLER src/poke/ref/pokex/test/poke-encrypt-ladder-scalar-shape.c:161 CONTRACT=A24_X CATEGORY=protocol_debug STATUS=MISSET NOTES=protocol_shape_vector_oracle_path_feeds_e0_52.A24.X_and_ea_52.A24.X
+CALLER src/poke/ref/pokex/test/poke-encrypt-ladder-scalar-shape.c:259 CONTRACT=A24_X CATEGORY=same_curve_debug STATUS=REFERENCE_MISMATCH NOTES=same_curve_sanity_path_also_feeds_A24.X_so_not_a_contract_reference
+CALLER src/poke/ref/pokex/test/poke-encrypt-vec-tail-test.c:187 CONTRACT=A24_X CATEGORY=protocol_debug STATUS=MISSET NOTES=tail_fixture_still_uses_A24.X_for_kernel_prefix
+CALLER src/poke/ref/pokex/test/poke-encrypt-ladder-lane-swap.c:94 CONTRACT=A CATEGORY=protocol_debug STATUS=ALIGNED NOTES=lane_swap_harness_preserves_normalized_A_for_both_payload_orders
+CALLER src/poke/ref/pokex/test/poke-encrypt-ladder-lane-decouple.c:124 CONTRACT=A CATEGORY=protocol_debug STATUS=ALIGNED NOTES=lane_decouple_harness_preserves_normalized_A_for_E0_E0_EA_EA_E0_EA_modes
+CALLER src/ec/ref/poke_lvl1/test/ladder3pt-compare-test.c:148 CONTRACT=A CATEGORY=same_curve_reference STATUS=REFERENCE_ONLY NOTES=same_curve_CURVE_E0_sanity_not_protocol_replay
+CALLER src/ec/ref/poke_lvl1/test/vec-ec-test.c:756 CONTRACT=A CATEGORY=ec_reference STATUS=REFERENCE_ONLY NOTES=generic_vector_vs_scalar_ec_reference_uses_curve.A
+
+KEYGEN_NORMALIZATION_CHECK src/poke/ref/pokex/poke.c:371 RESULT=pk.EA_assigned
+KEYGEN_NORMALIZATION_CHECK src/poke/ref/pokex/poke.c:373 RESULT=C_inverse_computed
+KEYGEN_NORMALIZATION_CHECK src/poke/ref/pokex/poke.c:375 RESULT=EA.A_multiplied_by_C_inverse
+KEYGEN_NORMALIZATION_CHECK src/poke/ref/pokex/poke.c:376 RESULT=EA.C_set_to_one
+
+VECTOR_CONTRACT_EVIDENCE src/ec/ref/poke_ecx/curve.c:1168 RESULT=signature_accepts_fp2_52t_A_not_A24
+VECTOR_CONTRACT_EVIDENCE src/ec/ref/poke_ecx/curve.c:1176 RESULT=packed_state_comment_names_slot_as_A
+VECTOR_CONTRACT_EVIDENCE src/ec/ref/poke_ecx/curve.c:1182 RESULT=lane_packing_uses_A->re_directly
+
+TARGET_REGISTRATION src/poke/ref/poke_lvl1/test/CMakeLists.txt:251 RESULT=stage_kernel_exists
+TARGET_REGISTRATION src/poke/ref/poke_lvl1/test/CMakeLists.txt:291 RESULT=protocol_shape_exists
+TARGET_REGISTRATION src/poke/ref/poke_lvl1/test/CMakeLists.txt:333 RESULT=lane_swap_exists
+TARGET_REGISTRATION src/poke/ref/poke_lvl1/test/CMakeLists.txt:373 RESULT=lane_decouple_exists
+TARGET_REGISTRATION src/poke/ref/poke_lvl1/test/CMakeLists.txt:413 RESULT=scalar_shape_exists
+TARGET_REGISTRATION src/poke/ref/poke_lvl1/test/CMakeLists.txt:453 RESULT=stage_isog_exists
+TARGET_REGISTRATION src/poke/ref/poke_lvl1/test/CMakeLists.txt:493 RESULT=stage_mask_exists
+TARGET_REGISTRATION src/poke/ref/poke_lvl1/test/CMakeLists.txt:573 RESULT=full_diff_exists
+TARGET_REGISTRATION src/poke/ref/poke_lvl1/test/CMakeLists.txt:613 RESULT=decrypt_correlation_exists
+TARGET_REGISTRATION src/poke/ref/poke_lvl1/test/CMakeLists.txt:49 RESULT=vec_tail_exists
+TARGET_REGISTRATION src/poke/ref/poke_lvl1/test/CMakeLists.txt:9 RESULT=xmul_layers_exists
+
+SUMMARY=production_encrypt_path_and_two_lane_diagnostics_preserve_normalized_A_while_the_majority_of_protocol_replay_harnesses_still_feed_A24.X_so_the_pre_normalization_failure_set_is_test_drift_not_yet_kernel_truth

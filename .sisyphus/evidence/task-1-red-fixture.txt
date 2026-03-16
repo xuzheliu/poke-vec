@@ -1,0 +1,5 @@
+VEC3ISOG_PROTOCOL_DIFF_STATUS=RED
+fixture_cases=1
+pts_compared=12
+a24_compared=2
+Note: This is a scaffold. Task 4 will implement actual comparison.

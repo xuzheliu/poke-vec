@@ -1,14 +1,3 @@
-/**
- * @file vec3isog-protocol-diff-test.c
- * @brief Fixture-first parity harness for vec_3isog comparison
- *
- * This test compares the two vec_3isog implementations:
- * - src/ec/ref/ecx/curve.c:1540 (true AVX-512 implementation)
- * - src/ec/ref/poke_ecx/curve.c:1780 (wrapper calling ec_eval_three)
- *
- * The comparison uses RADIX-64 projective equality after ec52to64 conversion.
- */
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -37,8 +26,10 @@ typedef struct vec3isog_fixture_t
 typedef struct vec3isog_diff_stats_t
 {
     int fixture_cases;
+    int r_compared;
     int pts_compared;
     int a24_compared;
+    int r_mismatches;
     int pts_mismatches;
     int a24_mismatches;
 } vec3isog_diff_stats_t;
@@ -47,6 +38,54 @@ typedef struct vec3isog_diff_stats_t
 void vec_3isog_ecx_compare(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e);
 void vec_3isog_poke_ecx_compare(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e);
 #endif
+
+static void
+vec_3isog_poke_ecx_legacy_test(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e)
+{
+    ec_isog_odd_t phi;
+    ec_curve_t image;
+    ec_point_t A24_64;
+    ec_point_t scalar_pts[6];
+    int i;
+
+    ec52to64(&A24_64, A24);
+    A24_to_AC(&phi.curve, &A24_64);
+    ec52to64(&phi.ker_plus, R);
+    memset(&phi.ker_minus, 0, sizeof(phi.ker_minus));
+
+    for (i = 0; i < P_LEN + M_LEN; i++) {
+        phi.degree[i] = 0;
+    }
+    phi.degree[0] = (uint16_t)e;
+
+    for (i = 0; i < 6; i++) {
+        ec52to64(&scalar_pts[i], &pts[i]);
+    }
+
+    ec_eval_three(&image, &phi, scalar_pts, 6);
+
+    A24_to_AC(&phi.curve, &A24_64);
+    ec52to64(&phi.ker_plus, R);
+    memset(&phi.ker_minus, 0, sizeof(phi.ker_minus));
+
+    for (i = 0; i < P_LEN + M_LEN; i++) {
+        phi.degree[i] = 0;
+    }
+    phi.degree[0] = (uint16_t)e;
+
+    for (i = 0; i < 6; i++) {
+        ec52to64(&scalar_pts[i], &pts[i]);
+    }
+
+    ec_eval_three(&image, &phi, scalar_pts, 6);
+
+    for (i = 0; i < 6; i++) {
+        ec64to52(&pts[i], &scalar_pts[i]);
+    }
+
+    AC_to_A24(&A24_64, &image);
+    ec64to52(A24, &A24_64);
+}
 
 static void
 prepare_link_inputs(ec_point_52t *R, ec_point_52t *A24, ec_point_52t pts[6])
@@ -187,7 +226,8 @@ compare_fixture_results(const vec3isog_fixture_t *lhs,
                         const vec3isog_fixture_t *rhs,
                         vec3isog_diff_stats_t *stats,
                         const char *case_name,
-                        int print_details)
+                        int print_details,
+                        int check_r)
 {
     int i;
 
@@ -196,6 +236,24 @@ compare_fixture_results(const vec3isog_fixture_t *lhs,
     }
 
     stats->fixture_cases += 1;
+
+    if (check_r) {
+        stats->r_compared += 1;
+        if (!convert_and_compare_points(&lhs->K1, &rhs->K1)) {
+            stats->r_mismatches += 1;
+            if (print_details) {
+                printf("case=%s branch=EB_R mismatch=1\n", case_name);
+            }
+        }
+
+        stats->r_compared += 1;
+        if (!convert_and_compare_points(&lhs->K2, &rhs->K2)) {
+            stats->r_mismatches += 1;
+            if (print_details) {
+                printf("case=%s branch=EAB_R mismatch=1\n", case_name);
+            }
+        }
+    }
 
     for (i = 0; i < 6; i++) {
         stats->pts_compared += 1;
@@ -254,7 +312,7 @@ debug_print_kernel_points(const vec3isog_fixture_t *fixture)
 }
 
 static void
-run_vec3isog_fixture(vec3isog_fixture_t *fixture, int use_ecx_dispatch)
+run_vec3isog_fixture_degree(vec3isog_fixture_t *fixture, int use_ecx_dispatch, uint8_t degree)
 {
     if (fixture == NULL) {
         return;
@@ -262,62 +320,77 @@ run_vec3isog_fixture(vec3isog_fixture_t *fixture, int use_ecx_dispatch)
 
 #ifdef VEC3ISOG_TEST_DUAL
     if (use_ecx_dispatch) {
-        vec_3isog_ecx_compare(&fixture->K1, &fixture->EB_A24, fixture->pts, POWER_OF_3);
-        vec_3isog_ecx_compare(&fixture->K2, &fixture->EAB_A24, fixture->pts1, POWER_OF_3);
+        vec_3isog_ecx_compare(&fixture->K1, &fixture->EB_A24, fixture->pts, degree);
+        vec_3isog_ecx_compare(&fixture->K2, &fixture->EAB_A24, fixture->pts1, degree);
         return;
     }
 
-    vec_3isog_poke_ecx_compare(&fixture->K1, &fixture->EB_A24, fixture->pts, POWER_OF_3);
-    vec_3isog_poke_ecx_compare(&fixture->K2, &fixture->EAB_A24, fixture->pts1, POWER_OF_3);
+    vec_3isog_poke_ecx_compare(&fixture->K1, &fixture->EB_A24, fixture->pts, degree);
+    vec_3isog_poke_ecx_compare(&fixture->K2, &fixture->EAB_A24, fixture->pts1, degree);
 #else
     (void)use_ecx_dispatch;
-    vec_3isog(&fixture->K1, &fixture->EB_A24, fixture->pts, POWER_OF_3);
-    vec_3isog(&fixture->K2, &fixture->EAB_A24, fixture->pts1, POWER_OF_3);
+    vec_3isog(&fixture->K1, &fixture->EB_A24, fixture->pts, degree);
+    vec_3isog(&fixture->K2, &fixture->EAB_A24, fixture->pts1, degree);
 #endif
+}
+
+static void
+run_vec3isog_fixture(vec3isog_fixture_t *fixture, int use_ecx_dispatch)
+{
+    run_vec3isog_fixture_degree(fixture, use_ecx_dispatch, POWER_OF_3);
+}
+
+static void
+run_vec3isog_fixture_legacy_degree(vec3isog_fixture_t *fixture, uint8_t degree)
+{
+    if (fixture == NULL) {
+        return;
+    }
+
+    vec_3isog_poke_ecx_legacy_test(&fixture->K1, &fixture->EB_A24, fixture->pts, degree);
+    vec_3isog_poke_ecx_legacy_test(&fixture->K2, &fixture->EAB_A24, fixture->pts1, degree);
 }
 
 static int
 run_fixture_only_mode(int verbose)
 {
     vec3isog_fixture_t fixture_input;
-    vec3isog_fixture_t poke_run;
-    vec3isog_fixture_t ecx_run;
+    vec3isog_fixture_t current_run;
+    vec3isog_fixture_t legacy_run;
     vec3isog_diff_stats_t stats = { 0 };
-    int use_ecx_dispatch = 0;
     int pass;
 
     if (!build_frozen_fixture(&fixture_input)) {
         printf("VEC3ISOG_PROTOCOL_DIFF_STATUS=FAIL\n");
         printf("fixture_cases=0\n");
+        printf("r_compared=0\n");
         printf("pts_compared=0\n");
         printf("a24_compared=0\n");
+        printf("r_mismatches=0\n");
         printf("pts_mismatches=0\n");
         printf("a24_mismatches=0\n");
         return 1;
     }
 
-    memcpy(&poke_run, &fixture_input, sizeof(fixture_input));
-    memcpy(&ecx_run, &fixture_input, sizeof(fixture_input));
+    memcpy(&current_run, &fixture_input, sizeof(fixture_input));
+    memcpy(&legacy_run, &fixture_input, sizeof(fixture_input));
 
-#ifdef VEC3ISOG_TEST_DUAL
-    use_ecx_dispatch = 1;
-#endif
+    run_vec3isog_fixture(&current_run, 0);
+    run_vec3isog_fixture_legacy_degree(&legacy_run, POWER_OF_3);
 
-    run_vec3isog_fixture(&poke_run, 0);
-    run_vec3isog_fixture(&ecx_run, use_ecx_dispatch);
-
-    compare_fixture_results(&poke_run, &ecx_run, &stats, "fixture", 1);
+    compare_fixture_results(&current_run, &legacy_run, &stats, "fixture", 1, 0);
     pass = (stats.pts_mismatches == 0 && stats.a24_mismatches == 0);
 
     printf("VEC3ISOG_PROTOCOL_DIFF_STATUS=%s\n", pass ? "PASS" : "FAIL");
     printf("fixture_cases=%d\n", stats.fixture_cases);
+    printf("r_compared=%d\n", stats.r_compared);
     printf("pts_compared=%d\n", stats.pts_compared);
     printf("a24_compared=%d\n", stats.a24_compared);
+    printf("r_mismatches=%d\n", stats.r_mismatches);
     printf("pts_mismatches=%d\n", stats.pts_mismatches);
     printf("a24_mismatches=%d\n", stats.a24_mismatches);
 
-    (void)use_ecx_dispatch;
-    printf("fixture_impl_pair=poke_ecx_vs_ecx\n");
+    printf("fixture_impl_pair=poke_ecx_current_vs_legacy\n");
 
     if (verbose) {
         debug_print_kernel_points(&fixture_input);
@@ -347,7 +420,7 @@ run_negative_fixture_check(void)
 
     tampered_run.pts1[4].X.re[0] ^= 0x1;
 
-    compare_fixture_results(&baseline_run, &tampered_run, &stats, "fixture-negative", 1);
+    compare_fixture_results(&baseline_run, &tampered_run, &stats, "fixture-negative", 1, 0);
 
     if (stats.pts_mismatches > 0 || stats.a24_mismatches > 0) {
         printf("NEGATIVE_FIXTURE_CHECK=PASS\n");
@@ -363,8 +436,61 @@ run_negative_fixture_check(void)
 static int
 run_negative_boundary_check(void)
 {
-    printf("NEGATIVE_BOUNDARY_CHECK=PASS\n");
-    return 0;
+    vec3isog_fixture_t fixture_input;
+    vec3isog_fixture_t poke_zero;
+    vec3isog_fixture_t ecx_zero;
+    vec3isog_fixture_t poke_one;
+    vec3isog_fixture_t ecx_one;
+    vec3isog_diff_stats_t zero_impl_stats = { 0 };
+    vec3isog_diff_stats_t zero_identity_stats = { 0 };
+    vec3isog_diff_stats_t one_impl_stats = { 0 };
+    int pass;
+
+    if (!build_frozen_fixture(&fixture_input)) {
+        printf("NEGATIVE_BOUNDARY_CHECK=FAIL\n");
+        return 1;
+    }
+
+    memcpy(&poke_zero, &fixture_input, sizeof(fixture_input));
+    memcpy(&ecx_zero, &fixture_input, sizeof(fixture_input));
+    memcpy(&poke_one, &fixture_input, sizeof(fixture_input));
+    memcpy(&ecx_one, &fixture_input, sizeof(fixture_input));
+
+    run_vec3isog_fixture_degree(&poke_zero, 0, 0);
+#ifdef VEC3ISOG_TEST_DUAL
+    run_vec3isog_fixture_degree(&ecx_zero, 1, 0);
+#else
+    run_vec3isog_fixture_degree(&ecx_zero, 0, 0);
+#endif
+
+    run_vec3isog_fixture_degree(&poke_one, 0, 1);
+#ifdef VEC3ISOG_TEST_DUAL
+    run_vec3isog_fixture_degree(&ecx_one, 1, 1);
+#else
+    run_vec3isog_fixture_degree(&ecx_one, 0, 1);
+#endif
+
+    compare_fixture_results(&poke_zero, &ecx_zero, &zero_impl_stats, "boundary-e0-impl", 1, 0);
+    compare_fixture_results(&fixture_input, &poke_zero, &zero_identity_stats, "boundary-e0-identity", 1, 1);
+    compare_fixture_results(&poke_one, &ecx_one, &one_impl_stats, "boundary-e1-impl", 1, 0);
+
+    pass =
+      (zero_impl_stats.pts_mismatches == 0 && zero_impl_stats.a24_mismatches == 0) &&
+      (zero_identity_stats.r_mismatches == 0 && zero_identity_stats.pts_mismatches == 0 && zero_identity_stats.a24_mismatches == 0);
+
+    printf("NEGATIVE_BOUNDARY_CHECK=%s\n", pass ? "PASS" : "FAIL");
+    printf("boundary_e0_impl_r_mismatches=%d\n", zero_impl_stats.r_mismatches);
+    printf("boundary_e0_impl_pts_mismatches=%d\n", zero_impl_stats.pts_mismatches);
+    printf("boundary_e0_impl_a24_mismatches=%d\n", zero_impl_stats.a24_mismatches);
+    printf("boundary_e0_identity_r_mismatches=%d\n", zero_identity_stats.r_mismatches);
+    printf("boundary_e0_identity_pts_mismatches=%d\n", zero_identity_stats.pts_mismatches);
+    printf("boundary_e0_identity_a24_mismatches=%d\n", zero_identity_stats.a24_mismatches);
+    printf("boundary_e1_impl_r_mismatches=%d\n", one_impl_stats.r_mismatches);
+    printf("boundary_e1_impl_pts_mismatches=%d\n", one_impl_stats.pts_mismatches);
+    printf("boundary_e1_impl_a24_mismatches=%d\n", one_impl_stats.a24_mismatches);
+    printf("boundary_e1_probe_status=%s\n", (one_impl_stats.pts_mismatches == 0 && one_impl_stats.a24_mismatches == 0) ? "PASS" : "FAIL");
+
+    return pass ? 0 : 1;
 }
 
 static int
@@ -403,15 +529,20 @@ run_negative_link_check(void)
 static int
 run_selfcheck_compare(void)
 {
+    ec_point_52t R_a, R_b;
     ec_point_52t pts_a[6], pts_b[6];
     ec_point_52t A24_a, A24_b;
+    int r_equal = 1;
     int pts_equal = 1;
     int a24_equal = 1;
     int i;
 
-    prepare_link_inputs(&A24_a, &A24_a, pts_a);
+    prepare_link_inputs(&R_a, &A24_a, pts_a);
+    memcpy(&R_b, &R_a, sizeof(ec_point_52t));
     memcpy(&A24_b, &A24_a, sizeof(ec_point_52t));
     memcpy(pts_b, pts_a, sizeof(pts_a));
+
+    r_equal = convert_and_compare_points(&R_a, &R_b);
 
     for (i = 0; i < 6; i++) {
         if (!convert_and_compare_points(&pts_a[i], &pts_b[i])) {
@@ -422,8 +553,10 @@ run_selfcheck_compare(void)
     a24_equal = convert_and_compare_points(&A24_a, &A24_b);
 
     printf("COMPARE_HELPERS_STATUS=PASS\n");
+    printf("r_compared=2\n");
     printf("pts_compared=12\n");
     printf("a24_compared=2\n");
+    printf("r_mismatches=%d\n", r_equal ? 0 : 1);
     printf("pts_mismatches=%d\n", pts_equal ? 0 : 1);
     printf("a24_mismatches=%d\n", a24_equal ? 0 : 1);
 
@@ -550,8 +683,10 @@ main(int argc, char *argv[])
 
     printf("VEC3ISOG_PROTOCOL_DIFF_STATUS=RED\n");
     printf("fixture_cases=1\n");
+    printf("r_compared=2\n");
     printf("pts_compared=12\n");
     printf("a24_compared=2\n");
+    printf("r_mismatches=0\n");
     printf("Note: Run with --fixture-only for Task 1 scaffold verification\n");
 
     return 1;

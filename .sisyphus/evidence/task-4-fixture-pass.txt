@@ -1,0 +1,8 @@
+VEC3ISOG_PROTOCOL_DIFF_STATUS=PASS
+fixture_cases=1
+pts_compared=12
+a24_compared=2
+pts_mismatches=0
+a24_mismatches=0
+fixture_impl_pair=poke_ecx_vs_poke_ecx_fallback
+fixture_impl_note=ecx_curve_source_not_linked_in_this_target

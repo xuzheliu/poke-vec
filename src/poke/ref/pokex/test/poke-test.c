@@ -32,7 +32,15 @@ int test_poke(int bench_loops) {
         cycle_runs[2] += cycles2 - cycles1;
 
         for (int j = 0; j < sizeof(m); j++) {
-            if (m[j] != dec_m[j]) return 1;
+            if (m[j] != dec_m[j]) {
+                printf("mismatch at loop=%d byte=%d m=0x%02x dec=0x%02x m_len=%zu\n",
+                       i,
+                       j,
+                       (unsigned int)m[j],
+                       (unsigned int)dec_m[j],
+                       m_len);
+                return 1;
+            }
         }
     }
 

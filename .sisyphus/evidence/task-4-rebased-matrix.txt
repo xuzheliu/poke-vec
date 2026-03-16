@@ -1,0 +1,38 @@
+TASK=4_REBASED_MATRIX
+TEST=ctest --test-dir build -V -R poke-encrypt-stage-kernel.test_poke_lvl1|poke-encrypt-ladder-protocol-shape.test_poke_lvl1|poke-encrypt-full-diff.test_poke_lvl1
+RUN_COUNT=2
+REPRODUCIBLE=YES
+PRE_NORMALIZATION_MISSET_TESTS=src/poke/ref/pokex/test/poke-encrypt-stage-kernel.c,src/poke/ref/pokex/test/poke-encrypt-ladder-protocol-shape.c,src/poke/ref/pokex/test/poke-encrypt-full-diff.c,src/poke/ref/pokex/test/poke-encrypt-stage-isog.c,src/poke/ref/pokex/test/poke-encrypt-stage-mask.c,src/poke/ref/pokex/test/poke-encrypt-decrypt-correlation.c,src/poke/ref/pokex/test/xmul-layers-test.c,src/poke/ref/pokex/test/poke-encrypt-ladder-scalar-shape.c,src/poke/ref/pokex/test/poke-encrypt-vec-tail-test.c
+POST_NORMALIZATION_KERNEL_STATUS=KERNEL_E0_PASS_KERNEL_EA_FAIL
+POST_NORMALIZATION_TEST_SETUP_ONLY=NO
+POST_NORMALIZATION_SCALAR_SEMANTICS=YES
+POST_NORMALIZATION_VECTOR_KERNEL=NOT_PROVEN
+POST_NORMALIZATION_EA_PRECONDITION=PENDING_AUDIT
+POST_NORMALIZATION_CLASS=POST_NORMALIZATION_SCALAR_SEMANTICS
+
+RUN1 CONTRACT_STATUS=NORMALIZED_A_OVER_C
+RUN1 STAGE_KERNEL INPUT_EA_C_CHECK=PASS
+RUN1 STAGE_KERNEL KERNEL_E0=PASS
+RUN1 STAGE_KERNEL KERNEL_EA=FAIL
+RUN1 STAGE_KERNEL FIRST_MISMATCH_STAGE=KERNEL_EA
+RUN1 PROTOCOL_SHAPE COVERAGE_CLASS=PROTOCOL_SHAPED_MIXED_LANE
+RUN1 PROTOCOL_SHAPE LANE0_E0=PASS
+RUN1 PROTOCOL_SHAPE LANE1_EA=FAIL
+RUN1 PROTOCOL_SHAPE RESULT=E0_PASS_EA_FAIL
+RUN1 FULL_DIFF INPUT_EA_C_CHECK=PASS
+RUN1 FULL_DIFF FIRST_MISMATCH_STAGE=KERNEL_EA
+
+RUN2 CONTRACT_STATUS=NORMALIZED_A_OVER_C
+RUN2 STAGE_KERNEL INPUT_EA_C_CHECK=PASS
+RUN2 STAGE_KERNEL KERNEL_E0=PASS
+RUN2 STAGE_KERNEL KERNEL_EA=FAIL
+RUN2 STAGE_KERNEL FIRST_MISMATCH_STAGE=KERNEL_EA
+RUN2 PROTOCOL_SHAPE COVERAGE_CLASS=PROTOCOL_SHAPED_MIXED_LANE
+RUN2 PROTOCOL_SHAPE LANE0_E0=PASS
+RUN2 PROTOCOL_SHAPE LANE1_EA=FAIL
+RUN2 PROTOCOL_SHAPE RESULT=E0_PASS_EA_FAIL
+RUN2 FULL_DIFF INPUT_EA_C_CHECK=PASS
+RUN2 FULL_DIFF FIRST_MISMATCH_STAGE=KERNEL_EA
+
+INTERPRETATION=after_contract_cleanup_the_failure_does_not_disappear_so_the_issue_is_not_test_setup_only_and_the_current_leading_explanation_is_the_existing_EA_scalar_semantics_split_not_yet_a_proven_vector_kernel_bug
+SUMMARY=the_post_rebase_matrix_is_stable_and_still_fails_first_at_KERNEL_EA_while_E0_stays_clean

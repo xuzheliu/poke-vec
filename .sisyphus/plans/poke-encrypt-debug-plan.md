@@ -467,7 +467,7 @@ Wave 3: decrypt correlation + matrix execution + evidence synthesis
 
 ## Final Verification Wave (4 parallel agents, ALL must APPROVE)
 - [x] F1. Plan Compliance Audit - oracle
-- [x] F2. Code Quality Review - unspecified-high
+- [x] F2. Code Quality Review - unspecified-high  
 - [x] F3. Real Manual QA - unspecified-high (+ playwright if UI)
 - [x] F4. Scope Fidelity Check - deep
 

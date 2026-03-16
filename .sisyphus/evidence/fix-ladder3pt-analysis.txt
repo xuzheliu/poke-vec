@@ -1,0 +1,21 @@
+Failure location:
+- `src/ec/ref/poke_ecx/curve.c:1182` and `src/ec/ref/poke_ecx/curve.c:1184` load lane constants into `z1x1_A` as raw `A` / `_A` (`... 0, A->re[i]` and `... 0, A->im[i]`).
+- This value is then consumed by `xDBLADD_2x4x1x1w` (`src/ec/ref/poke_ecx/curve.c:1193`), whose algebra path uses `A` directly (`src/ec/ref/poke_ecx/curve.c:1028-1030`, term `A x2^2 z2^2`).
+
+Divergence point:
+- E0 lane path (`poke-encrypt-ladder-protocol-shape` lane=0) uses `E0.A` from `CURVE_E0` (`src/poke/ref/pokex/poke.c:444-447` and `:480`) and passes.
+- EA lane path uses `pk->EA.A` (`src/poke/ref/pokex/poke.c:450-453` and `:480`) and fails.
+- Lane-swap and lane-decouple evidence confirms failure follows EA payload, not lane index:
+  - `.sisyphus/evidence/task-3-lane-swap.txt` -> `LANE_SWAP_RESULT=FOLLOWS_EA_DATA`
+  - `.sisyphus/evidence/task-4-lane-decouple.txt` -> `LANE_DECOUPLE_RESULT=NO_CROSS_LANE_COUPLING`
+
+Root cause:
+- `ladder3pt_2x4x1x1w` is parameterized by `A` only (no `C`, no per-lane A24 pair), so its 2x4 xDBLADD flow assumes the curve model expected by the HEY20-style formulas embedded in `xDBLADD_2x4x1x1w`.
+- E0 inputs satisfy that assumption in current tests; EA inputs from `pk->EA` do not, so EA diverges exactly at the first doubling/addition step where `A` is injected through `z1x1_A`.
+- This is consistent with observed behavior:
+  - Mixed run: E0 pass, EA fail (`poke-encrypt-ladder-protocol-shape`).
+  - Homogeneous EA/EA run: both fail (`poke-encrypt-ladder-lane-decouple`).
+  - Scalar ladder-vs-xDBLMUL protocol-shape check also flags EA-only oracle mismatch (`ctest -R poke-encrypt-ladder-scalar-shape.test_poke_lvl1`), indicating the failure condition is tied to EA curve parametrization assumptions rather than SIMD lane coupling.
+
+Additional verification notes:
+- `ladder3pt-compare-test` only exercises same-curve E0-style inputs (`src/ec/ref/poke_lvl1/test/ladder3pt-compare-test.c`), so it does not cover the EA parametrization that triggers this divergence.

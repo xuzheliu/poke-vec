@@ -53,6 +53,8 @@ main(void)
     ec_point_52t vec_k1_52 = {0};
     ec_point_52t vec_k2_52 = {0};
 
+    printf("CONTRACT_STATUS=NORMALIZED_A_OVER_C\n");
+
     int kernel_e0_ok;
     int kernel_ea_ok;
     poke_encrypt_stage_t first_mismatch_stage;
