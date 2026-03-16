@@ -155,3 +155,49 @@ if(NOT MSVC)
 endif()
 
 add_test(biscalar-8x.test_${SVARIANT_LOWER} biscalar-8x.test_${SVARIANT_LOWER} 200)
+
+# ============================================================================
+# vec_3isog Protocol Parity Test (ecx vs poke_ecx comparison)
+# ============================================================================
+
+add_executable(vec3isog-protocol-diff.test_${SVARIANT_LOWER} vec3isog-protocol-diff-test.c)
+
+target_compile_definitions(vec3isog-protocol-diff.test_${SVARIANT_LOWER} PRIVATE
+    VEC3ISOG_TEST_DUAL=1
+)
+
+target_compile_definitions(${LIB_EC_${SVARIANT_UPPER}} PRIVATE
+    VEC3ISOG_TEST_DUAL=1
+)
+
+target_include_directories(vec3isog-protocol-diff.test_${SVARIANT_LOWER} PRIVATE
+    ${INC_GF}
+    ${INC_GF_${SVARIANT_UPPER}}
+    ${INC_COMMON}
+    ${INC_PRECOMP_${SVARIANT_UPPER}}
+    ${INC_INTBIG}
+    ${INC_QUATERNION}
+    ${INC_EC}
+    ${INC_PUBLIC}
+    ${INC_GF_VEC}
+    ${INC_GF_VEC_PARAMS}
+    ${INC_FP431_VEC}
+)
+
+target_link_libraries(vec3isog-protocol-diff.test_${SVARIANT_LOWER}
+    ${LIB_EC_${SVARIANT_UPPER}}
+    ${LIB_INTBIG}
+    ${LIB_QUATERNION}
+    poke_gf_vec_${SVARIANT_LOWER}
+    ${GMP}
+    poke_common_sys
+    ${GMP}
+)
+
+if(NOT MSVC)
+    target_compile_options(vec3isog-protocol-diff.test_${SVARIANT_LOWER} PRIVATE
+        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
+    )
+endif()
+
+add_test(vec3isog-protocol-diff.test_${SVARIANT_LOWER} vec3isog-protocol-diff.test_${SVARIANT_LOWER} --fixture-only)

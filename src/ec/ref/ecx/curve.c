@@ -1586,3 +1586,10 @@ void vec_3isog(ec_point_52t *R,ec_point_52t *A24,ec_point_52t *pts , uint8_t e){
     get_channel_8x1w(R->Z.re,&P->Z.re,1);get_channel_8x1w(R->Z.im,&P->Z.im,1);
   }
 }
+
+#ifdef VEC3ISOG_TEST_DUAL
+void vec_3isog_ecx(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e)
+{
+  vec_3isog(R, A24, pts, e);
+}
+#endif

@@ -1830,3 +1830,10 @@ void vec_3isog(ec_point_52t *R,ec_point_52t *A24,ec_point_52t *pts , uint8_t e){
   AC_to_A24(&A24_64, &image);
   ec64to52(A24, &A24_64);
 }
+
+#ifdef VEC3ISOG_TEST_DUAL
+void vec_3isog_poke_ecx(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e)
+{
+  vec_3isog(R, A24, pts, e);
+}
+#endif
