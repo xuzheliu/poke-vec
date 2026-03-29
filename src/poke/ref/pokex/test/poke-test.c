@@ -1,6 +1,7 @@
 #include "poke.h"
 #include <time.h>
 #include <stdlib.h>
+#include <string.h>
 #include <rng.h>
 #include <bench.h>
 
@@ -57,8 +58,46 @@ int test_poke(int bench_loops) {
 
 int main(int argc, char* argv[]) {
     int loops = 10;
-    if (argc > 1) {
-        loops = atoi(argv[1]);
+    const char* profile_report_path = NULL;
+    const char* baseline_out_path = NULL;
+    int debug_snapshot = 0;
+    
+    int i = 1;
+    while (i < argc) {
+        if (strcmp(argv[i], "--profile-report") == 0) {
+            if (i + 1 < argc) {
+                profile_report_path = argv[i + 1];
+                i += 2;
+            } else {
+                fprintf(stderr, "Error: --profile-report requires a path argument\n");
+                return 1;
+            }
+        } else if (strcmp(argv[i], "--baseline-out") == 0) {
+            if (i + 1 < argc) {
+                baseline_out_path = argv[i + 1];
+                i += 2;
+            } else {
+                fprintf(stderr, "Error: --baseline-out requires a path argument\n");
+                return 1;
+            }
+        } else if (strcmp(argv[i], "--debug-snapshot") == 0) {
+            debug_snapshot = 1;
+            i++;
+        } else if (loops == 10 && argv[i][0] != '-') {
+            loops = atoi(argv[i]);
+            i++;
+        } else {
+            i++;
+        }
     }
+    
+    if (debug_snapshot && (!profile_report_path || !baseline_out_path)) {
+        fprintf(stderr, "Error: --debug-snapshot requires both --profile-report and --baseline-out\n");
+        return 1;
+    }
+    
+    (void)profile_report_path;
+    (void)baseline_out_path;
+    
     return test_poke(loops);
-} 
+}
