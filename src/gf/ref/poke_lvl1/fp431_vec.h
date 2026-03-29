@@ -354,8 +354,19 @@ static inline void fp8_sub_mod(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
 
 
 
-// Montgomery multiplication: r = a * b * R^{-1} mod p 输入的a,b在mont域中 当前的输出在[0,p]
-static inline void fp8_montgomery_mul(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
+#ifndef CIOS
+#define CIOS 1
+#endif
+
+#ifndef FIPS
+#define FIPS 0  
+#endif
+
+#ifndef FP8_MONTGOMERY_MUL_IMPL
+#define FP8_MONTGOMERY_MUL_IMPL FIPS
+#endif
+
+static  void fp8_montgomery_mul_cios(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
     __m512i t[FP52_LIMBS + 1];
     #pragma unroll
     for (int k = 0; k < FP52_LIMBS + 1; k++) t[k] = FP52_ZERO;
@@ -404,6 +415,56 @@ static inline void fp8_montgomery_mul(fp8_52 *r, const fp8_52 *a, const fp8_52 *
     for (int i = 0; i < FP52_LIMBS; i++) r->limb[i] = t[i];
     /* 立即归约 */
     fp8_cond_sub_p(r, r);
+}
+
+static  void fp8_montgomery_mul_fips(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
+    __m512i t[FP52_LIMBS + 1];
+    #pragma unroll
+    for (int k = 0; k < FP52_LIMBS + 1; k++) t[k] = FP52_ZERO;
+
+    const __m512i p0 = fp_broadcast_u64(P52[0]);
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        __m512i bi = b->limb[i];
+
+        __m512i acc0 = _mm512_madd52lo_epu64(t[0], a->limb[0], bi);
+        __m512i m = _mm512_and_si512(acc0, FP52_VEC_MASK);
+
+        acc0 = _mm512_madd52lo_epu64(acc0, m, p0);
+
+        __m512i carry = _mm512_madd52hi_epu64(FP52_ZERO, a->limb[0], bi);
+        carry = _mm512_add_epi64(carry, _mm512_madd52hi_epu64(FP52_ZERO, m, p0));
+        carry = _mm512_add_epi64(carry, _mm512_srli_epi64(acc0, FP52_RADIX));
+
+        for (int j = 1; j < FP52_LIMBS; j++) {
+            __m512i pj = fp_broadcast_u64(P52[j]);
+
+            __m512i acc = _mm512_madd52lo_epu64(t[j], a->limb[j], bi);
+            acc = _mm512_madd52lo_epu64(acc, m, pj);
+            acc = _mm512_add_epi64(acc, carry);
+
+            t[j - 1] = _mm512_and_si512(acc, FP52_VEC_MASK);
+
+            __m512i hi_ab = _mm512_madd52hi_epu64(FP52_ZERO, a->limb[j], bi);
+            __m512i hi_mp = _mm512_madd52hi_epu64(FP52_ZERO, m, pj);
+            carry = _mm512_add_epi64(hi_ab, hi_mp);
+            carry = _mm512_add_epi64(carry, _mm512_srli_epi64(acc, FP52_RADIX));
+        }
+
+        t[FP52_LIMBS - 1] = _mm512_add_epi64(t[FP52_LIMBS], carry);
+        t[FP52_LIMBS] = FP52_ZERO;
+    }
+
+    for (int i = 0; i < FP52_LIMBS; i++) r->limb[i] = t[i];
+    fp8_cond_sub_p(r, r);
+}
+
+static inline void fp8_montgomery_mul(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
+    #if FP8_MONTGOMERY_MUL_IMPL == FIPS
+    fp8_montgomery_mul_fips(r, a, b);
+    #else
+    fp8_montgomery_mul_cios(r, a, b);
+    #endif
 }
 
 /* Montgomery square: r = a^2 * R^{-1} mod p （可以改用schoolbook利用对称结构减少乘法次数）*/
