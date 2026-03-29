@@ -3,42 +3,43 @@
 ## Test Scope
 
 - Source: `src/poke/ref/pokex/test/poke-test.c`
-- Variant: `poke_lvl1` only
+- Variant: `poke_lvl1`
 - Build target: `poke-test_poke_lvl1`
+- CTest case: `poke-test_poke_lvl1`
 
-## Compile and Run Record
+## How to Build and Run (`poke_lvl1`)
 
-### 1) Build status under current project changes
-
-- Full regenerate command `cmake -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release ..` currently fails because `src/ec/ref/ecx/curve.c` is missing in a test CMake path.
-- Target-only build succeeded:
+### Option A (recommended, no need to `cd`)
 
 ```bash
-make poke-test_poke_lvl1 -j4
+cmake -S . -B build -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target poke-test_poke_lvl1 -j4
+ctest --test-dir build -V -R "poke-test_poke_lvl1"
 ```
 
-### 2) Execute `poke_lvl1` test
+### Option B (with `cd build`)
 
 ```bash
-/home/luuuxuuz/work/poke/build/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100
+mkdir -p build
+cd build
+cmake -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release ..
+cmake --build . --target poke-test_poke_lvl1 -j4
+ctest -V -R "poke-test_poke_lvl1"
 ```
 
-## Result (Current State)
+## Notes on Current Repository State
 
-- Test execution status: `PASS`
-- No fatal error during runtime.
-- No evidence of getting stuck before decrypt stage.
-- No plaintext recovery mismatch observed at decrypt stage in this run.
+- Full-project build (`cmake --build build`) is currently blocked by an existing unrelated target issue: missing `src/ec/ref/ecx/curve.c` referenced by `vec3isog-protocol-diff.test_poke_lvl1`.
+- This does **not** block the target-only build and execution of `poke-test_poke_lvl1`.
 
-## Three-stage cycle counts (current run)
+## This Run's Result (latest)
 
-- `keygen`: `449044292.090000 cycles`
-- `encrypt`: `225649773.410000 cycles`
-- `decrypt`: `52505069.670000 cycles`
+- Status: `PASS`
+- Summary: `100% tests passed, 0 tests failed out of 1`
+- Real time: `19.89 sec`
 
-## Failure message policy
+### Cycle counts (`test loops : 100`)
 
-- For this run, there is no test failure message from `poke-test_poke_lvl1`.
-- If future run fails, record exact stderr/stdout failure line here and classify whether:
-  - decrypt plaintext mismatch, or
-  - failure/stall occurred before decrypt.
+- `keygen`: `448042303.380000 cycles`
+- `encrypt`: `219438841.410000 cycles`
+- `decrypt`: `51585536.440000 cycles`
