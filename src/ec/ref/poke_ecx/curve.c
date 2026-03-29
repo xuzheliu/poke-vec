@@ -1647,7 +1647,7 @@ void get_3_isog_1x2x2x2w(const fp4_52 *P, fp4_52 *C24_A24plus, fp4_52 *coeff1_0)
   vec_blend_4x2w(&t3, &t1, P, 0x0F);      //          t3 = 2X                 | Z             [2p]
   fp2_sqr_2x2x2w(&t3, &t3);           //          t3 = 4X^2               | Z^2           [2p]
   vec_blend_4x2w(&t1, &t3, &t1, 0x0F);     //          t1 = 4X^2               | -4XZ          [2p]
-  fp4_add_raw(&t1, &t1, &t1);               //          t1 = 8X^2               | -8XZ          [2p]
+  fp4_add_mod(&t1, &t1, &t1);               //          t1 = 8X^2               | -8XZ          [2p]
   vec_alignr4_4x2w(&t3, &t3);             //         !t3 = Z^2                | 4X^2          [2p]
   fp2mix3_2x2x2w(&t1, &t4, &t3, &t1);       //         !t1 = Z^2                | -8XZ          [2p]
                                         //          t4 = Z^2                | 8X^2          [2p]
@@ -1665,42 +1665,35 @@ void get_3_isog_1x2x2x2w(const fp4_52 *P, fp4_52 *C24_A24plus, fp4_52 *coeff1_0)
 // C24_A24plus : <  C1' |  C1 |  C0' |  C0 |  A1' |  A1 |  A0' |  A0 >
 // OUTPUT 
 // Q           : < XQ1' | XQ1 | XQ0' | XQ0 | ZQ1' | ZQ1 | ZQ0' | ZQ0 >
+
 void xTPL_1x2x2x2w(const fp4_52 *P, fp4_52 *Q, const fp4_52 *C24_A24plus)
 {
-  ec_point_52t p52;
-  ec_point_52t q52;
-  ec_point_52t a24plus_c24_52;
-  ec_point_t p64;
-  ec_point_t q64;
-  ec_point_t a24plus_c24_64;
-  ec_point_t a3;
-  int i;
+  fp4_52 t1, t2, t3, t4, t5;
 
-  get_channel_4x2w(p52.X.re, P, 4);
-  get_channel_4x2w(p52.X.im, P, 6);
-  get_channel_4x2w(p52.Z.re, P, 0);
-  get_channel_4x2w(p52.Z.im, P, 2);
-
-  get_channel_4x2w(a24plus_c24_52.X.re, C24_A24plus, 0);
-  get_channel_4x2w(a24plus_c24_52.X.im, C24_A24plus, 2);
-  get_channel_4x2w(a24plus_c24_52.Z.re, C24_A24plus, 4);
-  get_channel_4x2w(a24plus_c24_52.Z.im, C24_A24plus, 6);
-
-  ec52to64(&p64, &p52);
-  ec52to64(&a24plus_c24_64, &a24plus_c24_52);
-
-  fp2_copy(&a3.x, &a24plus_c24_64.x);
-  fp2_sub(&a3.z, &a24plus_c24_64.x, &a24plus_c24_64.z);
-
-  xTPL(&q64, &p64, &a3);
-  ec64to52(&q52, &q64);
-
-  for (i = 0; i < 5; i++) {
-    Q->zmm[i] = _SET((i + 5 < 9 ? q52.X.im[i + 5] : 0), q52.X.im[i],
-                     (i + 5 < 9 ? q52.X.re[i + 5] : 0), q52.X.re[i],
-                     (i + 5 < 9 ? q52.Z.im[i + 5] : 0), q52.Z.im[i],
-                     (i + 5 < 9 ? q52.Z.re[i + 5] : 0), q52.Z.re[i]);
-  }
+  mp2_hadamard_2x2x2w(&t1, P);             //  t1 = X+Z                | X-Z                 [4p]
+  fp2_sqr_2x2x2w(&t2, &t1);             //  t2 = (X+Z)^2            | (X-Z)^2             [2p]
+  fp2mix3_2x2x2w(&t1, &t3, P, &t2);          //  t1 = X                  | (X-Z)^2             [2p]
+                                          //  t3 = X                  | (X+Z)^2             [2p]
+  fp2addsub_2x2x2w(&t1, &t3, &t1);           //  t1 = 2X                 | 4XZ                 [2p]
+  vec_blend_4x2w(&t3, &t2, &t1, 0x0F);       //  t3 = (X+Z)^2            | 4XZ                 [2p]
+  fp4_add_mod(&t3, &t3, &t3);                 //  t3 = 2(X+Z)^2           | 8XZ                 [2p]
+  fp2mix1_2x2x2w(&t4, &t1, &t2);             //  t4 = (X-Z)^2            | 4XZ                 [2p]
+  fp2_mul_2x2x2w(&t4, C24_A24plus, &t4);//  t4 = C(X-Z)^2           | 4AXZ                [2p]
+  fp2mix4_2x2x2w(&t1, &t2, &t4, &t2, &t1);     //  t1 = C(X-Z)^2           | 2X                  [2p]
+                                          //  t2 = (X+Z)^2            | 2X                  [2p]
+  fp2_mul_2x2x2w(&t1, &t1, &t2);         // !t1 = C(X^2-Z^2)^2       | 4X^2                [2p]
+  vec_blend_4x2w(&t2, &t3, &t1, 0x0F);       //  t2 = 2(X+Z)^2           | 4X^2                [2p]
+  fp4_add_mod(&t2, &t2, &t3);                 //  t2 = 4(X+Z)^2           | 4X^2+8XZ            [2p]
+  fp2mix5_2x2x2w(&t3, &t2, &t4, &t2);         //  t3 = C(X-Z)^2           | 4(X+Z)^2            [2p]
+                                          //  t2 = 4AXZ               | 4X^2+8XZ            [2p]
+  mp2_addsub_2x2x2w(&t4, &t3, &t2);          // !t4 = C(X-Z)^2+4AXZ      | 4Z^2                [4p]
+  fp2mix6_2x2x2w(&t5, &t2, &t4, &t1);         //  t5 = C(X-Z)^2+4AXZ      | C(X-Z)^2+4AXZ       [4p]
+                                          // !t2 = 4Z^2               | 4X^2                [4p|２p]
+  fp2_mul_2x2x2w(&t5, &t5, &t2);         //  t5 = 4Z^2(C(X-Z)^2+4AXZ)| 4X^2(C(X-Z)^2+4AXZ) [2p]
+  fp2align_2x2x2w(&t3, &t1);                // !t3 = C(X^2-Z^2)^2       | C(X^2-Z^2)^2        [2p]
+  mp_sub_p2_4x2w(&t5, &t3, &t5);             //  t5 = C(X^2-Z^2)^2-4Z^2(C(X-Z)^2+4AXZ) | C(X^2-Z^2)^2-4X^2(C(X-Z)^2+4AXZ)  [4p]
+  fp2_sqr_2x2x2w(&t5, &t5);             // !t5 = (C(X^２-Z^２)^２-４Z^２(C(X-Z)^２+４AXZ))^２ | (C(X^２-Z^２)^２-４X^２(C(X-Z)^２+４AXZ))^２   [２p]
+  fp2_mul_2x2x2w(Q, &t5, P);           //   Q = X(C(X^２-Z^２)^２-４Z^２(C(X-Z)^２+４AXZ))^２| Z(C(X^２-Z^２)^２-４X^２(C(X-Z)^２+４AXZ))^２  [２p]
 }
 void xTPLe(fp4_52 *vP,ec_point_52t *Q,const fp4_52 *C24_A24plus,const int e){
   int i;

@@ -1,1 +1,0 @@
-/home/luuuxuuz/work/poke/src/ec/ref/poke_ecx/curve.c

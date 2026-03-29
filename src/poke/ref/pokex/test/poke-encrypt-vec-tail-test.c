@@ -30,6 +30,57 @@ basis_equal_local(const ec_basis_t *a, const ec_basis_t *b)
 }
 
 static int
+point64_all_zero_local(const ec_point_t *p)
+{
+    return fp2_is_zero(&p->x) && fp2_is_zero(&p->z);
+}
+
+static void
+report_tail_zero_status(const ec_point_52t R_vec[8],
+                        const poke_ct_t *ct,
+                        const ec_basis_t *EAB_xy)
+{
+    static const char *labels[8] = {
+        "ct->PQ2_B.PmQ",
+        "ct->PQxy_B.P",
+        "ct->PQxy_B.Q",
+        "ct->PQxy_B.PmQ",
+        "ct->PQ2_AB.PmQ",
+        "EAB_xy.P",
+        "EAB_xy.Q",
+        "EAB_xy.PmQ",
+    };
+    const ec_point_t *mapped_points[8] = {
+        &ct->PQ2_B.PmQ,
+        &ct->PQxy_B.P,
+        &ct->PQxy_B.Q,
+        &ct->PQxy_B.PmQ,
+        &ct->PQ2_AB.PmQ,
+        &EAB_xy->P,
+        &EAB_xy->Q,
+        &EAB_xy->PmQ,
+    };
+
+    printf("TAIL_ZERO_STATUS_BEGIN\n");
+    for (int i = 0; i < 8; ++i) {
+        ec_point_t r64;
+        int r_is_zero;
+        int mapped_is_zero;
+
+        ec52to64(&r64, &R_vec[i]);
+        r_is_zero = point64_all_zero_local(&r64);
+        mapped_is_zero = point64_all_zero_local(mapped_points[i]);
+
+        printf("R[%d]=%s ; %s=%s\n",
+               i,
+               r_is_zero ? "ZERO" : "NONZERO",
+               labels[i],
+               mapped_is_zero ? "ZERO" : "NONZERO");
+    }
+    printf("TAIL_ZERO_STATUS_END\n");
+}
+
+static int
 compare_tail_slots_against_oracle(const ec_point_52t R_vec[8],
                                   const ec_point_t R_oracle[8])
 {
@@ -466,6 +517,8 @@ main(void)
         printf("FAIL: slot-to-ciphertext mapping mismatch\n");
         pass = 0;
     }
+
+    report_tail_zero_status(R_vec, &ct_vec, &EAB_xy_vec);
 
     if (pass) {
         printf("TAIL_MAPPING_CONFIRMED\n");

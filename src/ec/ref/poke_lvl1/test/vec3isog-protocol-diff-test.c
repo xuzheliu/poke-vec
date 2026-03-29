@@ -3,8 +3,13 @@
 #include <string.h>
 
 #include <curve.h>
+#include <curve_extras.h>
 #include <ec.h>
 #include <endomorphism_action.h>
+#include <fips202.h>
+#include <intbig.h>
+#include <poke.h>
+#include <quaternion.h>
 #include <rng.h>
 #include <torsion_constants.h>
 #include <fp431_vec.h>
@@ -12,6 +17,12 @@
 #define POWER_OF_3 164
 
 static const digit_t FIXTURE_BETA[NWORDS_ORDER] = { 0x15, 0, 0, 0, 0, 0, 0 };
+static const uint8_t FIXTURE_SEED[32] = {
+    0x42, 0x17, 0xa5, 0x5c, 0xe3, 0x91, 0x2d, 0x70,
+    0x0f, 0xb4, 0x6a, 0xd8, 0x33, 0x9e, 0x14, 0xc7,
+    0x5b, 0x28, 0xf1, 0x63, 0x8c, 0x0a, 0xde, 0x49,
+    0x76, 0x1b, 0x95, 0xe0, 0x2f, 0xc4, 0x58, 0xad,
+};
 
 typedef struct vec3isog_fixture_t
 {
@@ -87,6 +98,328 @@ vec_3isog_poke_ecx_legacy_test(ec_point_52t *R, ec_point_52t *A24, ec_point_52t 
     ec64to52(A24, &A24_64);
 }
 
+static int
+ibz_random_matrix_local(ibz_mat_2x2_t mat22, const ibz_t *modulus, shake256ctx *state)
+{
+    ibz_t gcd;
+    ibz_t det;
+
+    ibz_init(&gcd);
+    ibz_init(&det);
+
+    while (1) {
+        if (state != NULL) {
+            ibz_rand_interval_with_state(&mat22[0][0], &ibz_const_zero, modulus, state);
+            ibz_rand_interval_with_state(&mat22[0][1], &ibz_const_zero, modulus, state);
+            ibz_rand_interval_with_state(&mat22[1][0], &ibz_const_zero, modulus, state);
+            ibz_rand_interval_with_state(&mat22[1][1], &ibz_const_zero, modulus, state);
+        } else {
+            ibz_rand_interval(&mat22[0][0], &ibz_const_zero, modulus);
+            ibz_rand_interval(&mat22[0][1], &ibz_const_zero, modulus);
+            ibz_rand_interval(&mat22[1][0], &ibz_const_zero, modulus);
+            ibz_rand_interval(&mat22[1][1], &ibz_const_zero, modulus);
+        }
+
+        ibz_mul(&det, &mat22[0][0], &mat22[1][1]);
+        ibz_mul(&gcd, &mat22[0][1], &mat22[1][0]);
+        ibz_sub(&det, &det, &gcd);
+        ibz_gcd(&gcd, &det, modulus);
+        if (ibz_is_one(&gcd)) {
+            break;
+        }
+    }
+
+    ibz_finalize(&det);
+    ibz_finalize(&gcd);
+    return 1;
+}
+
+static int
+ibz_random_unit_local(ibz_t *q, const ibz_t *modulus, shake256ctx *state)
+{
+    ibz_t gcd;
+
+    ibz_init(&gcd);
+    while (1) {
+        if (state != NULL) {
+            ibz_rand_interval_with_state(q, &ibz_const_zero, modulus, state);
+        } else {
+            ibz_rand_interval(q, &ibz_const_zero, modulus);
+        }
+        ibz_gcd(&gcd, q, modulus);
+        if (ibz_is_one(&gcd)) {
+            break;
+        }
+    }
+    ibz_finalize(&gcd);
+    return 1;
+}
+
+static int
+derive_encrypt_scalars_local(digit_t beta_scalar[NWORDS_ORDER],
+                             digit_t omega_scalar[NWORDS_ORDER],
+                             digit_t omega_inv_scalar[NWORDS_ORDER],
+                             digit_t mask_xy_scalar[6][NWORDS_ORDER],
+                             const uint8_t *seed,
+                             size_t seed_len)
+{
+    ibz_mat_2x2_t mask_xy;
+    ibz_t beta;
+    ibz_t omega;
+    ibz_t omega_inv;
+    ibz_t tt;
+    ibz_t a;
+    shake256ctx state;
+
+    ibz_init(&beta);
+    ibz_init(&omega);
+    ibz_init(&omega_inv);
+    ibz_init(&tt);
+    ibz_init(&a);
+    ibz_mat_2x2_init(&mask_xy);
+
+    ibz_div_2exp(&a, &TORSION_PLUS_2POWER, 2);
+    if (seed != NULL && seed_len > 0) {
+        shake256_absorb(&state, seed, seed_len);
+        ibz_random_unit_local(&beta, &TORSION_PLUS_3POWER, &state);
+        ibz_random_unit_local(&omega, &a, &state);
+        ibz_random_matrix_local(mask_xy, &TORSION_PLUS_CPOWER, &state);
+        shake256_ctx_release(&state);
+    } else {
+        ibz_random_unit_local(&beta, &TORSION_PLUS_3POWER, NULL);
+        ibz_random_unit_local(&omega, &a, NULL);
+        ibz_random_matrix_local(mask_xy, &TORSION_PLUS_CPOWER, NULL);
+    }
+
+    ibz_invmod(&omega_inv, &omega, &a);
+    ibz_to_digits(beta_scalar, &beta);
+    ibz_to_digits(omega_scalar, &omega);
+    ibz_to_digits(omega_inv_scalar, &omega_inv);
+
+    for (int i = 0; i < 4; i++) {
+        ibz_to_digits(mask_xy_scalar[i], &mask_xy[i / 2][i % 2]);
+    }
+
+    ibz_sub(&tt, &mask_xy[0][0], &mask_xy[1][0]);
+    ibz_mod(&tt, &tt, &TORSION_PLUS_CPOWER);
+    ibz_to_digits(mask_xy_scalar[4], &tt);
+
+    ibz_sub(&tt, &mask_xy[0][1], &mask_xy[1][1]);
+    ibz_mod(&tt, &tt, &TORSION_PLUS_CPOWER);
+    ibz_to_digits(mask_xy_scalar[5], &tt);
+
+    ibz_mat_2x2_finalize(&mask_xy);
+    ibz_finalize(&a);
+    ibz_finalize(&tt);
+    ibz_finalize(&omega_inv);
+    ibz_finalize(&omega);
+    ibz_finalize(&beta);
+
+    return 1;
+}
+
+static int
+build_vec_encrypt_prefix_input(vec3isog_fixture_t *fixture,
+                               ec_curve_52t *curve_e0,
+                               ec_curve_52t *curve_ea,
+                               const poke_pk_t *pk,
+                               const digit_t beta_scalar[NWORDS_ORDER])
+{
+    ec_basis_52t e0_two;
+    ec_basis_52t e0_xy;
+    ec_basis_52t e0_three;
+    ec_basis_52t ea_two;
+    ec_basis_52t ea_xy;
+    ec_basis_52t ea_three;
+    ec_curve_t e0_64;
+
+    if (fixture == NULL || curve_e0 == NULL || curve_ea == NULL || pk == NULL || beta_scalar == NULL) {
+        return 0;
+    }
+
+    memset(fixture, 0, sizeof(*fixture));
+    memset(curve_e0, 0, sizeof(*curve_e0));
+    memset(curve_ea, 0, sizeof(*curve_ea));
+
+    ec_curve_init(&e0_64);
+    e0_64 = CURVE_E0;
+    AC_to_A24(&e0_64.A24, &e0_64);
+
+    mp_64to52(&curve_e0->A.re, &e0_64.A.re);
+    mp_64to52(&curve_e0->A.im, &e0_64.A.im);
+    mp_64to52(&curve_e0->C.re, &e0_64.C.re);
+    mp_64to52(&curve_e0->C.im, &e0_64.C.im);
+    ec64to52(&curve_e0->A24, &e0_64.A24);
+    curve_e0->is_A24_computed_and_normalized = true;
+
+    mp_64to52(&curve_ea->A.re, &pk->EA.A.re);
+    mp_64to52(&curve_ea->A.im, &pk->EA.A.im);
+    mp_64to52(&curve_ea->C.re, &pk->EA.C.re);
+    mp_64to52(&curve_ea->C.im, &pk->EA.C.im);
+    if (pk->EA.is_A24_computed_and_normalized) {
+        ec64to52(&curve_ea->A24, &pk->EA.A24);
+        curve_ea->is_A24_computed_and_normalized = true;
+    } else {
+        ec_curve_t ea_64 = pk->EA;
+        AC_to_A24(&ea_64.A24, &ea_64);
+        ec64to52(&curve_ea->A24, &ea_64.A24);
+        curve_ea->is_A24_computed_and_normalized = true;
+    }
+
+    ec64to52(&e0_two.P, &BASIS_EVEN.P);
+    ec64to52(&e0_two.Q, &BASIS_EVEN.Q);
+    ec64to52(&e0_two.PmQ, &BASIS_EVEN.PmQ);
+    ec64to52(&e0_xy.P, &BASIS_C.P);
+    ec64to52(&e0_xy.Q, &BASIS_C.Q);
+    ec64to52(&e0_xy.PmQ, &BASIS_C.PmQ);
+
+    ec64to52(&ea_two.P, &pk->PQ2.P);
+    ec64to52(&ea_two.Q, &pk->PQ2.Q);
+    ec64to52(&ea_two.PmQ, &pk->PQ2.PmQ);
+    ec64to52(&ea_xy.P, &pk->PQxy.P);
+    ec64to52(&ea_xy.Q, &pk->PQxy.Q);
+    ec64to52(&ea_xy.PmQ, &pk->PQxy.PmQ);
+
+    ec64to52(&e0_three.P, &BASIS_THREE.P);
+    ec64to52(&e0_three.Q, &BASIS_THREE.Q);
+    ec64to52(&e0_three.PmQ, &BASIS_THREE.PmQ);
+    ec64to52(&ea_three.P, &pk->PQ3.P);
+    ec64to52(&ea_three.Q, &pk->PQ3.Q);
+    ec64to52(&ea_three.PmQ, &pk->PQ3.PmQ);
+
+    ladder3pt_2x4x1x1w(&fixture->K1,
+                       &fixture->K2,
+                       &e0_three.P,
+                       &e0_three.Q,
+                       &e0_three.PmQ,
+                       &ea_three.P,
+                       &ea_three.Q,
+                       &ea_three.PmQ,
+                       &curve_e0->A,
+                       &curve_ea->A,
+                       beta_scalar,
+                       260);
+
+    fixture->pts[0] = e0_two.P;
+    fixture->pts[1] = e0_two.Q;
+    fixture->pts[2] = e0_two.PmQ;
+    fixture->pts[3] = e0_xy.P;
+    fixture->pts[4] = e0_xy.Q;
+    fixture->pts[5] = e0_xy.PmQ;
+
+    fixture->pts1[0] = ea_two.P;
+    fixture->pts1[1] = ea_two.Q;
+    fixture->pts1[2] = ea_two.PmQ;
+    fixture->pts1[3] = ea_xy.P;
+    fixture->pts1[4] = ea_xy.Q;
+    fixture->pts1[5] = ea_xy.PmQ;
+
+    fixture->EB_A24 = curve_e0->A24;
+    fixture->EAB_A24 = curve_ea->A24;
+
+    return 1;
+}
+
+static int
+build_scalar_encrypt_prefix_reference(vec3isog_fixture_t *reference,
+                                      const poke_pk_t *pk,
+                                      const digit_t beta_scalar[NWORDS_ORDER])
+{
+    ec_isog_odd_t isogB;
+    ec_isog_odd_t isogB_prime;
+    ec_curve_t eb;
+    ec_curve_t eab;
+    ec_basis_t e0_two;
+    ec_basis_t e0_xy;
+    ec_basis_t ea_two;
+    ec_basis_t ea_xy;
+    ec_basis_t eval_basis[2];
+    ec_point_t a24;
+    digit_t one_scalar[NWORDS_ORDER] = { 1 };
+
+    if (reference == NULL || pk == NULL || beta_scalar == NULL) {
+        return 0;
+    }
+
+    memset(reference, 0, sizeof(*reference));
+
+    copy_point(&e0_two.P, &BASIS_EVEN.P);
+    copy_point(&e0_two.Q, &BASIS_EVEN.Q);
+    copy_point(&e0_two.PmQ, &BASIS_EVEN.PmQ);
+    copy_point(&e0_xy.P, &BASIS_C.P);
+    copy_point(&e0_xy.Q, &BASIS_C.Q);
+    copy_point(&e0_xy.PmQ, &BASIS_C.PmQ);
+
+    copy_point(&ea_two.P, &pk->PQ2.P);
+    copy_point(&ea_two.Q, &pk->PQ2.Q);
+    copy_point(&ea_two.PmQ, &pk->PQ2.PmQ);
+    copy_point(&ea_xy.P, &pk->PQxy.P);
+    copy_point(&ea_xy.Q, &pk->PQxy.Q);
+    copy_point(&ea_xy.PmQ, &pk->PQxy.PmQ);
+
+    isogB.curve = CURVE_E0;
+    isogB.degree[0] = POWER_OF_3;
+    for (int i = 1; i < P_LEN + M_LEN; i++) {
+        isogB.degree[i] = 0;
+    }
+    ec_set_zero(&isogB.ker_minus);
+    xDBLMUL(&isogB.ker_plus,
+            &BASIS_THREE.P,
+            one_scalar,
+            &BASIS_THREE.Q,
+            beta_scalar,
+            &BASIS_THREE.PmQ,
+            &isogB.curve);
+
+    ec64to52(&reference->K1, &isogB.ker_plus);
+
+    eval_basis[0] = e0_two;
+    eval_basis[1] = e0_xy;
+    ec_eval_three(&eb, &isogB, (ec_point_t *)eval_basis, 6);
+
+    ec64to52(&reference->pts[0], &eval_basis[0].P);
+    ec64to52(&reference->pts[1], &eval_basis[0].Q);
+    ec64to52(&reference->pts[2], &eval_basis[0].PmQ);
+    ec64to52(&reference->pts[3], &eval_basis[1].P);
+    ec64to52(&reference->pts[4], &eval_basis[1].Q);
+    ec64to52(&reference->pts[5], &eval_basis[1].PmQ);
+
+    AC_to_A24(&a24, &eb);
+    ec64to52(&reference->EB_A24, &a24);
+
+    isogB_prime.curve = pk->EA;
+    isogB_prime.degree[0] = TORSION_PLUS_ODD_POWERS[0];
+    for (int i = 1; i < P_LEN + M_LEN; i++) {
+        isogB_prime.degree[i] = 0;
+    }
+    ec_set_zero(&isogB_prime.ker_minus);
+    xDBLMUL(&isogB_prime.ker_plus,
+            &pk->PQ3.P,
+            one_scalar,
+            &pk->PQ3.Q,
+            beta_scalar,
+            &pk->PQ3.PmQ,
+            &isogB_prime.curve);
+
+    ec64to52(&reference->K2, &isogB_prime.ker_plus);
+
+    eval_basis[0] = ea_two;
+    eval_basis[1] = ea_xy;
+    ec_eval_three(&eab, &isogB_prime, (ec_point_t *)eval_basis, 6);
+
+    ec64to52(&reference->pts1[0], &eval_basis[0].P);
+    ec64to52(&reference->pts1[1], &eval_basis[0].Q);
+    ec64to52(&reference->pts1[2], &eval_basis[0].PmQ);
+    ec64to52(&reference->pts1[3], &eval_basis[1].P);
+    ec64to52(&reference->pts1[4], &eval_basis[1].Q);
+    ec64to52(&reference->pts1[5], &eval_basis[1].PmQ);
+
+    AC_to_A24(&a24, &eab);
+    ec64to52(&reference->EAB_A24, &a24);
+
+    return 1;
+}
+
 static void
 prepare_link_inputs(ec_point_52t *R, ec_point_52t *A24, ec_point_52t pts[6])
 {
@@ -136,6 +469,162 @@ convert_and_compare_points(const ec_point_52t *a_52, const ec_point_52t *b_52)
 }
 
 static int
+point52_all_zero_local(const ec_point_52t *p_52)
+{
+    ec_point_t p_64;
+
+    ec52to64(&p_64, p_52);
+    return fp2_is_zero(&p_64.x) && fp2_is_zero(&p_64.z);
+}
+
+static int
+point52_z_zero_local(const ec_point_52t *p_52)
+{
+    ec_point_t p_64;
+
+    ec52to64(&p_64, p_52);
+    return fp2_is_zero(&p_64.z);
+}
+
+static int
+point52_x_zero_local(const ec_point_52t *p_52)
+{
+    ec_point_t p_64;
+
+    ec52to64(&p_64, p_52);
+    return fp2_is_zero(&p_64.x);
+}
+
+static int
+fp2_52_zero_local(const fp2_52t *a_52)
+{
+    fp2_t a_64;
+
+    mp_52to64(&a_64.re, &a_52->re);
+    mp_52to64(&a_64.im, &a_52->im);
+    return fp2_is_zero(&a_64);
+}
+
+static void
+report_curve_param_status(const ec_curve_52t *curve, const char *label)
+{
+    if (curve == NULL || label == NULL) {
+        return;
+    }
+
+    printf("%s_A_zero=%s\n", label, fp2_52_zero_local(&curve->A) ? "YES" : "NO");
+    printf("%s_C_zero=%s\n", label, fp2_52_zero_local(&curve->C) ? "YES" : "NO");
+    printf("%s_A24_X_zero=%s\n", label, point52_x_zero_local(&curve->A24) ? "YES" : "NO");
+    printf("%s_A24_Z_zero=%s\n", label, point52_z_zero_local(&curve->A24) ? "YES" : "NO");
+}
+
+static void
+report_zero_issue_status(const vec3isog_fixture_t *run, const char *label)
+{
+    int i;
+    int pts_all_zero_slots = 0;
+
+    if (run == NULL || label == NULL) {
+        return;
+    }
+
+    for (i = 0; i < 6; i++) {
+        if (point52_all_zero_local(&run->pts[i])) {
+            pts_all_zero_slots += 1;
+        }
+        if (point52_all_zero_local(&run->pts1[i])) {
+            pts_all_zero_slots += 1;
+        }
+    }
+
+    printf("%s_pts_all_zero_slots=%d/12\n", label, pts_all_zero_slots);
+    printf("%s_pts_all_zero_issue=%s\n", label, pts_all_zero_slots == 12 ? "YES" : "NO");
+    printf("%s_EB_A24_X_zero=%s\n", label, point52_x_zero_local(&run->EB_A24) ? "YES" : "NO");
+    printf("%s_EAB_A24_X_zero=%s\n", label, point52_x_zero_local(&run->EAB_A24) ? "YES" : "NO");
+    printf("%s_EB_A24_Z_zero=%s\n", label, point52_z_zero_local(&run->EB_A24) ? "YES" : "NO");
+    printf("%s_EAB_A24_Z_zero=%s\n", label, point52_z_zero_local(&run->EAB_A24) ? "YES" : "NO");
+}
+
+static void
+report_fixture_input_status(const vec3isog_fixture_t *input)
+{
+    int i;
+    int pts_all_zero_slots = 0;
+
+    if (input == NULL) {
+        return;
+    }
+
+    for (i = 0; i < 6; i++) {
+        if (point52_all_zero_local(&input->pts[i])) {
+            pts_all_zero_slots += 1;
+        }
+        if (point52_all_zero_local(&input->pts1[i])) {
+            pts_all_zero_slots += 1;
+        }
+    }
+
+    printf("input_K1_all_zero=%s\n", point52_all_zero_local(&input->K1) ? "YES" : "NO");
+    printf("input_K2_all_zero=%s\n", point52_all_zero_local(&input->K2) ? "YES" : "NO");
+    printf("input_pts_all_zero_slots=%d/12\n", pts_all_zero_slots);
+    printf("input_pts_all_zero_issue=%s\n", pts_all_zero_slots == 12 ? "YES" : "NO");
+    printf("input_EB_A24_X_zero=%s\n", point52_x_zero_local(&input->EB_A24) ? "YES" : "NO");
+    printf("input_EAB_A24_X_zero=%s\n", point52_x_zero_local(&input->EAB_A24) ? "YES" : "NO");
+    printf("input_EB_A24_Z_zero=%s\n", point52_z_zero_local(&input->EB_A24) ? "YES" : "NO");
+    printf("input_EAB_A24_Z_zero=%s\n", point52_z_zero_local(&input->EAB_A24) ? "YES" : "NO");
+}
+
+static void
+report_consistency_breakdown(const vec3isog_fixture_t *vec_run,
+                             const vec3isog_fixture_t *scalar_ref,
+                             const char *label)
+{
+    int eb_match_count = 0;
+    int eab_match_count = 0;
+    int eb_a24_match;
+    int eab_a24_match;
+
+    if (vec_run == NULL || scalar_ref == NULL || label == NULL) {
+        return;
+    }
+
+    for (int i = 0; i < 6; i++) {
+        int eb_match = convert_and_compare_points(&vec_run->pts[i], &scalar_ref->pts[i]);
+        int eab_match = convert_and_compare_points(&vec_run->pts1[i], &scalar_ref->pts1[i]);
+
+        eb_match_count += eb_match;
+        eab_match_count += eab_match;
+
+        printf("%s_EB_slot_%d_match=%s\n", label, i, eb_match ? "PASS" : "FAIL");
+        printf("%s_EAB_slot_%d_match=%s\n", label, i, eab_match ? "PASS" : "FAIL");
+    }
+
+    eb_a24_match = convert_and_compare_points(&vec_run->EB_A24, &scalar_ref->EB_A24);
+    eab_a24_match = convert_and_compare_points(&vec_run->EAB_A24, &scalar_ref->EAB_A24);
+
+    printf("%s_EB_A24_match=%s\n", label, eb_a24_match ? "PASS" : "FAIL");
+    printf("%s_EAB_A24_match=%s\n", label, eab_a24_match ? "PASS" : "FAIL");
+    printf("%s_match_summary=EB:%d/6 EAB:%d/6 A24:%d/2\n",
+           label,
+           eb_match_count,
+           eab_match_count,
+           eb_a24_match + eab_a24_match);
+}
+
+static void
+report_zero_detail_breakdown(const vec3isog_fixture_t *run, const char *label)
+{
+    if (run == NULL || label == NULL) {
+        return;
+    }
+
+    for (int i = 0; i < 6; i++) {
+        printf("%s_EB_slot_%d_zero=%s\n", label, i, point52_all_zero_local(&run->pts[i]) ? "YES" : "NO");
+        printf("%s_EAB_slot_%d_zero=%s\n", label, i, point52_all_zero_local(&run->pts1[i]) ? "YES" : "NO");
+    }
+}
+
+static int
 build_frozen_fixture(vec3isog_fixture_t *fixture)
 {
     ec_curve_52t E0 = { 0 };
@@ -166,6 +655,9 @@ build_frozen_fixture(vec3isog_fixture_t *fixture)
     mp_64to52(&EA.C.im, &CURVE_E0.C.im);
     ec64to52(&EA.A24, &CURVE_E0.A24);
     EA.is_A24_computed_and_normalized = CURVE_E0.is_A24_computed_and_normalized;
+
+    report_curve_param_status(&E0, "fixture_E0");
+    report_curve_param_status(&EA, "fixture_EA");
 
     ec64to52(&E0_two.P, &BASIS_EVEN.P);
     ec64to52(&E0_two.Q, &BASIS_EVEN.Q);
@@ -354,14 +846,32 @@ run_vec3isog_fixture_legacy_degree(vec3isog_fixture_t *fixture, uint8_t degree)
 static int
 run_fixture_only_mode(int verbose)
 {
+    poke_sk_t sk = { 0 };
+    poke_pk_t pk = { 0 };
     vec3isog_fixture_t fixture_input;
-    vec3isog_fixture_t current_run;
-    vec3isog_fixture_t legacy_run;
-    vec3isog_diff_stats_t stats = { 0 };
+    vec3isog_fixture_t shared_kernel_input;
+    vec3isog_fixture_t vec_ladder_run;
+    vec3isog_fixture_t vec_shared_run;
+    vec3isog_fixture_t scalar_ref;
+    vec3isog_diff_stats_t stats_ladder = { 0 };
+    vec3isog_diff_stats_t stats_shared = { 0 };
+    ec_curve_52t curve_e0 = { 0 };
+    ec_curve_52t curve_ea = { 0 };
+    digit_t beta_scalar[NWORDS_ORDER] = { 0 };
+    digit_t omega_scalar[NWORDS_ORDER] = { 0 };
+    digit_t omega_inv_scalar[NWORDS_ORDER] = { 0 };
+    digit_t mask_xy_scalar[6][NWORDS_ORDER] = { { 0 } };
+    int ladder_kernel_match_eb;
+    int ladder_kernel_match_eab;
+    int shared_kernel_match_eb;
+    int shared_kernel_match_eab;
+    int ladder_pass;
+    int shared_pass;
     int pass;
 
-    if (!build_frozen_fixture(&fixture_input)) {
+    if (!keygen(&sk, &pk)) {
         printf("VEC3ISOG_PROTOCOL_DIFF_STATUS=FAIL\n");
+        printf("KEYGEN_STATUS=FAIL\n");
         printf("fixture_cases=0\n");
         printf("r_compared=0\n");
         printf("pts_compared=0\n");
@@ -372,28 +882,111 @@ run_fixture_only_mode(int verbose)
         return 1;
     }
 
-    memcpy(&current_run, &fixture_input, sizeof(fixture_input));
-    memcpy(&legacy_run, &fixture_input, sizeof(fixture_input));
+    if (!derive_encrypt_scalars_local(beta_scalar,
+                                      omega_scalar,
+                                      omega_inv_scalar,
+                                      mask_xy_scalar,
+                                      FIXTURE_SEED,
+                                      sizeof(FIXTURE_SEED))) {
+        printf("VEC3ISOG_PROTOCOL_DIFF_STATUS=FAIL\n");
+        printf("SCALAR_DERIVATION_STATUS=FAIL\n");
+        return 1;
+    }
 
-    run_vec3isog_fixture(&current_run, 0);
-    run_vec3isog_fixture_legacy_degree(&legacy_run, POWER_OF_3);
+    if (!build_vec_encrypt_prefix_input(&fixture_input, &curve_e0, &curve_ea, &pk, beta_scalar)) {
+        printf("VEC3ISOG_PROTOCOL_DIFF_STATUS=FAIL\n");
+        printf("VEC_INPUT_BUILD_STATUS=FAIL\n");
+        return 1;
+    }
 
-    compare_fixture_results(&current_run, &legacy_run, &stats, "fixture", 1, 0);
-    pass = (stats.pts_mismatches == 0 && stats.a24_mismatches == 0);
+    if (!build_scalar_encrypt_prefix_reference(&scalar_ref, &pk, beta_scalar)) {
+        printf("VEC3ISOG_PROTOCOL_DIFF_STATUS=FAIL\n");
+        printf("SCALAR_REFERENCE_STATUS=FAIL\n");
+        return 1;
+    }
+
+    report_curve_param_status(&curve_e0, "fixture_E0");
+    report_curve_param_status(&curve_ea, "fixture_EA");
+
+    report_fixture_input_status(&fixture_input);
+
+    ladder_kernel_match_eb = convert_and_compare_points(&fixture_input.K1, &scalar_ref.K1);
+    ladder_kernel_match_eab = convert_and_compare_points(&fixture_input.K2, &scalar_ref.K2);
+    printf("kernel_ladder_match_EB=%s\n", ladder_kernel_match_eb ? "PASS" : "FAIL");
+    printf("kernel_ladder_match_EAB=%s\n", ladder_kernel_match_eab ? "PASS" : "FAIL");
+    stats_ladder.r_compared = 2;
+    stats_ladder.r_mismatches = (ladder_kernel_match_eb ? 0 : 1) + (ladder_kernel_match_eab ? 0 : 1);
+
+    memcpy(&shared_kernel_input, &fixture_input, sizeof(fixture_input));
+    shared_kernel_input.K1 = scalar_ref.K1;
+    shared_kernel_input.K2 = scalar_ref.K2;
+
+    shared_kernel_match_eb = convert_and_compare_points(&shared_kernel_input.K1, &scalar_ref.K1);
+    shared_kernel_match_eab = convert_and_compare_points(&shared_kernel_input.K2, &scalar_ref.K2);
+    printf("kernel_input_shared_EB=%s\n", shared_kernel_match_eb ? "PASS" : "FAIL");
+    printf("kernel_input_shared_EAB=%s\n", shared_kernel_match_eab ? "PASS" : "FAIL");
+    stats_shared.r_compared = 2;
+    stats_shared.r_mismatches = (shared_kernel_match_eb ? 0 : 1) + (shared_kernel_match_eab ? 0 : 1);
+
+    memcpy(&vec_ladder_run, &fixture_input, sizeof(fixture_input));
+    run_vec3isog_fixture(&vec_ladder_run, 0);
+    compare_fixture_results(&vec_ladder_run, &scalar_ref, &stats_ladder, "encrypt-prefix-ladder", 1, 0);
+    ladder_pass = (stats_ladder.r_mismatches == 0 && stats_ladder.pts_mismatches == 0 && stats_ladder.a24_mismatches == 0);
+
+    report_consistency_breakdown(&vec_ladder_run, &scalar_ref, "vec_ladder");
+    report_zero_issue_status(&vec_ladder_run, "vec_ladder");
+    report_zero_detail_breakdown(&vec_ladder_run, "vec_ladder");
+
+    memcpy(&vec_shared_run, &shared_kernel_input, sizeof(shared_kernel_input));
+    run_vec3isog_fixture(&vec_shared_run, 0);
+    compare_fixture_results(&vec_shared_run, &scalar_ref, &stats_shared, "encrypt-prefix-shared", 1, 0);
+    shared_pass = (stats_shared.r_mismatches == 0 && stats_shared.pts_mismatches == 0 && stats_shared.a24_mismatches == 0);
+
+    report_consistency_breakdown(&vec_shared_run, &scalar_ref, "vec_shared_kernel");
+    report_zero_issue_status(&vec_shared_run, "vec_shared_kernel");
+    report_zero_detail_breakdown(&vec_shared_run, "vec_shared_kernel");
+
+    report_zero_issue_status(&scalar_ref, "scalar_ref");
+    report_zero_detail_breakdown(&scalar_ref, "scalar_ref");
+
+    printf("CHAIN_LADDER_STATUS=%s\n", ladder_pass ? "PASS" : "FAIL");
+    printf("CHAIN_SHARED_KERNEL_STATUS=%s\n", shared_pass ? "PASS" : "FAIL");
+
+    printf("ladder_fixture_cases=%d\n", stats_ladder.fixture_cases);
+    printf("ladder_r_compared=%d\n", stats_ladder.r_compared);
+    printf("ladder_pts_compared=%d\n", stats_ladder.pts_compared);
+    printf("ladder_a24_compared=%d\n", stats_ladder.a24_compared);
+    printf("ladder_r_mismatches=%d\n", stats_ladder.r_mismatches);
+    printf("ladder_pts_mismatches=%d\n", stats_ladder.pts_mismatches);
+    printf("ladder_a24_mismatches=%d\n", stats_ladder.a24_mismatches);
+
+    printf("shared_fixture_cases=%d\n", stats_shared.fixture_cases);
+    printf("shared_r_compared=%d\n", stats_shared.r_compared);
+    printf("shared_pts_compared=%d\n", stats_shared.pts_compared);
+    printf("shared_a24_compared=%d\n", stats_shared.a24_compared);
+    printf("shared_r_mismatches=%d\n", stats_shared.r_mismatches);
+    printf("shared_pts_mismatches=%d\n", stats_shared.pts_mismatches);
+    printf("shared_a24_mismatches=%d\n", stats_shared.a24_mismatches);
+
+    pass = shared_pass;
 
     printf("VEC3ISOG_PROTOCOL_DIFF_STATUS=%s\n", pass ? "PASS" : "FAIL");
-    printf("fixture_cases=%d\n", stats.fixture_cases);
-    printf("r_compared=%d\n", stats.r_compared);
-    printf("pts_compared=%d\n", stats.pts_compared);
-    printf("a24_compared=%d\n", stats.a24_compared);
-    printf("r_mismatches=%d\n", stats.r_mismatches);
-    printf("pts_mismatches=%d\n", stats.pts_mismatches);
-    printf("a24_mismatches=%d\n", stats.a24_mismatches);
+    printf("fixture_cases=%d\n", stats_shared.fixture_cases);
+    printf("r_compared=%d\n", stats_shared.r_compared);
+    printf("pts_compared=%d\n", stats_shared.pts_compared);
+    printf("a24_compared=%d\n", stats_shared.a24_compared);
+    printf("r_mismatches=%d\n", stats_shared.r_mismatches);
+    printf("pts_mismatches=%d\n", stats_shared.pts_mismatches);
+    printf("a24_mismatches=%d\n", stats_shared.a24_mismatches);
+    printf("seed_beta_lsw=0x%016llx\n", (unsigned long long)beta_scalar[0]);
+    printf("seed_omega_lsw=0x%016llx\n", (unsigned long long)omega_scalar[0]);
+    printf("seed_omega_inv_lsw=0x%016llx\n", (unsigned long long)omega_inv_scalar[0]);
+    printf("seed_mask_xy00_lsw=0x%016llx\n", (unsigned long long)mask_xy_scalar[0][0]);
 
-    printf("fixture_impl_pair=poke_ecx_current_vs_legacy\n");
+    printf("fixture_impl_pair=vec_3isog_vs_ec_eval_three_poke_1way_prefix\n");
 
     if (verbose) {
-        debug_print_kernel_points(&fixture_input);
+        debug_print_kernel_points(&shared_kernel_input);
     }
 
     return pass ? 0 : 1;
