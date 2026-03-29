@@ -354,18 +354,7 @@ static inline void fp8_sub_mod(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
 
 
 
-#ifndef CIOS
-#define CIOS 1
-#endif
-
-#ifndef FIPS
-#define FIPS 0  
-#endif
-
-#ifndef FP8_MONTGOMERY_MUL_IMPL
-#define FP8_MONTGOMERY_MUL_IMPL FIPS
-#endif
-
+// Montgomery multiplication: r = a * b * R^{-1} mod p 输入的a,b在mont域中 当前的输出在[0,p]
 static  void fp8_montgomery_mul_cios(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
     __m512i t[FP52_LIMBS + 1];
     #pragma unroll

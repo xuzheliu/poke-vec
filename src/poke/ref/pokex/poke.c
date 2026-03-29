@@ -375,8 +375,7 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     fp2_mul(&pk->EA.A, &pk->EA.A, &C_inv);
     fp2_set_one(&pk->EA.C);
     AC_to_A24(&pk->EA.A24, &pk->EA);
-    pk->EA.is_A24_computed_and_normalized = false;
-    
+    pk->EA.is_A24_computed_and_normalized = true;
     ibz_finalize(&three_m1_order);
     ibz_finalize(&cofactor);
     ibz_finalize(&remainder);
@@ -540,15 +539,13 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     ec52to64(&EAB_xy.P,&R[5]);
     ec52to64(&EAB_xy.Q,&R[6]);
     ec52to64(&EAB_xy.PmQ,&R[7]);
-
+    
     ec52to64(&ct->EB.A24,&EB_A24);
     A24_to_AC(&ct->EB,&ct->EB.A24);
     ct->EB.is_A24_computed_and_normalized = false;
     ec52to64(&ct->EAB.A24,&EAB_A24);
     A24_to_AC(&ct->EAB,&ct->EAB.A24);
     ct->EAB.is_A24_computed_and_normalized = false;
-
-
     // TODO : ct <- SHA256(EAB_xy.P || EAB_xy.Q) xor m
     unsigned char hash_input[4 * NWORDS_FIELD * RADIX / 8] = {0};
     unsigned char hash_output[32] = {0};
