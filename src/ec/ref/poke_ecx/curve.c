@@ -1697,10 +1697,8 @@ void xTPL_1x2x2x2w(const fp4_52 *P, fp4_52 *Q, const fp4_52 *C24_A24plus)
 }
 void xTPLe(fp4_52 *vP,ec_point_52t *Q,const fp4_52 *C24_A24plus,const int e){
   int i;
-  fp4_52 tmp;
   for(i=0;i<e;i++){
-    xTPL_1x2x2x2w(vP,&tmp,C24_A24plus);
-    *vP = tmp;
+    xTPL_1x2x2x2w(vP,vP,C24_A24plus);
   }
   get_channel_4x2w(Q->X.re, vP,4);get_channel_4x2w(Q->X.im, vP,6);
   get_channel_4x2w(Q->Z.re, vP,0);get_channel_4x2w(Q->Z.im, vP,2);
