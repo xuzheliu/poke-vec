@@ -12,6 +12,11 @@
 #include <fips202.h>
 #include "curve.h"
 #include "fp431_vec.h"
+
+#ifndef POKE_PRE_XMUL_C24_TRACE
+#define POKE_PRE_XMUL_C24_TRACE 0
+#endif
+
 int ibz_random_matrix(ibz_mat_2x2_t mat22, const ibz_t *modulus, shake256ctx *state) {
     ibz_t gcd, det;
     ibz_init(&gcd);
@@ -498,6 +503,38 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
 
     // MASK USING:XMUL PB=omega*Φ(P) QB=omega_inv*Φ(Q) PAB=omega*φ(PAB) QAB=omega_inv*φ(QAB)
     // sth wrong here A24 is not normalized _A24 is not normalized
+#if POKE_PRE_XMUL_C24_TRACE
+    printf("[poke pre-xMUL] vec_3isog curve params\n");
+
+    printf("EB_A24.Z.re = [");
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        printf("0x%013llx", (unsigned long long)EB_A24.Z.re[i]);
+        if (i + 1 != FP52_LIMBS) printf(", ");
+    }
+    printf("]\n");
+
+    printf("EB_A24.Z.im = [");
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        printf("0x%013llx", (unsigned long long)EB_A24.Z.im[i]);
+        if (i + 1 != FP52_LIMBS) printf(", ");
+    }
+    printf("]\n");
+
+    printf("EAB_A24.Z.re = [");
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        printf("0x%013llx", (unsigned long long)EAB_A24.Z.re[i]);
+        if (i + 1 != FP52_LIMBS) printf(", ");
+    }
+    printf("]\n");
+
+    printf("EAB_A24.Z.im = [");
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        printf("0x%013llx", (unsigned long long)EAB_A24.Z.im[i]);
+        if (i + 1 != FP52_LIMBS) printf(", ");
+    }
+    printf("]\n");
+#endif
+
     xMUL_4x1x1x2w(&pts[0],&pts[1],&pts1[0],&pts1[1],omega_scalar,omega_inv_scalar,129,&EB_A24.X,&EAB_A24.X,&EB_A24.Z,&EAB_A24.Z);
     // 取相反的差分点
     ec_point_52t PaQ1,PaQ2;
