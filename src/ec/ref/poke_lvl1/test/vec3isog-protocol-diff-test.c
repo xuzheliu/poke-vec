@@ -420,6 +420,83 @@ build_scalar_encrypt_prefix_reference(vec3isog_fixture_t *reference,
     return 1;
 }
 
+static int
+build_scalar_encrypt_prefix_input_snapshot(vec3isog_fixture_t *snapshot,
+                                           const poke_pk_t *pk,
+                                           const digit_t beta_scalar[NWORDS_ORDER])
+{
+    ec_isog_odd_t isogB;
+    ec_isog_odd_t isogB_prime;
+    ec_basis_t e0_two;
+    ec_basis_t e0_xy;
+    ec_basis_t ea_two;
+    ec_basis_t ea_xy;
+    ec_point_t a24;
+    digit_t one_scalar[NWORDS_ORDER] = { 1 };
+
+    if (snapshot == NULL || pk == NULL || beta_scalar == NULL) {
+        return 0;
+    }
+
+    memset(snapshot, 0, sizeof(*snapshot));
+
+    copy_point(&e0_two.P, &BASIS_EVEN.P);
+    copy_point(&e0_two.Q, &BASIS_EVEN.Q);
+    copy_point(&e0_two.PmQ, &BASIS_EVEN.PmQ);
+    copy_point(&e0_xy.P, &BASIS_C.P);
+    copy_point(&e0_xy.Q, &BASIS_C.Q);
+    copy_point(&e0_xy.PmQ, &BASIS_C.PmQ);
+
+    copy_point(&ea_two.P, &pk->PQ2.P);
+    copy_point(&ea_two.Q, &pk->PQ2.Q);
+    copy_point(&ea_two.PmQ, &pk->PQ2.PmQ);
+    copy_point(&ea_xy.P, &pk->PQxy.P);
+    copy_point(&ea_xy.Q, &pk->PQxy.Q);
+    copy_point(&ea_xy.PmQ, &pk->PQxy.PmQ);
+
+    isogB.curve = CURVE_E0;
+    ec_set_zero(&isogB.ker_minus);
+    xDBLMUL(&isogB.ker_plus,
+            &BASIS_THREE.P,
+            one_scalar,
+            &BASIS_THREE.Q,
+            beta_scalar,
+            &BASIS_THREE.PmQ,
+            &isogB.curve);
+
+    ec64to52(&snapshot->K1, &isogB.ker_plus);
+    ec64to52(&snapshot->pts[0], &e0_two.P);
+    ec64to52(&snapshot->pts[1], &e0_two.Q);
+    ec64to52(&snapshot->pts[2], &e0_two.PmQ);
+    ec64to52(&snapshot->pts[3], &e0_xy.P);
+    ec64to52(&snapshot->pts[4], &e0_xy.Q);
+    ec64to52(&snapshot->pts[5], &e0_xy.PmQ);
+    AC_to_A24(&a24, &isogB.curve);
+    ec64to52(&snapshot->EB_A24, &a24);
+
+    isogB_prime.curve = pk->EA;
+    ec_set_zero(&isogB_prime.ker_minus);
+    xDBLMUL(&isogB_prime.ker_plus,
+            &pk->PQ3.P,
+            one_scalar,
+            &pk->PQ3.Q,
+            beta_scalar,
+            &pk->PQ3.PmQ,
+            &isogB_prime.curve);
+
+    ec64to52(&snapshot->K2, &isogB_prime.ker_plus);
+    ec64to52(&snapshot->pts1[0], &ea_two.P);
+    ec64to52(&snapshot->pts1[1], &ea_two.Q);
+    ec64to52(&snapshot->pts1[2], &ea_two.PmQ);
+    ec64to52(&snapshot->pts1[3], &ea_xy.P);
+    ec64to52(&snapshot->pts1[4], &ea_xy.Q);
+    ec64to52(&snapshot->pts1[5], &ea_xy.PmQ);
+    AC_to_A24(&a24, &isogB_prime.curve);
+    ec64to52(&snapshot->EAB_A24, &a24);
+
+    return 1;
+}
+
 static void
 prepare_link_inputs(ec_point_52t *R, ec_point_52t *A24, ec_point_52t pts[6])
 {
@@ -622,6 +699,90 @@ report_zero_detail_breakdown(const vec3isog_fixture_t *run, const char *label)
         printf("%s_EB_slot_%d_zero=%s\n", label, i, point52_all_zero_local(&run->pts[i]) ? "YES" : "NO");
         printf("%s_EAB_slot_%d_zero=%s\n", label, i, point52_all_zero_local(&run->pts1[i]) ? "YES" : "NO");
     }
+}
+
+static int
+report_chain2_input_alignment(const vec3isog_fixture_t *chain2_input,
+                              const vec3isog_fixture_t *scalar_input,
+                              const char *label)
+{
+    int eb_r_match;
+    int eab_r_match;
+    int eb_a24_match;
+    int eab_a24_match;
+    int eb_pts_match_count = 0;
+    int eab_pts_match_count = 0;
+    int all_match;
+
+    if (chain2_input == NULL || scalar_input == NULL || label == NULL) {
+        return 0;
+    }
+
+    eb_r_match = convert_and_compare_points(&chain2_input->K1, &scalar_input->K1) ? 1 : 0;
+    eab_r_match = convert_and_compare_points(&chain2_input->K2, &scalar_input->K2) ? 1 : 0;
+    eb_a24_match = convert_and_compare_points(&chain2_input->EB_A24, &scalar_input->EB_A24) ? 1 : 0;
+    eab_a24_match = convert_and_compare_points(&chain2_input->EAB_A24, &scalar_input->EAB_A24) ? 1 : 0;
+
+    for (int i = 0; i < 6; i++) {
+        int eb_pts_match = convert_and_compare_points(&chain2_input->pts[i], &scalar_input->pts[i]) ? 1 : 0;
+        int eab_pts_match = convert_and_compare_points(&chain2_input->pts1[i], &scalar_input->pts1[i]) ? 1 : 0;
+
+        eb_pts_match_count += eb_pts_match;
+        eab_pts_match_count += eab_pts_match;
+
+        printf("%s_EB_input_slot_%d_match=%s\n", label, i, eb_pts_match ? "PASS" : "FAIL");
+        printf("%s_EAB_input_slot_%d_match=%s\n", label, i, eab_pts_match ? "PASS" : "FAIL");
+    }
+
+    printf("%s_EB_input_R_match=%s\n", label, eb_r_match ? "PASS" : "FAIL");
+    printf("%s_EAB_input_R_match=%s\n", label, eab_r_match ? "PASS" : "FAIL");
+    printf("%s_EB_input_A24_match=%s\n", label, eb_a24_match ? "PASS" : "FAIL");
+    printf("%s_EAB_input_A24_match=%s\n", label, eab_a24_match ? "PASS" : "FAIL");
+    printf("%s_input_summary=EB_pts:%d/6 EAB_pts:%d/6 A24:%d/2 R:%d/2\n",
+           label,
+           eb_pts_match_count,
+           eab_pts_match_count,
+           eb_a24_match + eab_a24_match,
+           eb_r_match + eab_r_match);
+
+    all_match = eb_r_match && eab_r_match && eb_a24_match && eab_a24_match &&
+      (eb_pts_match_count == 6) && (eab_pts_match_count == 6);
+    printf("%s_input_alignment_status=%s\n", label, all_match ? "PASS" : "FAIL");
+
+    return all_match;
+}
+
+static void
+print_vec3isog_outputs(const vec3isog_fixture_t *run, const char *label)
+{
+    ec_point_t point_64;
+    char title[128];
+
+    if (run == NULL || label == NULL) {
+        return;
+    }
+
+    for (int i = 0; i < 6; i++) {
+        ec52to64(&point_64, &run->pts[i]);
+        snprintf(title, sizeof(title), "%s_EB_image_pt[%d].X", label, i);
+        fp2_print(title, &point_64.x);
+        snprintf(title, sizeof(title), "%s_EB_image_pt[%d].Z", label, i);
+        fp2_print(title, &point_64.z);
+
+        ec52to64(&point_64, &run->pts1[i]);
+        snprintf(title, sizeof(title), "%s_EAB_image_pt[%d].X", label, i);
+        fp2_print(title, &point_64.x);
+        snprintf(title, sizeof(title), "%s_EAB_image_pt[%d].Z", label, i);
+        fp2_print(title, &point_64.z);
+    }
+
+    ec52to64(&point_64, &run->EB_A24);
+    fp2_print("vec3isog_EB_A24.X", &point_64.x);
+    fp2_print("vec3isog_EB_A24.Z", &point_64.z);
+
+    ec52to64(&point_64, &run->EAB_A24);
+    fp2_print("vec3isog_EAB_A24.X", &point_64.x);
+    fp2_print("vec3isog_EAB_A24.Z", &point_64.z);
 }
 
 static int
@@ -852,6 +1013,7 @@ run_fixture_only_mode(int verbose)
     vec3isog_fixture_t shared_kernel_input;
     vec3isog_fixture_t vec_ladder_run;
     vec3isog_fixture_t vec_shared_run;
+    vec3isog_fixture_t scalar_input_snapshot;
     vec3isog_fixture_t scalar_ref;
     vec3isog_diff_stats_t stats_ladder = { 0 };
     vec3isog_diff_stats_t stats_shared = { 0 };
@@ -867,6 +1029,7 @@ run_fixture_only_mode(int verbose)
     int shared_kernel_match_eab;
     int ladder_pass;
     int shared_pass;
+    int chain2_input_alignment_pass;
     int pass;
 
     if (!keygen(&sk, &pk)) {
@@ -905,6 +1068,12 @@ run_fixture_only_mode(int verbose)
         return 1;
     }
 
+    if (!build_scalar_encrypt_prefix_input_snapshot(&scalar_input_snapshot, &pk, beta_scalar)) {
+        printf("VEC3ISOG_PROTOCOL_DIFF_STATUS=FAIL\n");
+        printf("SCALAR_INPUT_SNAPSHOT_STATUS=FAIL\n");
+        return 1;
+    }
+
     report_curve_param_status(&curve_e0, "fixture_E0");
     report_curve_param_status(&curve_ea, "fixture_EA");
 
@@ -920,6 +1089,11 @@ run_fixture_only_mode(int verbose)
     memcpy(&shared_kernel_input, &fixture_input, sizeof(fixture_input));
     shared_kernel_input.K1 = scalar_ref.K1;
     shared_kernel_input.K2 = scalar_ref.K2;
+
+    chain2_input_alignment_pass = report_chain2_input_alignment(
+      &shared_kernel_input,
+      &scalar_input_snapshot,
+      "chain2_shared_input");
 
     shared_kernel_match_eb = convert_and_compare_points(&shared_kernel_input.K1, &scalar_ref.K1);
     shared_kernel_match_eab = convert_and_compare_points(&shared_kernel_input.K2, &scalar_ref.K2);
@@ -948,6 +1122,15 @@ run_fixture_only_mode(int verbose)
 
     report_zero_issue_status(&scalar_ref, "scalar_ref");
     report_zero_detail_breakdown(&scalar_ref, "scalar_ref");
+
+    printf("vec3isog_chain2_output_consistency=%s\n", shared_pass ? "PASS" : "FAIL");
+
+    if (chain2_input_alignment_pass) {
+        print_vec3isog_outputs(&vec_shared_run, "vec3isog_chain2_output");
+    } else {
+        printf("vec3isog_chain2_output_skipped=YES\n");
+        printf("vec3isog_chain2_output_skip_reason=input_mismatch\n");
+    }
 
     printf("CHAIN_LADDER_STATUS=%s\n", ladder_pass ? "PASS" : "FAIL");
     printf("CHAIN_SHARED_KERNEL_STATUS=%s\n", shared_pass ? "PASS" : "FAIL");
