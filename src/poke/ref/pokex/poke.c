@@ -373,14 +373,18 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ec_mul_ibz(&pk->PQ3.PmQ, &E01.E2, &cofactor, &imPQ23x.PmQ);
     ec_mul_ibz(&pk->PQ3.PmQ, &E01.E2, &gamma, &pk->PQ3.PmQ);
 
+    // 这里的归一化在keygen()中并没有相关运算
     pk->EA = E01.E2;
     fp2_t C_inv;
     fp2_copy(&C_inv, &pk->EA.C);
     fp2_inv(&C_inv);
     fp2_mul(&pk->EA.A, &pk->EA.A, &C_inv);
     fp2_set_one(&pk->EA.C);
+    
     AC_to_A24(&pk->EA.A24, &pk->EA);
+    ec_normalize_point(&pk->EA.A24);
     pk->EA.is_A24_computed_and_normalized = true;
+
     ibz_finalize(&three_m1_order);
     ibz_finalize(&cofactor);
     ibz_finalize(&remainder);

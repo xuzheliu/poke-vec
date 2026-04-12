@@ -1660,6 +1660,7 @@ void get_3_isog_1x2x2x2w(const fp4_52 *P, fp4_52 *C24_A24plus, fp4_52 *coeff1_0)
                                         //          t2 = -8XZ               | (3X+Z)^2      [2p|4p]
   fp2_mul_2x2x2w(C24_A24plus, &t1, &t2); // C24_A24plus = -16XZ^3         | (3X^2-2XZ-Z^2)*(3X+Z)^2 [2p]
 }
+// C24 = 4C A24_PLUS=A+2C 作为射影形式差一个缩放因子 下面注释中使用的C都可以认为是4C  A24_PLUS记作A
 // INPUT
 // P           : < XP1' | XP1 | XP0' | XP0 | ZP1' | ZP1 | ZP0' | ZP0 >
 // C24_A24plus : <  C1' |  C1 |  C0' |  C0 |  A1' |  A1 |  A0' |  A0 >
@@ -1671,6 +1672,7 @@ void xTPL_1x2x2x2w(const fp4_52 *P, fp4_52 *Q, const fp4_52 *C24_A24plus)
   fp4_52 t1, t2, t3, t4, t5;
 
   mp2_hadamard_2x2x2w(&t1, P);             //  t1 = X+Z                | X-Z                 [4p]
+  fp4_cond_sub_p(&t1, &t1);
   fp2_sqr_2x2x2w(&t2, &t1);             //  t2 = (X+Z)^2            | (X-Z)^2             [2p]
   fp2mix3_2x2x2w(&t1, &t3, P, &t2);          //  t1 = X                  | (X-Z)^2             [2p]
                                           //  t3 = X                  | (X+Z)^2             [2p]
@@ -1695,6 +1697,34 @@ void xTPL_1x2x2x2w(const fp4_52 *P, fp4_52 *Q, const fp4_52 *C24_A24plus)
   fp2_sqr_2x2x2w(&t5, &t5);             // !t5 = (C(X^２-Z^２)^２-４Z^２(C(X-Z)^２+４AXZ))^２ | (C(X^２-Z^２)^２-４X^２(C(X-Z)^２+４AXZ))^２   [２p]
   fp2_mul_2x2x2w(Q, &t5, P);           //   Q = X(C(X^２-Z^２)^２-４Z^２(C(X-Z)^２+４AXZ))^２| Z(C(X^２-Z^２)^２-４X^２(C(X-Z)^２+４AXZ))^２  [２p]
 }
+#ifdef VEC3ISOG_TEST_DUAL
+void xtpl_stage1681_trace(const fp4_52 *P,
+                          const fp4_52 *C24_A24plus,
+                          fp4_52 *t1_after_hadamard,
+                          fp4_52 *t1_after_addsub,
+                          fp4_52 *t2_after_sqr,
+                          fp4_52 *t4_pre_mul,
+                          fp4_52 *t4_post_mul)
+{
+  fp4_52 t1, t2, t3, t4;
+
+  mp2_hadamard_2x2x2w(&t1, P);
+  fp4_cond_sub_p(&t1, &t1);
+  *t1_after_hadamard = t1;
+  fp2_sqr_2x2x2w(&t2, &t1);
+  *t2_after_sqr = t2;
+  fp2mix3_2x2x2w(&t1, &t3, P, &t2);
+  fp2addsub_2x2x2w(&t1, &t3, &t1);
+  *t1_after_addsub = t1;
+  vec_blend_4x2w(&t3, &t2, &t1, 0x0F);
+  fp4_add_mod(&t3, &t3, &t3);
+  fp2mix1_2x2x2w(&t4, &t1, &t2);
+
+  *t4_pre_mul = t4;
+  fp2_mul_2x2x2w(&t4, C24_A24plus, &t4);
+  *t4_post_mul = t4;
+}
+#endif
 void xTPLe(fp4_52 *vP,ec_point_52t *Q,const fp4_52 *C24_A24plus,const int e){
   int i;
   for(i=0;i<e;i++){

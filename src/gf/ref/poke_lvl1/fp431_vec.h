@@ -161,6 +161,7 @@ static const uint64_t ONE_52[9]={0x000000269fdeeb47ULL,
 };
 
 // 暂时作为P的别名使用 别名移植自sike参数 实际参数为当前P431对应的P
+// 实际应该为P431的2P
 static const uint64_t vp434x2[9] = {
      0x000fffffffffffffULL,  /* p[0] */
     0x000fffffffffffffULL,  /* p[1] */
@@ -356,8 +357,8 @@ static inline void fp8_sub_mod(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
 #define CIOS 1
 #endif
 
-#ifndef FIPS
-#define FIPS 0  
+#ifndef FIOS
+#define FIOS 0  
 #endif
 
 #ifndef FP8_MONTGOMERY_MUL_IMPL
@@ -416,7 +417,7 @@ static  void fp8_montgomery_mul_cios(fp8_52 *r, const fp8_52 *a, const fp8_52 *b
     fp8_cond_sub_p(r, r);
 }
 
-static  void fp8_montgomery_mul_fips(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
+static  void fp8_montgomery_mul_fios(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
     __m512i t[FP52_LIMBS + 1];
     #pragma unroll
     for (int k = 0; k < FP52_LIMBS + 1; k++) t[k] = FP52_ZERO;
@@ -457,7 +458,33 @@ static  void fp8_montgomery_mul_fips(fp8_52 *r, const fp8_52 *a, const fp8_52 *b
     for (int i = 0; i < FP52_LIMBS; i++) r->limb[i] = t[i];
     fp8_cond_sub_p(r, r);
 }
+static void fp8_mont_mul_fips(fp8_52 *r, const fp8_52 *a, const fp8_52 *b){
+    __m512i a0 = a->limb[0]; __m512i a1 = a->limb[1];
+    __m512i a2 = a->limb[2]; __m512i a3 = a->limb[3];
+    __m512i a4 = a->limb[4]; __m512i a5 = a->limb[5];
+    __m512i a6 = a->limb[6]; __m512i a7 = a->limb[7];
+    __m512i a8 = a->limb[8]; 
+    __m512i b0 = b->limb[0]; __m512i b1 = b->limb[1];
+    __m512i b2 = b->limb[2]; __m512i b3 = b->limb[3];
+    __m512i b4 = b->limb[4]; __m512i b5 = b->limb[5];
+    __m512i b6 = b->limb[6]; __m512i b7 = b->limb[7];
+    __m512i b8 = b->limb[8]; 
+    __m512i z0  = VZERO, z1  = VZERO, z2  = VZERO;
+    __m512i z3  = VZERO, z4  = VZERO, z5  = VZERO;
+    __m512i z6  = VZERO, z7  = VZERO, z8  = VZERO;
+    __m512i z9  = VZERO, z10 = VZERO, z11 = VZERO;
+    __m512i z12 = VZERO, z13 = VZERO, z14 = VZERO;
+    __m512i z15 = VZERO, z16 = VZERO, z17 = VZERO;
+    __m512i h0  = VZERO, h1  = VZERO, h2  = VZERO;
+    __m512i h3  = VZERO, h4  = VZERO, h5  = VZERO;
+    __m512i h6  = VZERO, h7  = VZERO, h8  = VZERO;
+    __m512i h9  = VZERO, h10 = VZERO, h11 = VZERO;
+    __m512i h12 = VZERO, h13 = VZERO, h14 = VZERO;
+    __m512i h15 = VZERO, h16 = VZERO, h17 = VZERO;
+    __m512i r0, r1, r2, r3, r4, r5, r6, r7, r8, u;
+    
 
+}
 static inline void fp8_montgomery_mul(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
     #if FP8_MONTGOMERY_MUL_IMPL == FIPS
     fp8_montgomery_mul_fips(r, a, b);
