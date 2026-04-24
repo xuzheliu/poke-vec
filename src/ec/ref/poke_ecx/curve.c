@@ -1640,6 +1640,7 @@ void get_3_isog_1x2x2x2w(const fp4_52 *P, fp4_52 *C24_A24plus, fp4_52 *coeff1_0)
   fp4_52 t1, t2, t3, t4, t5;
 
   mp2_hadamard_2x2x2w(coeff1_0, P);     //    coeff1_0 = X+Z                | X-Z           [4p]
+  fp4_cond_sub_p(coeff1_0, coeff1_0);
   fp2_sqr_2x2x2w(&t2, coeff1_0);     //          t2 = (X+Z)^2            | (X-Z)^2       [2p]
   fp2mix3_2x2x2w(&t1, &t3, P, &t2);        //          t1 = X                  | (X-Z)^2       [2p]
                                         //          t3 = X                  | (X+Z)^2       [2p]
@@ -1656,10 +1657,51 @@ void get_3_isog_1x2x2x2w(const fp4_52 *P, fp4_52 *C24_A24plus, fp4_52 *coeff1_0)
   vec_alignr4_4x2w(&t5, &t4);             //         !t5 = 8X^2+8XZ           | 2Z^2          [2p]
   vec_blend_4x2w(&t5, &t5, &t3, 0x0F);     //         !t5 = 8X^2+8XZ           | 4X^2          [2p]
   mp2_addsub_2x2x2w(&t5, &t5, &t2);        //          t5 = (3X+Z)^2           | 3X^2-2XZ-Z^2  [4p]
+  fp4_cond_sub_p(&t5, &t5);
   fp2mix8_2x2x2w(&t1, &t2, &t5, &t4, &t1);   //          t1 = 2Z^2               | 3X^2-2XZ-Z^2  [2p|4p] 
                                         //          t2 = -8XZ               | (3X+Z)^2      [2p|4p]
   fp2_mul_2x2x2w(C24_A24plus, &t1, &t2); // C24_A24plus = -16XZ^3         | (3X^2-2XZ-Z^2)*(3X+Z)^2 [2p]
 }
+#ifdef VEC3ISOG_TEST_DUAL
+void get3isog_trace_prefix(const fp4_52 *P, fp4_52 *hadamard_out, fp4_52 *sqr_out)
+{
+  mp2_hadamard_2x2x2w(hadamard_out, P);
+  fp4_cond_sub_p(hadamard_out, hadamard_out);
+  fp2_sqr_2x2x2w(sqr_out, hadamard_out);
+}
+
+void get3isog_trace_tail(const fp4_52 *P,
+                        fp4_52 *t5_after_addsub,
+                        fp4_52 *t1_after_mix8,
+                        fp4_52 *t2_after_mix8,
+                        fp4_52 *curve_out)
+{
+  fp4_52 t1, t2, t3, t4, t5;
+
+  mp2_hadamard_2x2x2w(&t1, P);
+  fp4_cond_sub_p(&t1, &t1);
+  fp2_sqr_2x2x2w(&t2, &t1);
+  fp2mix3_2x2x2w(&t1, &t3, P, &t2);
+  fp2addsub_2x2x2w(&t1, &t1, &t3);
+  vec_blend_4x2w(&t3, &t1, P, 0x0F);
+  fp2_sqr_2x2x2w(&t3, &t3);
+  vec_blend_4x2w(&t1, &t3, &t1, 0x0F);
+  fp4_add_mod(&t1, &t1, &t1);
+  vec_alignr4_4x2w(&t3, &t3);
+  fp2mix3_2x2x2w(&t1, &t4, &t3, &t1);
+  fp2addsub_2x2x2w(&t4, &t4, &t1);
+  vec_alignr4_4x2w(&t2, &t2);
+  vec_alignr4_4x2w(&t5, &t4);
+  vec_blend_4x2w(&t5, &t5, &t3, 0x0F);
+  mp2_addsub_2x2x2w(&t5, &t5, &t2);
+  fp4_cond_sub_p(&t5, &t5);
+  *t5_after_addsub = t5;
+  fp2mix8_2x2x2w(&t1, &t2, &t5, &t4, &t1);
+  *t1_after_mix8 = t1;
+  *t2_after_mix8 = t2;
+  fp2_mul_2x2x2w(curve_out, &t1, &t2);
+}
+#endif
 // C24 = 4C A24_PLUS=A+2C 作为射影形式差一个缩放因子 下面注释中使用的C都可以认为是4C  A24_PLUS记作A
 // INPUT
 // P           : < XP1' | XP1 | XP0' | XP0 | ZP1' | ZP1 | ZP0' | ZP0 >
@@ -1694,6 +1736,7 @@ void xTPL_1x2x2x2w(const fp4_52 *P, fp4_52 *Q, const fp4_52 *C24_A24plus)
   fp2_mul_2x2x2w(&t5, &t5, &t2);         //  t5 = 4Z^2(C(X-Z)^2+4AXZ)| 4X^2(C(X-Z)^2+4AXZ) [2p]
   fp2align_2x2x2w(&t3, &t1);                // !t3 = C(X^2-Z^2)^2       | C(X^2-Z^2)^2        [2p]
   mp_sub_p2_4x2w(&t5, &t3, &t5);             //  t5 = C(X^2-Z^2)^2-4Z^2(C(X-Z)^2+4AXZ) | C(X^2-Z^2)^2-4X^2(C(X-Z)^2+4AXZ)  [4p]
+  fp4_cond_sub_p(&t5, &t5);
   fp2_sqr_2x2x2w(&t5, &t5);             // !t5 = (C(X^２-Z^２)^２-４Z^２(C(X-Z)^２+４AXZ))^２ | (C(X^２-Z^２)^２-４X^２(C(X-Z)^２+４AXZ))^２   [２p]
   fp2_mul_2x2x2w(Q, &t5, P);           //   Q = X(C(X^２-Z^２)^２-４Z^２(C(X-Z)^２+４AXZ))^２| Z(C(X^２-Z^２)^２-４X^２(C(X-Z)^２+４AXZ))^２  [２p]
 }
@@ -1704,9 +1747,21 @@ void xtpl_stage1681_trace(const fp4_52 *P,
                           fp4_52 *t1_after_addsub,
                           fp4_52 *t2_after_sqr,
                           fp4_52 *t4_pre_mul,
-                          fp4_52 *t4_post_mul)
+                          fp4_52 *t4_post_mul,
+                          fp4_52 *t1_after_mix4,
+                          fp4_52 *t2_after_mix4,
+                          fp4_52 *t1_after_mul2,
+                          fp4_52 *t2_after_add,
+                          fp4_52 *t3_after_mix5,
+                          fp4_52 *t2_after_mix5,
+                          fp4_52 *t4_after_addsub2,
+                          fp4_52 *t5_after_mix6,
+                          fp4_52 *t2_after_mix6,
+                          fp4_52 *t5_after_mul_last,
+                          fp4_52 *t3_after_align,
+                          fp4_52 *t5_after_sub)
 {
-  fp4_52 t1, t2, t3, t4;
+  fp4_52 t1, t2, t3, t4, t5;
 
   mp2_hadamard_2x2x2w(&t1, P);
   fp4_cond_sub_p(&t1, &t1);
@@ -1723,6 +1778,29 @@ void xtpl_stage1681_trace(const fp4_52 *P,
   *t4_pre_mul = t4;
   fp2_mul_2x2x2w(&t4, C24_A24plus, &t4);
   *t4_post_mul = t4;
+  fp2mix4_2x2x2w(&t1, &t2, &t4, &t2, &t1);
+  *t1_after_mix4 = t1;
+  *t2_after_mix4 = t2;
+  fp2_mul_2x2x2w(&t1, &t1, &t2);
+  *t1_after_mul2 = t1;
+  vec_blend_4x2w(&t2, &t3, &t1, 0x0F);
+  fp4_add_mod(&t2, &t2, &t3);
+  *t2_after_add = t2;
+  fp2mix5_2x2x2w(&t3, &t2, &t4, &t2);
+  *t3_after_mix5 = t3;
+  *t2_after_mix5 = t2;
+  mp2_addsub_2x2x2w(&t4, &t3, &t2);
+  *t4_after_addsub2 = t4;
+  fp2mix6_2x2x2w(&t5, &t2, &t4, &t1);
+  *t5_after_mix6 = t5;
+  *t2_after_mix6 = t2;
+  fp2_mul_2x2x2w(&t5, &t5, &t2);
+  *t5_after_mul_last = t5;
+  fp2align_2x2x2w(&t3, &t1);
+  *t3_after_align = t3;
+  mp_sub_p2_4x2w((__m512i *)&t5, (const __m512i *)&t3, (const __m512i *)&t5);
+  fp4_cond_sub_p(&t5, &t5);
+  *t5_after_sub = t5;
 }
 #endif
 void xTPLe(fp4_52 *vP,ec_point_52t *Q,const fp4_52 *C24_A24plus,const int e){
@@ -1747,6 +1825,42 @@ void eval_3_isog_8x1x1x1w(vpoint_proj_t *Q, const vfp2_t *coeff)
   fp2_mul_8x1x1w(&Q->X, &Q->X, &t2);                  // X3final = X*[coeff0*(X+Z) + coeff1*(X-Z)]^2        
   fp2_mul_8x1x1w(&Q->Z, &Q->Z, &t3);                  // Z3final = Z*[coeff1*(X-Z) - coeff0*(X+Z)]^2
 }
+
+#ifdef VEC3ISOG_TEST_DUAL
+void eval3isog_trace(const vpoint_proj_t *Q,
+                     const vfp2_t *coeff,
+                     vfp2_t *x_plus_z,
+                     vfp2_t *x_minus_z,
+                     vfp2_t *c0_x_plus_z,
+                     vfp2_t *c1_x_minus_z,
+                     vfp2_t *sum,
+                     vfp2_t *diff,
+                     vfp2_t *sum_sq,
+                     vfp2_t *diff_sq,
+                     vpoint_proj_t *out)
+{
+  vfp2_t t0, t1, t2, t3;
+
+  fp2_add_8x1x1w(&t0, &Q->X, &Q->Z);
+  *x_plus_z = t0;
+  fp2_sub_8x1x1w(&t1, &Q->X, &Q->Z);
+  *x_minus_z = t1;
+  fp2_mul_8x1x1w(&t0, &coeff[0], &t0);
+  *c0_x_plus_z = t0;
+  fp2_mul_8x1x1w(&t1, &coeff[1], &t1);
+  *c1_x_minus_z = t1;
+  fp2_add_8x1x1w(&t2, &t0, &t1);
+  *sum = t2;
+  fp2_sub_8x1x1w(&t3, &t1, &t0);
+  *diff = t3;
+  fp2_sqr_8x1x1w(&t2, &t2);
+  *sum_sq = t2;
+  fp2_sqr_8x1x1w(&t3, &t3);
+  *diff_sq = t3;
+  fp2_mul_8x1x1w(&out->X, &Q->X, &t2);
+  fp2_mul_8x1x1w(&out->Z, &Q->Z, &t3);
+}
+#endif
 
 // 3e-isogeny computation
 // INPUT:输入大小阶为3^e的核点R,输入的曲线参数为ec_point_52t A24=(A+2C:4C)
