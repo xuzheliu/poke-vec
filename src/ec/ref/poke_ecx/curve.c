@@ -101,58 +101,41 @@ static void vpoint4_set_infty(vpoint_proj_4t *R)
     fp4_load_scalar(&R->Z.im, ZERO_52);
 }
 
-#define XMUL4_TRACE 1
+#ifndef XMUL4_OUTPUT_ZERO_TRACE
+#define XMUL4_OUTPUT_ZERO_TRACE 1
+#endif
 
-static void
-trace_fp52(const char *name, const fp52_t a)
+#if XMUL4_OUTPUT_ZERO_TRACE
+static int
+fp2_52_all_zero_xmul4(const fp2_52t *a)
 {
-    printf("%s = [", name);
-    for (int i = 0; i < 9; i++) {
-        printf("0x%013llx", (unsigned long long)a[i]);
-        if (i != 8) {
-            printf(", ");
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        if (a->re[i] != 0 || a->im[i] != 0) {
+            return 0;
         }
     }
-    printf("]\n");
+    return 1;
+}
+
+static int
+point52_all_zero_xmul4(const ec_point_52t *p)
+{
+    return fp2_52_all_zero_xmul4(&p->X) && fp2_52_all_zero_xmul4(&p->Z);
 }
 
 static void
-trace_point52(const char *name, const ec_point_52t *P)
+trace_xmul4_output_zero(const ec_point_52t *P1,
+                        const ec_point_52t *P2,
+                        const ec_point_52t *P3,
+                        const ec_point_52t *P4)
 {
-    printf("%s\n", name);
-    trace_fp52("  X.re", P->X.re);
-    trace_fp52("  X.im", P->X.im);
-    trace_fp52("  Z.re", P->Z.re);
-    trace_fp52("  Z.im", P->Z.im);
+    printf("[xMUL_4x ZERO] channel0_zero=%d channel1_zero=%d channel2_zero=%d channel3_zero=%d\n",
+           point52_all_zero_xmul4(P1),
+           point52_all_zero_xmul4(P2),
+           point52_all_zero_xmul4(P3),
+           point52_all_zero_xmul4(P4));
 }
-
-static void
-trace_vpoint4_slots(const char *name, const vpoint_proj_4t *R)
-{
-    ec_point_52t s0, s1, s2, s3;
-    vpoint4_unpack(&s0, &s1, &s2, &s3, R);
-    printf("%s\n", name);
-    trace_point52("  slot0", &s0);
-    trace_point52("  slot1", &s1);
-    trace_point52("  slot2", &s2);
-    trace_point52("  slot3", &s3);
-}
-
-static void
-trace_vfp2_4_slots(const char *name, const vfp2_4t *v)
-{
-    fp2_52t s0, s1, s2, s3;
-    vfp2_4_unpack(&s0, &s1, &s2, &s3, v);
-    printf("%s\n", name);
-    trace_fp52("  slot0.re", s0.re);
-    trace_fp52("  slot0.im", s0.im);
-    trace_fp52("  slot1.re", s1.re);
-    trace_fp52("  slot1.im", s1.im);
-    trace_fp52("  slot2.re", s2.re);
-    trace_fp52("  slot2.im", s2.im);
-    trace_fp52("  slot3.re", s3.re);
-    trace_fp52("  slot3.im", s3.im);
-}
+#endif
 
 #ifdef VEC3_ISOG_TRACE
 static int
@@ -254,7 +237,6 @@ void xMUL_4x1x1x2w(ec_point_52t *P1, ec_point_52t *P2,
                    const fp2_52t *C24, const fp2_52t *_C24)
 {
     enum { SCALAR_WORDS = 7, SCALAR_MAXBITS = 64 * SCALAR_WORDS };
-    static int trace_once = 0;
 
     // Clamp (safety). For correctness you should ensure kbits <= 448 at call site.
     if (kbits > SCALAR_MAXBITS) kbits = SCALAR_MAXBITS;
@@ -269,24 +251,6 @@ void xMUL_4x1x1x2w(ec_point_52t *P1, ec_point_52t *P2,
     vfp2_4_blend_mask(&A24v, &A24_01, &A24_23, MASK_SLOT23);
     vfp2_4_blend_mask(&C24v, &C2401, &C2423, MASK_SLOT23);
 
-#if XMUL4_TRACE
-    if (trace_once == 0) {
-        printf("[xMUL_4x TRACE] input points\n");
-        trace_point52("P1", P1);
-        trace_point52("P2", P2);
-        trace_point52("P3", P3);
-        trace_point52("P4", P4);
-        printf("[xMUL_4x TRACE] curve params\n");
-        trace_fp52("A24.re", A24->re);
-        trace_fp52("A24.im", A24->im);
-        trace_fp52("_A24.re", _A24->re);
-        trace_fp52("_A24.im", _A24->im);
-        trace_fp52("C24.re", C24->re);
-        trace_fp52("C24.im", C24->im);
-        trace_fp52("_C24.re", _C24->re);
-        trace_fp52("_C24.im", _C24->im);
-    }
-#endif
 
     vpoint_proj_4t R0, R1;
     vfp2_4t XPQ, ZPQ;
@@ -295,23 +259,11 @@ void xMUL_4x1x1x2w(ec_point_52t *P1, ec_point_52t *P2,
     vpoint4_set_infty(&R0);
     vpoint4_pack(&R1, P1, P2, P3, P4);
 
-#if XMUL4_TRACE
-    if (trace_once == 0) {
-        trace_vpoint4_slots("[xMUL_4x TRACE] R0 after infinity init", &R0);
-        trace_vpoint4_slots("[xMUL_4x TRACE] R1 after pack", &R1);
-    }
-#endif
 
     // Fixed difference PQ = P in each slot (x-only ladder tolerates ±P)
     XPQ = R1.X;
     ZPQ = R1.Z;
 
-#if XMUL4_TRACE
-    if (trace_once == 0) {
-        trace_vfp2_4_slots("[xMUL_4x TRACE] XPQ after init", &XPQ);
-        trace_vfp2_4_slots("[xMUL_4x TRACE] ZPQ after init", &ZPQ);
-    }
-#endif
 
     const __mmask8 MASK_SLOT02 = 0x33; // lanes 0,1,4,5  (slot0,slot2)
     const __mmask8 MASK_SLOT13 = 0xCC; // lanes 2,3,6,7  (slot1,slot3)
@@ -321,6 +273,9 @@ void xMUL_4x1x1x2w(ec_point_52t *P1, ec_point_52t *P2,
     if (kbits == 0) {
         vpoint4_set_infty(&R0);
         vpoint4_unpack(P1, P2, P3, P4, &R0);
+#if XMUL4_OUTPUT_ZERO_TRACE
+        trace_xmul4_output_zero(P1, P2, P3, P4);
+#endif
         return;
     }
 
@@ -335,27 +290,9 @@ void xMUL_4x1x1x2w(ec_point_52t *P1, ec_point_52t *P2,
         __mmask8 m2 = ((__mmask8)(0 - (swap2 & 1))) & MASK_SLOT13;
         vpoint4_cswap_mask(&R0, &R1, (m1 | m2));
 
-#if XMUL4_TRACE
-        if (trace_once == 0 && (i == (int)kbits - 1 || i == (int)kbits - 2)) {
-            trace_vpoint4_slots("[xMUL_4x TRACE] after cswap before xDBLADD, R0", &R0);
-            trace_vpoint4_slots("[xMUL_4x TRACE] after cswap before xDBLADD, R1", &R1);
-        }
-#endif
 
         xDBLADD_4x1x1x2w(&R0, &R1, &XPQ, &ZPQ, &A24v, &C24v);
 
-#if XMUL4_TRACE
-        if (trace_once == 0 && (i == (int)kbits - 1 || i == (int)kbits - 2 || i == 0)) {
-            printf("[xMUL_4x TRACE] i=%d bit1=%llu bit2=%llu swap1=%llu swap2=%llu\n",
-                   i,
-                   (unsigned long long)bit1,
-                   (unsigned long long)bit2,
-                   (unsigned long long)swap1,
-                   (unsigned long long)swap2);
-            trace_vpoint4_slots("[xMUL_4x TRACE] R0 after xDBLADD", &R0);
-            trace_vpoint4_slots("[xMUL_4x TRACE] R1 after xDBLADD", &R1);
-        }
-#endif
 
         prev1 = bit1;
         prev2 = bit2;
@@ -368,23 +305,11 @@ void xMUL_4x1x1x2w(ec_point_52t *P1, ec_point_52t *P2,
         vpoint4_cswap_mask(&R0, &R1, (m1 | m2));
     }
 
-#if XMUL4_TRACE
-    if (trace_once == 0) {
-        trace_vpoint4_slots("[xMUL_4x TRACE] R0 after final cswap", &R0);
-    }
-#endif
 
     vpoint4_unpack(P1, P2, P3, P4, &R0);
 
-#if XMUL4_TRACE
-    if (trace_once == 0) {
-        printf("[xMUL_4x TRACE] output points\n");
-        trace_point52("P1_out", P1);
-        trace_point52("P2_out", P2);
-        trace_point52("P3_out", P3);
-        trace_point52("P4_out", P4);
-        trace_once = 1;
-    }
+#if XMUL4_OUTPUT_ZERO_TRACE
+    trace_xmul4_output_zero(P1, P2, P3, P4);
 #endif
 }
 

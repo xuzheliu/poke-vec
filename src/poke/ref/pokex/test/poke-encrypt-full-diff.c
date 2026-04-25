@@ -54,7 +54,7 @@ static int
 emit_mismatch_and_fail(poke_encrypt_stage_t stage)
 {
     printf("FIRST_MISMATCH_STAGE=%s\n", poke_encrypt_stage_name(stage));
-    return 0;
+    return 1;
 }
 
 int
