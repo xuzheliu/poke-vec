@@ -46,6 +46,48 @@ else()
     target_compile_options(xmul-layers-test_${SVARIANT_LOWER} PRIVATE /arch:AVX512)
 endif()
 
+add_executable(xmul-4way-protocol.test_${SVARIANT_LOWER} ${POKEX_DIR}/test/xmul-4way-protocol-test.c)
+target_include_directories(xmul-4way-protocol.test_${SVARIANT_LOWER} PRIVATE
+    ${INC_POKE}
+    ${INC_POKE_${SVARIANT_UPPER}}
+    ${INC_EC}
+    ${INC_GF}
+    ${INC_GF_${SVARIANT_UPPER}}
+    ${INC_INTBIG}
+    ${INC_QUATERNION}
+    ${INC_ID2ISO}
+    ${INC_COMMON}
+    ${INC_PRECOMP_${SVARIANT_UPPER}}
+    ${INC_HD}
+    ${INC_PUBLIC}
+    ${PROJECT_SOURCE_DIR}/src/hd/ref/include
+    ${PROJECT_SOURCE_DIR}/src/gf/ref/poke_lvl1
+    ${PROJECT_SOURCE_DIR}/src/gf_vec/ref/include
+    ${PROJECT_SOURCE_DIR}/src/gf_vec/ref/poke_lvl1
+)
+target_link_libraries(xmul-4way-protocol.test_${SVARIANT_LOWER}
+    ${LIB_POKE_${SVARIANT_UPPER}}
+    ${LIB_EC_${SVARIANT_UPPER}}
+    ${LIB_GF_${SVARIANT_UPPER}}
+    poke_gf_vec_${SVARIANT_LOWER}
+    ${LIB_ID2ISO_${SVARIANT_UPPER}}
+    ${LIB_HD_${SVARIANT_UPPER}}
+    ${LIB_INTBIG}
+    ${GMP}
+    poke_common_sys
+    ${GMP}
+)
+
+if(NOT MSVC)
+    target_compile_options(xmul-4way-protocol.test_${SVARIANT_LOWER} PRIVATE
+        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
+    )
+else()
+    target_compile_options(xmul-4way-protocol.test_${SVARIANT_LOWER} PRIVATE /arch:AVX512)
+endif()
+
+add_test(xmul-4way-protocol.test_${SVARIANT_LOWER} xmul-4way-protocol.test_${SVARIANT_LOWER} 1)
+
 add_executable(poke-encrypt-vec-tail.test_${SVARIANT_LOWER} ${POKEX_DIR}/test/poke-encrypt-vec-tail-test.c)
 target_include_directories(poke-encrypt-vec-tail.test_${SVARIANT_LOWER} PRIVATE
     ${INC_POKE}
