@@ -48,7 +48,6 @@ make
 ctest -V -R "poke-test_poke_lvl1"
 ctest -V -R "poke-kem-test_poke_lvl1"
 ctest -V -R "xmul-layers-test_poke_lvl1"
-ctest -V -R "gf_vec_test_poke_lvl1"
 ctest -V -R "vec-ec.test_poke_lvl1"
 ctest -V -R "ladder3pt-deep.test_poke_lvl1"
 ```

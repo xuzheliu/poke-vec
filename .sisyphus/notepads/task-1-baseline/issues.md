@@ -1,2 +1,0 @@
-- 2026-03-10: build-debug target xmul-layers-test_poke_lvl1 is not buildable ("No rule to make target 'xmul-layers-test_poke_lvl1'").
-- 2026-03-10: build-debug CTest registration currently includes poke-encrypt-vec-tail/diag/layout tests, but not xmul-layers-test_poke_lvl1 or poke-test_poke_lvl1.

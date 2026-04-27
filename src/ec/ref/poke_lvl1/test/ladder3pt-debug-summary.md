@@ -46,7 +46,6 @@ fp8_sub_mod(&t1, &a_re_reduced, &a_im_reduced);
 
 **Files:**
 - `src/gf/ref/poke_lvl1/fp431_vec.h`, line 200
-- `src/gf_vec/ref/poke_lvl1/fp_vec_params.h`, line 92
 
 **Root cause:** `montRdiv` was set to `2^448 mod p`, which is the Montgomery representation of 1 (the multiplicative identity). This made `fp_mul(b, b, &montRdiv)` in `mp_52to64` a no-op, leaving the output in the wrong Montgomery domain (R_52 = 2^468 instead of R_64 = 2^448), off by a factor of 2^20.
 
@@ -167,10 +166,9 @@ These are different functions from the 8x1-way variants tested in `ladder3pt-dee
 
 ## The `vp434x2 = p` naming issue (confirmed, not a runtime bug)
 
-`vp434x2` (defined in `fp431_vec.h:164` and `fp_vec_params.h:79`) is byte-identical to `P52` -- it equals `p`, NOT `2*p`. Name inherited from SIKE.
+`vp434x2` (defined in `fp431_vec.h:164`) is byte-identical to `P52` -- it equals `p`, NOT `2*p`. Name inherited from SIKE.
 
 - Chinese comment: "暂时作为P的别名使用 别名移植自sike参数"
-- English comment in fp_vec_params.h: "2p for lazy reduction (currently same as P, update if using 2p)"
 - The code was adapted to work with `p` bias (not `2p`), but comments about ranges like "[0, 2p)" are misleading -- they actually mean `[0, 2p)` where the bias is `p`.
 
 ---
@@ -181,19 +179,17 @@ These are different functions from the 8x1-way variants tested in `ladder3pt-dee
 
 1. **`src/gf/ref/poke_lvl1/fp2_vec.c`** -- Bug #1 fix: `fp2_sqr_8x1x1w` added `fp8_cond_sub_p` before `fp8_sub_mod`
 2. **`src/gf/ref/poke_lvl1/fp431_vec.h`** -- Bug #2 fix: `montRdiv` corrected from `2^448 mod p` to `2^428 mod p`
-3. **`src/gf_vec/ref/poke_lvl1/fp_vec_params.h`** -- Bug #2 fix: same `montRdiv` correction (duplicate definition)
 
 ### Modified files (test code)
 
-4. **`src/ec/ref/poke_lvl1/test/ladder3pt-deep-test.c`** -- Test harness with 6 Layer4 diagnostic tests (~3438 lines)
+3. **`src/ec/ref/poke_lvl1/test/ladder3pt-deep-test.c`** -- Test harness with 6 Layer4 diagnostic tests (~3438 lines)
 
 ### Key source files (read-only reference)
 
 - `src/ec/ref/poke_ecx/curve.c` -- `xDBLADD_2x4x1x1w` (line 989), `swap_points_2x4x1x1w` (line 1114), `ladder3pt_2x4x1x1w` (line 1136)
 - `src/ec/ref/poke_ecx/ec.c` -- Scalar `ec_ladder3pt` (line 629), `xDBLADD_normalized` (line 192)
 - `src/ec/ref/include/curve.h` -- `mp_52to64` (line 108), `mp_64to52` (line 133), `ec64to52`/`ec52to64` (line 159/166)
-- `src/gf/ref/poke_lvl1/fp431_vec.h` -- P52, R52, R2_52, vp434x2, montRdiv, montRmul definitions
-- `src/gf_vec/ref/poke_lvl1/fp_vec_internal.h` -- `fp8_add_mod`, `fp8_sub_mod`, `fp8_montgomery_mul`, `fp8_cond_sub_p`
+- `src/gf/ref/poke_lvl1/fp431_vec.h` -- P52, R52, R2_52, vp434x2, montRdiv, montRmul, `fp8_add_mod`, `fp8_sub_mod`, `fp8_montgomery_mul`, `fp8_cond_sub_p`
 
 ---
 

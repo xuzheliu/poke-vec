@@ -1,8 +1,0 @@
-Internal ctest changing into directory: /home/luuuxuuz/work/poke/build
-Test project /home/luuuxuuz/work/poke/build
-    Start 21: poke-encrypt-fixture.test_poke_lvl1
-1/1 Test #21: poke-encrypt-fixture.test_poke_lvl1 ...   Passed    0.04 sec
-
-100% tests passed, 0 tests failed out of 1
-
-Total Test time (real) =   0.04 sec

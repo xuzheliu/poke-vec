@@ -13,9 +13,6 @@ add_test(biextension.test_${SVARIANT_LOWER} biextension.test_${SVARIANT_LOWER} 1
 # Vectorized EC Operations Test (RADIX-52 vs RADIX-64 comparison)
 # ============================================================================
 
-# Include directories for gf_vec module
-set(INC_GF_VEC ${PROJECT_SOURCE_DIR}/src/gf_vec/ref/include)
-set(INC_GF_VEC_PARAMS ${PROJECT_SOURCE_DIR}/src/gf_vec/ref/poke_lvl1)
 set(INC_FP431_VEC ${PROJECT_SOURCE_DIR}/src/gf/ref/poke_lvl1)
 
 add_executable(vec-ec.test_${SVARIANT_LOWER} vec-ec-test.c)
@@ -37,8 +34,6 @@ target_include_directories(vec-ec.test_${SVARIANT_LOWER} PRIVATE
     ${INC_QUATERNION}
     ${INC_EC}
     ${INC_PUBLIC}
-    ${INC_GF_VEC}
-    ${INC_GF_VEC_PARAMS}
     ${INC_FP431_VEC}
 )
 
@@ -51,8 +46,6 @@ target_include_directories(ladder3pt-deep.test_${SVARIANT_LOWER} PRIVATE
     ${INC_QUATERNION}
     ${INC_EC}
     ${INC_PUBLIC}
-    ${INC_GF_VEC}
-    ${INC_GF_VEC_PARAMS}
     ${INC_FP431_VEC}
 )
 
@@ -65,16 +58,14 @@ target_include_directories(ladder3pt-compare.test_${SVARIANT_LOWER} PRIVATE
     ${INC_QUATERNION}
     ${INC_EC}
     ${INC_PUBLIC}
-    ${INC_GF_VEC}
-    ${INC_GF_VEC_PARAMS}
     ${INC_FP431_VEC}
 )
 
 target_link_libraries(vec-ec.test_${SVARIANT_LOWER} 
     ${LIB_EC_${SVARIANT_UPPER}} 
+    ${LIB_GF_${SVARIANT_UPPER}}
     ${LIB_INTBIG}
     ${LIB_QUATERNION}
-    poke_gf_vec_${SVARIANT_LOWER}
     ${GMP} 
     poke_common_sys
     ${GMP}
@@ -83,9 +74,9 @@ target_link_options(vec-ec.test_${SVARIANT_LOWER} PRIVATE "LINKER:-Map=${CMAKE_C
 
 target_link_libraries(ladder3pt-deep.test_${SVARIANT_LOWER}
     ${LIB_EC_${SVARIANT_UPPER}}
+    ${LIB_GF_${SVARIANT_UPPER}}
     ${LIB_INTBIG}
     ${LIB_QUATERNION}
-    poke_gf_vec_${SVARIANT_LOWER}
     ${GMP}
     poke_common_sys
     ${GMP}
@@ -93,9 +84,9 @@ target_link_libraries(ladder3pt-deep.test_${SVARIANT_LOWER}
 
 target_link_libraries(ladder3pt-compare.test_${SVARIANT_LOWER}
     ${LIB_EC_${SVARIANT_UPPER}}
+    ${LIB_GF_${SVARIANT_UPPER}}
     ${LIB_INTBIG}
     ${LIB_QUATERNION}
-    poke_gf_vec_${SVARIANT_LOWER}
     ${GMP}
     poke_common_sys
     ${GMP}
@@ -133,16 +124,14 @@ target_include_directories(biscalar-8x.test_${SVARIANT_LOWER} PRIVATE
     ${INC_QUATERNION}
     ${INC_EC}
     ${INC_PUBLIC}
-    ${INC_GF_VEC}
-    ${INC_GF_VEC_PARAMS}
     ${INC_FP431_VEC}
 )
 
 target_link_libraries(biscalar-8x.test_${SVARIANT_LOWER}
     ${LIB_EC_${SVARIANT_UPPER}}
+    ${LIB_GF_${SVARIANT_UPPER}}
     ${LIB_INTBIG}
     ${LIB_QUATERNION}
-    poke_gf_vec_${SVARIANT_LOWER}
     ${GMP}
     poke_common_sys
     ${GMP}
@@ -188,8 +177,6 @@ target_include_directories(vec3isog-protocol-diff.test_${SVARIANT_LOWER} PRIVATE
     ${INC_QUATERNION}
     ${INC_EC}
     ${INC_PUBLIC}
-    ${INC_GF_VEC}
-    ${INC_GF_VEC_PARAMS}
     ${INC_FP431_VEC}
 )
 
@@ -201,7 +188,6 @@ target_link_libraries(vec3isog-protocol-diff.test_${SVARIANT_LOWER}
     ${LIB_GF_${SVARIANT_UPPER}}
     ${LIB_INTBIG}
     ${LIB_QUATERNION}
-    poke_gf_vec_${SVARIANT_LOWER}
     ${GMP}
     poke_common_sys
     ${GMP}

@@ -1,2 +1,0 @@
-ctest --test-dir build -V -R "poke-encrypt-comparison.test_poke_lvl1"
-22: A24_TO_AC_PASS

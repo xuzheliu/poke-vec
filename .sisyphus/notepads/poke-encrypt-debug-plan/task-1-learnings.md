@@ -1,3 +1,0 @@
-- Built deterministic scalar replay by mirroring encrypt stage order from poke_1way.c (seeded beta/omega/mask generation, dual isogeny evals, masking, EAB_xy hash-mask assignment).
-- Frozen legal fixture uses raw struct bytes for one keypair and fixed 32-byte message/seed; fixture also stores E0/EA 2-torsion and C-torsion bases for replay entry.
-- Determinism verification is reliable on extracted metadata (`fixture_id`, `seed_hex`, `scalar_ct_digest`); full `ctest -V` output differs due timing/reporting lines.

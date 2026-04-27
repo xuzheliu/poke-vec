@@ -1,4 +1,0 @@
-- Added `poke-encrypt-stage-kernel.test_poke_lvl1` to isolate kernel generation mismatch before vec_3isog/masking stages.
-- Reused deterministic seed-derived `beta_scalar` from `scalar_encrypt_replay` checkpoints so scalar and vector paths share the same replayed randomness source.
-- Compared `K1` and `K2` using projective cross-product equality after RADIX-52 to RADIX-64 canonical conversion via `poke_encrypt_point52_to64_canonical`.
-- Recorded lane metadata with explicit `stage`, `lane`, and `kernel` tags; current fixture run classifies first mismatch as `FIRST_MISMATCH_STAGE=KERNEL_EA` (lane 1 / K2).

@@ -1,6 +1,15 @@
 build/
 build-*/
+CMakeFiles/
+Testing/
+CMakeCache.txt
+Makefile
+cmake_install.cmake
+compile_commands.json
 scripts/*.sage.py
 .cache/
+.sisyphus/
 __pycache__/
 *.pyc
+NUL
+NU_

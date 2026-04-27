@@ -73,4 +73,4 @@ poke.c / inke.c
 
 - `pokex/` and `inkex/` share test source (`poke-test.c` is symlinked/copied for INKE); always check which variant's test CMakeLists.txt you're editing
 - Serialized sizes come from `precomp/<variant>/include/encoded_sizes.h`; never hard-code byte lengths
-- Vectorized encryption path (lvl1 only) has known bugs — see `src/gf_vec/AGENTS.md`
+- Vectorized encryption path is lvl1-only and uses the RADIX-52 field code in `src/gf/ref/poke_lvl1/`; check `src/ec/ref/poke_lvl1/test/ladder3pt-debug-summary.md` before changing it

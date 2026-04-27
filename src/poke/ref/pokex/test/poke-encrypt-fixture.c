@@ -353,6 +353,10 @@ fixture_init_once(void)
     memcpy(FIXTURE.message, FIXTURE_MESSAGE, sizeof(FIXTURE.message));
     memcpy(FIXTURE.seed, FIXTURE_SEED, sizeof(FIXTURE.seed));
 
+    AC_to_A24(&FIXTURE.pk.EA.A24, &FIXTURE.pk.EA);
+    ec_normalize_point(&FIXTURE.pk.EA.A24);
+    FIXTURE.pk.EA.is_A24_computed_and_normalized = true;
+
     copy_basis_local(&FIXTURE.E0_two, &BASIS_EVEN);
     copy_basis_local(&FIXTURE.E0_xy, &BASIS_C);
     copy_basis_local(&FIXTURE.EA_two, &FIXTURE.pk.PQ2);

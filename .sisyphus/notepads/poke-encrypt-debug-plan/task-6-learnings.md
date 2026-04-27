@@ -1,3 +1,0 @@
-- Tail harness now performs direct canonical `R[0..7]` vector-vs-scalar oracle comparisons before ciphertext checks, so slot-level divergence is caught even if downstream mapping masks it.
-- Production assignment semantics from `poke.c` lines 532-541 are now asserted explicitly against `pts/pts1/R` sources, and successful runs print `TAIL_MAPPING_CONFIRMED` for automated evidence scans.
-- Evidence capture for this task is stored in `.sisyphus/evidence/task-6-tail-guards.txt` and `.sisyphus/evidence/task-6-tail-full.txt` with both tail and layout/tail ctest runs passing.

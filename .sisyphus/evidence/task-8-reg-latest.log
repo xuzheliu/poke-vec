@@ -1,7 +1,0 @@
-Internal ctest changing into directory: /home/luuuxuuz/work/poke/build
-Test project /home/luuuxuuz/work/poke/build
-  Test #17: poke-encrypt-vec-tail.test_poke_lvl1
-  Test #18: poke-encrypt-vec-diag.test_poke_lvl1
-  Test #19: poke-encrypt-vec-layout.test_poke_lvl1
-
-Total Tests: 3

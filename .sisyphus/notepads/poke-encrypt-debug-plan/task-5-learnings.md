@@ -1,3 +1,0 @@
-- Added stage-local differential harnesses for isogeny and mask phases using scalar fixture checkpoints and shared canonical comparators.
-- Isogeny harness compares reconstructed EB/EAB curves via A24_to_AC canonicalization and compares evaluated basis points with projective cross-product equality.
-- Mask harness isolates post-xMUL and post-vxadd mismatches with earliest-stage classification (XMUL_* then PAQ_*), matching shared stage manifest names.

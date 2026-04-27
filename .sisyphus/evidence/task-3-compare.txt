@@ -1,5 +1,0 @@
-COMPARE_HELPERS_STATUS=PASS
-pts_compared=12
-a24_compared=2
-pts_mismatches=0
-a24_mismatches=0

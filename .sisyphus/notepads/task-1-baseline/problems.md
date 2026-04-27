@@ -1,1 +1,0 @@
-- 2026-03-10: Required three-target baseline cannot be fully reproduced in current build-debug tree until xmul-layers-test_poke_lvl1 and poke-test_poke_lvl1 are re-enabled/registered in build rules.

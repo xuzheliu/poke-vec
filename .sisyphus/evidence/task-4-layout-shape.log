@@ -1,4 +1,0 @@
-    X[0] = pts[0];
-    X[4] = pts1[0];
-        memcpy(k[1 + i], fixture.mask_xy_scalar[2 * i], sizeof(k[1 + i]));
-        memcpy(k[5 + i], fixture.mask_xy_scalar[2 * i], sizeof(k[5 + i]));

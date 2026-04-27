@@ -1,4 +1,0 @@
-case=fixture-negative branch=EAB slot=4 mismatch=1
-NEGATIVE_FIXTURE_CHECK=PASS
-pts_mismatches=1
-a24_mismatches=0

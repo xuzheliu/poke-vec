@@ -1,6 +1,6 @@
 # AGENTS.md — poke-vec Knowledge Base
 
-**Generated:** 2026-03-04  
+**Updated:** 2026-04-27
 **Project:** C99 isogeny-based post-quantum cryptography (POKE + INKE protocols)
 
 ## OVERVIEW
@@ -18,9 +18,8 @@ poke-vec/
 ├── src/
 │   ├── common/generic/    # AES, FIPS202, RNG, bench.h — variant-independent
 │   ├── intbig/ref/generic/# GMP wrapper (ibz_t, ibq_t)
-│   ├── gf/ref/            # Finite field: fp_t (RADIX-64), fp2_t
-│   ├── gf_vec/ref/        # Vectorized fp arithmetic: RADIX-52, AVX-512 (lvl1 only)
-│   ├── ec/ref/            # Elliptic curves, isogenies, biextension, basis
+│   ├── gf/ref/            # Finite field: fp_t/fp2_t; lvl1 also owns RADIX-52 AVX-512 code
+│   ├── ec/ref/            # Elliptic curves, isogenies, biextension, basis; lvl1 curve-side AVX-512 kernels
 │   ├── quaternion/ref/    # Quaternion algebra, ideals, LLL lattice reduction
 │   ├── klpt/ref/          # KLPT algorithm (ideal decomposition)
 │   ├── id2iso/ref/        # Ideal-to-isogeny translation
@@ -35,8 +34,9 @@ poke-vec/
 | Task | Location |
 |------|----------|
 | Field arithmetic | `src/gf/ref/gfx/fp.c`, `fp2.c` |
-| Vectorized field arithmetic | `src/gf_vec/ref/poke_lvl1/fp2_vec.c` |
+| Vectorized field arithmetic | `src/gf/ref/poke_lvl1/fp2_vec.c`, `src/gf/ref/poke_lvl1/fp431_vec.h` |
 | Curve / isogeny operations | `src/ec/ref/ecx/` |
+| Vectorized curve arithmetic | `src/ec/ref/poke_ecx/curve.c`, `src/ec/ref/include/curve.h` |
 | POKE-specific EC | `src/ec/ref/poke_ecx/` |
 | Quaternion / LLL / ideals | `src/quaternion/ref/generic/` |
 | KLPT algorithm | `src/klpt/ref/klptx/`, per-variant `klpt.c` |
@@ -55,6 +55,7 @@ Modules use a **`<module>x/` pattern** for variant-independent shared code compi
 - `src/gf/ref/gfx/` — shared fp/fp2 implementation; compiled into each `poke_lvl*/inke_lvl*` target
 - `src/ec/ref/ecx/` — shared EC implementation
 - `src/ec/ref/poke_ecx/` — POKE-specific EC extensions
+- `src/ec/ref/poke_ecx/curve.c` — lvl1 curve-side vectorized kernels (`xDBLADD_*`, `xMUL_*`, `vxadd_*`, `ladder3pt_*`, `vec_3isog`)
 - `src/poke/ref/pokex/` — POKE protocol core
 - `src/poke/ref/inkex/` — INKE protocol core
 - `src/hd/ref/hdx/` — theta structure + isogenies
@@ -62,7 +63,7 @@ Modules use a **`<module>x/` pattern** for variant-independent shared code compi
 - `src/klpt/ref/klptx/` — KLPT shared tools
 - `src/quaternion/ref/generic/` — all quaternion algebra (no variant specialization)
 
-Per-variant dirs (`poke_lvl1/`, `inke_lvl3/`, etc.) provide only: `CMakeLists.txt` (wires up includes/libraries) + any variant-specific files (e.g. `fp431_vec.h`).
+Per-variant dirs (`poke_lvl1/`, `inke_lvl3/`, etc.) provide `CMakeLists.txt` wiring plus variant-specific files. `src/gf/ref/poke_lvl1/` is the single home for lvl1 vectorized field code (`fp2_vec.c`, `fp431_vec.h`).
 
 ## BUILD SYSTEM
 
@@ -89,7 +90,9 @@ ninja precomp && ninja
 
 **Variant loop:** `.cmake/poke_variant.cmake` iterates `SVARIANT_S`, setting `SVARIANT_LOWER`/`SVARIANT_UPPER`. Add a new variant → append to `SVARIANT_S` in root `CMakeLists.txt`.
 
-**AVX-512:** `src/ec/ref/poke_lvl1/CMakeLists.txt` adds `-mavx512f -mavx512ifma` for vectorized code. Only `poke_lvl1` has vectorized support.
+**AVX-512:** `src/gf/ref/poke_lvl1/CMakeLists.txt` compiles `fp2_vec.c` with `-mavx512f -mavx512ifma`; lvl1 EC/protocol vector tests add their own AVX-512 flags. Only `poke_lvl1` has vectorized support.
+
+**Repository hygiene:** keep CMake output in `build/` or another `build-*` directory. Do not commit root-level `CMakeFiles/`, `Testing/`, `CMakeCache.txt`, `Makefile`, temporary debug files, or retired workflow caches such as `.sisyphus/`.
 
 ## TESTS
 
@@ -100,7 +103,6 @@ ctest -V -R "poke-test*"           # POKE protocol tests (all variants)
 ctest -V -R "inke*"               # INKE tests
 ctest -V -R "poke-test_poke_lvl5" # Specific variant
 ctest -V -R "kem-test"            # KEM API tests
-ctest -V -R "gf_vec_test_poke_lvl1"  # Vectorized field tests
 ctest -V -R "vec-ec.test_poke_lvl1"  # Vectorized EC vs scalar
 ctest -V -R "ladder3pt"           # Ladder comparison tests
 
@@ -163,7 +165,7 @@ Types requiring this: `ibz_t`, `ibq_t`, `quat_alg_elem_t`, `quat_order_t`, `quat
 6. **Pointer dereference in macros** — use `&((*x)[i])` not `&(*x[i])`
 7. **Zero divisor** — `ibz_t` division and `quat_alg_elem_t` denominator must never be 0
 8. **FIPS202 state** — do not use shake state after `_finalize`
-9. **Vectorized bugs** — `gf_vec` 4x2-way `fp2_sqr`/`fp2_mul` have known zero-poison bugs (see `src/ec/ref/poke_lvl1/test/ladder3pt-debug-summary.md`)
+9. **Vectorized bugs** — lvl1 RADIX-52 vectorized `fp2_sqr`/`fp2_mul` paths live under `src/gf/ref/poke_lvl1/`; see `src/ec/ref/poke_lvl1/test/ladder3pt-debug-summary.md` before changing them
 10. **id2iso edge case** — `scalars_minus = (0,0)` path in `id2iso.c:735` is known-buggy
 
 ## ANTI-PATTERNS

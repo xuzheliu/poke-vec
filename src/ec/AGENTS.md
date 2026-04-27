@@ -27,6 +27,7 @@ src/ec/ref/
 | Basis (2-torsion/3-torsion) | `ecx/basis.c` |
 | Biextension (pairing-like) | `ecx/biextension.c` |
 | POKE curve ops (kbits clamp) | `poke_ecx/curve.c` |
+| lvl1 vectorized curve ops | `poke_ecx/curve.c`, `include/curve.h` |
 | POKE EC | `poke_ecx/ec.c`, `poke_ecx/basis.c` |
 | Public headers | `include/ec.h`, `include/isog.h` |
 
@@ -184,7 +185,7 @@ ctest -V -R "biscalar-8x.test_poke_lvl1"
 
 ### Known Issues & Limitations
 
-1. **Zero-poison bug**: `gf_vec` 4x2-way `fp2_sqr`/`fp2_mul` have known issues (see `ladder3pt-debug-summary.md`)
+1. **Vectorized RADIX-52 pitfalls**: lvl1 `fp2_sqr`/`fp2_mul` vector paths live in `src/gf/ref/poke_lvl1/`; read `ladder3pt-debug-summary.md` before changing them
 2. **poke_lvl1 only**: Vectorized code is only compiled for Level 1 parameters
 3. **Alignment**: Some operations require specific memory alignment for optimal performance
 4. **Consistency**: When comparing vectorized vs scalar, always normalize results first

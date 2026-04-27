@@ -1,3 +1,0 @@
-- Added `poke-encrypt-full-diff` harness that executes the full stage manifest in strict order and exits immediately on first mismatch by emitting exactly one `FIRST_MISMATCH_STAGE=` line.
-- Reused canonical cross-representation comparisons (`ec52to64` + projective equality / curve proportionality) for every stage, including tails and ciphertext field graft points.
-- Deterministic fixture replay confirms earliest divergence remains `KERNEL_EA` for lv1 with fixed seed/input, matching prior staged findings.
