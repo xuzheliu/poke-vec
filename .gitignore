@@ -9,6 +9,7 @@ compile_commands.json
 scripts/*.sage.py
 .cache/
 .sisyphus/
+docs/superpowers/
 __pycache__/
 *.pyc
 NUL
