@@ -313,6 +313,19 @@ main(void)
         return emit_mismatch_and_fail(POKE_ENCRYPT_STAGE_ISOG_EAB_POINTS);
     }
 
+    e0_two.P = pts[0];
+    e0_two.Q = pts[1];
+    e0_two.PmQ = pts[2];
+    e0_xy.P = pts[3];
+    e0_xy.Q = pts[4];
+    e0_xy.PmQ = pts[5];
+    ea_two.P = pts1[0];
+    ea_two.Q = pts1[1];
+    ea_two.PmQ = pts1[2];
+    ea_xy.P = pts1[3];
+    ea_xy.Q = pts1[4];
+    ea_xy.PmQ = pts1[5];
+
     xMUL_4x1x1x2w(&pts[0],
                   &pts[1],
                   &pts1[0],
@@ -390,8 +403,8 @@ main(void)
         return emit_mismatch_and_fail(POKE_ENCRYPT_STAGE_PAQ_EAB);
     }
 
-    x_vec[0] = pts[0];
-    y_vec[0] = pts[1];
+    x_vec[0] = e0_two.P;
+    y_vec[0] = e0_two.Q;
     xmy_vec[0] = paq1;
     x_vec[1] = pts[3];
     y_vec[1] = pts[4];
@@ -402,8 +415,8 @@ main(void)
     x_vec[3] = pts[3];
     y_vec[3] = pts[4];
     xmy_vec[3] = pts[5];
-    x_vec[4] = pts1[0];
-    y_vec[4] = pts1[1];
+    x_vec[4] = ea_two.P;
+    y_vec[4] = ea_two.Q;
     xmy_vec[4] = paq2;
     x_vec[5] = pts1[3];
     y_vec[5] = pts1[4];

@@ -545,11 +545,11 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     vxadd_2x4x1x1w(&PaQ1,&PaQ2,&E0_two.P,&E0_two.Q,&E0_two.PmQ,&EA_two.P,&EA_two.Q,&EA_two.PmQ);
     // 5-torsion mask.
     ec_point_52t R[8],X[8],Y[8],XmY[8];
-    X[0]=pts[0];Y[0]=pts[1];XmY[0]=PaQ1;
+    X[0]=E0_two.P;Y[0]=E0_two.Q;XmY[0]=PaQ1;
     X[1]=pts[3];Y[1]=pts[4];XmY[1]=pts[5];
     X[2]=pts[3];Y[2]=pts[4];XmY[2]=pts[5];
     X[3]=pts[3];Y[3]=pts[4];XmY[3]=pts[5];
-    X[4]=pts1[0];Y[4]=pts1[1];XmY[4]=PaQ2;
+    X[4]=EA_two.P;Y[4]=EA_two.Q;XmY[4]=PaQ2;
     X[5]=pts1[3];Y[5]=pts1[4];XmY[5]=pts1[5];
     X[6]=pts1[3];Y[6]=pts1[4];XmY[6]=pts1[5];
     X[7]=pts1[3];Y[7]=pts1[4];XmY[7]=pts1[5];

@@ -339,8 +339,8 @@ main(void)
                    &ea_two_isog[1],
                    &ea_two_isog[2]);
 
-    X_vec[0] = pts_vec[0];
-    Y_vec[0] = pts_vec[1];
+    X_vec[0] = e0_two_isog[0];
+    Y_vec[0] = e0_two_isog[1];
     XmY_vec[0] = PaQ1_vec;
     X_vec[1] = pts_vec[3];
     Y_vec[1] = pts_vec[4];
@@ -352,8 +352,8 @@ main(void)
     Y_vec[3] = pts_vec[4];
     XmY_vec[3] = pts_vec[5];
 
-    X_vec[4] = pts1_vec[0];
-    Y_vec[4] = pts1_vec[1];
+    X_vec[4] = ea_two_isog[0];
+    Y_vec[4] = ea_two_isog[1];
     XmY_vec[4] = PaQ2_vec;
     X_vec[5] = pts1_vec[3];
     Y_vec[5] = pts1_vec[4];
@@ -421,8 +421,8 @@ main(void)
         xADD(&PaQ1_scalar, &e0_two_scalar[0], &e0_two_scalar[1], &e0_two_scalar[2]);
         xADD(&PaQ2_scalar, &ea_two_scalar[0], &ea_two_scalar[1], &ea_two_scalar[2]);
 
-        X_scalar[0] = pts_scalar[0];
-        Y_scalar[0] = pts_scalar[1];
+        X_scalar[0] = e0_two_scalar[0];
+        Y_scalar[0] = e0_two_scalar[1];
         XmY_scalar[0] = PaQ1_scalar;
         X_scalar[1] = pts_scalar[3];
         Y_scalar[1] = pts_scalar[4];
@@ -433,8 +433,8 @@ main(void)
         X_scalar[3] = pts_scalar[3];
         Y_scalar[3] = pts_scalar[4];
         XmY_scalar[3] = pts_scalar[5];
-        X_scalar[4] = pts1_scalar[0];
-        Y_scalar[4] = pts1_scalar[1];
+        X_scalar[4] = ea_two_scalar[0];
+        Y_scalar[4] = ea_two_scalar[1];
         XmY_scalar[4] = PaQ2_scalar;
         X_scalar[5] = pts1_scalar[3];
         Y_scalar[5] = pts1_scalar[4];

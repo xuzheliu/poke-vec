@@ -113,11 +113,10 @@ static void
 build_tail_points_from_scalar_replay(ec_point_t X[8],
                                      ec_point_t Y[8],
                                      ec_point_t XmY[8],
-                                     const scalar_encrypt_replay_checkpoints_t *checkpoints,
-                                     const tail_scalars_t *scalars)
+                                     const scalar_encrypt_replay_checkpoints_t *checkpoints)
 {
-    xMUL(&X[0], &checkpoints->E0_two_after_eval.P, scalars->omega_scalar, &checkpoints->EB);
-    xMUL(&Y[0], &checkpoints->E0_two_after_eval.Q, scalars->omega_inv_scalar, &checkpoints->EB);
+    X[0] = checkpoints->E0_two_after_eval.P;
+    Y[0] = checkpoints->E0_two_after_eval.Q;
     xADD(&XmY[0],
          &checkpoints->E0_two_after_eval.P,
          &checkpoints->E0_two_after_eval.Q,
@@ -129,8 +128,8 @@ build_tail_points_from_scalar_replay(ec_point_t X[8],
         XmY[i] = checkpoints->E0_xy_after_eval.PmQ;
     }
 
-    xMUL(&X[4], &checkpoints->EA_two_after_eval.P, scalars->omega_scalar, &checkpoints->EAB);
-    xMUL(&Y[4], &checkpoints->EA_two_after_eval.Q, scalars->omega_inv_scalar, &checkpoints->EAB);
+    X[4] = checkpoints->EA_two_after_eval.P;
+    Y[4] = checkpoints->EA_two_after_eval.Q;
     xADD(&XmY[4],
          &checkpoints->EA_two_after_eval.P,
          &checkpoints->EA_two_after_eval.Q,
@@ -180,7 +179,7 @@ run_biscalar_tail_case(const char *case_name,
     ec_point_52t eab_a24_52 = { 0 };
 
     set_tail_scalar_arrays(k, l, scalars);
-    build_tail_points_from_scalar_replay(X, Y, XmY, checkpoints, scalars);
+    build_tail_points_from_scalar_replay(X, Y, XmY, checkpoints);
 
     for (int i = 0; i < 4; ++i) {
         xDBLMUL(&scalar_R[i], &X[i], k[i], &Y[i], l[i], &XmY[i], &checkpoints->EB);

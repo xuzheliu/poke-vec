@@ -145,6 +145,19 @@ main(void)
     vec_3isog(&vec_k1_52, &EB_A24, pts, 164);
     vec_3isog(&vec_k2_52, &EAB_A24, pts1, 164);
 
+    E0_two.P = pts[0];
+    E0_two.Q = pts[1];
+    E0_two.PmQ = pts[2];
+    E0_xy.P = pts[3];
+    E0_xy.Q = pts[4];
+    E0_xy.PmQ = pts[5];
+    EA_two.P = pts1[0];
+    EA_two.Q = pts1[1];
+    EA_two.PmQ = pts1[2];
+    EA_xy.P = pts1[3];
+    EA_xy.Q = pts1[4];
+    EA_xy.PmQ = pts1[5];
+
     xMUL_4x1x1x2w(&pts[0],
                   &pts[1],
                   &pts1[0],
