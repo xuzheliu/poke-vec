@@ -1,3 +1,6 @@
 set(GFX_DIR ${CMAKE_CURRENT_SOURCE_DIR}/gfx)
+set(GF_OPT_DIR ${PROJECT_SOURCE_DIR}/src/gf/opt)
+set(GFX_OPT_DIR ${GF_OPT_DIR}/gfx)
+set(INC_GF_VEC_POKE_LVL1 ${GF_OPT_DIR}/poke_lvl1 CACHE INTERNAL "POKE lvl1 vectorized field include directory")
 
 include(${SELECT_POKE_VARIANT})

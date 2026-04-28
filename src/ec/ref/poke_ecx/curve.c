@@ -102,7 +102,7 @@ static void vpoint4_set_infty(vpoint_proj_4t *R)
 }
 
 #ifndef XMUL4_OUTPUT_ZERO_TRACE
-#define XMUL4_OUTPUT_ZERO_TRACE 1
+#define XMUL4_OUTPUT_ZERO_TRACE 0
 #endif
 
 #if XMUL4_OUTPUT_ZERO_TRACE
@@ -1660,7 +1660,7 @@ void xTPL_1x2x2x2w(const fp4_52 *P, fp4_52 *Q, const fp4_52 *C24_A24plus)
                                           // !t2 = 4Z^2               | 4X^2                [4p|２p]
   fp2_mul_2x2x2w(&t5, &t5, &t2);         //  t5 = 4Z^2(C(X-Z)^2+4AXZ)| 4X^2(C(X-Z)^2+4AXZ) [2p]
   fp2align_2x2x2w(&t3, &t1);                // !t3 = C(X^2-Z^2)^2       | C(X^2-Z^2)^2        [2p]
-  mp_sub_p2_4x2w(&t5, &t3, &t5);             //  t5 = C(X^2-Z^2)^2-4Z^2(C(X-Z)^2+4AXZ) | C(X^2-Z^2)^2-4X^2(C(X-Z)^2+4AXZ)  [4p]
+  mp_sub_p2_4x2w((__m512i *)&t5, (const __m512i *)&t3, (const __m512i *)&t5);             //  t5 = C(X^2-Z^2)^2-4Z^2(C(X-Z)^2+4AXZ) | C(X^2-Z^2)^2-4X^2(C(X-Z)^2+4AXZ)  [4p]
   fp4_cond_sub_p(&t5, &t5);
   fp2_sqr_2x2x2w(&t5, &t5);             // !t5 = (C(X^２-Z^２)^２-４Z^２(C(X-Z)^２+４AXZ))^２ | (C(X^２-Z^２)^２-４X^２(C(X-Z)^２+４AXZ))^２   [２p]
   fp2_mul_2x2x2w(Q, &t5, P);           //   Q = X(C(X^２-Z^２)^２-４Z^２(C(X-Z)^２+４AXZ))^２| Z(C(X^２-Z^２)^２-４X^２(C(X-Z)^２+４AXZ))^２  [２p]

@@ -1,202 +1,77 @@
-# add_executable(basis-gen.test_${SVARIANT_LOWER} ${ECX_DIR}/test/basis-gen-test.c)
-# target_include_directories(basis-gen.test_${SVARIANT_LOWER} PRIVATE ${INC_GF} ${INC_GF_${SVARIANT_UPPER}} ${INC_COMMON} ${INC_PRECOMP_${SVARIANT_UPPER}} ${INC_INTBIG} ${INC_EC})
-# target_link_libraries(basis-gen.test_${SVARIANT_LOWER} ${LIB_INTBIG} ${LIB_EC_${SVARIANT_UPPER}})
+set(EC_POKE_LVL1_TEST_INCLUDE_DIRS
+    ${INC_GF}
+    ${INC_GF_${SVARIANT_UPPER}}
+    ${INC_COMMON}
+    ${INC_PRECOMP_${SVARIANT_UPPER}}
+    ${INC_INTBIG}
+    ${INC_QUATERNION}
+    ${INC_EC}
+    ${INC_PUBLIC}
+    ${INC_GF_VEC_POKE_LVL1}
+)
+
+set(EC_POKE_LVL1_TEST_LIBS
+    ${LIB_EC_${SVARIANT_UPPER}}
+    ${LIB_GF_${SVARIANT_UPPER}}
+    ${LIB_INTBIG}
+    ${LIB_QUATERNION}
+    ${GMP}
+    poke_common_sys
+)
+
+function(ec_poke_lvl1_enable_avx512 TEST_TARGET)
+    if(NOT MSVC)
+        target_compile_options(${TEST_TARGET} PRIVATE
+            -mavx512f -mavx512ifma -mavx512vl -mavx512dq
+        )
+    else()
+        target_compile_options(${TEST_TARGET} PRIVATE /arch:AVX512)
+    endif()
+endfunction()
+
+function(ec_poke_lvl1_add_test TEST_NAME SOURCE_FILE)
+    set(TEST_TARGET ${TEST_NAME}_${SVARIANT_LOWER})
+
+    add_executable(${TEST_TARGET} ${SOURCE_FILE})
+    target_include_directories(${TEST_TARGET} PRIVATE ${EC_POKE_LVL1_TEST_INCLUDE_DIRS})
+    target_link_libraries(${TEST_TARGET} ${EC_POKE_LVL1_TEST_LIBS})
+    ec_poke_lvl1_enable_avx512(${TEST_TARGET})
+
+    add_test(NAME ${TEST_TARGET} COMMAND ${TEST_TARGET} ${ARGN})
+    set_tests_properties(${TEST_TARGET} PROPERTIES LABELS "ec;poke_lvl1;vector")
+endfunction()
 
 add_executable(biextension.test_${SVARIANT_LOWER} ${ECX_DIR}/test/biextension-test.c)
-target_include_directories(biextension.test_${SVARIANT_LOWER} PRIVATE ${INC_GF} ${INC_GF_${SVARIANT_UPPER}} ${INC_COMMON} ${INC_PRECOMP_${SVARIANT_UPPER}} ${INC_INTBIG} ${INC_QUATERNION} ${INC_EC} ${INC_PUBLIC})
-target_link_libraries(biextension.test_${SVARIANT_LOWER} ${LIB_INTBIG} ${LIB_EC_${SVARIANT_UPPER}} ${GMP} poke_common_sys)
+target_include_directories(biextension.test_${SVARIANT_LOWER} PRIVATE
+    ${INC_GF}
+    ${INC_GF_${SVARIANT_UPPER}}
+    ${INC_COMMON}
+    ${INC_PRECOMP_${SVARIANT_UPPER}}
+    ${INC_INTBIG}
+    ${INC_QUATERNION}
+    ${INC_EC}
+    ${INC_PUBLIC}
+)
+target_link_libraries(biextension.test_${SVARIANT_LOWER}
+    ${LIB_INTBIG}
+    ${LIB_EC_${SVARIANT_UPPER}}
+    ${GMP}
+    poke_common_sys
+)
+add_test(NAME biextension.test_${SVARIANT_LOWER} COMMAND biextension.test_${SVARIANT_LOWER} 10)
+set_tests_properties(biextension.test_${SVARIANT_LOWER} PROPERTIES LABELS "ec;poke_lvl1;biextension")
 
-# add_test(basis-gen.test_${SVARIANT_LOWER} basis-gen.test_${SVARIANT_LOWER} 10)
-add_test(biextension.test_${SVARIANT_LOWER} biextension.test_${SVARIANT_LOWER} 10)
-
-# ============================================================================
-# Vectorized EC Operations Test (RADIX-52 vs RADIX-64 comparison)
-# ============================================================================
-
-set(INC_FP431_VEC ${PROJECT_SOURCE_DIR}/src/gf/ref/poke_lvl1)
-
-add_executable(vec-ec.test_${SVARIANT_LOWER} vec-ec-test.c)
-
+ec_poke_lvl1_add_test(vec-ec.test vec-ec-test.c 10)
 target_compile_definitions(vec-ec.test_${SVARIANT_LOWER} PRIVATE
     $<$<CONFIG:Debug>:VEC3_ISOG_TRACE=1>
 )
 
-add_executable(ladder3pt-deep.test_${SVARIANT_LOWER} ladder3pt-deep-test.c)
+ec_poke_lvl1_add_test(ladder3pt-compare.test ladder3pt-compare-test.c 200)
 
-add_executable(ladder3pt-compare.test_${SVARIANT_LOWER} ladder3pt-compare-test.c)
+ec_poke_lvl1_add_test(biscalar-8x.test biscalar-8x-test.c 200)
 
-target_include_directories(vec-ec.test_${SVARIANT_LOWER} PRIVATE 
-    ${INC_GF} 
-    ${INC_GF_${SVARIANT_UPPER}} 
-    ${INC_COMMON} 
-    ${INC_PRECOMP_${SVARIANT_UPPER}} 
-    ${INC_INTBIG} 
-    ${INC_QUATERNION}
-    ${INC_EC}
-    ${INC_PUBLIC}
-    ${INC_FP431_VEC}
+# Deep layered ladder instrumentation is retained, but grouped as diagnostic.
+ec_poke_lvl1_add_test(ladder3pt-deep.test ladder3pt-deep-test.c 5 300)
+set_tests_properties(ladder3pt-deep.test_${SVARIANT_LOWER} PROPERTIES
+    LABELS "ec;poke_lvl1;vector;diagnostic"
 )
-
-target_include_directories(ladder3pt-deep.test_${SVARIANT_LOWER} PRIVATE
-    ${INC_GF}
-    ${INC_GF_${SVARIANT_UPPER}}
-    ${INC_COMMON}
-    ${INC_PRECOMP_${SVARIANT_UPPER}}
-    ${INC_INTBIG}
-    ${INC_QUATERNION}
-    ${INC_EC}
-    ${INC_PUBLIC}
-    ${INC_FP431_VEC}
-)
-
-target_include_directories(ladder3pt-compare.test_${SVARIANT_LOWER} PRIVATE
-    ${INC_GF}
-    ${INC_GF_${SVARIANT_UPPER}}
-    ${INC_COMMON}
-    ${INC_PRECOMP_${SVARIANT_UPPER}}
-    ${INC_INTBIG}
-    ${INC_QUATERNION}
-    ${INC_EC}
-    ${INC_PUBLIC}
-    ${INC_FP431_VEC}
-)
-
-target_link_libraries(vec-ec.test_${SVARIANT_LOWER} 
-    ${LIB_EC_${SVARIANT_UPPER}} 
-    ${LIB_GF_${SVARIANT_UPPER}}
-    ${LIB_INTBIG}
-    ${LIB_QUATERNION}
-    ${GMP} 
-    poke_common_sys
-    ${GMP}
-)
-target_link_options(vec-ec.test_${SVARIANT_LOWER} PRIVATE "LINKER:-Map=${CMAKE_CURRENT_BINARY_DIR}/vec-ec.test_${SVARIANT_LOWER}.map")
-
-target_link_libraries(ladder3pt-deep.test_${SVARIANT_LOWER}
-    ${LIB_EC_${SVARIANT_UPPER}}
-    ${LIB_GF_${SVARIANT_UPPER}}
-    ${LIB_INTBIG}
-    ${LIB_QUATERNION}
-    ${GMP}
-    poke_common_sys
-    ${GMP}
-)
-
-target_link_libraries(ladder3pt-compare.test_${SVARIANT_LOWER}
-    ${LIB_EC_${SVARIANT_UPPER}}
-    ${LIB_GF_${SVARIANT_UPPER}}
-    ${LIB_INTBIG}
-    ${LIB_QUATERNION}
-    ${GMP}
-    poke_common_sys
-    ${GMP}
-)
-
-# Add AVX-512 compile flags for vectorized operations
-if(NOT MSVC)
-    target_compile_options(vec-ec.test_${SVARIANT_LOWER} PRIVATE 
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-    )
-    target_compile_options(ladder3pt-deep.test_${SVARIANT_LOWER} PRIVATE
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-    )
-    target_compile_options(ladder3pt-compare.test_${SVARIANT_LOWER} PRIVATE
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-    )
-else()
-    target_compile_options(vec-ec.test_${SVARIANT_LOWER} PRIVATE /arch:AVX512)
-    target_compile_options(ladder3pt-deep.test_${SVARIANT_LOWER} PRIVATE /arch:AVX512)
-    target_compile_options(ladder3pt-compare.test_${SVARIANT_LOWER} PRIVATE /arch:AVX512)
-endif()
-
-add_test(vec-ec.test_${SVARIANT_LOWER} vec-ec.test_${SVARIANT_LOWER} 10)
-add_test(ladder3pt-deep.test_${SVARIANT_LOWER} ladder3pt-deep.test_${SVARIANT_LOWER} 5 300)
-add_test(ladder3pt-compare.test_${SVARIANT_LOWER} ladder3pt-compare.test_${SVARIANT_LOWER} 200)
-
-add_executable(biscalar-8x.test_${SVARIANT_LOWER} biscalar-8x-test.c)
-
-target_include_directories(biscalar-8x.test_${SVARIANT_LOWER} PRIVATE
-    ${INC_GF}
-    ${INC_GF_${SVARIANT_UPPER}}
-    ${INC_COMMON}
-    ${INC_PRECOMP_${SVARIANT_UPPER}}
-    ${INC_INTBIG}
-    ${INC_QUATERNION}
-    ${INC_EC}
-    ${INC_PUBLIC}
-    ${INC_FP431_VEC}
-)
-
-target_link_libraries(biscalar-8x.test_${SVARIANT_LOWER}
-    ${LIB_EC_${SVARIANT_UPPER}}
-    ${LIB_GF_${SVARIANT_UPPER}}
-    ${LIB_INTBIG}
-    ${LIB_QUATERNION}
-    ${GMP}
-    poke_common_sys
-    ${GMP}
-)
-
-if(NOT MSVC)
-    target_compile_options(biscalar-8x.test_${SVARIANT_LOWER} PRIVATE
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-    )
-endif()
-
-add_test(biscalar-8x.test_${SVARIANT_LOWER} biscalar-8x.test_${SVARIANT_LOWER} 200)
-
-# ============================================================================
-# vec_3isog Protocol Parity Test (ecx vs poke_ecx comparison)
-# ============================================================================
-
-add_executable(vec3isog-protocol-diff.test_${SVARIANT_LOWER}
-    vec3isog-protocol-diff-test.c
-    ${CMAKE_SOURCE_DIR}/src/ec/ref/poke_ecx/curve.c
-)
-
-set_source_files_properties(${CMAKE_SOURCE_DIR}/src/ec/ref/poke_ecx/curve.c PROPERTIES
-    COMPILE_DEFINITIONS "xDBLADD_4x1x1x2w=xDBLADD_4x1x1x2w_ecx_compare;xMUL_4x1x1x2w=xMUL_4x1x1x2w_ecx_compare;xADD_8x1x1x1w=xADD_8x1x1x1w_ecx_compare;xDBL_8x1x1x1w=xDBL_8x1x1x1w_ecx_compare;xDBLMUL_8x1x1x1w=xDBLMUL_8x1x1x1w_ecx_compare;vec_biscalar_8x1w=vec_biscalar_8x1w_ecx_compare;xDBLADD_2x4x1x1w=xDBLADD_2x4x1x1w_ecx_compare;xDBLADD_2x4x1x1w_trace=xDBLADD_2x4x1x1w_trace_ecx_compare;xADD_2x4x1x1w=xADD_2x4x1x1w_ecx_compare;vxadd_2x4x1x1w=vxadd_2x4x1x1w_ecx_compare;swap_points_2x4x1x1w=swap_points_2x4x1x1w_ecx_compare;ladder3pt_2x4x1x1w=ladder3pt_2x4x1x1w_ecx_compare;vec_blend_4x2w=vec_blend_4x2w_ecx_compare;mp_sub_p2_4x2w=mp_sub_p2_4x2w_ecx_compare;get_3_isog_1x2x2x2w=get_3_isog_1x2x2x2w_ecx_compare;xTPL_1x2x2x2w=xTPL_1x2x2x2w_ecx_compare;xTPLe=xTPLe_ecx_compare;eval_3_isog_8x1x1x1w=eval_3_isog_8x1x1x1w_ecx_compare;eval_3isog=eval_3isog_ecx_compare;vec_3isog=vec_3isog_ecx_compare;vec_3isog_poke_ecx_compare=vec_3isog_poke_ecx_shadow_compare"
-)
-
-target_compile_definitions(vec3isog-protocol-diff.test_${SVARIANT_LOWER} PRIVATE
-    VEC3ISOG_TEST_DUAL=1
-)
-
-target_compile_definitions(${LIB_EC_${SVARIANT_UPPER}} PRIVATE
-    VEC3ISOG_TEST_DUAL=1
-)
-
-target_include_directories(vec3isog-protocol-diff.test_${SVARIANT_LOWER} PRIVATE
-    ${INC_POKE}
-    ${INC_POKE_${SVARIANT_UPPER}}
-    ${INC_GF}
-    ${INC_GF_${SVARIANT_UPPER}}
-    ${INC_COMMON}
-    ${INC_PRECOMP_${SVARIANT_UPPER}}
-    ${INC_INTBIG}
-    ${INC_QUATERNION}
-    ${INC_EC}
-    ${INC_PUBLIC}
-    ${INC_FP431_VEC}
-)
-
-target_link_libraries(vec3isog-protocol-diff.test_${SVARIANT_LOWER}
-    ${LIB_POKE_${SVARIANT_UPPER}}
-    ${LIB_ID2ISO_${SVARIANT_UPPER}}
-    ${LIB_HD_${SVARIANT_UPPER}}
-    ${LIB_EC_${SVARIANT_UPPER}}
-    ${LIB_GF_${SVARIANT_UPPER}}
-    ${LIB_INTBIG}
-    ${LIB_QUATERNION}
-    ${GMP}
-    poke_common_sys
-    ${GMP}
-)
-
-if(NOT MSVC)
-    target_compile_options(vec3isog-protocol-diff.test_${SVARIANT_LOWER} PRIVATE
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-    )
-endif()
-
-add_test(vec3isog-protocol-diff.test_${SVARIANT_LOWER} vec3isog-protocol-diff.test_${SVARIANT_LOWER} --fixture-only)

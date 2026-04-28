@@ -10,11 +10,116 @@
 #include <id2iso.h>
 #include <biextension.h>
 #include <fips202.h>
+#include <stdio.h>
+#include <string.h>
 #include "curve.h"
 #include "fp431_vec.h"
 
 #ifndef POKE_PRE_XMUL_C24_TRACE
 #define POKE_PRE_XMUL_C24_TRACE 0
+#endif
+
+#ifndef POKE_ENCRYPT_PROFILE
+#define POKE_ENCRYPT_PROFILE 0
+#endif
+
+#if POKE_ENCRYPT_PROFILE
+#include <bench.h>
+#include <inttypes.h>
+#include <stdlib.h>
+
+typedef enum {
+    POKE_ENC_PROF_PRE_VECTOR_SETUP = 0,
+    POKE_ENC_PROF_VEC_CONVERT_INPUTS,
+    POKE_ENC_PROF_LADDER3PT,
+    POKE_ENC_PROF_VEC3ISOG_EB,
+    POKE_ENC_PROF_VEC3ISOG_EAB,
+    POKE_ENC_PROF_XMUL4_MASK,
+    POKE_ENC_PROF_VXADD,
+    POKE_ENC_PROF_VEC_BISCALAR,
+    POKE_ENC_PROF_TO_SCALAR_CT,
+    POKE_ENC_PROF_HASH_XOR,
+    POKE_ENC_PROF_FINALIZE,
+    POKE_ENC_PROF_COUNT
+} poke_encrypt_profile_stage_t;
+
+static const char *const poke_encrypt_profile_names[POKE_ENC_PROF_COUNT] = {
+    "pre_vector_setup",
+    "vec_convert_inputs",
+    "ladder3pt_2x4",
+    "vec_3isog_EB",
+    "vec_3isog_EAB",
+    "xMUL_4x",
+    "vxadd_2x4",
+    "vec_biscalar_8x",
+    "to_scalar_ct",
+    "hash_xor",
+    "finalize"
+};
+
+static uint64_t poke_encrypt_profile_totals[POKE_ENC_PROF_COUNT];
+static uint64_t poke_encrypt_profile_count;
+static int poke_encrypt_profile_registered;
+
+static void
+poke_encrypt_profile_report(void)
+{
+    if (poke_encrypt_profile_count == 0) {
+        return;
+    }
+
+    uint64_t total = 0;
+    for (int i = 0; i < POKE_ENC_PROF_COUNT; i++) {
+        total += poke_encrypt_profile_totals[i];
+    }
+
+    printf("poke_encrypt_profile loops: %" PRIu64 "\n", poke_encrypt_profile_count);
+    printf("  total %28.2f %s\n",
+           (double)total / (double)poke_encrypt_profile_count,
+           BENCH_UNITS);
+    for (int i = 0; i < POKE_ENC_PROF_COUNT; i++) {
+        const double avg = (double)poke_encrypt_profile_totals[i] /
+                           (double)poke_encrypt_profile_count;
+        const double pct = (total == 0) ? 0.0 :
+                           ((double)poke_encrypt_profile_totals[i] * 100.0 / (double)total);
+        printf("  %-20s %14.2f %s %6.2f%%\n",
+               poke_encrypt_profile_names[i],
+               avg,
+               BENCH_UNITS,
+               pct);
+    }
+}
+
+static void
+poke_encrypt_profile_register_once(void)
+{
+    if (!poke_encrypt_profile_registered) {
+        atexit(poke_encrypt_profile_report);
+        poke_encrypt_profile_registered = 1;
+    }
+}
+
+#define POKE_PROFILE_BEGIN() \
+    poke_encrypt_profile_register_once(); \
+    uint64_t poke_profile_last = (uint64_t)cpucycles()
+
+#define POKE_PROFILE_MARK(stage) \
+    do { \
+        uint64_t poke_profile_now = (uint64_t)cpucycles(); \
+        poke_encrypt_profile_totals[(stage)] += poke_profile_now - poke_profile_last; \
+        poke_profile_last = poke_profile_now; \
+    } while (0)
+
+#define POKE_PROFILE_END() \
+    do { \
+        uint64_t poke_profile_now = (uint64_t)cpucycles(); \
+        poke_encrypt_profile_totals[POKE_ENC_PROF_FINALIZE] += poke_profile_now - poke_profile_last; \
+        poke_encrypt_profile_count++; \
+    } while (0)
+#else
+#define POKE_PROFILE_BEGIN() do { } while (0)
+#define POKE_PROFILE_MARK(stage) do { } while (0)
+#define POKE_PROFILE_END() do { } while (0)
 #endif
 
 int ibz_random_matrix(ibz_mat_2x2_t mat22, const ibz_t *modulus, shake256ctx *state) {
@@ -409,6 +514,8 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     digit_t beta_scalar[NWORDS_ORDER] = {0}, omega_scalar[NWORDS_ORDER] = {0}, omega_inv_scalar[NWORDS_ORDER] = {0}, one_scalar[NWORDS_ORDER] = {1};
     digit_t mask_xy_scalar[6][NWORDS_ORDER] = {0};
 
+    POKE_PROFILE_BEGIN();
+
     ibz_init(&beta);
     ibz_init(&omega);
     ibz_init(&omega_inv);
@@ -443,6 +550,7 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     ibz_sub(&TT, &mask_xy[0][1], &mask_xy[1][1]);
     ibz_mod(&TT, &TT, &TORSION_PLUS_CPOWER);
     ibz_to_digits(mask_xy_scalar[5], &TT);
+    POKE_PROFILE_MARK(POKE_ENC_PROF_PRE_VECTOR_SETUP);
 //--------------------------------------------------------------------------------------------------------------------------
 // init paramas for parallel computation
     ec_basis_52t E0_two, E0_xy, E0_three, EA_two, EA_xy, EA_three;
@@ -480,6 +588,7 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     ec64to52(&EA_three.P, &pk->PQ3.P);
     ec64to52(&EA_three.Q, &pk->PQ3.Q);
     ec64to52(&EA_three.PmQ, &pk->PQ3.PmQ);
+    POKE_PROFILE_MARK(POKE_ENC_PROF_VEC_CONVERT_INPUTS);
     
     
 //--------------------------------------------------------------------------------------------------------------------------
@@ -487,6 +596,7 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     ec_point_52t K1,K2;
     // compute K1=P0+beta*Q0 and K2=PA+beta*QA beta的bit位按3^164的二进制位来取
     ladder3pt_2x4x1x1w(&K1,&K2,&E0_three.P,&E0_three.Q,&E0_three.PmQ,&EA_three.P,&EA_three.Q,&EA_three.PmQ,&E0.A,&EA.A,beta_scalar,260);
+    POKE_PROFILE_MARK(POKE_ENC_PROF_LADDER3PT);
     
     // Compute the isogeny E0 -> EB
     ec_point_52t pts[6];
@@ -498,7 +608,9 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     ec_point_52t EB_A24,EAB_A24;
     EB_A24=E0.A24;EAB_A24=EA.A24;
     vec_3isog(&K1,&EB_A24, pts, 164);
+    POKE_PROFILE_MARK(POKE_ENC_PROF_VEC3ISOG_EB);
     vec_3isog(&K2,&EAB_A24, pts1, 164);
+    POKE_PROFILE_MARK(POKE_ENC_PROF_VEC3ISOG_EAB);
     // the following points actually on EB and EAB
     E0_two.P=pts[0];E0_two.Q=pts[1];E0_two.PmQ=pts[2];
     E0_xy.P=pts[3];E0_xy.Q=pts[4];E0_xy.PmQ=pts[5];
@@ -540,9 +652,11 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
 #endif
 
     xMUL_4x1x1x2w(&pts[0],&pts[1],&pts1[0],&pts1[1],omega_scalar,omega_inv_scalar,129,&EB_A24.X,&EAB_A24.X,&EB_A24.Z,&EAB_A24.Z);
+    POKE_PROFILE_MARK(POKE_ENC_PROF_XMUL4_MASK);
     // 取相反的差分点
     ec_point_52t PaQ1,PaQ2;
     vxadd_2x4x1x1w(&PaQ1,&PaQ2,&E0_two.P,&E0_two.Q,&E0_two.PmQ,&EA_two.P,&EA_two.Q,&EA_two.PmQ);
+    POKE_PROFILE_MARK(POKE_ENC_PROF_VXADD);
     // 5-torsion mask.
     ec_point_52t R[8],X[8],Y[8],XmY[8];
     X[0]=E0_two.P;Y[0]=E0_two.Q;XmY[0]=PaQ1;
@@ -567,6 +681,7 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
         memcpy(l[5 + i], mask_xy_scalar[2 * i + 1], sizeof(l[5 + i]));
     }
     vec_biscalar_8x1w(R,X,Y,XmY,(const uint64_t*)k,(const uint64_t*)l,&EB_A24.X,&EB_A24.Z,&EAB_A24.X,&EAB_A24.Z);
+    POKE_PROFILE_MARK(POKE_ENC_PROF_VEC_BISCALAR);
 //--------------------------------------------------------------------------------------------------------------------------
 // 将点转回RADIX-64 
     ec_basis_t EAB_xy;
@@ -587,6 +702,7 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     ec52to64(&ct->EAB.A24,&EAB_A24);
     A24_to_AC(&ct->EAB,&ct->EAB.A24);
     ct->EAB.is_A24_computed_and_normalized = false;
+    POKE_PROFILE_MARK(POKE_ENC_PROF_TO_SCALAR_CT);
     // TODO : ct <- SHA256(EAB_xy.P || EAB_xy.Q) xor m
     unsigned char hash_input[4 * NWORDS_FIELD * RADIX / 8] = {0};
     unsigned char hash_output[32] = {0};
@@ -611,6 +727,7 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
             ct->ct[i] = m[i] ^ hash_output[i];
         }
     }
+    POKE_PROFILE_MARK(POKE_ENC_PROF_HASH_XOR);
 
     ibz_mat_2x2_finalize(&mask_xy);
     ibz_finalize(&TT);
@@ -618,6 +735,7 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     ibz_finalize(&beta);
     ibz_finalize(&omega);
     ibz_finalize(&omega_inv);
+    POKE_PROFILE_END();
     return 1;
 }
 

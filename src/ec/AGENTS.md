@@ -185,7 +185,7 @@ ctest -V -R "biscalar-8x.test_poke_lvl1"
 
 ### Known Issues & Limitations
 
-1. **Vectorized RADIX-52 pitfalls**: lvl1 `fp2_sqr`/`fp2_mul` vector paths live in `src/gf/ref/poke_lvl1/`; read `ladder3pt-debug-summary.md` before changing them
+1. **Vectorized RADIX-52 pitfalls**: lvl1 `fp2_sqr`/`fp2_mul` vector paths live in `src/gf/opt/`; read `src/ec/POKE_LVL1_VECTOR_STATUS.md` before changing them
 2. **poke_lvl1 only**: Vectorized code is only compiled for Level 1 parameters
 3. **Alignment**: Some operations require specific memory alignment for optimal performance
 4. **Consistency**: When comparing vectorized vs scalar, always normalize results first

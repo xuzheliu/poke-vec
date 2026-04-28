@@ -46,10 +46,9 @@ make
 
 # 运行 lv1 协议与向量化相关测试
 ctest -V -R "poke-test_poke_lvl1"
-ctest -V -R "poke-kem-test_poke_lvl1"
-ctest -V -R "xmul-layers-test_poke_lvl1"
-ctest -V -R "vec-ec.test_poke_lvl1"
-ctest -V -R "ladder3pt-deep.test_poke_lvl1"
+ctest -V -R "vec-ec.test_poke_lvl1|ladder3pt-compare.test_poke_lvl1|biscalar-8x.test_poke_lvl1"
+ctest -V -R "xmul-4way-protocol.test_poke_lvl1|poke-vxadd-xadd.test_poke_lvl1"
+ctest -V -R "poke-encrypt-vec-layout.test_poke_lvl1|poke-encrypt-vec-tail.test_poke_lvl1|poke-encrypt-full-diff.test_poke_lvl1"
 ```
 ## Output
 Run in Apple M2 CPU 3.49GHz

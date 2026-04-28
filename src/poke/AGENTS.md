@@ -11,7 +11,7 @@ src/poke/ref/
 ├── pokex/         # poke.c (keygen/enc/dec), poke_1way.c (KEM wrapper)
 │   └── test/      # poke-test.c, poke-kem-test.c
 ├── inkex/         # inke.c (keygen/enc/dec)
-│   └── test/      # poke-test.c (reused), poke-kem-test.c
+│   └── test/      # inke-test.c, inke-kem-test.c
 ├── include/       # poke.h, inke.h  (public API)
 └── <variant>/     # CMakeLists.txt only
     └── test/      # poke-test_<variant>, poke-kem-test_<variant>
@@ -44,9 +44,9 @@ int poke_kem_decaps(uint8_t *ss, const poke_kem_ct_t *ct, const poke_kem_sk_t *s
 ## TESTS
 
 ```bash
-# All protocol variants
-ctest -V -R "poke-test*"
-ctest -V -R "inke*"
+# Protocol variants
+ctest -V -R "poke-test_poke"
+ctest -V -R "inke-test|inke-kem-test"
 
 # KEM specifically
 ctest -V -R "kem-test"
@@ -71,6 +71,6 @@ poke.c / inke.c
 
 ## PITFALLS
 
-- `pokex/` and `inkex/` share test source (`poke-test.c` is symlinked/copied for INKE); always check which variant's test CMakeLists.txt you're editing
+- `pokex/` and `inkex/` have separate test sources; keep INKE tests named `inke-*` to avoid hiding them under POKE filters
 - Serialized sizes come from `precomp/<variant>/include/encoded_sizes.h`; never hard-code byte lengths
-- Vectorized encryption path is lvl1-only and uses the RADIX-52 field code in `src/gf/ref/poke_lvl1/`; check `src/ec/ref/poke_lvl1/test/ladder3pt-debug-summary.md` before changing it
+- Vectorized encryption path is lvl1-only and uses the RADIX-52 field code in `src/gf/opt/`; check `src/ec/POKE_LVL1_VECTOR_STATUS.md` before changing it
