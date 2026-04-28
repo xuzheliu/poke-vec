@@ -12,7 +12,6 @@ set(POKE_LVL1_TEST_INCLUDE_DIRS
     ${INC_HD}
     ${INC_PUBLIC}
     ${PROJECT_SOURCE_DIR}/src/hd/ref/include
-    ${INC_GF_VEC_POKE_LVL1}
 )
 
 set(POKE_LVL1_TEST_LIBS
@@ -26,20 +25,12 @@ set(POKE_LVL1_TEST_LIBS
     poke_common_sys
 )
 
-function(poke_lvl1_add_test TEST_NAME SOURCE_FILE)
+function(poke_lvl1_add_ref_test TEST_NAME SOURCE_FILE)
     set(TEST_TARGET ${TEST_NAME}_${SVARIANT_LOWER})
 
     add_executable(${TEST_TARGET} ${POKEX_DIR}/test/${SOURCE_FILE})
     target_include_directories(${TEST_TARGET} PRIVATE ${POKE_LVL1_TEST_INCLUDE_DIRS})
     target_link_libraries(${TEST_TARGET} ${POKE_LVL1_TEST_LIBS})
-
-    if(NOT MSVC)
-        target_compile_options(${TEST_TARGET} PRIVATE
-            -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-        )
-    else()
-        target_compile_options(${TEST_TARGET} PRIVATE /arch:AVX512)
-    endif()
 
     add_test(NAME ${TEST_TARGET} COMMAND ${TEST_TARGET} ${ARGN})
 endfunction()
@@ -48,126 +39,8 @@ function(poke_lvl1_set_test_labels TEST_NAME LABELS)
     set_tests_properties(${TEST_NAME}_${SVARIANT_LOWER} PROPERTIES LABELS "${LABELS}")
 endfunction()
 
-# Protocol smoke coverage.
-poke_lvl1_add_test(poke-test poke-test.c 100)
+poke_lvl1_add_ref_test(poke-test poke-test.c 100)
 poke_lvl1_set_test_labels(poke-test "poke;poke_lvl1;smoke")
 
-# Diagnostic-only executable: prints per-stage encrypt cycle totals at process exit.
-add_executable(poke-encrypt-profile_${SVARIANT_LOWER}
-    ${POKEX_DIR}/test/poke-test.c
-    ${POKEX_DIR}/poke.c
-)
-target_include_directories(poke-encrypt-profile_${SVARIANT_LOWER} PRIVATE
-    ${POKE_LVL1_TEST_INCLUDE_DIRS}
-    ${INC_KLPT}
-)
-target_compile_definitions(poke-encrypt-profile_${SVARIANT_LOWER} PRIVATE
-    POKE_ENCRYPT_PROFILE=1
-)
-target_link_libraries(poke-encrypt-profile_${SVARIANT_LOWER}
-    ${LIB_EC_${SVARIANT_UPPER}}
-    ${LIB_GF_${SVARIANT_UPPER}}
-    ${LIB_ID2ISO_${SVARIANT_UPPER}}
-    ${LIB_HD_${SVARIANT_UPPER}}
-    ${LIB_INTBIG}
-    ${LIB_KLPT_${SVARIANT_UPPER}}
-    ${LIB_QUATERNION}
-    ${GMP}
-    poke_common_sys
-    ${GMP}
-)
-if(NOT MSVC)
-    target_compile_options(poke-encrypt-profile_${SVARIANT_LOWER} PRIVATE
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-    )
-else()
-    target_compile_options(poke-encrypt-profile_${SVARIANT_LOWER} PRIVATE /arch:AVX512)
-endif()
-
-# Protocol-shaped vector regression tests with scalar oracles.
-poke_lvl1_add_test(xmul-4way-protocol.test xmul-4way-protocol-test.c 1)
-poke_lvl1_set_test_labels(xmul-4way-protocol.test "poke;poke_lvl1;vector;ec-protocol-shaped")
-
-poke_lvl1_add_test(poke-vxadd-xadd.test poke-vxadd-xadd-test.c)
-poke_lvl1_set_test_labels(poke-vxadd-xadd.test "poke;poke_lvl1;vector;ec-protocol-shaped")
-
-poke_lvl1_add_test(poke-encrypt-vec-layout.test poke-encrypt-vec-layout-test.c 1)
-poke_lvl1_set_test_labels(poke-encrypt-vec-layout.test "poke;poke_lvl1;vector;encrypt-tail")
-
-poke_lvl1_add_test(poke-encrypt-vec-tail.test poke-encrypt-vec-tail-test.c 1)
-poke_lvl1_set_test_labels(poke-encrypt-vec-tail.test "poke;poke_lvl1;vector;encrypt-tail")
-
-poke_lvl1_add_test(poke-encrypt-biscalar-tail.test poke-encrypt-biscalar-tail-test.c 6)
-poke_lvl1_set_test_labels(poke-encrypt-biscalar-tail.test "poke;poke_lvl1;vector;encrypt-tail")
-
-poke_lvl1_add_test(poke-encrypt-full-diff.test poke-encrypt-full-diff.c 1)
-poke_lvl1_set_test_labels(poke-encrypt-full-diff.test "poke;poke_lvl1;vector;full-differential")
-
-# Test helper self-check used by the protocol-shaped vector tests.
-poke_lvl1_add_test(poke-encrypt-comparison.test poke-encrypt-comparison.c 1)
-poke_lvl1_set_test_labels(poke-encrypt-comparison.test "poke;poke_lvl1;test-helper")
-
-set(VEC3ISOG_COMPARE_RENAMES
-    "xDBLADD_4x1x1x2w=xDBLADD_4x1x1x2w_ecx_compare"
-    "xMUL_4x1x1x2w=xMUL_4x1x1x2w_ecx_compare"
-    "xADD_8x1x1x1w=xADD_8x1x1x1w_ecx_compare"
-    "xDBL_8x1x1x1w=xDBL_8x1x1x1w_ecx_compare"
-    "xDBLMUL_8x1x1x1w=xDBLMUL_8x1x1x1w_ecx_compare"
-    "vec_biscalar_8x1w=vec_biscalar_8x1w_ecx_compare"
-    "xDBLADD_2x4x1x1w=xDBLADD_2x4x1x1w_ecx_compare"
-    "xDBLADD_2x4x1x1w_trace=xDBLADD_2x4x1x1w_trace_ecx_compare"
-    "xADD_2x4x1x1w=xADD_2x4x1x1w_ecx_compare"
-    "vxadd_2x4x1x1w=vxadd_2x4x1x1w_ecx_compare"
-    "swap_points_2x4x1x1w=swap_points_2x4x1x1w_ecx_compare"
-    "ladder3pt_2x4x1x1w=ladder3pt_2x4x1x1w_ecx_compare"
-    "vec_blend_4x2w=vec_blend_4x2w_ecx_compare"
-    "mp_sub_p2_4x2w=mp_sub_p2_4x2w_ecx_compare"
-    "get_3_isog_1x2x2x2w=get_3_isog_1x2x2x2w_ecx_compare"
-    "get3isog_trace_prefix=get3isog_trace_prefix_ecx_compare"
-    "get3isog_trace_tail=get3isog_trace_tail_ecx_compare"
-    "xTPL_1x2x2x2w=xTPL_1x2x2x2w_ecx_compare"
-    "xtpl_stage1681_trace=xtpl_stage1681_trace_ecx_compare"
-    "xTPLe=xTPLe_ecx_compare"
-    "eval_3_isog_8x1x1x1w=eval_3_isog_8x1x1x1w_ecx_compare"
-    "eval_3isog=eval_3isog_ecx_compare"
-    "eval3isog_trace=eval3isog_trace_ecx_compare"
-    "vec_3isog=vec_3isog_ecx_compare"
-    "vec_3isog_poke_ecx_compare=vec_3isog_poke_ecx_shadow_compare"
-)
-
-add_executable(vec3isog-protocol-diff.test_${SVARIANT_LOWER}
-    ${CMAKE_SOURCE_DIR}/src/ec/ref/poke_lvl1/test/vec3isog-protocol-diff-test.c
-    ${CMAKE_SOURCE_DIR}/src/ec/ref/poke_ecx/curve.c
-)
-
-set_source_files_properties(${CMAKE_SOURCE_DIR}/src/ec/ref/poke_ecx/curve.c PROPERTIES
-    COMPILE_DEFINITIONS "${VEC3ISOG_COMPARE_RENAMES}"
-)
-
-target_compile_definitions(vec3isog-protocol-diff.test_${SVARIANT_LOWER} PRIVATE
-    VEC3ISOG_TEST_DUAL=1
-)
-target_compile_definitions(${LIB_EC_${SVARIANT_UPPER}} PRIVATE
-    VEC3ISOG_TEST_DUAL=1
-)
-target_include_directories(vec3isog-protocol-diff.test_${SVARIANT_LOWER} PRIVATE
-    ${POKE_LVL1_TEST_INCLUDE_DIRS}
-)
-target_link_libraries(vec3isog-protocol-diff.test_${SVARIANT_LOWER}
-    ${POKE_LVL1_TEST_LIBS}
-)
-
-if(NOT MSVC)
-    target_compile_options(vec3isog-protocol-diff.test_${SVARIANT_LOWER} PRIVATE
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-    )
-else()
-    target_compile_options(vec3isog-protocol-diff.test_${SVARIANT_LOWER} PRIVATE /arch:AVX512)
-endif()
-
-add_test(NAME vec3isog-protocol-diff.test_${SVARIANT_LOWER}
-    COMMAND vec3isog-protocol-diff.test_${SVARIANT_LOWER} --fixture-only
-)
-set_tests_properties(vec3isog-protocol-diff.test_${SVARIANT_LOWER} PROPERTIES
-    LABELS "ec;poke_lvl1;vector;protocol-shaped"
-)
+poke_lvl1_add_ref_test(poke-kem-test poke-kem-test.c 100)
+poke_lvl1_set_test_labels(poke-kem-test "poke;poke_lvl1;kem")

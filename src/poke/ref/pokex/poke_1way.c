@@ -445,7 +445,6 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     copy_point(&EA_xy.Q, &pk->PQxy.Q);
     copy_point(&EA_xy.PmQ, &pk->PQxy.PmQ);
 
-    ec_isog_odd_t isogB, isogB_prime;
     // Compute the isogeny E0 -> EB
     isogB.curve = CURVE_E0;
     isogB.degree[0] = POWER_OF_3;
