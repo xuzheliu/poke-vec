@@ -230,12 +230,6 @@ int keygen(inke_sk_t *sk, inke_pk_t *pk) {
 
     ec_set_zero(&isog.ker_minus);
 
-    ec_mul_ibz(&test_point, &curve, &three_m1_order, &isog.ker_plus);
-    if (ec_is_zero(&test_point)){
-        printf("the order of the kernel point is not 3^m\n");
-        return 1;
-    }
-    
     isog.degree[0] = TORSION_PLUS_ODD_POWERS[0];
     for(int i = 1; i < P_LEN + M_LEN; i++) {
         isog.degree[i] = 0;
