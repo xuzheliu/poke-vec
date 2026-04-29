@@ -3,8 +3,112 @@
 #include "fp.h"
 #include "fp431_vec.h"
 #include <immintrin.h>
+#include <assert.h>
 #include <stdio.h>
 #include "fp2.h"
+
+#ifndef VEC3ISOG_PROFILE
+#define VEC3ISOG_PROFILE 0
+#endif
+
+#if VEC3ISOG_PROFILE
+#include <bench.h>
+#include <inttypes.h>
+#include <stdlib.h>
+
+typedef enum {
+    VEC3ISOG_PROF_SETUP = 0,
+    VEC3ISOG_PROF_ROW_PACK_KERNEL,
+    VEC3ISOG_PROF_XTPLE,
+    VEC3ISOG_PROF_GET3ISOG,
+    VEC3ISOG_PROF_COEFF_BROADCAST,
+    VEC3ISOG_PROF_EVAL_IMAGE,
+    VEC3ISOG_PROF_ROW_EXTRACT_R,
+    VEC3ISOG_PROF_FINAL_EXTRACT,
+    VEC3ISOG_PROF_COUNT
+} vec3isog_profile_stage_t;
+
+static const char *const vec3isog_profile_names[VEC3ISOG_PROF_COUNT] = {
+    "setup_pack",
+    "row_pack_kernel",
+    "xTPLe_total",
+    "get_3_isog_codomain",
+    "coeff_extract_broadcast",
+    "eval_image_points",
+    "row_extract_R",
+    "final_extract"
+};
+
+static uint64_t vec3isog_profile_totals[VEC3ISOG_PROF_COUNT];
+static uint64_t vec3isog_profile_calls;
+static uint64_t vec3isog_profile_chain_length;
+static uint64_t vec3isog_profile_rows;
+static uint64_t vec3isog_profile_xtple_calls;
+static uint64_t vec3isog_profile_xtpl_iterations;
+static uint64_t vec3isog_profile_xtple_tripling;
+static uint64_t vec3isog_profile_xtple_extract;
+static int vec3isog_profile_registered;
+
+static void
+vec3isog_profile_report(void)
+{
+    if (vec3isog_profile_calls == 0) {
+        return;
+    }
+
+    uint64_t total = 0;
+    for (int i = 0; i < VEC3ISOG_PROF_COUNT; i++) {
+        total += vec3isog_profile_totals[i];
+    }
+
+    const double calls = (double)vec3isog_profile_calls;
+    printf("vec3isog_profile calls: %" PRIu64 "\n", vec3isog_profile_calls);
+    printf("  avg chain length %24.2f\n", (double)vec3isog_profile_chain_length / calls);
+    printf("  avg rows/call %27.2f\n", (double)vec3isog_profile_rows / calls);
+    printf("  avg xTPLe calls/call %20.2f\n", (double)vec3isog_profile_xtple_calls / calls);
+    printf("  avg xTPL iterations/call %15.2f\n", (double)vec3isog_profile_xtpl_iterations / calls);
+    printf("  total/call %29.2f %s\n", (double)total / calls, BENCH_UNITS);
+    printf("  total/encrypt_2calls %17.2f %s\n", 2.0 * (double)total / calls, BENCH_UNITS);
+    for (int i = 0; i < VEC3ISOG_PROF_COUNT; i++) {
+        const double avg = (double)vec3isog_profile_totals[i] / calls;
+        const double pct = (total == 0) ? 0.0 :
+                           ((double)vec3isog_profile_totals[i] * 100.0 / (double)total);
+        printf("  %-24s %14.2f %s %6.2f%%\n",
+               vec3isog_profile_names[i],
+               avg,
+               BENCH_UNITS,
+               pct);
+    }
+    printf("  xTPLe tripling loop/call %13.2f %s\n",
+           (double)vec3isog_profile_xtple_tripling / calls,
+           BENCH_UNITS);
+    printf("  xTPLe extract/call %20.2f %s\n",
+           (double)vec3isog_profile_xtple_extract / calls,
+           BENCH_UNITS);
+}
+
+static void
+vec3isog_profile_register_once(void)
+{
+    if (!vec3isog_profile_registered) {
+        atexit(vec3isog_profile_report);
+        vec3isog_profile_registered = 1;
+    }
+}
+
+#define VEC3ISOG_PROFILE_BEGIN(name) \
+    uint64_t name = (uint64_t)cpucycles()
+
+#define VEC3ISOG_PROFILE_MARK(stage, name) \
+    do { \
+        uint64_t vec3isog_profile_now = (uint64_t)cpucycles(); \
+        vec3isog_profile_totals[(stage)] += vec3isog_profile_now - (name); \
+        (name) = vec3isog_profile_now; \
+    } while (0)
+#else
+#define VEC3ISOG_PROFILE_BEGIN(name) do { } while (0)
+#define VEC3ISOG_PROFILE_MARK(stage, name) do { } while (0)
+#endif
 // ============================================================================
 // 4x1x1x2 Ladder Helpers
 //
@@ -1730,12 +1834,134 @@ void xtpl_stage1681_trace(const fp4_52 *P,
 #endif
 void xTPLe(fp4_52 *vP,ec_point_52t *Q,const fp4_52 *C24_A24plus,const int e){
   int i;
+#if VEC3ISOG_PROFILE
+  vec3isog_profile_register_once();
+  vec3isog_profile_xtple_calls++;
+  vec3isog_profile_xtpl_iterations += (uint64_t)e;
+  VEC3ISOG_PROFILE_BEGIN(vec3isog_xtple_last);
+#endif
   for(i=0;i<e;i++){
     xTPL_1x2x2x2w(vP,vP,C24_A24plus);
   }
+#if VEC3ISOG_PROFILE
+  {
+    uint64_t vec3isog_profile_now = (uint64_t)cpucycles();
+    vec3isog_profile_xtple_tripling += vec3isog_profile_now - vec3isog_xtple_last;
+    vec3isog_xtple_last = vec3isog_profile_now;
+  }
+#endif
   get_channel_4x2w(Q->X.re, vP,4);get_channel_4x2w(Q->X.im, vP,6);
   get_channel_4x2w(Q->Z.re, vP,0);get_channel_4x2w(Q->Z.im, vP,2);
+#if VEC3ISOG_PROFILE
+  vec3isog_profile_xtple_extract += (uint64_t)cpucycles() - vec3isog_xtple_last;
+#endif
 }
+
+void eval_3_isog_1x2x2x2w(fp4_52 *Q, const fp4_52 *coeff0_1)
+{
+  vpoint_proj_t P;
+  vfp2_t coeff[2];
+  fp52_t x_re, x_im, z_re, z_im;
+  fp52_t c0_re, c0_im, c1_re, c1_im;
+
+  // Keep the 1-target layout on the same field path as the 8-way oracle.
+  get_channel_4x2w(x_re, Q, 4);
+  get_channel_4x2w(x_im, Q, 6);
+  get_channel_4x2w(z_re, Q, 0);
+  get_channel_4x2w(z_im, Q, 2);
+  get_channel_4x2w(c0_re, coeff0_1, 4);
+  get_channel_4x2w(c0_im, coeff0_1, 6);
+  get_channel_4x2w(c1_re, coeff0_1, 0);
+  get_channel_4x2w(c1_im, coeff0_1, 2);
+
+  for (int i = 0; i < FP52_LIMBS; i++) {
+    P.X.re.limb[i] = _SET(x_re[i], 0, 0, 0, 0, 0, 0, 0);
+    P.X.im.limb[i] = _SET(x_im[i], 0, 0, 0, 0, 0, 0, 0);
+    P.Z.re.limb[i] = _SET(z_re[i], 0, 0, 0, 0, 0, 0, 0);
+    P.Z.im.limb[i] = _SET(z_im[i], 0, 0, 0, 0, 0, 0, 0);
+    coeff[0].re.limb[i] = VSET1(c0_re[i]);
+    coeff[0].im.limb[i] = VSET1(c0_im[i]);
+    coeff[1].re.limb[i] = VSET1(c1_re[i]);
+    coeff[1].im.limb[i] = VSET1(c1_im[i]);
+  }
+
+  eval_3_isog_8x1x1x1w(&P, coeff);
+
+  get_channel_8x1w(x_re, &P.X.re, 7);
+  get_channel_8x1w(x_im, &P.X.im, 7);
+  get_channel_8x1w(z_re, &P.Z.re, 7);
+  get_channel_8x1w(z_im, &P.Z.im, 7);
+
+  for (int i = 0; i < 5; i++) {
+    Q->zmm[i] = _SET((i + 5 < FP52_LIMBS ? x_im[i + 5] : 0), x_im[i],
+                     (i + 5 < FP52_LIMBS ? x_re[i + 5] : 0), x_re[i],
+                     (i + 5 < FP52_LIMBS ? z_im[i + 5] : 0), z_im[i],
+                     (i + 5 < FP52_LIMBS ? z_re[i + 5] : 0), z_re[i]);
+  }
+}
+
+void eval_3_isog_2x2x2x1w(fp8_52 *Q, const fp8_52 *coeff0_1)
+{
+  vpoint_proj_t P;
+  vfp2_t coeff[2];
+  fp52_t x0_re, x0_im, z0_re, z0_im;
+  fp52_t x1_re, x1_im, z1_re, z1_im;
+  fp52_t c0_re, c0_im, c1_re, c1_im;
+
+  // Keep the 2-target layout on the same field path as the 8-way oracle; the
+  // native 4x2x1 fp2 path diverges on chain-derived isogeny inputs.
+  get_channel_8x1w(x0_re, Q, 6);
+  get_channel_8x1w(x0_im, Q, 7);
+  get_channel_8x1w(z0_re, Q, 4);
+  get_channel_8x1w(z0_im, Q, 5);
+  get_channel_8x1w(x1_re, Q, 2);
+  get_channel_8x1w(x1_im, Q, 3);
+  get_channel_8x1w(z1_re, Q, 0);
+  get_channel_8x1w(z1_im, Q, 1);
+  get_channel_8x1w(c0_re, coeff0_1, 6);
+  get_channel_8x1w(c0_im, coeff0_1, 7);
+  get_channel_8x1w(c1_re, coeff0_1, 4);
+  get_channel_8x1w(c1_im, coeff0_1, 5);
+
+  for (int i = 0; i < FP52_LIMBS; i++) {
+    P.X.re.limb[i] = _SET(x0_re[i], x1_re[i], 0, 0, 0, 0, 0, 0);
+    P.X.im.limb[i] = _SET(x0_im[i], x1_im[i], 0, 0, 0, 0, 0, 0);
+    P.Z.re.limb[i] = _SET(z0_re[i], z1_re[i], 0, 0, 0, 0, 0, 0);
+    P.Z.im.limb[i] = _SET(z0_im[i], z1_im[i], 0, 0, 0, 0, 0, 0);
+    coeff[0].re.limb[i] = VSET1(c0_re[i]);
+    coeff[0].im.limb[i] = VSET1(c0_im[i]);
+    coeff[1].re.limb[i] = VSET1(c1_re[i]);
+    coeff[1].im.limb[i] = VSET1(c1_im[i]);
+  }
+
+  eval_3_isog_8x1x1x1w(&P, coeff);
+
+  get_channel_8x1w(x0_re, &P.X.re, 7);
+  get_channel_8x1w(x0_im, &P.X.im, 7);
+  get_channel_8x1w(z0_re, &P.Z.re, 7);
+  get_channel_8x1w(z0_im, &P.Z.im, 7);
+  get_channel_8x1w(x1_re, &P.X.re, 6);
+  get_channel_8x1w(x1_im, &P.X.im, 6);
+  get_channel_8x1w(z1_re, &P.Z.re, 6);
+  get_channel_8x1w(z1_im, &P.Z.im, 6);
+
+  for (int i = 0; i < FP52_LIMBS; i++) {
+    Q->limb[i] = _SET(x0_im[i], x0_re[i], z0_im[i], z0_re[i],
+                      x1_im[i], x1_re[i], z1_im[i], z1_re[i]);
+  }
+}
+
+void eval_3_isog_4x2x1x1w(vfp2_t *Q, const vfp2_t *coeff0_1)
+{
+  vfp2_t t1;
+
+  mp2_hadamard_8x1x1w(&t1, Q);
+  fp2_mul_8x1x1w(&t1, coeff0_1, &t1);
+  mp2_hadamard_8x1x1w(&t1, &t1);
+  fp2_sqr_8x1x1w(&t1, &t1);
+  fp2_mul_8x1x1w(Q, &t1, Q);
+}
+
 void eval_3_isog_8x1x1x1w(vpoint_proj_t *Q, const vfp2_t *coeff)
 {
   vfp2_t t0, t1, t2, t3;
@@ -1836,6 +2062,297 @@ void eval_3isog(ec_point_52t *pts,fp4_52 *coeff1_0, const uint8_t num){
     get_channel_8x1w(pts[6].X.re, &P.X.re, 1); get_channel_8x1w(pts[6].X.im, &P.X.im, 1);
     get_channel_8x1w(pts[6].Z.re, &P.Z.re, 1); get_channel_8x1w(pts[6].Z.im, &P.Z.im, 1);
 }
+#if defined(POWER_OF_3) && POWER_OF_3 == 164
+#define VEC_3ISOG_STRATEGY_E164_LEN (POWER_OF_3 - 1)
+#define VEC_3ISOG_STRATEGY_E164_STACK_BOUND 16
+
+static const uint8_t vec_3isog_strategy_e164[VEC_3ISOG_STRATEGY_E164_LEN] = {
+  82, 41, 20, 10, 5, 3, 1, 1, 1, 1, 2, 1, 1, 1, 5, 2,
+  1, 1, 1, 2, 1, 1, 1, 10, 5, 2, 1, 1, 1, 2, 1, 1,
+  1, 5, 2, 1, 1, 1, 2, 1, 1, 1, 20, 10, 5, 3, 1, 1,
+  1, 1, 2, 1, 1, 1, 5, 2, 1, 1, 1, 2, 1, 1, 1, 10,
+  5, 2, 1, 1, 1, 2, 1, 1, 1, 5, 2, 1, 1, 1, 2, 1,
+  1, 1, 41, 20, 10, 5, 3, 1, 1, 1, 1, 2, 1, 1, 1, 5,
+  2, 1, 1, 1, 2, 1, 1, 1, 10, 5, 2, 1, 1, 1, 2, 1,
+  1, 1, 5, 2, 1, 1, 1, 2, 1, 1, 1, 20, 10, 5, 3, 1,
+  1, 1, 1, 2, 1, 1, 1, 5, 2, 1, 1, 1, 2, 1, 1, 1,
+  10, 5, 2, 1, 1, 1, 2, 1, 1, 1, 5, 2, 1, 1, 1, 2,
+  1, 1, 1
+};
+#endif
+
+static const char *vec_3isog_strategy_check_failure = "not run";
+static int vec_3isog_strategy_last_consumed_value;
+static int vec_3isog_strategy_last_max_stack_value;
+
+static int
+vec_3isog_strategy_check_fail(const char *failure)
+{
+  vec_3isog_strategy_check_failure = failure;
+  return 0;
+}
+
+const char *
+vec_3isog_strategy_check_power_of_3_failure(void)
+{
+  return vec_3isog_strategy_check_failure;
+}
+
+int
+vec_3isog_strategy_last_consumed(void)
+{
+  return vec_3isog_strategy_last_consumed_value;
+}
+
+int
+vec_3isog_strategy_last_max_stack(void)
+{
+  return vec_3isog_strategy_last_max_stack_value;
+}
+
+int
+vec_3isog_strategy_check_power_of_3(void)
+{
+#if defined(POWER_OF_3) && POWER_OF_3 == 164
+  int stack_index[POWER_OF_3];
+  int index = 0;
+  int npts = 0;
+  int max_npts = 0;
+  int ii = 0;
+
+  vec_3isog_strategy_check_failure = "none";
+
+  for (int row = 1; row < POWER_OF_3; row++) {
+    const int target = POWER_OF_3 - row;
+
+    while (index < target) {
+      if (npts >= POWER_OF_3) {
+        return vec_3isog_strategy_check_fail("stack overflow");
+      }
+      stack_index[npts++] = index;
+      if (npts > max_npts) {
+        max_npts = npts;
+      }
+      if (max_npts > VEC_3ISOG_STRATEGY_E164_STACK_BOUND) {
+        return vec_3isog_strategy_check_fail("max depth bound failure");
+      }
+      if (ii >= VEC_3ISOG_STRATEGY_E164_LEN) {
+        return vec_3isog_strategy_check_fail("strategy exhaustion");
+      }
+
+      const uint8_t m = vec_3isog_strategy_e164[ii++];
+      if (m == 0) {
+        return vec_3isog_strategy_check_fail("zero step");
+      }
+      if (index + (int)m > target) {
+        return vec_3isog_strategy_check_fail("row overshoot");
+      }
+      index += (int)m;
+    }
+
+    if (npts == 0) {
+      return vec_3isog_strategy_check_fail("pop underflow");
+    }
+    index = stack_index[npts - 1];
+    npts--;
+  }
+
+  if (npts != 0) {
+    return vec_3isog_strategy_check_fail("non-empty final stack");
+  }
+  if (ii != VEC_3ISOG_STRATEGY_E164_LEN || ii != POWER_OF_3 - 1) {
+    return vec_3isog_strategy_check_fail("consumed count mismatch");
+  }
+
+  return 1;
+#else
+  return vec_3isog_strategy_check_fail("strategy exhaustion");
+#endif
+}
+
+static void
+eval_3isog_pack_coeffs_poke(vfp2_t coeff8[2],
+                            vfp2_t *coeff4,
+                            fp8_52 *coeff2,
+                            fp4_52 *coeff1,
+                            const fp4_52 *coeff1_0)
+{
+  fp52_t cf00, cf01, cf10, cf11;
+
+  get_channel_4x2w(cf00, coeff1_0, 0);
+  get_channel_4x2w(cf01, coeff1_0, 2);
+  get_channel_4x2w(cf10, coeff1_0, 4);
+  get_channel_4x2w(cf11, coeff1_0, 6);
+
+  for (int i = 0; i < FP52_LIMBS; i++) {
+    coeff8[0].re.limb[i] = VSET1(cf00[i]);
+    coeff8[0].im.limb[i] = VSET1(cf01[i]);
+    coeff8[1].re.limb[i] = VSET1(cf10[i]);
+    coeff8[1].im.limb[i] = VSET1(cf11[i]);
+
+    coeff4->re.limb[i] = _SET(cf00[i], cf10[i], cf00[i], cf10[i],
+                              cf00[i], cf10[i], cf00[i], cf10[i]);
+    coeff4->im.limb[i] = _SET(cf01[i], cf11[i], cf01[i], cf11[i],
+                              cf01[i], cf11[i], cf01[i], cf11[i]);
+    coeff2->limb[i] = _SET(cf01[i], cf00[i], cf11[i], cf10[i],
+                           cf01[i], cf00[i], cf11[i], cf10[i]);
+  }
+
+  for (int i = 0; i < 4; i++) {
+    coeff1->zmm[i] = _SET(cf01[i + 5], cf01[i], cf00[i + 5], cf00[i],
+                          cf11[i + 5], cf11[i], cf10[i + 5], cf10[i]);
+  }
+  coeff1->zmm[4] = _SET(0, cf01[4], 0, cf00[4], 0, cf11[4], 0, cf10[4]);
+}
+
+static void
+eval_3isog_batch8_poke(ec_point_52t **targets, const vfp2_t coeff8[2])
+{
+  vpoint_proj_t P;
+
+  for (int i = 0; i < FP52_LIMBS; i++) {
+    P.X.re.limb[i] = _SET(targets[0]->X.re[i], targets[1]->X.re[i],
+                          targets[2]->X.re[i], targets[3]->X.re[i],
+                          targets[4]->X.re[i], targets[5]->X.re[i],
+                          targets[6]->X.re[i], targets[7]->X.re[i]);
+    P.X.im.limb[i] = _SET(targets[0]->X.im[i], targets[1]->X.im[i],
+                          targets[2]->X.im[i], targets[3]->X.im[i],
+                          targets[4]->X.im[i], targets[5]->X.im[i],
+                          targets[6]->X.im[i], targets[7]->X.im[i]);
+    P.Z.re.limb[i] = _SET(targets[0]->Z.re[i], targets[1]->Z.re[i],
+                          targets[2]->Z.re[i], targets[3]->Z.re[i],
+                          targets[4]->Z.re[i], targets[5]->Z.re[i],
+                          targets[6]->Z.re[i], targets[7]->Z.re[i]);
+    P.Z.im.limb[i] = _SET(targets[0]->Z.im[i], targets[1]->Z.im[i],
+                          targets[2]->Z.im[i], targets[3]->Z.im[i],
+                          targets[4]->Z.im[i], targets[5]->Z.im[i],
+                          targets[6]->Z.im[i], targets[7]->Z.im[i]);
+  }
+
+  eval_3_isog_8x1x1x1w(&P, coeff8);
+
+  for (int i = 0; i < 8; i++) {
+    const int lane = 7 - i;
+    get_channel_8x1w(targets[i]->X.re, &P.X.re, lane);
+    get_channel_8x1w(targets[i]->X.im, &P.X.im, lane);
+    get_channel_8x1w(targets[i]->Z.re, &P.Z.re, lane);
+    get_channel_8x1w(targets[i]->Z.im, &P.Z.im, lane);
+  }
+}
+
+static void
+eval_3isog_batch4_poke(ec_point_52t **targets, const vfp2_t *coeff4)
+{
+  vfp2_t P;
+
+  for (int i = 0; i < FP52_LIMBS; i++) {
+    P.re.limb[i] = _SET(targets[0]->X.re[i], targets[0]->Z.re[i],
+                        targets[1]->X.re[i], targets[1]->Z.re[i],
+                        targets[2]->X.re[i], targets[2]->Z.re[i],
+                        targets[3]->X.re[i], targets[3]->Z.re[i]);
+    P.im.limb[i] = _SET(targets[0]->X.im[i], targets[0]->Z.im[i],
+                        targets[1]->X.im[i], targets[1]->Z.im[i],
+                        targets[2]->X.im[i], targets[2]->Z.im[i],
+                        targets[3]->X.im[i], targets[3]->Z.im[i]);
+  }
+
+  eval_3_isog_4x2x1x1w(&P, coeff4);
+
+  for (int i = 0; i < 4; i++) {
+    const int x_lane = 7 - 2 * i;
+    const int z_lane = x_lane - 1;
+    get_channel_8x1w(targets[i]->X.re, &P.re, x_lane);
+    get_channel_8x1w(targets[i]->X.im, &P.im, x_lane);
+    get_channel_8x1w(targets[i]->Z.re, &P.re, z_lane);
+    get_channel_8x1w(targets[i]->Z.im, &P.im, z_lane);
+  }
+}
+
+static void
+eval_3isog_batch2_poke(ec_point_52t **targets, const fp8_52 *coeff2)
+{
+  fp8_52 P;
+
+  for (int i = 0; i < FP52_LIMBS; i++) {
+    P.limb[i] = _SET(targets[0]->X.im[i], targets[0]->X.re[i],
+                     targets[0]->Z.im[i], targets[0]->Z.re[i],
+                     targets[1]->X.im[i], targets[1]->X.re[i],
+                     targets[1]->Z.im[i], targets[1]->Z.re[i]);
+  }
+
+  eval_3_isog_2x2x2x1w(&P, coeff2);
+
+  get_channel_8x1w(targets[0]->X.re, &P, 6);
+  get_channel_8x1w(targets[0]->X.im, &P, 7);
+  get_channel_8x1w(targets[0]->Z.re, &P, 4);
+  get_channel_8x1w(targets[0]->Z.im, &P, 5);
+  get_channel_8x1w(targets[1]->X.re, &P, 2);
+  get_channel_8x1w(targets[1]->X.im, &P, 3);
+  get_channel_8x1w(targets[1]->Z.re, &P, 0);
+  get_channel_8x1w(targets[1]->Z.im, &P, 1);
+}
+
+static void
+eval_3isog_batch1_poke(ec_point_52t *target, const fp4_52 *coeff1)
+{
+  fp4_52 P;
+
+  for (int i = 0; i < 5; i++) {
+    P.zmm[i] = _SET(
+      (i + 5 < FP52_LIMBS ? target->X.im[i + 5] : 0), target->X.im[i],
+      (i + 5 < FP52_LIMBS ? target->X.re[i + 5] : 0), target->X.re[i],
+      (i + 5 < FP52_LIMBS ? target->Z.im[i + 5] : 0), target->Z.im[i],
+      (i + 5 < FP52_LIMBS ? target->Z.re[i + 5] : 0), target->Z.re[i]);
+  }
+
+  eval_3_isog_1x2x2x2w(&P, coeff1);
+
+  get_channel_4x2w(target->X.re, &P, 4);
+  get_channel_4x2w(target->X.im, &P, 6);
+  get_channel_4x2w(target->Z.re, &P, 0);
+  get_channel_4x2w(target->Z.im, &P, 2);
+}
+
+static void
+eval_3isog_parallel_poke(ec_point_52t *stack,
+                         int nstack,
+                         ec_point_52t *pts,
+                         const fp4_52 *coeff1_0)
+{
+  vfp2_t coeff8[2], coeff4;
+  fp8_52 coeff2;
+  fp4_52 coeff1;
+  ec_point_52t *targets[POWER_OF_3 + 6];
+  int total = 0;
+  int offset = 0;
+
+  assert(nstack >= 0);
+  eval_3isog_pack_coeffs_poke(coeff8, &coeff4, &coeff2, &coeff1, coeff1_0);
+
+  for (int i = 0; i < nstack; i++) {
+    targets[total++] = &stack[i];
+  }
+  for (int i = 0; i < 6; i++) {
+    targets[total++] = &pts[i];
+  }
+
+  while (total - offset >= 8) {
+    eval_3isog_batch8_poke(&targets[offset], coeff8);
+    offset += 8;
+  }
+  if (total - offset >= 4) {
+    eval_3isog_batch4_poke(&targets[offset], &coeff4);
+    offset += 4;
+  }
+  if (total - offset >= 2) {
+    eval_3isog_batch2_poke(&targets[offset], &coeff2);
+    offset += 2;
+  }
+  if (total - offset == 1) {
+    eval_3isog_batch1_poke(targets[offset], &coeff1);
+  }
+}
+
 // pacakge ways is MSB to LSB
 void vec_3isog(ec_point_52t *R,ec_point_52t *A24,ec_point_52t *pts , uint8_t e){
   fp4_52 vR,C24_A24plus,coeff1_0;
@@ -1843,6 +2360,13 @@ void vec_3isog(ec_point_52t *R,ec_point_52t *A24,ec_point_52t *pts , uint8_t e){
   ec_point_52t R_tmp;
   vfp2_t coeff[2];vpoint_proj_t P;
   fp52_t cf00, cf01, cf10, cf11;
+#if VEC3ISOG_PROFILE
+  vec3isog_profile_register_once();
+  vec3isog_profile_calls++;
+  vec3isog_profile_chain_length += (uint64_t)e;
+  vec3isog_profile_rows += (uint64_t)e;
+  VEC3ISOG_PROFILE_BEGIN(vec3isog_last);
+#endif
 
   for (i = 0; i < 5; i++) {
     C24_A24plus.zmm[i] = _SET(
@@ -1858,6 +2382,7 @@ void vec_3isog(ec_point_52t *R,ec_point_52t *A24,ec_point_52t *pts , uint8_t e){
     P.Z.re.limb[i] = _SET(pts[0].Z.re[i],pts[1].Z.re[i],pts[2].Z.re[i],pts[3].Z.re[i],pts[4].Z.re[i],pts[5].Z.re[i],R->Z.re[i],0);
     P.Z.im.limb[i] = _SET(pts[0].Z.im[i],pts[1].Z.im[i],pts[2].Z.im[i],pts[3].Z.im[i],pts[4].Z.im[i],pts[5].Z.im[i],R->Z.im[i],0);
   }
+  VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_SETUP, vec3isog_last);
 
   for (int row = 0; row < e; row++) {
     for (i = 0; i < 5; i++) {
@@ -1867,9 +2392,12 @@ void vec_3isog(ec_point_52t *R,ec_point_52t *A24,ec_point_52t *pts , uint8_t e){
         (i + 5 < FP52_LIMBS ? R->Z.im[i + 5] : 0), R->Z.im[i],
         (i + 5 < FP52_LIMBS ? R->Z.re[i + 5] : 0), R->Z.re[i]);
     }
+    VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_ROW_PACK_KERNEL, vec3isog_last);
 
     xTPLe(&vR,&R_tmp,&C24_A24plus,e-row-1);
+    VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_XTPLE, vec3isog_last);
     get_3_isog_1x2x2x2w(&vR,&C24_A24plus,&coeff1_0);
+    VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_GET3ISOG, vec3isog_last);
     get_channel_4x2w(cf00, &coeff1_0, 0);
     get_channel_4x2w(cf01, &coeff1_0, 2);
     get_channel_4x2w(cf10, &coeff1_0, 4);
@@ -1881,12 +2409,15 @@ void vec_3isog(ec_point_52t *R,ec_point_52t *A24,ec_point_52t *pts , uint8_t e){
       coeff[1].re.limb[i] = VSET1(cf10[i]);
       coeff[1].im.limb[i] = VSET1(cf11[i]);
     }
+    VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_COEFF_BROADCAST, vec3isog_last);
 
     eval_3_isog_8x1x1x1w(&P,coeff);
+    VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_EVAL_IMAGE, vec3isog_last);
     get_channel_8x1w(R->X.re, &P.X.re, 1);
     get_channel_8x1w(R->X.im, &P.X.im, 1);
     get_channel_8x1w(R->Z.re, &P.Z.re, 1);
     get_channel_8x1w(R->Z.im, &P.Z.im, 1);
+    VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_ROW_EXTRACT_R, vec3isog_last);
   }
 
   get_channel_8x1w(pts[0].X.re, &P.X.re, 7);
@@ -1917,6 +2448,95 @@ void vec_3isog(ec_point_52t *R,ec_point_52t *A24,ec_point_52t *pts , uint8_t e){
   get_channel_4x2w(A24->X.im,&C24_A24plus,2);
   get_channel_4x2w(A24->Z.re,&C24_A24plus,4);
   get_channel_4x2w(A24->Z.im,&C24_A24plus,6);
+  VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_FINAL_EXTRACT, vec3isog_last);
+}
+
+void vec_3isog_strategy(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e)
+{
+  fp4_52 vR, C24_A24plus, coeff1_0;
+  int index = 0;
+  int npts = 0;
+  int ii = 0;
+  int max_npts = 0;
+
+  vec_3isog_strategy_last_consumed_value = 0;
+  vec_3isog_strategy_last_max_stack_value = 0;
+
+#if defined(POWER_OF_3) && POWER_OF_3 == 164
+  if (e != POWER_OF_3) {
+    vec_3isog(R, A24, pts, e);
+    return;
+  }
+
+  ec_point_52t stack[VEC_3ISOG_STRATEGY_E164_STACK_BOUND];
+  int stack_index[VEC_3ISOG_STRATEGY_E164_STACK_BOUND];
+
+  for (int i = 0; i < 5; i++) {
+    C24_A24plus.zmm[i] = _SET(
+      (i + 5 < FP52_LIMBS ? A24->Z.im[i + 5] : 0), A24->Z.im[i],
+      (i + 5 < FP52_LIMBS ? A24->Z.re[i + 5] : 0), A24->Z.re[i],
+      (i + 5 < FP52_LIMBS ? A24->X.im[i + 5] : 0), A24->X.im[i],
+      (i + 5 < FP52_LIMBS ? A24->X.re[i + 5] : 0), A24->X.re[i]);
+  }
+
+  for (int row = 1; row < e; row++) {
+    const int target = e - row;
+
+    for (int i = 0; i < 5; i++) {
+      vR.zmm[i] = _SET(
+        (i + 5 < FP52_LIMBS ? R->X.im[i + 5] : 0), R->X.im[i],
+        (i + 5 < FP52_LIMBS ? R->X.re[i + 5] : 0), R->X.re[i],
+        (i + 5 < FP52_LIMBS ? R->Z.im[i + 5] : 0), R->Z.im[i],
+        (i + 5 < FP52_LIMBS ? R->Z.re[i + 5] : 0), R->Z.re[i]);
+    }
+
+    while (index < target) {
+      assert(npts < VEC_3ISOG_STRATEGY_E164_STACK_BOUND);
+      assert(ii < VEC_3ISOG_STRATEGY_E164_LEN);
+      stack[npts] = *R;
+      stack_index[npts] = index;
+      npts++;
+      if (npts > max_npts) {
+        max_npts = npts;
+      }
+
+      const uint8_t m = vec_3isog_strategy_e164[ii++];
+      assert(m != 0);
+      assert(index + (int)m <= target);
+      xTPLe(&vR, R, &C24_A24plus, m);
+      index += (int)m;
+    }
+
+    assert(npts > 0);
+    get_3_isog_1x2x2x2w(&vR, &C24_A24plus, &coeff1_0);
+    eval_3isog_parallel_poke(stack, npts, pts, &coeff1_0);
+
+    *R = stack[npts - 1];
+    index = stack_index[npts - 1];
+    npts--;
+  }
+
+  for (int i = 0; i < 5; i++) {
+    vR.zmm[i] = _SET(
+      (i + 5 < FP52_LIMBS ? R->X.im[i + 5] : 0), R->X.im[i],
+      (i + 5 < FP52_LIMBS ? R->X.re[i + 5] : 0), R->X.re[i],
+      (i + 5 < FP52_LIMBS ? R->Z.im[i + 5] : 0), R->Z.im[i],
+      (i + 5 < FP52_LIMBS ? R->Z.re[i + 5] : 0), R->Z.re[i]);
+  }
+
+  get_3_isog_1x2x2x2w(&vR, &C24_A24plus, &coeff1_0);
+  eval_3isog_parallel_poke(NULL, 0, pts, &coeff1_0);
+
+  get_channel_4x2w(A24->X.re, &C24_A24plus, 0);
+  get_channel_4x2w(A24->X.im, &C24_A24plus, 2);
+  get_channel_4x2w(A24->Z.re, &C24_A24plus, 4);
+  get_channel_4x2w(A24->Z.im, &C24_A24plus, 6);
+
+  vec_3isog_strategy_last_consumed_value = ii;
+  vec_3isog_strategy_last_max_stack_value = max_npts;
+#else
+  vec_3isog(R, A24, pts, e);
+#endif
 }
 
 #ifdef VEC3ISOG_TEST_DUAL

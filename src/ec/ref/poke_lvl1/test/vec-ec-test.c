@@ -75,6 +75,14 @@ cmp_point(const ec_point_t *a, const ec_point_t *b)
     return fp2_is_zero(&lhs);
 }
 
+static int cmp_fp2_value(const fp2_t *a, const fp2_t *b)
+{
+    fp2_t diff;
+
+    fp2_sub(&diff, a, b);
+    return fp2_is_zero(&diff);
+}
+
 /**
  * @brief Print an ec_point_t for debugging
  */
@@ -237,6 +245,10 @@ extern void ec_eval_three(ec_curve_t *image, const ec_isog_odd_t *phi,
 
 extern void AC_to_A24(ec_point_t *A24, const ec_curve_t *curve);
 extern void A24_to_AC(ec_curve_t *curve, const ec_point_t *A24);
+extern int vec_3isog_strategy_check_power_of_3(void);
+extern const char *vec_3isog_strategy_check_power_of_3_failure(void);
+extern int vec_3isog_strategy_last_consumed(void);
+extern int vec_3isog_strategy_last_max_stack(void);
 
 // ============================================================================
 // Test 0: Conversion roundtrip test (ec64to52 -> ec52to64)
@@ -470,9 +482,351 @@ static int test_fp2_4way_add_sanity(void)
     return pass;
 }
 
+static void pack_fp2_4x2x1_local(fp8_52 *packed,
+                                 const fp2_52t *a0,
+                                 const fp2_52t *a1,
+                                 const fp2_52t *a2,
+                                 const fp2_52t *a3)
+{
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        packed->limb[i] = _SET(a0->im[i], a0->re[i],
+                               a1->im[i], a1->re[i],
+                               a2->im[i], a2->re[i],
+                               a3->im[i], a3->re[i]);
+    }
+}
+
+static void unpack_fp2_4x2x1_local(fp2_52t *a0,
+                                   fp2_52t *a1,
+                                   fp2_52t *a2,
+                                   fp2_52t *a3,
+                                   const fp8_52 *packed)
+{
+    get_channel_8x1w(a0->re, packed, 6);
+    get_channel_8x1w(a0->im, packed, 7);
+    get_channel_8x1w(a1->re, packed, 4);
+    get_channel_8x1w(a1->im, packed, 5);
+    get_channel_8x1w(a2->re, packed, 2);
+    get_channel_8x1w(a2->im, packed, 3);
+    get_channel_8x1w(a3->re, packed, 0);
+    get_channel_8x1w(a3->im, packed, 1);
+}
+
+static int test_fp2_4x2x1_mul_sanity(void)
+{
+    printf("  Testing fp2_mul_4x2x1w sanity... ");
+
+    fp2_t a64[4], b64[4], scalar_out[4], vec_out64[4];
+    fp2_copy(&a64[0], &BASIS_EVEN.P.x);
+    fp2_copy(&a64[1], &BASIS_EVEN.Q.x);
+    fp2_copy(&a64[2], &BASIS_C.P.x);
+    fp2_copy(&a64[3], &BASIS_C.Q.x);
+    fp2_copy(&b64[0], &BASIS_C.P.x);
+    fp2_copy(&b64[1], &BASIS_C.Q.x);
+    fp2_copy(&b64[2], &BASIS_EVEN.P.x);
+    fp2_copy(&b64[3], &BASIS_EVEN.Q.x);
+
+    fp2_52t a52[4], b52[4];
+    for (int i = 0; i < 4; i++) {
+        fp2_mul(&scalar_out[i], &a64[i], &b64[i]);
+        fp2_64to52(&a52[i], &a64[i]);
+        fp2_64to52(&b52[i], &b64[i]);
+    }
+
+    fp8_52 va, vb, vr;
+    pack_fp2_4x2x1_local(&va, &a52[0], &a52[1], &a52[2], &a52[3]);
+    pack_fp2_4x2x1_local(&vb, &b52[0], &b52[1], &b52[2], &b52[3]);
+    fp2_mul_4x2x1w(&vr, &va, &vb);
+
+    fp2_52t out52[4];
+    unpack_fp2_4x2x1_local(&out52[0], &out52[1], &out52[2], &out52[3], &vr);
+
+    for (int i = 0; i < 4; i++) {
+        fp2_52to64(&vec_out64[i], &out52[i]);
+        if (!cmp_fp2_value(&scalar_out[i], &vec_out64[i])) {
+            printf("FAIL (lane %d)\n", i);
+            printf("    scalar re[0]=0x%016llx, vec re[0]=0x%016llx\n",
+                   (unsigned long long)scalar_out[i].re[0],
+                   (unsigned long long)vec_out64[i].re[0]);
+            return 0;
+        }
+    }
+
+    printf("PASS\n");
+    return 1;
+}
+
+static int test_fp2_4x2x1_sqr_sanity(void)
+{
+    printf("  Testing fp2_sqr_4x2x1w sanity... ");
+
+    fp2_t a64[4], scalar_out[4], vec_out64[4];
+    fp2_copy(&a64[0], &BASIS_EVEN.P.x);
+    fp2_copy(&a64[1], &BASIS_EVEN.Q.x);
+    fp2_copy(&a64[2], &BASIS_C.P.x);
+    fp2_copy(&a64[3], &BASIS_C.Q.x);
+
+    fp2_52t a52[4];
+    for (int i = 0; i < 4; i++) {
+        fp2_sqr(&scalar_out[i], &a64[i]);
+        fp2_64to52(&a52[i], &a64[i]);
+    }
+
+    fp8_52 va, vr;
+    pack_fp2_4x2x1_local(&va, &a52[0], &a52[1], &a52[2], &a52[3]);
+    fp2_sqr_4x2x1w(&vr, &va);
+
+    fp2_52t out52[4];
+    unpack_fp2_4x2x1_local(&out52[0], &out52[1], &out52[2], &out52[3], &vr);
+
+    for (int i = 0; i < 4; i++) {
+        fp2_52to64(&vec_out64[i], &out52[i]);
+        if (!cmp_fp2_value(&scalar_out[i], &vec_out64[i])) {
+            printf("FAIL (lane %d)\n", i);
+            printf("    scalar im[0]=0x%016llx, vec im[0]=0x%016llx\n",
+                   (unsigned long long)scalar_out[i].im[0],
+                   (unsigned long long)vec_out64[i].im[0]);
+            return 0;
+        }
+    }
+
+    printf("PASS\n");
+    return 1;
+}
+
 // ============================================================================
 // Test 1: vec_3isog vs ec_eval_three
 // ============================================================================
+
+static int test_3isog_strategy_walker(void)
+{
+    printf("  Testing vec_3isog strategy walker invariants... ");
+
+    int pass = vec_3isog_strategy_check_power_of_3();
+    if (!pass) {
+        printf("FAIL (%s)\n", vec_3isog_strategy_check_power_of_3_failure());
+        return 0;
+    }
+
+    printf("PASS\n");
+    return 1;
+}
+
+static void pack_point_fp4_local(fp4_52 *packed, const ec_point_52t *point)
+{
+    for (int i = 0; i < 5; i++) {
+        packed->zmm[i] = _SET(
+            (i + 5 < FP52_LIMBS ? point->X.im[i + 5] : 0), point->X.im[i],
+            (i + 5 < FP52_LIMBS ? point->X.re[i + 5] : 0), point->X.re[i],
+            (i + 5 < FP52_LIMBS ? point->Z.im[i + 5] : 0), point->Z.im[i],
+            (i + 5 < FP52_LIMBS ? point->Z.re[i + 5] : 0), point->Z.re[i]);
+    }
+}
+
+static void pack_a24_fp4_local(fp4_52 *packed, const ec_point_52t *a24)
+{
+    for (int i = 0; i < 5; i++) {
+        packed->zmm[i] = _SET(
+            (i + 5 < FP52_LIMBS ? a24->Z.im[i + 5] : 0), a24->Z.im[i],
+            (i + 5 < FP52_LIMBS ? a24->Z.re[i + 5] : 0), a24->Z.re[i],
+            (i + 5 < FP52_LIMBS ? a24->X.im[i + 5] : 0), a24->X.im[i],
+            (i + 5 < FP52_LIMBS ? a24->X.re[i + 5] : 0), a24->X.re[i]);
+    }
+}
+
+static void unpack_point_fp4_local(ec_point_52t *point, const fp4_52 *packed)
+{
+    get_channel_4x2w(point->X.re, packed, 4);
+    get_channel_4x2w(point->X.im, packed, 6);
+    get_channel_4x2w(point->Z.re, packed, 0);
+    get_channel_4x2w(point->Z.im, packed, 2);
+}
+
+static int cmp_point52_local(const ec_point_52t *a, const ec_point_52t *b)
+{
+    ec_point_t a64, b64;
+
+    ec52to64(&a64, a);
+    ec52to64(&b64, b);
+    return cmp_point(&a64, &b64);
+}
+
+static void pack_eval8_local(vpoint_proj_t *packed, const ec_point_52t points[4])
+{
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        packed->X.re.limb[i] = _SET(points[0].X.re[i], points[1].X.re[i],
+                                     points[2].X.re[i], points[3].X.re[i],
+                                     0, 0, 0, 0);
+        packed->X.im.limb[i] = _SET(points[0].X.im[i], points[1].X.im[i],
+                                     points[2].X.im[i], points[3].X.im[i],
+                                     0, 0, 0, 0);
+        packed->Z.re.limb[i] = _SET(points[0].Z.re[i], points[1].Z.re[i],
+                                     points[2].Z.re[i], points[3].Z.re[i],
+                                     0, 0, 0, 0);
+        packed->Z.im.limb[i] = _SET(points[0].Z.im[i], points[1].Z.im[i],
+                                     points[2].Z.im[i], points[3].Z.im[i],
+                                     0, 0, 0, 0);
+    }
+}
+
+static void unpack_eval8_local(ec_point_52t points[4], const vpoint_proj_t *packed)
+{
+    for (int i = 0; i < 4; i++) {
+        int lane = 7 - i;
+        get_channel_8x1w(points[i].X.re, &packed->X.re, lane);
+        get_channel_8x1w(points[i].X.im, &packed->X.im, lane);
+        get_channel_8x1w(points[i].Z.re, &packed->Z.re, lane);
+        get_channel_8x1w(points[i].Z.im, &packed->Z.im, lane);
+    }
+}
+
+static void pack_eval4_local(vfp2_t *packed, const ec_point_52t points[4])
+{
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        packed->re.limb[i] = _SET(points[0].X.re[i], points[0].Z.re[i],
+                                  points[1].X.re[i], points[1].Z.re[i],
+                                  points[2].X.re[i], points[2].Z.re[i],
+                                  points[3].X.re[i], points[3].Z.re[i]);
+        packed->im.limb[i] = _SET(points[0].X.im[i], points[0].Z.im[i],
+                                  points[1].X.im[i], points[1].Z.im[i],
+                                  points[2].X.im[i], points[2].Z.im[i],
+                                  points[3].X.im[i], points[3].Z.im[i]);
+    }
+}
+
+static void unpack_eval4_local(ec_point_52t points[4], const vfp2_t *packed)
+{
+    for (int i = 0; i < 4; i++) {
+        int x_lane = 7 - (2 * i);
+        int z_lane = x_lane - 1;
+        get_channel_8x1w(points[i].X.re, &packed->re, x_lane);
+        get_channel_8x1w(points[i].X.im, &packed->im, x_lane);
+        get_channel_8x1w(points[i].Z.re, &packed->re, z_lane);
+        get_channel_8x1w(points[i].Z.im, &packed->im, z_lane);
+    }
+}
+
+static void pack_eval2_local(fp8_52 *packed, const ec_point_52t points[2])
+{
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        packed->limb[i] = _SET(points[0].X.im[i], points[0].X.re[i],
+                               points[0].Z.im[i], points[0].Z.re[i],
+                               points[1].X.im[i], points[1].X.re[i],
+                               points[1].Z.im[i], points[1].Z.re[i]);
+    }
+}
+
+static void unpack_eval2_local(ec_point_52t points[2], const fp8_52 *packed)
+{
+    get_channel_8x1w(points[0].X.re, packed, 6);
+    get_channel_8x1w(points[0].X.im, packed, 7);
+    get_channel_8x1w(points[0].Z.re, packed, 4);
+    get_channel_8x1w(points[0].Z.im, packed, 5);
+    get_channel_8x1w(points[1].X.re, packed, 2);
+    get_channel_8x1w(points[1].X.im, packed, 3);
+    get_channel_8x1w(points[1].Z.re, packed, 0);
+    get_channel_8x1w(points[1].Z.im, packed, 1);
+}
+
+static void pack_eval_coeffs_local(vfp2_t coeff8[2], vfp2_t *coeff4,
+                                   fp8_52 *coeff2, fp4_52 *coeff1,
+                                   const fp4_52 *coeff1_0)
+{
+    fp52_t cf00, cf01, cf10, cf11;
+
+    get_channel_4x2w(cf00, coeff1_0, 0);
+    get_channel_4x2w(cf01, coeff1_0, 2);
+    get_channel_4x2w(cf10, coeff1_0, 4);
+    get_channel_4x2w(cf11, coeff1_0, 6);
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        coeff8[0].re.limb[i] = VSET1(cf00[i]);
+        coeff8[0].im.limb[i] = VSET1(cf01[i]);
+        coeff8[1].re.limb[i] = VSET1(cf10[i]);
+        coeff8[1].im.limb[i] = VSET1(cf11[i]);
+
+        coeff4->re.limb[i] = _SET(cf00[i], cf10[i], cf00[i], cf10[i],
+                                  cf00[i], cf10[i], cf00[i], cf10[i]);
+        coeff4->im.limb[i] = _SET(cf01[i], cf11[i], cf01[i], cf11[i],
+                                  cf01[i], cf11[i], cf01[i], cf11[i]);
+        coeff2->limb[i] = _SET(cf01[i], cf00[i], cf11[i], cf10[i],
+                               cf01[i], cf00[i], cf11[i], cf10[i]);
+    }
+
+    for (int i = 0; i < 4; i++) {
+        coeff1->zmm[i] = _SET(cf01[i + 5], cf01[i], cf00[i + 5], cf00[i],
+                              cf11[i + 5], cf11[i], cf10[i + 5], cf10[i]);
+    }
+    coeff1->zmm[4] = _SET(0, cf01[4], 0, cf00[4], 0, cf11[4], 0, cf10[4]);
+}
+
+static int test_3isog_lower_width_eval_kernels(void)
+{
+    printf("  Testing lower-width eval_3_isog kernels... ");
+
+    ec_point_t A24_64;
+    ec_point_52t a24_52, kernel_52;
+    fp4_52 c24_a24plus, kernel, coeff1_0, coeff1;
+    vfp2_t coeff8[2], coeff4, eval4;
+    fp8_52 coeff2, eval2;
+    vpoint_proj_t eval8;
+    ec_point_52t points[4], oracle[4], got4[4], got2[2], got1;
+    fp4_52 eval1;
+
+    AC_to_A24(&A24_64, &CURVE_E0);
+    ec64to52(&a24_52, &A24_64);
+    ec64to52(&kernel_52, &BASIS_THREE.P);
+    pack_a24_fp4_local(&c24_a24plus, &a24_52);
+    pack_point_fp4_local(&kernel, &kernel_52);
+    get_3_isog_1x2x2x2w(&kernel, &c24_a24plus, &coeff1_0);
+
+    ec64to52(&points[0], &BASIS_EVEN.P);
+    ec64to52(&points[1], &BASIS_EVEN.Q);
+    ec64to52(&points[2], &BASIS_C.P);
+    ec64to52(&points[3], &BASIS_C.Q);
+    pack_eval_coeffs_local(coeff8, &coeff4, &coeff2, &coeff1, &coeff1_0);
+
+    pack_eval8_local(&eval8, points);
+    eval_3_isog_8x1x1x1w(&eval8, coeff8);
+    unpack_eval8_local(oracle, &eval8);
+
+    pack_eval4_local(&eval4, points);
+    eval_3_isog_4x2x1x1w(&eval4, &coeff4);
+    unpack_eval4_local(got4, &eval4);
+
+    pack_eval2_local(&eval2, points);
+    eval_3_isog_2x2x2x1w(&eval2, &coeff2);
+    unpack_eval2_local(got2, &eval2);
+
+    pack_point_fp4_local(&eval1, &points[0]);
+    eval_3_isog_1x2x2x2w(&eval1, &coeff1);
+    unpack_point_fp4_local(&got1, &eval1);
+
+    for (int i = 0; i < 4; i++) {
+        if (!cmp_point52_local(&got4[i], &oracle[i])) {
+            printf("FAIL (4-way point %d mismatch)\n", i);
+            return 0;
+        }
+    }
+    for (int i = 0; i < 2; i++) {
+        if (!cmp_point52_local(&got2[i], &oracle[i])) {
+            ec_point_t oracle64, got64;
+            ec52to64(&oracle64, &oracle[i]);
+            ec52to64(&got64, &got2[i]);
+            printf("FAIL (2-way point %d mismatch)\n", i);
+            print_point("  oracle", &oracle64);
+            print_point("  got2", &got64);
+            return 0;
+        }
+    }
+    if (!cmp_point52_local(&got1, &oracle[0])) {
+        printf("FAIL (1-way point mismatch)\n");
+        return 0;
+    }
+
+    printf("PASS\n");
+    return 1;
+}
 
 static int test_3isog(int round)
 {
@@ -524,21 +878,60 @@ static int test_3isog(int round)
         ec64to52(&vec_pts[i], &vector_pts_src[i]);
     }
 
+    ec_point_52t K_strategy = K_vec;
+    ec_point_52t A24_strategy = A24_vec;
+    ec_point_52t strategy_pts[6];
+    for (int i = 0; i < 6; i++) {
+        strategy_pts[i] = vec_pts[i];
+    }
+
+    vec_3isog_strategy(&K_strategy, &A24_strategy, strategy_pts, POWER_OF_3);
+    int strategy_consumed = vec_3isog_strategy_last_consumed();
+    int strategy_max_stack = vec_3isog_strategy_last_max_stack();
     vec_3isog(&K_vec, &A24_vec, vec_pts, POWER_OF_3);
 
     ec_point_t vec_result[6];
+    ec_point_t strategy_result[6];
     for (int i = 0; i < 6; i++) {
         ec52to64(&vec_result[i], &vec_pts[i]);
+        ec52to64(&strategy_result[i], &strategy_pts[i]);
     }
 
     int pass = 1;
+    if (strategy_consumed != POWER_OF_3 - 1 || strategy_max_stack <= 0) {
+        printf("FAIL (strategy walker stats consumed=%d max_stack=%d)\n",
+               strategy_consumed, strategy_max_stack);
+        pass = 0;
+    }
     for (int i = 0; i < 6; i++) {
-        if (!cmp_point(&scalar_pts[i], &vec_result[i])) {
+        if (pass && !cmp_point(&scalar_pts[i], &vec_result[i])) {
             printf("FAIL (point %d mismatch)\n", i);
             print_point("  scalar", &scalar_pts[i]);
             print_point("  vector", &vec_result[i]);
             pass = 0;
             break;
+        }
+    }
+
+    for (int i = 0; pass && i < 6; i++) {
+        if (!cmp_point(&scalar_pts[i], &strategy_result[i])) {
+            printf("FAIL (strategy point %d mismatch)\n", i);
+            print_point("  scalar", &scalar_pts[i]);
+            print_point("  strategy", &strategy_result[i]);
+            pass = 0;
+            break;
+        }
+    }
+
+    if (pass) {
+        ec_point_t vec_a24, strategy_a24;
+        ec52to64(&vec_a24, &A24_vec);
+        ec52to64(&strategy_a24, &A24_strategy);
+        if (!cmp_point(&vec_a24, &strategy_a24)) {
+            printf("FAIL (strategy A24 mismatch)\n");
+            print_point("  vector A24", &vec_a24);
+            print_point("  strategy A24", &strategy_a24);
+            pass = 0;
         }
     }
     
@@ -894,9 +1287,13 @@ int main(int argc, char *argv[])
     int fp2_add_pass = test_fp2_4way_add_sanity();
     int fp2_sqr_pass = test_fp2_4way_sqr_sanity();
     int fp2_mul_pass = test_fp2_4way_mul_sanity();
+    int fp2_4x2_mul_pass = test_fp2_4x2x1_mul_sanity();
+    int fp2_4x2_sqr_pass = test_fp2_4x2x1_sqr_sanity();
+    int strategy_pass = test_3isog_strategy_walker();
+    int eval_width_pass = test_3isog_lower_width_eval_kernels();
     printf("\n");
     
-    int all_pass = conv_pass && pack_pass && fp2_add_pass && fp2_sqr_pass && fp2_mul_pass;
+    int all_pass = conv_pass && pack_pass && fp2_add_pass && fp2_sqr_pass && fp2_mul_pass && fp2_4x2_mul_pass && fp2_4x2_sqr_pass && strategy_pass && eval_width_pass;
     int test_results[5] = {0};  // Count passes for each test
     
     for (int round = 0; round < loops; round++) {

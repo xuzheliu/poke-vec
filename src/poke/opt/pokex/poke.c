@@ -47,8 +47,8 @@ static const char *const poke_encrypt_profile_names[POKE_ENC_PROF_COUNT] = {
     "pre_vector_setup",
     "vec_convert_inputs",
     "ladder3pt_2x4",
-    "vec_3isog_EB",
-    "vec_3isog_EAB",
+    "vec_3isog_strategy_EB",
+    "vec_3isog_strategy_EAB",
     "xMUL_4x",
     "vxadd_2x4",
     "vec_biscalar_8x",
@@ -592,9 +592,9 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     pts1[3] = EA_xy.P;pts1[4] = EA_xy.Q;pts1[5] = EA_xy.PmQ;
     ec_point_52t EB_A24,EAB_A24;
     EB_A24=E0.A24;EAB_A24=EA.A24;
-    vec_3isog(&K1,&EB_A24, pts, 164);
+    vec_3isog_strategy(&K1,&EB_A24, pts, 164);
     POKE_PROFILE_MARK(POKE_ENC_PROF_VEC3ISOG_EB);
-    vec_3isog(&K2,&EAB_A24, pts1, 164);
+    vec_3isog_strategy(&K2,&EAB_A24, pts1, 164);
     POKE_PROFILE_MARK(POKE_ENC_PROF_VEC3ISOG_EAB);
     // the following points actually on EB and EAB
     E0_two.P=pts[0];E0_two.Q=pts[1];E0_two.PmQ=pts[2];

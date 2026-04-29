@@ -8,6 +8,7 @@ cmake_install.cmake
 compile_commands.json
 scripts/*.sage.py
 .cache/
+.worktrees/
 .sisyphus/
 docs/superpowers/
 __pycache__/

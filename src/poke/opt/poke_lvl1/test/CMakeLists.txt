@@ -148,10 +148,18 @@ set(VEC3ISOG_COMPARE_RENAMES
     "xTPL_1x2x2x2w=xTPL_1x2x2x2w_ecx_compare"
     "xtpl_stage1681_trace=xtpl_stage1681_trace_ecx_compare"
     "xTPLe=xTPLe_ecx_compare"
+    "eval_3_isog_1x2x2x2w=eval_3_isog_1x2x2x2w_ecx_compare"
+    "eval_3_isog_2x2x2x1w=eval_3_isog_2x2x2x1w_ecx_compare"
+    "eval_3_isog_4x2x1x1w=eval_3_isog_4x2x1x1w_ecx_compare"
     "eval_3_isog_8x1x1x1w=eval_3_isog_8x1x1x1w_ecx_compare"
     "eval_3isog=eval_3isog_ecx_compare"
     "eval3isog_trace=eval3isog_trace_ecx_compare"
     "vec_3isog=vec_3isog_ecx_compare"
+    "vec_3isog_strategy=vec_3isog_strategy_ecx_compare"
+    "vec_3isog_strategy_check_power_of_3=vec_3isog_strategy_check_power_of_3_ecx_compare"
+    "vec_3isog_strategy_check_power_of_3_failure=vec_3isog_strategy_check_power_of_3_failure_ecx_compare"
+    "vec_3isog_strategy_last_consumed=vec_3isog_strategy_last_consumed_ecx_compare"
+    "vec_3isog_strategy_last_max_stack=vec_3isog_strategy_last_max_stack_ecx_compare"
     "vec_3isog_poke_ecx_compare=vec_3isog_poke_ecx_shadow_compare"
 )
 

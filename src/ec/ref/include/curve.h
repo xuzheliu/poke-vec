@@ -87,6 +87,7 @@ void eval_3_isog_4x2x1x1w(vfp2_t *Q, const vfp2_t *coeff0_1);
 // (2x2x2x1)-way curve/isogeny arithmetic.
 void eval_3_isog_2x2x2x1w(fp8_52 *Q, const fp8_52 *coeff0_1);
 void vec_3isog(ec_point_52t *R,ec_point_52t *A24,ec_point_52t *pts , uint8_t e);
+void vec_3isog_strategy(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e);
 
 static void get_channel_8x1w(fp52_t r, const fp8_52 *a, const int ch) 
 {

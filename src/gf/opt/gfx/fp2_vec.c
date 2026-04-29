@@ -199,39 +199,6 @@ static void fp8_shufhh(fp8_52 *r, const fp8_52 *a)
     r->limb[8] = VSHUF32(a->limb[8], 0xEE);
 }
 
-// a = a1|a0  -> r = 0|a1 
-static void fp8_shufzh(fp8_52 *r, const fp8_52 *a)
-{
-    const __mmask8 keep_hi64_each_128 = 0xAA; // 保留 64-bit lane 1,3,5,7
-    __m512i hi;
-
-    hi = VSHUF32(a->limb[0], 0xEE);
-    r->limb[0] = _mm512_maskz_mov_epi64(keep_hi64_each_128, hi);
-
-    hi = VSHUF32(a->limb[1], 0xEE);
-    r->limb[1] = _mm512_maskz_mov_epi64(keep_hi64_each_128, hi);
-
-    hi = VSHUF32(a->limb[2], 0xEE);
-    r->limb[2] = _mm512_maskz_mov_epi64(keep_hi64_each_128, hi);
-
-    hi = VSHUF32(a->limb[3], 0xEE);
-    r->limb[3] = _mm512_maskz_mov_epi64(keep_hi64_each_128, hi);
-
-    hi = VSHUF32(a->limb[4], 0xEE);
-    r->limb[4] = _mm512_maskz_mov_epi64(keep_hi64_each_128, hi);
-
-    hi = VSHUF32(a->limb[5], 0xEE);
-    r->limb[5] = _mm512_maskz_mov_epi64(keep_hi64_each_128, hi);
-
-    hi = VSHUF32(a->limb[6], 0xEE);
-    r->limb[6] = _mm512_maskz_mov_epi64(keep_hi64_each_128, hi);
-
-    hi = VSHUF32(a->limb[7], 0xEE);
-    r->limb[7] = _mm512_maskz_mov_epi64(keep_hi64_each_128, hi);
-
-    hi = VSHUF32(a->limb[8], 0xEE);
-    r->limb[8] = _mm512_maskz_mov_epi64(keep_hi64_each_128, hi);
-}
 // mixed integer addition and subtration r = <a1+b1 | a0-b0>
 static void fp8_mixaddsub_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
@@ -332,16 +299,10 @@ void fp2_mul_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
     fp8_shuflh(&t3,b); // b0|b1
     fp8_montgomery_mul(&t1, &t1, b);      // t1 = a0*b1|a0*b0
     fp8_montgomery_mul(&t2, &t2, &t3);      // t2 = a1*b0|a1*b1
-    fp8_mixaddsub_4x2x1w(r, &t2, &t1);         // r = a1*b0 - a0*b1 | a0*b0 + a1*b1
+    fp8_mixaddsub_4x2x1w(r, &t1, &t2);      // r = a0*b1 + a1*b0 | a0*b0 - a1*b1
 }
 void fp2_sqr_4x2x1w(fp8_52 *r, const fp8_52 *a) {
-    fp8_52 t1, t2;
-    fp8_shufll(&t1,a); // t1=a0|a0
-    fp8_shuflh(&t2,a); // t2=a0|a1
-    mp8_add(&t1,&t1,&t2);  // t1 = 2a0 | a0 + a1
-    fp8_shufzh(&t2,a);  //t2=0|a1
-    fp8_sub_mod(&t2,a,&t2); // t2 = a1 | a0 - a1
-    fp8_montgomery_mul(r,&t1,&t2); // r1 = a0*a1
+    fp2_mul_4x2x1w(r, a, a);
 }
 
 // 2x4x1 way fp2 mul/sqr
