@@ -11,6 +11,7 @@ scripts/*.sage.py
 .worktrees/
 .sisyphus/
 docs/superpowers/
+src/ec/ref/extracted_3_isogeny_chain_ll_p434.c
 __pycache__/
 *.pyc
 NUL
