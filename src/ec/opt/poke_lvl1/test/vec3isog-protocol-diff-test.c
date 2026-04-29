@@ -48,14 +48,13 @@ typedef struct vec3isog_diff_stats_t
 
 #ifdef VEC3ISOG_TEST_DUAL
 void vec_3isog_ecx_compare(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e);
-void vec_3isog_poke_ecx_compare(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e);
-void get3isog_trace_prefix(const fp4_52 *P, fp4_52 *hadamard_out, fp4_52 *sqr_out);
-void get3isog_trace_tail(const fp4_52 *P,
+void get3isog_trace_prefix_ecx_compare(const fp4_52 *P, fp4_52 *hadamard_out, fp4_52 *sqr_out);
+void get3isog_trace_tail_ecx_compare(const fp4_52 *P,
                         fp4_52 *t5_after_addsub,
                         fp4_52 *t1_after_mix8,
                         fp4_52 *t2_after_mix8,
                         fp4_52 *curve_out);
-void xtpl_stage1681_trace(const fp4_52 *P,
+void xtpl_stage1681_trace_ecx_compare(const fp4_52 *P,
                           const fp4_52 *C24_A24plus,
                           fp4_52 *t1_after_hadamard,
                           fp4_52 *t1_after_addsub,
@@ -74,7 +73,7 @@ void xtpl_stage1681_trace(const fp4_52 *P,
                           fp4_52 *t5_after_mul_last,
                           fp4_52 *t3_after_align,
                           fp4_52 *t5_after_sub);
-void eval3isog_trace(const vpoint_proj_t *Q,
+void eval3isog_trace_ecx_compare(const vpoint_proj_t *Q,
                      const vfp2_t *coeff,
                      vfp2_t *x_plus_z,
                      vfp2_t *x_minus_z,
@@ -1028,8 +1027,8 @@ run_vec3isog_fixture_degree(vec3isog_fixture_t *fixture, int use_ecx_dispatch, u
         return;
     }
 
-    vec_3isog_poke_ecx_compare(&fixture->K1, &fixture->EB_A24, fixture->pts, degree);
-    vec_3isog_poke_ecx_compare(&fixture->K2, &fixture->EAB_A24, fixture->pts1, degree);
+    vec_3isog(&fixture->K1, &fixture->EB_A24, fixture->pts, degree);
+    vec_3isog(&fixture->K2, &fixture->EAB_A24, fixture->pts1, degree);
 #else
     (void)use_ecx_dispatch;
     vec_3isog(&fixture->K1, &fixture->EB_A24, fixture->pts, degree);
@@ -1332,7 +1331,7 @@ run_selfcheck_link(void)
     memcpy(pts1, pts0, sizeof(pts0));
 
     vec_3isog_ecx_compare(&R0, &A240, pts0, 0);
-    vec_3isog_poke_ecx_compare(&R1, &A241, pts1, 0);
+    vec_3isog(&R1, &A241, pts1, 0);
 
     printf("VEC3ISOG_LINK_STATUS=PASS\n");
     printf("COMPARE_LINK_IMPL_ECX=READY\n");
@@ -1787,7 +1786,7 @@ single_xtpl_vs_xmulv2_compare(const char *curve_label,
         fp2_t sub_raw_sq_low, sub_raw_sq_high;
         fp2_t sub_repacked_sq_low, sub_repacked_sq_high;
 
-        xtpl_stage1681_trace(&packed_point_input,
+        xtpl_stage1681_trace_ecx_compare(&packed_point_input,
                              &packed_curve,
                              &t1_after_hadamard,
                              &t1_after_addsub,
@@ -2507,7 +2506,7 @@ single_get3isog_curve_compare(const char *label,
     if (verbose || !pass) {
         char title[96];
 
-        get3isog_trace_prefix(&packed_kernel, &hadamard_out, &sqr_out);
+        get3isog_trace_prefix_ecx_compare(&packed_kernel, &hadamard_out, &sqr_out);
         unpack_fp4_low_high_fp2_local(&had_low, &had_high, &hadamard_out);
         unpack_fp4_low_high_fp2_local(&sq_low, &sq_high, &sqr_out);
         fp2_add(&x_plus_z, &kernel_order3_64.x, &kernel_order3_64.z);
@@ -2517,7 +2516,7 @@ single_get3isog_curve_compare(const char *label,
         pack_fp2_pair_to_fp4_52_local(&hadamard_repacked, &had_high, &had_low);
         fp2_sqr_2x2x2w(&hadamard_repacked_sqr, &hadamard_repacked);
         unpack_fp4_low_high_fp2_local(&repacked_sq_low, &repacked_sq_high, &hadamard_repacked_sqr);
-        get3isog_trace_tail(&packed_kernel, &tail_t5, &tail_t1, &tail_t2, &tail_curve);
+        get3isog_trace_tail_ecx_compare(&packed_kernel, &tail_t5, &tail_t1, &tail_t2, &tail_curve);
         unpack_fp4_low_high_fp2_local(&tail_t5_low, &tail_t5_high, &tail_t5);
         unpack_fp4_low_high_fp2_local(&tail_t1_low, &tail_t1_high, &tail_t1);
         unpack_fp4_low_high_fp2_local(&tail_t2_low, &tail_t2_high, &tail_t2);
@@ -2752,7 +2751,7 @@ single_eval3isog_compare(const char *label,
 
     pack_eval_points_to_vpoint_local(&packed_points, pts_52, kernel_52);
     packed_points_input = packed_points;
-    eval3isog_trace(&packed_points_input,
+    eval3isog_trace_ecx_compare(&packed_points_input,
                     coeff,
                     &trace_x_plus_z,
                     &trace_x_minus_z,

@@ -1406,7 +1406,7 @@ static void fp2addsub_2x2x2w(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
 // INPUT  a = < C1' | C1 | C0' | C0 | A1' | A1 | A0' | A0 >
 //        b = < D1' | D1 | D0' | D0 | B1' | B1 | B0' | B0 >
 // OUTPUT r = < C1' | C1 | C0' | C0 | B1' | B1 | B0' | B0 >
-void vec_blend_4x2w(fp4_52 *r, const fp4_52 *a, const fp4_52 *b, const __mmask8 mask)
+static void vec_blend_4x2w(fp4_52 *r, const fp4_52 *a, const fp4_52 *b, const __mmask8 mask)
 {
   __m512i a0 = a->zmm[0], a1 = a->zmm[1], a2 = a->zmm[2], a3 = a->zmm[3], a4 = a->zmm[4];
   __m512i b0 = b->zmm[0], b1 = b->zmm[1], b2 = b->zmm[2], b3 = b->zmm[3], b4 = b->zmm[4];
@@ -1575,7 +1575,7 @@ static void fp2align_2x2x2w(fp4_52 *r, const fp4_52 *a)
   r->zmm[0] = r0; r->zmm[1] = r1; r->zmm[2] = r2; r->zmm[3] = r3; r->zmm[4] = r4; 
 }
 // integer subtraction r = a - b + 2p
-void mp_sub_p2_4x2w(__m512i *r, const __m512i *a, const __m512i *b)
+static void mp_sub_p2_4x2w(__m512i *r, const __m512i *a, const __m512i *b)
 {
   __m512i a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], a4 = a[4];
   __m512i b0 = b[0], b1 = b[1], b2 = b[2], b3 = b[3], b4 = b[4];
@@ -2025,43 +2025,6 @@ void eval3isog_trace(const vpoint_proj_t *Q,
 //          1.3 计算像点 把当前的Ri和pts 还有得到的coeff1_0 转化成eval_3_isog_8x1x1x1w(vpoint_proj_t *Q, const vfp2_t *coeff)所需的格式进行运算
 //          (1.3中每一步应该只需要从pts和R_i打包在一起的vpoint_proj_t中拿出对应的R_i作为下一步的R_i+1进行计算 到最后一步在把所有的核点转回pts中)
 
-void eval_3isog(ec_point_52t *pts,fp4_52 *coeff1_0, const uint8_t num){
-  vfp2_t coeff[2];vpoint_proj_t P;
-  fp52_t cf00, cf01, cf10, cf11;
-  int i;
-  // extract constants
-  get_channel_4x2w(cf00, coeff1_0, 0); get_channel_4x2w(cf01, coeff1_0, 2);
-  get_channel_4x2w(cf10, coeff1_0, 4); get_channel_4x2w(cf11, coeff1_0, 6);
-  // 当前num个数固定为7 朴素同源链计算
-  for(i=0;i<FP52_LIMBS;i++){
-      // 将pts中的点放入P中 pts中当前的朴素做法中只有7个点 第一个通道置为0
-      P.X.re.limb[i] = _SET(pts[0].X.re[i],pts[1].X.re[i],pts[2].X.re[i],pts[3].X.re[i],pts[4].X.re[i],pts[5].X.re[i],pts[6].X.re[i],0);
-      P.X.im.limb[i] = _SET(pts[0].X.im[i],pts[1].X.im[i],pts[2].X.im[i],pts[3].X.im[i],pts[4].X.im[i],pts[5].X.im[i],pts[6].X.im[i],0);
-      P.Z.re.limb[i] = _SET(pts[0].Z.re[i],pts[1].Z.re[i],pts[2].Z.re[i],pts[3].Z.re[i],pts[4].Z.re[i],pts[5].Z.re[i],pts[6].Z.re[i],0);
-      P.Z.im.limb[i] = _SET(pts[0].Z.im[i],pts[1].Z.im[i],pts[2].Z.im[i],pts[3].Z.im[i],pts[4].Z.im[i],pts[5].Z.im[i],pts[6].Z.im[i],0);
-      // 同源需要的核点信息 
-      coeff[0].re.limb[i] = VSET1(cf00[i]);
-      coeff[0].im.limb[i] = VSET1(cf01[i]);
-      coeff[1].re.limb[i] = VSET1(cf10[i]);
-      coeff[1].im.limb[i] = VSET1(cf11[i]);
-    }
-    eval_3_isog_8x1x1x1w(&P,coeff);
-    // extract results
-    get_channel_8x1w(pts[0].X.re, &P.X.re, 7); get_channel_8x1w(pts[0].X.im, &P.X.im, 7);
-    get_channel_8x1w(pts[0].Z.re, &P.Z.re, 7); get_channel_8x1w(pts[0].Z.im, &P.Z.im, 7);
-    get_channel_8x1w(pts[1].X.re, &P.X.re, 6); get_channel_8x1w(pts[1].X.im, &P.X.im, 6);
-    get_channel_8x1w(pts[1].Z.re, &P.Z.re, 6); get_channel_8x1w(pts[1].Z.im, &P.Z.im, 6);
-    get_channel_8x1w(pts[2].X.re, &P.X.re, 5); get_channel_8x1w(pts[2].X.im, &P.X.im, 5);
-    get_channel_8x1w(pts[2].Z.re, &P.Z.re, 5); get_channel_8x1w(pts[2].Z.im, &P.Z.im, 5);
-    get_channel_8x1w(pts[3].X.re, &P.X.re, 4); get_channel_8x1w(pts[3].X.im, &P.X.im, 4);
-    get_channel_8x1w(pts[3].Z.re, &P.Z.re, 4); get_channel_8x1w(pts[3].Z.im, &P.Z.im, 4);
-    get_channel_8x1w(pts[4].X.re, &P.X.re, 3); get_channel_8x1w(pts[4].X.im, &P.X.im, 3);
-    get_channel_8x1w(pts[4].Z.re, &P.Z.re, 3); get_channel_8x1w(pts[4].Z.im, &P.Z.im, 3);
-    get_channel_8x1w(pts[5].X.re, &P.X.re, 2); get_channel_8x1w(pts[5].X.im, &P.X.im, 2);
-    get_channel_8x1w(pts[5].Z.re, &P.Z.re, 2); get_channel_8x1w(pts[5].Z.im, &P.Z.im, 2);
-    get_channel_8x1w(pts[6].X.re, &P.X.re, 1); get_channel_8x1w(pts[6].X.im, &P.X.im, 1);
-    get_channel_8x1w(pts[6].Z.re, &P.Z.re, 1); get_channel_8x1w(pts[6].Z.im, &P.Z.im, 1);
-}
 #if defined(POWER_OF_3) && POWER_OF_3 == 164
 #define VEC_3ISOG_STRATEGY_E164_LEN (POWER_OF_3 - 1)
 #define VEC_3ISOG_STRATEGY_E164_STACK_BOUND 16
@@ -2080,95 +2043,6 @@ static const uint8_t vec_3isog_strategy_e164[VEC_3ISOG_STRATEGY_E164_LEN] = {
   1, 1, 1
 };
 #endif
-
-static const char *vec_3isog_strategy_check_failure = "not run";
-static int vec_3isog_strategy_last_consumed_value;
-static int vec_3isog_strategy_last_max_stack_value;
-
-static int
-vec_3isog_strategy_check_fail(const char *failure)
-{
-  vec_3isog_strategy_check_failure = failure;
-  return 0;
-}
-
-const char *
-vec_3isog_strategy_check_power_of_3_failure(void)
-{
-  return vec_3isog_strategy_check_failure;
-}
-
-int
-vec_3isog_strategy_last_consumed(void)
-{
-  return vec_3isog_strategy_last_consumed_value;
-}
-
-int
-vec_3isog_strategy_last_max_stack(void)
-{
-  return vec_3isog_strategy_last_max_stack_value;
-}
-
-int
-vec_3isog_strategy_check_power_of_3(void)
-{
-#if defined(POWER_OF_3) && POWER_OF_3 == 164
-  int stack_index[POWER_OF_3];
-  int index = 0;
-  int npts = 0;
-  int max_npts = 0;
-  int ii = 0;
-
-  vec_3isog_strategy_check_failure = "none";
-
-  for (int row = 1; row < POWER_OF_3; row++) {
-    const int target = POWER_OF_3 - row;
-
-    while (index < target) {
-      if (npts >= POWER_OF_3) {
-        return vec_3isog_strategy_check_fail("stack overflow");
-      }
-      stack_index[npts++] = index;
-      if (npts > max_npts) {
-        max_npts = npts;
-      }
-      if (max_npts > VEC_3ISOG_STRATEGY_E164_STACK_BOUND) {
-        return vec_3isog_strategy_check_fail("max depth bound failure");
-      }
-      if (ii >= VEC_3ISOG_STRATEGY_E164_LEN) {
-        return vec_3isog_strategy_check_fail("strategy exhaustion");
-      }
-
-      const uint8_t m = vec_3isog_strategy_e164[ii++];
-      if (m == 0) {
-        return vec_3isog_strategy_check_fail("zero step");
-      }
-      if (index + (int)m > target) {
-        return vec_3isog_strategy_check_fail("row overshoot");
-      }
-      index += (int)m;
-    }
-
-    if (npts == 0) {
-      return vec_3isog_strategy_check_fail("pop underflow");
-    }
-    index = stack_index[npts - 1];
-    npts--;
-  }
-
-  if (npts != 0) {
-    return vec_3isog_strategy_check_fail("non-empty final stack");
-  }
-  if (ii != VEC_3ISOG_STRATEGY_E164_LEN || ii != POWER_OF_3 - 1) {
-    return vec_3isog_strategy_check_fail("consumed count mismatch");
-  }
-
-  return 1;
-#else
-  return vec_3isog_strategy_check_fail("strategy exhaustion");
-#endif
-}
 
 static void
 eval_3isog_pack_coeffs_poke(vfp2_t coeff8[2],
@@ -2457,11 +2331,6 @@ void vec_3isog_strategy(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, u
   int index = 0;
   int npts = 0;
   int ii = 0;
-  int max_npts = 0;
-
-  vec_3isog_strategy_last_consumed_value = 0;
-  vec_3isog_strategy_last_max_stack_value = 0;
-
 #if defined(POWER_OF_3) && POWER_OF_3 == 164
   if (e != POWER_OF_3) {
     vec_3isog(R, A24, pts, e);
@@ -2496,10 +2365,6 @@ void vec_3isog_strategy(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, u
       stack[npts] = *R;
       stack_index[npts] = index;
       npts++;
-      if (npts > max_npts) {
-        max_npts = npts;
-      }
-
       const uint8_t m = vec_3isog_strategy_e164[ii++];
       assert(m != 0);
       assert(index + (int)m <= target);
@@ -2532,16 +2397,7 @@ void vec_3isog_strategy(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, u
   get_channel_4x2w(A24->Z.re, &C24_A24plus, 4);
   get_channel_4x2w(A24->Z.im, &C24_A24plus, 6);
 
-  vec_3isog_strategy_last_consumed_value = ii;
-  vec_3isog_strategy_last_max_stack_value = max_npts;
 #else
   vec_3isog(R, A24, pts, e);
 #endif
 }
-
-#ifdef VEC3ISOG_TEST_DUAL
-void vec_3isog_poke_ecx_compare(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e)
-{
-  vec_3isog(R, A24, pts, e);
-}
-#endif

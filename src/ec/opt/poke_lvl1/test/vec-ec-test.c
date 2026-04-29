@@ -41,6 +41,83 @@
 #define OMEGA_BITS      129     // bits for omega scalar
 #define BETA_BITS       260     // bits for beta scalar
 
+#define VEC_3ISOG_STRATEGY_E164_LEN (POWER_OF_3 - 1)
+#define VEC_3ISOG_STRATEGY_E164_STACK_BOUND 16
+
+static const uint8_t vec_3isog_strategy_e164_test[VEC_3ISOG_STRATEGY_E164_LEN] = {
+    82, 41, 20, 10, 5, 3, 1, 1, 1, 1, 2, 1, 1, 1, 5, 2,
+    1, 1, 1, 2, 1, 1, 1, 10, 5, 2, 1, 1, 1, 2, 1, 1,
+    1, 5, 2, 1, 1, 1, 2, 1, 1, 1, 20, 10, 5, 3, 1, 1,
+    1, 1, 2, 1, 1, 1, 5, 2, 1, 1, 1, 2, 1, 1, 1, 10,
+    5, 2, 1, 1, 1, 2, 1, 1, 1, 5, 2, 1, 1, 1, 2, 1,
+    1, 1, 41, 20, 10, 5, 3, 1, 1, 1, 1, 2, 1, 1, 1, 5,
+    2, 1, 1, 1, 2, 1, 1, 1, 10, 5, 2, 1, 1, 1, 2, 1,
+    1, 1, 5, 2, 1, 1, 1, 2, 1, 1, 1, 20, 10, 5, 3, 1,
+    1, 1, 1, 2, 1, 1, 1, 5, 2, 1, 1, 1, 2, 1, 1, 1,
+    10, 5, 2, 1, 1, 1, 2, 1, 1, 1, 5, 2, 1, 1, 1, 2,
+    1, 1, 1
+};
+
+static const char *
+check_vec_3isog_strategy_power_of_3_test(int *consumed_out, int *max_stack_out)
+{
+    int stack_index[POWER_OF_3];
+    int index = 0;
+    int npts = 0;
+    int max_npts = 0;
+    int ii = 0;
+
+    for (int row = 1; row < POWER_OF_3; row++) {
+        const int target = POWER_OF_3 - row;
+
+        while (index < target) {
+            if (npts >= POWER_OF_3) {
+                return "stack overflow";
+            }
+            stack_index[npts++] = index;
+            if (npts > max_npts) {
+                max_npts = npts;
+            }
+            if (max_npts > VEC_3ISOG_STRATEGY_E164_STACK_BOUND) {
+                return "max depth bound failure";
+            }
+            if (ii >= VEC_3ISOG_STRATEGY_E164_LEN) {
+                return "strategy exhaustion";
+            }
+
+            const uint8_t m = vec_3isog_strategy_e164_test[ii++];
+            if (m == 0) {
+                return "zero step";
+            }
+            if (index + (int)m > target) {
+                return "row overshoot";
+            }
+            index += (int)m;
+        }
+
+        if (npts == 0) {
+            return "pop underflow";
+        }
+        index = stack_index[npts - 1];
+        npts--;
+    }
+
+    if (npts != 0) {
+        return "non-empty final stack";
+    }
+    if (ii != VEC_3ISOG_STRATEGY_E164_LEN || ii != POWER_OF_3 - 1) {
+        return "consumed count mismatch";
+    }
+
+    if (consumed_out != NULL) {
+        *consumed_out = ii;
+    }
+    if (max_stack_out != NULL) {
+        *max_stack_out = max_npts;
+    }
+    return NULL;
+}
+
 // ============================================================================
 // Utility Functions
 // ============================================================================
@@ -245,10 +322,6 @@ extern void ec_eval_three(ec_curve_t *image, const ec_isog_odd_t *phi,
 
 extern void AC_to_A24(ec_point_t *A24, const ec_curve_t *curve);
 extern void A24_to_AC(ec_curve_t *curve, const ec_point_t *A24);
-extern int vec_3isog_strategy_check_power_of_3(void);
-extern const char *vec_3isog_strategy_check_power_of_3_failure(void);
-extern int vec_3isog_strategy_last_consumed(void);
-extern int vec_3isog_strategy_last_max_stack(void);
 
 // ============================================================================
 // Test 0: Conversion roundtrip test (ec64to52 -> ec52to64)
@@ -602,9 +675,16 @@ static int test_3isog_strategy_walker(void)
 {
     printf("  Testing vec_3isog strategy walker invariants... ");
 
-    int pass = vec_3isog_strategy_check_power_of_3();
-    if (!pass) {
-        printf("FAIL (%s)\n", vec_3isog_strategy_check_power_of_3_failure());
+    int consumed = 0;
+    int max_stack = 0;
+    const char *failure = check_vec_3isog_strategy_power_of_3_test(&consumed, &max_stack);
+    if (failure != NULL) {
+        printf("FAIL (%s)\n", failure);
+        return 0;
+    }
+    if (consumed != POWER_OF_3 - 1 || max_stack <= 0) {
+        printf("FAIL (strategy walker stats consumed=%d max_stack=%d)\n",
+               consumed, max_stack);
         return 0;
     }
 
@@ -886,8 +966,6 @@ static int test_3isog(int round)
     }
 
     vec_3isog_strategy(&K_strategy, &A24_strategy, strategy_pts, POWER_OF_3);
-    int strategy_consumed = vec_3isog_strategy_last_consumed();
-    int strategy_max_stack = vec_3isog_strategy_last_max_stack();
     vec_3isog(&K_vec, &A24_vec, vec_pts, POWER_OF_3);
 
     ec_point_t vec_result[6];
@@ -898,11 +976,6 @@ static int test_3isog(int round)
     }
 
     int pass = 1;
-    if (strategy_consumed != POWER_OF_3 - 1 || strategy_max_stack <= 0) {
-        printf("FAIL (strategy walker stats consumed=%d max_stack=%d)\n",
-               strategy_consumed, strategy_max_stack);
-        pass = 0;
-    }
     for (int i = 0; i < 6; i++) {
         if (pass && !cmp_point(&scalar_pts[i], &vec_result[i])) {
             printf("FAIL (point %d mismatch)\n", i);

@@ -141,8 +141,6 @@ set(VEC3ISOG_COMPARE_RENAMES
     "vxadd_2x4x1x1w=vxadd_2x4x1x1w_ecx_compare"
     "swap_points_2x4x1x1w=swap_points_2x4x1x1w_ecx_compare"
     "ladder3pt_2x4x1x1w=ladder3pt_2x4x1x1w_ecx_compare"
-    "vec_blend_4x2w=vec_blend_4x2w_ecx_compare"
-    "mp_sub_p2_4x2w=mp_sub_p2_4x2w_ecx_compare"
     "get_3_isog_1x2x2x2w=get_3_isog_1x2x2x2w_ecx_compare"
     "get3isog_trace_prefix=get3isog_trace_prefix_ecx_compare"
     "get3isog_trace_tail=get3isog_trace_tail_ecx_compare"
@@ -153,15 +151,9 @@ set(VEC3ISOG_COMPARE_RENAMES
     "eval_3_isog_2x2x2x1w=eval_3_isog_2x2x2x1w_ecx_compare"
     "eval_3_isog_4x2x1x1w=eval_3_isog_4x2x1x1w_ecx_compare"
     "eval_3_isog_8x1x1x1w=eval_3_isog_8x1x1x1w_ecx_compare"
-    "eval_3isog=eval_3isog_ecx_compare"
     "eval3isog_trace=eval3isog_trace_ecx_compare"
     "vec_3isog=vec_3isog_ecx_compare"
     "vec_3isog_strategy=vec_3isog_strategy_ecx_compare"
-    "vec_3isog_strategy_check_power_of_3=vec_3isog_strategy_check_power_of_3_ecx_compare"
-    "vec_3isog_strategy_check_power_of_3_failure=vec_3isog_strategy_check_power_of_3_failure_ecx_compare"
-    "vec_3isog_strategy_last_consumed=vec_3isog_strategy_last_consumed_ecx_compare"
-    "vec_3isog_strategy_last_max_stack=vec_3isog_strategy_last_max_stack_ecx_compare"
-    "vec_3isog_poke_ecx_compare=vec_3isog_poke_ecx_shadow_compare"
 )
 
 add_executable(vec3isog-protocol-diff.test_${SVARIANT_LOWER}
@@ -174,9 +166,6 @@ set_source_files_properties(${EC_VEC_ECX_DIR}/curve.c PROPERTIES
 )
 
 target_compile_definitions(vec3isog-protocol-diff.test_${SVARIANT_LOWER} PRIVATE
-    VEC3ISOG_TEST_DUAL=1
-)
-target_compile_definitions(${LIB_EC_${SVARIANT_UPPER}} PRIVATE
     VEC3ISOG_TEST_DUAL=1
 )
 target_include_directories(vec3isog-protocol-diff.test_${SVARIANT_LOWER} PRIVATE
