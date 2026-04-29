@@ -10,6 +10,9 @@ target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar PRIVATE
     ${INC_PRECOMP_${SVARIANT_UPPER}}
     ${INC_PUBLIC}
 )
+target_compile_definitions(poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar PRIVATE
+    FP8_MONTGOMERY_MUL_IMPL=CIOS
+)
 
 if(NOT MSVC)
     target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar PRIVATE
@@ -48,6 +51,104 @@ endif()
 
 add_test(poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar_fips
     poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar_fips 32)
+
+add_executable(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar test_fp4_vec_scalar.c)
+target_link_libraries(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar ${LIB_GF_${SVARIANT_UPPER}})
+target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar PRIVATE
+    ${INC_GF}
+    ${INC_GF_${SVARIANT_UPPER}}
+    ${INC_GF_VEC_POKE_LVL1}
+    ${PROJECT_SOURCE_DIR}/src/ec/opt/include
+    ${PROJECT_SOURCE_DIR}/src/ec/ref/include
+    ${INC_COMMON}
+    ${INC_PRECOMP_${SVARIANT_UPPER}}
+    ${INC_PUBLIC}
+)
+target_compile_definitions(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar PRIVATE
+    FP4_MONTGOMERY_MUL_IMPL=FP4_MONTGOMERY_MUL_IMPL_CIOS
+)
+
+if(NOT MSVC)
+    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar PRIVATE
+        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
+    )
+else()
+    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar PRIVATE /arch:AVX512)
+endif()
+
+add_test(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar
+    poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar 32)
+
+add_executable(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar_fips test_fp4_vec_scalar.c)
+target_link_libraries(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar_fips ${LIB_GF_${SVARIANT_UPPER}})
+target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar_fips PRIVATE
+    ${INC_GF}
+    ${INC_GF_${SVARIANT_UPPER}}
+    ${INC_GF_VEC_POKE_LVL1}
+    ${PROJECT_SOURCE_DIR}/src/ec/opt/include
+    ${PROJECT_SOURCE_DIR}/src/ec/ref/include
+    ${INC_COMMON}
+    ${INC_PRECOMP_${SVARIANT_UPPER}}
+    ${INC_PUBLIC}
+)
+target_compile_definitions(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar_fips PRIVATE
+    FP4_MONTGOMERY_MUL_IMPL=FP4_MONTGOMERY_MUL_IMPL_FIPS
+)
+
+if(NOT MSVC)
+    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar_fips PRIVATE
+        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
+    )
+else()
+    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar_fips PRIVATE /arch:AVX512)
+endif()
+
+add_test(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar_fips
+    poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar_fips 32)
+
+add_executable(poke_bench_gf_${SVARIANT_LOWER}_fp4_mont_cios bench_fp4_mont.c)
+target_link_libraries(poke_bench_gf_${SVARIANT_LOWER}_fp4_mont_cios ${LIB_GF_${SVARIANT_UPPER}})
+target_include_directories(poke_bench_gf_${SVARIANT_LOWER}_fp4_mont_cios PRIVATE
+    ${INC_GF}
+    ${INC_GF_${SVARIANT_UPPER}}
+    ${INC_GF_VEC_POKE_LVL1}
+    ${PROJECT_SOURCE_DIR}/src/ec/opt/include
+    ${PROJECT_SOURCE_DIR}/src/ec/ref/include
+    ${INC_COMMON}
+    ${INC_PRECOMP_${SVARIANT_UPPER}}
+    ${INC_PUBLIC}
+)
+target_compile_definitions(poke_bench_gf_${SVARIANT_LOWER}_fp4_mont_cios PRIVATE
+    FP4_MONTGOMERY_MUL_IMPL=FP4_MONTGOMERY_MUL_IMPL_CIOS
+)
+
+add_executable(poke_bench_gf_${SVARIANT_LOWER}_fp4_mont_fips bench_fp4_mont.c)
+target_link_libraries(poke_bench_gf_${SVARIANT_LOWER}_fp4_mont_fips ${LIB_GF_${SVARIANT_UPPER}})
+target_include_directories(poke_bench_gf_${SVARIANT_LOWER}_fp4_mont_fips PRIVATE
+    ${INC_GF}
+    ${INC_GF_${SVARIANT_UPPER}}
+    ${INC_GF_VEC_POKE_LVL1}
+    ${PROJECT_SOURCE_DIR}/src/ec/opt/include
+    ${PROJECT_SOURCE_DIR}/src/ec/ref/include
+    ${INC_COMMON}
+    ${INC_PRECOMP_${SVARIANT_UPPER}}
+    ${INC_PUBLIC}
+)
+target_compile_definitions(poke_bench_gf_${SVARIANT_LOWER}_fp4_mont_fips PRIVATE
+    FP4_MONTGOMERY_MUL_IMPL=FP4_MONTGOMERY_MUL_IMPL_FIPS
+)
+
+if(NOT MSVC)
+    target_compile_options(poke_bench_gf_${SVARIANT_LOWER}_fp4_mont_cios PRIVATE
+        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
+    )
+    target_compile_options(poke_bench_gf_${SVARIANT_LOWER}_fp4_mont_fips PRIVATE
+        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
+    )
+else()
+    target_compile_options(poke_bench_gf_${SVARIANT_LOWER}_fp4_mont_cios PRIVATE /arch:AVX512)
+    target_compile_options(poke_bench_gf_${SVARIANT_LOWER}_fp4_mont_fips PRIVATE /arch:AVX512)
+endif()
 
 add_executable(poke_bench_gf_${SVARIANT_LOWER}_fp8_mont_cios bench_fp8_mont.c)
 target_link_libraries(poke_bench_gf_${SVARIANT_LOWER}_fp8_mont_cios ${LIB_GF_${SVARIANT_UPPER}})

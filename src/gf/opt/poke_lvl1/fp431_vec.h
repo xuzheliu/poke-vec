@@ -369,6 +369,18 @@ static inline void fp8_sub_mod(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
 #define FP8_MONTGOMERY_MUL_IMPL FIPS
 #endif
 
+#ifndef FP4_MONTGOMERY_MUL_IMPL_CIOS
+#define FP4_MONTGOMERY_MUL_IMPL_CIOS 1
+#endif
+
+#ifndef FP4_MONTGOMERY_MUL_IMPL_FIPS
+#define FP4_MONTGOMERY_MUL_IMPL_FIPS 2
+#endif
+
+#ifndef FP4_MONTGOMERY_MUL_IMPL
+#define FP4_MONTGOMERY_MUL_IMPL FP4_MONTGOMERY_MUL_IMPL_FIPS
+#endif
+
 // Montgomery multiplication: r = a * b * R^{-1} mod p 输入的a,b在mont域中 当前的输出在[0,p]
 static  void fp8_montgomery_mul_cios(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
     __m512i t[FP52_LIMBS + 1];
@@ -835,8 +847,146 @@ static inline void fp4_cond_sub_p(fp4_52 *r, const fp4_52 *a)
     r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[4]);
 }
 
+#define FP4_PRODUCT_LIMBS ((2 * FP52_LIMBS) + 1)
+
+#define FP4_MACC52(ZL, ZH, X, Y) \
+    do {                         \
+        ZL = VMACLO(ZL, X, Y);   \
+        ZH = VMACHI(ZH, X, Y);   \
+    } while (0)
+
+#define FP4_CARRY52(ZL, ZH)                   \
+    do {                                      \
+        ZH = VADD(ZH, VSHR(ZL, FP52_RADIX)); \
+        ZL = VAND(ZL, FP52_VEC_MASK);        \
+    } while (0)
+
+static inline void
+fp4_mul_logical_product(__m512i z[FP4_PRODUCT_LIMBS], const fp4_52 *a, const fp4_52 *b)
+{
+    __m512i ad[FP52_LIMBS];
+    __m512i bd[FP52_LIMBS];
+    __m512i h[2 * FP52_LIMBS];
+
+#pragma unroll
+    for (int i = 0; i < FP4_PRODUCT_LIMBS; i++) {
+        z[i] = VZERO;
+    }
+
+#pragma unroll
+    for (int i = 0; i < 2 * FP52_LIMBS; i++) {
+        h[i] = VZERO;
+    }
+
+#pragma unroll
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        ad[i] = fp4_get_bi_dup(a, i);
+        bd[i] = fp4_get_bi_dup(b, i);
+    }
+
+#pragma unroll
+    for (int i = 0; i < FP52_LIMBS; i++) {
+#pragma unroll
+        for (int j = 0; j < FP52_LIMBS; j++) {
+            FP4_MACC52(z[i + j], h[i + j], ad[i], bd[j]);
+        }
+    }
+
+#pragma unroll
+    for (int i = 0; i < (2 * FP52_LIMBS) - 1; i++) {
+        z[i + 1] = VADD(z[i + 1], h[i]);
+    }
+}
+
+#define FP4_PRODUCT_CARRY_FROM(Z, FIRST)               \
+    do {                                               \
+        _Pragma("unroll")                              \
+        for (int fp4_k = (FIRST);                      \
+             fp4_k < (2 * FP52_LIMBS);                 \
+             fp4_k++) {                                \
+            FP4_CARRY52((Z)[fp4_k], (Z)[fp4_k + 1]);   \
+        }                                              \
+        (Z)[2 * FP52_LIMBS] =                          \
+            VAND((Z)[2 * FP52_LIMBS], FP52_VEC_MASK);  \
+    } while (0)
+
+#define FP4_FOLD_P_PLUS_ONE(Z, FIRST, U)                   \
+    do {                                                   \
+        __m512i fp4_h = VZERO;                             \
+        FP4_MACC52((Z)[(FIRST) + 2], fp4_h, (U), pc0);     \
+        (Z)[(FIRST) + 3] = VADD((Z)[(FIRST) + 3], fp4_h);  \
+        fp4_h = VZERO;                                     \
+        FP4_MACC52((Z)[(FIRST) + 3], fp4_h, (U), pc1);     \
+        (Z)[(FIRST) + 4] = VADD((Z)[(FIRST) + 4], fp4_h);  \
+        fp4_h = VZERO;                                     \
+        FP4_MACC52((Z)[(FIRST) + 4], fp4_h, (U), pc2);     \
+        (Z)[(FIRST) + 5] = VADD((Z)[(FIRST) + 5], fp4_h);  \
+        fp4_h = VZERO;                                     \
+        FP4_MACC52((Z)[(FIRST) + 5], fp4_h, (U), pc3);     \
+        (Z)[(FIRST) + 6] = VADD((Z)[(FIRST) + 6], fp4_h);  \
+        fp4_h = VZERO;                                     \
+        FP4_MACC52((Z)[(FIRST) + 6], fp4_h, (U), pc4);     \
+        (Z)[(FIRST) + 7] = VADD((Z)[(FIRST) + 7], fp4_h);  \
+        fp4_h = VZERO;                                     \
+        FP4_MACC52((Z)[(FIRST) + 7], fp4_h, (U), pc5);     \
+        (Z)[(FIRST) + 8] = VADD((Z)[(FIRST) + 8], fp4_h);  \
+        fp4_h = VZERO;                                     \
+        FP4_MACC52((Z)[(FIRST) + 8], fp4_h, (U), pc6);     \
+        (Z)[(FIRST) + 9] = VADD((Z)[(FIRST) + 9], fp4_h);  \
+    } while (0)
+
+#define FP4_REDC_STEP(Z, FIRST)                 \
+    do {                                        \
+        const __m512i u =                       \
+            VAND((Z)[(FIRST)], FP52_VEC_MASK);  \
+        FP4_FOLD_P_PLUS_ONE((Z), (FIRST), u);   \
+        FP4_PRODUCT_CARRY_FROM((Z), (FIRST) + 2); \
+    } while (0)
+
+static inline void
+fp4_pack_logical_result(fp4_52 *r, const __m512i z[FP4_PRODUCT_LIMBS])
+{
+    r->zmm[0] = VMBLEND(MASK_HI, z[9], z[14]);
+    r->zmm[1] = VMBLEND(MASK_HI, z[10], z[15]);
+    r->zmm[2] = VMBLEND(MASK_HI, z[11], z[16]);
+    r->zmm[3] = VMBLEND(MASK_HI, z[12], z[17]);
+    r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, z[13]);
+}
+
+static inline void
+fp4_rdc_mont_fips_logical(fp4_52 *r, const __m512i in[FP4_PRODUCT_LIMBS])
+{
+    __m512i z[FP4_PRODUCT_LIMBS];
+    const __m512i pc0 = VSET1(P52[2] + 1);
+    const __m512i pc1 = VSET1(P52[3]);
+    const __m512i pc2 = VSET1(P52[4]);
+    const __m512i pc3 = VSET1(P52[5]);
+    const __m512i pc4 = VSET1(P52[6]);
+    const __m512i pc5 = VSET1(P52[7]);
+    const __m512i pc6 = VSET1(P52[8]);
+
+#pragma unroll
+    for (int i = 0; i < FP4_PRODUCT_LIMBS; i++) {
+        z[i] = in[i];
+    }
+
+    FP4_PRODUCT_CARRY_FROM(z, 0);
+    FP4_REDC_STEP(z, 0);
+    FP4_REDC_STEP(z, 1);
+    FP4_REDC_STEP(z, 2);
+    FP4_REDC_STEP(z, 3);
+    FP4_REDC_STEP(z, 4);
+    FP4_REDC_STEP(z, 5);
+    FP4_REDC_STEP(z, 6);
+    FP4_REDC_STEP(z, 7);
+    FP4_REDC_STEP(z, 8);
+
+    fp4_pack_logical_result(r, z);
+    fp4_cond_sub_p(r, r);
+}
+
 // 素数P可以提前计算好放在5个512bit寄存器中
-static inline void fp4_mont_mul(fp4_52 *r, const fp4_52 *a, const fp4_52 *b) {
+static inline void fp4_mont_mul_cios(fp4_52 *r, const fp4_52 *a, const fp4_52 *b) {
     // 设置常数 p in 4x2 的形式 可以作为初始化不在乘法内部做
     __m512i pvec[5];
     for (int i = 0; i < 5; i++) {
@@ -876,6 +1026,30 @@ static inline void fp4_mont_mul(fp4_52 *r, const fp4_52 *a, const fp4_52 *b) {
     // final correction (keep same semantics as your fp8/old fp4 code)
     fp4_cond_sub_p(r, r);
 }
+
+static inline void fp4_mont_mul_fips(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
+{
+    __m512i z[FP4_PRODUCT_LIMBS];
+
+    fp4_mul_logical_product(z, a, b);
+    fp4_rdc_mont_fips_logical(r, z);
+}
+
+static inline void fp4_mont_mul(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
+{
+#if FP4_MONTGOMERY_MUL_IMPL == FP4_MONTGOMERY_MUL_IMPL_FIPS
+    fp4_mont_mul_fips(r, a, b);
+#else
+    fp4_mont_mul_cios(r, a, b);
+#endif
+}
+
+#undef FP4_CARRY52
+#undef FP4_MACC52
+#undef FP4_REDC_STEP
+#undef FP4_FOLD_P_PLUS_ONE
+#undef FP4_PRODUCT_CARRY_FROM
+#undef FP4_PRODUCT_LIMBS
 /* ============================================================================
  * 4x2 Modular Addition
  * r = a + b mod p
