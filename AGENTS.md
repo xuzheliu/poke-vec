@@ -1,6 +1,6 @@
 # AGENTS.md — poke-vec Knowledge Base
 
-**Updated:** 2026-04-28
+**Updated:** 2026-04-29
 **Project:** C99 isogeny-based post-quantum cryptography (POKE + INKE protocols)
 
 ## OVERVIEW
@@ -20,12 +20,14 @@ poke-vec/
 │   ├── intbig/ref/generic/# GMP wrapper (ibz_t, ibq_t)
 │   ├── gf/ref/            # Scalar finite field: fp_t/fp2_t plus variant wiring
 │   ├── gf/opt/            # lvl1 RADIX-52 AVX-512 field kernels
-│   ├── ec/ref/            # Elliptic curves, isogenies, biextension, basis; lvl1 curve-side AVX-512 kernels
+│   ├── ec/ref/            # Reference elliptic curves, isogenies, biextension, POKE EC basis/ops
+│   ├── ec/opt/            # lvl1 RADIX-52 AVX-512 curve kernels, vector header, vector EC tests
 │   ├── quaternion/ref/    # Quaternion algebra, ideals, LLL lattice reduction
 │   ├── klpt/ref/          # KLPT algorithm (ideal decomposition)
 │   ├── id2iso/ref/        # Ideal-to-isogeny translation
 │   ├── hd/ref/            # Higher-dimensional (theta-based) isogenies
-│   ├── poke/ref/          # Protocol layer: POKE + INKE, KEM wrappers
+│   ├── poke/ref/          # Reference protocol layer: POKE + INKE
+│   ├── poke/opt/          # Optimized lvl1 POKE protocol path + vector regressions
 │   └── precomp/ref/       # Generated C constants (per variant)
 └── verify_constants.py    # Sanity-check generated constants against SageMath
 ```
@@ -37,14 +39,14 @@ poke-vec/
 | Field arithmetic | `src/gf/ref/gfx/fp.c`, `fp2.c` |
 | Vectorized field arithmetic | `src/gf/opt/gfx/fp2_vec.c`, `src/gf/opt/poke_lvl1/fp431_vec.h` |
 | Curve / isogeny operations | `src/ec/ref/ecx/` |
-| Vectorized curve arithmetic | `src/ec/ref/poke_ecx/curve.c`, `src/ec/ref/include/curve.h` |
+| Vectorized curve arithmetic | `src/ec/opt/vec_ecx/curve.c`, `src/ec/opt/include/curve.h` |
 | POKE-specific EC | `src/ec/ref/poke_ecx/` |
 | Quaternion / LLL / ideals | `src/quaternion/ref/generic/` |
 | KLPT algorithm | `src/klpt/ref/klptx/`, per-variant `klpt.c` |
 | Ideal-to-isogeny | `src/id2iso/ref/id2isox/id2iso.c` |
 | HD theta isogenies | `src/hd/ref/hdx/theta_isogenies.c` |
-| Protocol entry points | `src/poke/ref/pokex/poke.c`, `inkex/inke.c` |
-| KEM API | `src/poke/ref/pokex/poke_1way.c` |
+| Protocol entry points | `src/poke/ref/pokex/poke_1way.c`, `src/poke/opt/pokex/poke.c`, `src/poke/ref/inkex/inke.c` |
+| PKE/KEM-style API | `keygen`, `encrypt`, `decrypt`, `encaps`, `decaps` declared in `src/poke/ref/include/poke.h` / `inke.h` |
 | Generated constants | `src/precomp/ref/<variant>/include/` |
 | Constant generation | `scripts/precompute_*.sage`, `scripts/ec_params.py` |
 | Public headers | `src/gf/ref/include/`, `src/ec/ref/include/`, `src/poke/ref/include/` |
@@ -56,15 +58,16 @@ Modules use a **`<module>x/` pattern** for variant-independent shared code compi
 - `src/gf/ref/gfx/` — shared fp/fp2 implementation; compiled into each `poke_lvl*/inke_lvl*` target
 - `src/ec/ref/ecx/` — shared EC implementation
 - `src/ec/ref/poke_ecx/` — POKE-specific EC extensions
-- `src/ec/ref/poke_ecx/curve.c` — lvl1 curve-side vectorized kernels (`xDBLADD_*`, `xMUL_*`, `vxadd_*`, `ladder3pt_*`, `vec_3isog`)
-- `src/poke/ref/pokex/` — POKE protocol core
+- `src/ec/opt/vec_ecx/curve.c` — lvl1 curve-side vectorized kernels (`xDBLADD_*`, `xMUL_*`, `vxadd_*`, `ladder3pt_*`, `vec_3isog`)
+- `src/poke/ref/pokex/` — reference POKE protocol core (`poke_1way.c`)
+- `src/poke/opt/pokex/` — optimized lvl1 POKE protocol core (`poke.c`) plus protocol-shaped vector tests
 - `src/poke/ref/inkex/` — INKE protocol core
 - `src/hd/ref/hdx/` — theta structure + isogenies
 - `src/id2iso/ref/id2isox/` — ideal-to-isogeny core
 - `src/klpt/ref/klptx/` — KLPT shared tools
 - `src/quaternion/ref/generic/` — all quaternion algebra (no variant specialization)
 
-Per-variant dirs (`poke_lvl1/`, `inke_lvl3/`, etc.) provide `CMakeLists.txt` wiring plus variant-specific files. Lvl1 vectorized field code is organized under `src/gf/opt/`: shared vectorized fp2 code in `gfx/fp2_vec.c` and P431/RADIX-52 helpers in `poke_lvl1/fp431_vec.h`.
+Per-variant dirs (`poke_lvl1/`, `inke_lvl3/`, etc.) provide `CMakeLists.txt` wiring plus variant-specific files. Lvl1 vectorized field code is organized under `src/gf/opt/`: shared vectorized fp2 code in `gfx/fp2_vec.c` and P431/RADIX-52 helpers in `poke_lvl1/fp431_vec.h`. Lvl1 vectorized curve code is organized under `src/ec/opt/`: public vector declarations in `include/curve.h`, implementation in `vec_ecx/curve.c`, and pure EC vector tests in `poke_lvl1/test/`. The current optimized protocol tree is lvl1-only for POKE; use `POKE_BUILD_TYPE=ref` when you need all six protocol variants.
 
 ## BUILD SYSTEM
 
@@ -87,11 +90,11 @@ ninja precomp && ninja
 | `ENABLE_TESTS` | ON | Compile test binaries |
 | `ENABLE_CT_TESTING` | OFF | Constant-time testing |
 | `ENABLE_GMP_BUILD` | OFF | Download+build GMP from source |
-| `POKE_BUILD_TYPE` | `ref` | Implementation type (`ref`/`opt`/`broadwell`) |
+| `POKE_BUILD_TYPE` | `ref` | Implementation selector. `ref` builds all six protocol variants; `opt` currently selects the optimized lvl1 POKE protocol path where present. |
 
 **Variant loop:** `.cmake/poke_variant.cmake` iterates `SVARIANT_S`, setting `SVARIANT_LOWER`/`SVARIANT_UPPER`. Add a new variant → append to `SVARIANT_S` in root `CMakeLists.txt`.
 
-**AVX-512:** `src/gf/ref/poke_lvl1/CMakeLists.txt` compiles `src/gf/opt/gfx/fp2_vec.c` with `-mavx512f -mavx512ifma`; lvl1 EC/protocol vector tests add their own AVX-512 flags. Only `poke_lvl1` has vectorized support.
+**AVX-512:** `src/gf/ref/poke_lvl1/CMakeLists.txt` compiles `src/gf/opt/gfx/fp2_vec.c` with `-mavx512f -mavx512ifma`; `src/ec/opt/poke_lvl1` and `src/poke/opt/poke_lvl1` add their own AVX-512 flags. Only `poke_lvl1` has vectorized support.
 
 **Repository hygiene:** keep CMake output in `build/` or another `build-*` directory. Do not commit root-level `CMakeFiles/`, `Testing/`, `CMakeCache.txt`, `Makefile`, temporary debug files, or retired workflow caches such as `.sisyphus/`.
 
@@ -105,7 +108,7 @@ ctest -V -R "inke-test|inke-kem-test"  # INKE protocol/KEM tests
 ctest -V -R "poke-test_poke_lvl5" # Specific variant
 ctest -V -R "kem-test|inke-kem-test" # KEM API tests
 ctest -V -R "vec-ec.test_poke_lvl1"  # Vectorized EC vs scalar
-ctest -V -R "ladder3pt"           # Ladder comparison tests
+ctest -V -R "ladder3pt|biscalar-8x" # Vector ladder/biscalar comparison tests
 
 # Run directly (first arg = iteration count):
 ./src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100

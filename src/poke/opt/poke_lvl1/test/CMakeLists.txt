@@ -2,6 +2,7 @@ set(POKE_LVL1_TEST_INCLUDE_DIRS
     ${INC_POKE}
     ${INC_POKE_${SVARIANT_UPPER}}
     ${INC_EC}
+    ${INC_EC_VEC}
     ${INC_GF}
     ${INC_GF_${SVARIANT_UPPER}}
     ${INC_INTBIG}
@@ -164,11 +165,11 @@ set(VEC3ISOG_COMPARE_RENAMES
 )
 
 add_executable(vec3isog-protocol-diff.test_${SVARIANT_LOWER}
-    ${CMAKE_SOURCE_DIR}/src/ec/ref/poke_lvl1/test/vec3isog-protocol-diff-test.c
-    ${CMAKE_SOURCE_DIR}/src/ec/ref/poke_ecx/curve.c
+    ${CMAKE_SOURCE_DIR}/src/ec/opt/poke_lvl1/test/vec3isog-protocol-diff-test.c
+    ${EC_VEC_ECX_DIR}/curve.c
 )
 
-set_source_files_properties(${CMAKE_SOURCE_DIR}/src/ec/ref/poke_ecx/curve.c PROPERTIES
+set_source_files_properties(${EC_VEC_ECX_DIR}/curve.c PROPERTIES
     COMPILE_DEFINITIONS "${VEC3ISOG_COMPARE_RENAMES}"
 )
 

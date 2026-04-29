@@ -4,6 +4,7 @@ target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar PRIVATE
     ${INC_GF}
     ${INC_GF_${SVARIANT_UPPER}}
     ${INC_GF_VEC_POKE_LVL1}
+    ${PROJECT_SOURCE_DIR}/src/ec/opt/include
     ${PROJECT_SOURCE_DIR}/src/ec/ref/include
     ${INC_COMMON}
     ${INC_PRECOMP_${SVARIANT_UPPER}}
@@ -27,6 +28,7 @@ target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar_fips PR
     ${INC_GF}
     ${INC_GF_${SVARIANT_UPPER}}
     ${INC_GF_VEC_POKE_LVL1}
+    ${PROJECT_SOURCE_DIR}/src/ec/opt/include
     ${PROJECT_SOURCE_DIR}/src/ec/ref/include
     ${INC_COMMON}
     ${INC_PRECOMP_${SVARIANT_UPPER}}
@@ -53,6 +55,7 @@ target_include_directories(poke_bench_gf_${SVARIANT_LOWER}_fp8_mont_cios PRIVATE
     ${INC_GF}
     ${INC_GF_${SVARIANT_UPPER}}
     ${INC_GF_VEC_POKE_LVL1}
+    ${PROJECT_SOURCE_DIR}/src/ec/opt/include
     ${PROJECT_SOURCE_DIR}/src/ec/ref/include
     ${INC_COMMON}
     ${INC_PRECOMP_${SVARIANT_UPPER}}
@@ -68,6 +71,7 @@ target_include_directories(poke_bench_gf_${SVARIANT_LOWER}_fp8_mont_fips PRIVATE
     ${INC_GF}
     ${INC_GF_${SVARIANT_UPPER}}
     ${INC_GF_VEC_POKE_LVL1}
+    ${PROJECT_SOURCE_DIR}/src/ec/opt/include
     ${PROJECT_SOURCE_DIR}/src/ec/ref/include
     ${INC_COMMON}
     ${INC_PRECOMP_${SVARIANT_UPPER}}

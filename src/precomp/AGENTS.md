@@ -37,11 +37,14 @@ src/precomp/ref/<variant>/
 
 ## VARIANT DIFFERENCES
 
-| | lvl1 | lvl3 | lvl5 |
-|--|------|------|------|
-| `NWORDS_FIELD` | 7 | 11 | 14 |
-| Prime bits | ~432 | ~648 | ~863 |
-| Torsion size | smaller | medium | larger |
+| Variant | `NWORDS_FIELD` | `NWORDS_ORDER` | `BITS` |
+|---------|----------------|----------------|--------|
+| `poke_lvl1` | 7 | 7 | 432 |
+| `poke_lvl3` | 11 | 11 | 648 |
+| `poke_lvl5` | 14 | 14 | 863 |
+| `inke_lvl1` | 7 | 7 | 392 |
+| `inke_lvl3` | 10 | 10 | 583 |
+| `inke_lvl5` | 13 | 13 | 777 |
 
 ## ADD A NEW VARIANT
 

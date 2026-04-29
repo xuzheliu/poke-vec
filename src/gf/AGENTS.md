@@ -1,48 +1,56 @@
-# src/gf — Finite Field Arithmetic
+# src/gf - Finite Field Arithmetic
 
 ## OVERVIEW
 
-Prime-field (`fp_t`) and quadratic extension (`fp2_t`) arithmetic. The scalar path is Montgomery-form RADIX-64 and shared by all six variants through `ref/gfx/`. The lvl1 vectorized RADIX-52 AVX-512 implementation lives under `opt/`.
+Prime-field (`fp_t`) and quadratic extension (`fp2_t`) arithmetic. The scalar/reference path is Montgomery-form RADIX-64 and shared by all six variants through `ref/gfx/`. The lvl1 RADIX-52/AVX-512 field helpers live under `opt/`.
+
+Use the local AGENTS files for implementation-specific guidance:
+
+- `src/gf/ref/AGENTS.md` - scalar RADIX-64 field code and per-variant wiring
+- `src/gf/opt/AGENTS.md` - lvl1 RADIX-52/AVX-512 field helpers
 
 ## STRUCTURE
 
-```
+```text
 src/gf/
-├── ref/
-│   ├── gfx/       # Shared scalar implementation: fp.c, fp2.c, mp.c
-│   ├── include/   # fp.h, fp2.h, mp.h  (public API)
-│   └── <variant>/ # CMakeLists.txt plus variant-specific scalar fp_p*.c
-└── opt/
-    ├── gfx/       # Shared vectorized fp2 implementation: fp2_vec.c
-    └── poke_lvl1/ # P431/RADIX-52 vector helpers: fp431_vec.h
+|-- ref/
+|   |-- gfx/       # Shared scalar implementation: fp.c, fp2.c, mp.c
+|   |-- include/   # fp.h, fp2.h, mp.h
+|   `-- <variant>/ # Per-variant scalar fp_p*.c and CMake wiring
+`-- opt/
+    |-- gfx/       # Shared vectorized fp2 implementation: fp2_vec.c
+    |-- include/   # Placeholder for opt public headers
+    |-- poke_lvl1/ # P431/RADIX-52 vector helpers: fp431_vec.h
+    |-- poke_lvl3/ # Placeholder README, no compiled opt kernels
+    `-- poke_lvl5/ # Placeholder README, no compiled opt kernels
 ```
 
 ## WHERE TO LOOK
 
-| Task | File |
-|------|------|
-| Prime-field ops | `gfx/fp.c` |
-| Extension-field ops | `gfx/fp2.c` |
-| lvl1 vectorized field ops | `opt/gfx/fp2_vec.c`, `opt/poke_lvl1/fp431_vec.h` |
-| Multi-precision helpers | `gfx/mp.c` |
-| Field sizes / NWORDS_FIELD | `src/precomp/ref/<variant>/include/fp_constants.h` |
-| Public API | `include/fp.h`, `include/fp2.h` |
+| Task | Location |
+|------|----------|
+| Scalar prime-field ops | `ref/gfx/fp.c` |
+| Scalar extension-field ops | `ref/gfx/fp2.c` |
+| Scalar multi-precision helpers | `ref/gfx/mp.c` |
+| Per-variant scalar field constants glue | `ref/<variant>/fp_p*.c` |
+| Field sizes / `NWORDS_FIELD` | `src/precomp/ref/<variant>/include/fp_constants.h` |
+| Scalar public API | `ref/include/fp.h`, `ref/include/fp2.h` |
+| Vectorized lvl1 field ops | `opt/gfx/fp2_vec.c`, `opt/poke_lvl1/fp431_vec.h` |
 
-## KEY TYPES
+## VARIANT FIELD SIZES
 
-- `fp_t` — Montgomery-form; `digit_t[NWORDS_FIELD]`
-- `fp2_t` — `{fp_t re, im}`; no special init needed
-- `fp8_52`, `vfp2_t` — lvl1-only RADIX-52 AVX-512 vector types from `opt/poke_lvl1/fp431_vec.h`
-- `NWORDS_FIELD` — 7 (lvl1), 11 (lvl3), 14 (lvl5)
+| Variant | `NWORDS_FIELD` | `BITS` |
+|---------|----------------|--------|
+| `poke_lvl1` | 7 | 432 |
+| `poke_lvl3` | 11 | 648 |
+| `poke_lvl5` | 14 | 863 |
+| `inke_lvl1` | 7 | 392 |
+| `inke_lvl3` | 10 | 583 |
+| `inke_lvl5` | 13 | 777 |
 
 ## PITFALLS
 
-- **Montgomery boundary** — `fp_t` always in Montgomery rep internally; call `fp_tomont()`/`fp_frommont()` only at module boundaries (encode/decode)
-- **Radix incompatibility** — `fp_t` (RADIX-64) ≠ `fp2_vec_t` (RADIX-52); never compare limbs directly
-- **mp.h API** — TODO in codebase: `mp_*` conditionals still use plain bool (not `0xFF..FF`); do not mix with `fp_select()` patterns
-- **NWORDS_FIELD** — never hard-code; always use the macro from `<fp_constants.h>`
-
-## ANTI-PATTERNS
-
-- `fp_frommont` inside hot loops (expensive)
-- Comparing `fp_t.limbs[]` from scalar vs vectorized paths without conversion
+- `fp_t` is Montgomery-form internally; use `fp_tomont()` and `fp_frommont()` only at boundaries.
+- Never hard-code field widths; use constants from `<fp_constants.h>`.
+- Scalar `fp_t` limbs are RADIX-64; vector field limbs are RADIX-52. Do not compare them directly.
+- `src/gf/opt/` currently has no standalone CMake entry; see `src/gf/opt/AGENTS.md` before changing that wiring.

@@ -1,6 +1,5 @@
 set(SOURCE_FILES_EC_${SVARIANT_UPPER}_REF
     ${POKE_ECX_DIR}/ec.c
-    ${POKE_ECX_DIR}/curve.c
     ${ECX_DIR}/kps.c
     ${ECX_DIR}/xisog.c
     ${ECX_DIR}/xeval.c
@@ -10,13 +9,7 @@ set(SOURCE_FILES_EC_${SVARIANT_UPPER}_REF
 )
 
 add_library(${LIB_EC_${SVARIANT_UPPER}} ${SOURCE_FILES_EC_${SVARIANT_UPPER}_REF})
-target_include_directories(${LIB_EC_${SVARIANT_UPPER}} PRIVATE ${INC_INTBIG} ${INC_PRECOMP_${SVARIANT_UPPER}} ${INC_PUBLIC} ${INC_GF} ${INC_GF_${SVARIANT_UPPER}} ${INC_COMMON} ${INC_EC} ${INC_GF_VEC_POKE_LVL1})
+target_include_directories(${LIB_EC_${SVARIANT_UPPER}} PRIVATE ${INC_INTBIG} ${INC_PRECOMP_${SVARIANT_UPPER}} ${INC_PUBLIC} ${INC_GF} ${INC_GF_${SVARIANT_UPPER}} ${INC_COMMON} ${INC_EC})
 target_link_libraries(${LIB_EC_${SVARIANT_UPPER}} ${LIB_PRECOMP_${SVARIANT_UPPER}} ${LIB_GF_${SVARIANT_UPPER}})
-
-# Add AVX-512 flags for vectorized curve operations
-if(NOT MSVC)
-    set_source_files_properties(${POKE_ECX_DIR}/curve.c PROPERTIES COMPILE_FLAGS "-mavx512f -mavx512ifma")
-endif()
-
 
 add_subdirectory(test)
