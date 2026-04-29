@@ -27,6 +27,8 @@
 // Vectorized implementation (RADIX-52)
 #include <curve.h>
 
+#define BISCALAR_TEST_BITS POWER_OF_2
+
 // ============================================================================
 // Utility Functions
 // ============================================================================
@@ -94,44 +96,41 @@ static void generate_random_scalar(digit_t *scalar, int nwords)
     randombytes((unsigned char *)scalar, nwords * sizeof(digit_t));
 }
 
-/**
- * @brief Mask scalar to BITS bits (enforce scalar input contract)
- * 
- * For poke_lvl1: BITS=432, NWORDS_ORDER=7
- * TOP_BITS = 432 - 64*6 = 48 bits in top limb
- * TOP_MASK = (1ULL << 48) - 1
- */
 static void mask_scalar_to_bits(digit_t *scalar, int nwords)
 {
-    // Compute TOP_BITS = BITS - 64*(nwords-1)
-    const int TOP_BITS = BITS - 64 * (nwords - 1);
-    const uint64_t TOP_MASK = (TOP_BITS == 64) ? ~0ULL : ((1ULL << TOP_BITS) - 1);
-    
-    // Mask the top limb
-    scalar[nwords - 1] &= (digit_t)TOP_MASK;
+    const int used_words = (BISCALAR_TEST_BITS + 63) / 64;
+    const int top_bits = BISCALAR_TEST_BITS - 64 * (used_words - 1);
+    const uint64_t top_mask = (top_bits == 64) ? ~0ULL : ((1ULL << top_bits) - 1);
+
+    scalar[used_words - 1] &= (digit_t)top_mask;
+    for (int i = used_words; i < nwords; i++) {
+        scalar[i] = 0;
+    }
 }
 
-/**
- * @brief Assert that scalar satisfies BITS-bit contract (bits above BITS are zero)
- */
 static int assert_scalar_in_contract(const digit_t *scalar, int nwords)
 {
-    const int TOP_BITS = BITS - 64 * (nwords - 1);
-    const uint64_t TOP_MASK = (TOP_BITS == 64) ? ~0ULL : ((1ULL << TOP_BITS) - 1);
-    
-    uint64_t top_limb = (uint64_t)scalar[nwords - 1];
-    if ((top_limb & ~TOP_MASK) != 0) {
-        printf("ERROR: Scalar violates BITS-bit contract (top limb has bits above BITS)\n");
-        printf("  top_limb = 0x%016llx, TOP_MASK = 0x%016llx\n",
-               (unsigned long long)top_limb, (unsigned long long)TOP_MASK);
+    const int used_words = (BISCALAR_TEST_BITS + 63) / 64;
+    const int top_bits = BISCALAR_TEST_BITS - 64 * (used_words - 1);
+    const uint64_t top_mask = (top_bits == 64) ? ~0ULL : ((1ULL << top_bits) - 1);
+    const uint64_t top_limb = (uint64_t)scalar[used_words - 1];
+
+    if ((top_limb & ~top_mask) != 0) {
+        printf("ERROR: Scalar violates %d-bit contract\n", BISCALAR_TEST_BITS);
+        printf("  top_limb = 0x%016llx, top_mask = 0x%016llx\n",
+               (unsigned long long)top_limb, (unsigned long long)top_mask);
         return 0;
+    }
+    for (int i = used_words; i < nwords; i++) {
+        if (scalar[i] != 0) {
+            printf("ERROR: Scalar violates %d-bit contract (word %d is nonzero)\n",
+                   BISCALAR_TEST_BITS, i);
+            return 0;
+        }
     }
     return 1;
 }
 
-/**
- * @brief Generate random scalar masked to BITS bits
- */
 static void generate_random_scalar_masked(digit_t *scalar, int nwords)
 {
     generate_random_scalar(scalar, nwords);
@@ -174,12 +173,14 @@ recode_scalar_style(uint8_t r_scalar[2 * BITS],
     mp_sub(l_t, l, one, NWORDS_ORDER);
     select_ct(k_t, k_t, k, maskk, NWORDS_ORDER);
     select_ct(l_t, l_t, l, maskl, NWORDS_ORDER);
+    mask_scalar_to_bits(k_t, NWORDS_ORDER);
+    mask_scalar_to_bits(l_t, NWORDS_ORDER);
 
-    for (i = 0; i < BITS; i++) {
+    for (i = 0; i < BISCALAR_TEST_BITS; i++) {
         maskk = 0 - (sigma[0] ^ pre_sigma);
         swap_ct(k_t, l_t, maskk, NWORDS_ORDER);
 
-        if (i == BITS - 1) {
+        if (i == BISCALAR_TEST_BITS - 1) {
             bs1_ip1 = 0;
             bs2_ip1 = 0;
         } else {
@@ -210,10 +211,8 @@ recode_vector_style(uint8_t r_vector[2 * BITS],
                     const uint64_t l[NWORDS_ORDER])
 {
     const int SCALAR_WORDS = NWORDS_ORDER;
-    const int SCALAR_BITS = BITS;
-    enum { TOP_BITS = BITS - 64 * (NWORDS_ORDER - 1) };
-    static const uint64_t TOP_MASK =
-        (TOP_BITS == 64) ? ~UINT64_C(0) : ((UINT64_C(1) << TOP_BITS) - 1);
+    const int SCALAR_BITS = BISCALAR_TEST_BITS;
+    const int SCALAR_USED_WORDS = (BISCALAR_TEST_BITS + 63) / 64;
 
     uint64_t k_t[NWORDS_ORDER], l_t[NWORDS_ORDER];
     uint8_t m0_lane, n0_lane;
@@ -223,8 +222,8 @@ recode_vector_style(uint8_t r_vector[2 * BITS],
     memcpy(l_t, l, sizeof(uint64_t) * NWORDS_ORDER);
     memset(r_vector, 0, sizeof(uint8_t) * (2 * BITS));
 
-    k_t[SCALAR_WORDS - 1] &= TOP_MASK;
-    l_t[SCALAR_WORDS - 1] &= TOP_MASK;
+    mask_scalar_to_bits((digit_t *)k_t, SCALAR_WORDS);
+    mask_scalar_to_bits((digit_t *)l_t, SCALAR_WORDS);
 
     m0_lane = (uint8_t)(k_t[0] & 1);
     n0_lane = (uint8_t)(l_t[0] & 1);
@@ -239,7 +238,7 @@ recode_vector_style(uint8_t r_vector[2 * BITS],
 
     if (m0_lane == 0) {
         uint64_t borrow = 0;
-        for (int w = 0; w < SCALAR_WORDS; w++) {
+        for (int w = 0; w < SCALAR_USED_WORDS; w++) {
             uint64_t x = k_t[w];
             uint64_t y = 1 + borrow;
             k_t[w] = x - y;
@@ -248,12 +247,12 @@ recode_vector_style(uint8_t r_vector[2 * BITS],
                 break;
             }
         }
-        k_t[SCALAR_WORDS - 1] &= TOP_MASK;
+        mask_scalar_to_bits((digit_t *)k_t, SCALAR_WORDS);
     }
 
     if (n0_lane == 0) {
         uint64_t borrow = 0;
-        for (int w = 0; w < SCALAR_WORDS; w++) {
+        for (int w = 0; w < SCALAR_USED_WORDS; w++) {
             uint64_t x = l_t[w];
             uint64_t y = 1 + borrow;
             l_t[w] = x - y;
@@ -262,7 +261,7 @@ recode_vector_style(uint8_t r_vector[2 * BITS],
                 break;
             }
         }
-        l_t[SCALAR_WORDS - 1] &= TOP_MASK;
+        mask_scalar_to_bits((digit_t *)l_t, SCALAR_WORDS);
     }
 
     for (int i = 0; i < SCALAR_BITS; i++) {
@@ -285,7 +284,7 @@ recode_vector_style(uint8_t r_vector[2 * BITS],
         } else {
             uint64_t carry_k = 0;
             uint64_t carry_l = 0;
-            for (int w = SCALAR_WORDS - 1; w >= 0; w--) {
+            for (int w = SCALAR_USED_WORDS - 1; w >= 0; w--) {
                 uint64_t xk = k_t[w];
                 uint64_t xl = l_t[w];
                 uint64_t nk = (xk >> 1) | (carry_k << 63);
@@ -298,8 +297,8 @@ recode_vector_style(uint8_t r_vector[2 * BITS],
                 l_t[w] = nl;
             }
 
-            k_t[SCALAR_WORDS - 1] &= TOP_MASK;
-            l_t[SCALAR_WORDS - 1] &= TOP_MASK;
+            mask_scalar_to_bits((digit_t *)k_t, SCALAR_WORDS);
+            mask_scalar_to_bits((digit_t *)l_t, SCALAR_WORDS);
 
             bs1_ip1 = (uint8_t)(k_t[0] & 1);
             bs2_ip1 = (uint8_t)(l_t[0] & 1);
@@ -335,7 +334,7 @@ compare_recoding_case(const char *name,
     recode_scalar_style(r_scalar, sigma_scalar, k, l);
     recode_vector_style(r_vector, sigma_vector, k_u64, l_u64);
 
-    for (int i = 0; i < 2 * BITS; i++) {
+    for (int i = 0; i < 2 * BISCALAR_TEST_BITS; i++) {
         if (r_scalar[i] != r_vector[i]) {
             mismatch_idx = i;
             break;
@@ -568,7 +567,7 @@ static int test_biscalar_8x(void)
     AC_to_A24(&A24_1, &curve1);
     AC_to_A24(&A24_2, &curve2);
     
-    // Generate 8 pairs of random scalars (masked to BITS bits)
+    // Generate 8 pairs of random scalars under the fixed vec_biscalar bound.
     digit_t k[8][NWORDS_ORDER], l[8][NWORDS_ORDER];
     for (int i = 0; i < 8; i++) {
         generate_random_scalar_masked((digit_t *)k[i], NWORDS_ORDER);

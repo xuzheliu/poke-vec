@@ -1269,8 +1269,8 @@ static int test_biscalar_8x(int round)
     for (int i = 0; i < 8; i++) {
         uint64_t seed_k = UINT64_C(0x31a6e592f7c84bbd) ^ (uint64_t)((round + 1) * 19 + i);
         uint64_t seed_l = UINT64_C(0x4f9183ac62de10e7) ^ (uint64_t)((round + 1) * 23 + i);
-        generate_deterministic_scalar((digit_t *)k[i], 7, seed_k);
-        generate_deterministic_scalar((digit_t *)l[i], 7, seed_l);
+        generate_deterministic_scalar_with_actual_bits((digit_t *)k[i], POWER_OF_2, seed_k);
+        generate_deterministic_scalar_with_actual_bits((digit_t *)l[i], POWER_OF_2, seed_l);
     }
 
     ec_point_t P[8], Q[8], PmQ[8];

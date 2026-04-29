@@ -490,28 +490,42 @@ static void vec_swap_points_8x1x1x1w(vpoint_proj_t *P, vpoint_proj_t *Q, __mmask
 // -----------------------------------------------------------------------------
 // Double Scalar Multiplication k*P + l*Q
 // Using 8x1x1x1-way parallelism (8 independent instances)
-// k and l are arrays of 8 scalars (flattened, stride 9 uint64_t)
+// k and l are arrays of 8 scalars (flattened, stride NWORDS_ORDER).
+// This optimized path is only used for the current lvl1 encrypt tail, where all
+// scalars are publicly bounded by POWER_OF_2 bits.
 // -----------------------------------------------------------------------------
+enum {
+    VEC_BISCALAR_SCALAR_BITS = POWER_OF_2,
+    VEC_BISCALAR_SCALAR_USED_WORDS = (VEC_BISCALAR_SCALAR_BITS + 63) / 64,
+    VEC_BISCALAR_TOP_BITS =
+        VEC_BISCALAR_SCALAR_BITS - 64 * (VEC_BISCALAR_SCALAR_USED_WORDS - 1)
+};
+
+static const uint64_t VEC_BISCALAR_TOP_MASK =
+    (VEC_BISCALAR_TOP_BITS == 64) ? ~UINT64_C(0) :
+                                    ((UINT64_C(1) << VEC_BISCALAR_TOP_BITS) - 1u);
+
+static void
+scalar_clear_biscalar_tail_bits_8x1w(uint64_t scalar[NWORDS_ORDER])
+{
+    scalar[VEC_BISCALAR_SCALAR_USED_WORDS - 1] &= VEC_BISCALAR_TOP_MASK;
+    for (unsigned w = VEC_BISCALAR_SCALAR_USED_WORDS; w < NWORDS_ORDER; w++) {
+        scalar[w] = 0;
+    }
+}
+
 void xDBLMUL_8x1x1x1w(vpoint_proj_t *S,
                       const vpoint_proj_t *P, const uint64_t *k,
                       const vpoint_proj_t *Q, const uint64_t *l,
                       const vpoint_proj_t *PQ,
                       const vfp2_t *A24plus, const vfp2_t *C24)
 {
-    // Use precomp macros for scalar bitlength constants
-    // BITS and NWORDS_ORDER come from fp_constants.h (poke_lvl1: BITS=432, NWORDS_ORDER=7)
     const int SCALAR_WORDS = NWORDS_ORDER;
-    const int SCALAR_BITS = BITS;
-
-    // Top limb only retains TOP_BITS bits
-    // For poke_lvl1: 432 - 64*6 = 432 - 384 = 48 bits
-    enum { TOP_BITS = SCALAR_BITS - 64 * (SCALAR_WORDS - 1) };
-    static const uint64_t TOP_MASK =
-        (TOP_BITS == 64) ? ~UINT64_C(0) : ((UINT64_C(1) << TOP_BITS) - 1);
+    const int SCALAR_BITS = VEC_BISCALAR_SCALAR_BITS;
 
     // Local scalar storage for recoding (per-lane, scalar bits processed serially)
     uint64_t k_t[8][SCALAR_WORDS], l_t[8][SCALAR_WORDS];
-    uint8_t  r_table[8][2 * SCALAR_BITS];
+    uint8_t  r_table[8][2 * VEC_BISCALAR_SCALAR_BITS];
     uint8_t  sigma[8][2];          // per lane (sigma0,sigma1) updated by recoding
     uint8_t  m0_lane[8], n0_lane[8]; // original parity bits (for final selection)
 
@@ -525,9 +539,8 @@ void xDBLMUL_8x1x1x1w(vpoint_proj_t *S,
       memcpy(k_t[lane], k_ptr, SCALAR_WORDS * sizeof(uint64_t));
       memcpy(l_t[lane], l_ptr, SCALAR_WORDS * sizeof(uint64_t));
 
-      // *** 必须：清掉 word[6] 的无效高位，否则移位会污染低位
-      k_t[lane][SCALAR_WORDS - 1] &= TOP_MASK;
-      l_t[lane][SCALAR_WORDS - 1] &= TOP_MASK;
+      scalar_clear_biscalar_tail_bits_8x1w(k_t[lane]);
+      scalar_clear_biscalar_tail_bits_8x1w(l_t[lane]);
 
       m0_lane[lane] = (uint8_t)(k_t[lane][0] & 1);
       n0_lane[lane] = (uint8_t)(l_t[lane][0] & 1);
@@ -541,27 +554,27 @@ void xDBLMUL_8x1x1x1w(vpoint_proj_t *S,
       // m' = m; if even then m'--
       if (m0_lane[lane] == 0) {
           uint64_t borrow = 0;
-          for (int w = 0; w < SCALAR_WORDS; w++) {
+          for (unsigned w = 0; w < VEC_BISCALAR_SCALAR_USED_WORDS; w++) {
               uint64_t x = k_t[lane][w];
               uint64_t y = 1 + borrow;
               k_t[lane][w] = x - y;
               borrow = (x < y);
               if (!borrow) break;
           }
-          k_t[lane][SCALAR_WORDS - 1] &= TOP_MASK; // 保险：避免借位导致高位脏
+          scalar_clear_biscalar_tail_bits_8x1w(k_t[lane]);
       }
 
       // n' = n; if even then n'--
       if (n0_lane[lane] == 0) {
           uint64_t borrow = 0;
-          for (int w = 0; w < SCALAR_WORDS; w++) {
+          for (unsigned w = 0; w < VEC_BISCALAR_SCALAR_USED_WORDS; w++) {
               uint64_t x = l_t[lane][w];
               uint64_t y = 1 + borrow;
               l_t[lane][w] = x - y;
               borrow = (x < y);
               if (!borrow) break;
           }
-          l_t[lane][SCALAR_WORDS - 1] &= TOP_MASK;
+          scalar_clear_biscalar_tail_bits_8x1w(l_t[lane]);
       }
 
         // Recoding loop (Algorithm lines 11-18, implemented in the same style as your code):
@@ -586,7 +599,7 @@ void xDBLMUL_8x1x1x1w(vpoint_proj_t *S,
                 bs2_ip1 = 0;
             } else {
                 uint64_t carry_k = 0, carry_l = 0;
-                for (int w = SCALAR_WORDS - 1; w >= 0; w--) {
+                for (int w = VEC_BISCALAR_SCALAR_USED_WORDS - 1; w >= 0; w--) {
                     uint64_t xk = k_t[lane][w];
                     uint64_t xl = l_t[lane][w];
 
@@ -600,9 +613,8 @@ void xDBLMUL_8x1x1x1w(vpoint_proj_t *S,
                     l_t[lane][w] = nl;
                 }
 
-                // *** 关键：再次清无效高位，确保“SCALAR_BITS 之外永远是 0”
-                k_t[lane][SCALAR_WORDS - 1] &= TOP_MASK;
-                l_t[lane][SCALAR_WORDS - 1] &= TOP_MASK;
+                scalar_clear_biscalar_tail_bits_8x1w(k_t[lane]);
+                scalar_clear_biscalar_tail_bits_8x1w(l_t[lane]);
 
                 bs1_ip1 = (uint8_t)(k_t[lane][0] & 1);
                 bs2_ip1 = (uint8_t)(l_t[lane][0] & 1);
