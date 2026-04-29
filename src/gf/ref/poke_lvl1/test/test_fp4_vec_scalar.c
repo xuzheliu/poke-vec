@@ -71,13 +71,14 @@ copy_fp_t(fp_t *dst, const fp_t *src)
 static int
 run_case(const fp_t a64[4], const fp_t b64[4], const char *label)
 {
-    fp_t scalar_ref[4], vec64[4];
+    fp_t scalar_ref[4], scalar_sqr[4], vec64[4];
     fp52_t a52[4], b52[4], out52[4];
     fp4_52 va, vb, vr;
     int ok = 1;
 
     for (int lane = 0; lane < 4; lane++) {
         fp_mul(&scalar_ref[lane], &a64[lane], &b64[lane]);
+        fp_sqr(&scalar_sqr[lane], &a64[lane]);
         mp_64to52(&a52[lane], &a64[lane]);
         mp_64to52(&b52[lane], &b64[lane]);
     }
@@ -104,6 +105,31 @@ run_case(const fp_t a64[4], const fp_t b64[4], const char *label)
             printf("[FAIL] %s lane %d: scalar/vector mismatch\n", label, lane);
             printf("       scalar[0]=0x%016llx vec[0]=0x%016llx\n",
                    (unsigned long long)scalar_ref[lane][0],
+                   (unsigned long long)vec64[lane][0]);
+            ok = 0;
+        }
+    }
+
+    fp4_montgomery_sqr(&vr, &va);
+    if (!fp4_padding_lanes_zero(&vr)) {
+        printf("[FAIL] %s: fp4 sqr result has nonzero zmm[4] padding lanes\n", label);
+        ok = 0;
+    }
+    fp4_unpack_4elements(out52, &vr);
+
+    for (int lane = 0; lane < 4; lane++) {
+        if (!fp52_lt_p(out52[lane])) {
+            printf("[FAIL] %s lane %d: fp4 sqr result is not strictly less than p\n",
+                   label, lane);
+            ok = 0;
+            continue;
+        }
+
+        mp_52to64(&vec64[lane], &out52[lane]);
+        if (!fp_exact_equal(&scalar_sqr[lane], &vec64[lane])) {
+            printf("[FAIL] %s lane %d: scalar/vector sqr mismatch\n", label, lane);
+            printf("       scalar[0]=0x%016llx vec[0]=0x%016llx\n",
+                   (unsigned long long)scalar_sqr[lane][0],
                    (unsigned long long)vec64[lane][0]);
             ok = 0;
         }

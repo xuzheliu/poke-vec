@@ -48,12 +48,13 @@ set_deterministic_value(fp_t *x, uint64_t seed)
 static int
 run_case(const fp_t *a64, const fp_t *b64, const char *label)
 {
-    fp_t scalar_ref, vec64;
+    fp_t scalar_ref, scalar_sqr, vec64;
     fp52_t a52, b52, lane52;
     fp52_t a_lanes[8], b_lanes[8];
     fp8_52 va, vb, vr;
 
     fp_mul(&scalar_ref, a64, b64);
+    fp_sqr(&scalar_sqr, a64);
 
     mp_64to52(&a52, a64);
     mp_64to52(&b52, b64);
@@ -71,7 +72,17 @@ run_case(const fp_t *a64, const fp_t *b64, const char *label)
     mp_52to64(&vec64, &lane52);
 
     if (!fp_exact_equal(&scalar_ref, &vec64)) {
-        printf("[FAIL] %s\n", label);
+        printf("[FAIL] %s mul\n", label);
+        return 0;
+    }
+
+    fp8_montgomery_sqr(&vr, &va);
+
+    get_channel_8x1w(lane52, &vr, 0);
+    mp_52to64(&vec64, &lane52);
+
+    if (!fp_exact_equal(&scalar_sqr, &vec64)) {
+        printf("[FAIL] %s sqr\n", label);
         return 0;
     }
 
