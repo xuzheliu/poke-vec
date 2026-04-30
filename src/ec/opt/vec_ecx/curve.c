@@ -2240,6 +2240,50 @@ eval_3isog_batch1_poke(ec_point_52t *target, const vfp2_t *coeff4)
 }
 
 static void
+eval_3isog_batch8_padded_poke(ec_point_52t **targets,
+                              int count,
+                              const vfp2_t coeff8[2])
+{
+  ec_point_52t dummy[8];
+  ec_point_52t *batch[8];
+
+  assert(count > 0);
+  assert(count <= 8);
+
+  for (int i = 0; i < count; i++) {
+    batch[i] = targets[i];
+  }
+  for (int i = count; i < 8; i++) {
+    dummy[i] = *targets[count - 1];
+    batch[i] = &dummy[i];
+  }
+
+  eval_3isog_batch8_poke(batch, coeff8);
+}
+
+static void
+eval_3isog_batch4_padded_poke(ec_point_52t **targets,
+                              int count,
+                              const vfp2_t *coeff4)
+{
+  ec_point_52t dummy[4];
+  ec_point_52t *batch[4];
+
+  assert(count > 0);
+  assert(count <= 4);
+
+  for (int i = 0; i < count; i++) {
+    batch[i] = targets[i];
+  }
+  for (int i = count; i < 4; i++) {
+    dummy[i] = *targets[count - 1];
+    batch[i] = &dummy[i];
+  }
+
+  eval_3isog_batch4_poke(batch, coeff4);
+}
+
+static void
 eval_3isog_parallel_poke(ec_point_52t *stack,
                          int nstack,
                          ec_point_52t *pts,
@@ -2324,6 +2368,77 @@ eval_3isog_parallel_poke(ec_point_52t *stack,
   }
   if (use1) {
     eval_3isog_batch1_poke(targets[offset], &coeff4);
+  }
+#if VEC3ISOG_PROFILE
+  eval_end = (uint64_t)cpucycles();
+  vec3isog_profile_totals[VEC3ISOG_PROF_EVAL_IMAGE] += eval_end - eval_start;
+#endif
+}
+
+static void
+eval_3isog_parallel_poke_highpar(ec_point_52t *stack,
+                                 int nstack,
+                                 ec_point_52t *pts,
+                                 const fp4_52 *coeff1_0)
+{
+  eval_3isog_coeff_words_t coeff_words;
+  vfp2_t coeff8[2], coeff4;
+  ec_point_52t *targets[POWER_OF_3 + 6];
+  int batch8_count;
+  int use8_tail;
+  int use4_tail;
+  int remaining;
+  int total = 0;
+  int offset = 0;
+#if VEC3ISOG_PROFILE
+  uint64_t coeff_start;
+  uint64_t eval_start;
+  uint64_t eval_end;
+#endif
+
+  assert(nstack >= 0);
+
+  for (int i = 0; i < nstack; i++) {
+    targets[total++] = &stack[i];
+  }
+  for (int i = 0; i < 6; i++) {
+    targets[total++] = &pts[i];
+  }
+
+  batch8_count = total / 8;
+  remaining = total - 8 * batch8_count;
+  use8_tail = remaining > 4;
+  use4_tail = remaining > 0 && remaining <= 4;
+
+#if VEC3ISOG_PROFILE
+  coeff_start = (uint64_t)cpucycles();
+#endif
+
+  eval_3isog_unpack_coeff_words_poke(&coeff_words, coeff1_0);
+  if (batch8_count > 0 || use8_tail) {
+    eval_3isog_pack_coeff8_poke(coeff8, &coeff_words);
+  }
+  if (use4_tail) {
+    eval_3isog_pack_coeff4_poke(&coeff4, &coeff_words);
+  }
+#if VEC3ISOG_PROFILE
+  eval_start = (uint64_t)cpucycles();
+  vec3isog_profile_totals[VEC3ISOG_PROF_COEFF_BROADCAST] += eval_start - coeff_start;
+  vec3isog_profile_eval_targets += (uint64_t)total;
+  vec3isog_profile_eval_batch8 += (uint64_t)(batch8_count + use8_tail);
+  vec3isog_profile_eval_batch4 += (uint64_t)use4_tail;
+  vec3isog_profile_coeff_layout8 += (uint64_t)(batch8_count > 0 || use8_tail);
+  vec3isog_profile_coeff_layout4 += (uint64_t)use4_tail;
+#endif
+
+  for (int i = 0; i < batch8_count; i++) {
+    eval_3isog_batch8_poke(&targets[offset], coeff8);
+    offset += 8;
+  }
+  if (use8_tail) {
+    eval_3isog_batch8_padded_poke(&targets[offset], remaining, coeff8);
+  } else if (use4_tail) {
+    eval_3isog_batch4_padded_poke(&targets[offset], remaining, &coeff4);
   }
 #if VEC3ISOG_PROFILE
   eval_end = (uint64_t)cpucycles();
@@ -2520,7 +2635,7 @@ void vec_3isog_strategy(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, u
     VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_GET3ISOG, vec3isog_last);
 
     // Evaluate stacked kernel points and six image points with the new isogeny.
-    eval_3isog_parallel_poke(stack, npts, pts, &coeff1_0);
+    eval_3isog_parallel_poke_highpar(stack, npts, pts, &coeff1_0);
 #if VEC3ISOG_PROFILE
     vec3isog_last = (uint64_t)cpucycles();
 #endif
@@ -2545,7 +2660,7 @@ void vec_3isog_strategy(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, u
   VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_GET3ISOG, vec3isog_last);
 
   // Final row: only the six public image points remain.
-  eval_3isog_parallel_poke(NULL, 0, pts, &coeff1_0);
+  eval_3isog_parallel_poke_highpar(NULL, 0, pts, &coeff1_0);
 #if VEC3ISOG_PROFILE
   vec3isog_last = (uint64_t)cpucycles();
 #endif
