@@ -45,27 +45,58 @@
 #define VEC_3ISOG_STRATEGY_E164_STACK_BOUND 16
 
 static const uint8_t vec_3isog_strategy_e164_test[VEC_3ISOG_STRATEGY_E164_LEN] = {
-    82, 41, 20, 10, 5, 3, 1, 1, 1, 1, 2, 1, 1, 1, 5, 2,
-    1, 1, 1, 2, 1, 1, 1, 10, 5, 2, 1, 1, 1, 2, 1, 1,
-    1, 5, 2, 1, 1, 1, 2, 1, 1, 1, 20, 10, 5, 3, 1, 1,
-    1, 1, 2, 1, 1, 1, 5, 2, 1, 1, 1, 2, 1, 1, 1, 10,
-    5, 2, 1, 1, 1, 2, 1, 1, 1, 5, 2, 1, 1, 1, 2, 1,
-    1, 1, 41, 20, 10, 5, 3, 1, 1, 1, 1, 2, 1, 1, 1, 5,
-    2, 1, 1, 1, 2, 1, 1, 1, 10, 5, 2, 1, 1, 1, 2, 1,
-    1, 1, 5, 2, 1, 1, 1, 2, 1, 1, 1, 20, 10, 5, 3, 1,
-    1, 1, 1, 2, 1, 1, 1, 5, 2, 1, 1, 1, 2, 1, 1, 1,
-    10, 5, 2, 1, 1, 1, 2, 1, 1, 1, 5, 2, 1, 1, 1, 2,
-    1, 1, 1
+    57, 41, 27, 17, 10, 5, 1, 1, 1, 3, 2, 1, 4, 3, 2, 1,
+    5, 4, 3, 2, 1, 1, 3, 2, 1, 7, 5, 4, 3, 2, 1, 1,
+    3, 2, 1, 2, 1, 3, 2, 1, 1, 10, 7, 5, 4, 3, 2, 1,
+    1, 3, 2, 1, 2, 1, 3, 2, 1, 1, 3, 2, 1, 3, 2, 1,
+    1, 1, 1, 14, 10, 7, 5, 4, 3, 2, 1, 1, 3, 2, 1, 2,
+    1, 3, 2, 1, 1, 3, 2, 1, 3, 2, 1, 1, 1, 1, 5, 2,
+    2, 1, 3, 2, 1, 1, 1, 4, 3, 2, 1, 22, 12, 7, 6, 5,
+    4, 3, 2, 1, 1, 3, 2, 1, 1, 1, 3, 2, 1, 1, 1, 1,
+    3, 2, 1, 5, 1, 1, 1, 3, 2, 1, 4, 3, 2, 1, 10, 5,
+    1, 1, 1, 3, 2, 1, 4, 3, 2, 1, 5, 4, 3, 2, 1, 1,
+    3, 2, 1
 };
 
+typedef struct vec_3isog_strategy_stats_t {
+    int consumed;
+    int max_stack;
+    int xtpl_steps;
+    int batch8;
+    int batch4;
+    int batch2;
+    int batch1;
+} vec_3isog_strategy_stats_t;
+
+static void
+add_strategy_eval_batches(vec_3isog_strategy_stats_t *stats, int total_targets)
+{
+    stats->batch8 += total_targets / 8;
+    total_targets %= 8;
+    if (total_targets >= 4) {
+        stats->batch4++;
+        total_targets -= 4;
+    }
+    if (total_targets >= 2) {
+        stats->batch2++;
+        total_targets -= 2;
+    }
+    if (total_targets == 1) {
+        stats->batch1++;
+    }
+}
+
 static const char *
-check_vec_3isog_strategy_power_of_3_test(int *consumed_out, int *max_stack_out)
+check_vec_3isog_strategy_power_of_3_test(vec_3isog_strategy_stats_t *stats)
 {
     int stack_index[POWER_OF_3];
     int index = 0;
     int npts = 0;
     int max_npts = 0;
     int ii = 0;
+    int xtpl_steps = 0;
+
+    memset(stats, 0, sizeof(*stats));
 
     for (int row = 1; row < POWER_OF_3; row++) {
         const int target = POWER_OF_3 - row;
@@ -93,14 +124,17 @@ check_vec_3isog_strategy_power_of_3_test(int *consumed_out, int *max_stack_out)
                 return "row overshoot";
             }
             index += (int)m;
+            xtpl_steps += (int)m;
         }
 
         if (npts == 0) {
             return "pop underflow";
         }
+        add_strategy_eval_batches(stats, npts + 6);
         index = stack_index[npts - 1];
         npts--;
     }
+    add_strategy_eval_batches(stats, npts + 6);
 
     if (npts != 0) {
         return "non-empty final stack";
@@ -109,12 +143,9 @@ check_vec_3isog_strategy_power_of_3_test(int *consumed_out, int *max_stack_out)
         return "consumed count mismatch";
     }
 
-    if (consumed_out != NULL) {
-        *consumed_out = ii;
-    }
-    if (max_stack_out != NULL) {
-        *max_stack_out = max_npts;
-    }
+    stats->consumed = ii;
+    stats->max_stack = max_npts;
+    stats->xtpl_steps = xtpl_steps;
     return NULL;
 }
 
@@ -675,16 +706,26 @@ static int test_3isog_strategy_walker(void)
 {
     printf("  Testing vec_3isog strategy walker invariants... ");
 
-    int consumed = 0;
-    int max_stack = 0;
-    const char *failure = check_vec_3isog_strategy_power_of_3_test(&consumed, &max_stack);
+    vec_3isog_strategy_stats_t stats;
+    const char *failure = check_vec_3isog_strategy_power_of_3_test(&stats);
     if (failure != NULL) {
         printf("FAIL (%s)\n", failure);
         return 0;
     }
-    if (consumed != POWER_OF_3 - 1 || max_stack <= 0) {
+    if (stats.consumed != POWER_OF_3 - 1 || stats.max_stack <= 0) {
         printf("FAIL (strategy walker stats consumed=%d max_stack=%d)\n",
-               consumed, max_stack);
+               stats.consumed, stats.max_stack);
+        return 0;
+    }
+    if (stats.xtpl_steps > 573 || stats.batch1 > 41 ||
+        stats.batch1 + stats.batch2 > 93 || stats.max_stack > VEC_3ISOG_STRATEGY_E164_STACK_BOUND) {
+        printf("FAIL (strategy cost shape xtpl=%d max_stack=%d batches 8/4/2/1=%d/%d/%d/%d)\n",
+               stats.xtpl_steps,
+               stats.max_stack,
+               stats.batch8,
+               stats.batch4,
+               stats.batch2,
+               stats.batch1);
         return 0;
     }
 
