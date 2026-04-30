@@ -94,17 +94,20 @@ void fp2_mul_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
     fp8_52 a_re, a_im;
     fp8_52 b_re, b_im;
 
+    /* Normalize each Fp input before fp2 Karatsuba. */
     fp8_reduce_upto_4p_to_p(&a_re, &a->re);
     fp8_reduce_upto_4p_to_p(&a_im, &a->im);
     fp8_reduce_upto_4p_to_p(&b_re, &b->re);
     fp8_reduce_upto_4p_to_p(&b_im, &b->im);
 
+    /* t0 = (a0 + a1)(b0 + b1), t1 = a0*b0, t2 = a1*b1. */
     fp8_add_mod(&t0, &a_re, &a_im);      // t0 = a0 + a1
     fp8_add_mod(&t1, &b_re, &b_im);      // t1 = b0 + b1
     fp8_montgomery_mul(&t0, &t0, &t1);     // t0 = (a0 + a1)(b0 + b1)
     fp8_montgomery_mul(&t1, &a_re, &b_re); // t1 = a0*b0
     fp8_montgomery_mul(&t2, &a_im, &b_im); // t2 = a1*b1
 
+    /* r = (t1 - t2) + ((t0 - t1) - t2)i. */
     fp8_sub_mod(&t0, &t0, &t1);
     fp8_sub_mod(&r->im, &t0, &t2);         // r1 = t0 - t1 - t2
     fp8_sub_mod(&r->re, &t1, &t2);         // r0 = t1 - t2
@@ -118,6 +121,7 @@ void fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a) {
     fp8_reduce_upto_4p_to_p(&a_re, &a->re);
     fp8_reduce_upto_4p_to_p(&a_im, &a->im);
 
+    /* r = (a0 + a1)(a0 - a1) + 2*a0*a1*i. */
     fp8_add_mod(&t0, &a_re, &a_im);              // t0 = a0 + a1
     fp8_sub_mod(&t1, &a_re, &a_im);              // t1 = a0 - a1
     fp8_montgomery_mul(&r->im, &a_re, &a_im);    // r1 = a0*a1

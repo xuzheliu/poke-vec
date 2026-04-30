@@ -1703,9 +1703,12 @@ void get_3_isog_1x2x2x2w(const fp4_52 *P, fp4_52 *C24_A24plus, fp4_52 *coeff1_0)
 {
   fp4_52 t1, t2, t3, t4, t5;
 
+  // Kernel linear forms and evaluation coefficients.
   mp2_hadamard_2x2x2w(coeff1_0, P);     //    coeff1_0 = X+Z                | X-Z           [4p]
   fp4_cond_sub_p(coeff1_0, coeff1_0);
   fp2_sqr_2x2x2w(&t2, coeff1_0);     //          t2 = (X+Z)^2            | (X-Z)^2       [2p]
+
+  // Build the codomain numerator pieces from X, Z, (X+Z)^2, and (X-Z)^2.
   fp2mix3_2x2x2w(&t1, &t3, P, &t2);        //          t1 = X                  | (X-Z)^2       [2p]
                                         //          t3 = X                  | (X+Z)^2       [2p]
   fp2addsub_2x2x2w(&t1, &t1, &t3);         //          t1 = 2X                 | -4XZ          [2p] 
@@ -1722,6 +1725,8 @@ void get_3_isog_1x2x2x2w(const fp4_52 *P, fp4_52 *C24_A24plus, fp4_52 *coeff1_0)
   vec_blend_4x2w(&t5, &t5, &t3, 0x0F);     //         !t5 = 8X^2+8XZ           | 4X^2          [2p]
   mp2_addsub_2x2x2w(&t5, &t5, &t2);        //          t5 = (3X+Z)^2           | 3X^2-2XZ-Z^2  [4p]
   fp4_cond_sub_p(&t5, &t5);
+
+  // Final codomain: C24 | A24plus.
   fp2mix8_2x2x2w(&t1, &t2, &t5, &t4, &t1);   //          t1 = 2Z^2               | 3X^2-2XZ-Z^2  [2p|4p] 
                                         //          t2 = -8XZ               | (3X+Z)^2      [2p|4p]
   fp2_mul_2x2x2w(C24_A24plus, &t1, &t2); // C24_A24plus = -16XZ^3         | (3X^2-2XZ-Z^2)*(3X+Z)^2 [2p]
@@ -1777,9 +1782,12 @@ void xTPL_1x2x2x2w(const fp4_52 *P, fp4_52 *Q, const fp4_52 *C24_A24plus)
 {
   fp4_52 t1, t2, t3, t4, t5;
 
+  // Start from X+Z and X-Z.
   mp2_hadamard_2x2x2w(&t1, P);             //  t1 = X+Z                | X-Z                 [4p]
   fp4_cond_sub_p(&t1, &t1);
   fp2_sqr_2x2x2w(&t2, &t1);             //  t2 = (X+Z)^2            | (X-Z)^2             [2p]
+
+  // Build 2X and 4XZ terms.
   fp2mix3_2x2x2w(&t1, &t3, P, &t2);          //  t1 = X                  | (X-Z)^2             [2p]
                                           //  t3 = X                  | (X+Z)^2             [2p]
   fp2addsub_2x2x2w(&t1, &t3, &t1);           //  t1 = 2X                 | 4XZ                 [2p]
@@ -1789,6 +1797,8 @@ void xTPL_1x2x2x2w(const fp4_52 *P, fp4_52 *Q, const fp4_52 *C24_A24plus)
   fp2_mul_2x2x2w(&t4, C24_A24plus, &t4);//  t4 = C(X-Z)^2           | 4AXZ                [2p]
   fp2mix4_2x2x2w(&t1, &t2, &t4, &t2, &t1);     //  t1 = C(X-Z)^2           | 2X                  [2p]
                                           //  t2 = (X+Z)^2            | 2X                  [2p]
+
+  // Form the two squared factors for tripling.
   fp2_mul_2x2x2w(&t1, &t1, &t2);         // !t1 = C(X^2-Z^2)^2       | 4X^2                [2p]
   vec_blend_4x2w(&t2, &t3, &t1, 0x0F);       //  t2 = 2(X+Z)^2           | 4X^2                [2p]
   fp4_add_mod(&t2, &t2, &t3);                 //  t2 = 4(X+Z)^2           | 4X^2+8XZ            [2p]
@@ -1798,6 +1808,8 @@ void xTPL_1x2x2x2w(const fp4_52 *P, fp4_52 *Q, const fp4_52 *C24_A24plus)
   fp2mix6_2x2x2w(&t5, &t2, &t4, &t1);         //  t5 = C(X-Z)^2+4AXZ      | C(X-Z)^2+4AXZ       [4p]
                                           // !t2 = 4Z^2               | 4X^2                [4p|２p]
   fp2_mul_2x2x2w(&t5, &t5, &t2);         //  t5 = 4Z^2(C(X-Z)^2+4AXZ)| 4X^2(C(X-Z)^2+4AXZ) [2p]
+
+  // Subtract, square, and multiply by the original projective point.
   fp2align_2x2x2w(&t3, &t1);                // !t3 = C(X^2-Z^2)^2       | C(X^2-Z^2)^2        [2p]
   mp_sub_p2_4x2w((__m512i *)&t5, (const __m512i *)&t3, (const __m512i *)&t5);             //  t5 = C(X^2-Z^2)^2-4Z^2(C(X-Z)^2+4AXZ) | C(X^2-Z^2)^2-4X^2(C(X-Z)^2+4AXZ)  [4p]
   fp4_cond_sub_p(&t5, &t5);
@@ -1867,7 +1879,8 @@ void xtpl_stage1681_trace(const fp4_52 *P,
   *t5_after_sub = t5;
 }
 #endif
-void xTPLe(fp4_52 *vP,ec_point_52t *Q,const fp4_52 *C24_A24plus,const int e){
+void xTPLe(fp4_52 *vP, ec_point_52t *Q, const fp4_52 *C24_A24plus, const int e)
+{
   int i;
 #if VEC3ISOG_PROFILE
   vec3isog_profile_register_once();
@@ -1875,8 +1888,9 @@ void xTPLe(fp4_52 *vP,ec_point_52t *Q,const fp4_52 *C24_A24plus,const int e){
   vec3isog_profile_xtpl_iterations += (uint64_t)e;
   VEC3ISOG_PROFILE_BEGIN(vec3isog_xtple_last);
 #endif
-  for(i=0;i<e;i++){
-    xTPL_1x2x2x2w(vP,vP,C24_A24plus);
+
+  for (i = 0; i < e; i++) {
+    xTPL_1x2x2x2w(vP, vP, C24_A24plus);
   }
 #if VEC3ISOG_PROFILE
   {
@@ -1885,8 +1899,11 @@ void xTPLe(fp4_52 *vP,ec_point_52t *Q,const fp4_52 *C24_A24plus,const int e){
     vec3isog_xtple_last = vec3isog_profile_now;
   }
 #endif
-  get_channel_4x2w(Q->X.re, vP,4);get_channel_4x2w(Q->X.im, vP,6);
-  get_channel_4x2w(Q->Z.re, vP,0);get_channel_4x2w(Q->Z.im, vP,2);
+
+  get_channel_4x2w(Q->X.re, vP, 4);
+  get_channel_4x2w(Q->X.im, vP, 6);
+  get_channel_4x2w(Q->Z.re, vP, 0);
+  get_channel_4x2w(Q->Z.im, vP, 2);
 #if VEC3ISOG_PROFILE
   vec3isog_profile_xtple_extract += (uint64_t)cpucycles() - vec3isog_xtple_last;
 #endif
@@ -1997,6 +2014,7 @@ void eval_3_isog_4x2x1x1w(vfp2_t *Q, const vfp2_t *coeff0_1)
 {
   vfp2_t t1;
 
+  // Layout: Q = X | Z | X | Z, coeff0_1 = coeff0 | coeff1 repeated.
   mp2_hadamard_8x1x1w(&t1, Q);
   fp2_mul_8x1x1w(&t1, coeff0_1, &t1);
   mp2_hadamard_8x1x1w(&t1, &t1);
@@ -2007,16 +2025,22 @@ void eval_3_isog_4x2x1x1w(vfp2_t *Q, const vfp2_t *coeff0_1)
 void eval_3_isog_8x1x1x1w(vpoint_proj_t *Q, const vfp2_t *coeff)
 {
   vfp2_t t0, t1, t2, t3;
-  fp2_add_8x1x1w(&t0, &Q->X, &Q->Z);                      // t0 = X+Z
-  fp2_sub_8x1x1w(&t1, &Q->X, &Q->Z);                   // t1 = X-Z
-  fp2_mul_8x1x1w(&t0, &coeff[0], &t0);                // t0 = coeff0*(X+Z)
-  fp2_mul_8x1x1w(&t1, &coeff[1], &t1);                // t1 = coeff1*(X-Z)
-  fp2_add_8x1x1w(&t2, &t0, &t1);                          // t2 = coeff0*(X+Z) + coeff1*(X-Z)
-  fp2_sub_8x1x1w(&t3, &t1, &t0);                       // t3 = coeff1*(X-Z) - coeff0*(X+Z)
-  fp2_sqr_8x1x1w(&t2, &t2);                          // t2 = [coeff0*(X+Z) + coeff1*(X-Z)]^2
-  fp2_sqr_8x1x1w(&t3, &t3);                          // t3 = [coeff1*(X-Z) - coeff0*(X+Z)]^2
-  fp2_mul_8x1x1w(&Q->X, &Q->X, &t2);                  // X3final = X*[coeff0*(X+Z) + coeff1*(X-Z)]^2        
-  fp2_mul_8x1x1w(&Q->Z, &Q->Z, &t3);                  // Z3final = Z*[coeff1*(X-Z) - coeff0*(X+Z)]^2
+
+  // Linear forms.
+  fp2_add_8x1x1w(&t0, &Q->X, &Q->Z);       // t0 = X+Z
+  fp2_sub_8x1x1w(&t1, &Q->X, &Q->Z);       // t1 = X-Z
+
+  // Apply isogeny coefficients.
+  fp2_mul_8x1x1w(&t0, &coeff[0], &t0);     // t0 = coeff0*(X+Z)
+  fp2_mul_8x1x1w(&t1, &coeff[1], &t1);     // t1 = coeff1*(X-Z)
+
+  // Sum/difference, square, then multiply by the original projective coords.
+  fp2_add_8x1x1w(&t2, &t0, &t1);           // t2 = coeff0*(X+Z) + coeff1*(X-Z)
+  fp2_sub_8x1x1w(&t3, &t1, &t0);           // t3 = coeff1*(X-Z) - coeff0*(X+Z)
+  fp2_sqr_8x1x1w(&t2, &t2);                // t2 = [coeff0*(X+Z) + coeff1*(X-Z)]^2
+  fp2_sqr_8x1x1w(&t3, &t3);                // t3 = [coeff1*(X-Z) - coeff0*(X+Z)]^2
+  fp2_mul_8x1x1w(&Q->X, &Q->X, &t2);       // Xfinal = X*t2
+  fp2_mul_8x1x1w(&Q->Z, &Q->Z, &t3);       // Zfinal = Z*t3
 }
 
 #ifdef VEC3ISOG_TEST_DUAL
@@ -2240,6 +2264,7 @@ eval_3isog_parallel_poke(ec_point_52t *stack,
 
   assert(nstack >= 0);
 
+  // Stack points first, followed by the six protocol image points.
   for (int i = 0; i < nstack; i++) {
     targets[total++] = &stack[i];
   }
@@ -2263,6 +2288,8 @@ eval_3isog_parallel_poke(ec_point_52t *stack,
 #if VEC3ISOG_PROFILE
   coeff_start = (uint64_t)cpucycles();
 #endif
+
+  // Broadcast coefficients once in each layout needed by the selected batches.
   eval_3isog_unpack_coeff_words_poke(&coeff_words, coeff1_0);
   if (batch8_count > 0) {
     eval_3isog_pack_coeff8_poke(coeff8, &coeff_words);
@@ -2282,6 +2309,7 @@ eval_3isog_parallel_poke(ec_point_52t *stack,
   vec3isog_profile_coeff_layout4 += (uint64_t)use4_coeff;
 #endif
 
+  // Consume targets in descending vector width: 8, then 4, then 2, then 1.
   for (int i = 0; i < batch8_count; i++) {
     eval_3isog_batch8_poke(&targets[offset], coeff8);
     offset += 8;
@@ -2304,11 +2332,13 @@ eval_3isog_parallel_poke(ec_point_52t *stack,
 }
 
 // pacakge ways is MSB to LSB
-void vec_3isog(ec_point_52t *R,ec_point_52t *A24,ec_point_52t *pts , uint8_t e){
-  fp4_52 vR,C24_A24plus,coeff1_0;
+void vec_3isog(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e)
+{
+  fp4_52 vR, C24_A24plus, coeff1_0;
   int i;
   ec_point_52t R_tmp;
-  vfp2_t coeff[2];vpoint_proj_t P;
+  vfp2_t coeff[2];
+  vpoint_proj_t P;
   fp52_t cf00, cf01, cf10, cf11;
 #if VEC3ISOG_PROFILE
   vec3isog_profile_register_once();
@@ -2318,6 +2348,7 @@ void vec_3isog(ec_point_52t *R,ec_point_52t *A24,ec_point_52t *pts , uint8_t e){
   VEC3ISOG_PROFILE_BEGIN(vec3isog_last);
 #endif
 
+  // Pack A24 = (A24plus : C24) into the 1x2x2x2 field layout.
   for (i = 0; i < 5; i++) {
     C24_A24plus.zmm[i] = _SET(
       (i + 5 < FP52_LIMBS ? A24->Z.im[i + 5] : 0), A24->Z.im[i],
@@ -2326,15 +2357,29 @@ void vec_3isog(ec_point_52t *R,ec_point_52t *A24,ec_point_52t *pts , uint8_t e){
       (i + 5 < FP52_LIMBS ? A24->X.re[i + 5] : 0), A24->X.re[i]);
   }
 
+  // Pack six image points plus the live kernel point R into one 8-way point.
   for (i = 0; i < FP52_LIMBS; i++) {
-    P.X.re.limb[i] = _SET(pts[0].X.re[i],pts[1].X.re[i],pts[2].X.re[i],pts[3].X.re[i],pts[4].X.re[i],pts[5].X.re[i],R->X.re[i],0);
-    P.X.im.limb[i] = _SET(pts[0].X.im[i],pts[1].X.im[i],pts[2].X.im[i],pts[3].X.im[i],pts[4].X.im[i],pts[5].X.im[i],R->X.im[i],0);
-    P.Z.re.limb[i] = _SET(pts[0].Z.re[i],pts[1].Z.re[i],pts[2].Z.re[i],pts[3].Z.re[i],pts[4].Z.re[i],pts[5].Z.re[i],R->Z.re[i],0);
-    P.Z.im.limb[i] = _SET(pts[0].Z.im[i],pts[1].Z.im[i],pts[2].Z.im[i],pts[3].Z.im[i],pts[4].Z.im[i],pts[5].Z.im[i],R->Z.im[i],0);
+    P.X.re.limb[i] = _SET(pts[0].X.re[i], pts[1].X.re[i],
+                          pts[2].X.re[i], pts[3].X.re[i],
+                          pts[4].X.re[i], pts[5].X.re[i],
+                          R->X.re[i], 0);
+    P.X.im.limb[i] = _SET(pts[0].X.im[i], pts[1].X.im[i],
+                          pts[2].X.im[i], pts[3].X.im[i],
+                          pts[4].X.im[i], pts[5].X.im[i],
+                          R->X.im[i], 0);
+    P.Z.re.limb[i] = _SET(pts[0].Z.re[i], pts[1].Z.re[i],
+                          pts[2].Z.re[i], pts[3].Z.re[i],
+                          pts[4].Z.re[i], pts[5].Z.re[i],
+                          R->Z.re[i], 0);
+    P.Z.im.limb[i] = _SET(pts[0].Z.im[i], pts[1].Z.im[i],
+                          pts[2].Z.im[i], pts[3].Z.im[i],
+                          pts[4].Z.im[i], pts[5].Z.im[i],
+                          R->Z.im[i], 0);
   }
   VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_SETUP, vec3isog_last);
 
   for (int row = 0; row < e; row++) {
+    // Repack the current kernel point in the layout expected by xTPLe/get_3_isog.
     for (i = 0; i < 5; i++) {
       vR.zmm[i] = _SET(
         (i + 5 < FP52_LIMBS ? R->X.im[i + 5] : 0), R->X.im[i],
@@ -2344,10 +2389,13 @@ void vec_3isog(ec_point_52t *R,ec_point_52t *A24,ec_point_52t *pts , uint8_t e){
     }
     VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_ROW_PACK_KERNEL, vec3isog_last);
 
-    xTPLe(&vR,&R_tmp,&C24_A24plus,e-row-1);
+    // Move to the row kernel, then derive the 3-isogeny coefficients.
+    xTPLe(&vR, &R_tmp, &C24_A24plus, e - row - 1);
     VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_XTPLE, vec3isog_last);
-    get_3_isog_1x2x2x2w(&vR,&C24_A24plus,&coeff1_0);
+    get_3_isog_1x2x2x2w(&vR, &C24_A24plus, &coeff1_0);
     VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_GET3ISOG, vec3isog_last);
+
+    // Broadcast coeff0/coeff1 into the 8x1x1x1 evaluation layout.
     get_channel_4x2w(cf00, &coeff1_0, 0);
     get_channel_4x2w(cf01, &coeff1_0, 2);
     get_channel_4x2w(cf10, &coeff1_0, 4);
@@ -2361,8 +2409,11 @@ void vec_3isog(ec_point_52t *R,ec_point_52t *A24,ec_point_52t *pts , uint8_t e){
     }
     VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_COEFF_BROADCAST, vec3isog_last);
 
-    eval_3_isog_8x1x1x1w(&P,coeff);
+    // Evaluate all packed image points and the live R point.
+    eval_3_isog_8x1x1x1w(&P, coeff);
     VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_EVAL_IMAGE, vec3isog_last);
+
+    // Lane 1 holds the image of the live R point for the next row.
     get_channel_8x1w(R->X.re, &P.X.re, 1);
     get_channel_8x1w(R->X.im, &P.X.im, 1);
     get_channel_8x1w(R->Z.re, &P.Z.re, 1);
@@ -2370,6 +2421,7 @@ void vec_3isog(ec_point_52t *R,ec_point_52t *A24,ec_point_52t *pts , uint8_t e){
     VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_ROW_EXTRACT_R, vec3isog_last);
   }
 
+  // Unpack the six final image points from lanes 7..2.
   get_channel_8x1w(pts[0].X.re, &P.X.re, 7);
   get_channel_8x1w(pts[0].X.im, &P.X.im, 7);
   get_channel_8x1w(pts[0].Z.re, &P.Z.re, 7);
@@ -2394,10 +2446,12 @@ void vec_3isog(ec_point_52t *R,ec_point_52t *A24,ec_point_52t *pts , uint8_t e){
   get_channel_8x1w(pts[5].X.im, &P.X.im, 2);
   get_channel_8x1w(pts[5].Z.re, &P.Z.re, 2);
   get_channel_8x1w(pts[5].Z.im, &P.Z.im, 2);
-  get_channel_4x2w(A24->X.re,&C24_A24plus,0);
-  get_channel_4x2w(A24->X.im,&C24_A24plus,2);
-  get_channel_4x2w(A24->Z.re,&C24_A24plus,4);
-  get_channel_4x2w(A24->Z.im,&C24_A24plus,6);
+
+  // Unpack the final codomain.
+  get_channel_4x2w(A24->X.re, &C24_A24plus, 0);
+  get_channel_4x2w(A24->X.im, &C24_A24plus, 2);
+  get_channel_4x2w(A24->Z.re, &C24_A24plus, 4);
+  get_channel_4x2w(A24->Z.im, &C24_A24plus, 6);
   VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_FINAL_EXTRACT, vec3isog_last);
 }
 
@@ -2423,6 +2477,7 @@ void vec_3isog_strategy(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, u
   VEC3ISOG_PROFILE_BEGIN(vec3isog_last);
 #endif
 
+  // Pack the starting codomain once; get_3_isog updates it in place each row.
   for (int i = 0; i < 5; i++) {
     C24_A24plus.zmm[i] = _SET(
       (i + 5 < FP52_LIMBS ? A24->Z.im[i + 5] : 0), A24->Z.im[i],
@@ -2435,6 +2490,7 @@ void vec_3isog_strategy(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, u
   for (int row = 1; row < e; row++) {
     const int target = e - row;
 
+    // Current kernel point in 1x2x2x2 layout.
     for (int i = 0; i < 5; i++) {
       vR.zmm[i] = _SET(
         (i + 5 < FP52_LIMBS ? R->X.im[i + 5] : 0), R->X.im[i],
@@ -2444,6 +2500,7 @@ void vec_3isog_strategy(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, u
     }
     VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_ROW_PACK_KERNEL, vec3isog_last);
 
+    // Strategy walk: push intermediate R values, then advance by m triplings.
     while (index < target) {
       assert(npts < VEC_3ISOG_STRATEGY_E164_STACK_BOUND);
       assert(ii < VEC_3ISOG_STRATEGY_E164_LEN);
@@ -2461,11 +2518,14 @@ void vec_3isog_strategy(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, u
     assert(npts > 0);
     get_3_isog_1x2x2x2w(&vR, &C24_A24plus, &coeff1_0);
     VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_GET3ISOG, vec3isog_last);
+
+    // Evaluate stacked kernel points and six image points with the new isogeny.
     eval_3isog_parallel_poke(stack, npts, pts, &coeff1_0);
 #if VEC3ISOG_PROFILE
     vec3isog_last = (uint64_t)cpucycles();
 #endif
 
+    // Pop the previous R for the next row.
     *R = stack[npts - 1];
     index = stack_index[npts - 1];
     npts--;
@@ -2483,6 +2543,8 @@ void vec_3isog_strategy(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, u
 
   get_3_isog_1x2x2x2w(&vR, &C24_A24plus, &coeff1_0);
   VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_GET3ISOG, vec3isog_last);
+
+  // Final row: only the six public image points remain.
   eval_3isog_parallel_poke(NULL, 0, pts, &coeff1_0);
 #if VEC3ISOG_PROFILE
   vec3isog_last = (uint64_t)cpucycles();

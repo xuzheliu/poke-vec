@@ -520,50 +520,305 @@ fp8_montgomery_mul_fips(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
         FP8_MACC52(Z8, Z9, U, pc6);                      \
     } while (0)
 
-#define FP8_CARRY_FROM_2() do { FP8_CARRY52(z2, z3); FP8_CARRY52(z3, z4); FP8_CARRY52(z4, z5); FP8_CARRY52(z5, z6); FP8_CARRY52(z6, z7); FP8_CARRY52(z7, z8); FP8_CARRY52(z8, z9); FP8_CARRY52(z9, z10); FP8_CARRY52(z10, z11); FP8_CARRY52(z11, z12); FP8_CARRY52(z12, z13); FP8_CARRY52(z13, z14); FP8_CARRY52(z14, z15); FP8_CARRY52(z15, z16); FP8_CARRY52(z16, z17); FP8_CARRY52(z17, z18); } while (0)
-#define FP8_CARRY_FROM_3() do { FP8_CARRY52(z3, z4); FP8_CARRY52(z4, z5); FP8_CARRY52(z5, z6); FP8_CARRY52(z6, z7); FP8_CARRY52(z7, z8); FP8_CARRY52(z8, z9); FP8_CARRY52(z9, z10); FP8_CARRY52(z10, z11); FP8_CARRY52(z11, z12); FP8_CARRY52(z12, z13); FP8_CARRY52(z13, z14); FP8_CARRY52(z14, z15); FP8_CARRY52(z15, z16); FP8_CARRY52(z16, z17); FP8_CARRY52(z17, z18); } while (0)
-#define FP8_CARRY_FROM_4() do { FP8_CARRY52(z4, z5); FP8_CARRY52(z5, z6); FP8_CARRY52(z6, z7); FP8_CARRY52(z7, z8); FP8_CARRY52(z8, z9); FP8_CARRY52(z9, z10); FP8_CARRY52(z10, z11); FP8_CARRY52(z11, z12); FP8_CARRY52(z12, z13); FP8_CARRY52(z13, z14); FP8_CARRY52(z14, z15); FP8_CARRY52(z15, z16); FP8_CARRY52(z16, z17); FP8_CARRY52(z17, z18); } while (0)
-#define FP8_CARRY_FROM_5() do { FP8_CARRY52(z5, z6); FP8_CARRY52(z6, z7); FP8_CARRY52(z7, z8); FP8_CARRY52(z8, z9); FP8_CARRY52(z9, z10); FP8_CARRY52(z10, z11); FP8_CARRY52(z11, z12); FP8_CARRY52(z12, z13); FP8_CARRY52(z13, z14); FP8_CARRY52(z14, z15); FP8_CARRY52(z15, z16); FP8_CARRY52(z16, z17); FP8_CARRY52(z17, z18); } while (0)
-#define FP8_CARRY_FROM_6() do { FP8_CARRY52(z6, z7); FP8_CARRY52(z7, z8); FP8_CARRY52(z8, z9); FP8_CARRY52(z9, z10); FP8_CARRY52(z10, z11); FP8_CARRY52(z11, z12); FP8_CARRY52(z12, z13); FP8_CARRY52(z13, z14); FP8_CARRY52(z14, z15); FP8_CARRY52(z15, z16); FP8_CARRY52(z16, z17); FP8_CARRY52(z17, z18); } while (0)
-#define FP8_CARRY_FROM_7() do { FP8_CARRY52(z7, z8); FP8_CARRY52(z8, z9); FP8_CARRY52(z9, z10); FP8_CARRY52(z10, z11); FP8_CARRY52(z11, z12); FP8_CARRY52(z12, z13); FP8_CARRY52(z13, z14); FP8_CARRY52(z14, z15); FP8_CARRY52(z15, z16); FP8_CARRY52(z16, z17); FP8_CARRY52(z17, z18); } while (0)
-#define FP8_CARRY_FROM_8() do { FP8_CARRY52(z8, z9); FP8_CARRY52(z9, z10); FP8_CARRY52(z10, z11); FP8_CARRY52(z11, z12); FP8_CARRY52(z12, z13); FP8_CARRY52(z13, z14); FP8_CARRY52(z14, z15); FP8_CARRY52(z15, z16); FP8_CARRY52(z16, z17); FP8_CARRY52(z17, z18); } while (0)
-#define FP8_CARRY_FROM_9() do { FP8_CARRY52(z9, z10); FP8_CARRY52(z10, z11); FP8_CARRY52(z11, z12); FP8_CARRY52(z12, z13); FP8_CARRY52(z13, z14); FP8_CARRY52(z14, z15); FP8_CARRY52(z15, z16); FP8_CARRY52(z16, z17); FP8_CARRY52(z17, z18); } while (0)
-#define FP8_CARRY_FROM_10() do { FP8_CARRY52(z10, z11); FP8_CARRY52(z11, z12); FP8_CARRY52(z12, z13); FP8_CARRY52(z13, z14); FP8_CARRY52(z14, z15); FP8_CARRY52(z15, z16); FP8_CARRY52(z16, z17); FP8_CARRY52(z17, z18); } while (0)
+#define FP8_CARRY_FROM_2()                     \
+    do {                                       \
+        FP8_CARRY52(z2, z3);                   \
+        FP8_CARRY52(z3, z4);                   \
+        FP8_CARRY52(z4, z5);                   \
+        FP8_CARRY52(z5, z6);                   \
+        FP8_CARRY52(z6, z7);                   \
+        FP8_CARRY52(z7, z8);                   \
+        FP8_CARRY52(z8, z9);                   \
+        FP8_CARRY52(z9, z10);                  \
+        FP8_CARRY52(z10, z11);                 \
+        FP8_CARRY52(z11, z12);                 \
+        FP8_CARRY52(z12, z13);                 \
+        FP8_CARRY52(z13, z14);                 \
+        FP8_CARRY52(z14, z15);                 \
+        FP8_CARRY52(z15, z16);                 \
+        FP8_CARRY52(z16, z17);                 \
+        FP8_CARRY52(z17, z18);                 \
+    } while (0)
 
+#define FP8_CARRY_FROM_3()                     \
+    do {                                       \
+        FP8_CARRY52(z3, z4);                   \
+        FP8_CARRY52(z4, z5);                   \
+        FP8_CARRY52(z5, z6);                   \
+        FP8_CARRY52(z6, z7);                   \
+        FP8_CARRY52(z7, z8);                   \
+        FP8_CARRY52(z8, z9);                   \
+        FP8_CARRY52(z9, z10);                  \
+        FP8_CARRY52(z10, z11);                 \
+        FP8_CARRY52(z11, z12);                 \
+        FP8_CARRY52(z12, z13);                 \
+        FP8_CARRY52(z13, z14);                 \
+        FP8_CARRY52(z14, z15);                 \
+        FP8_CARRY52(z15, z16);                 \
+        FP8_CARRY52(z16, z17);                 \
+        FP8_CARRY52(z17, z18);                 \
+    } while (0)
+
+#define FP8_CARRY_FROM_4()                     \
+    do {                                       \
+        FP8_CARRY52(z4, z5);                   \
+        FP8_CARRY52(z5, z6);                   \
+        FP8_CARRY52(z6, z7);                   \
+        FP8_CARRY52(z7, z8);                   \
+        FP8_CARRY52(z8, z9);                   \
+        FP8_CARRY52(z9, z10);                  \
+        FP8_CARRY52(z10, z11);                 \
+        FP8_CARRY52(z11, z12);                 \
+        FP8_CARRY52(z12, z13);                 \
+        FP8_CARRY52(z13, z14);                 \
+        FP8_CARRY52(z14, z15);                 \
+        FP8_CARRY52(z15, z16);                 \
+        FP8_CARRY52(z16, z17);                 \
+        FP8_CARRY52(z17, z18);                 \
+    } while (0)
+
+#define FP8_CARRY_FROM_5()                     \
+    do {                                       \
+        FP8_CARRY52(z5, z6);                   \
+        FP8_CARRY52(z6, z7);                   \
+        FP8_CARRY52(z7, z8);                   \
+        FP8_CARRY52(z8, z9);                   \
+        FP8_CARRY52(z9, z10);                  \
+        FP8_CARRY52(z10, z11);                 \
+        FP8_CARRY52(z11, z12);                 \
+        FP8_CARRY52(z12, z13);                 \
+        FP8_CARRY52(z13, z14);                 \
+        FP8_CARRY52(z14, z15);                 \
+        FP8_CARRY52(z15, z16);                 \
+        FP8_CARRY52(z16, z17);                 \
+        FP8_CARRY52(z17, z18);                 \
+    } while (0)
+
+#define FP8_CARRY_FROM_6()                     \
+    do {                                       \
+        FP8_CARRY52(z6, z7);                   \
+        FP8_CARRY52(z7, z8);                   \
+        FP8_CARRY52(z8, z9);                   \
+        FP8_CARRY52(z9, z10);                  \
+        FP8_CARRY52(z10, z11);                 \
+        FP8_CARRY52(z11, z12);                 \
+        FP8_CARRY52(z12, z13);                 \
+        FP8_CARRY52(z13, z14);                 \
+        FP8_CARRY52(z14, z15);                 \
+        FP8_CARRY52(z15, z16);                 \
+        FP8_CARRY52(z16, z17);                 \
+        FP8_CARRY52(z17, z18);                 \
+    } while (0)
+
+#define FP8_CARRY_FROM_7()                     \
+    do {                                       \
+        FP8_CARRY52(z7, z8);                   \
+        FP8_CARRY52(z8, z9);                   \
+        FP8_CARRY52(z9, z10);                  \
+        FP8_CARRY52(z10, z11);                 \
+        FP8_CARRY52(z11, z12);                 \
+        FP8_CARRY52(z12, z13);                 \
+        FP8_CARRY52(z13, z14);                 \
+        FP8_CARRY52(z14, z15);                 \
+        FP8_CARRY52(z15, z16);                 \
+        FP8_CARRY52(z16, z17);                 \
+        FP8_CARRY52(z17, z18);                 \
+    } while (0)
+
+#define FP8_CARRY_FROM_8()                     \
+    do {                                       \
+        FP8_CARRY52(z8, z9);                   \
+        FP8_CARRY52(z9, z10);                  \
+        FP8_CARRY52(z10, z11);                 \
+        FP8_CARRY52(z11, z12);                 \
+        FP8_CARRY52(z12, z13);                 \
+        FP8_CARRY52(z13, z14);                 \
+        FP8_CARRY52(z14, z15);                 \
+        FP8_CARRY52(z15, z16);                 \
+        FP8_CARRY52(z16, z17);                 \
+        FP8_CARRY52(z17, z18);                 \
+    } while (0)
+
+#define FP8_CARRY_FROM_9()                     \
+    do {                                       \
+        FP8_CARRY52(z9, z10);                  \
+        FP8_CARRY52(z10, z11);                 \
+        FP8_CARRY52(z11, z12);                 \
+        FP8_CARRY52(z12, z13);                 \
+        FP8_CARRY52(z13, z14);                 \
+        FP8_CARRY52(z14, z15);                 \
+        FP8_CARRY52(z15, z16);                 \
+        FP8_CARRY52(z16, z17);                 \
+        FP8_CARRY52(z17, z18);                 \
+    } while (0)
+
+#define FP8_CARRY_FROM_10()                    \
+    do {                                       \
+        FP8_CARRY52(z10, z11);                 \
+        FP8_CARRY52(z11, z12);                 \
+        FP8_CARRY52(z12, z13);                 \
+        FP8_CARRY52(z13, z14);                 \
+        FP8_CARRY52(z14, z15);                 \
+        FP8_CARRY52(z15, z16);                 \
+        FP8_CARRY52(z16, z17);                 \
+        FP8_CARRY52(z17, z18);                 \
+    } while (0)
+
+    /* Schoolbook product, grouped by output limb. */
     FP8_MACC52(z0, z1, a0, b0);
-    FP8_MACC52(z1, z2, a0, b1); FP8_MACC52(z1, z2, a1, b0);
-    FP8_MACC52(z2, z3, a0, b2); FP8_MACC52(z2, z3, a1, b1); FP8_MACC52(z2, z3, a2, b0);
-    FP8_MACC52(z3, z4, a0, b3); FP8_MACC52(z3, z4, a1, b2); FP8_MACC52(z3, z4, a2, b1); FP8_MACC52(z3, z4, a3, b0);
-    FP8_MACC52(z4, z5, a0, b4); FP8_MACC52(z4, z5, a1, b3); FP8_MACC52(z4, z5, a2, b2); FP8_MACC52(z4, z5, a3, b1); FP8_MACC52(z4, z5, a4, b0);
-    FP8_MACC52(z5, z6, a0, b5); FP8_MACC52(z5, z6, a1, b4); FP8_MACC52(z5, z6, a2, b3); FP8_MACC52(z5, z6, a3, b2); FP8_MACC52(z5, z6, a4, b1); FP8_MACC52(z5, z6, a5, b0);
-    FP8_MACC52(z6, z7, a0, b6); FP8_MACC52(z6, z7, a1, b5); FP8_MACC52(z6, z7, a2, b4); FP8_MACC52(z6, z7, a3, b3); FP8_MACC52(z6, z7, a4, b2); FP8_MACC52(z6, z7, a5, b1); FP8_MACC52(z6, z7, a6, b0);
-    FP8_MACC52(z7, z8, a0, b7); FP8_MACC52(z7, z8, a1, b6); FP8_MACC52(z7, z8, a2, b5); FP8_MACC52(z7, z8, a3, b4); FP8_MACC52(z7, z8, a4, b3); FP8_MACC52(z7, z8, a5, b2); FP8_MACC52(z7, z8, a6, b1); FP8_MACC52(z7, z8, a7, b0);
-    FP8_MACC52(z8, z9, a0, b8); FP8_MACC52(z8, z9, a1, b7); FP8_MACC52(z8, z9, a2, b6); FP8_MACC52(z8, z9, a3, b5); FP8_MACC52(z8, z9, a4, b4); FP8_MACC52(z8, z9, a5, b3); FP8_MACC52(z8, z9, a6, b2); FP8_MACC52(z8, z9, a7, b1); FP8_MACC52(z8, z9, a8, b0);
-    FP8_MACC52(z9, z10, a1, b8); FP8_MACC52(z9, z10, a2, b7); FP8_MACC52(z9, z10, a3, b6); FP8_MACC52(z9, z10, a4, b5); FP8_MACC52(z9, z10, a5, b4); FP8_MACC52(z9, z10, a6, b3); FP8_MACC52(z9, z10, a7, b2); FP8_MACC52(z9, z10, a8, b1);
-    FP8_MACC52(z10, z11, a2, b8); FP8_MACC52(z10, z11, a3, b7); FP8_MACC52(z10, z11, a4, b6); FP8_MACC52(z10, z11, a5, b5); FP8_MACC52(z10, z11, a6, b4); FP8_MACC52(z10, z11, a7, b3); FP8_MACC52(z10, z11, a8, b2);
-    FP8_MACC52(z11, z12, a3, b8); FP8_MACC52(z11, z12, a4, b7); FP8_MACC52(z11, z12, a5, b6); FP8_MACC52(z11, z12, a6, b5); FP8_MACC52(z11, z12, a7, b4); FP8_MACC52(z11, z12, a8, b3);
-    FP8_MACC52(z12, z13, a4, b8); FP8_MACC52(z12, z13, a5, b7); FP8_MACC52(z12, z13, a6, b6); FP8_MACC52(z12, z13, a7, b5); FP8_MACC52(z12, z13, a8, b4);
-    FP8_MACC52(z13, z14, a5, b8); FP8_MACC52(z13, z14, a6, b7); FP8_MACC52(z13, z14, a7, b6); FP8_MACC52(z13, z14, a8, b5);
-    FP8_MACC52(z14, z15, a6, b8); FP8_MACC52(z14, z15, a7, b7); FP8_MACC52(z14, z15, a8, b6);
-    FP8_MACC52(z15, z16, a7, b8); FP8_MACC52(z15, z16, a8, b7);
+
+    FP8_MACC52(z1, z2, a0, b1);
+    FP8_MACC52(z1, z2, a1, b0);
+
+    FP8_MACC52(z2, z3, a0, b2);
+    FP8_MACC52(z2, z3, a1, b1);
+    FP8_MACC52(z2, z3, a2, b0);
+
+    FP8_MACC52(z3, z4, a0, b3);
+    FP8_MACC52(z3, z4, a1, b2);
+    FP8_MACC52(z3, z4, a2, b1);
+    FP8_MACC52(z3, z4, a3, b0);
+
+    FP8_MACC52(z4, z5, a0, b4);
+    FP8_MACC52(z4, z5, a1, b3);
+    FP8_MACC52(z4, z5, a2, b2);
+    FP8_MACC52(z4, z5, a3, b1);
+    FP8_MACC52(z4, z5, a4, b0);
+
+    FP8_MACC52(z5, z6, a0, b5);
+    FP8_MACC52(z5, z6, a1, b4);
+    FP8_MACC52(z5, z6, a2, b3);
+    FP8_MACC52(z5, z6, a3, b2);
+    FP8_MACC52(z5, z6, a4, b1);
+    FP8_MACC52(z5, z6, a5, b0);
+
+    FP8_MACC52(z6, z7, a0, b6);
+    FP8_MACC52(z6, z7, a1, b5);
+    FP8_MACC52(z6, z7, a2, b4);
+    FP8_MACC52(z6, z7, a3, b3);
+    FP8_MACC52(z6, z7, a4, b2);
+    FP8_MACC52(z6, z7, a5, b1);
+    FP8_MACC52(z6, z7, a6, b0);
+
+    FP8_MACC52(z7, z8, a0, b7);
+    FP8_MACC52(z7, z8, a1, b6);
+    FP8_MACC52(z7, z8, a2, b5);
+    FP8_MACC52(z7, z8, a3, b4);
+    FP8_MACC52(z7, z8, a4, b3);
+    FP8_MACC52(z7, z8, a5, b2);
+    FP8_MACC52(z7, z8, a6, b1);
+    FP8_MACC52(z7, z8, a7, b0);
+
+    FP8_MACC52(z8, z9, a0, b8);
+    FP8_MACC52(z8, z9, a1, b7);
+    FP8_MACC52(z8, z9, a2, b6);
+    FP8_MACC52(z8, z9, a3, b5);
+    FP8_MACC52(z8, z9, a4, b4);
+    FP8_MACC52(z8, z9, a5, b3);
+    FP8_MACC52(z8, z9, a6, b2);
+    FP8_MACC52(z8, z9, a7, b1);
+    FP8_MACC52(z8, z9, a8, b0);
+
+    FP8_MACC52(z9, z10, a1, b8);
+    FP8_MACC52(z9, z10, a2, b7);
+    FP8_MACC52(z9, z10, a3, b6);
+    FP8_MACC52(z9, z10, a4, b5);
+    FP8_MACC52(z9, z10, a5, b4);
+    FP8_MACC52(z9, z10, a6, b3);
+    FP8_MACC52(z9, z10, a7, b2);
+    FP8_MACC52(z9, z10, a8, b1);
+
+    FP8_MACC52(z10, z11, a2, b8);
+    FP8_MACC52(z10, z11, a3, b7);
+    FP8_MACC52(z10, z11, a4, b6);
+    FP8_MACC52(z10, z11, a5, b5);
+    FP8_MACC52(z10, z11, a6, b4);
+    FP8_MACC52(z10, z11, a7, b3);
+    FP8_MACC52(z10, z11, a8, b2);
+
+    FP8_MACC52(z11, z12, a3, b8);
+    FP8_MACC52(z11, z12, a4, b7);
+    FP8_MACC52(z11, z12, a5, b6);
+    FP8_MACC52(z11, z12, a6, b5);
+    FP8_MACC52(z11, z12, a7, b4);
+    FP8_MACC52(z11, z12, a8, b3);
+
+    FP8_MACC52(z12, z13, a4, b8);
+    FP8_MACC52(z12, z13, a5, b7);
+    FP8_MACC52(z12, z13, a6, b6);
+    FP8_MACC52(z12, z13, a7, b5);
+    FP8_MACC52(z12, z13, a8, b4);
+
+    FP8_MACC52(z13, z14, a5, b8);
+    FP8_MACC52(z13, z14, a6, b7);
+    FP8_MACC52(z13, z14, a7, b6);
+    FP8_MACC52(z13, z14, a8, b5);
+
+    FP8_MACC52(z14, z15, a6, b8);
+    FP8_MACC52(z14, z15, a7, b7);
+    FP8_MACC52(z14, z15, a8, b6);
+
+    FP8_MACC52(z15, z16, a7, b8);
+    FP8_MACC52(z15, z16, a8, b7);
+
     FP8_MACC52(z16, z17, a8, b8);
 
-    FP8_CARRY52(z0, z1); FP8_CARRY52(z1, z2); FP8_CARRY52(z2, z3);
-    FP8_CARRY52(z3, z4); FP8_CARRY52(z4, z5); FP8_CARRY52(z5, z6);
-    FP8_CARRY52(z6, z7); FP8_CARRY52(z7, z8); FP8_CARRY52(z8, z9);
-    FP8_CARRY52(z9, z10); FP8_CARRY52(z10, z11); FP8_CARRY52(z11, z12);
-    FP8_CARRY52(z12, z13); FP8_CARRY52(z13, z14); FP8_CARRY52(z14, z15);
-    FP8_CARRY52(z15, z16); FP8_CARRY52(z16, z17); FP8_CARRY52(z17, z18);
+    /* Normalize the 18-limb product before the Montgomery folds. */
+    FP8_CARRY52(z0, z1);
+    FP8_CARRY52(z1, z2);
+    FP8_CARRY52(z2, z3);
+    FP8_CARRY52(z3, z4);
+    FP8_CARRY52(z4, z5);
+    FP8_CARRY52(z5, z6);
+    FP8_CARRY52(z6, z7);
+    FP8_CARRY52(z7, z8);
+    FP8_CARRY52(z8, z9);
+    FP8_CARRY52(z9, z10);
+    FP8_CARRY52(z10, z11);
+    FP8_CARRY52(z11, z12);
+    FP8_CARRY52(z12, z13);
+    FP8_CARRY52(z13, z14);
+    FP8_CARRY52(z14, z15);
+    FP8_CARRY52(z15, z16);
+    FP8_CARRY52(z16, z17);
+    FP8_CARRY52(z17, z18);
 
-    u = z0; FP8_REDC_POKE(u, z2, z3, z4, z5, z6, z7, z8, z9); FP8_CARRY_FROM_2();
-    u = z1; FP8_REDC_POKE(u, z3, z4, z5, z6, z7, z8, z9, z10); FP8_CARRY_FROM_3();
-    u = z2; FP8_REDC_POKE(u, z4, z5, z6, z7, z8, z9, z10, z11); FP8_CARRY_FROM_4();
-    u = z3; FP8_REDC_POKE(u, z5, z6, z7, z8, z9, z10, z11, z12); FP8_CARRY_FROM_5();
-    u = z4; FP8_REDC_POKE(u, z6, z7, z8, z9, z10, z11, z12, z13); FP8_CARRY_FROM_6();
-    u = z5; FP8_REDC_POKE(u, z7, z8, z9, z10, z11, z12, z13, z14); FP8_CARRY_FROM_7();
-    u = z6; FP8_REDC_POKE(u, z8, z9, z10, z11, z12, z13, z14, z15); FP8_CARRY_FROM_8();
-    u = z7; FP8_REDC_POKE(u, z9, z10, z11, z12, z13, z14, z15, z16); FP8_CARRY_FROM_9();
-    u = z8; FP8_REDC_POKE(u, z10, z11, z12, z13, z14, z15, z16, z17); FP8_CARRY_FROM_10();
+    /* Nine Montgomery folds; p0 = -1 mod 2^52, so u is the active low limb. */
+    u = z0;
+    FP8_REDC_POKE(u, z2, z3, z4, z5, z6, z7, z8, z9);
+    FP8_CARRY_FROM_2();
+
+    u = z1;
+    FP8_REDC_POKE(u, z3, z4, z5, z6, z7, z8, z9, z10);
+    FP8_CARRY_FROM_3();
+
+    u = z2;
+    FP8_REDC_POKE(u, z4, z5, z6, z7, z8, z9, z10, z11);
+    FP8_CARRY_FROM_4();
+
+    u = z3;
+    FP8_REDC_POKE(u, z5, z6, z7, z8, z9, z10, z11, z12);
+    FP8_CARRY_FROM_5();
+
+    u = z4;
+    FP8_REDC_POKE(u, z6, z7, z8, z9, z10, z11, z12, z13);
+    FP8_CARRY_FROM_6();
+
+    u = z5;
+    FP8_REDC_POKE(u, z7, z8, z9, z10, z11, z12, z13, z14);
+    FP8_CARRY_FROM_7();
+
+    u = z6;
+    FP8_REDC_POKE(u, z8, z9, z10, z11, z12, z13, z14, z15);
+    FP8_CARRY_FROM_8();
+
+    u = z7;
+    FP8_REDC_POKE(u, z9, z10, z11, z12, z13, z14, z15, z16);
+    FP8_CARRY_FROM_9();
+
+    u = z8;
+    FP8_REDC_POKE(u, z10, z11, z12, z13, z14, z15, z16, z17);
+    FP8_CARRY_FROM_10();
 
     r->limb[0] = z9;
     r->limb[1] = z10;
@@ -626,24 +881,90 @@ fp8_sqr_logical_product(__m512i z[FP8_PRODUCT_LIMBS], const fp8_52 *a)
 {
     __m512i ad[FP52_LIMBS];
 
-#pragma unroll
-    for (int i = 0; i < FP8_PRODUCT_LIMBS; i++) {
-        z[i] = VZERO;
-    }
+    z[0] = VZERO;
+    z[1] = VZERO;
+    z[2] = VZERO;
+    z[3] = VZERO;
+    z[4] = VZERO;
+    z[5] = VZERO;
+    z[6] = VZERO;
+    z[7] = VZERO;
+    z[8] = VZERO;
+    z[9] = VZERO;
+    z[10] = VZERO;
+    z[11] = VZERO;
+    z[12] = VZERO;
+    z[13] = VZERO;
+    z[14] = VZERO;
+    z[15] = VZERO;
+    z[16] = VZERO;
+    z[17] = VZERO;
+    z[18] = VZERO;
 
-#pragma unroll
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        ad[i] = a->limb[i];
-    }
+    ad[0] = a->limb[0];
+    ad[1] = a->limb[1];
+    ad[2] = a->limb[2];
+    ad[3] = a->limb[3];
+    ad[4] = a->limb[4];
+    ad[5] = a->limb[5];
+    ad[6] = a->limb[6];
+    ad[7] = a->limb[7];
+    ad[8] = a->limb[8];
 
-#pragma unroll
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        FP8_MACC52(z[2 * i], z[(2 * i) + 1], ad[i], ad[i]);
-#pragma unroll
-        for (int j = i + 1; j < FP52_LIMBS; j++) {
-            FP8_MACC52X2(z[i + j], z[i + j + 1], ad[i], ad[j]);
-        }
-    }
+    /* Logical square product. Diagonal terms use MACC52, off-diagonals use 2x. */
+    FP8_MACC52(z[0], z[1], ad[0], ad[0]);
+    FP8_MACC52X2(z[1], z[2], ad[0], ad[1]);
+    FP8_MACC52X2(z[2], z[3], ad[0], ad[2]);
+    FP8_MACC52X2(z[3], z[4], ad[0], ad[3]);
+    FP8_MACC52X2(z[4], z[5], ad[0], ad[4]);
+    FP8_MACC52X2(z[5], z[6], ad[0], ad[5]);
+    FP8_MACC52X2(z[6], z[7], ad[0], ad[6]);
+    FP8_MACC52X2(z[7], z[8], ad[0], ad[7]);
+    FP8_MACC52X2(z[8], z[9], ad[0], ad[8]);
+
+    FP8_MACC52(z[2], z[3], ad[1], ad[1]);
+    FP8_MACC52X2(z[3], z[4], ad[1], ad[2]);
+    FP8_MACC52X2(z[4], z[5], ad[1], ad[3]);
+    FP8_MACC52X2(z[5], z[6], ad[1], ad[4]);
+    FP8_MACC52X2(z[6], z[7], ad[1], ad[5]);
+    FP8_MACC52X2(z[7], z[8], ad[1], ad[6]);
+    FP8_MACC52X2(z[8], z[9], ad[1], ad[7]);
+    FP8_MACC52X2(z[9], z[10], ad[1], ad[8]);
+
+    FP8_MACC52(z[4], z[5], ad[2], ad[2]);
+    FP8_MACC52X2(z[5], z[6], ad[2], ad[3]);
+    FP8_MACC52X2(z[6], z[7], ad[2], ad[4]);
+    FP8_MACC52X2(z[7], z[8], ad[2], ad[5]);
+    FP8_MACC52X2(z[8], z[9], ad[2], ad[6]);
+    FP8_MACC52X2(z[9], z[10], ad[2], ad[7]);
+    FP8_MACC52X2(z[10], z[11], ad[2], ad[8]);
+
+    FP8_MACC52(z[6], z[7], ad[3], ad[3]);
+    FP8_MACC52X2(z[7], z[8], ad[3], ad[4]);
+    FP8_MACC52X2(z[8], z[9], ad[3], ad[5]);
+    FP8_MACC52X2(z[9], z[10], ad[3], ad[6]);
+    FP8_MACC52X2(z[10], z[11], ad[3], ad[7]);
+    FP8_MACC52X2(z[11], z[12], ad[3], ad[8]);
+
+    FP8_MACC52(z[8], z[9], ad[4], ad[4]);
+    FP8_MACC52X2(z[9], z[10], ad[4], ad[5]);
+    FP8_MACC52X2(z[10], z[11], ad[4], ad[6]);
+    FP8_MACC52X2(z[11], z[12], ad[4], ad[7]);
+    FP8_MACC52X2(z[12], z[13], ad[4], ad[8]);
+
+    FP8_MACC52(z[10], z[11], ad[5], ad[5]);
+    FP8_MACC52X2(z[11], z[12], ad[5], ad[6]);
+    FP8_MACC52X2(z[12], z[13], ad[5], ad[7]);
+    FP8_MACC52X2(z[13], z[14], ad[5], ad[8]);
+
+    FP8_MACC52(z[12], z[13], ad[6], ad[6]);
+    FP8_MACC52X2(z[13], z[14], ad[6], ad[7]);
+    FP8_MACC52X2(z[14], z[15], ad[6], ad[8]);
+
+    FP8_MACC52(z[14], z[15], ad[7], ad[7]);
+    FP8_MACC52X2(z[15], z[16], ad[7], ad[8]);
+
+    FP8_MACC52(z[16], z[17], ad[8], ad[8]);
 }
 
 #define FP8_PRODUCT_CARRY_FROM(Z, FIRST)               \
@@ -703,11 +1024,27 @@ fp8_rdc_mont_fips_logical(fp8_52 *r, const __m512i in[FP8_PRODUCT_LIMBS])
     const __m512i pc5 = VSET1(P52[7]);
     const __m512i pc6 = VSET1(P52[8]);
 
-#pragma unroll
-    for (int i = 0; i < FP8_PRODUCT_LIMBS; i++) {
-        z[i] = in[i];
-    }
+    z[0] = in[0];
+    z[1] = in[1];
+    z[2] = in[2];
+    z[3] = in[3];
+    z[4] = in[4];
+    z[5] = in[5];
+    z[6] = in[6];
+    z[7] = in[7];
+    z[8] = in[8];
+    z[9] = in[9];
+    z[10] = in[10];
+    z[11] = in[11];
+    z[12] = in[12];
+    z[13] = in[13];
+    z[14] = in[14];
+    z[15] = in[15];
+    z[16] = in[16];
+    z[17] = in[17];
+    z[18] = in[18];
 
+    /* Same nine Montgomery folds as fp8_montgomery_mul_fips. */
     FP8_PRODUCT_CARRY_FROM(z, 0);
     FP8_REDC_STEP(z, 0);
     FP8_REDC_STEP(z, 1);
@@ -719,10 +1056,15 @@ fp8_rdc_mont_fips_logical(fp8_52 *r, const __m512i in[FP8_PRODUCT_LIMBS])
     FP8_REDC_STEP(z, 7);
     FP8_REDC_STEP(z, 8);
 
-#pragma unroll
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        r->limb[i] = z[i + FP52_LIMBS];
-    }
+    r->limb[0] = z[9];
+    r->limb[1] = z[10];
+    r->limb[2] = z[11];
+    r->limb[3] = z[12];
+    r->limb[4] = z[13];
+    r->limb[5] = z[14];
+    r->limb[6] = z[15];
+    r->limb[7] = z[16];
+    r->limb[8] = z[17];
     fp8_cond_sub_p(r, r);
 }
 
