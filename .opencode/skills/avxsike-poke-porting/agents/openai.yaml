@@ -1,0 +1,4 @@
+interface:
+  display_name: "AVXSIKE POKE Porting"
+  short_description: "Port AVXSIKE snippets into poke-vec vector kernels."
+  default_prompt: "Use this skill to port an AVXSIKE/SIKEp434 vector snippet into the poke-vec codebase while preserving AVXSIKE kernel style and adapting field reduction, naming, lane layout, and tests."

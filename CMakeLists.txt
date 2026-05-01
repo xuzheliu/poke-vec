@@ -10,6 +10,7 @@ option(ENABLE_STRICT "Build with strict compile options." OFF)
 option(ENABLE_TESTS  "Enable compilation of tests." ON)
 option(ENABLE_CT_TESTING  "Enable compilation for constant time testing." OFF)
 option(ENABLE_GMP_BUILD "Download and build external version of GMP" OFF)
+option(POKE_REF_PROFILE "Enable reference POKE keygen/decrypt profiling output." OFF)
 
 if (NOT DEFINED POKE_BUILD_TYPE)
 	SET(POKE_BUILD_TYPE "ref")

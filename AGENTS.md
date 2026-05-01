@@ -1,6 +1,6 @@
 # AGENTS.md — poke-vec Knowledge Base
 
-**Updated:** 2026-04-29
+**Updated:** 2026-05-01
 **Project:** C99 isogeny-based post-quantum cryptography (POKE + INKE protocols)
 
 ## OVERVIEW
@@ -26,6 +26,7 @@ poke-vec/
 │   ├── klpt/ref/          # KLPT algorithm (ideal decomposition)
 │   ├── id2iso/ref/        # Ideal-to-isogeny translation
 │   ├── hd/ref/            # Higher-dimensional (theta-based) isogenies
+│   ├── hd/opt/            # Planned AVX-512IFMA HD theta optimization skeleton
 │   ├── poke/ref/          # Reference protocol layer: POKE + INKE
 │   ├── poke/opt/          # Optimized lvl1 POKE protocol path + vector regressions
 │   └── precomp/ref/       # Generated C constants (per variant)
@@ -45,6 +46,7 @@ poke-vec/
 | KLPT algorithm | `src/klpt/ref/klptx/`, per-variant `klpt.c` |
 | Ideal-to-isogeny | `src/id2iso/ref/id2isox/id2iso.c` |
 | HD theta isogenies | `src/hd/ref/hdx/theta_isogenies.c` |
+| HD theta opt plan | `src/hd/opt/DESIGN.md` |
 | Protocol entry points | `src/poke/ref/pokex/poke.c`, `src/poke/opt/pokex/poke.c`, `src/poke/ref/inkex/inke.c` |
 | PKE/KEM-style API | `keygen`, `encrypt`, `decrypt`, `encaps`, `decaps` declared in `src/poke/ref/include/poke.h` / `inke.h` |
 | Generated constants | `src/precomp/ref/<variant>/include/` |
@@ -63,11 +65,12 @@ Modules use a **`<module>x/` pattern** for variant-independent shared code compi
 - `src/poke/opt/pokex/` — optimized lvl1 POKE protocol core (`poke.c`) plus protocol-shaped vector tests
 - `src/poke/ref/inkex/` — INKE protocol core
 - `src/hd/ref/hdx/` — theta structure + isogenies
+- `src/hd/opt/hdx/` — planned AVX-512IFMA theta kernels; currently a skeleton
 - `src/id2iso/ref/id2isox/` — ideal-to-isogeny core
 - `src/klpt/ref/klptx/` — KLPT shared tools
 - `src/quaternion/ref/generic/` — all quaternion algebra (no variant specialization)
 
-Per-variant dirs (`poke_lvl1/`, `inke_lvl3/`, etc.) provide `CMakeLists.txt` wiring plus variant-specific files. Lvl1 vectorized field code is organized under `src/gf/opt/`: shared vectorized fp2 code in `gfx/fp2_vec.c` and P431/RADIX-52 helpers in `poke_lvl1/fp431_vec.h`. Lvl1 vectorized curve code is organized under `src/ec/opt/`: public vector declarations in `include/curve.h`, implementation in `vec_ecx/curve.c`, and pure EC vector tests in `poke_lvl1/test/`. The current optimized protocol tree is lvl1-only for POKE; use `POKE_BUILD_TYPE=ref` when you need all six protocol variants.
+Per-variant dirs (`poke_lvl1/`, `inke_lvl3/`, etc.) provide `CMakeLists.txt` wiring plus variant-specific files. Lvl1 vectorized field code is organized under `src/gf/opt/`: shared vectorized fp2 code in `gfx/fp2_vec.c` and P431/RADIX-52 helpers in `poke_lvl1/fp431_vec.h`. Lvl1 vectorized curve code is organized under `src/ec/opt/`: public vector declarations in `include/curve.h`, implementation in `vec_ecx/curve.c`, and pure EC vector tests in `poke_lvl1/test/`. HD opt planning lives under `src/hd/opt/` with `include/`, `hdx/`, and POKE-level placeholders; its CMake currently falls back to `src/hd/ref` for all HD variants. The current optimized protocol tree is lvl1-only for POKE; use `POKE_BUILD_TYPE=ref` when you need all six protocol variants.
 
 ## BUILD SYSTEM
 
@@ -94,7 +97,7 @@ ninja precomp && ninja
 
 **Variant loop:** `.cmake/poke_variant.cmake` iterates `SVARIANT_S`, setting `SVARIANT_LOWER`/`SVARIANT_UPPER`. Add a new variant → append to `SVARIANT_S` in root `CMakeLists.txt`.
 
-**AVX-512:** `src/gf/ref/poke_lvl1/CMakeLists.txt` compiles `src/gf/opt/gfx/fp2_vec.c` with `-mavx512f -mavx512ifma`; `src/ec/opt/poke_lvl1` and `src/poke/opt/poke_lvl1` add their own AVX-512 flags. Only `poke_lvl1` has vectorized support.
+**AVX-512:** `src/gf/ref/poke_lvl1/CMakeLists.txt` compiles `src/gf/opt/gfx/fp2_vec.c` with `-mavx512f -mavx512ifma`; `src/ec/opt/poke_lvl1` and `src/poke/opt/poke_lvl1` add their own AVX-512 flags. `src/hd/opt` is a TODO/design skeleton for future AVX-512IFMA `(2,2)` theta-chain work and does not compile optimized HD kernels yet. Only `poke_lvl1` has vectorized support.
 
 **Repository hygiene:** keep CMake output in `build/` or another `build-*` directory. Do not commit root-level `CMakeFiles/`, `Testing/`, `CMakeCache.txt`, `Makefile`, temporary debug files, or retired workflow caches such as `.sisyphus/`.
 

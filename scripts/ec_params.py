@@ -197,6 +197,14 @@ def optimised_strategy(n, M, S, I):
 
     return l
 
+# Cost model for the lvl1 vectorized 3-isogeny strategy.  The eval cost
+# counts the six protocol image points plus the current stack depth, packed
+# into the high-parallelism 8x/4x layouts used by vec_3isog_strategy.
+VEC3ISOG_STRATEGY_STACK_BOUND = 16
+VEC3ISOG_TPL_COST = 40
+VEC3ISOG_EVAL8_COST = 100
+VEC3ISOG_EVAL4_COST = 60
+
 # optimal strategy for 3^b-isogeny
 def strategy3(nstep):
     eval_cost = 27420
@@ -226,6 +234,59 @@ def strategy3(nstep):
         get_strategy3(n-strategy_tree[n][1])
     compute_costs(nstep)
     get_strategy3(nstep)
+    return strategy_arr
+
+def strategy3_vec(nstep, stack_bound=VEC3ISOG_STRATEGY_STACK_BOUND, tpl_cost=VEC3ISOG_TPL_COST,
+                  eval8_cost=VEC3ISOG_EVAL8_COST, eval4_cost=VEC3ISOG_EVAL4_COST):
+    def vector_eval_cost(depth):
+        total_targets = depth + 6
+        batches8 = total_targets // 8
+        remaining = total_targets - 8 * batches8
+        tail_cost = 0
+        if remaining > 4:
+            tail_cost = eval8_cost
+        elif remaining > 0:
+            tail_cost = eval4_cost
+        return batches8 * eval8_cost + tail_cost
+
+    @functools.cache
+    def compute_costs(n, depth):
+        if n <= 1:
+            return vector_eval_cost(depth)
+        if depth >= stack_bound:
+            return float("inf")
+
+        best_cost = float("inf")
+        for i in range(1, n):
+            cost = i * tpl_cost + compute_costs(n - i, depth + 1) + compute_costs(i, depth)
+            if cost < best_cost:
+                best_cost = cost
+        return best_cost
+
+    @functools.cache
+    def best_branch(n, depth):
+        best_cost = float("inf")
+        best_i = 0
+        for i in range(1, n):
+            cost = i * tpl_cost + compute_costs(n - i, depth + 1) + compute_costs(i, depth)
+            if cost < best_cost:
+                best_cost = cost
+                best_i = i
+        if best_i == 0:
+            raise ValueError("No vector strategy fits the stack bound")
+        return best_i
+
+    strategy_arr = []
+    def get_strategy3_vec(n, depth):
+        if n == 1:
+            return
+        i = best_branch(n, depth)
+        strategy_arr.append(i)
+        get_strategy3_vec(n - i, depth + 1)
+        get_strategy3_vec(i, depth)
+
+    compute_costs(nstep, 0)
+    get_strategy3_vec(nstep, 0)
     return strategy_arr
 
 if __name__ == '__main__':
@@ -328,6 +389,16 @@ if __name__ == '__main__':
     f.write(f'static int STRATEGY3[{POWER_OF_3 - 1}]=')
     f.write(f'{list2str(strategy3(POWER_OF_3))};\n')
     f.write('\n')
+    if POWER_OF_3 == 162:
+        f.write('// Strategy for vectorized lvl1 3-isogenies\n')
+        f.write('#define STRATEGY3_VEC_AVAILABLE 1\n')
+        f.write(f'#define STRATEGY3_VEC_STACK_BOUND {VEC3ISOG_STRATEGY_STACK_BOUND}\n')
+        f.write(f'#define STRATEGY3_VEC_TPL_COST {VEC3ISOG_TPL_COST}\n')
+        f.write(f'#define STRATEGY3_VEC_EVAL8_COST {VEC3ISOG_EVAL8_COST}\n')
+        f.write(f'#define STRATEGY3_VEC_EVAL4_COST {VEC3ISOG_EVAL4_COST}\n')
+        f.write(f'static int STRATEGY3_VEC[{POWER_OF_3 - 1}]=')
+        f.write(f'{list2str(strategy3_vec(POWER_OF_3))};\n')
+        f.write('\n')
     f.write('// Strategy for 4-isogenies\n')
     f.write(f'static int STRATEGY4[{number_strategy_dim2_isog}][{POWER_OF_2//2}]='+'{\n')
     for i in range(0,number_strategy_4_isog):

@@ -41,7 +41,18 @@
 #define BETA_BITS       THREEpF_bitlen
 
 #define VEC_3ISOG_STRATEGY_LEN (POWER_OF_3 - 1)
+
+#ifndef STRATEGY3_VEC_AVAILABLE
+#error "POKE lvl1 opt build requires STRATEGY3_VEC"
+#endif
+
+#ifdef STRATEGY3_VEC_STACK_BOUND
+#define VEC_3ISOG_STRATEGY_STACK_BOUND STRATEGY3_VEC_STACK_BOUND
+#else
 #define VEC_3ISOG_STRATEGY_STACK_BOUND 16
+#endif
+
+#define VEC_3ISOG_STRATEGY STRATEGY3_VEC
 
 typedef struct vec_3isog_strategy_stats_t {
     int consumed;
@@ -95,7 +106,7 @@ check_vec_3isog_strategy_power_of_3_test(vec_3isog_strategy_stats_t *stats)
                 return "strategy exhaustion";
             }
 
-            const uint8_t m = (uint8_t)STRATEGY3[ii++];
+            const uint8_t m = (uint8_t)VEC_3ISOG_STRATEGY[ii++];
             if (m == 0) {
                 return "zero step";
             }
@@ -697,7 +708,7 @@ static int test_3isog_strategy_walker(void)
         return 0;
     }
     const int eval_batches = stats.batch8 + stats.batch4;
-    if (stats.xtpl_steps > 520 || eval_batches > 310 || stats.batch2 != 0 || stats.batch1 != 0 ||
+    if (stats.xtpl_steps > 430 || eval_batches > 315 || stats.batch2 != 0 || stats.batch1 != 0 ||
         stats.max_stack > VEC_3ISOG_STRATEGY_STACK_BOUND) {
         printf("FAIL (strategy cost shape xtpl=%d max_stack=%d batches 8/4/2/1=%d/%d/%d/%d)\n",
                stats.xtpl_steps,

@@ -2092,7 +2092,16 @@ void eval3isog_trace(const vpoint_proj_t *Q,
 
 #if defined(POWER_OF_3)
 #define VEC_3ISOG_STRATEGY_LEN (POWER_OF_3 - 1)
+#ifdef STRATEGY3_VEC_AVAILABLE
+#define VEC_3ISOG_STRATEGY STRATEGY3_VEC
+#else
+#define VEC_3ISOG_STRATEGY STRATEGY3
+#endif
+#ifdef STRATEGY3_VEC_STACK_BOUND
+#define VEC_3ISOG_STRATEGY_STACK_BOUND STRATEGY3_VEC_STACK_BOUND
+#else
 #define VEC_3ISOG_STRATEGY_STACK_BOUND 16
+#endif
 #endif
 
 static void
@@ -2607,7 +2616,7 @@ void vec_3isog_strategy(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, u
       stack[npts] = *R;
       stack_index[npts] = index;
       npts++;
-      const uint8_t m = (uint8_t)STRATEGY3[ii++];
+      const uint8_t m = (uint8_t)VEC_3ISOG_STRATEGY[ii++];
       assert(m != 0);
       assert(index + (int)m <= target);
       xTPLe(&vR, R, &C24_A24plus, m);
