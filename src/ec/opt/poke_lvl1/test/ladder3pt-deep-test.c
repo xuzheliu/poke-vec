@@ -11,7 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define BETA_BITS 260
+#define BETA_BITS THREEpF_bitlen
 #define DEFAULT_LAYER1_ROUNDS 400
 #define DEFAULT_LAYER_ROUNDS 20
 
@@ -2623,11 +2623,11 @@ run_layer2_short_ladder(int rounds)
 }
 
 static int
-run_layer3_fixed260(int rounds)
+run_layer3_fixed_beta_bits(int rounds)
 {
     int pass = 1;
     const unsigned edge_cases[] = {
-        0, 1, 2, 3, 7, 8, 15, 16, 31, 32, 63, 64, 127, 128, 129, 191, 255, 259
+        0, 1, 2, 3, 7, 8, 15, 16, 31, 32, 63, 64, 127, 128, POWER_OF_2, 191, 255, 259
     };
     const size_t ncases = sizeof(edge_cases) / sizeof(edge_cases[0]);
 
@@ -2642,7 +2642,7 @@ run_layer3_fixed260(int rounds)
             set_scalar_with_actual_bits(m, edge_cases[i]);
 
             if (!run_ladder_case(&BASIS_THREE, &BASIS_C, &curve1, &curve2, m, BETA_BITS, 0)) {
-                printf("[Layer3-260] mismatch at round=%d actual_bits=%u (fixed scan=260)\n", r, edge_cases[i]);
+                printf("[Layer3-beta-bits] mismatch at round=%d actual_bits=%u (fixed scan=BETA_BITS)\n", r, edge_cases[i]);
                 run_ladder_case(&BASIS_THREE, &BASIS_C, &curve1, &curve2, m, BETA_BITS, 1);
                 pass = 0;
                 break;
@@ -2659,7 +2659,7 @@ run_layer3_fixed260(int rounds)
 
             set_scalar_with_actual_bits(m, actual);
             if (!run_ladder_case(&BASIS_THREE, &BASIS_C, &curve1, &curve2, m, BETA_BITS, 0)) {
-                printf("[Layer3-260] mismatch at round=%d random_actual_bits=%u (fixed scan=260)\n", r, actual);
+                printf("[Layer3-beta-bits] mismatch at round=%d random_actual_bits=%u (fixed scan=BETA_BITS)\n", r, actual);
                 run_ladder_case(&BASIS_THREE, &BASIS_C, &curve1, &curve2, m, BETA_BITS, 1);
                 pass = 0;
                 break;
@@ -2688,7 +2688,7 @@ run_layer3_fixed260(int rounds)
                                         BETA_BITS);
 
             if (!point64_equal(&lane1_a, &lane1_b)) {
-                printf("[Layer3-260] lane-isolation failed at round=%d actual_bits=%u\n", r, actual);
+                printf("[Layer3-beta-bits] lane-isolation failed at round=%d actual_bits=%u\n", r, actual);
                 pass = 0;
                 break;
             }
@@ -2699,7 +2699,7 @@ run_layer3_fixed260(int rounds)
         }
     }
 
-    printf("[Layer3-260] fixed-260 ladder check: %s (rounds=%d)\n", pass ? "PASS" : "FAIL", rounds);
+    printf("[Layer3-beta-bits] fixed-BETA_BITS ladder check: %s (rounds=%d)\n", pass ? "PASS" : "FAIL", rounds);
     return pass;
 }
 
@@ -2899,7 +2899,7 @@ run_layer4b_limb_range(int rounds)
         build_ladder_state(&state, &aux, &p0_52, &q0_52, &pq0_52,
                           &p1_52, &q1_52, &pq1_52, &a52_0, &a52_1);
 
-        /* cycle through bit lengths: 16, 32, 64, 260 */
+        /* cycle through bit lengths: 16, 32, 64, BETA_BITS */
         {
             unsigned bits_arr[] = {16, 32, 64, BETA_BITS};
             bits = bits_arr[r % 4];
@@ -3467,7 +3467,7 @@ main(int argc, char **argv)
     int l2_kmodel = run_layer2_kernel_model_ladder(rounds);
     int l2_min = run_layer2_minimal_ladder(rounds);
     int l2_short = run_layer2_short_ladder(rounds);
-    int l3 = run_layer3_fixed260(rounds);
+    int l3 = run_layer3_fixed_beta_bits(rounds);
 
     /* Layer 4: deep diagnostic probes */
     int l4d = run_layer4d_aux_invariant(rounds);
@@ -3487,7 +3487,7 @@ main(int argc, char **argv)
     printf("Layer2f (kernel-model eq):     %s\n", l2_kmodel ? "PASS" : "FAIL");
     printf("Layer2g (minimal ladder):      %s\n", l2_min ? "PASS" : "FAIL");
     printf("Layer2h (short ladder):        %s\n", l2_short ? "PASS" : "FAIL");
-    printf("Layer3  (fixed-260 ladder):    %s\n", l3 ? "PASS" : "FAIL");
+    printf("Layer3  (fixed-BETA_BITS ladder):    %s\n", l3 ? "PASS" : "FAIL");
     printf("Layer4d (aux invariant):       %s\n", l4d ? "PASS" : "FAIL");
     printf("Layer4b (limb range):          %s\n", l4b ? "PASS" : "FAIL");
     printf("Layer4f (exact x2):            %s\n", l4f ? "PASS" : "FAIL");
@@ -3515,7 +3515,7 @@ main(int argc, char **argv)
     } else if (!(l2_swap && l2_premix && l2_postmix && l2_trace && l2_x2ind && l2_kmodel && l2_min && l2_short)) {
         printf("Diagnosis: likely 2x4x1x1 ladder kernel issue (swap/xDBLADD path).\n");
     } else if (!l3) {
-        printf("Diagnosis: likely ladder process issue (260-bit scan flow).\n");
+        printf("Diagnosis: likely ladder process issue (BETA_BITS scan flow).\n");
     } else {
         printf("Diagnosis: no mismatch observed in deep layered checks.\n");
     }

@@ -15,7 +15,6 @@
 #include <torsion_constants.h>
 #include <fp431_vec.h>
 
-#define POWER_OF_3 164
 
 static const digit_t FIXTURE_BETA[NWORDS_ORDER] = { 0x15, 0, 0, 0, 0, 0, 0 };
 static const uint8_t FIXTURE_SEED[32] = {
@@ -334,7 +333,7 @@ build_vec_encrypt_prefix_input(vec3isog_fixture_t *fixture,
                        &curve_e0->A,
                        &curve_ea->A,
                        beta_scalar,
-                       260);
+                       THREEpF_bitlen);
 
     fixture->pts[0] = e0_two.P;
     fixture->pts[1] = e0_two.Q;
@@ -424,7 +423,7 @@ build_scalar_encrypt_prefix_reference(vec3isog_fixture_t *reference,
     ec64to52(&reference->EB_A24, &a24);
 
     isogB_prime.curve = pk->EA;
-    isogB_prime.degree[0] = TORSION_PLUS_ODD_POWERS[0];
+    isogB_prime.degree[0] = POWER_OF_3;
     for (int i = 1; i < P_LEN + M_LEN; i++) {
         isogB_prime.degree[i] = 0;
     }
@@ -901,7 +900,7 @@ build_frozen_fixture(vec3isog_fixture_t *fixture)
                        &E0.A,
                        &EA.A,
                        FIXTURE_BETA,
-                       260);
+                       THREEpF_bitlen);
 
     fixture->pts[0] = E0_two.P;
     fixture->pts[1] = E0_two.Q;
@@ -2631,7 +2630,7 @@ run_get3isog_single_step_mode(int verbose)
     all_pass &= single_get3isog_curve_compare("EAB",
                                                &scalar_input_snapshot.K2,
                                                &scalar_input_snapshot.EAB_A24,
-                                               TORSION_PLUS_ODD_POWERS[0] - 1,
+                                               POWER_OF_3 - 1,
                                                verbose);
 
     printf("GET3ISOG_SINGLE_STEP_STATUS=%s\n", all_pass ? "PASS" : "FAIL");
@@ -2937,7 +2936,7 @@ run_eval3isog_single_step_mode(int verbose)
                                          &scalar_input_snapshot.K2,
                                          &scalar_input_snapshot.EAB_A24,
                                          scalar_input_snapshot.pts1,
-                                         TORSION_PLUS_ODD_POWERS[0] - 1,
+                                         POWER_OF_3 - 1,
                                          verbose);
 
     printf("EVAL3ISOG_SINGLE_STEP_STATUS=%s\n", all_pass ? "PASS" : "FAIL");
@@ -3147,8 +3146,8 @@ run_chain_row_debug_mode(int verbose)
                                                &scalar_input_snapshot.K2,
                                                &scalar_input_snapshot.EAB_A24,
                                                scalar_input_snapshot.pts1,
-                                               TORSION_PLUS_ODD_POWERS[0],
-                                               TORSION_PLUS_ODD_POWERS[0],
+                                               POWER_OF_3,
+                                               POWER_OF_3,
                                                verbose);
 
     printf("CHAIN_ROW_DEBUG_STATUS=%s\n", all_pass ? "PASS" : "FAIL");

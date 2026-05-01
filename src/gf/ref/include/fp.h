@@ -45,6 +45,4 @@ void fp_tomont(fp_t *out, const fp_t *a);
 void fp_frommont(fp_t *out, const fp_t *a);
 void fp_mont_setone(fp_t *out);
 
-
-
 #endif

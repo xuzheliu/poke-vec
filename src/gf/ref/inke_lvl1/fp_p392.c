@@ -4749,7 +4749,6 @@ const uint64_t p[NWORDS_FIELD] = { 0xffffffffffffffff,
                                    0xa8c4c5999e1b37e1,
                                    0xd7 };
 const uint64_t ZERO[NWORDS_FIELD] = { 0, 0, 0, 0, 0, 0, 0 };
-// in montgomery后的数值就是R
 const uint64_t ONE[NWORDS_FIELD] = { 0x012fe30548d1b2d9,
                                      0x0000000000000000,
                                      0x97685efb8413c1a1,

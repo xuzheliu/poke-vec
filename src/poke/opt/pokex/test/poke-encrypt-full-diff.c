@@ -230,7 +230,7 @@ main(void)
                        &e0.A,
                        &ea.A,
                        beta_scalar,
-                       260);
+                       THREEpF_bitlen);
 
     poke_encrypt_point52_to64_canonical(&vector_k1, &vec_k1_52);
     poke_encrypt_point52_to64_canonical(&vector_k2, &vec_k2_52);
@@ -269,8 +269,8 @@ main(void)
     eb_a24 = e0.A24;
     eab_a24 = ea.A24;
 
-    vec_3isog(&vec_k1_52, &eb_a24, pts, 164);
-    vec_3isog(&vec_k2_52, &eab_a24, pts1, 164);
+    vec_3isog(&vec_k1_52, &eb_a24, pts, POWER_OF_3);
+    vec_3isog(&vec_k2_52, &eab_a24, pts1, POWER_OF_3);
 
     poke_encrypt_curve_a24_52_to64_canonical(&vector_eb_curve, &eb_a24);
     poke_encrypt_curve_a24_52_to64_canonical(&vector_eab_curve, &eab_a24);
@@ -332,7 +332,7 @@ main(void)
                   &pts1[1],
                   omega_scalar,
                   omega_inv_scalar,
-                  129,
+                  POWER_OF_2,
                   &eb_a24.X,
                   &eab_a24.X,
                   &eb_a24.Z,

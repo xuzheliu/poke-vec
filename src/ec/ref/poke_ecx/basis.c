@@ -291,7 +291,7 @@ ec_curve_to_basis_2(ec_basis_t *PQ2, ec_curve_t *curve, int f)
     while (1) {
         fp_add(&(x.im), &(x.re), &(x.im));
 
-        // Check if point is rational 
+        // Check if point is rational
         fp2_sqr(&t0, &curve->C);
         fp2_mul(&t1, &t0, &x);
         fp2_mul(&t2, &curve->A, &curve->C);

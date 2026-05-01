@@ -4,6 +4,11 @@
 
 /* Arithmetic modulo X^2 + 1 */
 
+void fp2_conj(fp2_t *x, const fp2_t *y) {
+    fp_neg(&x->im, &y->im);
+    fp_copy(&x->re, &y->re);
+}
+
 void
 fp2_set_small(fp2_t *x, const digit_t val)
 {
@@ -200,7 +205,6 @@ fp2_is_square(const fp2_t *x)
     return fp_is_square(&t0);
 }
 
-// ！
 void
 fp2_sqrt(fp2_t *x)
 // x^p = (x0 + i*x1)^p = x0 - i*x1  (Frobenius automorphism)
@@ -286,10 +290,8 @@ fp2_sqrt(fp2_t *x)
     fp_select(&(x->im), &y1, &tmp, negate_output);
 }
 
-
 // exponentiation using square and multiply
 // Warning!! Not constant time!
-// TODO: I think this is just used for testing, so this is OK
 void
 fp2_pow_vartime(fp2_t *out, const fp2_t *x, const digit_t *exp, const int size)
 {

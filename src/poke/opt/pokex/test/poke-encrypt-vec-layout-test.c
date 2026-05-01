@@ -13,7 +13,7 @@ init_layout_fixture(poke_encrypt_vec_fixture_t *fixture)
 {
     ec_curve_t curve = CURVE_E0;
     ec_point_t a24;
-    ec_point_t pts64[6], pts164[6];
+    ec_point_t pts64[6], pts_mixed[6];
 
     memset(fixture, 0, sizeof(*fixture));
 
@@ -24,16 +24,16 @@ init_layout_fixture(poke_encrypt_vec_fixture_t *fixture)
     pts64[4] = BASIS_THREE.Q;
     pts64[5] = BASIS_THREE.PmQ;
 
-    pts164[0] = BASIS_C.P;
-    pts164[1] = BASIS_C.Q;
-    pts164[2] = BASIS_C.PmQ;
-    pts164[3] = BASIS_EVEN.P;
-    pts164[4] = BASIS_EVEN.Q;
-    pts164[5] = BASIS_EVEN.PmQ;
+    pts_mixed[0] = BASIS_C.P;
+    pts_mixed[1] = BASIS_C.Q;
+    pts_mixed[2] = BASIS_C.PmQ;
+    pts_mixed[3] = BASIS_EVEN.P;
+    pts_mixed[4] = BASIS_EVEN.Q;
+    pts_mixed[5] = BASIS_EVEN.PmQ;
 
     for (int i = 0; i < 6; i++) {
         ec64to52(&fixture->pts[i], &pts64[i]);
-        ec64to52(&fixture->pts1[i], &pts164[i]);
+        ec64to52(&fixture->pts1[i], &pts_mixed[i]);
     }
 
     AC_to_A24(&a24, &curve);

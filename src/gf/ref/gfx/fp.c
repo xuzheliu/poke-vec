@@ -149,7 +149,7 @@ fp_encode(void *dst, const fp_t *a)
     }
 }
 
-// TODO: handle lengths no use of higher 
+// TODO: handle lengths
 void
 fp_decode_reduce(fp_t *d, const void *src, size_t len)
 {

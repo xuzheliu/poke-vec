@@ -92,59 +92,33 @@ int eval_dimtwo_isog_with_middle(theta_chain_t *phi, ibz_t *q, ec_basis_t *evalP
     imRS_basis.P = imR;
     imRS_basis.Q = imS;
     imRS_basis.PmQ = imRS;
-    digit_t x[NWORDS_FIELD] = {0}, y[NWORDS_FIELD] = {0};
-    jac_point_t jacR, jacS;
-    jac_point_t evalP, evalQ, evalPmQ, pointT;
-    ibz_t t1,t2,t3,t4;
-    ibz_init(&t1);
-    ibz_init(&t2);
-    ibz_init(&t3);
-    ibz_init(&t4);
 
-    lift_basis(&jacR, &jacS, &RS, &E01->E2);
+    digit_t x1[NWORDS_ORDER] = {0}, x2[NWORDS_ORDER] = {0};
+    digit_t x3[NWORDS_ORDER] = {0}, x4[NWORDS_ORDER] = {0};
+    digit_t x5[NWORDS_ORDER] = {0}, x6[NWORDS_ORDER] = {0};
+    digit_t t[NWORDS_ORDER] = {0};
 
-    ec_dlog_3(x, y, &imRS_basis, &evalPQmid->P, &phi->codomain.E1);
-    ec_point_t test_point;
-    
-    ibz_copy_digits(&t1, x, NWORDS_ORDER);
-    ibz_copy_digits(&t2, y, NWORDS_ORDER);
-
-    DBLMUL_generic(&evalP, &jacR, x, &jacS, y, &E01->E2, NWORDS_ORDER);
-
-    ec_dlog_3(x, y, &imRS_basis, &evalPQmid->Q, &phi->codomain.E1);
-    
-    ibz_copy_digits(&t3, x, NWORDS_ORDER);
-    ibz_copy_digits(&t4, y, NWORDS_ORDER);
-
-    DBLMUL_generic(&evalQ, &jacR, x, &jacS, y, &E01->E2, NWORDS_ORDER);
-
-    // Test if (t1 - t3) * imR + (t2 - t4) * imS = imP - imQ
-    // If not, evalQ = -evalQ
-    ibz_sub(&t1, &t1, &t3);
-    ibz_sub(&t2, &t2, &t4);
-    ibz_mod(&t1, &t1, &TORSION_PLUS_3POWER);
-    ibz_mod(&t2, &t2, &TORSION_PLUS_3POWER);
-    memset(x, 0, NWORDS_ORDER * RADIX / 8);
-    memset(y, 0, NWORDS_ORDER * RADIX / 8);
-    ibz_to_digits(x, &t1);
-    ibz_to_digits(y, &t2);
-    xDBLMUL(&test_point, &imRS_basis.P, x, &imRS_basis.Q, y, &imRS_basis.PmQ, &phi->codomain.E1);
-    if (!ec_is_equal(&test_point, &evalPQmid->PmQ)) {
-        jac_neg(&evalQ, &evalQ);
+    const int nwords = (TORSION_3POWER_BYTES * 8 + RADIX) / RADIX;
+    ec_dlog_weil_3(x1, x2, x3, x4, &imRS_basis, evalPQmid, &phi->codomain.E1);
+    ec_biscalar_mul_bounded(&evalPQ->P, &E01->E2, x1, x2, &RS, TORSION_3POWER_BYTES * 8);
+    ec_biscalar_mul_bounded(&evalPQ->Q, &E01->E2, x3, x4, &RS, TORSION_3POWER_BYTES * 8);
+    mp_add(x5, x1, THREEpF, nwords);
+    mp_sub(t, x5, x3, nwords);
+    if (mp_compare(t, THREEpF, nwords) != -1) {
+        mp_sub(x5, t, THREEpF, nwords);
+    } else {
+        memcpy(x5, t, NWORDS_ORDER * RADIX / 8);
     }
 
+    mp_add(x6, x2, THREEpF, nwords);
+    mp_sub(t, x6, x4, nwords);
+    if (mp_compare(t, THREEpF, nwords) != -1) {
+        mp_sub(x6, t, THREEpF, nwords);
+    } else {
+        memcpy(x6, t, NWORDS_ORDER * RADIX / 8);
+    }
+    ec_biscalar_mul_bounded(&evalPQ->PmQ, &E01->E2, x5, x6, &RS, TORSION_3POWER_BYTES * 8);
 
-    jac_neg(&pointT, &evalQ);
-    ADD(&evalPmQ, &evalP, &pointT, &E01->E2);
-    
-    jac_to_xz(&evalPQ->P, &evalP);
-    jac_to_xz(&evalPQ->Q, &evalQ);
-    jac_to_xz(&evalPQ->PmQ, &evalPmQ);
-
-    ibz_finalize(&t1);
-    ibz_finalize(&t2);
-    ibz_finalize(&t3);
-    ibz_finalize(&t4);
     return 1;
 }
 
@@ -152,7 +126,7 @@ int keygen(inke_sk_t *sk, inke_pk_t *pk) {
     ibz_t q, alpha, beta, gamma, gamma1, rhs, deg;
     ibz_t A, q_bound;
     ec_point_t pointT;
-    
+
     ibz_init(&q); ibz_init(&alpha); ibz_init(&beta);
     ibz_init(&gamma); ibz_init(&gamma1); ibz_init(&rhs); ibz_init(&deg);
     ibz_init(&A); ibz_init(&q_bound);
@@ -197,9 +171,9 @@ int keygen(inke_sk_t *sk, inke_pk_t *pk) {
     copy_point(&E0_three.P, &BASIS_THREE.P);
     copy_point(&E0_three.Q, &BASIS_THREE.Q);
     copy_point(&E0_three.PmQ, &BASIS_THREE.PmQ);
-    
-    endomorphism_application_three_basis(&E0_three, &curve, &tau, TORSION_PLUS_ODD_POWERS[0]);
-    endomorphism_application_even_basis(&E0_two, &curve, &tau, TORSION_PLUS_EVEN_POWER);
+
+    endomorphism_application_three_basis(&E0_three, &curve, &tau, POWER_OF_3);
+    endomorphism_application_even_basis(&E0_two, &curve, &tau, POWER_OF_2);
     quat_alg_elem_finalize(&tau);
 
     ec_point_t kernel_point;
@@ -230,7 +204,13 @@ int keygen(inke_sk_t *sk, inke_pk_t *pk) {
 
     ec_set_zero(&isog.ker_minus);
 
-    isog.degree[0] = TORSION_PLUS_ODD_POWERS[0];
+    ec_mul_ibz(&test_point, &curve, &three_m1_order, &isog.ker_plus);
+    if (ec_is_zero(&test_point)){
+        printf("the order of the kernel point is not 3^m\n");
+        return 1;
+    }
+
+    isog.degree[0] = POWER_OF_3;
     for(int i = 1; i < P_LEN + M_LEN; i++) {
         isog.degree[i] = 0;
     }
@@ -282,14 +262,14 @@ int keygen(inke_sk_t *sk, inke_pk_t *pk) {
     copy_point(&eval_points.P, &E0_three.P);
     copy_point(&eval_points.Q, &E0_three.Q);
     copy_point(&eval_points.PmQ, &E0_three.PmQ);
-    
+
     eval_dimtwo_isog_with_middle(&hd_isog, &deg, &imPQ31, &imPQ3, &eval_points, &E01);
 
     // Compute P2, Q2
     ec_mul(&pk->PQ2.P, &E01.E2, sk->alpha, &tmp_basis.P);
     ec_mul(&pk->PQ2.Q, &E01.E2, sk->beta, &tmp_basis.Q);
-    xADD(&pointT, &tmp_basis.P, &tmp_basis.Q, &tmp_basis.PmQ);
-    xDBLMUL(&pk->PQ2.PmQ, &tmp_basis.P, sk->alpha, &tmp_basis.Q, sk->beta, &pointT, &E01.E2);  
+    xADD(&tmp_basis.PmQ, &tmp_basis.P, &tmp_basis.Q, &tmp_basis.PmQ);
+    ec_biscalar_mul_bounded(&pk->PQ2.PmQ, &E01.E2, sk->alpha, sk->beta, &tmp_basis, TORSION_2POWER_BYTES * 8);
 
     // Compute P3, Q3
     ec_mul_ibz(&pk->PQ3.P, &E01.E2, &gamma, &imPQ3.P);
@@ -315,7 +295,7 @@ int keygen(inke_sk_t *sk, inke_pk_t *pk) {
     ibz_finalize(&deg);
     ibz_finalize(&A);
     ibz_finalize(&q_bound);
-    return 1; 
+    return 1;
 }
 
 int encrypt(inke_ct_t *ct, const inke_pk_t *pk, const unsigned char *m, const size_t m_len, const unsigned char *seed, const size_t seed_len) {
@@ -368,8 +348,8 @@ int encrypt(inke_ct_t *ct, const inke_pk_t *pk, const unsigned char *m, const si
     }
     ec_set_zero(&isogB.ker_minus);
     // kernel = P + beta * Q
-    xDBLMUL(&isogB.ker_plus, &BASIS_THREE.P, one_scalar, &BASIS_THREE.Q, beta_scalar, &BASIS_THREE.PmQ, &isogB.curve);
-    
+    ec_biscalar_mul_bounded(&isogB.ker_plus, &isogB.curve, one_scalar, beta_scalar, &BASIS_THREE, TORSION_3POWER_BYTES * 8);
+
     eval_basis[0] = E0_two;
     ec_eval_three(&EB, &isogB, (ec_point_t*)eval_basis, 3);
     E0_two = eval_basis[0];
@@ -379,8 +359,8 @@ int encrypt(inke_ct_t *ct, const inke_pk_t *pk, const unsigned char *m, const si
     // Masking evaluated basis points
     xMUL(&ct->PQ2_B.P, &E0_two.P, omega_scalar, &EB);
     xMUL(&ct->PQ2_B.Q, &E0_two.Q, omega_inv_scalar, &EB);
-    xADD(&pointT, &E0_two.P, &E0_two.Q, &E0_two.PmQ);
-    xDBLMUL(&ct->PQ2_B.PmQ, &E0_two.P, omega_scalar, &E0_two.Q, omega_inv_scalar, &pointT, &EB);
+    xADD(&E0_two.PmQ, &E0_two.P, &E0_two.Q, &E0_two.PmQ);
+    ec_biscalar_mul_bounded(&ct->PQ2_B.PmQ, &EB, omega_scalar, omega_inv_scalar, &E0_two, TORSION_2POWER_BYTES * 8);
 
     // Compute the isogeny EA1 -> EA1B
     isogB_prime1.curve = pk->EA1;
@@ -390,20 +370,20 @@ int encrypt(inke_ct_t *ct, const inke_pk_t *pk, const unsigned char *m, const si
     }
     ec_set_zero(&isogB_prime1.ker_minus);
     // kernel = P + beta * Q
-    xDBLMUL(&isogB_prime1.ker_plus, &pk->PQA13.P, one_scalar, &pk->PQA13.Q, beta_scalar, &pk->PQA13.PmQ, &isogB_prime1.curve);
-    
+    ec_biscalar_mul_bounded(&isogB_prime1.ker_plus, &isogB_prime1.curve, one_scalar, beta_scalar, &pk->PQA13, TORSION_3POWER_BYTES * 8);
+
     ec_eval_three(&EA1B, &isogB_prime1, (ec_point_t*)&eval_basis[0], 0);
 
     // Compute the isogeny EA -> EAB
     isogB_prime.curve = pk->EA;
-    isogB_prime.degree[0] = TORSION_PLUS_ODD_POWERS[0];
+    isogB_prime.degree[0] = POWER_OF_3;
     for(int i = 1; i < P_LEN + M_LEN; i++) {
         isogB_prime.degree[i] = 0;
     }
     ec_set_zero(&isogB_prime.ker_minus);
 
     // kernel = P + beta * Q
-    xDBLMUL(&isogB_prime.ker_plus, &pk->PQ3.P, one_scalar, &pk->PQ3.Q, beta_scalar, &pk->PQ3.PmQ, &isogB_prime.curve);
+    ec_biscalar_mul_bounded(&isogB_prime.ker_plus, &isogB_prime.curve, one_scalar, beta_scalar, &pk->PQ3, TORSION_3POWER_BYTES * 8);
 
     eval_basis[0] = EA_two;
     ec_eval_three(&EAB, &isogB_prime, (ec_point_t*)eval_basis, 3);
@@ -414,8 +394,8 @@ int encrypt(inke_ct_t *ct, const inke_pk_t *pk, const unsigned char *m, const si
     // Masking evaluated basis points
     xMUL(&ct->PQ2_AB.P, &EA_two.P, omega_scalar, &EAB);
     xMUL(&ct->PQ2_AB.Q, &EA_two.Q, omega_inv_scalar, &EAB);
-    xADD(&pointT, &EA_two.P, &EA_two.Q, &EA_two.PmQ);
-    xDBLMUL(&ct->PQ2_AB.PmQ, &EA_two.P, omega_scalar, &EA_two.Q, omega_inv_scalar, &pointT, &EAB);
+    xADD(&EA_two.PmQ, &EA_two.P, &EA_two.Q, &EA_two.PmQ);
+    ec_biscalar_mul_bounded(&ct->PQ2_AB.PmQ, &EAB, omega_scalar, omega_inv_scalar, &EA_two, TORSION_2POWER_BYTES * 8);
 
     unsigned char hash_input[2 * NWORDS_FIELD * RADIX / 8] = {0};
     unsigned char hash_output[32] = {0};
@@ -454,7 +434,7 @@ int decrypt(unsigned char *m, size_t *m_len, const inke_ct_t *ct, const inke_sk_
     theta_chain_t hd_isog;
     theta_couple_curve_t EBAB;
     theta_couple_point_t T1, T2, T1m2;
-    ec_basis_t eval_points;
+    ec_basis_t eval_points, PQ2_AB;
     ibz_t alpha_inv, beta_inv, deg;
     ec_point_t pointT;
 
@@ -467,6 +447,9 @@ int decrypt(unsigned char *m, size_t *m_len, const inke_ct_t *ct, const inke_sk_
     ibz_copy_digits(&beta_inv, sk->beta, NWORDS_ORDER);
     ibz_invmod(&alpha_inv, &alpha_inv, &TORSION_PLUS_2POWER);
     ibz_invmod(&beta_inv, &beta_inv, &TORSION_PLUS_2POWER);
+    copy_point(&PQ2_AB.P, &ct->PQ2_AB.P);
+    copy_point(&PQ2_AB.Q, &ct->PQ2_AB.Q);
+    copy_point(&PQ2_AB.PmQ, &ct->PQ2_AB.PmQ);
 
     EBAB.E1 = ct->EB;
     EBAB.E2 = ct->EAB;
@@ -478,10 +461,10 @@ int decrypt(unsigned char *m, size_t *m_len, const inke_ct_t *ct, const inke_sk_
     ibz_to_digits(T2_scalar, &beta_inv);
     xMUL(&T1.P2, &ct->PQ2_AB.P, T1_scalar, &EBAB.E2);
     xMUL(&T2.P2, &ct->PQ2_AB.Q, T2_scalar, &EBAB.E2);
-    xADD(&pointT, &ct->PQ2_AB.P, &ct->PQ2_AB.Q, &ct->PQ2_AB.PmQ);
-    xDBLMUL(&T1m2.P2, &ct->PQ2_AB.P, T1_scalar, &ct->PQ2_AB.Q, T2_scalar, &pointT, &EBAB.E2);
+    xADD(&PQ2_AB.PmQ, &PQ2_AB.P, &PQ2_AB.Q, &PQ2_AB.PmQ);
+    ec_biscalar_mul_bounded(&T1m2.P2, &EBAB.E2, T1_scalar, T2_scalar, &PQ2_AB, TORSION_2POWER_BYTES * 8);
 
-    theta_chain_comput_strategy(&hd_isog, TORSION_PLUS_EVEN_POWER - 2, &EBAB, &T1, &T2, &T1m2, strategies[2], 1);
+    if(!theta_chain_comput_strategy(&hd_isog, TORSION_PLUS_EVEN_POWER - 2, &EBAB, &T1, &T2, &T1m2, strategies[2], 1)) return 0;
 
     fp2_t EA1B_j_inv;
     ec_j_inv(&EA1B_j_inv, &hd_isog.codomain.E1);
@@ -502,6 +485,71 @@ int decrypt(unsigned char *m, size_t *m_len, const inke_ct_t *ct, const inke_sk_
     ibz_finalize(&beta_inv);
     ibz_finalize(&deg);
     return 1;
+}
+
+int check_ct(const inke_ct_t *ct, const inke_pk_t *pk, const unsigned char *seed, const size_t seed_len) {
+    ibz_mat_2x2_t mask_xy;
+    ec_isog_odd_t isogB, isogB_prime1, isogB_prime;
+    ibz_t beta, omega, A, omega_inv;
+    ec_curve_t EB, EA1B, EAB;
+    ec_basis_t eval_points;
+    ec_basis_t PQ2;
+    shake256ctx state;
+
+    digit_t beta_scalar[NWORDS_ORDER] = {0}, one_scalar[NWORDS_ORDER] = {1};
+    digit_t omega_scalar[NWORDS_ORDER] = {0}, omega_inv_scalar[NWORDS_ORDER] = {0};
+
+    ibz_init(&beta);
+    ibz_init(&A);
+    ibz_init(&omega);
+    ibz_init(&omega_inv);
+
+    ibz_div_2exp(&A, &TORSION_PLUS_2POWER, 2);
+    if (seed != NULL) {
+        shake256_absorb(&state, seed, seed_len);
+        ibz_random_unit(&beta, &TORSION_PLUS_3POWER, &state);
+        ibz_random_unit(&omega, &A, &state);
+        shake256_ctx_release(&state);
+    }
+    else {
+        // Error: seed is required for checking
+        return 0;
+    }
+    ibz_invmod(&omega_inv, &omega, &A);
+    ibz_to_digits(omega_scalar, &omega);
+    ibz_to_digits(omega_inv_scalar, &omega_inv);
+    ibz_to_digits(beta_scalar, &beta);
+
+    copy_point(&eval_points.P, &BASIS_EVEN.P);
+    copy_point(&eval_points.Q, &BASIS_EVEN.Q);
+    copy_point(&eval_points.PmQ, &BASIS_EVEN.PmQ);
+    // Compute the isogeny E0 -> EB
+    isogB.curve = CURVE_E0;
+    isogB.degree[0] = POWER_OF_3;
+    for(int i = 1; i < P_LEN + M_LEN; i++) {
+        isogB.degree[i] = 0;
+    }
+    ec_set_zero(&isogB.ker_minus);
+    // kernel = P + beta * Q
+    xDBLMUL_bounded(&isogB.ker_plus, &BASIS_THREE.P, one_scalar, &BASIS_THREE.Q, beta_scalar, &BASIS_THREE.PmQ, &isogB.curve, TORSION_3POWER_BYTES * 8);
+
+    ec_eval_three(&EB, &isogB, (ec_point_t*)&eval_points, 3);
+
+    fp2_t j1, j2;
+    ec_j_inv(&j1, &EB);
+    ec_j_inv(&j2, &ct->EB);
+
+    xMUL(&PQ2.P, &eval_points.P, omega_scalar, &EB);
+    xMUL(&PQ2.Q, &eval_points.Q, omega_inv_scalar, &EB);
+    xADD(&eval_points.PmQ, &eval_points.P, &eval_points.Q, &eval_points.PmQ);
+    ec_biscalar_mul_bounded(&PQ2.PmQ, &EB, omega_scalar, omega_inv_scalar, &eval_points, TORSION_2POWER_BYTES * 8);
+
+    ibz_finalize(&omega_inv);
+    ibz_finalize(&omega);
+    ibz_finalize(&A);
+    ibz_finalize(&beta);
+    bool point_check = ec_is_equal(&PQ2.P, &ct->PQ2_B.P) & ec_is_equal(&PQ2.Q, &ct->PQ2_B.Q) & ec_is_equal(&PQ2.PmQ, &ct->PQ2_B.PmQ);
+    return (fp2_is_equal(&j1, &j2) != 0) & point_check;
 }
 
 ////
@@ -565,7 +613,7 @@ int encaps(unsigned char *key, inke_ct_t *ct, const inke_pk_t *pk) {
     encrypt(ct, pk, m, 32, gm, 32);        // ct <- Enc(pk, m; G(m))
     memcpy(encoded_ct, m, 32);
     ct_encode(encoded_ct + 32, ct);
-    SHAKE256(key, 32, encoded_ct, 32 + NWORDS_FIELD * 16 * RADIX / 8);    // K <- H(m, ct)
+    SHAKE256(key, 32, encoded_ct, 32 + NWORDS_FIELD * 16 * RADIX / 8);    // K <- H(m || ct)
     return 1;
 }
 
@@ -578,17 +626,18 @@ int decaps(unsigned char *key, inke_ct_t *ct, const inke_pk_t *pk, const inke_sk
     size_t m_len;
     inke_ct_t test_ct;
 
-    decrypt(m, &m_len, ct, sk);
-    memcpy(tt, G_hash_str, G_hash_str_len);
-    memcpy(tt, m, 32);
-    SHAKE256(gm, 32, tt, 32);
-    encrypt(&test_ct, pk, m, m_len, gm, 32);    // ct <- Enc(pk, m; G(m))
-    ct_encode(test_ct_bytes, &test_ct);
     ct_encode(ct_bytes + 32, ct);
-    if (memcmp(ct_bytes + 32, test_ct_bytes, NWORDS_FIELD * 16 * RADIX / 8) != 0) {
-        memcpy(ct_bytes, dummy_m, 32);  // K <- H(s, ct)
+    if(!decrypt(m, &m_len, ct, sk)) {
+        memcpy(ct_bytes, m, 32);
     } else {
-        memcpy(ct_bytes, m, 32);        // K <- H(m, ct)
+        memcpy(tt, G_hash_str, G_hash_str_len);
+        memcpy(tt, m, 32);
+        SHAKE256(gm, 32, tt, 32);
+        if (check_ct(ct, pk, gm, 32) != 1) {
+            memcpy(ct_bytes, dummy_m, 32);  // K <- H(s || ct)
+        } else {
+            memcpy(ct_bytes, m, 32);        // K <- H(m || ct)
+        }
     }
     SHAKE256(key, 32, ct_bytes, 32 + NWORDS_FIELD * 16 * RADIX / 8);
 

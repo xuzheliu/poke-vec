@@ -37,26 +37,11 @@
 // Test Configuration
 // ============================================================================
 
-#define POWER_OF_3      164     // 3^164 isogeny degree
-#define OMEGA_BITS      129     // bits for omega scalar
-#define BETA_BITS       260     // bits for beta scalar
+#define OMEGA_BITS      POWER_OF_2
+#define BETA_BITS       THREEpF_bitlen
 
-#define VEC_3ISOG_STRATEGY_E164_LEN (POWER_OF_3 - 1)
-#define VEC_3ISOG_STRATEGY_E164_STACK_BOUND 16
-
-static const uint8_t vec_3isog_strategy_e164_test[VEC_3ISOG_STRATEGY_E164_LEN] = {
-    57, 41, 27, 17, 10, 5, 1, 1, 1, 3, 2, 1, 4, 3, 2, 1,
-    5, 4, 3, 2, 1, 1, 3, 2, 1, 7, 5, 4, 3, 2, 1, 1,
-    3, 2, 1, 2, 1, 3, 2, 1, 1, 10, 7, 5, 4, 3, 2, 1,
-    1, 3, 2, 1, 2, 1, 3, 2, 1, 1, 3, 2, 1, 3, 2, 1,
-    1, 1, 1, 14, 10, 7, 5, 4, 3, 2, 1, 1, 3, 2, 1, 2,
-    1, 3, 2, 1, 1, 3, 2, 1, 3, 2, 1, 1, 1, 1, 5, 2,
-    2, 1, 3, 2, 1, 1, 1, 4, 3, 2, 1, 22, 12, 7, 6, 5,
-    4, 3, 2, 1, 1, 3, 2, 1, 1, 1, 3, 2, 1, 1, 1, 1,
-    3, 2, 1, 5, 1, 1, 1, 3, 2, 1, 4, 3, 2, 1, 10, 5,
-    1, 1, 1, 3, 2, 1, 4, 3, 2, 1, 5, 4, 3, 2, 1, 1,
-    3, 2, 1
-};
+#define VEC_3ISOG_STRATEGY_LEN (POWER_OF_3 - 1)
+#define VEC_3ISOG_STRATEGY_STACK_BOUND 16
 
 typedef struct vec_3isog_strategy_stats_t {
     int consumed;
@@ -73,16 +58,10 @@ add_strategy_eval_batches(vec_3isog_strategy_stats_t *stats, int total_targets)
 {
     stats->batch8 += total_targets / 8;
     total_targets %= 8;
-    if (total_targets >= 4) {
+    if (total_targets > 4) {
+        stats->batch8++;
+    } else if (total_targets > 0) {
         stats->batch4++;
-        total_targets -= 4;
-    }
-    if (total_targets >= 2) {
-        stats->batch2++;
-        total_targets -= 2;
-    }
-    if (total_targets == 1) {
-        stats->batch1++;
     }
 }
 
@@ -109,14 +88,14 @@ check_vec_3isog_strategy_power_of_3_test(vec_3isog_strategy_stats_t *stats)
             if (npts > max_npts) {
                 max_npts = npts;
             }
-            if (max_npts > VEC_3ISOG_STRATEGY_E164_STACK_BOUND) {
+            if (max_npts > VEC_3ISOG_STRATEGY_STACK_BOUND) {
                 return "max depth bound failure";
             }
-            if (ii >= VEC_3ISOG_STRATEGY_E164_LEN) {
+            if (ii >= VEC_3ISOG_STRATEGY_LEN) {
                 return "strategy exhaustion";
             }
 
-            const uint8_t m = vec_3isog_strategy_e164_test[ii++];
+            const uint8_t m = (uint8_t)STRATEGY3[ii++];
             if (m == 0) {
                 return "zero step";
             }
@@ -139,7 +118,7 @@ check_vec_3isog_strategy_power_of_3_test(vec_3isog_strategy_stats_t *stats)
     if (npts != 0) {
         return "non-empty final stack";
     }
-    if (ii != VEC_3ISOG_STRATEGY_E164_LEN || ii != POWER_OF_3 - 1) {
+    if (ii != VEC_3ISOG_STRATEGY_LEN || ii != POWER_OF_3 - 1) {
         return "consumed count mismatch";
     }
 
@@ -717,8 +696,9 @@ static int test_3isog_strategy_walker(void)
                stats.consumed, stats.max_stack);
         return 0;
     }
-    if (stats.xtpl_steps > 573 || stats.batch1 > 41 ||
-        stats.batch1 + stats.batch2 > 93 || stats.max_stack > VEC_3ISOG_STRATEGY_E164_STACK_BOUND) {
+    const int eval_batches = stats.batch8 + stats.batch4;
+    if (stats.xtpl_steps > 520 || eval_batches > 310 || stats.batch2 != 0 || stats.batch1 != 0 ||
+        stats.max_stack > VEC_3ISOG_STRATEGY_STACK_BOUND) {
         printf("FAIL (strategy cost shape xtpl=%d max_stack=%d batches 8/4/2/1=%d/%d/%d/%d)\n",
                stats.xtpl_steps,
                stats.max_stack,

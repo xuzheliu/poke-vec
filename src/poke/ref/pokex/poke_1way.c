@@ -221,7 +221,7 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     copy_point(&E0_three.PmQ, &BASIS_THREE.PmQ);
     
     //ROSO在自同态下的像
-    endomorphism_application_three_basis(&E0_three, &curve, &tau, TORSION_PLUS_ODD_POWERS[0]);
+    endomorphism_application_three_basis(&E0_three, &curve, &tau, POWER_OF_3);
     endomorphism_application_even_basis(&E0_two, &curve, &tau, TORSION_PLUS_EVEN_POWER);
     quat_alg_elem_finalize(&tau);
 
@@ -256,7 +256,7 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
 
     ec_set_zero(&isog.ker_minus);
 
-    isog.degree[0] = TORSION_PLUS_ODD_POWERS[0];
+    isog.degree[0] = POWER_OF_3;
     for(int i = 1; i < P_LEN + M_LEN; i++) {
         isog.degree[i] = 0;
     }
@@ -460,7 +460,7 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
 
     // Compute the isogeny EA -> EAB
     isogB_prime.curve = pk->EA;
-    isogB_prime.degree[0] = TORSION_PLUS_ODD_POWERS[0];
+    isogB_prime.degree[0] = POWER_OF_3;
     for(int i = 1; i < P_LEN + M_LEN; i++) {
         isogB_prime.degree[i] = 0;
     }

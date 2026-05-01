@@ -142,10 +142,10 @@ set_one_scalar(digit_t dst[NWORDS_ORDER])
 }
 
 static void
-set_topbit_129_scalar(digit_t dst[NWORDS_ORDER])
+set_topbit_power_of_2_scalar(digit_t dst[NWORDS_ORDER])
 {
     clear_scalar_words(dst);
-    dst[2] = 1;
+    dst[(POWER_OF_2 - 1) / RADIX] = (digit_t)1 << ((POWER_OF_2 - 1) % RADIX);
 }
 
 static int
@@ -238,7 +238,7 @@ capture_protocol_boundary(xmul4_boundary_t *boundary)
                        &e0.A,
                        &ea.A,
                        beta_scalar,
-                       260);
+                       THREEpF_bitlen);
 
     pts[0] = e0_two.P;
     pts[1] = e0_two.Q;
@@ -256,8 +256,8 @@ capture_protocol_boundary(xmul4_boundary_t *boundary)
 
     eb_a24 = e0.A24;
     eab_a24 = ea.A24;
-    vec_3isog(&k1, &eb_a24, pts, 164);
-    vec_3isog(&k2, &eab_a24, pts1, 164);
+    vec_3isog(&k1, &eb_a24, pts, POWER_OF_3);
+    vec_3isog(&k2, &eab_a24, pts1, POWER_OF_3);
 
     boundary->slot_points[0] = pts[0];
     boundary->slot_points[1] = pts[1];
@@ -337,26 +337,26 @@ build_scalar_cases(xmul4_case_t cases[5], const xmul4_boundary_t *boundary)
     cases[0].name = "real_omega";
     copy_scalar_words(cases[0].w1, boundary->omega_scalar);
     copy_scalar_words(cases[0].w2, boundary->omega_inv_scalar);
-    cases[0].kbits = 129;
+    cases[0].kbits = POWER_OF_2;
 
     cases[1].name = "fresh_omega";
     generate_fresh_omega_pair(cases[1].w1, cases[1].w2);
-    cases[1].kbits = 129;
+    cases[1].kbits = POWER_OF_2;
 
     cases[2].name = "w1_one_w2_real_inv";
     set_one_scalar(cases[2].w1);
     copy_scalar_words(cases[2].w2, boundary->omega_inv_scalar);
-    cases[2].kbits = 129;
+    cases[2].kbits = POWER_OF_2;
 
     cases[3].name = "w1_real_w2_one";
     copy_scalar_words(cases[3].w1, boundary->omega_scalar);
     set_one_scalar(cases[3].w2);
-    cases[3].kbits = 129;
+    cases[3].kbits = POWER_OF_2;
 
-    cases[4].name = "top_bit_only_129";
-    set_topbit_129_scalar(cases[4].w1);
-    set_topbit_129_scalar(cases[4].w2);
-    cases[4].kbits = 129;
+    cases[4].name = "top_bit_only_power_of_2";
+    set_topbit_power_of_2_scalar(cases[4].w1);
+    set_topbit_power_of_2_scalar(cases[4].w2);
+    cases[4].kbits = POWER_OF_2;
 
     return 5;
 }

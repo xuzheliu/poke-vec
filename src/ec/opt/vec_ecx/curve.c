@@ -525,8 +525,7 @@ enum {
 };
 
 static const uint64_t VEC_BISCALAR_TOP_MASK =
-    (VEC_BISCALAR_TOP_BITS == 64) ? ~UINT64_C(0) :
-                                    ((UINT64_C(1) << VEC_BISCALAR_TOP_BITS) - 1u);
+    ~UINT64_C(0) >> (64 - VEC_BISCALAR_TOP_BITS);
 
 static void
 scalar_clear_biscalar_tail_bits_8x1w(uint64_t scalar[NWORDS_ORDER])
@@ -2091,23 +2090,9 @@ void eval3isog_trace(const vpoint_proj_t *Q,
 //          1.3 计算像点 把当前的Ri和pts 还有得到的coeff1_0 转化成eval_3_isog_8x1x1x1w(vpoint_proj_t *Q, const vfp2_t *coeff)所需的格式进行运算
 //          (1.3中每一步应该只需要从pts和R_i打包在一起的vpoint_proj_t中拿出对应的R_i作为下一步的R_i+1进行计算 到最后一步在把所有的核点转回pts中)
 
-#if defined(POWER_OF_3) && POWER_OF_3 == 164
-#define VEC_3ISOG_STRATEGY_E164_LEN (POWER_OF_3 - 1)
-#define VEC_3ISOG_STRATEGY_E164_STACK_BOUND 16
-
-static const uint8_t vec_3isog_strategy_e164[VEC_3ISOG_STRATEGY_E164_LEN] = {
-  57, 41, 27, 17, 10, 5, 1, 1, 1, 3, 2, 1, 4, 3, 2, 1,
-  5, 4, 3, 2, 1, 1, 3, 2, 1, 7, 5, 4, 3, 2, 1, 1,
-  3, 2, 1, 2, 1, 3, 2, 1, 1, 10, 7, 5, 4, 3, 2, 1,
-  1, 3, 2, 1, 2, 1, 3, 2, 1, 1, 3, 2, 1, 3, 2, 1,
-  1, 1, 1, 14, 10, 7, 5, 4, 3, 2, 1, 1, 3, 2, 1, 2,
-  1, 3, 2, 1, 1, 3, 2, 1, 3, 2, 1, 1, 1, 1, 5, 2,
-  2, 1, 3, 2, 1, 1, 1, 4, 3, 2, 1, 22, 12, 7, 6, 5,
-  4, 3, 2, 1, 1, 3, 2, 1, 1, 1, 3, 2, 1, 1, 1, 1,
-  3, 2, 1, 5, 1, 1, 1, 3, 2, 1, 4, 3, 2, 1, 10, 5,
-  1, 1, 1, 3, 2, 1, 4, 3, 2, 1, 5, 4, 3, 2, 1, 1,
-  3, 2, 1
-};
+#if defined(POWER_OF_3)
+#define VEC_3ISOG_STRATEGY_LEN (POWER_OF_3 - 1)
+#define VEC_3ISOG_STRATEGY_STACK_BOUND 16
 #endif
 
 static void
@@ -2576,14 +2561,14 @@ void vec_3isog_strategy(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, u
   int index = 0;
   int npts = 0;
   int ii = 0;
-#if defined(POWER_OF_3) && POWER_OF_3 == 164
+#if defined(POWER_OF_3)
   if (e != POWER_OF_3) {
     vec_3isog(R, A24, pts, e);
     return;
   }
 
-  ec_point_52t stack[VEC_3ISOG_STRATEGY_E164_STACK_BOUND];
-  int stack_index[VEC_3ISOG_STRATEGY_E164_STACK_BOUND];
+  ec_point_52t stack[VEC_3ISOG_STRATEGY_STACK_BOUND];
+  int stack_index[VEC_3ISOG_STRATEGY_STACK_BOUND];
 #if VEC3ISOG_PROFILE
   vec3isog_profile_register_once();
   vec3isog_profile_calls++;
@@ -2617,12 +2602,12 @@ void vec_3isog_strategy(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, u
 
     // Strategy walk: push intermediate R values, then advance by m triplings.
     while (index < target) {
-      assert(npts < VEC_3ISOG_STRATEGY_E164_STACK_BOUND);
-      assert(ii < VEC_3ISOG_STRATEGY_E164_LEN);
+      assert(npts < VEC_3ISOG_STRATEGY_STACK_BOUND);
+      assert(ii < VEC_3ISOG_STRATEGY_LEN);
       stack[npts] = *R;
       stack_index[npts] = index;
       npts++;
-      const uint8_t m = vec_3isog_strategy_e164[ii++];
+      const uint8_t m = (uint8_t)STRATEGY3[ii++];
       assert(m != 0);
       assert(index + (int)m <= target);
       xTPLe(&vR, R, &C24_A24plus, m);

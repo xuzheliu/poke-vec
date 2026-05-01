@@ -246,7 +246,7 @@ build_frozen_tail_fixture(poke_encrypt_vec_fixture_t *fixture,
                        &E0.A,
                        &EA.A,
                        fixture->beta_scalar,
-                       260);
+                       THREEpF_bitlen);
 
     pts[0] = E0_two.P;
     pts[1] = E0_two.Q;
@@ -265,8 +265,8 @@ build_frozen_tail_fixture(poke_encrypt_vec_fixture_t *fixture,
     fixture->EB_A24 = E0.A24;
     fixture->EAB_A24 = EA.A24;
 
-    vec_3isog(&K1, &fixture->EB_A24, pts, 164);
-    vec_3isog(&K2, &fixture->EAB_A24, pts1, 164);
+    vec_3isog(&K1, &fixture->EB_A24, pts, POWER_OF_3);
+    vec_3isog(&K2, &fixture->EAB_A24, pts1, POWER_OF_3);
 
     copy_ec_point_52t_local(&e0_two_isog[0], &pts[0]);
     copy_ec_point_52t_local(&e0_two_isog[1], &pts[1]);
@@ -281,7 +281,7 @@ build_frozen_tail_fixture(poke_encrypt_vec_fixture_t *fixture,
                   &pts1[1],
                   fixture->omega_scalar,
                   fixture->omega_inv_scalar,
-                  129,
+                  POWER_OF_2,
                   &fixture->EB_A24.X,
                   &fixture->EAB_A24.X,
                   &fixture->EB_A24.Z,

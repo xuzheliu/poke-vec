@@ -105,6 +105,48 @@ biext_ladder_2e(uint64_t e,
     }
 }
 
+// iterative biextension
+void
+biext_ladder(const digit_t *n,
+            const int n_bitlen,
+            ec_point_t *QnP,
+            ec_point_t *nP,
+            ec_point_t const *P,
+            ec_point_t const *Q,
+            ec_point_t const *PQ,
+            fp2_t const *ixP,
+            fp2_t const *ixQ,
+            fp2_t const *ixPQ,
+            ec_point_t const *A24)
+{
+    ec_point_t S1, R;
+    copy_point(QnP, Q);
+    ec_point_init(nP);
+    ec_point_init(&R);
+    copy_point(&S1, P);
+    for (int i = n_bitlen / RADIX; i >= 0; i--) {
+        digit_t t = 1ULL << 63;
+        for (int j = RADIX - 1; j >= 0; j--) {
+            if(n_bitlen >=  i * RADIX + j + 1)
+            {
+                cubicalADD(&R, nP, &S1, ixP);
+                if((t & n[i]) == 0)
+                {
+                    biextDBL(QnP, nP, QnP, nP, ixQ, A24);
+                    copy_point(&S1, &R);
+                }
+                else
+                {
+                    biextDBL(QnP, &S1, QnP, &S1, ixPQ, A24);
+                    copy_point(nP, &R);
+                }
+            }
+            t >>= 1;
+        };
+    };
+
+}
+
 // compute the monodromy ratio of cubical points [(P+nQ)/P] / [(nQ)/0]
 // (not used)
 void
@@ -114,9 +156,9 @@ ratio(fp2_t *r, ec_point_t const *PnQ, ec_point_t const *nQ, ec_point_t const *P
     assert(ec_is_zero(nQ));
     assert(is_point_equal(PnQ, P));
 
-    fp2_mul(r, &nQ->x, &P->x);
+    fp2_mul(r, &nQ->x, &P->z);
     fp2_inv(r);
-    fp2_mul(r, r, &PnQ->x);
+    fp2_mul(r, r, &PnQ->z);
 }
 
 // Compute the ratio X/Z above as a (X:Z) point to avoid a division
@@ -185,17 +227,20 @@ monodromy_i(ec_point_t *r,
 }
 
 void
-monodromy(ec_point_t *r,
-          uint64_t e,
-          ec_point_t const *PQ,
-          ec_point_t const *Q,
-          ec_point_t const *P,
-          ec_point_t const *A24)
+monodromy(fp2_t *r,
+           const digit_t *n,
+           const int n_bitlen,
+           ec_point_t const *PQ,
+           ec_point_t const *Q,
+           ec_point_t const *P,
+           fp2_t const *ixP,
+           fp2_t const *ixQ,
+           fp2_t const *ixPQ,
+           ec_point_t const *A24)
 {
-    fp2_t ixP;
-    fp2_copy(&ixP, &P->x);
-    fp2_inv(&ixP);
-    monodromy_i(r, e, PQ, Q, P, &ixP, A24);
+    ec_point_t PnQ, nQ;
+    biext_ladder(n, n_bitlen, &PnQ, &nQ, Q, P, PQ, ixQ, ixP, ixPQ, A24);
+    ratio(r, &PnQ, &nQ, P);
 }
 
 // This version computes the monodromy with respect to the biextension
@@ -256,6 +301,28 @@ to_cubical_i(ec_point_t *P, ec_point_t *Q, fp2_t *ixP, fp2_t *ixQ)
     fp2_set_one(&Q->z);
 }
 
+void
+to_cubical_odd_i(ec_point_t *P, ec_point_t *Q, ec_point_t *PQ, fp2_t *ixP, fp2_t *ixQ, fp2_t *ixPQ)
+{
+    fp2_t t[6];
+    fp2_copy(&t[0], &P->x);
+    fp2_copy(&t[1], &P->z);
+    fp2_copy(&t[2], &Q->x);
+    fp2_copy(&t[3], &Q->z);
+    fp2_copy(&t[4], &PQ->x);
+    fp2_copy(&t[5], &PQ->z);
+    fp2_batched_inv(t, 6);
+    fp2_mul(ixP, &P->z, &t[0]);
+    fp2_mul(ixQ, &Q->z, &t[2]);
+    fp2_mul(ixPQ, &PQ->z, &t[4]);
+    fp2_mul(&P->x, &P->x, &t[1]);
+    fp2_mul(&Q->x, &Q->x, &t[3]);
+    fp2_mul(&PQ->x, &PQ->x, &t[5]);
+    fp2_set_one(&P->z);
+    fp2_set_one(&Q->z);
+    fp2_set_one(&PQ->z);
+}
+
 /* (Do we need this?)
 void to_cubical_c(ec_point_t* P, ec_point_t* A24, ec_point_t const* P_, ec_point_t const* A24_) {
     copy_point(P, P_);
@@ -294,6 +361,20 @@ non_reduced_tate(fp2_t *r,
     fp2_t ixP, ixQ;
     to_cubical_i(P, Q, &ixP, &ixQ); // TODO: ixQ not used
     non_reduced_tate_n(r, e, PQ, Q, P, &ixP, A24);
+}
+
+// P, Q, PQ are being normalized in the function.
+// return the Weil pairing e_n(P,Q)^2
+void weil_odd(fp2_t *r, const digit_t* n, const int n_bitlen, ec_point_t *P, ec_point_t *Q, ec_point_t *PQ, const ec_point_t *A24)
+{
+    fp2_t ixP, ixQ, ixPQ;
+    fp2_t r1, r2;
+    to_cubical_odd_i(P, Q, PQ, &ixP, &ixQ, &ixPQ);
+    monodromy(&r1, n, n_bitlen, PQ, P, Q, &ixQ, &ixP, &ixPQ, A24);
+    to_cubical_odd_i(P, Q, PQ, &ixP, &ixQ, &ixPQ);
+    monodromy(&r2, n, n_bitlen, PQ, Q, P, &ixP, &ixQ, &ixPQ, A24);
+    fp2_inv(&r2);
+    fp2_mul(r, &r1, &r2);
 }
 
 // Weil pairing, PQ should be P+Q in (X:Z) coordinates
@@ -413,6 +494,173 @@ fp2_dlog_2e(digit_t *scal, const fp2_t *f, const fp2_t *g, int e)
     assert(ok);
 
     return ok;
+}
+
+// a <- b^3
+void fp2_pow3(fp2_t *a, const fp2_t *b) {
+    fp2_t tmp;
+    fp2_sqr(&tmp, b);
+    fp2_mul(a, &tmp, b);
+}
+
+// recursive dlog function of order 3^e
+bool
+fp2_dlog_3e_rec(digit_t *a, long len, fp2_t *pows_f, fp2_t *pows_g, long stacklen)
+{
+    fp2_t t1, t2;
+    if (len == 0) {
+        // *a = 0;
+        for (int i = 0; i < NWORDS_ORDER; i++) {
+            a[i] = 0;
+        }
+        return true;
+    } else if (len == 1) {
+        if (fp2_is_one(&pows_f[stacklen - 1])) {
+            // a = 0;
+            for (int i = 0; i < NWORDS_ORDER; i++) {
+                a[i] = 0;
+            }
+            for (int i = 0; i < stacklen - 1; ++i) {
+                fp2_pow3(&pows_g[i], &pows_g[i]); // new_g = g^3
+
+            }
+            return true;
+        } else {
+            // search in mod 3
+            fp2_copy(&t1, &pows_g[stacklen - 1]);
+            for(int i = 1; i < 3; i++){
+                fp2_mul(&t2, &pows_f[stacklen - 1], &t1);
+                if (fp2_is_one(&t2)) {
+                    // a = i;
+                    a[0] = i;
+                    for (int j = 1; j < NWORDS_ORDER; j++) {
+                        a[j] = 0;
+                    }
+                    for (int j = 0; j < stacklen - 1; ++j) {
+                        fp2_set_one(&t2);
+                        for (int k = 0; k < i; k++) fp2_mul(&t2, &t2, &pows_g[j]);
+                        fp2_mul(&pows_f[j], &pows_f[j], &t2); // new_f = f*(g^i)
+                        fp2_pow3(&pows_g[j], &pows_g[j]); // new_g = g^3
+                    }
+                    return true;
+                }
+                // t1 <- t1 * g
+                fp2_mul(&t1, &t1, &pows_g[stacklen - 1]);
+            }
+            return false;
+        }
+    } else {
+        long right = (double)len * 0.5;
+        long left = len - right;
+        pows_f[stacklen] = pows_f[stacklen - 1];
+        pows_g[stacklen] = pows_g[stacklen - 1];
+        for (int i = 0; i < left; i++) {
+            fp2_pow3(&pows_f[stacklen], &pows_f[stacklen]);
+            fp2_pow3(&pows_g[stacklen], &pows_g[stacklen]);
+        }
+        // uint64_t dlp1 = 0, dlp2 = 0;
+        digit_t dlp1[NWORDS_ORDER], dlp2[NWORDS_ORDER];
+        bool ok;
+        ok = fp2_dlog_3e_rec(dlp1, right, pows_f, pows_g, stacklen + 1);
+        if (!ok)
+            return false;
+        ok = fp2_dlog_3e_rec(dlp2, left, pows_f, pows_g, stacklen);
+        if (!ok)
+            return false;
+        // a = dlp1 + 3^right * dlp2
+        mp_mul_pow3(dlp2, right, dlp2, NWORDS_ORDER);
+        mp_add(a, dlp2, dlp1, NWORDS_ORDER);
+
+        return true;
+    }
+}
+
+
+// compute DLP of order 3^e
+// find x such that f = g^x
+bool fp2_dlog_3e(digit_t *scal, const fp2_t *f, const fp2_t *g, int e)
+{
+    long log, len = e;
+    for (log = 0; len > 1; len >>= 1)
+        log++;
+    log += 1;
+
+    fp2_t pows_f[log], pows_g[log];
+    pows_f[0] = *f;
+    pows_g[0] = *g;
+    fp2_inv(&pows_g[0]);
+
+    for (int i = 0; i < NWORDS_ORDER; i++) {
+        scal[i] = 0;
+    }
+
+    bool ok = fp2_dlog_3e_rec(scal, e, pows_f, pows_g, 1);
+    assert(ok);
+
+    return ok;
+}
+
+void ec_dlog_weil_3(digit_t *scalarP1,
+                    digit_t *scalarQ1,
+                    digit_t *scalarP2,
+                    digit_t *scalarQ2,
+                    ec_basis_t *PQ3,
+                    ec_basis_t *basis,
+                    ec_curve_t *curve)
+{
+
+    fp2_t w0, w;
+    ec_point_t AC, A24;
+    ec_point_t PmP1, P1mQ, PmP2, P2mQ;
+    jac_point_t xyP, xyQ, xyP1, xyP2, temp;
+
+    // we start by computing the different weil pairings
+
+    // precomputing the correct curve data
+    fp2_copy(&AC.x, &curve->A);
+    fp2_copy(&AC.z, &curve->C);
+    A24_from_AC(&A24, &AC);
+
+    // lifting the two basis points
+    lift_basis(&xyP, &xyQ, PQ3, curve);
+    lift_basis(&xyP1, &xyP2, basis, curve);
+
+    // computation of the differences
+    jac_neg(&temp, &xyP1);
+    ADD(&temp, &temp, &xyP, curve);
+    jac_to_xz(&PmP1, &temp);
+    jac_neg(&temp, &xyP2);
+    ADD(&temp, &temp, &xyP, curve);
+    jac_to_xz(&PmP2, &temp);
+    jac_neg(&temp, &xyQ);
+    ADD(&temp, &temp, &xyP1, curve);
+    jac_to_xz(&P1mQ, &temp);
+    jac_neg(&temp, &xyQ);
+    ADD(&temp, &temp, &xyP2, curve);
+    jac_to_xz(&P2mQ, &temp);
+
+    // computation of the reference weil pairing
+    weil_odd(&w0, THREEpF, THREEpF_bitlen, &PQ3->P, &PQ3->Q, &PQ3->PmQ, &A24);
+    // e(P,P1) = w0^scalarQ1
+    weil_odd(&w, THREEpF, THREEpF_bitlen, &PQ3->P, &basis->P, &PmP1, &A24);
+    fp2_dlog_3e(scalarQ1, &w, &w0, POWER_OF_3);
+    // e(P1,Q) = w0^scalarP1
+    weil_odd(&w, THREEpF, THREEpF_bitlen, &basis->P, &PQ3->Q, &P1mQ, &A24);
+    fp2_dlog_3e(scalarP1, &w, &w0, POWER_OF_3);
+    // e(P,P2) = w0^scalarQ2
+    weil_odd(&w, THREEpF, THREEpF_bitlen, &PQ3->P, &basis->Q, &PmP2, &A24);
+    fp2_dlog_3e(scalarQ2, &w, &w0, POWER_OF_3);
+    // e(P2,Q) = w0^scalarP2
+    weil_odd(&w, THREEpF, THREEpF_bitlen, &basis->Q, &PQ3->Q, &P2mQ, &A24);
+    fp2_dlog_3e(scalarP2, &w, &w0, POWER_OF_3);
+
+#ifndef NDEBUG
+    ec_point_t test_comput;
+    ec_biscalar_mul(&test_comput, curve, scalarP1, scalarQ1, PQ3);
+    assert(ec_is_equal(&test_comput, &basis->P));
+    ec_biscalar_mul(&test_comput, curve, scalarP2, scalarQ2, PQ3);
+    assert(ec_is_equal(&test_comput, &basis->Q));
+#endif
 }
 
 // compute the decomputation of basis on the basis PQ
