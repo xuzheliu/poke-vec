@@ -52,7 +52,7 @@ ctest -V -R "poke-encrypt-comparison.test_poke_lvl1"
 
 ## PITFALLS
 
-- `opt/pokex/poke.c` exports the same public POKE symbols as `ref/pokex/poke_1way.c`.
+- `opt/pokex/poke.c` exports the same public POKE symbols as `ref/pokex/poke.c`.
 - Scalar-oracle comparisons must normalize RADIX-52 vector values before comparing against RADIX-64 scalar values.
 - Keep EC-only vector tests in `src/ec/opt/poke_lvl1/test/`; keep protocol-shaped tests here.
 - Before changing encrypt vectorization, run the tail, layout, and full-differential tests together.

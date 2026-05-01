@@ -45,7 +45,7 @@ poke-vec/
 | KLPT algorithm | `src/klpt/ref/klptx/`, per-variant `klpt.c` |
 | Ideal-to-isogeny | `src/id2iso/ref/id2isox/id2iso.c` |
 | HD theta isogenies | `src/hd/ref/hdx/theta_isogenies.c` |
-| Protocol entry points | `src/poke/ref/pokex/poke_1way.c`, `src/poke/opt/pokex/poke.c`, `src/poke/ref/inkex/inke.c` |
+| Protocol entry points | `src/poke/ref/pokex/poke.c`, `src/poke/opt/pokex/poke.c`, `src/poke/ref/inkex/inke.c` |
 | PKE/KEM-style API | `keygen`, `encrypt`, `decrypt`, `encaps`, `decaps` declared in `src/poke/ref/include/poke.h` / `inke.h` |
 | Generated constants | `src/precomp/ref/<variant>/include/` |
 | Constant generation | `scripts/precompute_*.sage`, `scripts/ec_params.py` |
@@ -59,7 +59,7 @@ Modules use a **`<module>x/` pattern** for variant-independent shared code compi
 - `src/ec/ref/ecx/` — shared EC implementation
 - `src/ec/ref/poke_ecx/` — POKE-specific EC extensions
 - `src/ec/opt/vec_ecx/curve.c` — lvl1 curve-side vectorized kernels (`xDBLADD_*`, `xMUL_*`, `vxadd_*`, `ladder3pt_*`, `vec_3isog`)
-- `src/poke/ref/pokex/` — reference POKE protocol core (`poke_1way.c`)
+- `src/poke/ref/pokex/` — reference POKE protocol core (`poke.c`)
 - `src/poke/opt/pokex/` — optimized lvl1 POKE protocol core (`poke.c`) plus protocol-shaped vector tests
 - `src/poke/ref/inkex/` — INKE protocol core
 - `src/hd/ref/hdx/` — theta structure + isogenies

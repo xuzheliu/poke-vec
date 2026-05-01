@@ -46,7 +46,7 @@ Do not include `poke.h` and `inke.h` in the same translation unit unless wrapper
 ## DEPENDENCY CHAIN
 
 ```text
-poke_1way.c / opt/poke.c / inke.c
+ref/poke.c / opt/poke.c / inke.c
   |-- id2iso/       (ideal -> isogeny, used in keygen)
   |-- hd/           (HD isogenies)
   |-- ec/ + poke_ecx/  (curve arithmetic; poke_ecx only for POKE)
@@ -68,4 +68,4 @@ ctest -V -R "xmul-4way-protocol|poke-encrypt" # Opt lvl1 vector/protocol regress
 
 - `pokex/` and `inkex/` have separate test sources; keep INKE tests named `inke-*`.
 - Serialized sizes come from `src/precomp/ref/<variant>/include/encoded_sizes.h`; never hard-code byte lengths.
-- `ref/pokex/poke_1way.c` and `opt/pokex/poke.c` export the same public POKE symbols; build only one POKE implementation for a given target.
+- `ref/pokex/poke.c` and `opt/pokex/poke.c` export the same public POKE symbols; build only one POKE implementation for a given target.

@@ -1214,7 +1214,7 @@ run_fixture_only_mode(int verbose)
     printf("seed_omega_inv_lsw=0x%016llx\n", (unsigned long long)omega_inv_scalar[0]);
     printf("seed_mask_xy00_lsw=0x%016llx\n", (unsigned long long)mask_xy_scalar[0][0]);
 
-    printf("fixture_impl_pair=vec_3isog_vs_ec_eval_three_poke_1way_prefix\n");
+    printf("fixture_impl_pair=vec_3isog_vs_ec_eval_three_ref_poke_prefix\n");
 
     if (verbose) {
         debug_print_kernel_points(&shared_kernel_input);
