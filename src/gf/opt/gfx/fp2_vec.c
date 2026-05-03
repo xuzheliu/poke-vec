@@ -94,11 +94,10 @@ void fp2_mul_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
     fp8_52 a_re, a_im;
     fp8_52 b_re, b_im;
 
-    /* Normalize each Fp input before fp2 Karatsuba. */
-    fp8_reduce_upto_4p_to_p(&a_re, &a->re);
-    fp8_reduce_upto_4p_to_p(&a_im, &a->im);
-    fp8_reduce_upto_4p_to_p(&b_re, &b->re);
-    fp8_reduce_upto_4p_to_p(&b_im, &b->im);
+    a_re = a->re;
+    a_im = a->im;
+    b_re = b->re;
+    b_im = b->im;
 
     /* t0 = (a0 + a1)(b0 + b1), t1 = a0*b0, t2 = a1*b1. */
     fp8_add_mod(&t0, &a_re, &a_im);      // t0 = a0 + a1
@@ -116,10 +115,8 @@ void fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a) {
     fp8_52 t0, t1;
     fp8_52 a_re, a_im;
 
-    // xDBLADD kernels can feed this with values up to ~4p.
-    // fp8_sub_mod assumes inputs are reduced, so fully fold to [0, p).
-    fp8_reduce_upto_4p_to_p(&a_re, &a->re);
-    fp8_reduce_upto_4p_to_p(&a_im, &a->im);
+    a_re = a->re;
+    a_im = a->im;
 
     /* r = (a0 + a1)(a0 - a1) + 2*a0*a1*i. */
     fp8_add_mod(&t0, &a_re, &a_im);              // t0 = a0 + a1

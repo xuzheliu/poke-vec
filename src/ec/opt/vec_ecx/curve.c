@@ -796,6 +796,25 @@ void vec_biscalar_8x1w(ec_point_52t *S, const ec_point_52t *P, const ec_point_52
 
 // INPUT  a = < H | G | F | E | D | C | B | A >                              all in [0, 2p)
 // OUTPUT r = < H+G | H-G+2p | F+E | F-E+2p | D+C | D-C+2p | B+A | B-A+2p >  all in [0, 4p)
+static inline void fp8_reduce_lt4p_to_p(fp8_52 *r)
+{
+  fp8_cond_sub_p(r, r);
+  fp8_cond_sub_p(r, r);
+  fp8_cond_sub_p(r, r);
+}
+
+static inline void fp2_reduce_lt4p_to_p_8x1x1w(vfp2_t *r)
+{
+  fp8_reduce_lt4p_to_p(&r->re);
+  fp8_reduce_lt4p_to_p(&r->im);
+}
+
+static inline void fp2_reduce_lt2p_to_p_8x1x1w(vfp2_t *r)
+{
+  fp8_cond_sub_p(&r->re, &r->re);
+  fp8_cond_sub_p(&r->im, &r->im);
+}
+
 static void mp_hadamard_8x1w(fp8_52 *r, const fp8_52 *a)
 {
   __m512i a0 = a->limb[0], a1 = a->limb[1], a2 = a->limb[2], a3 = a->limb[3], a4 = a->limb[4];
@@ -854,6 +873,7 @@ static void mp2_hadamard_8x1x1w(vfp2_t *r, const vfp2_t *a)
 {
   mp_hadamard_8x1w(&r->re, &a->re);
   mp_hadamard_8x1w(&r->im, &a->im);
+  fp2_reduce_lt4p_to_p_8x1x1w(r);
 }
 
 // INPUT  a = < H | G | F | E | D | C | B | A > 
@@ -1075,6 +1095,7 @@ static void fp2postmix_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
 {
   fppostmix_8x1w(&r->re, &a->re, &b->re);
   fppostmix_8x1w(&r->im, &a->im, &b->im);
+  fp2_reduce_lt2p_to_p_8x1x1w(r);
 }
 
 // Here we use the algorithm presented in [HEY20] and try to keep our implementation 
