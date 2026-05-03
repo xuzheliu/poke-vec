@@ -7,6 +7,7 @@ set(SOURCE_FILES_EC_${SVARIANT_UPPER}_OPT
     ${ECX_DIR}/isog_chains.c
     ${POKE_ECX_DIR}/basis.c
     ${POKE_ECX_DIR}/biextension.c
+    ${POKE_ECX_DIR}/biextension35_batched.c
 )
 
 add_library(${LIB_EC_${SVARIANT_UPPER}} ${SOURCE_FILES_EC_${SVARIANT_UPPER}_OPT})
