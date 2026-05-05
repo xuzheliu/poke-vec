@@ -2,6 +2,7 @@ set(SOURCE_FILES_EC_${SVARIANT_UPPER}_OPT
     ${POKE_ECX_DIR}/ec.c
     ${EC_VEC_ECX_DIR}/curve.c
     ${EC_VEC_ECX_DIR}/biextension_vec.c
+    ${EC_VEC_ECX_DIR}/dlog_weil_parallel.c
     ${ECX_DIR}/kps.c
     ${ECX_DIR}/xisog.c
     ${ECX_DIR}/xeval.c
@@ -28,6 +29,7 @@ target_link_libraries(${LIB_EC_${SVARIANT_UPPER}} ${LIB_PRECOMP_${SVARIANT_UPPER
 if(NOT MSVC)
     set_source_files_properties(${EC_VEC_ECX_DIR}/curve.c PROPERTIES COMPILE_FLAGS "-mavx512f -mavx512ifma")
     set_source_files_properties(${EC_VEC_ECX_DIR}/biextension_vec.c PROPERTIES COMPILE_FLAGS "-mavx512f -mavx512ifma")
+    set_source_files_properties(${EC_VEC_ECX_DIR}/dlog_weil_parallel.c PROPERTIES COMPILE_FLAGS "-mavx512f -mavx512ifma")
 endif()
 
 add_subdirectory(test)

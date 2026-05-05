@@ -107,13 +107,12 @@ Commands:
 
 | operation | scalar/ref cycles/op | vector/opt cycles/op | speedup |
 |---|---:|---:|---:|
-| keygen | 172362143.40 | 167719024.90 | 1.03x |
-| encrypt | 40414843.40 | 10844603.70 | 3.73x |
-| decrypt | 56824443.30 | 58829463.40 | 0.97x |
-| keygen+encrypt+decrypt | 269601430.10 | 237393092.00 | 1.14x |
+| keygen | 161495719.30 | 151637308.80 | 1.07x |
+| encrypt | 38936836.50 | 10208061.30 | 3.81x |
+| decrypt | 55908886.90 | 51570073.30 | 1.08x |
+| keygen+encrypt+decrypt | 256341442.70 | 213415443.40 | 1.20x |
 
-The current lvl1 optimized protocol path mainly improves `encrypt`; `decrypt` is slightly
-slower in this run.
+The current lvl1 optimized protocol path improves all three measured `poke-test.c` stages in this run; `encrypt` remains the dominant win, and the new dlog pairing front-end now also moves `keygen` and `decrypt` ahead of the scalar reference.
 
 ### Retained ref profiling benchmark: three-stage totals
 

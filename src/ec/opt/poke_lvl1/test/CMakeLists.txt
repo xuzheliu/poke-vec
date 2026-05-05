@@ -51,6 +51,7 @@ ec_poke_lvl1_add_test(ladder3pt-compare.test ladder3pt-compare-test.c 200)
 
 ec_poke_lvl1_add_test(cubical-ladder2x-weil.test cubical-ladder2x-weil-test.c)
 ec_poke_lvl1_add_test(cubical-ladder8x.test cubical-ladder8x-test.c)
+ec_poke_lvl1_add_test(dlog-weil-parallel.test dlog-weil-parallel-test.c)
 
 set(CUBICAL_LADDER2X_BENCH_TARGET cubical-ladder2x-bench_${SVARIANT_LOWER})
 add_executable(${CUBICAL_LADDER2X_BENCH_TARGET} cubical-ladder2x-bench.c)

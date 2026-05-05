@@ -46,6 +46,22 @@ void ec_dlog_weil_35_batched(digit_t *scalarP1,
                     ec_basis_t *basis,
                     ec_curve_t *curve);
 
+void ec_dlog_weil_5_pairing_parallel(digit_t *scalarP1,
+                    digit_t *scalarQ1,
+                    digit_t *scalarP2,
+                    digit_t *scalarQ2,
+                    ec_basis_t *PQ5,
+                    ec_basis_t *basis,
+                    ec_curve_t *curve);
+
+void ec_dlog_weil_35_pairing_parallel(digit_t *scalarP1,
+                    digit_t *scalarQ1,
+                    digit_t *scalarP2,
+                    digit_t *scalarQ2,
+                    ec_basis_t *PQ35,
+                    ec_basis_t *basis,
+                    ec_curve_t *curve);
+
 void ec_dlog_2_weil(digit_t *scalarP1,
                     digit_t *scalarQ1,
                     digit_t *scalarP2,
