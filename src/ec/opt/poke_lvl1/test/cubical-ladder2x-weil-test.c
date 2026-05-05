@@ -147,7 +147,7 @@ check_ladder_points(const char *label,
 }
 
 static int
-run_weil_case(const char *label, cubical_ladder2x_fn ladder)
+run_weil_case(const char *label, cubical_ladder2x_fn ladder, int qq4_reference, int use_a24)
 {
     ec_curve_t curve = CURVE_E0;
     ec_point_t ref_P = BASIS_THREE.P;
@@ -181,12 +181,15 @@ run_weil_case(const char *label, cubical_ladder2x_fn ladder)
     weil_odd(&expected, THREEpF, THREEpF_bitlen, &ref_P, &ref_Q, &ref_PQ, &curve.A24);
 
     to_cubical_odd_i(&P, &Q, &PQ, &ixP, &ixQ, &ixPQ);
-    // The 2x vector cladder keeps cubical DBL outputs in the QQx4
-    // representative used by its pairing path. Compare raw ladder outputs
-    // against that dedicated reference, while expected Weil still uses the
-    // production scalar weil_odd path.
-    biext_ladder_qq4_reference(THREEpF, THREEpF_bitlen, &ref_QnP, &ref_nP, &P, &Q, &PQ, &ixP, &ixQ, &ixPQ, &curve.A24);
-    biext_ladder_qq4_reference(THREEpF, THREEpF_bitlen, &ref_PnQ, &ref_nQ, &Q, &P, &PQ, &ixQ, &ixP, &ixPQ, &curve.A24);
+    if (qq4_reference) {
+        // The internally reordered 2x vector cladders keep cubical DBL outputs
+        // in the QQx4 representative used by their pairing path.
+        biext_ladder_qq4_reference(THREEpF, THREEpF_bitlen, &ref_QnP, &ref_nP, &P, &Q, &PQ, &ixP, &ixQ, &ixPQ, &curve.A24);
+        biext_ladder_qq4_reference(THREEpF, THREEpF_bitlen, &ref_PnQ, &ref_nQ, &Q, &P, &PQ, &ixQ, &ixP, &ixPQ, &curve.A24);
+    } else {
+        biext_ladder(THREEpF, THREEpF_bitlen, &ref_QnP, &ref_nP, &P, &Q, &PQ, &ixP, &ixQ, &ixPQ, &curve.A24);
+        biext_ladder(THREEpF, THREEpF_bitlen, &ref_PnQ, &ref_nQ, &Q, &P, &PQ, &ixQ, &ixP, &ixPQ, &curve.A24);
+    }
 
     ec64to52(&P52, &P);
     ec64to52(&Q52, &Q);
@@ -194,7 +197,7 @@ run_weil_case(const char *label, cubical_ladder2x_fn ladder)
     fp2_64to52_local(&ixP52, &ixP);
     fp2_64to52_local(&ixQ52, &ixQ);
     fp2_64to52_local(&ixPQ52, &ixPQ);
-    fp2_64to52_local(&A52, &curve.A);
+    fp2_64to52_local(&A52, use_a24 ? &curve.A24.x : &curve.A);
 
     ladder(&QnP52,
            &nP52,
@@ -227,8 +230,9 @@ main(void)
 {
     int ok = 1;
 
-    ok &= run_weil_case("cubical_ladder2x_svt_weil_odd", cubical_ladder2x_svt_2x4x1x1w);
-    ok &= run_weil_case("cubical_ladder2x_m0_weil_odd", cubical_ladder2x_m0_2x4x1x1w);
+    ok &= run_weil_case("cubical_ladder2x_svt_weil_odd", cubical_ladder2x_svt_2x4x1x1w, 1, 0);
+    ok &= run_weil_case("cubical_ladder2x_m0_weil_odd", cubical_ladder2x_m0_2x4x1x1w, 1, 0);
+    ok &= run_weil_case("cubical_ladder2x_direct_weil_odd", cubical_ladder2x_direct_2x4x1w, 0, 1);
 
     return ok ? 0 : 1;
 }

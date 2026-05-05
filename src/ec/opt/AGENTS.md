@@ -49,6 +49,7 @@ src/ec/opt/
 | `ladder3pt_2x4x1x1w` | `ec_ladder3pt` | 2-way 3-point ladder |
 | `cubical_ladder2x_svt_2x4x1x1w` | `biext_ladder` / `weil_odd` | 2-way cubical ladder, raw `S`/`vT` loop writeback |
 | `cubical_ladder2x_m0_2x4x1x1w` | `biext_ladder` / `weil_odd` | 2-way cubical ladder, multiply-input loop writeback |
+| `cubical_ladder2x_direct_2x4x1w` | `biext_ladder` / `weil_odd` | comparison-only direct 2-way cubical ladder over `fp2_*_2x4x1w` |
 | `xDBLMUL_8x1x1x1w` | `xDBLMUL` | 8-way double scalar multiplication |
 | `vec_biscalar_8x1w` | `xDBLMUL` | 8-way wrapper |
 | `xMUL_4x1x1x2w` | `xMUL` / `xMULv2` | 4-way scalar multiplication |
@@ -64,15 +65,15 @@ src/ec/opt/
 
 ## CUBICAL LADDER2X SCOPE
 
-Only two optimized vector cubical ladder entry points are intended to be public
-inside `src/ec/opt`:
+The vector cubical ladder entry points inside `src/ec/opt` are:
 
 | Function | Loop boundary style | Current caller status |
 |----------|---------------------|-----------------------|
 | `cubical_ladder2x_svt_2x4x1x1w` | raw `S` plus duplicated `vT` writeback | used by `cubical-ladder2x-weil.test` and `cubical-ladder2x-bench` |
 | `cubical_ladder2x_m0_2x4x1x1w` | multiply-input `m0_l` / `m0_r` writeback | used by `cubical-ladder2x-weil.test` and `cubical-ladder2x-bench` |
+| `cubical_ladder2x_direct_2x4x1w` | direct `S0`/`S1`/`T` loop over `fp2_*_2x4x1w` | comparison-only path in `biextension_vec.c`; used by `cubical-ladder2x-weil.test` and `cubical-ladder2x-bench` |
 
-Both functions compute the odd-Weil-pairing pair of cubical ladders in one
+All three functions compute the odd-Weil-pairing pair of cubical ladders in one
 vector call:
 
 ```text
@@ -88,7 +89,7 @@ scalar oracle.
 
 ### Real Dependencies
 
-Shared helpers required by both cladder2x functions:
+Shared helpers required by the internally reordered `svt` and `m0` cladder2x functions:
 
 - `vfp2_permute_8x1x1w`, `vfp2_blend_8x1x1w` for fixed lane movement.
 - `fp2_52_set_zero_local`, `fp2_52_set_one_local`,
@@ -124,10 +125,13 @@ Writeback-style-specific helpers:
 - Existing scalar cubical functions in `src/ec/ref` are oracles and protocol
   callers for the reference path. They are not dependencies of the optimized
   vector cladder2x implementation, except through the tests.
+- `cubical_ladder2x_direct_2x4x1w` is not a protocol integration boundary; it
+  exists to compare the direct `biextension_vec.c` loop against the internally
+  reordered `svt`/`m0` variants.
 - All current `cubical_*` helpers in `vec_ecx/curve.c` are either common
-  arithmetic pieces or writeback-specific dependencies of the two vector
-  cladder2x entry points; no unused `cubical_*` implementation is retained
-  there.
+  arithmetic pieces or writeback-specific dependencies of the internally
+  reordered vector cladder2x entry points; no unused `cubical_*` implementation
+  is retained there.
 
 ## TESTS
 

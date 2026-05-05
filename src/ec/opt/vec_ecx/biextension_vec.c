@@ -62,6 +62,107 @@ vpoint_unpack_8x1x1x1w(ec_point_52t P[8], const vpoint_proj_t *vP)
     }
 }
 
+typedef struct point2x_2x4x1w_t
+{
+    fp8_52 X;
+    fp8_52 Z;
+} point2x_2x4x1w_t;
+
+static void
+fp2_set_zero_2x4x1w_local(fp2_52t *r)
+{
+    memset(r, 0, sizeof(*r));
+}
+
+static void
+fp2_set_one_2x4x1w_local(fp2_52t *r)
+{
+    memset(r, 0, sizeof(*r));
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        r->re[i] = R52[i];
+    }
+}
+
+static void
+fp2_pack_pair_2x4x1w(fp8_52 *r, const fp2_52t *low, const fp2_52t *high)
+{
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        r->limb[i] = _SET(0, high->im[i], 0, high->re[i],
+                          0, low->im[i], 0, low->re[i]);
+    }
+}
+
+static void
+fp2_unpack_pair_2x4x1w(fp2_52t *low, fp2_52t *high, const fp8_52 *packed)
+{
+    get_channel_8x1w(low->re, packed, 0);
+    get_channel_8x1w(low->im, packed, 2);
+    get_channel_8x1w(high->re, packed, 4);
+    get_channel_8x1w(high->im, packed, 6);
+}
+
+static void
+point_pack_2x4x1w(point2x_2x4x1w_t *r, const ec_point_52t *low, const ec_point_52t *high)
+{
+    fp2_pack_pair_2x4x1w(&r->X, &low->X, &high->X);
+    fp2_pack_pair_2x4x1w(&r->Z, &low->Z, &high->Z);
+}
+
+static void
+point_unpack_2x4x1w(ec_point_52t *low, ec_point_52t *high, const point2x_2x4x1w_t *packed)
+{
+    fp2_unpack_pair_2x4x1w(&low->X, &high->X, &packed->X);
+    fp2_unpack_pair_2x4x1w(&low->Z, &high->Z, &packed->Z);
+}
+
+static void
+point_set_zero_2x4x1w(point2x_2x4x1w_t *P)
+{
+    fp2_52t one, zero;
+
+    fp2_set_one_2x4x1w_local(&one);
+    fp2_set_zero_2x4x1w_local(&zero);
+    fp2_pack_pair_2x4x1w(&P->X, &one, &one);
+    fp2_pack_pair_2x4x1w(&P->Z, &zero, &zero);
+}
+
+static void
+cubical_cadd_2x4x1w(point2x_2x4x1w_t *R,
+                    const point2x_2x4x1w_t *P,
+                    const point2x_2x4x1w_t *Q,
+                    const fp8_52 *ixPQ)
+{
+    fp8_52 t0, t1, t2, t3;
+
+    fp2_add_2x4x1w(&t0, &P->X, &P->Z);
+    fp2_sub_2x4x1w(&t1, &P->X, &P->Z);
+    fp2_add_2x4x1w(&t2, &Q->X, &Q->Z);
+    fp2_sub_2x4x1w(&t3, &Q->X, &Q->Z);
+    fp2_mul_2x4x1w(&t0, &t0, &t3);
+    fp2_mul_2x4x1w(&t1, &t1, &t2);
+    fp2_add_2x4x1w(&t2, &t0, &t1);
+    fp2_sub_2x4x1w(&t3, &t0, &t1);
+    fp2_sqr_2x4x1w(&R->Z, &t3);
+    fp2_sqr_2x4x1w(&t2, &t2);
+    fp2_mul_2x4x1w(&R->X, ixPQ, &t2);
+}
+
+static void
+cubical_cdbl_2x4x1w(point2x_2x4x1w_t *Q, const point2x_2x4x1w_t *P, const fp8_52 *A24)
+{
+    fp8_52 t0, t1, t2;
+
+    fp2_add_2x4x1w(&t0, &P->X, &P->Z);
+    fp2_sqr_2x4x1w(&t0, &t0);
+    fp2_sub_2x4x1w(&t1, &P->X, &P->Z);
+    fp2_sqr_2x4x1w(&t1, &t1);
+    fp2_sub_2x4x1w(&t2, &t0, &t1);
+    fp2_mul_2x4x1w(&Q->X, &t0, &t1);
+    fp2_mul_2x4x1w(&t0, &t2, A24);
+    fp2_add_2x4x1w(&t0, &t0, &t1);
+    fp2_mul_2x4x1w(&Q->Z, &t0, &t2);
+}
+
 static void
 cubical_cadd_8x1x1x1w(vpoint_proj_t *R, const vpoint_proj_t *P, const vpoint_proj_t *Q, const vfp2_t *ixPQ)
 {
@@ -140,4 +241,52 @@ cubical_ladder8x_8x1x1x1w(ec_point_52t QnP[8],
 
     vpoint_unpack_8x1x1x1w(QnP, &T);
     vpoint_unpack_8x1x1x1w(nP, &S0);
+}
+
+void
+cubical_ladder2x_direct_2x4x1w(ec_point_52t *QnP,
+                                  ec_point_52t *nP,
+                                  ec_point_52t *PnQ,
+                                  ec_point_52t *nQ,
+                                  const ec_point_52t *P,
+                                  const ec_point_52t *Q,
+                                  const ec_point_52t *PQ,
+                                  const fp2_52t *ixP,
+                                  const fp2_52t *ixQ,
+                                  const fp2_52t *ixPQ,
+                                  const fp2_52t *A24,
+                                  const digit_t *m,
+                                  size_t mbitlen)
+{
+    point2x_2x4x1w_t S0, S1, T, R;
+    fp8_52 vixP, vixQ, vixPQ, vA24;
+
+    (void)PQ;
+
+    point_set_zero_2x4x1w(&S0);
+    point_pack_2x4x1w(&S1, P, Q);
+    point_pack_2x4x1w(&T, Q, P);
+    fp2_pack_pair_2x4x1w(&vixP, ixP, ixQ);
+    fp2_pack_pair_2x4x1w(&vixQ, ixQ, ixP);
+    fp2_pack_pair_2x4x1w(&vixPQ, ixPQ, ixPQ);
+    fp2_pack_pair_2x4x1w(&vA24, A24, A24);
+
+    for (size_t i = mbitlen; i > 0; i--) {
+        const size_t bitpos = i - 1;
+        const int bit = (int)((m[bitpos / RADIX] >> (bitpos % RADIX)) & 1);
+
+        cubical_cadd_2x4x1w(&R, &S0, &S1, &vixP);
+        if (bit == 0) {
+            cubical_cadd_2x4x1w(&T, &T, &S0, &vixQ);
+            cubical_cdbl_2x4x1w(&S0, &S0, &vA24);
+            S1 = R;
+        } else {
+            cubical_cadd_2x4x1w(&T, &T, &S1, &vixPQ);
+            cubical_cdbl_2x4x1w(&S1, &S1, &vA24);
+            S0 = R;
+        }
+    }
+
+    point_unpack_2x4x1w(QnP, PnQ, &T);
+    point_unpack_2x4x1w(nP, nQ, &S0);
 }
