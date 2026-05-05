@@ -72,6 +72,32 @@ void ladder3pt_2x4x1x1w(ec_point_52t *R, ec_point_52t *_R, const ec_point_52t *P
                                          const ec_point_52t *_P, const ec_point_52t *_Q,const ec_point_52t *_PQ,
                                          fp2_52t *A,fp2_52t *_A,
                         const digit_t *m, size_t mbitlen);
+void cubical_ladder2x_svt_2x4x1x1w(ec_point_52t *QnP,
+                                    ec_point_52t *nP,
+                                    ec_point_52t *PnQ,
+                                    ec_point_52t *nQ,
+                                    const ec_point_52t *P,
+                                    const ec_point_52t *Q,
+                                    const ec_point_52t *PQ,
+                                    const fp2_52t *ixP,
+                                    const fp2_52t *ixQ,
+                                    const fp2_52t *ixPQ,
+                                    const fp2_52t *A,
+                                    const digit_t *m,
+                                    size_t mbitlen);
+void cubical_ladder2x_m0_2x4x1x1w(ec_point_52t *QnP,
+                                  ec_point_52t *nP,
+                                  ec_point_52t *PnQ,
+                                  ec_point_52t *nQ,
+                                  const ec_point_52t *P,
+                                  const ec_point_52t *Q,
+                                  const ec_point_52t *PQ,
+                                  const fp2_52t *ixP,
+                                  const fp2_52t *ixQ,
+                                  const fp2_52t *ixPQ,
+                                  const fp2_52t *A,
+                                  const digit_t *m,
+                                  size_t mbitlen);
 // -----------------------------------------------------------------------------
 // (1x2x2x2)-way curve/isogeny arithmetic.
 void xTPL_1x2x2x2w(const fp4_52 *P, fp4_52 *Q, const fp4_52 *C24_A24plus);

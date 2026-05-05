@@ -1,6 +1,6 @@
 # AGENTS.md — poke-vec Knowledge Base
 
-**Updated:** 2026-05-01
+**Updated:** 2026-05-05
 **Project:** C99 isogeny-based post-quantum cryptography (POKE + INKE protocols)
 
 ## OVERVIEW
@@ -41,6 +41,7 @@ poke-vec/
 | Vectorized field arithmetic | `src/gf/opt/gfx/fp2_vec.c`, `src/gf/opt/poke_lvl1/fp431_vec.h` |
 | Curve / isogeny operations | `src/ec/ref/ecx/` |
 | Vectorized curve arithmetic | `src/ec/opt/vec_ecx/curve.c`, `src/ec/opt/include/curve.h` |
+| Cubical ladder2x vector design/tests | `src/ec/opt/cubical_ladder.md`, `src/ec/opt/cubical_vecdesign.md`, `src/ec/opt/cubical_hadamard_vecdesign.md`, `src/ec/opt/poke_lvl1/test/cubical-ladder2x-weil-test.c` |
 | POKE-specific EC | `src/ec/ref/poke_ecx/` |
 | Quaternion / LLL / ideals | `src/quaternion/ref/generic/` |
 | KLPT algorithm | `src/klpt/ref/klptx/`, per-variant `klpt.c` |
@@ -60,7 +61,7 @@ Modules use a **`<module>x/` pattern** for variant-independent shared code compi
 - `src/gf/ref/gfx/` — shared fp/fp2 implementation; compiled into each `poke_lvl*/inke_lvl*` target
 - `src/ec/ref/ecx/` — shared EC implementation
 - `src/ec/ref/poke_ecx/` — POKE-specific EC extensions
-- `src/ec/opt/vec_ecx/curve.c` — lvl1 curve-side vectorized kernels (`xDBLADD_*`, `xMUL_*`, `vxadd_*`, `ladder3pt_*`, `vec_3isog`)
+- `src/ec/opt/vec_ecx/curve.c` — lvl1 curve-side vectorized kernels (`xDBLADD_*`, `xMUL_*`, `vxadd_*`, `ladder3pt_*`, `cubical_ladder2x_*`, `vec_3isog`)
 - `src/poke/ref/pokex/` — reference POKE protocol core (`poke.c`)
 - `src/poke/opt/pokex/` — optimized lvl1 POKE protocol core (`poke.c`) plus protocol-shaped vector tests
 - `src/poke/ref/inkex/` — INKE protocol core
@@ -112,10 +113,12 @@ ctest -V -R "poke-test_poke_lvl5" # Specific variant
 ctest -V -R "kem-test|inke-kem-test" # KEM API tests
 ctest -V -R "vec-ec.test_poke_lvl1"  # Vectorized EC vs scalar
 ctest -V -R "ladder3pt|biscalar-8x" # Vector ladder/biscalar comparison tests
+ctest -V -R "cubical-ladder2x-weil.test_poke_lvl1" # cladder2x vs scalar Weil-odd ratio
 
 # Run directly (first arg = iteration count):
 ./src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100
 ./src/gf/ref/poke_lvl5/test/fp-test_poke_lvl5 test 100
+./src/ec/opt/poke_lvl1/test/cubical-ladder2x-bench_poke_lvl1 20 30
 ```
 
 **Test naming:** `<category>-test_<variant>` or `<category>.test_<variant>`.
@@ -174,6 +177,8 @@ Types requiring this: `ibz_t`, `ibq_t`, `quat_alg_elem_t`, `quat_order_t`, `quat
 8. **FIPS202 state** — do not use shake state after `_finalize`
 9. **Vectorized bugs** — lvl1 RADIX-52 vectorized `fp2_sqr`/`fp2_mul` paths live under `src/gf/opt/`; see `src/ec/POKE_LVL1_VECTOR_STATUS.md` before changing them
 10. **id2iso edge case** — `scalars_minus = (0,0)` path in `id2iso.c:735` is known-buggy
+11. **Vector lane order** — existing `_SET(...)` arguments map to physical channels `7..0`; document logical-to-physical mappings before coding new `8x1x1w` layouts
+12. **Cubical cladder2x boundary** — current tests convert normalized scalar cubical inputs to RADIX-52 and convert vector outputs back to scalar before the `ratio`/`weil_odd` comparison; do not add a production scalar-to-vector cladder wrapper unless a caller needs it
 
 ## ANTI-PATTERNS
 

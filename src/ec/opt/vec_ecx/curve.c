@@ -1098,6 +1098,421 @@ static void fp2postmix_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
   fp2_reduce_lt2p_to_p_8x1x1w(r);
 }
 
+static void vfp2_permute_8x1x1w(vfp2_t *r, const vfp2_t *a, const __m512i idx)
+{
+  for (int i = 0; i < FP52_LIMBS; i++) {
+    r->re.limb[i] = VPERMV(idx, a->re.limb[i]);
+    r->im.limb[i] = VPERMV(idx, a->im.limb[i]);
+  }
+}
+
+static void vfp2_blend_8x1x1w(vfp2_t *r, const __mmask8 mask, const vfp2_t *a, const vfp2_t *b)
+{
+  for (int i = 0; i < FP52_LIMBS; i++) {
+    r->re.limb[i] = VMBLEND(mask, a->re.limb[i], b->re.limb[i]);
+    r->im.limb[i] = VMBLEND(mask, a->im.limb[i], b->im.limb[i]);
+  }
+}
+
+static void fp2_52_set_zero_local(fp2_52t *r)
+{
+  memset(r, 0, sizeof(*r));
+}
+
+static void fp2_52_set_one_local(fp2_52t *r)
+{
+  memcpy(r->re, R52, sizeof(r->re));
+  memset(r->im, 0, sizeof(r->im));
+}
+
+static void ec_point_52_set_zero_local(ec_point_52t *P)
+{
+  fp2_52_set_one_local(&P->X);
+  fp2_52_set_zero_local(&P->Z);
+}
+
+static void fp2_inv4_broadcast_8x1x1w(vfp2_t *r)
+{
+  static const uint64_t inv4_52[FP52_LIMBS] = {
+    0x00000009a7f7bad1ULL,
+    0x0000000000000000ULL,
+    0x0000cf550e000000ULL,
+    0x0001bcb2ee5a96d0ULL,
+    0x00082a64c0e1b8e1ULL,
+    0x000e5f5846237864ULL,
+    0x000f71e1ddb2db8fULL,
+    0x0008613f23b972fdULL,
+    0x0000000000005256ULL
+  };
+
+  fp8_load_scalar(&r->re, inv4_52);
+  for (int i = 0; i < FP52_LIMBS; i++) {
+    r->im.limb[i] = VZERO;
+  }
+}
+
+static void fp2hadamard_cubical_m0_l_8x1x1w(vfp2_t *r, const vfp2_t *a)
+{
+  vfp2_t h;
+  const __m512i idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
+
+  mp2_hadamard_8x1x1w(&h, a);
+  vfp2_permute_8x1x1w(r, &h, idx);
+}
+
+static void fp2hadamard_cubical_m0_r_8x1x1w(vfp2_t *r, const vfp2_t *a)
+{
+  mp2_hadamard_8x1x1w(r, a);
+}
+
+static void fp2hadamard_cubical_svt_8x1x1w(vfp2_t *m0_l, vfp2_t *m0_r, const vfp2_t *S, const vfp2_t *vT)
+{
+  vfp2_t hS, hT, tS, tT;
+  const __m512i idx_l = VSET(6, 7, 6, 7, 2, 3, 2, 3);
+  const __m512i idx_r_s = VSET(5, 4, 5, 4, 1, 0, 1, 0);
+  const __m512i idx_r_t = VSET(5, 4, 7, 6, 1, 0, 3, 2);
+
+  mp2_hadamard_8x1x1w(&hS, S);
+  mp2_hadamard_8x1x1w(&hT, vT);
+
+  vfp2_permute_8x1x1w(m0_l, &hS, idx_l);
+  vfp2_permute_8x1x1w(&tS, &hS, idx_r_s);
+  vfp2_permute_8x1x1w(&tT, &hT, idx_r_t);
+  vfp2_blend_8x1x1w(m0_r, 0x33, &tS, &tT);
+}
+
+static void cubical_product_hadamard_8x1x1w(vfp2_t *r, const vfp2_t *a)
+{
+  vfp2_t pair, sum, diff, sum_perm, diff_perm;
+  const __m512i pair_idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
+  const __m512i out_idx = VSET(7, 5, 7, 5, 3, 1, 3, 1);
+
+  vfp2_permute_8x1x1w(&pair, a, pair_idx);
+  fp2_add_8x1x1w(&sum, a, &pair);
+  fp2_sub_8x1x1w(&diff, a, &pair);
+  vfp2_permute_8x1x1w(&sum_perm, &sum, out_idx);
+  vfp2_permute_8x1x1w(&diff_perm, &diff, out_idx);
+  vfp2_blend_8x1x1w(r, 0x33, &sum_perm, &diff_perm);
+}
+
+static void cubical_build_sq0_input_8x1x1w(vfp2_t *r, const vfp2_t *prod, const vfp2_t *m0_l_h)
+{
+  vfp2_t prod_perm, d_perm;
+  const __m512i prod_idx = VSET(7, 6, 7, 6, 3, 2, 3, 2);
+  const __m512i d_idx = VSET(7, 6, 6, 7, 3, 2, 2, 3);
+
+  vfp2_permute_8x1x1w(&prod_perm, prod, prod_idx);
+  vfp2_permute_8x1x1w(&d_perm, m0_l_h, d_idx);
+  vfp2_blend_8x1x1w(r, 0x33, &prod_perm, &d_perm);
+}
+
+static void cubical_sigma_eps_8x1x1w(vfp2_t *r, const vfp2_t *sq0)
+{
+  vfp2_t pair, sum, diff, sum_perm, diff_perm;
+  const __m512i pair_idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
+  const __m512i out_idx = VSET(5, 5, 5, 5, 1, 1, 1, 1);
+
+  vfp2_permute_8x1x1w(&pair, sq0, pair_idx);
+  fp2_add_8x1x1w(&sum, sq0, &pair);
+  fp2_sub_8x1x1w(&diff, sq0, &pair);
+  vfp2_permute_8x1x1w(&sum_perm, &sum, out_idx);
+  vfp2_permute_8x1x1w(&diff_perm, &diff, out_idx);
+  vfp2_blend_8x1x1w(r, 0x55, &sum_perm, &diff_perm);
+}
+
+static void cubical_build_sq1_input_8x1x1w(vfp2_t *r, const vfp2_t *prod, const vfp2_t *sigma_eps)
+{
+  vfp2_t prod_perm;
+  const __m512i prod_idx = VSET(5, 4, 5, 4, 1, 0, 1, 0);
+
+  vfp2_permute_8x1x1w(&prod_perm, prod, prod_idx);
+  vfp2_blend_8x1x1w(r, 0x33, &prod_perm, sigma_eps);
+}
+
+static void cubical_build_m1_l_8x1x1w(vfp2_t *m1_l,
+                                      const vfp2_t *sigma_eps,
+                                      const fp2_52t *ixP,
+                                      const fp2_52t *ixQ,
+                                      const fp2_52t *ixPQ,
+                                      const fp2_52t *A,
+                                      int bit)
+{
+  const fp2_52t *ixT0 = bit ? ixPQ : ixQ;
+  const fp2_52t *ixT1 = bit ? ixPQ : ixP;
+  vfp2_t sigma_lanes;
+
+  for (int i = 0; i < FP52_LIMBS; i++) {
+    m1_l->re.limb[i] = _SET(ixP->re[i], ixT0->re[i], 0, A->re[i],
+                            ixQ->re[i], ixT1->re[i], 0, A->re[i]);
+    m1_l->im.limb[i] = _SET(ixP->im[i], ixT0->im[i], 0, A->im[i],
+                            ixQ->im[i], ixT1->im[i], 0, A->im[i]);
+  }
+
+  vfp2_permute_8x1x1w(&sigma_lanes, sigma_eps, VSET(7, 6, 5, 4, 3, 2, 1, 0));
+  vfp2_blend_8x1x1w(m1_l, 0x22, m1_l, &sigma_lanes);
+}
+
+static void cubical_build_m1_r_8x1x1w(vfp2_t *m1_r, const vfp2_t *sq0, const vfp2_t *sq1, const vfp2_t *sigma_eps)
+{
+  vfp2_t base, eps, e2;
+  const __m512i base_idx = VSET(7, 6, 7, 6, 3, 2, 3, 2);
+  const __m512i eps_idx = VSET(7, 6, 4, 4, 3, 2, 0, 0);
+
+  vfp2_permute_8x1x1w(&base, sq0, base_idx);
+  vfp2_permute_8x1x1w(&eps, sigma_eps, eps_idx);
+  vfp2_blend_8x1x1w(&base, 0x22, &base, &eps);
+  vfp2_permute_8x1x1w(&e2, sq1, VSET(7, 6, 5, 4, 3, 2, 1, 0));
+  vfp2_blend_8x1x1w(m1_r, 0x11, &base, &e2);
+}
+
+static void cubical_round_core_8x1x1w(vfp2_t *sq1, vfp2_t *F, const vfp2_t *m0_l_h, const vfp2_t *m0_r_h,
+                                      const fp2_52t *ixP, const fp2_52t *ixQ, const fp2_52t *ixPQ,
+                                      const fp2_52t *A, int bit)
+{
+  vfp2_t c, prod, sq0_in, sq0, sigma_eps, sq1_in, m1_l, m1_r;
+
+  fp2_mul_8x1x1w(&c, m0_l_h, m0_r_h);
+  cubical_product_hadamard_8x1x1w(&prod, &c);
+  cubical_build_sq0_input_8x1x1w(&sq0_in, &prod, m0_l_h);
+  fp2_sqr_8x1x1w(&sq0, &sq0_in);
+  cubical_sigma_eps_8x1x1w(&sigma_eps, &sq0);
+  cubical_build_sq1_input_8x1x1w(&sq1_in, &prod, &sigma_eps);
+  fp2_sqr_8x1x1w(sq1, &sq1_in);
+  cubical_build_m1_l_8x1x1w(&m1_l, &sigma_eps, ixP, ixQ, ixPQ, A, bit);
+  cubical_build_m1_r_8x1x1w(&m1_r, &sq0, sq1, &sigma_eps);
+  fp2_mul_8x1x1w(F, &m1_l, &m1_r);
+}
+
+static void cubical_dbl_postmix_terms_8x1x1w(vfp2_t *dX, vfp2_t *dZ, const vfp2_t *sq1, const vfp2_t *F)
+{
+  vfp2_t pair, fpair, twoF, inv4, scaled_term;
+  const __m512i pair_idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
+
+  vfp2_permute_8x1x1w(&pair, sq1, pair_idx);
+  fp2_sub_8x1x1w(dX, sq1, &pair);
+  vfp2_permute_8x1x1w(&fpair, F, pair_idx);
+  fp2_add_8x1x1w(&twoF, F, F);
+  fp2_add_8x1x1w(dZ, &twoF, &fpair);
+  fp2_inv4_broadcast_8x1x1w(&inv4);
+  fp2_mul_8x1x1w(&scaled_term, dX, &inv4);
+  *dX = scaled_term;
+  fp2_mul_8x1x1w(&scaled_term, dZ, &inv4);
+  *dZ = scaled_term;
+}
+
+static void fp2postmix_cubical_svt_8x1x1w(vfp2_t *S_next, vfp2_t *vT_next, const vfp2_t *sq1, const vfp2_t *F)
+{
+  vfp2_t dX, dZ, z, rx, rz, tx, tz;
+  const __m512i dbl_idx = VSET(5, 5, 5, 5, 1, 1, 1, 1);
+  const __m512i first_idx = VSET(7, 7, 7, 7, 3, 3, 3, 3);
+  const __m512i trans_idx = VSET(6, 6, 6, 6, 2, 2, 2, 2);
+
+  cubical_dbl_postmix_terms_8x1x1w(&dX, &dZ, sq1, F);
+  vfp2_permute_8x1x1w(S_next, &dX, dbl_idx);
+  vfp2_permute_8x1x1w(&z, &dZ, dbl_idx);
+  vfp2_permute_8x1x1w(&rx, F, first_idx);
+  vfp2_permute_8x1x1w(&rz, sq1, first_idx);
+  vfp2_blend_8x1x1w(S_next, 0x44, S_next, &z);
+  vfp2_blend_8x1x1w(S_next, 0x22, S_next, &rx);
+  vfp2_blend_8x1x1w(S_next, 0x11, S_next, &rz);
+
+  vfp2_permute_8x1x1w(&tx, F, trans_idx);
+  vfp2_permute_8x1x1w(&tz, sq1, trans_idx);
+  vfp2_blend_8x1x1w(vT_next, 0x55, &tx, &tz);
+}
+
+static void fp2postmix_cubical_m0_8x1x1w(vfp2_t *m0_l_next, vfp2_t *m0_r_next, const vfp2_t *sq1, const vfp2_t *F)
+{
+  vfp2_t dX, dZ, x, z;
+  const __m512i dbl_idx = VSET(5, 5, 5, 5, 1, 1, 1, 1);
+  const __m512i r_idx = VSET(7, 7, 6, 6, 3, 3, 2, 2);
+
+  cubical_dbl_postmix_terms_8x1x1w(&dX, &dZ, sq1, F);
+  vfp2_permute_8x1x1w(&x, &dX, dbl_idx);
+  vfp2_permute_8x1x1w(&z, &dZ, dbl_idx);
+  vfp2_blend_8x1x1w(m0_l_next, 0x55, &x, &z);
+
+  vfp2_permute_8x1x1w(&x, F, r_idx);
+  vfp2_permute_8x1x1w(&z, sq1, r_idx);
+  vfp2_blend_8x1x1w(m0_r_next, 0x55, &x, &z);
+}
+
+static void cubical_swap_s_8x1x1w(vfp2_t *S, int swap)
+{
+  vfp2_t swapped;
+  const __m512i idx = VSET(5, 4, 7, 6, 1, 0, 3, 2);
+  const __mmask8 mask = ((uint8_t)(-swap)) & 0xFF;
+
+  vfp2_permute_8x1x1w(&swapped, S, idx);
+  vfp2_blend_8x1x1w(S, mask, S, &swapped);
+}
+
+static void cubical_swap_m0_8x1x1w(vfp2_t *m0_l, vfp2_t *m0_r, int swap)
+{
+  vfp2_t s1dup, old_l, old_r, new_r;
+  const __m512i dup_idx = VSET(7, 6, 7, 6, 3, 2, 3, 2);
+  const __mmask8 all_mask = ((uint8_t)(-swap)) & 0xFF;
+  const __mmask8 r_mask = ((uint8_t)(-swap)) & 0xCC;
+
+  old_l = *m0_l;
+  old_r = *m0_r;
+  vfp2_permute_8x1x1w(&s1dup, &old_r, dup_idx);
+  vfp2_blend_8x1x1w(&new_r, r_mask, &old_r, &old_l);
+  vfp2_blend_8x1x1w(m0_l, all_mask, &old_l, &s1dup);
+  *m0_r = new_r;
+}
+
+static void cubical_pack_svt_8x1x1w(vfp2_t *S,
+                                    vfp2_t *vT,
+                                    const ec_point_52t *S0,
+                                    const ec_point_52t *S1,
+                                    const ec_point_52t *T0,
+                                    const ec_point_52t *S0p,
+                                    const ec_point_52t *S1p,
+                                    const ec_point_52t *T1)
+{
+  // _SET arguments map to channels 7..0.
+  for (int i = 0; i < FP52_LIMBS; i++) {
+    S->re.limb[i] = _SET(S0->X.re[i], S0->Z.re[i], S1->X.re[i], S1->Z.re[i],
+                         S0p->X.re[i], S0p->Z.re[i], S1p->X.re[i], S1p->Z.re[i]);
+    S->im.limb[i] = _SET(S0->X.im[i], S0->Z.im[i], S1->X.im[i], S1->Z.im[i],
+                         S0p->X.im[i], S0p->Z.im[i], S1p->X.im[i], S1p->Z.im[i]);
+    vT->re.limb[i] = _SET(T0->X.re[i], T0->Z.re[i], T0->X.re[i], T0->Z.re[i],
+                          T1->X.re[i], T1->Z.re[i], T1->X.re[i], T1->Z.re[i]);
+    vT->im.limb[i] = _SET(T0->X.im[i], T0->Z.im[i], T0->X.im[i], T0->Z.im[i],
+                          T1->X.im[i], T1->Z.im[i], T1->X.im[i], T1->Z.im[i]);
+  }
+}
+
+static void cubical_pack_m0_8x1x1w(vfp2_t *m0_l,
+                                   vfp2_t *m0_r,
+                                   const ec_point_52t *S0,
+                                   const ec_point_52t *S1,
+                                   const ec_point_52t *T0,
+                                   const ec_point_52t *S0p,
+                                   const ec_point_52t *S1p,
+                                   const ec_point_52t *T1)
+{
+  // _SET arguments map to channels 7..0.
+  for (int i = 0; i < FP52_LIMBS; i++) {
+    m0_l->re.limb[i] = _SET(S0->X.re[i], S0->Z.re[i], S0->X.re[i], S0->Z.re[i],
+                            S0p->X.re[i], S0p->Z.re[i], S0p->X.re[i], S0p->Z.re[i]);
+    m0_l->im.limb[i] = _SET(S0->X.im[i], S0->Z.im[i], S0->X.im[i], S0->Z.im[i],
+                            S0p->X.im[i], S0p->Z.im[i], S0p->X.im[i], S0p->Z.im[i]);
+    m0_r->re.limb[i] = _SET(S1->X.re[i], S1->Z.re[i], T0->X.re[i], T0->Z.re[i],
+                            S1p->X.re[i], S1p->Z.re[i], T1->X.re[i], T1->Z.re[i]);
+    m0_r->im.limb[i] = _SET(S1->X.im[i], S1->Z.im[i], T0->X.im[i], T0->Z.im[i],
+                            S1p->X.im[i], S1p->Z.im[i], T1->X.im[i], T1->Z.im[i]);
+  }
+}
+
+void cubical_ladder2x_svt_2x4x1x1w(ec_point_52t *QnP,
+                                    ec_point_52t *nP,
+                                    ec_point_52t *PnQ,
+                                    ec_point_52t *nQ,
+                                    const ec_point_52t *P,
+                                    const ec_point_52t *Q,
+                                    const ec_point_52t *PQ,
+                                    const fp2_52t *ixP,
+                                    const fp2_52t *ixQ,
+                                    const fp2_52t *ixPQ,
+                                    const fp2_52t *A,
+                                    const digit_t *m,
+                                    size_t mbitlen)
+{
+  ec_point_52t zero;
+  vfp2_t S, vT, m0_l_h, m0_r_h, sq1, F;
+  int prevbit = 0;
+
+  (void)PQ;
+  ec_point_52_set_zero_local(&zero);
+  cubical_pack_svt_8x1x1w(&S, &vT, &zero, P, Q, &zero, Q, P);
+
+  for (size_t i = mbitlen; i > 0; i--) {
+    int bit = (m[(i - 1) >> 6] >> ((i - 1) & (RADIX - 1))) & 1;
+    int swap = bit ^ prevbit;
+
+    prevbit = bit;
+    cubical_swap_s_8x1x1w(&S, swap);
+    fp2hadamard_cubical_svt_8x1x1w(&m0_l_h, &m0_r_h, &S, &vT);
+    cubical_round_core_8x1x1w(&sq1, &F, &m0_l_h, &m0_r_h, ixP, ixQ, ixPQ, A, bit);
+    fp2postmix_cubical_svt_8x1x1w(&S, &vT, &sq1, &F);
+  }
+
+  cubical_swap_s_8x1x1w(&S, prevbit);
+
+  get_channel_8x1w(QnP->X.re, &vT.re, 7);
+  get_channel_8x1w(QnP->X.im, &vT.im, 7);
+  get_channel_8x1w(QnP->Z.re, &vT.re, 6);
+  get_channel_8x1w(QnP->Z.im, &vT.im, 6);
+  get_channel_8x1w(nP->X.re, &S.re, 7);
+  get_channel_8x1w(nP->X.im, &S.im, 7);
+  get_channel_8x1w(nP->Z.re, &S.re, 6);
+  get_channel_8x1w(nP->Z.im, &S.im, 6);
+  get_channel_8x1w(PnQ->X.re, &vT.re, 3);
+  get_channel_8x1w(PnQ->X.im, &vT.im, 3);
+  get_channel_8x1w(PnQ->Z.re, &vT.re, 2);
+  get_channel_8x1w(PnQ->Z.im, &vT.im, 2);
+  get_channel_8x1w(nQ->X.re, &S.re, 3);
+  get_channel_8x1w(nQ->X.im, &S.im, 3);
+  get_channel_8x1w(nQ->Z.re, &S.re, 2);
+  get_channel_8x1w(nQ->Z.im, &S.im, 2);
+}
+
+void cubical_ladder2x_m0_2x4x1x1w(ec_point_52t *QnP,
+                                  ec_point_52t *nP,
+                                  ec_point_52t *PnQ,
+                                  ec_point_52t *nQ,
+                                  const ec_point_52t *P,
+                                  const ec_point_52t *Q,
+                                  const ec_point_52t *PQ,
+                                  const fp2_52t *ixP,
+                                  const fp2_52t *ixQ,
+                                  const fp2_52t *ixPQ,
+                                  const fp2_52t *A,
+                                  const digit_t *m,
+                                  size_t mbitlen)
+{
+  ec_point_52t zero;
+  vfp2_t m0_l, m0_r, m0_l_h, m0_r_h, sq1, F;
+  int prevbit = 0;
+
+  (void)PQ;
+  ec_point_52_set_zero_local(&zero);
+  cubical_pack_m0_8x1x1w(&m0_l, &m0_r, &zero, P, Q, &zero, Q, P);
+
+  for (size_t i = mbitlen; i > 0; i--) {
+    int bit = (m[(i - 1) >> 6] >> ((i - 1) & (RADIX - 1))) & 1;
+    int swap = bit ^ prevbit;
+
+    prevbit = bit;
+    cubical_swap_m0_8x1x1w(&m0_l, &m0_r, swap);
+    fp2hadamard_cubical_m0_l_8x1x1w(&m0_l_h, &m0_l);
+    fp2hadamard_cubical_m0_r_8x1x1w(&m0_r_h, &m0_r);
+    cubical_round_core_8x1x1w(&sq1, &F, &m0_l_h, &m0_r_h, ixP, ixQ, ixPQ, A, bit);
+    fp2postmix_cubical_m0_8x1x1w(&m0_l, &m0_r, &sq1, &F);
+  }
+
+  cubical_swap_m0_8x1x1w(&m0_l, &m0_r, prevbit);
+
+  get_channel_8x1w(QnP->X.re, &m0_r.re, 5);
+  get_channel_8x1w(QnP->X.im, &m0_r.im, 5);
+  get_channel_8x1w(QnP->Z.re, &m0_r.re, 4);
+  get_channel_8x1w(QnP->Z.im, &m0_r.im, 4);
+  get_channel_8x1w(nP->X.re, &m0_l.re, 7);
+  get_channel_8x1w(nP->X.im, &m0_l.im, 7);
+  get_channel_8x1w(nP->Z.re, &m0_l.re, 6);
+  get_channel_8x1w(nP->Z.im, &m0_l.im, 6);
+  get_channel_8x1w(PnQ->X.re, &m0_r.re, 1);
+  get_channel_8x1w(PnQ->X.im, &m0_r.im, 1);
+  get_channel_8x1w(PnQ->Z.re, &m0_r.re, 0);
+  get_channel_8x1w(PnQ->Z.im, &m0_r.im, 0);
+  get_channel_8x1w(nQ->X.re, &m0_l.re, 3);
+  get_channel_8x1w(nQ->X.im, &m0_l.im, 3);
+  get_channel_8x1w(nQ->Z.re, &m0_l.re, 2);
+  get_channel_8x1w(nQ->Z.im, &m0_l.im, 2);
+}
+
 // Here we use the algorithm presented in [HEY20] and try to keep our implementation 
 // as same as [HEY20] implementation. 
 void xDBLADD_2x4x1x1w(vfp2_t *x3z3x2z2, const vfp2_t *z1x1_A)
