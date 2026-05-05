@@ -199,6 +199,48 @@ print_result(const char *name,
 }
 
 static void
+bench_scalar_add(const fp2_t *a, const fp2_t *b, int inner_loops, int outer_loops)
+{
+    uint64_t runs[MAX_OUTER_LOOPS];
+    uint64_t total = 0;
+    fp2_t r;
+
+    for (int i = 0; i < outer_loops; i++) {
+        fp2_copy(&r, a);
+        const uint64_t cycles1 = (uint64_t)cpucycles();
+        for (int j = 0; j < inner_loops; j++) {
+            fp2_add(&r, &r, b);
+        }
+        const uint64_t cycles2 = (uint64_t)cpucycles();
+        runs[i] = cycles2 - cycles1;
+        total += runs[i];
+    }
+
+    print_result("fp2_add", "add", 1, runs, total, outer_loops, inner_loops, checksum_fp2(&r));
+}
+
+static void
+bench_scalar_sub(const fp2_t *a, const fp2_t *b, int inner_loops, int outer_loops)
+{
+    uint64_t runs[MAX_OUTER_LOOPS];
+    uint64_t total = 0;
+    fp2_t r;
+
+    for (int i = 0; i < outer_loops; i++) {
+        fp2_copy(&r, a);
+        const uint64_t cycles1 = (uint64_t)cpucycles();
+        for (int j = 0; j < inner_loops; j++) {
+            fp2_sub(&r, &r, b);
+        }
+        const uint64_t cycles2 = (uint64_t)cpucycles();
+        runs[i] = cycles2 - cycles1;
+        total += runs[i];
+    }
+
+    print_result("fp2_sub", "sub", 1, runs, total, outer_loops, inner_loops, checksum_fp2(&r));
+}
+
+static void
 bench_scalar_mul(const fp2_t *a, const fp2_t *b, int inner_loops, int outer_loops)
 {
     uint64_t runs[MAX_OUTER_LOOPS];
@@ -241,6 +283,48 @@ bench_scalar_sqr(const fp2_t *a, int inner_loops, int outer_loops)
 }
 
 static void
+bench_8x1x1_add(const vfp2_t *a, const vfp2_t *b, int inner_loops, int outer_loops)
+{
+    uint64_t runs[MAX_OUTER_LOOPS];
+    uint64_t total = 0;
+    vfp2_t r;
+
+    for (int i = 0; i < outer_loops; i++) {
+        r = *a;
+        const uint64_t cycles1 = (uint64_t)cpucycles();
+        for (int j = 0; j < inner_loops; j++) {
+            fp2_add_8x1x1w(&r, &r, b);
+        }
+        const uint64_t cycles2 = (uint64_t)cpucycles();
+        runs[i] = cycles2 - cycles1;
+        total += runs[i];
+    }
+
+    print_result("fp2_add_8x1x1w", "add", 8, runs, total, outer_loops, inner_loops, checksum_vfp2_8(&r));
+}
+
+static void
+bench_8x1x1_sub(const vfp2_t *a, const vfp2_t *b, int inner_loops, int outer_loops)
+{
+    uint64_t runs[MAX_OUTER_LOOPS];
+    uint64_t total = 0;
+    vfp2_t r;
+
+    for (int i = 0; i < outer_loops; i++) {
+        r = *a;
+        const uint64_t cycles1 = (uint64_t)cpucycles();
+        for (int j = 0; j < inner_loops; j++) {
+            fp2_sub_8x1x1w(&r, &r, b);
+        }
+        const uint64_t cycles2 = (uint64_t)cpucycles();
+        runs[i] = cycles2 - cycles1;
+        total += runs[i];
+    }
+
+    print_result("fp2_sub_8x1x1w", "sub", 8, runs, total, outer_loops, inner_loops, checksum_vfp2_8(&r));
+}
+
+static void
 bench_8x1x1_mul(const vfp2_t *a, const vfp2_t *b, int inner_loops, int outer_loops)
 {
     uint64_t runs[MAX_OUTER_LOOPS];
@@ -280,6 +364,48 @@ bench_8x1x1_sqr(const vfp2_t *a, int inner_loops, int outer_loops)
     }
 
     print_result("fp2_sqr_8x1x1w", "sqr", 8, runs, total, outer_loops, inner_loops, checksum_vfp2_8(&r));
+}
+
+static void
+bench_4x1x2_add(const vfp2_4t *a, const vfp2_4t *b, int inner_loops, int outer_loops)
+{
+    uint64_t runs[MAX_OUTER_LOOPS];
+    uint64_t total = 0;
+    vfp2_4t r;
+
+    for (int i = 0; i < outer_loops; i++) {
+        r = *a;
+        const uint64_t cycles1 = (uint64_t)cpucycles();
+        for (int j = 0; j < inner_loops; j++) {
+            fp2_add_4x1x2w(&r, &r, b);
+        }
+        const uint64_t cycles2 = (uint64_t)cpucycles();
+        runs[i] = cycles2 - cycles1;
+        total += runs[i];
+    }
+
+    print_result("fp2_add_4x1x2w", "add", 4, runs, total, outer_loops, inner_loops, checksum_vfp2_4(&r));
+}
+
+static void
+bench_4x1x2_sub(const vfp2_4t *a, const vfp2_4t *b, int inner_loops, int outer_loops)
+{
+    uint64_t runs[MAX_OUTER_LOOPS];
+    uint64_t total = 0;
+    vfp2_4t r;
+
+    for (int i = 0; i < outer_loops; i++) {
+        r = *a;
+        const uint64_t cycles1 = (uint64_t)cpucycles();
+        for (int j = 0; j < inner_loops; j++) {
+            fp2_sub_4x1x2w(&r, &r, b);
+        }
+        const uint64_t cycles2 = (uint64_t)cpucycles();
+        runs[i] = cycles2 - cycles1;
+        total += runs[i];
+    }
+
+    print_result("fp2_sub_4x1x2w", "sub", 4, runs, total, outer_loops, inner_loops, checksum_vfp2_4(&r));
 }
 
 static void
@@ -473,15 +599,21 @@ main(int argc, char **argv)
     pack_fp2_2x2x2(&a_2x2x2, &a52[1], &a52[0]);
     pack_fp2_2x2x2(&b_2x2x2, &b52[1], &b52[0]);
 
-    printf("fp2 mul/sqr interface benchmark\n");
+    printf("fp2 interface benchmark\n");
     printf("  loops: outer=%d inner=%d\n", outer_loops, inner_loops);
     printf("  units: %s\n", BENCH_UNITS);
-    printf("  note: 2x4x1 currently exposes multiplication only.\n\n");
+    printf("  note: 4x2x1 and 2x2x2 expose mul/sqr; 2x4x1 currently exposes multiplication only.\n\n");
 
+    bench_scalar_add(&a64[0], &b64[0], inner_loops, outer_loops);
+    bench_scalar_sub(&a64[0], &b64[0], inner_loops, outer_loops);
     bench_scalar_mul(&a64[0], &b64[0], inner_loops, outer_loops);
     bench_scalar_sqr(&a64[0], inner_loops, outer_loops);
+    bench_8x1x1_add(&a8, &b8, inner_loops, outer_loops);
+    bench_8x1x1_sub(&a8, &b8, inner_loops, outer_loops);
     bench_8x1x1_mul(&a8, &b8, inner_loops, outer_loops);
     bench_8x1x1_sqr(&a8, inner_loops, outer_loops);
+    bench_4x1x2_add(&a4, &b4, inner_loops, outer_loops);
+    bench_4x1x2_sub(&a4, &b4, inner_loops, outer_loops);
     bench_4x1x2_mul(&a4, &b4, inner_loops, outer_loops);
     bench_4x1x2_sqr(&a4, inner_loops, outer_loops);
     bench_4x2x1_mul(&a_4x2x1, &b_4x2x1, inner_loops, outer_loops);
