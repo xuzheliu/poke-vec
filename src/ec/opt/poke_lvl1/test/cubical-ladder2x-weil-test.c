@@ -19,6 +19,17 @@ void biext_ladder(const digit_t *n,
                   fp2_t const *ixQ,
                   fp2_t const *ixPQ,
                   ec_point_t const *A24);
+void biext_ladder_qq4_reference(const digit_t *n,
+                                const int n_bitlen,
+                                ec_point_t *QnP,
+                                ec_point_t *nP,
+                                ec_point_t const *P,
+                                ec_point_t const *Q,
+                                ec_point_t const *PQ,
+                                fp2_t const *ixP,
+                                fp2_t const *ixQ,
+                                fp2_t const *ixPQ,
+                                ec_point_t const *A24);
 void ratio(fp2_t *r, ec_point_t const *PnQ, ec_point_t const *nQ, ec_point_t const *P);
 void weil_odd(fp2_t *r, const digit_t *n, const int n_bitlen, ec_point_t *P, ec_point_t *Q, ec_point_t *PQ, const ec_point_t *A24);
 
@@ -170,8 +181,12 @@ run_weil_case(const char *label, cubical_ladder2x_fn ladder)
     weil_odd(&expected, THREEpF, THREEpF_bitlen, &ref_P, &ref_Q, &ref_PQ, &curve.A24);
 
     to_cubical_odd_i(&P, &Q, &PQ, &ixP, &ixQ, &ixPQ);
-    biext_ladder(THREEpF, THREEpF_bitlen, &ref_QnP, &ref_nP, &P, &Q, &PQ, &ixP, &ixQ, &ixPQ, &curve.A24);
-    biext_ladder(THREEpF, THREEpF_bitlen, &ref_PnQ, &ref_nQ, &Q, &P, &PQ, &ixQ, &ixP, &ixPQ, &curve.A24);
+    // The 2x vector cladder keeps cubical DBL outputs in the QQx4
+    // representative used by its pairing path. Compare raw ladder outputs
+    // against that dedicated reference, while expected Weil still uses the
+    // production scalar weil_odd path.
+    biext_ladder_qq4_reference(THREEpF, THREEpF_bitlen, &ref_QnP, &ref_nP, &P, &Q, &PQ, &ixP, &ixQ, &ixPQ, &curve.A24);
+    biext_ladder_qq4_reference(THREEpF, THREEpF_bitlen, &ref_PnQ, &ref_nQ, &Q, &P, &PQ, &ixQ, &ixP, &ixPQ, &curve.A24);
 
     ec64to52(&P52, &P);
     ec64to52(&Q52, &Q);

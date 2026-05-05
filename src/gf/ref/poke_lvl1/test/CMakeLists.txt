@@ -52,6 +52,33 @@ endif()
 add_test(poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar_fips
     poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar_fips 32)
 
+add_executable(poke_test_gf_${SVARIANT_LOWER}_fp2_2x4x1_vec_scalar test_fp2_2x4x1_vec_scalar.c)
+target_link_libraries(poke_test_gf_${SVARIANT_LOWER}_fp2_2x4x1_vec_scalar ${LIB_GF_${SVARIANT_UPPER}})
+target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp2_2x4x1_vec_scalar PRIVATE
+    ${INC_GF}
+    ${INC_GF_${SVARIANT_UPPER}}
+    ${INC_GF_VEC_POKE_LVL1}
+    ${PROJECT_SOURCE_DIR}/src/ec/opt/include
+    ${PROJECT_SOURCE_DIR}/src/ec/ref/include
+    ${INC_COMMON}
+    ${INC_PRECOMP_${SVARIANT_UPPER}}
+    ${INC_PUBLIC}
+)
+target_compile_definitions(poke_test_gf_${SVARIANT_LOWER}_fp2_2x4x1_vec_scalar PRIVATE
+    FP8_MONTGOMERY_MUL_IMPL=FIPS
+)
+
+if(NOT MSVC)
+    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp2_2x4x1_vec_scalar PRIVATE
+        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
+    )
+else()
+    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp2_2x4x1_vec_scalar PRIVATE /arch:AVX512)
+endif()
+
+add_test(poke_test_gf_${SVARIANT_LOWER}_fp2_2x4x1_vec_scalar
+    poke_test_gf_${SVARIANT_LOWER}_fp2_2x4x1_vec_scalar 32)
+
 add_executable(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar test_fp4_vec_scalar.c)
 target_link_libraries(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar ${LIB_GF_${SVARIANT_UPPER}})
 target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar PRIVATE

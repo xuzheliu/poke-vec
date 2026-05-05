@@ -98,8 +98,9 @@ Shared helpers required by both cladder2x functions:
   `cubical_sigma_eps_8x1x1w`, `cubical_build_sq1_input_8x1x1w`,
   `cubical_build_m1_l_8x1x1w`, and `cubical_build_m1_r_8x1x1w`, which are
   private pieces of the common arithmetic body.
-- `cubical_dbl_postmix_terms_8x1x1w`, `fp2_quarter_mod_8x1x1w`, and
-  `fp8_half_mod` for the final cubical DBL writeback scaling by `1/4`.
+- `cubical_dbl_postmix_terms_8x1x1w` for the final cubical DBL
+  writeback; it intentionally leaves the DBL lanes in the natural `x4`
+  representative used by the QQx4 scalar comparison reference.
 
 Writeback-style-specific helpers:
 
@@ -145,7 +146,9 @@ ctest -V -R "vec3isog-protocol-diff.test_poke_lvl1"
 - Normalize through canonical byte/field representations before scalar-vs-vector comparisons.
 - The cubical ladder2x tests intentionally convert scalar cubical inputs to RADIX-52 inside the test; do not add a production scalar-to-vector cladder wrapper unless the protocol caller needs it.
 - Existing `_SET(...)` arguments map to physical channels `7..0`, even when a design note describes a logical lane order.
-- The cubical ladder2x DBL writeback divides both DBL coordinates by 4 with
-  `fp2_quarter_mod_8x1x1w`; its inputs must already be reduced in `[0, p)`.
+- The cubical ladder2x DBL writeback intentionally does not divide the DBL
+  coordinates by 4. Raw exact comparisons should use the scalar
+  `biext_ladder_qq4_reference`; production scalar ref still uses unscaled
+  `cubicalDBL`, and the Weil ratio comparison remains the acceptance gate.
 - `xMUL_4x1x1x2w` callers must keep `kbits <= SCALAR_MAXBITS` (448); the local clamp is a safety guard.
 - Read `src/ec/POKE_LVL1_VECTOR_STATUS.md` before changing `vec_3isog`, vector ladder, or vector field interactions.

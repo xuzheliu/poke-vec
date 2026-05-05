@@ -108,8 +108,11 @@ void fp2_sqr_4x1x2w(vfp2_4t *r, const vfp2_4t *a);
 void fp2_mul_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
 void fp2_sqr_4x2x1w(fp8_52 *r, const fp8_52 *a);
 
-// 2x4x1 way fp2 mul
+// 2x4x1 way fp2 add/sub/mul/sqr
+void fp2_add_2x4x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
+void fp2_sub_2x4x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
 void fp2_mul_2x4x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
+void fp2_sqr_2x4x1w(fp8_52 *r, const fp8_52 *a);
 
 // 2x2x2 way fp2 mul/sqr
 void fp2_mul_2x2x2w(fp4_52 *r, const fp4_52 *a, const fp4_52 *b);

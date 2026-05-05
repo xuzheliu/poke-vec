@@ -32,28 +32,33 @@ Command:
 Command:
 `taskset -c 8 ./build/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_interfaces 100000 20`
 
+The `2x4x1w` rows pack two `fp2` values into one `fp8_52` using active lanes
+`0/2/4/6`. Add/sub are strict packed `fp8` add/sub on those active lanes; mul uses
+one bottom-level `fp8_montgomery_mul`; sqr uses a dedicated square path computing
+`re = x^2 - y^2` and `im = 2xy`.
+
 | op | interface | logical `fp2` lanes | call median | per-`fp2` median | scalar baseline | speedup vs scalar |
 |---|---|---:|---:|---:|---:|---:|
-| add | `fp2_add` | 1 | 44.11 | 44.11 | 44.11 | 1.00x |
-| add | `fp2_add_8x1x1w` | 8 | 54.88 | 6.86 | 44.11 | 6.43x |
-| add | `fp2_add_4x1x2w` | 4 | 102.98 | 25.75 | 44.11 | 1.71x |
-| sub | `fp2_sub` | 1 | 38.67 | 38.67 | 38.67 | 1.00x |
-| sub | `fp2_sub_8x1x1w` | 8 | 75.38 | 9.42 | 38.67 | 4.10x |
-| sub | `fp2_sub_4x1x2w` | 4 | 74.92 | 18.73 | 38.67 | 2.06x |
-| mul | `fp2_mul` | 1 | 503.30 | 503.30 | 503.30 | 1.00x |
-| mul | `fp2_mul_8x1x1w` | 8 | 816.86 | 102.11 | 503.30 | 4.93x |
-| mul | `fp2_mul_4x1x2w` | 4 | 980.69 | 245.17 | 503.30 | 2.05x |
-| mul | `fp2_mul_4x2x1w` | 4 | 503.14 | 125.78 | 503.30 | 4.00x |
-| mul | `fp2_mul_2x2x2w` | 2 | 586.24 | 293.12 | 503.30 | 1.72x |
-| sqr | `fp2_sqr` | 1 | 335.84 | 335.84 | 335.84 | 1.00x |
-| sqr | `fp2_sqr_8x1x1w` | 8 | 535.21 | 66.90 | 335.84 | 5.02x |
-| sqr | `fp2_sqr_4x1x2w` | 4 | 739.87 | 184.97 | 335.84 | 1.82x |
-| sqr | `fp2_sqr_4x2x1w` | 4 | 485.29 | 121.32 | 335.84 | 2.77x |
-| sqr | `fp2_sqr_2x2x2w` | 2 | 403.36 | 201.68 | 335.84 | 1.67x |
-
-`fp2_mul_2x4x1w` is intentionally not used for the speedup table: the benchmark reports
-an implausible 2.84 cycles per call / 1.42 cycles per logical `fp2`, matching the current
-status that this helper is dormant and not a validated upper-layer path.
+| add | `fp2_add` | 1 | 45.31 | 45.31 | 45.31 | 1.00x |
+| add | `fp2_add_8x1x1w` | 8 | 62.55 | 7.82 | 45.31 | 5.79x |
+| add | `fp2_add_4x1x2w` | 4 | 116.94 | 29.23 | 45.31 | 1.55x |
+| add | `fp2_add_2x4x1w` | 2 | 54.83 | 27.41 | 45.31 | 1.65x |
+| sub | `fp2_sub` | 1 | 45.36 | 45.36 | 45.36 | 1.00x |
+| sub | `fp2_sub_8x1x1w` | 8 | 71.19 | 8.90 | 45.36 | 5.10x |
+| sub | `fp2_sub_4x1x2w` | 4 | 75.54 | 18.88 | 45.36 | 2.40x |
+| sub | `fp2_sub_2x4x1w` | 2 | 59.25 | 29.63 | 45.36 | 1.53x |
+| mul | `fp2_mul` | 1 | 513.30 | 513.30 | 513.30 | 1.00x |
+| mul | `fp2_mul_8x1x1w` | 8 | 847.99 | 106.00 | 513.30 | 4.84x |
+| mul | `fp2_mul_4x1x2w` | 4 | 1056.56 | 264.14 | 513.30 | 1.94x |
+| mul | `fp2_mul_4x2x1w` | 4 | 491.50 | 122.87 | 513.30 | 4.18x |
+| mul | `fp2_mul_2x4x1w` | 2 | 313.03 | 156.52 | 513.30 | 3.28x |
+| mul | `fp2_mul_2x2x2w` | 2 | 635.21 | 317.61 | 513.30 | 1.62x |
+| sqr | `fp2_sqr` | 1 | 398.92 | 398.92 | 398.92 | 1.00x |
+| sqr | `fp2_sqr_8x1x1w` | 8 | 548.07 | 68.51 | 398.92 | 5.82x |
+| sqr | `fp2_sqr_4x1x2w` | 4 | 654.52 | 163.63 | 398.92 | 2.44x |
+| sqr | `fp2_sqr_4x2x1w` | 4 | 486.77 | 121.69 | 398.92 | 3.28x |
+| sqr | `fp2_sqr_2x4x1w` | 2 | 311.51 | 155.75 | 398.92 | 2.56x |
+| sqr | `fp2_sqr_2x2x2w` | 2 | 361.92 | 180.96 | 398.92 | 2.20x |
 
 ## Layer 2: curve / cubical ladder
 

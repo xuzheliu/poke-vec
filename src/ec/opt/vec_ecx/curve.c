@@ -1131,37 +1131,6 @@ static void ec_point_52_set_zero_local(ec_point_52t *P)
   fp2_52_set_zero_local(&P->Z);
 }
 
-static void fp8_half_mod(fp8_52 *r)
-{
-  // Input must be fully reduced lane-wise in [0, p). Do not call this on
-  // lazy [0, 2p) or [0, 4p) intermediates.
-  __m512i t[FP52_LIMBS];
-  const __m512i one = VSET1(1);
-  const __m512i fp52_mask = VSET1(FP52_MASK);
-  const __m512i add_p_mask = VSUB(VZERO, VAND(r->limb[0], one));
-  __m512i carry = VZERO;
-
-  for (int i = 0; i < FP52_LIMBS; i++) {
-    t[i] = VADD(VADD(r->limb[i], VAND(VSET1(P52[i]), add_p_mask)), carry);
-    carry = VSHR(t[i], FP52_RADIX);
-    t[i] = VAND(t[i], fp52_mask);
-  }
-  for (int i = 0; i < FP52_LIMBS - 1; i++) {
-    r->limb[i] = VOR(VSHR(t[i], 1), VSHL(VAND(t[i + 1], one), FP52_RADIX - 1));
-  }
-  r->limb[FP52_LIMBS - 1] = VSHR(t[FP52_LIMBS - 1], 1);
-}
-
-static void fp2_quarter_mod_8x1x1w(vfp2_t *r)
-{
-  // Scalar division by 4 in Fp2: both real and imaginary components must be
-  // divided by 4, with each component already reduced in [0, p).
-  fp8_half_mod(&r->re);
-  fp8_half_mod(&r->im);
-  fp8_half_mod(&r->re);
-  fp8_half_mod(&r->im);
-}
-
 static void fp2hadamard_cubical_m0_l_8x1x1w(vfp2_t *r, const vfp2_t *a)
 {
   vfp2_t h;
@@ -1304,10 +1273,10 @@ static void cubical_dbl_postmix_terms_8x1x1w(vfp2_t *dX, vfp2_t *dZ, const vfp2_
   vfp2_permute_8x1x1w(&fpair, F, pair_idx);
   fp2_add_8x1x1w(&twoF, F, F);
   fp2_add_8x1x1w(dZ, &twoF, &fpair);
-  // dX and dZ are reduced by fp2_sub/add above, so the half_mod precondition
-  // holds for the final cubical DBL scaling by 1/4.
-  fp2_quarter_mod_8x1x1w(dX);
-  fp2_quarter_mod_8x1x1w(dZ);
+  // Keep the natural vector cDBL writeback, which is 4 times the scalar
+  // cubicalDBL representative. Pairing callers compare this exact form against
+  // biext_ladder_qq4_reference; the final Weil ratio is insensitive to this
+  // matched projective scaling.
 }
 
 static void fp2postmix_cubical_svt_8x1x1w(vfp2_t *S_next, vfp2_t *vT_next, const vfp2_t *sq1, const vfp2_t *F)

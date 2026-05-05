@@ -75,7 +75,57 @@ cubicalADD(ec_point_t *R, ec_point_t const *P, ec_point_t const *Q, fp2_t const 
     fp2_mul(&R->x, ixPQ, &t2);
 }
 
+/*
+ * QQx4 comparison-reference support.
+ *
+ * The production scalar biextension path below keeps cubicalDBL outputs in the
+ * original reference representative.  The x4 scaling helpers are only used by
+ * explicitly named *_qq4_reference entry points, which exist to compare against
+ * vector 2x cladder implementations whose DBL writeback naturally produces
+ * 4 * cubicalDBL.
+ */
+static void
+fp2_mul4_inplace(fp2_t *a)
+{
+    fp2_add(a, a, a);
+    fp2_add(a, a, a);
+}
+
+static void
+point_mul4_inplace(ec_point_t *P)
+{
+    fp2_mul4_inplace(&P->x);
+    fp2_mul4_inplace(&P->z);
+}
+
+// Internal shared implementation. qq4_reference is deliberately not part of
+// the public production API; when set, only QQ receives the x4 representative
+// scaling used by the dedicated comparison reference. PQQ is never scaled here.
 // given cubical reps of P+Q, Q, P, return P+2Q, 2Q
+static void
+biextDBL_impl(ec_point_t *PQQ,
+              ec_point_t *QQ,
+              ec_point_t const *PQ,
+              ec_point_t const *Q,
+              fp2_t const *ixP,
+              ec_point_t const *A24,
+              int qq4_reference)
+{
+    cubicalADD(PQQ, PQ, Q, ixP);
+    cubicalDBL(QQ, Q, A24);
+
+    if (qq4_reference) {
+        point_mul4_inplace(QQ);
+    }
+}
+
+/*
+ * Production scalar reference block.
+ *
+ * These entry points define the standard ref behavior used by protocol code:
+ * cubicalADD and cubicalDBL outputs are returned without the extra QQ x4
+ * comparison scaling.
+ */
 void
 biextDBL(ec_point_t *PQQ,
          ec_point_t *QQ,
@@ -84,8 +134,7 @@ biextDBL(ec_point_t *PQQ,
          fp2_t const *ixP,
          ec_point_t const *A24)
 {
-    cubicalADD(PQQ, PQ, Q, ixP);
-    cubicalDBL(QQ, Q, A24);
+    biextDBL_impl(PQQ, QQ, PQ, Q, ixP, A24, 0);
 }
 
 // iterative biextension doubling
@@ -106,18 +155,19 @@ biext_ladder_2e(uint64_t e,
 }
 
 // iterative biextension
-void
-biext_ladder(const digit_t *n,
-            const int n_bitlen,
-            ec_point_t *QnP,
-            ec_point_t *nP,
-            ec_point_t const *P,
-            ec_point_t const *Q,
-            ec_point_t const *PQ,
-            fp2_t const *ixP,
-            fp2_t const *ixQ,
-            fp2_t const *ixPQ,
-            ec_point_t const *A24)
+static void
+biext_ladder_impl(const digit_t *n,
+                 const int n_bitlen,
+                 ec_point_t *QnP,
+                 ec_point_t *nP,
+                 ec_point_t const *P,
+                 ec_point_t const *Q,
+                 ec_point_t const *PQ,
+                 fp2_t const *ixP,
+                 fp2_t const *ixQ,
+                 fp2_t const *ixPQ,
+                 ec_point_t const *A24,
+                 int qq4_reference)
 {
     ec_point_t S1, R;
     copy_point(QnP, Q);
@@ -132,12 +182,12 @@ biext_ladder(const digit_t *n,
                 cubicalADD(&R, nP, &S1, ixP);
                 if((t & n[i]) == 0)
                 {
-                    biextDBL(QnP, nP, QnP, nP, ixQ, A24);
+                    biextDBL_impl(QnP, nP, QnP, nP, ixQ, A24, qq4_reference);
                     copy_point(&S1, &R);
                 }
                 else
                 {
-                    biextDBL(QnP, &S1, QnP, &S1, ixPQ, A24);
+                    biextDBL_impl(QnP, &S1, QnP, &S1, ixPQ, A24, qq4_reference);
                     copy_point(nP, &R);
                 }
             }
@@ -145,6 +195,46 @@ biext_ladder(const digit_t *n,
         };
     };
     
+}
+
+void
+biext_ladder(const digit_t *n,
+            const int n_bitlen,
+            ec_point_t *QnP,
+            ec_point_t *nP,
+            ec_point_t const *P,
+            ec_point_t const *Q,
+            ec_point_t const *PQ,
+            fp2_t const *ixP,
+            fp2_t const *ixQ,
+            fp2_t const *ixPQ,
+            ec_point_t const *A24)
+{
+    biext_ladder_impl(n, n_bitlen, QnP, nP, P, Q, PQ, ixP, ixQ, ixPQ, A24, 0);
+}
+
+/*
+ * QQx4 comparison reference block.
+ *
+ * These wrappers are not used by the scalar production path. They keep the same
+ * ladder and pairing structure, but scale each biextDBL QQ output by 4 so tests
+ * can compare exact representatives against vector 2x cladder variants that
+ * intentionally omit the final division by 4.
+ */
+void
+biext_ladder_qq4_reference(const digit_t *n,
+                            const int n_bitlen,
+                            ec_point_t *QnP,
+                            ec_point_t *nP,
+                            ec_point_t const *P,
+                            ec_point_t const *Q,
+                            ec_point_t const *PQ,
+                            fp2_t const *ixP,
+                            fp2_t const *ixQ,
+                            fp2_t const *ixPQ,
+                            ec_point_t const *A24)
+{
+    biext_ladder_impl(n, n_bitlen, QnP, nP, P, Q, PQ, ixP, ixQ, ixPQ, A24, 1);
 }
 
 // compute the monodromy ratio of cubical points [(P+nQ)/P] / [(nQ)/0]
@@ -258,6 +348,24 @@ monodromy2(fp2_t *r,
     ratio(r, &PnQ, &nQ, P);
 }
 
+static void
+monodromy_impl(fp2_t *r,
+               const digit_t *n,
+               const int n_bitlen,
+               ec_point_t const *PQ,
+               ec_point_t const *Q,
+               ec_point_t const *P,
+               fp2_t const *ixP,
+               fp2_t const *ixQ,
+               fp2_t const *ixPQ,
+               ec_point_t const *A24,
+               int qq4_reference)
+{
+    ec_point_t PnQ, nQ;
+    biext_ladder_impl(n, n_bitlen, &PnQ, &nQ, Q, P, PQ, ixQ, ixP, ixPQ, A24, qq4_reference);
+    ratio(r, &PnQ, &nQ, P);
+}
+
 void
 monodromy(fp2_t *r,
            const digit_t *n,
@@ -270,9 +378,7 @@ monodromy(fp2_t *r,
            fp2_t const *ixPQ,
            ec_point_t const *A24)
 {
-    ec_point_t PnQ, nQ;
-    biext_ladder(n, n_bitlen, &PnQ, &nQ, Q, P, PQ, ixQ, ixP, ixPQ, A24);
-    ratio(r, &PnQ, &nQ, P);
+    monodromy_impl(r, n, n_bitlen, PQ, Q, P, ixP, ixQ, ixPQ, A24, 0);
 }
 
 // TODO: use only one inversion
@@ -378,16 +484,27 @@ non_reduced_tate(fp2_t *r,
 
 // P, Q, PQ are being normalized in the function.
 // return the Weil pairing e_n(P,Q)^2
-void weil_odd(fp2_t *r, const digit_t* n, const int n_bitlen, ec_point_t *P, ec_point_t *Q, ec_point_t *PQ, const ec_point_t *A24)
+static void
+weil_odd_impl(fp2_t *r, const digit_t* n, const int n_bitlen, ec_point_t *P, ec_point_t *Q, ec_point_t *PQ, const ec_point_t *A24, int qq4_reference)
 {
     fp2_t ixP, ixQ, ixPQ;
     fp2_t r1, r2;
     to_cubical_odd_i(P, Q, PQ, &ixP, &ixQ, &ixPQ);
-    monodromy(&r1, n, n_bitlen, PQ, P, Q, &ixQ, &ixP, &ixPQ, A24);
+    monodromy_impl(&r1, n, n_bitlen, PQ, P, Q, &ixQ, &ixP, &ixPQ, A24, qq4_reference);
     to_cubical_odd_i(P, Q, PQ, &ixP, &ixQ, &ixPQ);
-    monodromy(&r2, n, n_bitlen, PQ, Q, P, &ixP, &ixQ, &ixPQ, A24);
+    monodromy_impl(&r2, n, n_bitlen, PQ, Q, P, &ixP, &ixQ, &ixPQ, A24, qq4_reference);
     fp2_inv(&r2);
     fp2_mul(r, &r1, &r2);
+}
+
+void weil_odd(fp2_t *r, const digit_t* n, const int n_bitlen, ec_point_t *P, ec_point_t *Q, ec_point_t *PQ, const ec_point_t *A24)
+{
+    weil_odd_impl(r, n, n_bitlen, P, Q, PQ, A24, 0);
+}
+
+void weil_odd_biextdbl_qq4_reference(fp2_t *r, const digit_t* n, const int n_bitlen, ec_point_t *P, ec_point_t *Q, ec_point_t *PQ, const ec_point_t *A24)
+{
+    weil_odd_impl(r, n, n_bitlen, P, Q, PQ, A24, 1);
 }
 
 // Used in PIKE
