@@ -8,11 +8,12 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 
 #define DEFAULT_OUTER_LOOPS 20
 #define DEFAULT_INNER_LOOPS 10
 #define MAX_OUTER_LOOPS 200
+#define NLADDER_BATCH 8
+#define NPAIR_BATCH 4
 
 void to_cubical_odd_i(ec_point_t *P, ec_point_t *Q, ec_point_t *PQ, fp2_t *ixP, fp2_t *ixQ, fp2_t *ixPQ);
 void biext_ladder(const digit_t *n,
@@ -43,19 +44,20 @@ typedef void (*cubical_ladder2x_fn)(ec_point_52t *QnP,
 
 typedef struct bench_input_t
 {
-    ec_point_t P;
-    ec_point_t Q;
-    ec_point_t PQ;
+    ec_point_t P[NLADDER_BATCH];
+    ec_point_t Q[NLADDER_BATCH];
+    ec_point_t PQ[NLADDER_BATCH];
+    fp2_t ixP[NLADDER_BATCH];
+    fp2_t ixQ[NLADDER_BATCH];
+    fp2_t ixPQ[NLADDER_BATCH];
     ec_point_t A24;
-    fp2_t ixP;
-    fp2_t ixQ;
-    fp2_t ixPQ;
-    ec_point_52t P52;
-    ec_point_52t Q52;
-    ec_point_52t PQ52;
-    fp2_52t ixP52;
-    fp2_52t ixQ52;
-    fp2_52t ixPQ52;
+    ec_point_52t P52[NLADDER_BATCH];
+    ec_point_52t Q52[NLADDER_BATCH];
+    ec_point_52t PQ52[NLADDER_BATCH];
+    fp2_52t ixP52[NLADDER_BATCH];
+    fp2_52t ixQ52[NLADDER_BATCH];
+    fp2_52t ixPQ52[NLADDER_BATCH];
+    fp2_52t A2452[NLADDER_BATCH];
     fp2_52t A52;
 } bench_input_t;
 
@@ -121,123 +123,172 @@ fp2_64to52_local(fp2_52t *dst, const fp2_t *src)
 }
 
 static void
+prepare_lane(bench_input_t *in, int lane, const ec_basis_t *basis, int swap, const ec_point_t *A24)
+{
+    in->P[lane] = swap ? basis->Q : basis->P;
+    in->Q[lane] = swap ? basis->P : basis->Q;
+    in->PQ[lane] = basis->PmQ;
+
+    to_cubical_odd_i(&in->P[lane],
+                     &in->Q[lane],
+                     &in->PQ[lane],
+                     &in->ixP[lane],
+                     &in->ixQ[lane],
+                     &in->ixPQ[lane]);
+
+    ec64to52(&in->P52[lane], &in->P[lane]);
+    ec64to52(&in->Q52[lane], &in->Q[lane]);
+    ec64to52(&in->PQ52[lane], &in->PQ[lane]);
+    fp2_64to52_local(&in->ixP52[lane], &in->ixP[lane]);
+    fp2_64to52_local(&in->ixQ52[lane], &in->ixQ[lane]);
+    fp2_64to52_local(&in->ixPQ52[lane], &in->ixPQ[lane]);
+    fp2_64to52_local(&in->A2452[lane], &A24->x);
+}
+
+static void
 prepare_input(bench_input_t *in)
 {
+    const ec_basis_t *basis[NPAIR_BATCH] = { &BASIS_THREE, &BASIS_C, &BASIS_EVEN, &BASIS_ODD_PLUS };
     ec_curve_t curve = CURVE_E0;
 
-    in->P = BASIS_THREE.P;
-    in->Q = BASIS_THREE.Q;
-    in->PQ = BASIS_THREE.PmQ;
     ec_curve_normalize_A24(&curve);
     in->A24 = curve.A24;
-
-    to_cubical_odd_i(&in->P, &in->Q, &in->PQ, &in->ixP, &in->ixQ, &in->ixPQ);
-
-    ec64to52(&in->P52, &in->P);
-    ec64to52(&in->Q52, &in->Q);
-    ec64to52(&in->PQ52, &in->PQ);
-    fp2_64to52_local(&in->ixP52, &in->ixP);
-    fp2_64to52_local(&in->ixQ52, &in->ixQ);
-    fp2_64to52_local(&in->ixPQ52, &in->ixPQ);
     fp2_64to52_local(&in->A52, &CURVE_E0.A);
+
+    for (int i = 0; i < NLADDER_BATCH; i++) {
+        prepare_lane(in, i, basis[i >> 1], i & 1, &curve.A24);
+    }
 }
 
 static uint64_t
-bench_scalar_pair(const bench_input_t *in, int outer_loops, int inner_loops, uint64_t runs[MAX_OUTER_LOOPS])
+bench_scalar_8calls(const bench_input_t *in, int outer_loops, int inner_loops, uint64_t runs[MAX_OUTER_LOOPS])
 {
     uint64_t total = 0;
     uint64_t checksum = 0;
 
     for (int i = 0; i < outer_loops; i++) {
-        ec_point_t QnP;
-        ec_point_t nP;
-        ec_point_t PnQ;
-        ec_point_t nQ;
+        ec_point_t QnP[NLADDER_BATCH];
+        ec_point_t nP[NLADDER_BATCH];
         const uint64_t start = (uint64_t)cpucycles();
 
         for (int j = 0; j < inner_loops; j++) {
-            biext_ladder(THREEpF,
-                         THREEpF_bitlen,
-                         &QnP,
-                         &nP,
-                         &in->P,
-                         &in->Q,
-                         &in->PQ,
-                         &in->ixP,
-                         &in->ixQ,
-                         &in->ixPQ,
-                         &in->A24);
-            biext_ladder(THREEpF,
-                         THREEpF_bitlen,
-                         &PnQ,
-                         &nQ,
-                         &in->Q,
-                         &in->P,
-                         &in->PQ,
-                         &in->ixQ,
-                         &in->ixP,
-                         &in->ixPQ,
-                         &in->A24);
+            for (int lane = 0; lane < NLADDER_BATCH; lane++) {
+                biext_ladder(THREEpF,
+                             THREEpF_bitlen,
+                             &QnP[lane],
+                             &nP[lane],
+                             &in->P[lane],
+                             &in->Q[lane],
+                             &in->PQ[lane],
+                             &in->ixP[lane],
+                             &in->ixQ[lane],
+                             &in->ixPQ[lane],
+                             &in->A24);
+            }
         }
 
         runs[i] = (uint64_t)cpucycles() - start;
         total += runs[i];
-        checksum ^= checksum_ec(&QnP) ^ checksum_ec(&nP) ^ checksum_ec(&PnQ) ^ checksum_ec(&nQ);
+        for (int lane = 0; lane < NLADDER_BATCH; lane++) {
+            checksum ^= checksum_ec(&QnP[lane]) ^ checksum_ec(&nP[lane]);
+        }
     }
 
     return mix_u64(total, checksum);
 }
 
 static uint64_t
-bench_vector_pair(const bench_input_t *in,
-                  cubical_ladder2x_fn ladder,
-                  int outer_loops,
-                  int inner_loops,
-                  uint64_t runs[MAX_OUTER_LOOPS])
+bench_cladder2x_4calls(const bench_input_t *in,
+                       cubical_ladder2x_fn ladder,
+                       int outer_loops,
+                       int inner_loops,
+                       uint64_t runs[MAX_OUTER_LOOPS])
 {
     uint64_t total = 0;
     uint64_t checksum = 0;
 
     for (int i = 0; i < outer_loops; i++) {
-        ec_point_52t QnP;
-        ec_point_52t nP;
-        ec_point_52t PnQ;
-        ec_point_52t nQ;
+        ec_point_52t QnP[NPAIR_BATCH];
+        ec_point_52t nP[NPAIR_BATCH];
+        ec_point_52t PnQ[NPAIR_BATCH];
+        ec_point_52t nQ[NPAIR_BATCH];
         const uint64_t start = (uint64_t)cpucycles();
 
         for (int j = 0; j < inner_loops; j++) {
-            ladder(&QnP,
-                   &nP,
-                   &PnQ,
-                   &nQ,
-                   &in->P52,
-                   &in->Q52,
-                   &in->PQ52,
-                   &in->ixP52,
-                   &in->ixQ52,
-                   &in->ixPQ52,
-                   &in->A52,
-                   THREEpF,
-                   THREEpF_bitlen);
+            for (int pair = 0; pair < NPAIR_BATCH; pair++) {
+                const int lane = 2 * pair;
+
+                ladder(&QnP[pair],
+                       &nP[pair],
+                       &PnQ[pair],
+                       &nQ[pair],
+                       &in->P52[lane],
+                       &in->Q52[lane],
+                       &in->PQ52[lane],
+                       &in->ixP52[lane],
+                       &in->ixQ52[lane],
+                       &in->ixPQ52[lane],
+                       &in->A52,
+                       THREEpF,
+                       THREEpF_bitlen);
+            }
         }
 
         runs[i] = (uint64_t)cpucycles() - start;
         total += runs[i];
-        checksum ^= checksum_ec52(&QnP) ^ checksum_ec52(&nP) ^ checksum_ec52(&PnQ) ^ checksum_ec52(&nQ);
+        for (int pair = 0; pair < NPAIR_BATCH; pair++) {
+            checksum ^= checksum_ec52(&QnP[pair]) ^ checksum_ec52(&nP[pair]);
+            checksum ^= checksum_ec52(&PnQ[pair]) ^ checksum_ec52(&nQ[pair]);
+        }
+    }
+
+    return mix_u64(total, checksum);
+}
+
+static uint64_t
+bench_cladder8x_1call(const bench_input_t *in, int outer_loops, int inner_loops, uint64_t runs[MAX_OUTER_LOOPS])
+{
+    uint64_t total = 0;
+    uint64_t checksum = 0;
+
+    for (int i = 0; i < outer_loops; i++) {
+        ec_point_52t QnP[NLADDER_BATCH];
+        ec_point_52t nP[NLADDER_BATCH];
+        const uint64_t start = (uint64_t)cpucycles();
+
+        for (int j = 0; j < inner_loops; j++) {
+            cubical_ladder8x_8x1x1x1w(QnP,
+                                      nP,
+                                      in->P52,
+                                      in->Q52,
+                                      in->PQ52,
+                                      in->ixP52,
+                                      in->ixQ52,
+                                      in->ixPQ52,
+                                      in->A2452,
+                                      THREEpF,
+                                      THREEpF_bitlen);
+        }
+
+        runs[i] = (uint64_t)cpucycles() - start;
+        total += runs[i];
+        for (int lane = 0; lane < NLADDER_BATCH; lane++) {
+            checksum ^= checksum_ec52(&QnP[lane]) ^ checksum_ec52(&nP[lane]);
+        }
     }
 
     return mix_u64(total, checksum);
 }
 
 static double
-median_per_call(uint64_t runs[MAX_OUTER_LOOPS], int outer_loops, int inner_loops)
+median_per_batch(uint64_t runs[MAX_OUTER_LOOPS], int outer_loops, int inner_loops)
 {
     qsort(runs, (size_t)outer_loops, sizeof(runs[0]), cmp_u64);
     return (double)runs[outer_loops / 2] / inner_loops;
 }
 
 static double
-average_per_call(const uint64_t runs[MAX_OUTER_LOOPS], int outer_loops, int inner_loops)
+average_per_batch(const uint64_t runs[MAX_OUTER_LOOPS], int outer_loops, int inner_loops)
 {
     uint64_t total = 0;
 
@@ -249,14 +300,18 @@ average_per_call(const uint64_t runs[MAX_OUTER_LOOPS], int outer_loops, int inne
 }
 
 static void
-print_row(const char *name, double median, double average, double scalar_median, uint64_t checksum)
+print_row(const char *name, double batch_median, double batch_average, double scalar_ladder_median, uint64_t checksum)
 {
-    printf("  %-18s median=%12.2f avg=%12.2f %s speedup=%6.3fx checksum=%016llx\n",
+    const double ladder_median = batch_median / NLADDER_BATCH;
+    const double ladder_average = batch_average / NLADDER_BATCH;
+
+    printf("  %-20s batch_median=%12.2f per_ladder=%12.2f avg_per_ladder=%12.2f %s speedup=%6.3fx checksum=%016llx\n",
            name,
-           median,
-           average,
+           batch_median,
+           ladder_median,
+           ladder_average,
            BENCH_UNITS,
-           scalar_median / median,
+           scalar_ladder_median / ladder_median,
            (unsigned long long)checksum);
 }
 
@@ -269,6 +324,7 @@ main(int argc, char **argv)
     uint64_t scalar_runs[MAX_OUTER_LOOPS];
     uint64_t svt_runs[MAX_OUTER_LOOPS];
     uint64_t m0_runs[MAX_OUTER_LOOPS];
+    uint64_t cladder8x_runs[MAX_OUTER_LOOPS];
 
     if (argc > 1) {
         outer_loops = atoi(argv[1]);
@@ -283,19 +339,39 @@ main(int argc, char **argv)
 
     prepare_input(&input);
 
-    const uint64_t scalar_checksum = bench_scalar_pair(&input, outer_loops, inner_loops, scalar_runs);
-    const uint64_t svt_checksum = bench_vector_pair(&input, cubical_ladder2x_svt_2x4x1x1w, outer_loops, inner_loops, svt_runs);
-    const uint64_t m0_checksum = bench_vector_pair(&input, cubical_ladder2x_m0_2x4x1x1w, outer_loops, inner_loops, m0_runs);
+    const uint64_t scalar_checksum = bench_scalar_8calls(&input, outer_loops, inner_loops, scalar_runs);
+    const uint64_t svt_checksum = bench_cladder2x_4calls(&input, cubical_ladder2x_svt_2x4x1x1w, outer_loops, inner_loops, svt_runs);
+    const uint64_t m0_checksum = bench_cladder2x_4calls(&input, cubical_ladder2x_m0_2x4x1x1w, outer_loops, inner_loops, m0_runs);
+    const uint64_t cladder8x_checksum = bench_cladder8x_1call(&input, outer_loops, inner_loops, cladder8x_runs);
 
-    const double scalar_median = median_per_call(scalar_runs, outer_loops, inner_loops);
-    const double svt_median = median_per_call(svt_runs, outer_loops, inner_loops);
-    const double m0_median = median_per_call(m0_runs, outer_loops, inner_loops);
+    const double scalar_batch_median = median_per_batch(scalar_runs, outer_loops, inner_loops);
+    const double scalar_ladder_median = scalar_batch_median / NLADDER_BATCH;
+    const double svt_batch_median = median_per_batch(svt_runs, outer_loops, inner_loops);
+    const double m0_batch_median = median_per_batch(m0_runs, outer_loops, inner_loops);
+    const double cladder8x_batch_median = median_per_batch(cladder8x_runs, outer_loops, inner_loops);
 
-    printf("cubical_ladder2x bench: one call = two THREEpF cubical ladders, bitlen=%d\n", THREEpF_bitlen);
+    printf("cubical ladder bench: one measured batch = %d THREEpF ladders, bitlen=%d\n", NLADDER_BATCH, THREEpF_bitlen);
     printf("outer=%d inner=%d units=%s\n", outer_loops, inner_loops, BENCH_UNITS);
-    print_row("scalar_2calls", scalar_median, average_per_call(scalar_runs, outer_loops, inner_loops), scalar_median, scalar_checksum);
-    print_row("cladder2x_svt", svt_median, average_per_call(svt_runs, outer_loops, inner_loops), scalar_median, svt_checksum);
-    print_row("cladder2x_m0", m0_median, average_per_call(m0_runs, outer_loops, inner_loops), scalar_median, m0_checksum);
+    print_row("scalar_8calls",
+              scalar_batch_median,
+              average_per_batch(scalar_runs, outer_loops, inner_loops),
+              scalar_ladder_median,
+              scalar_checksum);
+    print_row("cladder2x_svt",
+              svt_batch_median,
+              average_per_batch(svt_runs, outer_loops, inner_loops),
+              scalar_ladder_median,
+              svt_checksum);
+    print_row("cladder2x_m0",
+              m0_batch_median,
+              average_per_batch(m0_runs, outer_loops, inner_loops),
+              scalar_ladder_median,
+              m0_checksum);
+    print_row("cladder8x",
+              cladder8x_batch_median,
+              average_per_batch(cladder8x_runs, outer_loops, inner_loops),
+              scalar_ladder_median,
+              cladder8x_checksum);
 
     return 0;
 }

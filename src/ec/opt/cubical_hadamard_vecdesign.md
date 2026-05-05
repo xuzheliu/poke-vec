@@ -570,8 +570,8 @@ Before using this design in protocol code:
 
 1. Implement a scalar model of the persistent-Hadamard recurrence and compare it
    against `biext_ladder()` for small bit patterns.
-2. Add a vector trace helper like `xDBLADD_2x4x1x1w_trace()` that exposes
-   `C`, `SQ0`, `SQ1`, `F`, and `S_H_out`.
+2. Add a temporary vector trace helper, if needed, that exposes `C`, `SQ0`,
+   `SQ1`, `F`, and `S_H_out`.
 3. Compare every lane against the scalar model after one step for `bit = 0` and
    `bit = 1`.
 4. Compare two-step patterns `00`, `01`, `10`, and `11` to catch incorrect

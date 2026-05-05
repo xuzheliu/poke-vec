@@ -1539,36 +1539,6 @@ void xDBLADD_2x4x1x1w(vfp2_t *x3z3x2z2, const vfp2_t *z1x1_A)
   fp2postmix_8x1x1w(x3z3x2z2, &x7z7x6z6, &x5z5x4z4);    // x3z3x2z2 = z1(x2x3-z2z3)^2 | x1(x2z3-x3z2)^2 | 4(x2^2-z2^2)^2 | 4x2z2(x2^2+z2^2+A x2^2 z2^2)
 }
 
-void xDBLADD_2x4x1x1w_trace(vfp2_t *h2_out,
-                            vfp2_t *x5z5x4z4_out,
-                            vfp2_t *z1x1x2A_out,
-                            vfp2_t *x5z5z2z4_out,
-                            vfp2_t *x7z7x6z6_out,
-                            vfp2_t *x3z3x2z2_out,
-                            const vfp2_t *x3z3x2z2_in,
-                            const vfp2_t *z1x1_A)
-{
-  vfp2_t z2x2x2z2, x5z5x4z4, z1x1x2A, x5z5z2z4, x7z7x6z6;
-  vfp2_t state;
-
-  state = *x3z3x2z2_in;
-
-  mp2_hadamard_8x1x1w(&state, &state);
-  fp2align2_8x1x1w(&z2x2x2z2, &state);
-  fp2_mul_8x1x1w(&state, &state, &z2x2x2z2);
-  mp2_hadamard_8x1x1w(&state, &state);
-  *h2_out = state;
-  fp2_sqr_8x1x1w(&x5z5x4z4, &state);
-  fp2premix_8x1x1w(&z1x1x2A, &x5z5z2z4, z1x1_A, &state, &x5z5x4z4);
-  fp2_mul_8x1x1w(&x7z7x6z6, &z1x1x2A, &x5z5z2z4);
-  fp2postmix_8x1x1w(&state, &x7z7x6z6, &x5z5x4z4);
-
-  *x5z5x4z4_out = x5z5x4z4;
-  *z1x1x2A_out = z1x1x2A;
-  *x5z5z2z4_out = x5z5z2z4;
-  *x7z7x6z6_out = x7z7x6z6;
-  *x3z3x2z2_out = state;
-}
 // 在每个 4-lane 组内做: [0,1,2,3] -> [3,2,2,3]
 static void fpalign_xadd_8x1w(fp8_52 *r, const fp8_52 *a)
 {

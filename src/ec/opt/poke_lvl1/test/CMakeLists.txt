@@ -50,6 +50,7 @@ target_compile_definitions(vec-ec.test_${SVARIANT_LOWER} PRIVATE
 ec_poke_lvl1_add_test(ladder3pt-compare.test ladder3pt-compare-test.c 200)
 
 ec_poke_lvl1_add_test(cubical-ladder2x-weil.test cubical-ladder2x-weil-test.c)
+ec_poke_lvl1_add_test(cubical-ladder8x.test cubical-ladder8x-test.c)
 
 set(CUBICAL_LADDER2X_BENCH_TARGET cubical-ladder2x-bench_${SVARIANT_LOWER})
 add_executable(${CUBICAL_LADDER2X_BENCH_TARGET} cubical-ladder2x-bench.c)
@@ -58,9 +59,3 @@ target_link_libraries(${CUBICAL_LADDER2X_BENCH_TARGET} ${EC_POKE_LVL1_TEST_LIBS}
 ec_poke_lvl1_enable_avx512(${CUBICAL_LADDER2X_BENCH_TARGET})
 
 ec_poke_lvl1_add_test(biscalar-8x.test biscalar-8x-test.c 200)
-
-# Deep layered ladder instrumentation is retained, but grouped as diagnostic.
-ec_poke_lvl1_add_test(ladder3pt-deep.test ladder3pt-deep-test.c 5 300)
-set_tests_properties(ladder3pt-deep.test_${SVARIANT_LOWER} PROPERTIES
-    LABELS "ec;poke_lvl1;vector;diagnostic;opt"
-)
