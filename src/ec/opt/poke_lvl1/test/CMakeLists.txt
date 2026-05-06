@@ -59,4 +59,10 @@ target_include_directories(${CUBICAL_LADDER2X_BENCH_TARGET} PRIVATE ${EC_POKE_LV
 target_link_libraries(${CUBICAL_LADDER2X_BENCH_TARGET} ${EC_POKE_LVL1_TEST_LIBS})
 ec_poke_lvl1_enable_avx512(${CUBICAL_LADDER2X_BENCH_TARGET})
 
+set(VEC3ISOG_BENCH_TARGET vec3isog-bench_${SVARIANT_LOWER})
+add_executable(${VEC3ISOG_BENCH_TARGET} vec3isog-bench.c)
+target_include_directories(${VEC3ISOG_BENCH_TARGET} PRIVATE ${EC_POKE_LVL1_TEST_INCLUDE_DIRS})
+target_link_libraries(${VEC3ISOG_BENCH_TARGET} ${EC_POKE_LVL1_TEST_LIBS})
+ec_poke_lvl1_enable_avx512(${VEC3ISOG_BENCH_TARGET})
+
 ec_poke_lvl1_add_test(biscalar-8x.test biscalar-8x-test.c 200)

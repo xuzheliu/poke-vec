@@ -1,9 +1,9 @@
 # POKE Benchmark Results
 
-Measured values use `BENCH_UNITS=cycles`. New layer-by-layer measurements were run on
-2026-05-05 with `taskset -c 8`, `CMAKE_BUILD_TYPE=Release`, and `POKE_BUILD_TYPE=opt`
-for vector targets. Protocol scalar-vs-vector totals compare `build-ref` (`ref`) with
-`build` (`opt`) for `poke_lvl1`.
+Measured values use `BENCH_UNITS=cycles`. Layer-by-layer measurements were run with
+`taskset -c 8` and `CMAKE_BUILD_TYPE=Release`. The 2026-05-06 Lv1 protocol-detail
+refresh uses two 100-loop runs and reports their arithmetic mean. Protocol scalar-vs-vector
+totals compare `build-ref` (`ref`) with `build` (`opt`) for `poke_lvl1`.
 
 ## Layer 1: finite field
 
@@ -80,6 +80,21 @@ The `cladder2x_svt` and `cladder2x_m0` rows are the internally reordered 2x ladd
 
 On this run, the direct `fp2_*_2x4x1w` comparison path is about `1.40x` slower than both `curve.c` internally reordered 2x ladder variants, while still about `2.86x` faster than the scalar two-ladder reference.
 
+### `curve.c` 3-isogeny chain evaluation
+
+Command:
+`taskset -c 8 ./build/src/ec/opt/poke_lvl1/test/vec3isog-bench_poke_lvl1 20 1`
+
+Fixture: `E0` 3-isogeny chain with `POWER_OF_3=162` and six evaluated points. The
+benchmark includes per-iteration input copies so every measured call starts from the same
+kernel, curve, and evaluation-point snapshot.
+
+| interface | implementation | median | average | per-point median | speedup vs scalar |
+|---|---|---:|---:|---:|---:|
+| `ec_eval_three` | scalar ref chain evaluation | 8399672.00 | 8432855.55 | 1399945.33 | 1.000x |
+| `vec_3isog` | `curve.c` linear vector chain evaluation | 46082410.00 | 46390018.05 | 7680401.67 | 0.182x |
+| `vec_3isog_strategy` | `curve.c` strategy-based vector chain evaluation | 3077164.00 | 3084596.80 | 512860.67 | 2.730x |
+
 ### Legacy cubical ladder2x comparison
 
 Legacy test, kept for historical comparison only. This was measured before the current production `dlog35` fixture and before removing the `inv4`-related output; it uses a fixed non-production `THREEpF` input set.
@@ -114,31 +129,79 @@ Commands:
 
 The current lvl1 optimized protocol path improves all three measured `poke-test.c` stages in this run; `encrypt` remains the dominant win, and the new dlog pairing front-end now also moves `keygen` and `decrypt` ahead of the scalar reference.
 
-### Retained ref profiling benchmark: three-stage totals
+### POKE Lv1 production dlog ladder front-end
 
-| variant | loops | keygen | enc | dec |
-|---|---:|---:|---:|---:|
-| poke_lvl1 | 10 | 164505336.40 | 39638816.40 | 56679566.40 |
+Commands:
+
+- Ref: `taskset -c 8 ./build-codex-ladder-ref/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100` run twice
+- Opt: `taskset -c 8 ./build-codex-ladder-opt/src/poke/opt/poke_lvl1/test/poke-test_poke_lvl1 100` run twice
+
+Temporary instrumentation measured only the 10 cubical ladders inside one production dlog call:
+ref wraps the 10 scalar `biext_ladder_impl` calls, while opt wraps the one `cubical_ladder8x`
+plus one `cubical_ladder2x_m0` batch used by `ec_dlog_weil_*_pairing_parallel`.
+
+| operation | dlog routine | ref 10-ladder cycles/op | opt 10-ladder cycles/op | cycles reduced | reduction | speedup |
+|---|---|---:|---:|---:|---:|---:|
+| keygen | `ec_dlog_weil_35` | 22686034.09 | 4840123.85 | 17845910.24 | 78.66% | 4.69x |
+| decrypt | `ec_dlog_weil_5` | 3167543.21 | 694772.63 | 2472770.58 | 78.07% | 4.56x |
+
+### POKE Lv1 ref dlog tail and theta detail
+
+Command:
+`taskset -c 8 ./build-codex-ref-detail-profile/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100` run twice
+
+Build flags: `POKE_BUILD_TYPE=ref`, `POKE_REF_PROFILE=ON`, temporary `DLOG_TAIL_PROFILE=1`,
+and temporary `THETA_STEP_PROFILE=1`.
+
+#### dlog tail: four `fp2_dlog_*` calls
+
+| operation | full dlog stage | full dlog cycles/op | measured tail | tail cycles/op | tail share |
+|---|---|---:|---|---:|---:|
+| keygen | `ec_dlog_weil_35` | 40002088.37 | 4x `fp2_dlog_35` | 13518435.91 | 33.79% |
+| decrypt | `ec_dlog_weil_5` | 8737501.66 | 4x `fp2_dlog_5e` | 1349790.98 | 15.45% |
+
+#### theta strategy and eval aggregate
+
+| operation | op total | `theta_chain_strategy` | 6x `theta_chain_eval_special_case` | strategy+eval | strategy+eval share |
+|---|---:|---:|---:|---:|---:|
+| keygen | 174511881.34 | 17118155.88 | 3304799.71 | 20422955.58 | 11.70% |
+| decrypt | 59871378.55 | 17262461.22 | 3254615.58 | 20517076.79 | 34.27% |
+
+#### theta eval step split
+
+| operation | `eval_P` | `eval_Q` | `eval_PmQ` | `eval_R` | `eval_S` | `eval_RS` | total 6 eval |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| keygen | 576617.78 | 539031.42 | 538459.51 | 566222.24 | 536214.65 | 547031.15 | 3303576.74 |
+| decrypt | 561291.77 | 529630.37 | 530418.64 | 549607.11 | 540868.67 | 542392.32 | 3254208.88 |
+
+### Ref profiling benchmark: three-stage totals
+
+`poke_lvl1` was refreshed on 2026-05-06 with the detailed profiling build; `poke_lvl3` and
+`poke_lvl5` rows are retained from the previous ref profiling run.
+
+| variant | loops/runs | keygen | enc | dec |
+|---|---|---:|---:|---:|
+| poke_lvl1 | 2x100 | 174512582.28 | 40470921.61 | 59871798.97 |
 | poke_lvl3 | 5 | 600387988.00 | 144592233.40 | 218972428.20 |
 | poke_lvl5 | 5 | 1577327945.00 | 351474809.80 | 520616699.20 |
 
-### Retained ref profiling benchmark: dlog vs theta strategy+eval
+### Ref profiling benchmark: dlog vs theta strategy+eval
 
 | variant | keygen_dlog35 | dec_dlog5 | dlog_total | keygen_theta | dec_theta | theta_total | dlog/theta |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| poke_lvl1 | 38487234.00 | 8426940.80 | 46914174.80 | 19008441.80 | 18924193.80 | 37932635.60 | 1.24x |
+| poke_lvl1 | 40002088.37 | 8737501.66 | 48739590.03 | 20422955.58 | 20517076.79 | 40940032.38 | 1.19x |
 | poke_lvl3 | 144808881.00 | 35269859.00 | 180078740.00 | 72276938.20 | 74014980.00 | 146291918.20 | 1.23x |
 | poke_lvl5 | 356097081.80 | 81969646.20 | 438066728.00 | 176441242.60 | 180058428.00 | 356499670.60 | 1.23x |
 
-### Retained ref profiling benchmark: dlog vs theta share
+### Ref profiling benchmark: dlog vs theta share
 
 | variant | keygen+dec_total | dlog_total_pct | theta_total_pct |
 |---|---:|---:|---:|
-| poke_lvl1 | 221182475.00 | 21.21% | 17.15% |
+| poke_lvl1 | 234383259.89 | 20.79% | 17.47% |
 | poke_lvl3 | 819355864.60 | 21.98% | 17.85% |
 | poke_lvl5 | 2097939697.20 | 20.88% | 16.99% |
 
-### Retained ref profiling benchmark: dlog internal priority
+### Ref profiling benchmark: dlog internal priority
 
 | routine | top_target | weil_odd_calls | monodromy_calls | biext_ladder_calls | fp2_dlog_calls |
 |---|---|---:|---:|---:|---:|

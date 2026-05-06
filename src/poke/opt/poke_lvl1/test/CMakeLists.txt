@@ -135,6 +135,8 @@ set(VEC3ISOG_COMPARE_RENAMES
     "xDBL_8x1x1x1w=xDBL_8x1x1x1w_ecx_compare"
     "xDBLMUL_8x1x1x1w=xDBLMUL_8x1x1x1w_ecx_compare"
     "vec_biscalar_8x1w=vec_biscalar_8x1w_ecx_compare"
+    "cubical_ladder2x_svt_2x4x1x1w=cubical_ladder2x_svt_2x4x1x1w_ecx_compare"
+    "cubical_ladder2x_m0_2x4x1x1w=cubical_ladder2x_m0_2x4x1x1w_ecx_compare"
     "xDBLADD_2x4x1x1w=xDBLADD_2x4x1x1w_ecx_compare"
     "xDBLADD_2x4x1x1w_trace=xDBLADD_2x4x1x1w_trace_ecx_compare"
     "xADD_2x4x1x1w=xADD_2x4x1x1w_ecx_compare"
