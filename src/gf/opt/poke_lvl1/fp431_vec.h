@@ -372,6 +372,10 @@ static inline void fp8_sub_mod(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
 #define FP8_MONTGOMERY_MUL_IMPL FIPS
 #endif
 
+#ifndef FP8_MONTGOMERY_MUL_LAZY_OUTPUT
+#define FP8_MONTGOMERY_MUL_LAZY_OUTPUT 0
+#endif
+
 #ifndef FP4_MONTGOMERY_MUL_IMPL_CIOS
 #define FP4_MONTGOMERY_MUL_IMPL_CIOS 1
 #endif
@@ -433,7 +437,9 @@ static  void fp8_montgomery_mul_cios(fp8_52 *r, const fp8_52 *a, const fp8_52 *b
     // 得到的ab*R 落在（0，2p） 最后的规约可以舍去把结果保持在[0,2P]//
     for (int i = 0; i < FP52_LIMBS; i++) r->limb[i] = t[i];
     /* 立即归约 */
+#if !FP8_MONTGOMERY_MUL_LAZY_OUTPUT
     fp8_cond_sub_p(r, r);
+#endif
 }
 
 static  void fp8_montgomery_mul_fios(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
@@ -475,7 +481,9 @@ static  void fp8_montgomery_mul_fios(fp8_52 *r, const fp8_52 *a, const fp8_52 *b
     }
 
     for (int i = 0; i < FP52_LIMBS; i++) r->limb[i] = t[i];
+#if !FP8_MONTGOMERY_MUL_LAZY_OUTPUT
     fp8_cond_sub_p(r, r);
+#endif
 }
 
 static void
@@ -832,7 +840,9 @@ fp8_montgomery_mul_fips(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
     r->limb[6] = z15;
     r->limb[7] = z16;
     r->limb[8] = z17;
+#if !FP8_MONTGOMERY_MUL_LAZY_OUTPUT
     fp8_cond_sub_p(r, r);
+#endif
 
 #undef FP8_CARRY_FROM_10
 #undef FP8_CARRY_FROM_9
