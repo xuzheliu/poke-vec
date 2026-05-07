@@ -1209,27 +1209,32 @@ static void cubical_build_sq1_input_8x1x1w(vfp2_t *r, const vfp2_t *prod, const 
   vfp2_blend_8x1x1w(r, 0x33, &prod_perm, sigma_eps);
 }
 
+static void cubical_pack_m1_l_base_8x1x1w(vfp2_t m1_l_base[2],
+                                          const fp2_52t *ixP,
+                                          const fp2_52t *ixQ,
+                                          const fp2_52t *ixPQ,
+                                          const fp2_52t *A)
+{
+  for (int i = 0; i < FP52_LIMBS; i++) {
+    m1_l_base[0].re.limb[i] = _SET(ixP->re[i], ixQ->re[i], 0, A->re[i],
+                                   ixQ->re[i], ixP->re[i], 0, A->re[i]);
+    m1_l_base[0].im.limb[i] = _SET(ixP->im[i], ixQ->im[i], 0, A->im[i],
+                                   ixQ->im[i], ixP->im[i], 0, A->im[i]);
+    m1_l_base[1].re.limb[i] = _SET(ixP->re[i], ixPQ->re[i], 0, A->re[i],
+                                   ixQ->re[i], ixPQ->re[i], 0, A->re[i]);
+    m1_l_base[1].im.limb[i] = _SET(ixP->im[i], ixPQ->im[i], 0, A->im[i],
+                                   ixQ->im[i], ixPQ->im[i], 0, A->im[i]);
+  }
+}
+
 static void cubical_build_m1_l_8x1x1w(vfp2_t *m1_l,
                                       const vfp2_t *sigma_eps,
-                                      const fp2_52t *ixP,
-                                      const fp2_52t *ixQ,
-                                      const fp2_52t *ixPQ,
-                                      const fp2_52t *A,
+                                      const vfp2_t m1_l_base[2],
                                       int bit)
 {
-  const fp2_52t *ixT0 = bit ? ixPQ : ixQ;
-  const fp2_52t *ixT1 = bit ? ixPQ : ixP;
-  vfp2_t sigma_lanes;
+  const vfp2_t *base = &m1_l_base[bit];
 
-  for (int i = 0; i < FP52_LIMBS; i++) {
-    m1_l->re.limb[i] = _SET(ixP->re[i], ixT0->re[i], 0, A->re[i],
-                            ixQ->re[i], ixT1->re[i], 0, A->re[i]);
-    m1_l->im.limb[i] = _SET(ixP->im[i], ixT0->im[i], 0, A->im[i],
-                            ixQ->im[i], ixT1->im[i], 0, A->im[i]);
-  }
-
-  vfp2_permute_8x1x1w(&sigma_lanes, sigma_eps, VSET(7, 6, 5, 4, 3, 2, 1, 0));
-  vfp2_blend_8x1x1w(m1_l, 0x22, m1_l, &sigma_lanes);
+  vfp2_blend_8x1x1w(m1_l, 0x22, base, sigma_eps);
 }
 
 static void cubical_build_m1_r_8x1x1w(vfp2_t *m1_r, const vfp2_t *sq0, const vfp2_t *sq1, const vfp2_t *sigma_eps)
@@ -1246,8 +1251,7 @@ static void cubical_build_m1_r_8x1x1w(vfp2_t *m1_r, const vfp2_t *sq0, const vfp
 }
 
 static void cubical_round_core_8x1x1w(vfp2_t *sq1, vfp2_t *F, const vfp2_t *m0_l_h, const vfp2_t *m0_r_h,
-                                      const fp2_52t *ixP, const fp2_52t *ixQ, const fp2_52t *ixPQ,
-                                      const fp2_52t *A, int bit)
+                                      const vfp2_t m1_l_base[2], int bit)
 {
   vfp2_t c, prod, sq0_in, sq0, sigma_eps, sq1_in, m1_l, m1_r;
 
@@ -1258,7 +1262,7 @@ static void cubical_round_core_8x1x1w(vfp2_t *sq1, vfp2_t *F, const vfp2_t *m0_l
   cubical_sigma_eps_8x1x1w(&sigma_eps, &sq0);
   cubical_build_sq1_input_8x1x1w(&sq1_in, &prod, &sigma_eps);
   fp2_sqr_8x1x1w(sq1, &sq1_in);
-  cubical_build_m1_l_8x1x1w(&m1_l, &sigma_eps, ixP, ixQ, ixPQ, A, bit);
+  cubical_build_m1_l_8x1x1w(&m1_l, &sigma_eps, m1_l_base, bit);
   cubical_build_m1_r_8x1x1w(&m1_r, &sq0, sq1, &sigma_eps);
   fp2_mul_8x1x1w(F, &m1_l, &m1_r);
 }
@@ -1400,12 +1404,13 @@ void cubical_ladder2x_svt_2x4x1x1w(ec_point_52t *QnP,
                                     size_t mbitlen)
 {
   ec_point_52t zero;
-  vfp2_t S, vT, m0_l_h, m0_r_h, sq1, F;
+  vfp2_t S, vT, m0_l_h, m0_r_h, sq1, F, m1_l_base[2];
   int prevbit = 0;
 
   (void)PQ;
   ec_point_52_set_zero_local(&zero);
   cubical_pack_svt_8x1x1w(&S, &vT, &zero, P, Q, &zero, Q, P);
+  cubical_pack_m1_l_base_8x1x1w(m1_l_base, ixP, ixQ, ixPQ, A);
 
   for (size_t i = mbitlen; i > 0; i--) {
     int bit = (m[(i - 1) >> 6] >> ((i - 1) & (RADIX - 1))) & 1;
@@ -1414,7 +1419,7 @@ void cubical_ladder2x_svt_2x4x1x1w(ec_point_52t *QnP,
     prevbit = bit;
     cubical_swap_s_8x1x1w(&S, swap);
     fp2hadamard_cubical_svt_8x1x1w(&m0_l_h, &m0_r_h, &S, &vT);
-    cubical_round_core_8x1x1w(&sq1, &F, &m0_l_h, &m0_r_h, ixP, ixQ, ixPQ, A, bit);
+    cubical_round_core_8x1x1w(&sq1, &F, &m0_l_h, &m0_r_h, m1_l_base, bit);
     fp2postmix_cubical_svt_8x1x1w(&S, &vT, &sq1, &F);
   }
 
@@ -1453,12 +1458,13 @@ void cubical_ladder2x_m0_2x4x1x1w(ec_point_52t *QnP,
                                   size_t mbitlen)
 {
   ec_point_52t zero;
-  vfp2_t m0_l, m0_r, m0_l_h, m0_r_h, sq1, F;
+  vfp2_t m0_l, m0_r, m0_l_h, m0_r_h, sq1, F, m1_l_base[2];
   int prevbit = 0;
 
   (void)PQ;
   ec_point_52_set_zero_local(&zero);
   cubical_pack_m0_8x1x1w(&m0_l, &m0_r, &zero, P, Q, &zero, Q, P);
+  cubical_pack_m1_l_base_8x1x1w(m1_l_base, ixP, ixQ, ixPQ, A);
 
   for (size_t i = mbitlen; i > 0; i--) {
     int bit = (m[(i - 1) >> 6] >> ((i - 1) & (RADIX - 1))) & 1;
@@ -1468,7 +1474,7 @@ void cubical_ladder2x_m0_2x4x1x1w(ec_point_52t *QnP,
     cubical_swap_m0_8x1x1w(&m0_l, &m0_r, swap);
     fp2hadamard_cubical_m0_l_8x1x1w(&m0_l_h, &m0_l);
     fp2hadamard_cubical_m0_r_8x1x1w(&m0_r_h, &m0_r);
-    cubical_round_core_8x1x1w(&sq1, &F, &m0_l_h, &m0_r_h, ixP, ixQ, ixPQ, A, bit);
+    cubical_round_core_8x1x1w(&sq1, &F, &m0_l_h, &m0_r_h, m1_l_base, bit);
     fp2postmix_cubical_m0_8x1x1w(&m0_l, &m0_r, &sq1, &F);
   }
 

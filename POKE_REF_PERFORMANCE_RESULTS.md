@@ -64,21 +64,20 @@ one bottom-level `fp8_montgomery_mul`; sqr uses a dedicated square path computin
 
 ### Production dlog35 Weil-pair fixture
 
+Correctness test:
+`ctest -V -R cubical-ladder2x-weil.test_poke_lvl1`
+
 Command:
-`taskset -c 8 ./build/src/ec/opt/poke_lvl1/test/cubical-ladder2x-bench_poke_lvl1 40 30`
+`taskset -c 8 ./build/src/ec/opt/poke_lvl1/test/cubical-ladder2x-bench_poke_lvl1 30 50`
 
 One measured batch contains 5 production `ec_dlog_weil_35` Weil pairs, i.e. 10 logical `THREE_FIVE_pF` cubical ladders, with `THREE_FIVE_bitlen=299`. `per_2x_bit` is one two-ladder Weil pair per scalar bit; `per_ladder_bit` is one logical ladder per scalar bit.
 
-The `cladder2x_svt` and `cladder2x_m0` rows are the internally reordered 2x ladders implemented in `src/ec/opt/vec_ecx/curve.c`. The `cladder2x_direct` row is the comparison-only direct `S0`/`S1`/`T` loop implemented in `src/ec/opt/vec_ecx/biextension_vec.c` over the bottom-level `fp2_*_2x4x1w` interface.
+Reference cladder: `ref_biext_2x`, scalar ref `biext_ladder` twice per Weil pair. Current measured reference baseline: `batch_median=23328084.10`, `per_ladder_bit=7802.03`, `speedup=1.000x`.
 
-| interface | implementation | batch median | per-2x median | per-2x bit | per-ladder median | per-ladder bit | per-ladder average | speedup vs scalar | speedup vs direct |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `ref_biext_2x` | scalar ref `biext_ladder` twice per pair | 22953029.80 | 4590605.96 | 15353.20 | 2295302.98 | 7676.60 | 2282538.49 | 1.000x | 0.350x |
-| `cladder2x_svt` | `curve.c` reordered raw `S`/duplicated `vT` writeback | 5733878.97 | 1146775.79 | 3835.37 | 573387.90 | 1917.69 | 579956.92 | 4.003x | 1.401x |
-| `cladder2x_m0` | `curve.c` reordered multiply-input `m0_l`/`m0_r` writeback | 5707016.63 | 1141403.33 | 3817.40 | 570701.66 | 1908.70 | 575939.11 | 4.022x | 1.407x |
-| `cladder2x_direct` | `biextension_vec.c` direct loop over `fp2_*_2x4x1w` | 8031555.37 | 1606311.07 | 5372.28 | 803155.54 | 2686.14 | 810137.61 | 2.858x | 1.000x |
-
-On this run, the direct `fp2_*_2x4x1w` comparison path is about `1.40x` slower than both `curve.c` internally reordered 2x ladder variants, while still about `2.86x` faster than the scalar two-ladder reference.
+| cladder path | batch median | per-2x bit | per-ladder bit | speedup vs refcladder | cycle reduction vs refcladder |
+|---|---:|---:|---:|---:|---:|
+| `cladder2x_svt` | 6014563.88 | 4023.12 | 2011.56 | 3.879x | 74.22% |
+| `cladder2x_m0` | 5923631.44 | 3962.30 | 1981.15 | 3.938x | 74.61% |
 
 ### `curve.c` 3-isogeny chain evaluation
 
