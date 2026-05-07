@@ -15,3 +15,57 @@ foreach(SVARIANT ${SVARIANT_S})
     set(INC_HD_${SVARIANT_UPPER} ${HD_REF_DIR}/${SVARIANT}/include CACHE INTERNAL "INC")
     add_subdirectory(${HD_REF_DIR}/${SVARIANT} ${CMAKE_CURRENT_BINARY_DIR}/${SVARIANT})
 endforeach()
+
+target_sources(${LIB_HD_POKE_LVL1} PRIVATE
+    ${HDX_OPT_DIR}/generic_step.c
+)
+target_include_directories(${LIB_HD_POKE_LVL1} PRIVATE
+    ${INC_HD_OPT}
+    ${INC_GF_VEC_POKE_LVL1}
+)
+if(NOT MSVC)
+    target_compile_options(${LIB_HD_POKE_LVL1} PRIVATE
+        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
+    )
+endif()
+
+if(ENABLE_TESTS)
+    add_executable(hd-generic-step.test_poke_lvl1
+        ${HDX_OPT_DIR}/test/generic-step-test.c
+    )
+    target_include_directories(hd-generic-step.test_poke_lvl1 PRIVATE
+        ${INC_HD_OPT}
+        ${INC_HD}
+        ${HD_REF_DIR}/hdx
+        ${INC_EC}
+        ${INC_EC_VEC}
+        ${INC_GF}
+        ${INC_GF_POKE_LVL1}
+        ${INC_GF_VEC_POKE_LVL1}
+        ${INC_INTBIG}
+        ${INC_COMMON}
+        ${INC_PRECOMP_POKE_LVL1}
+        ${INC_PUBLIC}
+    )
+    target_link_libraries(hd-generic-step.test_poke_lvl1
+        ${LIB_HD_POKE_LVL1}
+        ${LIB_EC_POKE_LVL1}
+        ${LIB_GF_POKE_LVL1}
+        ${LIB_INTBIG}
+        ${GMP}
+        poke_common_sys
+    )
+    if(NOT MSVC)
+        target_compile_options(hd-generic-step.test_poke_lvl1 PRIVATE
+            -mavx512f -mavx512ifma -mavx512vl -mavx512dq
+        )
+    else()
+        target_compile_options(hd-generic-step.test_poke_lvl1 PRIVATE /arch:AVX512)
+    endif()
+    add_test(NAME hd-generic-step.test_poke_lvl1
+        COMMAND hd-generic-step.test_poke_lvl1 400
+    )
+    set_tests_properties(hd-generic-step.test_poke_lvl1 PROPERTIES
+        LABELS "hd;poke_lvl1;vector;generic-step;theta-dbl;generic-eval;opt"
+    )
+endif()
