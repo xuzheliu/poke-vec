@@ -63,12 +63,26 @@ the `(2,2)` chain.
 
 ### 4x layout
 
-The planned 4-way interface uses groups of registers where each group stores
-two theta components for one point. This layout is intended only for
-`GenericEval` and `thetaDBL` until a broader use case is proven.
+The planned 4-way interface uses one register per point-component pair. For
+four theta points, each register stores the `<x,y>` components for one point.
+The real parts use two register groups and the imaginary parts use two register
+groups:
 
-The exact packing is still open because it depends on the final vector `fp2`
-field interface.
+```text
+P0 = (x0, y0, z0, w0)
+P1 = (x1, y1, z1, w1)
+P2 = (x2, y2, z2, w2)
+P3 = (x3, y3, z3, w3)
+
+real group 0 = (x0 | y0 | x1 | y1)
+real group 1 = (x2 | y2 | x3 | y3)
+imag group 0 = (x0'| y0'| x1'| y1')
+imag group 1 = (x2'| y2'| x3'| y3')
+```
+
+This layout is intended only for `GenericEval` and `thetaDBL` until a broader
+use case is proven. The `<z,w>` component pair should use the same register
+grouping when those components are batched through the same kernel.
 
 ### 1x layout
 
@@ -79,7 +93,9 @@ not urgent. Add it only if it removes real complexity from tests or callers.
 
 1. Audit `src/hd/ref/hdx/theta_isogenies.c` and mark the batches of independent
    `fp2_mul` and `fp2_sqr` operations in `thetaDBL`, `GenericEval`, and the
-   full `(2,2)` chain.
+   full `(2,2)` chain. See `GENERIC_STEP.md` for the `thetaDBL` and
+   `GenericEval` boundaries and the differences between the standard formulas
+   and the scalar ref frame handling.
 2. Confirm the vector field ABI in `src/gf/opt`: 8-way, `4x2x1w`, and any
    additional required forms.
 3. Add optimized HD vector types/prototypes under `src/hd/opt/include` only
