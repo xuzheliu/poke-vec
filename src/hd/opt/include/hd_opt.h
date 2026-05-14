@@ -40,6 +40,14 @@ typedef struct theta_dbl_precomp_2x52_t {
 void theta_dbl_2x(theta_point_2x52_t *out,
                   const theta_point_2x52_t *P,
                   const theta_dbl_precomp_2x52_t *A);
+void theta_precomp_1x8x1x1w(vfp2_t *out,
+                            const theta_point_2x52_t *A);
+void theta_precomp_1x4x2x1w(fp8_52 *null_products,
+                            fp8_52 *dual_products,
+                            const fp8_52 *A);
+void theta_precomp_1x4x2x1w_3m1s(fp8_52 *null_products,
+                                 fp8_52 *dual_products,
+                                 const fp8_52 *A);
 void theta_generic_eval_2x(theta_point_2x52_t *out,
                            const theta_point_2x52_t *P,
                            const theta_point_2x52_t *I);

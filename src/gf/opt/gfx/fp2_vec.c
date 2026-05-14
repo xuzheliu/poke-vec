@@ -292,6 +292,24 @@ static void fp8_mixaddsub_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
     r->limb[0]=r0; r->limb[1]=r1; r->limb[2]=r2; r->limb[3]=r3; r->limb[4]=r4;
     r->limb[5]=r5; r->limb[6]=r6; r->limb[7]=r7; r->limb[8]=r8;
 }
+void
+fp2_add_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
+{
+    fp8_add_mod(r, a, b);
+}
+
+void
+fp2_sub_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
+{
+    if (r == b) {
+        fp8_52 b_copy = *b;
+        fp8_sub_mod(r, a, &b_copy);
+        return;
+    }
+
+    fp8_sub_mod(r, a, b);
+}
+
 // a = a1|a0|a3|a2....., b = b1|b0|....
 void fp2_mul_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
     fp8_52 t1, t2, t3;
@@ -303,7 +321,26 @@ void fp2_mul_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
     fp8_mixaddsub_4x2x1w(r, &t1, &t2);      // r = a0*b1 + a1*b0 | a0*b0 - a1*b1
 }
 void fp2_sqr_4x2x1w(fp8_52 *r, const fp8_52 *a) {
-    fp2_mul_4x2x1w(r, a, a);
+    fp8_52 t1, t2, t3, t4, t5, t6;
+
+    // INPUT  a  : im | re | im | re | im | re | im | re
+    // OUTPUT r  : 2*re*im | re^2-im^2 | ... with re in even lanes and im in odd lanes
+    fp8_shufll(&t1, a);                  // t1 = re | re
+    fp8_shufhh(&t2, a);                  // t2 = im | im
+    fp8_add_mod(&t3, &t1, &t2);          // t3 = re+im | re+im
+    fp8_sub_mod(&t4, &t1, &t2);          // t4 = re-im | re-im
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        t3.limb[i] = VMBLEND(MASK_HI, t3.limb[i], t1.limb[i]); // t3 = re | re+im
+        t4.limb[i] = VMBLEND(MASK_HI, t4.limb[i], t2.limb[i]); // t4 = im | re-im
+    }
+
+    fp8_montgomery_mul(&t5, &t3, &t4);   // t5 = re*im | (re+im)(re-im)
+    fp8_add_mod(&t6, &t5, &t5);          // t6 = 2*re*im | 2*(re^2-im^2)
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        r->limb[i] = VMBLEND(MASK_HI, t5.limb[i], t6.limb[i]);
+    }
 }
 
 // 2x4x1 way fp2 add/sub/mul/sqr
