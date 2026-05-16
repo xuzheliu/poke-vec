@@ -330,9 +330,9 @@ generate_fresh_omega_pair(digit_t w1[NWORDS_ORDER], digit_t w2[NWORDS_ORDER])
 }
 
 static int
-build_scalar_cases(xmul4_case_t cases[5], const xmul4_boundary_t *boundary)
+build_scalar_cases(xmul4_case_t cases[6], const xmul4_boundary_t *boundary)
 {
-    memset(cases, 0, 5 * sizeof(xmul4_case_t));
+    memset(cases, 0, 6 * sizeof(xmul4_case_t));
 
     cases[0].name = "real_omega";
     copy_scalar_words(cases[0].w1, boundary->omega_scalar);
@@ -358,16 +358,23 @@ build_scalar_cases(xmul4_case_t cases[5], const xmul4_boundary_t *boundary)
     set_topbit_power_of_2_scalar(cases[4].w2);
     cases[4].kbits = POWER_OF_2;
 
-    return 5;
+    cases[5].name = "one_one_1bit";
+    set_one_scalar(cases[5].w1);
+    set_one_scalar(cases[5].w2);
+    cases[5].kbits = 1;
+
+    return 6;
 }
 
 static int
 run_scalar_case(const xmul4_boundary_t *boundary, const xmul4_case_t *test_case, int round)
 {
     ec_point_52t vec_out52[4];
+    ec_point_52t exp_out52[4];
     ec_point_t scalar_in[4];
     ec_point_t scalar_out[4];
     ec_point_t vec_out[4];
+    ec_point_t exp_out[4];
     ec_point_t eb_a24_64;
     ec_point_t eab_a24_64;
     int ok = 1;
@@ -381,6 +388,7 @@ run_scalar_case(const xmul4_boundary_t *boundary, const xmul4_case_t *test_case,
 
     for (int lane = 0; lane < 4; lane++) {
         vec_out52[lane] = boundary->slot_points[lane];
+        exp_out52[lane] = boundary->slot_points[lane];
         ec52to64(&scalar_in[lane], &boundary->slot_points[lane]);
     }
 
@@ -401,6 +409,18 @@ run_scalar_case(const xmul4_boundary_t *boundary, const xmul4_case_t *test_case,
                   &boundary->eb_a24_z,
                   &boundary->eab_a24_z);
 
+    xMUL_4x_4x2x1x1w(&exp_out52[0],
+                     &exp_out52[1],
+                     &exp_out52[2],
+                     &exp_out52[3],
+                     test_case->w1,
+                     test_case->w2,
+                     test_case->kbits,
+                     &boundary->eb_a24_x,
+                     &boundary->eab_a24_x,
+                     &boundary->eb_a24_z,
+                     &boundary->eab_a24_z);
+
     for (int lane = 0; lane < 4; lane++) {
         const digit_t *lane_scalar = (lane == 0 || lane == 2) ? test_case->w1 : test_case->w2;
         const ec_point_t *lane_a24 = (lane < 2) ? &eb_a24_64 : &eab_a24_64;
@@ -409,17 +429,24 @@ run_scalar_case(const xmul4_boundary_t *boundary, const xmul4_case_t *test_case,
         int input_zero;
         int scalar_zero;
         int vector_zero;
+        int experiment_zero;
         int eq;
+        int exp_eq;
+        int vec_exp_eq;
 
         ec52to64(&vec_out[lane], &vec_out52[lane]);
+        ec52to64(&exp_out[lane], &exp_out52[lane]);
         xMULv2(&scalar_out[lane], &scalar_in[lane], lane_scalar, (int)test_case->kbits, lane_a24);
 
         input_zero = point64_all_zero(&scalar_in[lane]);
         scalar_zero = point64_all_zero(&scalar_out[lane]);
         vector_zero = point64_all_zero(&vec_out[lane]);
+        experiment_zero = point64_all_zero(&exp_out[lane]);
         eq = projective_point_equal(&scalar_out[lane], &vec_out[lane]);
+        exp_eq = projective_point_equal(&scalar_out[lane], &exp_out[lane]);
+        vec_exp_eq = projective_point_equal(&vec_out[lane], &exp_out[lane]);
 
-        printf("XMUL4_PROTOCOL_LANE case=%s round=%d lane=%d curve=%s scalar=%s input_zero=%d scalar_zero=%d vector_zero=%d eq=%s\n",
+        printf("XMUL4_PROTOCOL_LANE case=%s round=%d lane=%d curve=%s scalar=%s input_zero=%d scalar_zero=%d vector_zero=%d experiment_zero=%d current_eq=%s experiment_eq=%s current_experiment_eq=%s\n",
                test_case->name,
                round,
                lane,
@@ -428,12 +455,15 @@ run_scalar_case(const xmul4_boundary_t *boundary, const xmul4_case_t *test_case,
                input_zero,
                scalar_zero,
                vector_zero,
-               eq ? "PASS" : "FAIL");
+               experiment_zero,
+               eq ? "PASS" : "FAIL",
+               exp_eq ? "PASS" : "FAIL",
+               vec_exp_eq ? "PASS" : "FAIL");
 
-        if (!eq) {
+        if (!eq || !exp_eq || !vec_exp_eq) {
             ok = 0;
         }
-        if (!input_zero && scalar_zero && vector_zero) {
+        if (!input_zero && scalar_zero && vector_zero && experiment_zero) {
             ok = 0;
         }
     }
@@ -462,7 +492,7 @@ main(int argc, char **argv)
 
     for (int round = 0; round < rounds; round++) {
         xmul4_boundary_t boundary;
-        xmul4_case_t cases[5];
+        xmul4_case_t cases[6];
         int case_count;
 
         if (!capture_protocol_boundary(&boundary)) {

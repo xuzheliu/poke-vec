@@ -23,6 +23,10 @@
 #define POKE_ENCRYPT_PROFILE 0
 #endif
 
+#ifndef POKE_ENCRYPT_XMUL4_4X2X1X1W
+#define POKE_ENCRYPT_XMUL4_4X2X1X1W 0
+#endif
+
 #if POKE_ENCRYPT_PROFILE
 #include <bench.h>
 #include <inttypes.h>
@@ -49,7 +53,11 @@ static const char *const poke_encrypt_profile_names[POKE_ENC_PROF_COUNT] = {
     "ladder3pt_2x4",
     "vec_3isog_strategy_EB",
     "vec_3isog_strategy_EAB",
+#if POKE_ENCRYPT_XMUL4_4X2X1X1W
+    "xMUL_4x_4x2x1x1w",
+#else
     "xMUL_4x",
+#endif
     "vxadd_2x4",
     "vec_biscalar_8x",
     "to_scalar_ct",
@@ -630,7 +638,11 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     printf("]\n");
 #endif
 
+#if POKE_ENCRYPT_XMUL4_4X2X1X1W
+    xMUL_4x_4x2x1x1w(&pts[0],&pts[1],&pts1[0],&pts1[1],omega_scalar,omega_inv_scalar,POWER_OF_2,&EB_A24.X,&EAB_A24.X,&EB_A24.Z,&EAB_A24.Z);
+#else
     xMUL_4x1x1x2w(&pts[0],&pts[1],&pts1[0],&pts1[1],omega_scalar,omega_inv_scalar,POWER_OF_2,&EB_A24.X,&EAB_A24.X,&EB_A24.Z,&EAB_A24.Z);
+#endif
     POKE_PROFILE_MARK(POKE_ENC_PROF_XMUL4_MASK);
     // 取相反的差分点
     ec_point_52t PaQ1,PaQ2;

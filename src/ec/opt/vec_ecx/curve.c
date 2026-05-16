@@ -440,6 +440,187 @@ void xMUL_4x1x1x2w(ec_point_52t *P1, ec_point_52t *P2,
 #endif
 }
 
+
+// -----------------------------------------------------------------------------
+// xMUL_4x_4x2x1x1w: experimental 4-way scalar multiplication over fp8_52.
+//
+// Each projective coordinate is one fp8_52 holding four fp2 values, matching
+// pack_fp2_4x2x1_local: lanes 7..0 = < P0.im | P0.re | P1.im | P1.re | P2.im | P2.re | P3.im | P3.re >.
+// Slots 0/1 use (A24,C24), slots 2/3 use (_A24,_C24); slots 0/2 use w1,
+// slots 1/3 use w2. This path intentionally uses the fp2_*_4x2x1w
+// primitive family, whose fp8_52 ABI stores real parts in even lanes and
+// imaginary parts in odd lanes.
+void xMUL_4x_4x2x1x1w(ec_point_52t *P1, ec_point_52t *P2,
+                       ec_point_52t *P3, ec_point_52t *P4,
+                       const digit_t w1[7], const digit_t w2[7],
+                       unsigned kbits,
+                       const fp2_52t *A24, const fp2_52t *_A24,
+                       const fp2_52t *C24, const fp2_52t *_C24)
+{
+    enum { SCALAR_WORDS = 7, SCALAR_MAXBITS = 64 * SCALAR_WORDS };
+    fp8_52 R0X, R0Z, R1X, R1Z;
+    fp8_52 XPQ, ZPQ, A24v, C24v;
+    digit_t prev1 = 0, prev2 = 0;
+
+    if (kbits > SCALAR_MAXBITS) kbits = SCALAR_MAXBITS;
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        // R0 = O; R1 = input points.  Each slot is < im | re > in lane pairs.
+        R0X.limb[i] = _SET(0, ONE_52[i], 0, ONE_52[i],
+                           0, ONE_52[i], 0, ONE_52[i]);
+        R0Z.limb[i] = _SET(0, 0, 0, 0, 0, 0, 0, 0);
+
+        R1X.limb[i] = _SET(P1->X.im[i], P1->X.re[i],
+                           P2->X.im[i], P2->X.re[i],
+                           P3->X.im[i], P3->X.re[i],
+                           P4->X.im[i], P4->X.re[i]);
+        R1Z.limb[i] = _SET(P1->Z.im[i], P1->Z.re[i],
+                           P2->Z.im[i], P2->Z.re[i],
+                           P3->Z.im[i], P3->Z.re[i],
+                           P4->Z.im[i], P4->Z.re[i]);
+
+        A24v.limb[i] = _SET(A24->im[i], A24->re[i],
+                            A24->im[i], A24->re[i],
+                            _A24->im[i], _A24->re[i],
+                            _A24->im[i], _A24->re[i]);
+        C24v.limb[i] = _SET(C24->im[i], C24->re[i],
+                            C24->im[i], C24->re[i],
+                            _C24->im[i], _C24->re[i],
+                            _C24->im[i], _C24->re[i]);
+    }
+
+    XPQ = R1X;
+    ZPQ = R1Z;
+
+    if (kbits == 0) {
+        get_channel_8x1w(P1->X.re, &R0X, 6);
+        get_channel_8x1w(P1->X.im, &R0X, 7);
+        get_channel_8x1w(P1->Z.re, &R0Z, 6);
+        get_channel_8x1w(P1->Z.im, &R0Z, 7);
+        get_channel_8x1w(P2->X.re, &R0X, 4);
+        get_channel_8x1w(P2->X.im, &R0X, 5);
+        get_channel_8x1w(P2->Z.re, &R0Z, 4);
+        get_channel_8x1w(P2->Z.im, &R0Z, 5);
+        get_channel_8x1w(P3->X.re, &R0X, 2);
+        get_channel_8x1w(P3->X.im, &R0X, 3);
+        get_channel_8x1w(P3->Z.re, &R0Z, 2);
+        get_channel_8x1w(P3->Z.im, &R0Z, 3);
+        get_channel_8x1w(P4->X.re, &R0X, 0);
+        get_channel_8x1w(P4->X.im, &R0X, 1);
+        get_channel_8x1w(P4->Z.re, &R0Z, 0);
+        get_channel_8x1w(P4->Z.im, &R0Z, 1);
+        return;
+    }
+
+    for (int bit_index = (int)kbits - 1; bit_index >= 0; bit_index--) {
+        digit_t bit1 = scalar_getbit_7x64(w1, (unsigned)bit_index);
+        digit_t bit2 = scalar_getbit_7x64(w2, (unsigned)bit_index);
+        digit_t swap1 = bit1 ^ prev1;
+        digit_t swap2 = bit2 ^ prev2;
+        const __mmask8 m1 = ((__mmask8)(0 - (swap1 & 1))) & 0xCC;
+        const __mmask8 m2 = ((__mmask8)(0 - (swap2 & 1))) & 0x33;
+        const __mmask8 smask = m1 | m2;
+        fp8_52 t0, t1, t2, t3;
+
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            __m512i c;
+
+            c = VMXOR(FP52_ZERO, smask, R0X.limb[i], R1X.limb[i]);
+            R0X.limb[i] = VXOR(R0X.limb[i], c);
+            R1X.limb[i] = VXOR(R1X.limb[i], c);
+            c = VMXOR(FP52_ZERO, smask, R0Z.limb[i], R1Z.limb[i]);
+            R0Z.limb[i] = VXOR(R0Z.limb[i], c);
+            R1Z.limb[i] = VXOR(R1Z.limb[i], c);
+        }
+
+        // Keep product outputs tight before they feed the next 4x2x1w primitive.
+        fp2_add_4x2x1w(&t0, &R0X, &R0Z);       // t0 = X0+Z0
+        fp2_sub_4x2x1w(&t1, &R0X, &R0Z);       // t1 = X0-Z0
+        fp2_sqr_4x2x1w(&t3, &t0);              // t3 = (X0+Z0)^2
+        fp8_cond_sub_p(&t3, &t3);
+        R0X = t3;
+        fp2_sub_4x2x1w(&t2, &R1X, &R1Z);       // t2 = X1-Z1
+        fp2_add_4x2x1w(&t3, &R1X, &R1Z);       // t3 = X1+Z1
+        R1X = t3;
+        fp2_mul_4x2x1w(&t3, &t0, &t2);         // t3 = (X0+Z0)(X1-Z1)
+        fp8_cond_sub_p(&t3, &t3);
+        t0 = t3;
+        fp2_sqr_4x2x1w(&t3, &t1);              // t3 = (X0-Z0)^2
+        fp8_cond_sub_p(&t3, &t3);
+        R0Z = t3;
+        fp2_mul_4x2x1w(&t3, &t1, &R1X);        // t3 = (X0-Z0)(X1+Z1)
+        fp8_cond_sub_p(&t3, &t3);
+        t1 = t3;
+        fp2_sub_4x2x1w(&t2, &R0X, &R0Z);       // t2 = (X0+Z0)^2-(X0-Z0)^2
+        fp2_mul_4x2x1w(&t3, &R0Z, &C24v);      // t3 = C24*(X0-Z0)^2
+        fp8_cond_sub_p(&t3, &t3);
+        R0Z = t3;
+        fp2_mul_4x2x1w(&t3, &R0X, &R0Z);       // t3 = C24*(X0+Z0)^2*(X0-Z0)^2
+        fp8_cond_sub_p(&t3, &t3);
+        R0X = t3;
+        fp2_mul_4x2x1w(&t3, &A24v, &t2);       // t3 = A24*t2
+        fp8_cond_sub_p(&t3, &t3);
+        R1X = t3;
+        fp2_sub_4x2x1w(&R1Z, &t0, &t1);        // R1.Z = u-v
+        fp2_add_4x2x1w(&t3, &R1X, &R0Z);       // t3 = A24*t2 + C24*(X0-Z0)^2
+        R0Z = t3;
+        fp2_add_4x2x1w(&t3, &t0, &t1);         // t3 = u+v
+        R1X = t3;
+        fp2_mul_4x2x1w(&t3, &R0Z, &t2);        // t3 = (A24*t2+C24*(X0-Z0)^2)*t2
+        fp8_cond_sub_p(&t3, &t3);
+        R0Z = t3;
+        fp2_sqr_4x2x1w(&t3, &R1Z);             // t3 = (u-v)^2
+        fp8_cond_sub_p(&t3, &t3);
+        R1Z = t3;
+        fp2_sqr_4x2x1w(&t3, &R1X);             // t3 = (u+v)^2
+        fp8_cond_sub_p(&t3, &t3);
+        R1X = t3;
+        fp2_mul_4x2x1w(&t3, &R1Z, &XPQ);       // t3 = XPQ*(u-v)^2
+        fp8_cond_sub_p(&t3, &t3);
+        R1Z = t3;
+        fp2_mul_4x2x1w(&t3, &R1X, &ZPQ);       // t3 = ZPQ*(u+v)^2
+        fp8_cond_sub_p(&t3, &t3);
+        R1X = t3;
+
+        prev1 = bit1;
+        prev2 = bit2;
+    }
+
+    {
+        const __mmask8 m1 = ((__mmask8)(0 - (prev1 & 1))) & 0xCC;
+        const __mmask8 m2 = ((__mmask8)(0 - (prev2 & 1))) & 0x33;
+        const __mmask8 smask = m1 | m2;
+
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            __m512i c;
+
+            c = VMXOR(FP52_ZERO, smask, R0X.limb[i], R1X.limb[i]);
+            R0X.limb[i] = VXOR(R0X.limb[i], c);
+            R1X.limb[i] = VXOR(R1X.limb[i], c);
+            c = VMXOR(FP52_ZERO, smask, R0Z.limb[i], R1Z.limb[i]);
+            R0Z.limb[i] = VXOR(R0Z.limb[i], c);
+            R1Z.limb[i] = VXOR(R1Z.limb[i], c);
+        }
+    }
+
+    get_channel_8x1w(P1->X.re, &R0X, 6);
+    get_channel_8x1w(P1->X.im, &R0X, 7);
+    get_channel_8x1w(P1->Z.re, &R0Z, 6);
+    get_channel_8x1w(P1->Z.im, &R0Z, 7);
+    get_channel_8x1w(P2->X.re, &R0X, 4);
+    get_channel_8x1w(P2->X.im, &R0X, 5);
+    get_channel_8x1w(P2->Z.re, &R0Z, 4);
+    get_channel_8x1w(P2->Z.im, &R0Z, 5);
+    get_channel_8x1w(P3->X.re, &R0X, 2);
+    get_channel_8x1w(P3->X.im, &R0X, 3);
+    get_channel_8x1w(P3->Z.re, &R0Z, 2);
+    get_channel_8x1w(P3->Z.im, &R0Z, 3);
+    get_channel_8x1w(P4->X.re, &R0X, 0);
+    get_channel_8x1w(P4->X.im, &R0X, 1);
+    get_channel_8x1w(P4->Z.re, &R0Z, 0);
+    get_channel_8x1w(P4->Z.im, &R0Z, 1);
+}
+
 // -----------------------------------------------------------------------------
 // 8x1x1x1-way curve/isogeny arithmetic.
 // NOTE: 8x1x1x1-way means each function performs 8 point/isogeny operations

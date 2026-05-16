@@ -12,10 +12,16 @@
 
 #include "mp.h" // TODO this should be its own import rather than hiding in here...
 
-typedef digit_t fp_t[NWORDS_FIELD]; // Datatype for representing field elements
+#ifdef POKE_GF_BACKEND_RADIX52
+#define FP_LIMBS 9
+#else
+#define FP_LIMBS NWORDS_FIELD
+#endif
 
-extern const uint64_t ONE[NWORDS_FIELD];
-extern const uint64_t ZERO[NWORDS_FIELD];
+typedef digit_t fp_t[FP_LIMBS]; // Datatype for representing field elements
+
+extern const uint64_t ONE[FP_LIMBS];
+extern const uint64_t ZERO[FP_LIMBS];
 
 void fp_set_small(fp_t *x, const digit_t val);
 void fp_set_zero(fp_t *x);

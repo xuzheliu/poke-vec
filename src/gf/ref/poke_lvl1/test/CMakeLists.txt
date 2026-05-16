@@ -1,3 +1,39 @@
+add_executable(poke_test_gf_${SVARIANT_LOWER}_fp_backend test_fp_backend.c)
+target_link_libraries(poke_test_gf_${SVARIANT_LOWER}_fp_backend ${LIB_GF_${SVARIANT_UPPER}})
+target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp_backend PRIVATE
+    ${INC_GF}
+    ${INC_GF_${SVARIANT_UPPER}}
+    ${INC_COMMON}
+    ${INC_PRECOMP_${SVARIANT_UPPER}}
+    ${INC_PUBLIC}
+)
+if(POKE_LVL1_GF_BACKEND STREQUAL "modarith52")
+    target_compile_definitions(poke_test_gf_${SVARIANT_LOWER}_fp_backend PRIVATE
+        POKE_EXPECT_GF_BACKEND_RADIX52=1
+        POKE_GF_BACKEND_RADIX52=1
+    )
+endif()
+add_test(poke_test_gf_${SVARIANT_LOWER}_fp_backend
+    poke_test_gf_${SVARIANT_LOWER}_fp_backend)
+
+
+add_executable(poke_bench_gf_${SVARIANT_LOWER}_fp_backend bench_fp_backend.c)
+target_link_libraries(poke_bench_gf_${SVARIANT_LOWER}_fp_backend ${LIB_GF_${SVARIANT_UPPER}})
+target_include_directories(poke_bench_gf_${SVARIANT_LOWER}_fp_backend PRIVATE
+    ${INC_GF}
+    ${INC_GF_${SVARIANT_UPPER}}
+    ${INC_COMMON}
+    ${INC_PRECOMP_${SVARIANT_UPPER}}
+    ${INC_PUBLIC}
+)
+if(POKE_LVL1_GF_BACKEND STREQUAL "modarith52")
+    target_compile_definitions(poke_bench_gf_${SVARIANT_LOWER}_fp_backend PRIVATE
+        POKE_GF_BACKEND_RADIX52=1
+    )
+endif()
+
+if(NOT POKE_LVL1_GF_BACKEND STREQUAL "modarith52")
+
 add_executable(poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar test_fp8_vec_scalar.c)
 target_link_libraries(poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar ${LIB_GF_${SVARIANT_UPPER}})
 target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar PRIVATE
@@ -297,4 +333,6 @@ if(NOT MSVC)
     )
 else()
     target_compile_options(poke_bench_gf_${SVARIANT_LOWER}_fp2_interfaces PRIVATE /arch:AVX512)
+endif()
+
 endif()

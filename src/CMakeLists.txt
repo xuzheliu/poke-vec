@@ -4,6 +4,12 @@ add_subdirectory(quaternion)
 add_subdirectory(precomp)
 add_subdirectory(klpt)
 add_subdirectory(gf)
+
+if(POKE_LVL1_GF_BACKEND STREQUAL "modarith52")
+    message(STATUS "POKE_LVL1_GF_BACKEND=modarith52 is currently GF-only; skipping EC, id2iso, HD, and protocol targets.")
+    return()
+endif()
+
 add_subdirectory(ec)
 
 add_subdirectory(id2iso)
