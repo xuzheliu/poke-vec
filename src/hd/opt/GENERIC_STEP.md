@@ -1,6 +1,6 @@
 # Generic step notes
 
-Updated: 2026-05-14
+Updated: 2026-05-16
 
 This note records the intended optimized boundaries for generic HD `(2,2)`
 theta-chain steps. It separates the standard SQIsign/DMPR algorithmic path from
@@ -11,10 +11,11 @@ Current scope:
 - `ThetaPrecomp` / `theta_precomputation`
 - `ThetaDBL`
 - `GenericEval`
+- `GenericCodomainWith8Torsion` / `theta_isogeny_comput`
 
 Future additions should record the same standard-to-reference mapping for
-`GenericCodomain*` and the codomain/precomputation fields used by
-`theta_isogeny_comput*`.
+`GenericCodomainWith4Torsion`, `GenericCodomain`, and the remaining
+codomain/precomputation fields used by `theta_isogeny_comput*`.
 
 ## ThetaDBL
 
@@ -640,13 +641,352 @@ For tests, compare the optimized core against the scalar reference in the
 `bool1 = 0`, `bool2 = 1` case first. Then add frame-wrapper tests for the
 `(0,0)` and `(1,0)` late-chain cases.
 
+### Pure 8-way `GenericEval` design
+
+The pure 8-way path uses a coordinate-major layout:
+
+```text
+theta_point_8x52_t:
+    x = x0 | x1 | x2 | x3 | x4 | x5 | x6 | x7
+    y = y0 | y1 | y2 | y3 | y4 | y5 | y6 | y7
+    z = z0 | z1 | z2 | z3 | z4 | z5 | z6 | z7
+    t = t0 | t1 | t2 | t3 | t4 | t5 | t6 | t7
+```
+
+Each `vfp2_t` lane is one independent point's coordinate, so the kernel is just
+four `fp2_sqr_8x1x1w`, one coordinate-register Hadamard, four
+`fp2_mul_8x1x1w`, and a final coordinate-register Hadamard. This keeps the eval
+path free of intra-register pair shuffles; packing/unpacking is a benchmark or
+caller boundary cost, not part of the arithmetic kernel.
+
+Benchmark it on the same eight scalar points: scalar runs eight evals, 2x runs
+four batches, 4x runs two batches, and 8x runs one batch. Compare per-point
+cycles for `8x_vs_scalar`, `8x_vs_2x`, and `8x_vs_4x`.
+
+## GenericCodomainWith8Torsion
+
+### Spec and DMPR arithmetic
+
+SQIsign's `GenericCodomainWith8Torsion` is the 8-torsion case of DMPR's
+generic `(2,2)` codomain computation. The input is a pair of theta points
+`T1_8`, `T2_8` such that:
+
+```text
+ker(Phi) = <[4]T1_8> + <[4]T2_8>
+```
+
+with the usual isotropic/compatible-kernel assumptions. The arithmetic starts by
+moving the two 8-torsion lifts into dual squared-theta coordinates:
+
+```text
+P = (x_alpha, x_beta, y_gamma, y_delta) = H(S(T1_8))
+Q = (z_alpha, w_beta, z_gamma, w_delta) = H(S(T2_8))
+```
+
+The SQIsign spec then recovers a projective dual isogeneous theta-null point:
+
+```text
+x_alpha_w_beta = x_alpha * w_beta
+z_alpha_x_beta = z_alpha * x_beta
+
+alpha = z_alpha * x_alpha_w_beta
+beta  = w_beta * z_alpha_x_beta
+gamma = z_gamma * x_alpha_w_beta
+delta = w_delta * z_alpha_x_beta
+```
+
+Equivalently:
+
+```text
+alpha = x_alpha * z_alpha * w_beta
+beta  = x_beta  * z_alpha * w_beta
+gamma = x_alpha * z_gamma * w_beta
+delta = x_beta  * z_alpha * w_delta
+```
+
+It also recovers the projective inverse used by `GenericEval`:
+
+```text
+z_gamma_w_delta = z_gamma * w_delta
+
+alpha_inv = x_beta  * z_gamma_w_delta
+beta_inv  = x_alpha * z_gamma_w_delta
+gamma_inv = delta
+delta_inv = gamma
+```
+
+This is projective: each product `alpha * alpha_inv`, `beta * beta_inv`,
+`gamma * gamma_inv`, and `delta * delta_inv` has the same projective scale.
+DMPR first gives a normalised codomain algorithm using batched inversions, then a
+projective codomain variant which removes the inversion. The SQIsign schedule is
+the no-inversion projective shape used by this repo.
+
+The standard output theta-null point on the codomain is:
+
+```text
+0B = H(alpha, beta, gamma, delta)
+```
+
+For verification-oriented paths, the spec additionally checks that the relevant
+coordinates are non-zero and that the images of the input 8-torsion points pass
+the isotropy/compatibility check. The current ref C function records only the
+arithmetic producer; it does not raise the spec-level verification exceptions.
+
+### Origin reference implementation
+
+The origin scalar implementation is:
+
+```text
+src/hd/ref/hdx/theta_isogenies.c: theta_isogeny_comput
+```
+
+It stores the frame flags and clears the codomain precomputation:
+
+```text
+out->bool1 = bool1
+out->bool2 = bool2
+out->domain = A
+out->T1_8 = T1_8
+out->T2_8 = T2_8
+out->codomain.precomputation = 0
+```
+
+Let `H` be the dimension-2 Hadamard transform and `S` coordinate-wise squaring.
+The ref path first computes the two spec points `P` and `Q`, with optional
+frame conversion:
+
+```text
+if bool1:
+    TT1 = H(S(H(T1_8)))
+    TT2 = H(S(H(T2_8)))
+else:
+    TT1 = H(S(T1_8))
+    TT2 = H(S(T2_8))
+```
+
+Equivalently, `to_squared_theta(out, in)` is `H(S(in))`. With:
+
+```text
+TT1 = (a1, b1, c1, d1) = (x_alpha, x_beta, y_gamma, y_delta)
+TT2 = (a2, b2, c2, d2) = (z_alpha, w_beta, z_gamma, w_delta)
+```
+
+both origin branches first compute the dual codomain point:
+
+```text
+B.x = a2 * b2 * a1 = alpha
+B.y = a2 * b2 * b1 = beta
+B.z = c2 * a1 * b2 = gamma
+B.t = d2 * a2 * b1 = delta
+```
+
+In the C code this is held in `out->codomain.null_point`. If `bool2` is set, the
+ref path converts from the dual codomain frame to the standard codomain
+theta-null point:
+
+```text
+out->codomain.null_point = H(alpha, beta, gamma, delta) = 0B
+```
+
+If `bool2` is clear, `out->codomain.null_point` is intentionally left in the dual
+frame. The `bool2` Hadamard is applied only to `out->codomain.null_point`; it
+does not rewrite `out->precomputation`.
+
+### Evaluation precomputation recovery
+
+`out->precomputation` is the projective inverse-dual-theta-null multiplier used
+later by `theta_isogeny_eval`.
+
+In the direct branch, the origin code matches the SQIsign projective inverse:
+
+```text
+I.x = d2 * c2 * b1 = alpha_inv
+I.y = d2 * c2 * a1 = beta_inv
+I.z = a2 * b1 * d2 = gamma_inv = delta
+I.t = c2 * b2 * a1 = delta_inv = gamma
+```
+
+The optimized live branch for a standard input frame with existing domain
+precomputation uses cached dual-coordinate triple products instead:
+
+```text
+if !bool1 && A->precomputation:
+    I.x = B.x * A->YZT0
+    I.y = B.y * A->XZT0
+    I.z = B.z * A->XYT0
+    I.t = B.t * A->XYZ0
+```
+
+Here `A->XYZ0`, `A->XYT0`, `A->XZT0`, and `A->YZT0` are the dual-coordinate
+triple products produced by `theta_precomputation(A)` from `H(S(A.null_point))`.
+This is the repo's projective origin shortcut for the `!bool1` precomputed-domain
+case; it should be preserved as the scalar oracle unless an optimized codomain
+port explicitly proves an equivalent projective scale.
+
+The resulting `I = out->precomputation` is consumed by `theta_isogeny_eval` as:
+
+```text
+P' = H(S(P))       or H(S(H(P))) when phi->bool1 is set
+P' = P' * I
+if phi->bool2:
+    P' = H(P')
+```
+
+So `GenericCodomainWith8Torsion` is the producer of both `out->codomain` and the
+evaluation multiplier; `GenericEval` itself remains the same component-wise
+multiply plus optional frame Hadamard recorded above.
+
+### `8x1x1w` direct-product vector design
+
+This design targets the `bool1 = 0` direct-product core using the existing
+`fp2_*_8x1x1w` operators. It packs the two 8-torsion points into one `vfp2_t`:
+
+```text
+Tin = [ T1.x, T1.y, T1.z, T1.t | T2.x, T2.y, T2.z, T2.t ]
+```
+
+The notation is logical channels `7..0`, matching `theta_point_2x52_t`. If the
+external notation uses `w`, read it as the ref code's `t` coordinate.
+
+The first layer computes the two `to_squared_theta` results in parallel:
+
+```text
+U = SQR8(Tin)
+V = H4x2(U)
+  = [ r1, r2, r3, r4 | s1, s2, s3, s4 ]
+```
+
+Here `(r1,r2,r3,r4) = H(S(T1_8))` and `(s1,s2,s3,s4) = H(S(T2_8))`, so these
+are exactly `TT1` and `TT2` in the scalar `bool1 = 0` branch.
+
+Use three compile-time constant lane permutations:
+
+```text
+idxA = VSET(7, 6, 7, 6, 1, 0, 6, 7)
+idxB = VSET(2, 3, 2, 3, 0, 1, 3, 2)
+idxK = VSET(3, 2, 1, 0, 6, 7, 0, 1)
+
+A = perm(V, idxA)
+  = [ r1, r2, r1, r2 | s3, s4, r2, r1 ]
+
+B = perm(V, idxB)
+  = [ s2, s1, s2, s1 | s4, s3, s1, s2 ]
+
+K = perm(V, idxK)
+  = [ s1, s2, s3, s4 | r2, r1, s4, s3 ]
+```
+
+Then two packed multiplications produce both the codomain theta-null point and
+the direct-product evaluation multiplier:
+
+```text
+L = MUL8(A, B)
+  = [ t1, t2, t1, t2 | t3, t3, t2, t1 ]
+
+where:
+    t1 = r1 * s2
+    t2 = r2 * s1
+    t3 = s3 * s4
+
+M = MUL8(L, K)
+  = [
+        t1 * s1,
+        t2 * s2,
+        t1 * s3,
+        t2 * s4 |
+        t3 * r2,
+        t3 * r1,
+        t2 * s4,
+        t1 * s3
+    ]
+```
+
+With `TT1 = (a1,b1,c1,d1) = (r1,r2,r3,r4)` and
+`TT2 = (a2,b2,c2,d2) = (s1,s2,s3,s4)`, this is:
+
+```text
+M = [
+        a2 * b2 * a1,
+        a2 * b2 * b1,
+        c2 * a1 * b2,
+        d2 * a2 * b1 |
+        d2 * c2 * b1,
+        d2 * c2 * a1,
+        a2 * b1 * d2,
+        c2 * b2 * a1
+    ]
+```
+
+Therefore:
+
+```text
+M = [ B.x, B.y, B.z, B.t | I.x, I.y, I.z, I.t ]
+  = [ alpha, beta, gamma, delta | alpha_inv, beta_inv, gamma_inv, delta_inv ]
+```
+
+The `alpha_inv` names here mean the projective inverse-dual-theta-null multiplier
+used by `theta_isogeny_eval`; they are not standalone field inversions.
+
+This schedule is algebraically correct for the origin direct-product branch of
+`theta_isogeny_comput`. It also gives the same low-half codomain theta-null
+point used by the cached-domain branch. For exact branch-by-branch reproduction
+when `!bool1 && A->precomputation`, the high half must instead be:
+
+```text
+I = [ B.x * A->YZT0, B.y * A->XZT0, B.z * A->XYT0, B.t * A->XYZ0 ]
+```
+
+So an optimized implementation has two reasonable choices:
+
+- use the two-`MUL8` direct-product core and validate the evaluation result
+  projectively against the scalar origin path;
+- or add a cached-domain variant that keeps the low half from `M` and computes
+  the high half from `B` and the packed `A->*ZT0` / `A->XY*0` products.
+
+The cached-domain variant is a compatibility path for the current scalar chain
+semantics. It is useful for exact scalar/vector differential tests because it
+matches the `!bool1 && A->precomputation` branch coordinate-by-coordinate.
+However, it is not automatically the fastest vector schedule: the `8x1x1w`
+implementation first computes the direct `B | I_direct` product and then spends
+an additional packed multiply plus lane blend to replace `I` with
+`B * A->precomputation`.
+
+For a performance-first vector chain, also test the direct/projective-equivalent
+schedule that keeps `I_direct`. That path can avoid the cached replacement work,
+but it must be validated at chain scope, not just kernel scope, because the
+projective scale of `I` is consumed by later `theta_isogeny_eval`, codomain
+precomputation, and final splitting. The required acceptance test is a chain-level
+projective scalar/vector differential test covering the middle
+`theta_isogeny_comput(..., 0, 1)` steps, the late
+`theta_isogeny_comput(..., 0, 0)` step, and the final
+`theta_isogeny_comput(..., 1, 0)` step.
+
+For `bool1 = 1`, the same schedule applies only after replacing `Tin` with
+`H4x2(Tin)` before `SQR8`, matching the scalar `hadamard()` before
+`to_squared_theta()`.
+
+### Chain cases and test boundary
+
+`theta_chain_comput_strategy` calls this helper in the three 8-torsion frame
+cases:
+
+```text
+middle generic steps: theta_isogeny_comput(..., 0, 1)
+late 8-torsion step:  theta_isogeny_comput(..., 0, 0)
+last 8-torsion step:  theta_isogeny_comput(..., 1, 0)
+```
+
+An optimized codomain port should first reproduce the scalar `theta_isogeny_comput`
+outputs for `out->codomain.null_point` and `out->precomputation` in these three
+frame cases, using projective equality rather than limb-wise equality across
+different representations.
+
 ## Future codomain notes
 
 Use this file as the common place for generic step notes. The next sections
 should cover:
 
 ```text
-GenericCodomainWith8Torsion -> theta_isogeny_comput
 GenericCodomainWith4Torsion -> theta_isogeny_comput4
 GenericCodomain            -> theta_isogeny_comput2
 ```
@@ -662,9 +1002,10 @@ For each codomain/precomputation note, record:
 
 ## Sources
 
-- SQIsign specification, Section 8.5, especially `ThetaPrecomp`,
-  `ThetaDBL`, `GenericEval`, `GenericCodomain*`, and `Isogeny22Chain`.
+- SQIsign specification v2.0.1, Section 8.5, especially Algorithm 8.31
+  `GenericCodomainWith8Torsion`, Algorithm 8.34 `GenericEval`,
+  `ThetaPrecomp`, `ThetaDBL`, `GenericCodomain*`, and `Isogeny22Chain`.
 - DMPR, `An Algorithmic Approach to (2,2)-isogenies in the Theta Model and
-  Applications to Isogeny-based Cryptography`, especially the generic
-  codomain/evaluation algorithms and Section 4.2 on missing extra torsion
-  information.
+  Applications to Isogeny-based Cryptography`, especially Section 4,
+  Algorithms 5, 6, and 7 for normalised/projective codomain and evaluation,
+  plus Section 4.2 on missing extra torsion information.

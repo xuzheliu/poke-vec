@@ -54,6 +54,35 @@ theta_hadamard_4x(theta_point_4x52_t *r, const theta_point_4x52_t *a)
     fp2_sub_8x1x1w(&r->zt, &xy, &zt);
 }
 
+static void
+theta_hadamard_8x(theta_point_8x52_t *r, const theta_point_8x52_t *a)
+{
+    vfp2_t xy_sum, xy_diff, zt_sum, zt_diff;
+
+    fp2_add_8x1x1w(&xy_sum, &a->x, &a->y);
+    fp2_sub_8x1x1w(&xy_diff, &a->x, &a->y);
+    fp2_add_8x1x1w(&zt_sum, &a->z, &a->t);
+    fp2_sub_8x1x1w(&zt_diff, &a->z, &a->t);
+
+    fp2_add_8x1x1w(&r->x, &xy_sum, &zt_sum);
+    fp2_add_8x1x1w(&r->y, &xy_diff, &zt_diff);
+    fp2_sub_8x1x1w(&r->z, &xy_sum, &zt_sum);
+    fp2_sub_8x1x1w(&r->t, &xy_diff, &zt_diff);
+}
+
+static void
+theta_hadamard_high_8x1x1w(vfp2_t *r, const vfp2_t *a)
+{
+    theta_point_2x52_t in, h;
+
+    in.c = *a;
+    theta_hadamard_2x(&h, &in);
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        r->re.limb[i] = VMBLEND(0xf0, a->re.limb[i], h.c.re.limb[i]);
+        r->im.limb[i] = VMBLEND(0xf0, a->im.limb[i], h.c.im.limb[i]);
+    }
+}
+
 // INPUT  A   : channels 7..0 = a | b | c | d | scratch | scratch | scratch | scratch
 // OUTPUT out : channels 7..0 = 4BCD | 4ACD | 4ABD | 4ABC | 4bcd | 4acd | 4abd | 4abc
 void
@@ -321,6 +350,73 @@ theta_precomp_1x4x2x1w_3m1s(fp8_52 *null_products, fp8_52 *dual_products, const 
     fp2_mul_4x2x1w(dual_products, &t1, &third);
 }
 
+// INPUT  T : channels 7..0 = T1.x | T1.y | T1.z | T1.t | T2.x | T2.y | T2.z | T2.t
+// INPUT  domain_dual_products, when non-null and bool1 == 0:
+//   channels 7..4 = domain.YZT0 | domain.XZT0 | domain.XYT0 | domain.XYZ0
+// OUTPUT out : channels 7..0 = B.x | B.y | B.z | B.t | I.x | I.y | I.z | I.t
+void
+theta_codomain_8torsion_1x8x1x1w(theta_point_2x52_t *out,
+                                 const theta_point_2x52_t *T,
+                                 const theta_point_2x52_t *domain_dual_products,
+                                 int bool1,
+                                 int bool2)
+{
+    theta_point_2x52_t Twork, U, V;
+    vfp2_t A, B, K, L, M;
+    const __m512i idxA = VSET(7, 6, 7, 6, 1, 0, 6, 7);
+    const __m512i idxB = VSET(2, 3, 2, 3, 0, 1, 3, 2);
+    const __m512i idxK = VSET(3, 2, 1, 0, 6, 7, 0, 1);
+
+    if (bool1) {
+        theta_hadamard_2x(&Twork, T);                 // Twork = H(T1) | H(T2)
+    } else {
+        Twork = *T;                                   // Twork = T1 | T2
+    }
+
+    fp2_sqr_8x1x1w(&U.c, &Twork.c);                   // U = S(Twork)
+    theta_hadamard_2x(&V, &U);                        // V = H(S(T1)) | H(S(T2))
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        // A = r1 | r2 | r1 | r2 | s3 | s4 | r2 | r1
+        A.re.limb[i] = VPERMV(idxA, V.c.re.limb[i]);
+        A.im.limb[i] = VPERMV(idxA, V.c.im.limb[i]);
+        // B = s2 | s1 | s2 | s1 | s4 | s3 | s1 | s2
+        B.re.limb[i] = VPERMV(idxB, V.c.re.limb[i]);
+        B.im.limb[i] = VPERMV(idxB, V.c.im.limb[i]);
+        // K = s1 | s2 | s3 | s4 | r2 | r1 | s4 | s3
+        K.re.limb[i] = VPERMV(idxK, V.c.re.limb[i]);
+        K.im.limb[i] = VPERMV(idxK, V.c.im.limb[i]);
+    }
+    fp2_mul_8x1x1w(&L, &A, &B);                       // L = r1s2 | r2s1 | r1s2 | r2s1 | s3s4 | s3s4 | r2s1 | r1s2
+    fp2_mul_8x1x1w(&M, &L, &K);                       // M = B.x | B.y | B.z | B.t | I.x | I.y | I.z | I.t
+
+    if (!bool1 && domain_dual_products != 0) {
+        vfp2_t B0, D, cached;
+        const __m512i high_to_low = VSET(7, 6, 5, 4, 7, 6, 5, 4);
+
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            // B0 = B.x | B.y | B.z | B.t | B.x | B.y | B.z | B.t
+            B0.re.limb[i] = VPERMV(high_to_low, M.re.limb[i]);
+            B0.im.limb[i] = VPERMV(high_to_low, M.im.limb[i]);
+            // D = YZT0 | XZT0 | XYT0 | XYZ0 | YZT0 | XZT0 | XYT0 | XYZ0
+            D.re.limb[i] = VPERMV(high_to_low, domain_dual_products->c.re.limb[i]);
+            D.im.limb[i] = VPERMV(high_to_low, domain_dual_products->c.im.limb[i]);
+        }
+        fp2_mul_8x1x1w(&cached, &B0, &D);             // cached = B * domain dual products
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            // Keep the codomain in lanes 7..4 and replace only I in lanes 3..0.
+            M.re.limb[i] = VMBLEND(0x0f, M.re.limb[i], cached.re.limb[i]);
+            M.im.limb[i] = VMBLEND(0x0f, M.im.limb[i], cached.im.limb[i]);
+        }
+    }
+
+    if (bool2) {
+        theta_hadamard_high_8x1x1w(&out->c, &M);      // out = H(B) | I
+    } else {
+        out->c = M;                                   // out = B | I
+    }
+}
+
 // INPUT  P : < x0 | y0 | z0 | t0 | x1 | y1 | z1 | t1 >
 // INPUT  A.dual_products :
 //   < YZT0_0 | XZT0_0 | XYT0_0 | XYZ0_0 | YZT0_1 | XZT0_1 | XYT0_1 | XYZ0_1 >
@@ -368,4 +464,23 @@ theta_generic_eval_4x(theta_point_4x52_t *out,
     fp2_mul_8x1x1w(&t.xy, &t.xy, &I->xy);
     fp2_mul_8x1x1w(&t.zt, &t.zt, &I->zt);
     theta_hadamard_4x(out, &t);
+}
+
+void
+theta_generic_eval_8x(theta_point_8x52_t *out,
+                      const theta_point_8x52_t *P,
+                      const theta_point_8x52_t *I)
+{
+    theta_point_8x52_t t;
+
+    fp2_sqr_8x1x1w(&t.x, &P->x);
+    fp2_sqr_8x1x1w(&t.y, &P->y);
+    fp2_sqr_8x1x1w(&t.z, &P->z);
+    fp2_sqr_8x1x1w(&t.t, &P->t);
+    theta_hadamard_8x(&t, &t);
+    fp2_mul_8x1x1w(&t.x, &t.x, &I->x);
+    fp2_mul_8x1x1w(&t.y, &t.y, &I->y);
+    fp2_mul_8x1x1w(&t.z, &t.z, &I->z);
+    fp2_mul_8x1x1w(&t.t, &t.t, &I->t);
+    theta_hadamard_8x(out, &t);
 }

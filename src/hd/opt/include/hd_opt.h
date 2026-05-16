@@ -21,6 +21,17 @@ typedef struct theta_point_4x52_t {
     vfp2_t zt;
 } theta_point_4x52_t;
 
+typedef struct theta_point_8x52_t {
+    /*
+     * Each register stores one theta coordinate for eight independent points.
+     * Channels 7..0 in x/y/z/t are point0..point7.
+     */
+    vfp2_t x;
+    vfp2_t y;
+    vfp2_t z;
+    vfp2_t t;
+} theta_point_8x52_t;
+
 typedef struct theta_dbl_precomp_2x52_t {
     /*
      * Each vfp2_t stores real parts in re.limb[] and imaginary parts in
@@ -48,11 +59,19 @@ void theta_precomp_1x4x2x1w(fp8_52 *null_products,
 void theta_precomp_1x4x2x1w_3m1s(fp8_52 *null_products,
                                  fp8_52 *dual_products,
                                  const fp8_52 *A);
+void theta_codomain_8torsion_1x8x1x1w(theta_point_2x52_t *out,
+                                      const theta_point_2x52_t *T,
+                                      const theta_point_2x52_t *domain_dual_products,
+                                      int bool1,
+                                      int bool2);
 void theta_generic_eval_2x(theta_point_2x52_t *out,
                            const theta_point_2x52_t *P,
                            const theta_point_2x52_t *I);
 void theta_generic_eval_4x(theta_point_4x52_t *out,
                            const theta_point_4x52_t *P,
                            const theta_point_4x52_t *I);
+void theta_generic_eval_8x(theta_point_8x52_t *out,
+                           const theta_point_8x52_t *P,
+                           const theta_point_8x52_t *I);
 
 #endif
