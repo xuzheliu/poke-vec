@@ -442,20 +442,79 @@ void xMUL_4x1x1x2w(ec_point_52t *P1, ec_point_52t *P2,
 
 
 // -----------------------------------------------------------------------------
-// xMUL_4x_4x2x1x1w: experimental 4-way scalar multiplication over fp8_52.
+// xDBLADD_4x2x1x1w: 4-way combined double-and-add over fp8_52.
 //
 // Each projective coordinate is one fp8_52 holding four fp2 values, matching
 // pack_fp2_4x2x1_local: lanes 7..0 = < P0.im | P0.re | P1.im | P1.re | P2.im | P2.re | P3.im | P3.re >.
+// This path intentionally uses the fp2_*_4x2x1w primitive family, whose fp8_52
+// ABI stores real parts in even lanes and imaginary parts in odd lanes.
+void xDBLADD_4x2x1x1w(fp8_52 *R0X, fp8_52 *R0Z,
+                       fp8_52 *R1X, fp8_52 *R1Z,
+                       const fp8_52 *XPQ, const fp8_52 *ZPQ,
+                       const fp8_52 *A24, const fp8_52 *C24)
+{
+    fp8_52 t0, t1, t2, t3;
+
+    // Keep product outputs tight before they feed the next 4x2x1w primitive.
+    fp2_add_4x2x1w(&t0, R0X, R0Z);        // t0 = X0+Z0
+    fp2_sub_4x2x1w(&t1, R0X, R0Z);        // t1 = X0-Z0
+    fp2_sqr_4x2x1w(&t3, &t0);             // t3 = (X0+Z0)^2
+    fp8_cond_sub_p(&t3, &t3);
+    *R0X = t3;
+    fp2_sub_4x2x1w(&t2, R1X, R1Z);        // t2 = X1-Z1
+    fp2_add_4x2x1w(&t3, R1X, R1Z);        // t3 = X1+Z1
+    *R1X = t3;
+    fp2_mul_4x2x1w(&t3, &t0, &t2);        // t3 = (X0+Z0)(X1-Z1)
+    fp8_cond_sub_p(&t3, &t3);
+    t0 = t3;
+    fp2_sqr_4x2x1w(&t3, &t1);             // t3 = (X0-Z0)^2
+    fp8_cond_sub_p(&t3, &t3);
+    *R0Z = t3;
+    fp2_mul_4x2x1w(&t3, &t1, R1X);        // t3 = (X0-Z0)(X1+Z1)
+    fp8_cond_sub_p(&t3, &t3);
+    t1 = t3;
+    fp2_sub_4x2x1w(&t2, R0X, R0Z);        // t2 = (X0+Z0)^2-(X0-Z0)^2
+    fp2_mul_4x2x1w(&t3, R0Z, C24);        // t3 = C24*(X0-Z0)^2
+    fp8_cond_sub_p(&t3, &t3);
+    *R0Z = t3;
+    fp2_mul_4x2x1w(&t3, R0X, R0Z);        // t3 = C24*(X0+Z0)^2*(X0-Z0)^2
+    fp8_cond_sub_p(&t3, &t3);
+    *R0X = t3;
+    fp2_mul_4x2x1w(&t3, A24, &t2);        // t3 = A24*t2
+    fp8_cond_sub_p(&t3, &t3);
+    *R1X = t3;
+    fp2_sub_4x2x1w(R1Z, &t0, &t1);        // R1.Z = u-v
+    fp2_add_4x2x1w(&t3, R1X, R0Z);        // t3 = A24*t2 + C24*(X0-Z0)^2
+    *R0Z = t3;
+    fp2_add_4x2x1w(&t3, &t0, &t1);        // t3 = u+v
+    *R1X = t3;
+    fp2_mul_4x2x1w(&t3, R0Z, &t2);        // t3 = (A24*t2+C24*(X0-Z0)^2)*t2
+    fp8_cond_sub_p(&t3, &t3);
+    *R0Z = t3;
+    fp2_sqr_4x2x1w(&t3, R1Z);             // t3 = (u-v)^2
+    fp8_cond_sub_p(&t3, &t3);
+    *R1Z = t3;
+    fp2_sqr_4x2x1w(&t3, R1X);             // t3 = (u+v)^2
+    fp8_cond_sub_p(&t3, &t3);
+    *R1X = t3;
+    fp2_mul_4x2x1w(&t3, R1Z, XPQ);        // t3 = XPQ*(u-v)^2
+    fp8_cond_sub_p(&t3, &t3);
+    *R1Z = t3;
+    fp2_mul_4x2x1w(&t3, R1X, ZPQ);        // t3 = ZPQ*(u+v)^2
+    fp8_cond_sub_p(&t3, &t3);
+    *R1X = t3;
+}
+
+// xMUL_4x2x1x1w: experimental 4-way scalar multiplication over fp8_52.
+//
 // Slots 0/1 use (A24,C24), slots 2/3 use (_A24,_C24); slots 0/2 use w1,
-// slots 1/3 use w2. This path intentionally uses the fp2_*_4x2x1w
-// primitive family, whose fp8_52 ABI stores real parts in even lanes and
-// imaginary parts in odd lanes.
-void xMUL_4x_4x2x1x1w(ec_point_52t *P1, ec_point_52t *P2,
-                       ec_point_52t *P3, ec_point_52t *P4,
-                       const digit_t w1[7], const digit_t w2[7],
-                       unsigned kbits,
-                       const fp2_52t *A24, const fp2_52t *_A24,
-                       const fp2_52t *C24, const fp2_52t *_C24)
+// slots 1/3 use w2.
+void xMUL_4x2x1x1w(ec_point_52t *P1, ec_point_52t *P2,
+                   ec_point_52t *P3, ec_point_52t *P4,
+                   const digit_t w1[7], const digit_t w2[7],
+                   unsigned kbits,
+                   const fp2_52t *A24, const fp2_52t *_A24,
+                   const fp2_52t *C24, const fp2_52t *_C24)
 {
     enum { SCALAR_WORDS = 7, SCALAR_MAXBITS = 64 * SCALAR_WORDS };
     fp8_52 R0X, R0Z, R1X, R1Z;
@@ -520,7 +579,6 @@ void xMUL_4x_4x2x1x1w(ec_point_52t *P1, ec_point_52t *P2,
         const __mmask8 m1 = ((__mmask8)(0 - (swap1 & 1))) & 0xCC;
         const __mmask8 m2 = ((__mmask8)(0 - (swap2 & 1))) & 0x33;
         const __mmask8 smask = m1 | m2;
-        fp8_52 t0, t1, t2, t3;
 
         for (int i = 0; i < FP52_LIMBS; i++) {
             __m512i c;
@@ -533,54 +591,7 @@ void xMUL_4x_4x2x1x1w(ec_point_52t *P1, ec_point_52t *P2,
             R1Z.limb[i] = VXOR(R1Z.limb[i], c);
         }
 
-        // Keep product outputs tight before they feed the next 4x2x1w primitive.
-        fp2_add_4x2x1w(&t0, &R0X, &R0Z);       // t0 = X0+Z0
-        fp2_sub_4x2x1w(&t1, &R0X, &R0Z);       // t1 = X0-Z0
-        fp2_sqr_4x2x1w(&t3, &t0);              // t3 = (X0+Z0)^2
-        fp8_cond_sub_p(&t3, &t3);
-        R0X = t3;
-        fp2_sub_4x2x1w(&t2, &R1X, &R1Z);       // t2 = X1-Z1
-        fp2_add_4x2x1w(&t3, &R1X, &R1Z);       // t3 = X1+Z1
-        R1X = t3;
-        fp2_mul_4x2x1w(&t3, &t0, &t2);         // t3 = (X0+Z0)(X1-Z1)
-        fp8_cond_sub_p(&t3, &t3);
-        t0 = t3;
-        fp2_sqr_4x2x1w(&t3, &t1);              // t3 = (X0-Z0)^2
-        fp8_cond_sub_p(&t3, &t3);
-        R0Z = t3;
-        fp2_mul_4x2x1w(&t3, &t1, &R1X);        // t3 = (X0-Z0)(X1+Z1)
-        fp8_cond_sub_p(&t3, &t3);
-        t1 = t3;
-        fp2_sub_4x2x1w(&t2, &R0X, &R0Z);       // t2 = (X0+Z0)^2-(X0-Z0)^2
-        fp2_mul_4x2x1w(&t3, &R0Z, &C24v);      // t3 = C24*(X0-Z0)^2
-        fp8_cond_sub_p(&t3, &t3);
-        R0Z = t3;
-        fp2_mul_4x2x1w(&t3, &R0X, &R0Z);       // t3 = C24*(X0+Z0)^2*(X0-Z0)^2
-        fp8_cond_sub_p(&t3, &t3);
-        R0X = t3;
-        fp2_mul_4x2x1w(&t3, &A24v, &t2);       // t3 = A24*t2
-        fp8_cond_sub_p(&t3, &t3);
-        R1X = t3;
-        fp2_sub_4x2x1w(&R1Z, &t0, &t1);        // R1.Z = u-v
-        fp2_add_4x2x1w(&t3, &R1X, &R0Z);       // t3 = A24*t2 + C24*(X0-Z0)^2
-        R0Z = t3;
-        fp2_add_4x2x1w(&t3, &t0, &t1);         // t3 = u+v
-        R1X = t3;
-        fp2_mul_4x2x1w(&t3, &R0Z, &t2);        // t3 = (A24*t2+C24*(X0-Z0)^2)*t2
-        fp8_cond_sub_p(&t3, &t3);
-        R0Z = t3;
-        fp2_sqr_4x2x1w(&t3, &R1Z);             // t3 = (u-v)^2
-        fp8_cond_sub_p(&t3, &t3);
-        R1Z = t3;
-        fp2_sqr_4x2x1w(&t3, &R1X);             // t3 = (u+v)^2
-        fp8_cond_sub_p(&t3, &t3);
-        R1X = t3;
-        fp2_mul_4x2x1w(&t3, &R1Z, &XPQ);       // t3 = XPQ*(u-v)^2
-        fp8_cond_sub_p(&t3, &t3);
-        R1Z = t3;
-        fp2_mul_4x2x1w(&t3, &R1X, &ZPQ);       // t3 = ZPQ*(u+v)^2
-        fp8_cond_sub_p(&t3, &t3);
-        R1X = t3;
+        xDBLADD_4x2x1x1w(&R0X, &R0Z, &R1X, &R1Z, &XPQ, &ZPQ, &A24v, &C24v);
 
         prev1 = bit1;
         prev2 = bit2;

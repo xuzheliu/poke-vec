@@ -43,12 +43,16 @@ void xMUL_4x1x1x2w(ec_point_52t *P1, ec_point_52t *P2,
                    unsigned kbits,
                    const fp2_52t *A24, const fp2_52t *_A24,
                    const fp2_52t *C24, const fp2_52t *_C24);
-void xMUL_4x_4x2x1x1w(ec_point_52t *P1, ec_point_52t *P2,
-                       ec_point_52t *P3, ec_point_52t *P4,
-                       const digit_t w1[7], const digit_t w2[7],
-                       unsigned kbits,
-                       const fp2_52t *A24, const fp2_52t *_A24,
-                       const fp2_52t *C24, const fp2_52t *_C24);
+void xMUL_4x2x1x1w(ec_point_52t *P1, ec_point_52t *P2,
+                   ec_point_52t *P3, ec_point_52t *P4,
+                   const digit_t w1[7], const digit_t w2[7],
+                   unsigned kbits,
+                   const fp2_52t *A24, const fp2_52t *_A24,
+                   const fp2_52t *C24, const fp2_52t *_C24);
+void xDBLADD_4x2x1x1w(fp8_52 *R0X, fp8_52 *R0Z,
+                       fp8_52 *R1X, fp8_52 *R1Z,
+                       const fp8_52 *XPQ, const fp8_52 *ZPQ,
+                       const fp8_52 *A24, const fp8_52 *C24);
 // -----------------------------------------------------------------------------
 void xADD_8x1x1x1w(vpoint_proj_t *P,const vpoint_proj_t *Q,const vfp2_t *XPQ, const vfp2_t *ZPQ);
 void xDBL_8x1x1x1w(const vpoint_proj_t *P, vpoint_proj_t *Q, const vfp2_t *A24plus, const vfp2_t *C24);

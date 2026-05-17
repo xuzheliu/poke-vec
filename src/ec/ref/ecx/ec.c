@@ -404,6 +404,41 @@ xMULv2(ec_point_t *Q, ec_point_t const *P, digit_t const *k, const int kbits, ec
     fp2_copy(&Q->z, &R0.z);
 }
 
+void
+xMULv3(ec_point_t *Q1, ec_point_t *Q2, ec_point_t const *P, digit_t const *k, const int size, ec_curve_t const *curve)
+{
+    ec_point_t R0, R1, A24;
+    digit_t mask;
+    unsigned int bit = 0, prevbit = 0, swap;
+
+    fp2_add(&A24.x, &curve->C, &curve->C); // Precomputation of A24=(A+2C:4C)
+    fp2_add(&A24.z, &A24.x, &A24.x);
+    fp2_add(&A24.x, &A24.x, &curve->A);
+
+    // R0 <- (1:0), R1 <- P
+    ec_point_init(&R0);
+    fp2_copy(&R1.x, &P->x);
+    fp2_copy(&R1.z, &P->z);
+
+    for (int i = size * RADIX - 1; i >= 0; i--) {
+        bit = (k[i >> LOG2RADIX] >> (i & (RADIX - 1))) & 1;
+        swap = bit ^ prevbit;
+        prevbit = bit;
+        mask = 0 - (digit_t)swap;
+
+        swap_points(&R0, &R1, mask);
+        xDBLADD(&R0, &R1, &R0, &R1, P, &A24);
+    }
+    swap = 0 ^ prevbit;
+    mask = 0 - (digit_t)swap;
+    swap_points(&R0, &R1, mask);
+
+    fp2_copy(&Q1->x, &R0.x);
+    fp2_copy(&Q1->z, &R0.z);
+    fp2_copy(&Q2->x, &R1.x);
+    fp2_copy(&Q2->z, &R1.z);
+}
+
 // Compute S = k*P + l*Q, with PQ = P+Q
 void
 xDBLMUL(ec_point_t *S,

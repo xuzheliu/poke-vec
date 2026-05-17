@@ -105,38 +105,6 @@ else()
     target_compile_options(poke-encrypt-profile_${SVARIANT_LOWER} PRIVATE /arch:AVX512)
 endif()
 
-add_executable(poke-encrypt-profile-xmul4-4x2x1x1w_${SVARIANT_LOWER}
-    ${POKEX_REF_DIR}/test/poke-test.c
-    ${POKEX_DIR}/poke.c
-)
-target_include_directories(poke-encrypt-profile-xmul4-4x2x1x1w_${SVARIANT_LOWER} PRIVATE
-    ${POKE_LVL1_TEST_INCLUDE_DIRS}
-    ${INC_KLPT}
-)
-target_compile_definitions(poke-encrypt-profile-xmul4-4x2x1x1w_${SVARIANT_LOWER} PRIVATE
-    POKE_ENCRYPT_PROFILE=1
-    POKE_ENCRYPT_XMUL4_4X2X1X1W=1
-)
-target_link_libraries(poke-encrypt-profile-xmul4-4x2x1x1w_${SVARIANT_LOWER}
-    ${LIB_EC_${SVARIANT_UPPER}}
-    ${LIB_GF_${SVARIANT_UPPER}}
-    ${LIB_ID2ISO_${SVARIANT_UPPER}}
-    ${LIB_HD_${SVARIANT_UPPER}}
-    ${LIB_INTBIG}
-    ${LIB_KLPT_${SVARIANT_UPPER}}
-    ${LIB_QUATERNION}
-    ${GMP}
-    poke_common_sys
-    ${GMP}
-)
-if(NOT MSVC)
-    target_compile_options(poke-encrypt-profile-xmul4-4x2x1x1w_${SVARIANT_LOWER} PRIVATE
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-    )
-else()
-    target_compile_options(poke-encrypt-profile-xmul4-4x2x1x1w_${SVARIANT_LOWER} PRIVATE /arch:AVX512)
-endif()
-
 # Protocol-shaped vector regression tests with scalar oracles.
 poke_lvl1_add_opt_test(xmul-4way-protocol.test xmul-4way-protocol-test.c 1)
 poke_lvl1_set_test_labels(xmul-4way-protocol.test "poke;poke_lvl1;vector;ec-protocol-shaped;opt")
@@ -163,7 +131,8 @@ poke_lvl1_set_test_labels(poke-encrypt-comparison.test "poke;poke_lvl1;test-help
 set(VEC3ISOG_COMPARE_RENAMES
     "xDBLADD_4x1x1x2w=xDBLADD_4x1x1x2w_ecx_compare"
     "xMUL_4x1x1x2w=xMUL_4x1x1x2w_ecx_compare"
-    "xMUL_4x_4x2x1x1w=xMUL_4x_4x2x1x1w_ecx_compare"
+    "xMUL_4x2x1x1w=xMUL_4x2x1x1w_ecx_compare"
+    "xDBLADD_4x2x1x1w=xDBLADD_4x2x1x1w_ecx_compare"
     "xADD_8x1x1x1w=xADD_8x1x1x1w_ecx_compare"
     "xDBL_8x1x1x1w=xDBL_8x1x1x1w_ecx_compare"
     "xDBLMUL_8x1x1x1w=xDBLMUL_8x1x1x1w_ecx_compare"

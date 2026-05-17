@@ -268,6 +268,23 @@ void xMULv2(ec_point_t *Q,
             ec_point_t const *A24);
 
 /**
+ * @brief Point multiplication returning consecutive x-only ladder outputs
+ *
+ * @param Q1 computed scalar * P
+ * @param Q2 computed (scalar + 1) * P
+ * @param P a point
+ * @param k an unsigned multi-precision integer
+ * @param size the number of digit_t words to read from k
+ * @param curve the curve
+ */
+void xMULv3(ec_point_t *Q1,
+            ec_point_t *Q2,
+            ec_point_t const *P,
+            digit_t const *k,
+            const int size,
+            ec_curve_t const *curve);
+
+/**
  * @brief Combination P+m*Q
  *
  * @param R computed P + m * Q

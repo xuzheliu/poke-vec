@@ -10,6 +10,7 @@
 #include <id2iso.h>
 #include <biextension.h>
 #include <fips202.h>
+#include <assert.h>
 #include <stdio.h>
 #include <string.h>
 #include "curve.h"
@@ -21,10 +22,6 @@
 
 #ifndef POKE_ENCRYPT_PROFILE
 #define POKE_ENCRYPT_PROFILE 0
-#endif
-
-#ifndef POKE_ENCRYPT_XMUL4_4X2X1X1W
-#define POKE_ENCRYPT_XMUL4_4X2X1X1W 0
 #endif
 
 #if POKE_ENCRYPT_PROFILE
@@ -53,11 +50,7 @@ static const char *const poke_encrypt_profile_names[POKE_ENC_PROF_COUNT] = {
     "ladder3pt_2x4",
     "vec_3isog_strategy_EB",
     "vec_3isog_strategy_EAB",
-#if POKE_ENCRYPT_XMUL4_4X2X1X1W
-    "xMUL_4x_4x2x1x1w",
-#else
-    "xMUL_4x",
-#endif
+    "xMUL_4x2x1x1w",
     "vxadd_2x4",
     "vec_biscalar_8x",
     "to_scalar_ct",
@@ -129,6 +122,38 @@ poke_encrypt_profile_register_once(void)
 #define POKE_PROFILE_MARK(stage) do { } while (0)
 #define POKE_PROFILE_END() do { } while (0)
 #endif
+
+static void
+poke_eval_three_vec(ec_curve_t *image,
+                    const ec_isog_odd_t *phi,
+                    ec_point_t *points,
+                    unsigned short length)
+{
+    ec_point_t A24_64;
+    ec_point_52t R_52, A24_52, pts_52[6];
+
+    assert(length <= 6);
+
+    AC_to_A24(&A24_64, &phi->curve);
+    ec64to52(&R_52, &phi->ker_plus);
+    ec64to52(&A24_52, &A24_64);
+
+    for (unsigned short i = 0; i < length; i++) {
+        ec64to52(&pts_52[i], &points[i]);
+    }
+    for (unsigned short i = length; i < 6; i++) {
+        pts_52[i] = (length == 0) ? R_52 : pts_52[i % length];
+    }
+
+    vec_3isog_strategy(&R_52, &A24_52, pts_52, (uint8_t)phi->degree[0]);
+
+    for (unsigned short i = 0; i < length; i++) {
+        ec52to64(&points[i], &pts_52[i]);
+    }
+    ec52to64(&A24_64, &A24_52);
+    A24_to_AC(image, &A24_64);
+    image->is_A24_computed_and_normalized = false;
+}
 
 int ibz_random_matrix(ibz_mat_2x2_t mat22, const ibz_t *modulus, shake256ctx *state) {
     ibz_t gcd, det;
@@ -376,7 +401,7 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     }
     ec_curve_t E1;
 
-    ec_eval_three(&E1, &isog, (ec_point_t *)&E0_two, 3);
+    poke_eval_three_vec(&E1, &isog, (ec_point_t *)&E0_two, 3);
 
     // Evaluating the theta-based 2-dim isogeny
     theta_couple_curve_t E01;
@@ -638,11 +663,7 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     printf("]\n");
 #endif
 
-#if POKE_ENCRYPT_XMUL4_4X2X1X1W
-    xMUL_4x_4x2x1x1w(&pts[0],&pts[1],&pts1[0],&pts1[1],omega_scalar,omega_inv_scalar,POWER_OF_2,&EB_A24.X,&EAB_A24.X,&EB_A24.Z,&EAB_A24.Z);
-#else
-    xMUL_4x1x1x2w(&pts[0],&pts[1],&pts1[0],&pts1[1],omega_scalar,omega_inv_scalar,POWER_OF_2,&EB_A24.X,&EAB_A24.X,&EB_A24.Z,&EAB_A24.Z);
-#endif
+    xMUL_4x2x1x1w(&pts[0],&pts[1],&pts1[0],&pts1[1],omega_scalar,omega_inv_scalar,POWER_OF_2,&EB_A24.X,&EAB_A24.X,&EB_A24.Z,&EAB_A24.Z);
     POKE_PROFILE_MARK(POKE_ENC_PROF_XMUL4_MASK);
     // 取相反的差分点
     ec_point_52t PaQ1,PaQ2;
@@ -872,7 +893,7 @@ int check_ct(const poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *seed
     copy_point(&eval_basis[1].Q, &BASIS_C.Q);
     copy_point(&eval_basis[1].PmQ, &BASIS_C.PmQ);
 
-    ec_eval_three(&EB, &isogB, (ec_point_t*)eval_basis, 6);
+    poke_eval_three_vec(&EB, &isogB, (ec_point_t*)eval_basis, 6);
     xMUL(&PQ2_B.P, &eval_basis[0].P, omega_scalar, &EB);
     xMUL(&PQ2_B.Q, &eval_basis[0].Q, omega_inv_scalar, &EB);
     xADD(&eval_basis[0].PmQ, &eval_basis[0].P, &eval_basis[0].Q, &eval_basis[0].PmQ);
