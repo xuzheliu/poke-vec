@@ -122,6 +122,55 @@ One measured batch contains 8 `THREEpF` cubical ladders, with
 | `cladder2x_m0` | 4070724.67 | 508840.58 | 508107.81 | 3.759x |
 | `cladder8x` | 3027981.17 | 378497.65 | 378870.16 | 5.054x |
 
+## Layer 2.5: HD theta opt microkernels
+
+Current `src/hd/opt` still routes the full HD chain through the ref HD target for
+buildability, but the lvl1 opt build compiles the `generic_step.c` and
+`gluing_step.c` vector microkernels into `poke_hd_poke_lvl1`. The rows below are
+kernel-local scalar-vs-vector measurements, not a full protocol-level HD chain
+replacement.
+
+Correctness check:
+`ctest --test-dir build --output-on-failure -R "hd-generic-step|hd-gluing-step"`
+
+Commands:
+
+- Generic step: `taskset -c 8 ./build/src/hd/opt/hd-generic-step.test_poke_lvl1 1000`, 3 runs averaged
+- Gluing step: `taskset -c 8 ./build/src/hd/opt/hd-gluing-step.test_poke_lvl1 200000`, 3 runs averaged
+
+### Generic theta evaluation
+
+| interface | logical points/batch | batch cycles | per-point cycles | speedup vs scalar |
+|---|---:|---:|---:|---:|
+| `theta_isogeny_eval` scalar ref | 1 | 4415.42 | 4415.42 | 1.00x |
+| `theta_generic_eval_2x` | 2 | 2054.73 | 1027.37 | 4.30x |
+| `theta_generic_eval_4x` | 4 | 3594.57 | 898.64 | 4.91x |
+| `theta_generic_eval_8x` | 8 | 6487.04 | 810.88 | 5.45x |
+
+### Theta doubling
+
+| interface | logical points/batch | batch cycles | per-point cycles | speedup vs scalar |
+|---|---:|---:|---:|---:|
+| `double_point` scalar ref | 1 | 7877.00 | 7877.00 | 1.00x |
+| `theta_dbl_2x` | 2 | 3549.38 | 1774.69 | 4.44x |
+
+### Theta precomputation
+
+| interface | cycles/call | speedup vs scalar |
+|---|---:|---:|
+| `theta_precomputation` scalar ref | 7932.06 | 1.00x |
+| `theta_precomp_1x8x1x1w` | 2860.26 | 2.77x |
+| `theta_precomp_1x4x2x1w_2s2m` | 2565.40 | 3.09x |
+| `theta_precomp_1x4x2x1w_3m1s` | 2235.82 | 3.55x |
+
+### Generic codomain and gluing steps
+
+| operation | scalar cycles | vector cycles | speedup |
+|---|---:|---:|---:|
+| `theta_isogeny_comput` direct codomain vs `theta_codomain_8torsion_1x8x1x1w` | 11115.31 | 2998.10 | 3.71x |
+| cached codomain vs `theta_codomain_8torsion_1x8x1x1w` | 9566.91 | 3917.95 | 2.44x |
+| 2x `base_change` vs `gluing_product_to_theta_2x` | 21575.77 | 4526.61 | 4.77x |
+
 ## Layer 3: POKE protocol
 
 ### POKE lvl1 scalar vs vector totals

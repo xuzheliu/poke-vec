@@ -50,6 +50,13 @@ typedef struct jac_point_t
     fp2_t z;
 } jac_point_t;
 
+typedef struct add_components_t
+{
+    fp2_t u;
+    fp2_t v;
+    fp2_t w;
+} add_components_t;
+
 /** @brief A basis of a torsion subgroup
  *
  * @typedef ec_basis_t
@@ -600,6 +607,10 @@ void copy_jac_point(jac_point_t *P, jac_point_t const *Q);
 bool is_jac_equal(const jac_point_t *P, const jac_point_t *Q);
 void jac_neg(jac_point_t *Q, jac_point_t const *P);
 void jac_to_xz(ec_point_t *P, const jac_point_t *xyP);
+void jac_to_xz_add_components(add_components_t *add_comp,
+                              const jac_point_t *P,
+                              const jac_point_t *Q,
+                              const ec_curve_t *AC);
 bool is_jac_xz_equal(const jac_point_t *P, const ec_point_t *Q);
 void ADD(jac_point_t *R, jac_point_t const *P, jac_point_t const *Q, ec_curve_t const *AC);
 void DBL(jac_point_t *Q, jac_point_t const *P, ec_curve_t const *AC);
@@ -618,6 +629,12 @@ void DBLMUL_generic(jac_point_t *R,
                     const ec_curve_t *curve,
                     int size);
 void lift_point(jac_point_t *P, ec_point_t *Q, ec_curve_t *E);
+void lift_point_from_y_and_next(jac_point_t *S,
+                                const fp2_t *xP,
+                                const fp2_t *yP,
+                                const ec_point_t *xS,
+                                const ec_point_t *xSp,
+                                const ec_curve_t *E);
 void lift_basis(jac_point_t *P, jac_point_t *Q, ec_basis_t *B, ec_curve_t *E);
 
 static int

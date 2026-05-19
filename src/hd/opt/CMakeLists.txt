@@ -18,6 +18,7 @@ endforeach()
 
 target_sources(${LIB_HD_POKE_LVL1} PRIVATE
     ${HDX_OPT_DIR}/generic_step.c
+    ${HDX_OPT_DIR}/gluing_step.c
 )
 target_include_directories(${LIB_HD_POKE_LVL1} PRIVATE
     ${INC_HD_OPT}
@@ -30,6 +31,45 @@ if(NOT MSVC)
 endif()
 
 if(ENABLE_TESTS)
+    add_executable(hd-gluing-step.test_poke_lvl1
+        ${HDX_OPT_DIR}/test/gluing-step-test.c
+    )
+    target_include_directories(hd-gluing-step.test_poke_lvl1 PRIVATE
+        ${INC_HD_OPT}
+        ${INC_HD}
+        ${HD_REF_DIR}/hdx
+        ${INC_EC}
+        ${INC_EC_VEC}
+        ${INC_GF}
+        ${INC_GF_POKE_LVL1}
+        ${INC_GF_VEC_POKE_LVL1}
+        ${INC_INTBIG}
+        ${INC_COMMON}
+        ${INC_PRECOMP_POKE_LVL1}
+        ${INC_PUBLIC}
+    )
+    target_link_libraries(hd-gluing-step.test_poke_lvl1
+        ${LIB_HD_POKE_LVL1}
+        ${LIB_EC_POKE_LVL1}
+        ${LIB_GF_POKE_LVL1}
+        ${LIB_INTBIG}
+        ${GMP}
+        poke_common_sys
+    )
+    if(NOT MSVC)
+        target_compile_options(hd-gluing-step.test_poke_lvl1 PRIVATE
+            -mavx512f -mavx512ifma -mavx512vl -mavx512dq
+        )
+    else()
+        target_compile_options(hd-gluing-step.test_poke_lvl1 PRIVATE /arch:AVX512)
+    endif()
+    add_test(NAME hd-gluing-step.test_poke_lvl1
+        COMMAND hd-gluing-step.test_poke_lvl1
+    )
+    set_tests_properties(hd-gluing-step.test_poke_lvl1 PROPERTIES
+        LABELS "hd;poke_lvl1;vector;gluing;product-to-theta;opt"
+    )
+
     add_executable(hd-generic-step.test_poke_lvl1
         ${HDX_OPT_DIR}/test/generic-step-test.c
     )

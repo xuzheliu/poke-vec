@@ -5,6 +5,7 @@
  * This test compares the following vectorized functions against their scalar counterparts:
  *   - vec_3isog vs ec_eval_three
  *   - xMUL_4x1x1x2w vs xMULv2
+ *   - xMULv3_4x2x1x1w vs xMULv3
  *   - vxadd_2x4x1x1w vs xADD
  *   - ladder3pt_2x4x1x1w vs ec_ladder3pt
  *   - vec_biscalar_8x1w vs xDBLMUL
@@ -1140,6 +1141,82 @@ static int test_xMUL_4x(int round)
     return pass;
 }
 
+static int test_xMULv3_4x2x1x1w(int round)
+{
+    enum { XMULV3_BITS = 64 * 7 };
+    printf("  Testing xMULv3_4x2x1x1w vs xMULv3...\n");
+
+    uint64_t seed_w = UINT64_C(0x7e11c0d97a42f531) ^ (uint64_t)(round + 1);
+    uint64_t seed_winv = UINT64_C(0x5a88f91de063b72d) ^ (uint64_t)(round + 1);
+    digit_t omega_scalar[NWORDS_ORDER] = {0};
+    digit_t omega_inv_scalar[NWORDS_ORDER] = {0};
+    generate_deterministic_scalar_with_actual_bits(omega_scalar, OMEGA_BITS, seed_w);
+    generate_deterministic_scalar_with_actual_bits(omega_inv_scalar, OMEGA_BITS, seed_winv);
+
+    ec_curve_t curve = CURVE_E0;
+    ec_point_t A24;
+    AC_to_A24(&A24, &curve);
+
+    ec_point_t scalar_in[4];
+    copy_ec_point(&scalar_in[0], &BASIS_EVEN.P);
+    copy_ec_point(&scalar_in[1], &BASIS_EVEN.Q);
+    copy_ec_point(&scalar_in[2], &BASIS_EVEN.P);
+    copy_ec_point(&scalar_in[3], &BASIS_EVEN.Q);
+
+    ec_point_t scalar_k[4];
+    ec_point_t scalar_k1[4];
+    for (int lane = 0; lane < 4; lane++) {
+        const digit_t *lane_scalar = (lane == 0 || lane == 2) ? omega_scalar : omega_inv_scalar;
+        xMULv3(&scalar_k[lane], &scalar_k1[lane], &scalar_in[lane], lane_scalar, 7, &curve);
+    }
+
+    ec_point_52t vec_in[4];
+    ec_point_52t vec_k[4];
+    ec_point_52t vec_k1[4];
+    for (int lane = 0; lane < 4; lane++) {
+        ec64to52(&vec_in[lane], &scalar_in[lane]);
+    }
+
+    fp2_52t A24_52, C24_52;
+    fp2_64to52(&A24_52, &A24.x);
+    fp2_64to52(&C24_52, &A24.z);
+
+    xMULv3_4x2x1x1w(&vec_k[0], &vec_k[1], &vec_k[2], &vec_k[3],
+                    &vec_k1[0], &vec_k1[1], &vec_k1[2], &vec_k1[3],
+                    &vec_in[0], &vec_in[1], &vec_in[2], &vec_in[3],
+                    omega_scalar, omega_inv_scalar, XMULV3_BITS,
+                    &A24_52, &A24_52, &C24_52, &C24_52);
+
+    int pass = 1;
+    for (int lane = 0; lane < 4; lane++) {
+        ec_point_t vec_k64;
+        ec_point_t vec_k1_64;
+        int pass_k;
+        int pass_k1;
+
+        ec52to64(&vec_k64, &vec_k[lane]);
+        ec52to64(&vec_k1_64, &vec_k1[lane]);
+        pass_k = cmp_point(&scalar_k[lane], &vec_k64);
+        pass_k1 = cmp_point(&scalar_k1[lane], &vec_k1_64);
+
+        printf("    Lane%d ([s]P): %s, ([s+1]P): %s\n",
+               lane,
+               pass_k ? "PASS" : "FAIL",
+               pass_k1 ? "PASS" : "FAIL");
+
+        if (!pass_k || !pass_k1) {
+            pass = 0;
+            print_point("    scalar [s]P", &scalar_k[lane]);
+            print_point("    vector [s]P", &vec_k64);
+            print_point("    scalar [s+1]P", &scalar_k1[lane]);
+            print_point("    vector [s+1]P", &vec_k1_64);
+        }
+    }
+
+    printf("  xMULv3_4x2x1x1w overall: %s\n", pass ? "PASS" : "FAIL");
+    return pass;
+}
+
 // ============================================================================
 // Test 3: vxadd_2x4x1x1w vs xADD
 // ============================================================================
@@ -1399,16 +1476,17 @@ int main(int argc, char *argv[])
     printf("\n");
     
     int all_pass = conv_pass && pack_pass && fp2_add_pass && fp2_sqr_pass && fp2_mul_pass && fp2_4x2_mul_pass && fp2_4x2_sqr_pass && strategy_pass && eval_width_pass;
-    int test_results[5] = {0};  // Count passes for each test
+    int test_results[6] = {0};  // Count passes for each test
     
     for (int round = 0; round < loops; round++) {
         printf("--- Round %d/%d ---\n", round + 1, loops);
         
         if (test_vxadd_2x(round)) test_results[0]++;
         if (test_xMUL_4x(round)) test_results[1]++;
-        if (test_ladder3pt_2x(round)) test_results[2]++;
-        if (test_biscalar_8x(round)) test_results[3]++;
-        if (test_3isog(round)) test_results[4]++;
+        if (test_xMULv3_4x2x1x1w(round)) test_results[2]++;
+        if (test_ladder3pt_2x(round)) test_results[3]++;
+        if (test_biscalar_8x(round)) test_results[4]++;
+        if (test_3isog(round)) test_results[5]++;
         
         printf("\n");
     }
@@ -1418,12 +1496,13 @@ int main(int argc, char *argv[])
     printf("Test Summary:\n");
     printf("  vxadd_2x4x1x1w:      %d/%d passed\n", test_results[0], loops);
     printf("  xMUL_4x1x1x2w:       %d/%d passed\n", test_results[1], loops);
-    printf("  ladder3pt_2x4x1x1w:  %d/%d passed\n", test_results[2], loops);
-    printf("  vec_biscalar_8x1w:   %d/%d passed\n", test_results[3], loops);
-    printf("  vec_3isog:           %d/%d passed\n", test_results[4], loops);
+    printf("  xMULv3_4x2x1x1w:     %d/%d passed\n", test_results[2], loops);
+    printf("  ladder3pt_2x4x1x1w:  %d/%d passed\n", test_results[3], loops);
+    printf("  vec_biscalar_8x1w:   %d/%d passed\n", test_results[4], loops);
+    printf("  vec_3isog:           %d/%d passed\n", test_results[5], loops);
     printf("============================================================\n");
     
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < 6; i++) {
         if (test_results[i] != loops) {
             all_pass = 0;
             break;

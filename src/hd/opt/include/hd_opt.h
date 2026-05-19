@@ -32,6 +32,26 @@ typedef struct theta_point_8x52_t {
     vfp2_t t;
 } theta_point_8x52_t;
 
+typedef struct theta_product_point_2x52_t {
+    /*
+     * left/right are the two multiplication operands for ProductToTheta.
+     * Channels 7..0:
+     *   left  = p0.x1, p0.x1, p0.z1, p0.z1, p1.x1, p1.x1, p1.z1, p1.z1
+     *   right = p0.x2, p0.z2, p0.x2, p0.z2, p1.x2, p1.z2, p1.x2, p1.z2
+     */
+    vfp2_t left;
+    vfp2_t right;
+} theta_product_point_2x52_t;
+
+typedef struct theta_change_matrix_2x52_t {
+    /*
+     * column[j] stores matrix column j for both points.
+     * For example, column[0] channels 7..0 are
+     * M00, M10, M20, M30, M00, M10, M20, M30.
+     */
+    vfp2_t column[4];
+} theta_change_matrix_2x52_t;
+
 typedef struct theta_dbl_precomp_2x52_t {
     /*
      * Each vfp2_t stores real parts in re.limb[] and imaginary parts in
@@ -48,6 +68,9 @@ typedef struct theta_dbl_precomp_2x52_t {
     vfp2_t null_products;
 } theta_dbl_precomp_2x52_t;
 
+void gluing_product_to_theta_2x(theta_point_2x52_t *out,
+                                const theta_product_point_2x52_t *P,
+                                const theta_change_matrix_2x52_t *N);
 void theta_dbl_2x(theta_point_2x52_t *out,
                   const theta_point_2x52_t *P,
                   const theta_dbl_precomp_2x52_t *A);

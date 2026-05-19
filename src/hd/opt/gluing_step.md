@@ -139,6 +139,155 @@ The current scalar reference computes an equivalent base-change matrix inside
 `ThetaChangeOfBasis` boundary so that `ProductToTheta` and `GluingEval` can
 share the same matrix representation.
 
+### Fused RADIX-52 Change-Of-Basis Schedule
+
+The optimized `ThetaChangeOfBasis` implementation should keep the arithmetic in
+the vector RADIX-52 representation except for the exact scalar batch-inversion
+island.  The boundary is:
+
+```text
+RADIX-52 vector fp2_*_8x1x1w
+    pre-inversion denominator and numerator DAG
+        |
+        | store/transpose eight denominator lanes
+        v
+RADIX-52 scalar fp2_t batch inverse through gf/ref backend
+        |
+        | repack eight inverse lanes
+        v
+RADIX-52 vector fp2_*_8x1x1w
+    post-inversion matrix construction and ProductToTheta
+```
+
+The scalar reference builds four 2-by-2 matrices from the doubled kernel
+components.  Write the four component records as:
+
+```text
+i in {11, 12, 21, 22}
+K_i = (x_i : z_i)
+[2]K_i = (u_i : w_i)
+
+den_i = z_i
+det_i = x_i*w_i - u_i*z_i
+```
+
+The actual batch-inversion set is exactly eight `fp2` values:
+
+```text
+D = z_11 | z_12 | z_21 | z_22 | det_11 | det_12 | det_21 | det_22
+```
+
+No dummy denominator is needed for the current gluing change-of-basis path.  If
+a future variant has fewer than eight live denominators, every dummy lane must
+be `1 + 0*i` in RADIX-52 Montgomery form; it must not be zero.
+
+Before the inverse, compute all products that are independent of the inverse and
+that will be reused afterwards:
+
+```text
+P0 = x_i*w_i | u_i*z_i        // 4 det products + 4 reusable M_i11 products
+P1 = x_i*u_i | w_i*z_i        // 4 M_i10 products + 4 M_i01 products
+det_i = x_i*w_i - u_i*z_i
+```
+
+This is two full `fp2_mul_8x1x1w` calls plus one fixed-lane subtraction and
+permute/blend work to assemble `D`.  It avoids recomputing `u_i*z_i` after the
+inverse.
+
+At the inversion boundary, store/transpose `D` to a local scalar array.  This is
+only a layout move between `vfp2_t` lanes and eight RADIX-52 scalar `fp2_t`
+values; it is not a RADIX64/RADIX52 conversion.  The scalar island should call a
+backend-aware helper compiled with the lvl1 RADIX-52 GF backend:
+
+```text
+gluing_batch_inv8_radix52(D)
+    D[0..7] are fp2_t with FP_LIMBS == 9
+    uses fp2_batched_inv-style fp2 arithmetic
+    uses fp_inv from src/gf/ref/poke_lvl1/fp_p431_radix52.c
+```
+
+Do not duplicate the `fp52` add, sub, neg, mul, sqr, or inversion chain in the
+HD opt code.  The required scalar operations already exist behind the
+`src/gf/ref/include/fp.h` interface when `POKE_GF_BACKEND_RADIX52` is set:
+
+```text
+fp_add, fp_sub, fp_neg, fp_mul, fp_sqr, fp_inv
+```
+
+The `fp2` layer also already has the right formulas:
+
+```text
+fp2_mul, fp2_sqr, fp2_inv, fp2_batched_inv
+```
+
+For the first implementation, mirror the reference `fp2_batched_inv()` schedule
+for `len = 8`: 21 scalar `fp2` multiplications plus one scalar `fp2_inv`.  Once
+the boundary tests pass, the same helper can be replaced by a fixed eight-input
+product tree.  The product tree has the same scalar multiplication count but
+shorter dependency depth:
+
+```text
+d0 d1 d2 d3 d4 d5 d6 d7
+ p01  p23  p45  p67
+   q03      q47
+       all
+       all^-1
+   q03^-1  q47^-1
+ p01^-1 ... p67^-1
+d0^-1 ... d7^-1
+```
+
+After repacking the eight inverse lanes:
+
+```text
+ZINV = z_11^-1 | z_12^-1 | z_21^-1 | z_22^-1
+DINV = det_11^-1 | det_12^-1 | det_21^-1 | det_22^-1
+```
+
+finish the four small matrices in vector form:
+
+```text
+M_i10 = (x_i*u_i)*det_i^-1 - x_i*z_i^-1
+M_i11 = (u_i*z_i)*det_i^-1
+M_i00 = -M_i11
+M_i01 = -(w_i*z_i)*det_i^-1
+```
+
+This post-inversion matrix-local stage is two full `fp2_mul_8x1x1w` calls:
+
+```text
+Q0 = (x_i*u_i)*det_i^-1 | (u_i*z_i)*det_i^-1
+Q1 = x_i*z_i^-1        | (w_i*z_i)*det_i^-1
+M_i10 = low(Q0) - low(Q1)
+M_i11 = high(Q0)
+M_i01 = -high(Q1)
+M_i00 = -M_i11
+```
+
+The remaining 4-by-4 change matrix construction should also stay vectorized.
+The useful `fp2` products are:
+
+```text
+temporary columns:      8 products  -> 1 full M8
+first output row:      12 products  -> 2 M8, with 4 dummy/product-free lanes
+second output row:      8 products  -> 1 full M8
+third output row:       8 products  -> 1 full M8
+fourth output row:      8 products  -> 1 full M8
+```
+
+Counting the fused change-of-basis matrix build outside the scalar inverse:
+
+```text
+pre-inversion products:       16 useful fp2 muls -> 2 M8
+post-inversion local matrix:  16 useful fp2 muls -> 2 M8
+matrix composition:           44 useful fp2 muls -> 6 M8
+total outside inverse:        76 useful fp2 muls -> 10 M8 slots
+```
+
+Only the first output-row group leaves four multiplication lanes unused.  The
+batch-inversion itself has eight real denominators, so it introduces no dummy
+inverse lane.
+
 ## ProductToTheta
 
 The first operation after `N` is available is `ProductToTheta` on the 8-torsion
@@ -160,7 +309,59 @@ lanes = x0 | y0 | z0 | t0 | x1 | y1 | z1 | t1
 ```
 
 This matches `theta_point_2x52_t` and the existing `fp2_*_8x1x1w` field
-interface.  This step is part of gluing setup, not part of the generic
+interface.  The logical lanes are `fp2` lanes; internally the implementation
+should keep the real and imaginary parts as two register groups:
+
+```text
+real lanes = Re(x0) | Re(y0) | Re(z0) | Re(t0) | Re(x1) | Re(y1) | Re(z1) | Re(t1)
+imag lanes = Im(x0) | Im(y0) | Im(z0) | Im(t0) | Im(x1) | Im(y1) | Im(z1) | Im(t1)
+```
+
+For `Pi = (theta_0,i : theta_1,i)`, the product-coordinate stage is
+
+```text
+x = theta_0,1 * theta_0,2
+y = theta_0,1 * theta_1,2
+z = theta_1,1 * theta_0,2
+t = theta_1,1 * theta_1,2
+```
+
+For two product points, this stage can be packed into one `fp2_mul_8x1x1w`:
+
+```text
+A = a0 | a0 | b0 | b0 | a1 | a1 | b1 | b1
+B = c0 | d0 | c0 | d0 | c1 | d1 | c1 | d1
+
+A * B = x0 | y0 | z0 | t0 | x1 | y1 | z1 | t1
+```
+
+Then apply the dense 4x4 change-of-basis matrix `N` while preserving the same
+2x output layout.  To avoid horizontal lane reductions, broadcast one input
+coordinate at a time and multiply by row-coefficient vectors:
+
+```text
+out = C0 * (x0 | x0 | x0 | x0 | x1 | x1 | x1 | x1)
+    + C1 * (y0 | y0 | y0 | y0 | y1 | y1 | y1 | y1)
+    + C2 * (z0 | z0 | z0 | z0 | z1 | z1 | z1 | z1)
+    + C3 * (t0 | t0 | t0 | t0 | t1 | t1 | t1 | t1)
+
+C0 = N00 | N10 | N20 | N30 | N00 | N10 | N20 | N30
+```
+
+For a dense `N`, the arithmetic count for one 2x `ProductToTheta` call is:
+
+```text
+product coordinates:      1 M8 + 0 S8
+change-of-basis matrix:   4 M8 + 0 S8
+total:                    5 M8 + 0 S8
+```
+
+The matrix accumulation also needs three vector additions after the four row
+products.  These additions are not counted in the `M8`/`S8` total above.  The
+count assumes no zero/small-coefficient special cases in `N`; such cases can be
+treated as later strength reductions without changing the public 2x boundary.
+
+This step is part of gluing setup, not part of the generic
 `theta_isogeny_eval` phase.
 
 ## Codomain
@@ -258,6 +459,17 @@ product point `P = (P1, P2)` in Jacobian coordinates and fixed
 u1, v1, w1 = ADDComponents(P1, T1, E1)
 u2, v2, w2 = ADDComponents(P2, T2, E2)
 ```
+
+The scalar reference helper is `jac_to_xz_add_components()` in
+`src/ec/ref/ecx/ec.c`, with the public declaration in
+`src/ec/ref/include/ec.h`.  The duplicated POKE-specific ref implementation is
+in `src/ec/ref/poke_ecx/ec.c`.  Its dedicated oracle test is
+`src/ec/ref/ecx/test/add-components-test.c`, wired as
+`add-components.test_poke_lvl1` and `add-components.test_inke_lvl1` to cover both
+ref EC implementations.  The curve argument must already be normalized to
+affine Montgomery form: pass a curve with `C = 1`, so `AC->A` is the affine
+coefficient `A/C` from the projective `(A:C)` model.  Do not pass an
+unnormalized projective numerator as `AC->A`.
 
 `ADDComponents` does not return the theta vectors `U` and `V` directly, and it
 does not require first materializing the full product point `P + T1''`.  Each
@@ -390,8 +602,9 @@ Use the scalar reference as the oracle at each boundary:
    `gluing_comput()` theta kernel points up to the documented coordinate frame.
 4. Confirm `gluing_codomain_lowlat_1x()` matches SQIsign `GluingCodomain` and
    the scalar gluing codomain, accounting for any zero-coordinate permutation.
-5. Confirm `ADDComponents` matches SQIsign Algorithm 8.13 for each elliptic
-   component and that the assembled `U`, `V` vectors match Algorithm 8.40.
+5. Confirm `ADDComponents` matches `jac_to_xz_add_components()` for each
+   elliptic component using normalized affine curve parameters, and that the
+   assembled `U`, `V` vectors match Algorithm 8.40.
 6. Confirm the final `gluing_eval_2x` output matches `gluing_eval_basis()` for
    stack entries.
 7. Confirm the special evaluator output matches `theta_chain_eval_special_case()`

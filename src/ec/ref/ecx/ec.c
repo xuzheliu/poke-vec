@@ -797,6 +797,39 @@ jac_to_xz(ec_point_t *P, const jac_point_t *xyP)
     fp2_sqr(&P->z, &P->z);
 }
 
+void
+jac_to_xz_add_components(add_components_t *add_comp,
+                         const jac_point_t *P,
+                         const jac_point_t *Q,
+                         const ec_curve_t *AC)
+{ // P and Q are distinct Jacobian points. AC must be normalized, so AC->A is affine A/C.
+    fp2_t t0, t1, t2, t3, t4, t5, t6;
+
+    fp2_sqr(&t0, &P->z);             // t0 = z1^2
+    fp2_sqr(&t1, &Q->z);             // t1 = z2^2
+    fp2_mul(&t2, &P->x, &t1);        // t2 = x1z2^2
+    fp2_mul(&t3, &t0, &Q->x);        // t3 = z1^2x2
+    fp2_mul(&t4, &P->y, &Q->z);      // t4 = y1z2
+    fp2_mul(&t4, &t4, &t1);          // t4 = y1z2^3
+    fp2_mul(&t5, &P->z, &Q->y);      // t5 = z1y2
+    fp2_mul(&t5, &t5, &t0);          // t5 = z1^3y2
+    fp2_mul(&t0, &t0, &t1);          // t0 = (z1z2)^2
+    fp2_mul(&t6, &t4, &t5);          // t6 = (z1z2)^3y1y2
+    fp2_add(&add_comp->v, &t6, &t6); // v  = 2(z1z2)^3y1y2
+    fp2_sqr(&t4, &t4);               // t4 = y1^2z2^6
+    fp2_sqr(&t5, &t5);               // t5 = z1^6y2^2
+    fp2_add(&t4, &t4, &t5);          // t4 = z1^6y2^2 + y1^2z2^6
+    fp2_add(&t5, &t2, &t3);          // t5 = x1z2^2 + z1^2x2
+    fp2_add(&t6, &t3, &t3);          // t6 = 2z1^2x2
+    fp2_sub(&t6, &t5, &t6);          // t6 = lambda = x1z2^2 - z1^2x2
+    fp2_sqr(&t6, &t6);               // t6 = lambda^2 = (x1z2^2 - z1^2x2)^2
+    fp2_mul(&t1, &AC->A, &t0);       // t1 = A*(z1z2)^2
+    fp2_add(&t1, &t5, &t1);          // t1 = gamma = A*(z1z2)^2 + x1z2^2 + z1^2x2
+    fp2_mul(&t1, &t1, &t6);          // t1 = gamma*lambda^2
+    fp2_sub(&add_comp->u, &t4, &t1); // u  = z1^6y2^2 + y1^2z2^6 - gamma*lambda^2
+    fp2_mul(&add_comp->w, &t6, &t0); // w  = (z1z2)^2(lambda)^2
+}
+
 bool
 is_jac_xz_equal(const jac_point_t *P, const ec_point_t *Q)
 { // Evaluate if point P in Jacobian coordinates is equal to Q in homogeneous projective coordinates
@@ -2427,6 +2460,54 @@ lift_point(jac_point_t *P, ec_point_t *Q, ec_curve_t *E)
         fp2_set_one(&P->z);
         recover_y(&P->y, &P->x, E);
     }
+}
+
+void
+lift_point_from_y_and_next(jac_point_t *S,
+                           const fp2_t *xP,
+                           const fp2_t *yP,
+                           const ec_point_t *xS,
+                           const ec_point_t *xSp,
+                           const ec_curve_t *E)
+{
+    fp2_t v1, v2, v3, v4;
+
+    assert(fp2_is_one(&E->C));
+    assert(!fp2_is_zero(&xSp->z));
+
+    if (fp2_is_zero(&xS->z)) {
+        jac_init(S);
+        return;
+    }
+
+    // Okeya-Sakurai recovery with the adjacent x([s+1]P) variant.
+    fp2_mul(&v1, xP, &xS->z);
+    fp2_add(&v2, &xS->x, &v1);
+    fp2_sub(&v3, &xS->x, &v1);
+    fp2_sqr(&v3, &v3);
+    fp2_mul(&v3, &v3, &xSp->x);
+
+    fp2_add(&v1, &E->A, &E->A);
+    fp2_mul(&v1, &v1, &xS->z);
+    fp2_add(&v2, &v2, &v1);
+    fp2_mul(&v4, xP, &xS->x);
+    fp2_add(&v4, &v4, &xS->z);
+    fp2_mul(&v2, &v2, &v4);
+    fp2_mul(&v1, &v1, &xS->z);
+    fp2_sub(&v2, &v2, &v1);
+    fp2_mul(&v2, &v2, &xSp->z);
+    fp2_sub(&S->y, &v2, &v3);
+
+    fp2_add(&v1, yP, yP);
+    fp2_mul(&v1, &v1, &xS->z);
+    fp2_mul(&v1, &v1, &xSp->z);
+    fp2_mul(&S->x, &xS->x, &v1);
+    fp2_mul(&S->z, &xS->z, &v1);
+
+    // Transforming to Jacobian coordinates.
+    fp2_sqr(&v1, &S->z);
+    fp2_mul(&S->y, &S->y, &v1);
+    fp2_mul(&S->x, &S->x, &S->z);
 }
 
 void

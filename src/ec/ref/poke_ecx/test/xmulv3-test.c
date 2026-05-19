@@ -49,6 +49,34 @@ check_case(const char *label, const digit_t *k, int nwords)
     return 0;
 }
 
+static int
+check_lift_case(const char *label, digit_t value)
+{
+    ec_curve_t curve = CURVE_E0;
+    ec_basis_t basis = BASIS_EVEN;
+    ec_point_t base_x = basis.P;
+    ec_point_t got_x;
+    ec_point_t got_next_x;
+    jac_point_t base;
+    jac_point_t got;
+    jac_point_t expected;
+    digit_t scalar[NWORDS_ORDER] = { 0 };
+
+    lift_point(&base, &base_x, &curve);
+    set_scalar(scalar, value);
+
+    xMULv3(&got_x, &got_next_x, &base_x, scalar, NWORDS_ORDER, &curve);
+    lift_point_from_y_and_next(&got, &base.x, &base.y, &got_x, &got_next_x, &curve);
+    MUL_generic(&expected, &base, scalar, NWORDS_ORDER, &curve);
+
+    if (!is_jac_equal(&got, &expected)) {
+        printf("%s: lift_point_from_y_and_next mismatch\n", label);
+        return 1;
+    }
+
+    return 0;
+}
+
 int
 main(void)
 {
@@ -64,6 +92,9 @@ main(void)
     memset(scalar, 0, sizeof(scalar));
     scalar[0] = (digit_t)-1;
     failed |= check_case("carry", scalar, NWORDS_ORDER);
+
+    failed |= check_lift_case("lift-one", 1);
+    failed |= check_lift_case("lift-small", 7);
 
     if (failed == 0) {
         printf("xMULv3: PASS\n");
