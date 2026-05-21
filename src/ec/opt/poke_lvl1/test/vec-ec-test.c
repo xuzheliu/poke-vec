@@ -1217,6 +1217,87 @@ static int test_xMULv3_4x2x1x1w(int round)
     return pass;
 }
 
+static int test_lift_point_from_y_and_next_4x2x1w(int round)
+{
+    printf("  Testing lift_point_from_y_and_next_4x2x1w vs scalar recovery...\n");
+
+    ec_curve_t curve = CURVE_E0;
+    ec_point_t base_x[4];
+    jac_point_t base[4];
+    ec_point_t xS[4], xSp[4];
+    jac_point_t scalar_S[4], got_S[4];
+    digit_t scalar1[NWORDS_ORDER] = {0};
+    digit_t scalar2[NWORDS_ORDER] = {0};
+
+    scalar1[0] = (digit_t)(7 + round);
+    scalar2[0] = (digit_t)(13 + 2 * round);
+
+    copy_ec_point(&base_x[0], &BASIS_EVEN.P);
+    copy_ec_point(&base_x[1], &BASIS_EVEN.Q);
+    copy_ec_point(&base_x[2], &BASIS_EVEN.P);
+    copy_ec_point(&base_x[3], &BASIS_EVEN.Q);
+
+    for (int lane = 0; lane < 4; lane++) {
+        const digit_t *lane_scalar = (lane == 0 || lane == 2) ? scalar1 : scalar2;
+        lift_point(&base[lane], &base_x[lane], &curve);
+        xMULv3(&xS[lane], &xSp[lane], &base_x[lane], lane_scalar, NWORDS_ORDER, &curve);
+        lift_point_from_y_and_next(&scalar_S[lane],
+                                   &base[lane].x,
+                                   &base[lane].y,
+                                   &xS[lane],
+                                   &xSp[lane],
+                                   &curve);
+    }
+
+    fp2_52t xP52[4], yP52[4], xS52[4], zS52[4], xSp52[4], zSp52[4], A52[4];
+    for (int lane = 0; lane < 4; lane++) {
+        fp2_64to52(&xP52[lane], &base[lane].x);
+        fp2_64to52(&yP52[lane], &base[lane].y);
+        fp2_64to52(&xS52[lane], &xS[lane].x);
+        fp2_64to52(&zS52[lane], &xS[lane].z);
+        fp2_64to52(&xSp52[lane], &xSp[lane].x);
+        fp2_64to52(&zSp52[lane], &xSp[lane].z);
+        fp2_64to52(&A52[lane], &curve.A);
+    }
+
+    fp8_52 xP4, yP4, xS4, zS4, xSp4, zSp4, A4;
+    fp8_52 SX4, SY4, SZ4;
+    fp2_52t SX52[4], SY52[4], SZ52[4];
+    pack_fp2_4x2x1_local(&xP4, &xP52[0], &xP52[1], &xP52[2], &xP52[3]);
+    pack_fp2_4x2x1_local(&yP4, &yP52[0], &yP52[1], &yP52[2], &yP52[3]);
+    pack_fp2_4x2x1_local(&xS4, &xS52[0], &xS52[1], &xS52[2], &xS52[3]);
+    pack_fp2_4x2x1_local(&zS4, &zS52[0], &zS52[1], &zS52[2], &zS52[3]);
+    pack_fp2_4x2x1_local(&xSp4, &xSp52[0], &xSp52[1], &xSp52[2], &xSp52[3]);
+    pack_fp2_4x2x1_local(&zSp4, &zSp52[0], &zSp52[1], &zSp52[2], &zSp52[3]);
+    pack_fp2_4x2x1_local(&A4, &A52[0], &A52[1], &A52[2], &A52[3]);
+
+    lift_point_from_y_and_next_4x2x1w(&SX4, &SY4, &SZ4,
+                                      &xP4, &yP4,
+                                      &xS4, &zS4,
+                                      &xSp4, &zSp4,
+                                      &A4);
+
+    unpack_fp2_4x2x1_local(&SX52[0], &SX52[1], &SX52[2], &SX52[3], &SX4);
+    unpack_fp2_4x2x1_local(&SY52[0], &SY52[1], &SY52[2], &SY52[3], &SY4);
+    unpack_fp2_4x2x1_local(&SZ52[0], &SZ52[1], &SZ52[2], &SZ52[3], &SZ4);
+
+    int pass = 1;
+    for (int lane = 0; lane < 4; lane++) {
+        fp2_52to64(&got_S[lane].x, &SX52[lane]);
+        fp2_52to64(&got_S[lane].y, &SY52[lane]);
+        fp2_52to64(&got_S[lane].z, &SZ52[lane]);
+        if (!is_jac_equal(&got_S[lane], &scalar_S[lane])) {
+            printf("    Lane%d recovery: FAIL\n", lane);
+            pass = 0;
+        } else {
+            printf("    Lane%d recovery: PASS\n", lane);
+        }
+    }
+
+    printf("  lift_point_from_y_and_next_4x2x1w overall: %s\n", pass ? "PASS" : "FAIL");
+    return pass;
+}
+
 // ============================================================================
 // Test 3: vxadd_2x4x1x1w vs xADD
 // ============================================================================
@@ -1476,7 +1557,7 @@ int main(int argc, char *argv[])
     printf("\n");
     
     int all_pass = conv_pass && pack_pass && fp2_add_pass && fp2_sqr_pass && fp2_mul_pass && fp2_4x2_mul_pass && fp2_4x2_sqr_pass && strategy_pass && eval_width_pass;
-    int test_results[6] = {0};  // Count passes for each test
+    int test_results[7] = {0};  // Count passes for each test
     
     for (int round = 0; round < loops; round++) {
         printf("--- Round %d/%d ---\n", round + 1, loops);
@@ -1484,9 +1565,10 @@ int main(int argc, char *argv[])
         if (test_vxadd_2x(round)) test_results[0]++;
         if (test_xMUL_4x(round)) test_results[1]++;
         if (test_xMULv3_4x2x1x1w(round)) test_results[2]++;
-        if (test_ladder3pt_2x(round)) test_results[3]++;
-        if (test_biscalar_8x(round)) test_results[4]++;
-        if (test_3isog(round)) test_results[5]++;
+        if (test_lift_point_from_y_and_next_4x2x1w(round)) test_results[3]++;
+        if (test_ladder3pt_2x(round)) test_results[4]++;
+        if (test_biscalar_8x(round)) test_results[5]++;
+        if (test_3isog(round)) test_results[6]++;
         
         printf("\n");
     }
@@ -1497,12 +1579,13 @@ int main(int argc, char *argv[])
     printf("  vxadd_2x4x1x1w:      %d/%d passed\n", test_results[0], loops);
     printf("  xMUL_4x1x1x2w:       %d/%d passed\n", test_results[1], loops);
     printf("  xMULv3_4x2x1x1w:     %d/%d passed\n", test_results[2], loops);
-    printf("  ladder3pt_2x4x1x1w:  %d/%d passed\n", test_results[3], loops);
-    printf("  vec_biscalar_8x1w:   %d/%d passed\n", test_results[4], loops);
-    printf("  vec_3isog:           %d/%d passed\n", test_results[5], loops);
+    printf("  lift_point_from_y_and_next_4x2x1w: %d/%d passed\n", test_results[3], loops);
+    printf("  ladder3pt_2x4x1x1w:  %d/%d passed\n", test_results[4], loops);
+    printf("  vec_biscalar_8x1w:   %d/%d passed\n", test_results[5], loops);
+    printf("  vec_3isog:           %d/%d passed\n", test_results[6], loops);
     printf("============================================================\n");
     
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 7; i++) {
         if (test_results[i] != loops) {
             all_pass = 0;
             break;

@@ -1,6 +1,6 @@
 # Gluing Step Plan
 
-Updated: 2026-05-17
+Updated: 2026-05-21
 
 This note records the planned optimized gluing step for the HD `(2,2)` chain.
 Unlike the SQIsign specification presentation, this plan does not treat gluing
@@ -10,7 +10,8 @@ goal is to expose the substeps that are useful for AVX-512IFMA scheduling:
 1. build the initial torsion and stack points with the existing strategy,
 2. compute the theta change-of-basis matrix,
 3. convert the 8-torsion kernel points with `ProductToTheta`,
-4. compute only the low-latency first codomain data,
+4. compute only the low-latency first codomain data, calling
+   `ProductToTheta2x` inside the codomain primitive before the suffix,
 5. lift or recover the general points needed by evaluation,
 6. run `ADDComponents`,
 7. finish `GluingEval` with a 2x or 4x theta schedule.
@@ -40,6 +41,57 @@ This repository:
     strategy indices, retained stack semantics, scalar oracle behavior, and
     current `theta_gluing_t` field names.
 ```
+
+## Reference Algorithm Principle
+
+SQIsign Round 2 presents gluing as `ThetaChangeOfBasis`, `ProductToTheta`,
+`GluingCodomain`, `GluingEval`, and `GluingEvalSpecial`.  In that presentation,
+`GluingCodomain(T1'', T2'')` first doubles the 8-torsion lifts to get
+`T1' = [2]T1''` and `T2' = [2]T2''`, builds the change-of-basis matrix
+`N = ThetaChangeOfBasis(T1', T2')`, then maps both original 8-torsion lifts into
+theta coordinates:
+
+```text
+P1 = ProductToTheta(T1'', N)
+P2 = ProductToTheta(T2'', N)
+```
+
+Writing `H(S(P1)) = (X1, Y1, Z1, 0)` and
+`H(S(P2)) = (X2, Y2, Z2, 0)`, SQIsign Algorithm 8.39 forms:
+
+```text
+alpha   = X1 * X2
+beta    = Y1 * X2
+gamma   = X1 * Z2
+alpha_i = Y1 * Z2
+beta_i  = gamma
+gamma_i = beta
+
+dual = (alpha, beta, gamma, 0)
+inv  = (alpha_i, beta_i, gamma_i, 0)
+0A   = H(dual)
+```
+
+The scalar reference in `src/hd/ref/hdx/theta_isogenies.c` implements the same
+mathematical boundary, but it keeps older local names.  `base_change()` is the
+reference `ProductToTheta` equivalent, `gluing_comput()` builds the matrix and
+then calls `base_change()` on `K1_8` and `K2_8`, `to_squared_theta()` implements
+`H(S(...))`, and the reference `codomain` plus `precomputation` fields are the
+older storage form of the dual theta-null and inverse/precomputed evaluation
+data.  The optimized design keeps `ThetaChangeOfBasis` and `ProductToTheta2x`
+as explicit primitive boundaries.  The low-latency codomain kernel calls
+`gluing_product_to_theta_2x()` internally, then immediately consumes its packed
+2x theta output in the codomain suffix.  This keeps the SQIsign conceptual
+decomposition available for testing and reuses the same standalone primitive
+for codomain and evaluation paths.  The `ProductToTheta2x` output already has
+the exact register shape needed by the codomain suffix:
+
+```text
+t1 = [x1, y1, z1, w1 | x2, y2, z2, w2]
+```
+
+It should stay live in a `vfp2_t` register and flow directly into `S8`,
+`H4x2`, and the final product vector.
 
 ## Scope
 
@@ -141,7 +193,7 @@ share the same matrix representation.
 
 ### Fused RADIX-52 Change-Of-Basis Schedule
 
-The optimized `ThetaChangeOfBasis` implementation should keep the arithmetic in
+The optimized `gluing_changeofbasis_1x8x1x1w` implementation should keep the arithmetic in
 the vector RADIX-52 representation except for the exact scalar batch-inversion
 island.  The boundary is:
 
@@ -159,6 +211,12 @@ RADIX-52 vector fp2_*_8x1x1w
     post-inversion matrix construction and ProductToTheta
 ```
 
+Current limitation / TODO: this is one change-of-basis instance scheduled
+across eight `fp2_*_8x1x1w` lanes.  It is not a batch of four or eight
+independent change-of-basis matrices.  Performance expectations and benchmark
+labels should therefore use the `1x8x1x1w` name: the vector win can only come
+from independent `fp2` products inside this single matrix build.
+
 The scalar reference builds four 2-by-2 matrices from the doubled kernel
 components.  Write the four component records as:
 
@@ -170,6 +228,13 @@ K_i = (x_i : z_i)
 den_i = z_i
 det_i = x_i*w_i - u_i*z_i
 ```
+
+Current limitation / TODO: the four doubled kernel components
+`P11/P12/P21/P22` are still produced by scalar `ec_dbl`.  This serial setup
+remains outside the `fp2_*_8x1x1w` schedule and should be profiled separately
+from the denominator/numerator DAG.  A later kernel can either vectorize this
+doubling step or move the change-of-basis entry point to already-doubled,
+already-packed RADIX-52 data.
 
 The actual batch-inversion set is exactly eight `fp2` values:
 
@@ -237,6 +302,13 @@ d0 d1 d2 d3 d4 d5 d6 d7
 d0^-1 ... d7^-1
 ```
 
+Current limitation / TODO: the batch-inversion island still contains one full
+scalar `fp_inv` addition chain.  That makes it a serial latency anchor even
+though all eight denominators are real and no dummy inverse lane is needed.
+The fixed eight-input product tree should be treated as the first latency
+cleanup inside this scalar island; replacing the `fp_inv` chain itself is a
+separate backend-level task.
+
 After repacking the eight inverse lanes:
 
 ```text
@@ -287,6 +359,21 @@ total outside inverse:        76 useful fp2 muls -> 10 M8 slots
 Only the first output-row group leaves four multiplication lanes unused.  The
 batch-inversion itself has eight real denominators, so it introduces no dummy
 inverse lane.
+
+Current limitation / TODO: the current implementation keeps the matrix
+composition vectorized, but the first output row is not yet the tight schedule
+recorded above.  It uses three `M8` product groups for clarity while the design
+target is two `M8` groups with four product-free lanes.  After correctness is
+stable, compress this first-row schedule before looking for smaller
+instruction-level cleanups.
+
+Current benchmark limitation / TODO: the current microbenchmark enters from ref
+scalar `fp2_t`, converts to RADIX-52, extracts/stores denominator lanes at the
+inverse boundary, and finally packs the matrix for `ProductToTheta4x`.  The ref
+fragment stays in scalar layout.  For a fairer end-to-end gluing benchmark,
+move the RADIX-52 vector input boundary up to the action/gluing caller and keep
+the matrix in packed form for the following `ProductToTheta`/`GluingEval`
+steps.
 
 ## ProductToTheta
 
@@ -361,6 +448,78 @@ products.  These additions are not counted in the `M8`/`S8` total above.  The
 count assumes no zero/small-coefficient special cases in `N`; such cases can be
 treated as later strength reductions without changing the public 2x boundary.
 
+The standalone `gluing_product_to_theta_2x()` interface is the shared primitive
+for the codomain, evaluator, oracle, and microbenchmark paths.  The optimized
+first-codomain kernel calls it directly, then keeps the remaining codomain
+suffix visible as an AVXSIKE-style kernel island with explicit temporaries and
+lane comments:
+
+```text
+gluing_product_to_theta_2x(&t1, P, N)
+t1.c = [x1, y1, z1, w1 | x2, y2, z2, w2]       // ProductToTheta2x output
+fp2_sqr_8x1x1w + H4x2 + fp2_mul_8x1x1w         // codomain suffix
+```
+
+Do not hide these broadcasts, blends, and additions behind new short helpers.
+If the same transform is needed outside this fused kernel, use the existing
+standalone helper at that outer boundary.
+
+A 4x `ProductToTheta` interface should not force the implementation onto the
+`fp2_*_4x2x1w` field family.  Four output theta points contain sixteen `fp2`
+coordinates, so the natural `vfp2_t` implementation is two 8-lane register
+groups matching `theta_point_4x52_t`:
+
+```text
+xy = x0 | y0 | x1 | y1 | x2 | y2 | x3 | y3
+zt = z0 | t0 | z1 | t1 | z2 | t2 | z3 | t3
+```
+
+The product-coordinate stage uses two `fp2_mul_8x1x1w` calls:
+
+```text
+Axy = a0 | a0 | a1 | a1 | a2 | a2 | a3 | a3
+Bxy = c0 | d0 | c1 | d1 | c2 | d2 | c3 | d3
+Azt = b0 | b0 | b1 | b1 | b2 | b2 | b3 | b3
+Bzt = c0 | d0 | c1 | d1 | c2 | d2 | c3 | d3
+
+Axy * Bxy = x0 | y0 | x1 | y1 | x2 | y2 | x3 | y3
+Azt * Bzt = z0 | t0 | z1 | t1 | z2 | t2 | z3 | t3
+```
+
+The matrix step keeps two accumulators, one for output rows 0/1 and one for
+rows 2/3.  For each input coordinate, duplicate it across the corresponding
+output-coordinate pair and multiply by row-pair coefficient vectors:
+
+```text
+coord_x = x0 | x0 | x1 | x1 | x2 | x2 | x3 | x3
+Nxy_x   = N00 | N10 | N00 | N10 | N00 | N10 | N00 | N10
+Nzt_x   = N20 | N30 | N20 | N30 | N20 | N30 | N20 | N30
+
+xy_acc += coord_x * Nxy_x
+zt_acc += coord_x * Nzt_x
+```
+
+Repeat the same pattern for `y`, `z`, and `t`.  For a dense `N`, the 4x
+count is:
+
+```text
+product coordinates:      2 M8 + 0 S8
+change-of-basis matrix:   8 M8 + 0 S8
+total:                   10 M8 + 0 S8
+```
+
+This is the dense lower bound for four points: four scalar calls are 80 useful
+`fp2` multiplications and each `M8` covers eight `fp2` lanes.  The matrix
+accumulation additionally needs three vector additions for `xy` and three for
+`zt`.  The implementation should follow the AVXSIKE-style kernel-island rule:
+keep the `VPERMV` broadcasts and the column multiply/add schedule visible in
+`gluing_product_to_theta_4x()` rather than hiding them behind tiny one-off
+helpers.
+
+The `fp8_52` `4x2x1w` family remains useful for separate A/B experiments, but
+it uses a different real/imag interleaved layout.  Do not conflate it with the
+`vfp2_t` two-register `xy`/`zt` layout used by `ProductToTheta4x`.
+
 This step is part of gluing setup, not part of the generic
 `theta_isogeny_eval` phase.
 
@@ -371,12 +530,111 @@ operation, even when its internal field work uses vector lanes.  The reason is
 that there is only one first gluing codomain in a chain; batching multiple
 independent chains is not the immediate target.
 
-The codomain input is:
+The mathematical codomain input is:
 
 ```text
 P1 = ProductToTheta(T1'', N)
 P2 = ProductToTheta(T2'', N)
 ```
+
+The optimized function input should instead be the two packed product points
+and the packed change-of-basis matrix:
+
+```text
+input product operands for T1'', T2''
+input N
+```
+
+`ProductToTheta2x` is called inside the codomain kernel body.  Its output is the
+existing 2x theta packing:
+
+```text
+t1 = P12 = [x1, y1, z1, w1 | x2, y2, z2, w2]
+```
+
+Because `ProductToTheta2x` already produces the exact coordinate order required
+by the codomain suffix, the kernel should continue from `t1.c` without scalar
+extraction or repacking.  The suffix is exactly one square vector plus one
+multiply vector, with the Hadamard implemented by explicit lane arithmetic:
+
+```text
+t2 = S8(t1)                 // 1 S8
+t3 = H4x2(t2)               // lane add/sub/permute only
+t3 = [X1, Y1, Z1, 0 | X2, Y2, Z2, 0]
+```
+
+Here `H4x2` means two independent 4-point theta Hadamards over the lower and
+upper halves.  In AVXSIKE style this should be visible inline as the
+`VPERMV`/add/sub/blend schedule, not hidden behind a one-use helper:
+
+```text
+lower half: H(x1^2, y1^2, z1^2, w1^2)
+upper half: H(x2^2, y2^2, z2^2, w2^2)
+```
+
+The projective `J` output should use the reduced representative
+
+```text
+J' = (X1*Z2 : X1*Z2 : Z1*X2 : Z1*X2)
+```
+
+instead of the SQIsign text's equivalent representative
+
+```text
+J = (X1*Y1*Z2 : X1*Y1*Z2 : Z1*Y1*X2 : Z1*Y1*X2).
+```
+
+This removes the common projective factor `Y1`.  The general evaluator only
+uses `J` projectively, so `J'` is the preferred stored form for the optimized
+path.
+
+Build the final products with one `fp2_mul_8x1x1w` from the live Hadamard
+register:
+
+```text
+A = [X1, Y1, X1, Z1 | Y1, X1, Y1, 0]
+B = [X2, X2, Z2, X2 | Z2, Z2, X2, 0]
+t4 = pack/permutation of t3 for A
+t5 = pack/permutation of t3 for B
+L  = M8(t4, t5)             // 1 M8
+
+L = [
+    alpha,   beta,   gamma,   eta |
+    alpha_i, gamma,  beta,    0
+]
+
+alpha   = X1 * X2
+beta    = Y1 * X2
+gamma   = X1 * Z2
+eta     = Z1 * X2
+alpha_i = Y1 * Z2
+```
+
+Thus the codomain suffix after the `ProductToTheta2x` helper output is:
+
+```text
+suffix cost: 1 S8 + 1 M8
+```
+
+The full codomain kernel still pays the dense `ProductToTheta2x` cost to
+construct `t1`; the optimization point here is that the following codomain work
+needs no extra matrix call, no scalar extraction, and no intermediate
+repacking boundary.
+
+The required logical outputs can then be aliases or extracts from `L`:
+
+```text
+dual = [alpha, beta, gamma, 0]
+inv  = [alpha_i, gamma, beta, 0]
+J'   = [gamma, gamma, eta, eta]
+```
+
+The optimized implementation should keep the result in `L` as long as possible.
+Input packing and output packaging belong to the caller/wrapper boundary, not
+inside the low-latency codomain arithmetic kernel.  The function body should
+look like the current AVXSIKE-derived kernels: explicit `t1..t5` temporaries,
+layout comments above the function, and operation-by-operation comments beside
+each multiply, square, permute, blend, and add/sub group.
 
 The codomain output should include the first theta-null point and the exact
 evaluation data consumed by the selected gluing evaluator:
@@ -386,16 +644,81 @@ gluing_codomain_t:
     dual theta-null D = (alpha, beta, gamma, 0)
     inverse dual theta-null I = (alpha^-1, beta^-1, gamma^-1, 0)
     theta null 0A = H(D)
-    J = (x, x, y, y), the dual theta point Phi(T1'') used by GluingEval
+    J' = (gamma, gamma, eta, eta)
+         reduced projective dual theta point used by GluingEval
     change-of-basis matrix N
     zero-coordinate convention / permutation metadata
 ```
 
-This matches SQIsign `GluingCodomain`.  The general `GluingEval` path consumes
-`J` and `N`.  The one-zero-coordinate special evaluator consumes `I` and `N`.
-The current scalar reference stores an older `precomputation` field; in the
-SQIsign-style design that field should be treated as an implementation cache,
-not as a separate mathematical output.
+This matches SQIsign `GluingCodomain` up to the projective replacement of `J`
+by `J'`.  The general `GluingEval` path consumes `J'` and `N`.  The
+one-zero-coordinate special evaluator consumes `I` and `N`.  The current scalar
+reference stores an older `precomputation` field; in the SQIsign-style design
+that field should be treated as an implementation cache, not as a separate
+mathematical output.
+
+### Scalar Oracle Index For `gluing_codomain_1x`
+
+Use these scalar reference slices only as correctness oracles for a future
+`gluing_codomain_1x` implementation.  They are not the optimized schedule.
+
+```text
+ProductToTheta oracle:
+    src/hd/ref/hdx/theta_isogenies.c:108-162
+    base_change(out, phi, T)
+
+ProductToTheta call sites for the first gluing codomain:
+    src/hd/ref/hdx/theta_isogenies.c:395-397
+    out->T1_8 = base_change(K1_8, N)
+    out->T2_8 = base_change(K2_8, N)
+
+H(S(.)) oracle:
+    src/hd/ref/hdx/theta_structure.h:55-63
+    to_squared_theta(out, in)
+
+Scalar gluing codomain trace cut:
+    src/hd/ref/hdx/theta_isogenies.c:399-468
+    starts after out->T1_8/out->T2_8 are available
+    ends after hadamard(&out->codomain, &out->codomain)
+```
+
+For a direct comparison, instrument or reproduce the trace cut after
+`ProductToTheta2x` has produced the two theta points:
+
+```text
+TT1 = H(S(out->T1_8))
+TT2 = H(S(out->T2_8))
+zero_idx = index of the zero coordinate in TT1
+assert TT2[zero_idx] is also zero
+
+a = TT2[1 ^ zero_idx]
+b = TT1[2 ^ zero_idx]
+c = TT2[3 ^ zero_idx]
+d = TT1[3 ^ zero_idx]
+
+pre-hadamard scalar codomain:
+    C[0 ^ zero_idx] = 0
+    C[1 ^ zero_idx] = a / c
+    C[2 ^ zero_idx] = b / d
+    C[3 ^ zero_idx] = 1
+
+scalar precomputation cache:
+    I[0 ^ zero_idx] = 0
+    I[1 ^ zero_idx] = c / a
+    I[2 ^ zero_idx] = d / b
+    I[3 ^ zero_idx] = 1
+
+scalar theta null:
+    out->codomain = H(C)
+```
+
+`gluing_codomain_1x` should compare its first theta-null output against
+`out->codomain`, accounting for the same `zero_idx` permutation and any common
+projective scale.  If the optimized routine exposes an inverse/precompute field,
+compare it against the scalar `precomputation` cache in this convention, not
+against an unpermuted SQIsign presentation.  If it exposes `J'`, derive
+`J' = (gamma, gamma, eta, eta)` from the same post-`H(S(.))` trace; the current
+scalar `theta_gluing_t` does not store a separate `J'` field.
 
 The implementation should keep the zero-coordinate convention explicit.  The
 SQIsign presentation above uses the fourth coordinate as zero.  DMPR and
@@ -431,6 +754,21 @@ There are two possible sources:
      full product Jacobian lift,
    - keep the scalar `lift_basis` and scalar special-eval paths as oracles until
      the parallel versions are tested.
+
+The concrete stack-recovery kernel is now
+`lift_point_from_y_and_next_4x2x1w()`, matching the `fp8_52 / 4x2x1w` layout used
+by `xMULv3_4x2x1x1w`.  The benchmark record in
+`POKE_REF_PERFORMANCE_RESULTS.md` measures four scalar recoveries against one
+4x vector recovery on the same `E0` fixture.  With already-packed stack inputs,
+the vector core takes about `7802-7828` cycles for four recoveries versus
+`30261-31236` cycles for four scalar calls, i.e. `3.87x-4.00x`.  If each call
+temporarily packs four separated `fp2_52t` values and unpacks the result, the
+wrapper takes `11428-12431` cycles, i.e. `2.51x-2.65x`.
+
+Conclusion: if the gluing stack directly keeps the `fp8_52 / 4x2x1w` form,
+y-recovery is approximately a 4x win.  If every recovery starts from four
+separated `fp2_52t` values, pack/unpack data movement eats a large part of the
+gain, but it remains clearly faster than four scalar recoveries.
 
 The parallel degree for `lift_basis` is still open.  Candidate widths:
 
@@ -537,7 +875,8 @@ operations:
     compute N * U and N * V as matrix-vector products
     square both transformed vectors
     compute H(S(N*U) - S(N*V))
-    multiply the first two coordinates by J.y and the last two by J.x
+    multiply the first two coordinates by J'.z = eta
+        and the last two by J'.x = gamma
     finish with the final Hadamard layer
 
 4x GluingEval:
@@ -553,7 +892,7 @@ reductions for each output coordinate.
 
 Do not force all gluing code into the generic `theta_generic_eval_2x/4x/8x`
 shape.  `GluingEval` has extra `ADDComponents`, cross-curve products, `N`
-multiplication, and `J` multiplication work before it reaches a generic-looking
+multiplication, and `J'` multiplication work before it reaches a generic-looking
 Hadamard expression.
 
 ## Suggested Kernel Boundaries
@@ -564,17 +903,19 @@ The planned boundaries are:
 gluing_strategy_stack_xonly_4x(...)
     uses the existing strategy to build x-only stack entries and adjacent points
 
-gluing_theta_change_of_basis_1x(...)
+gluing_changeofbasis_1x8x1x1w(...)
     computes N from T1', T2'
 
 gluing_product_to_theta_2x(...)
-    computes ProductToTheta(T1'', N) and ProductToTheta(T2'', N)
+    shared ProductToTheta2x primitive for codomain, evaluator, oracle, and benchmarks
 
 gluing_codomain_lowlat_1x(...)
-    computes the first gluing codomain, J data, and eval precomputation
+    calls ProductToTheta2x internally, then computes the first gluing codomain,
+    J' data, and eval precomputation with a 1S8+1M8 codomain suffix
 
 gluing_lift_or_recover_stack_2x_or_4x(...)
     recovers Jacobian coordinates for stack entries
+    current concrete EC kernel: lift_point_from_y_and_next_4x2x1w(...)
 
 gluing_lift_basis_2x_or_4x(...)
     lifts protocol evaluation bases for the general ADDComponents path
@@ -586,7 +927,7 @@ gluing_addcomponents_4x_or_8x(...)
     produces elliptic u/v/w component data
 
 gluing_eval_2x_or_4x(...)
-    builds U/V, applies N, squares, applies J, and finishes theta transforms
+    builds U/V, applies N, squares, applies J', and finishes theta transforms
 ```
 
 ## Validation Plan
@@ -599,9 +940,13 @@ Use the scalar reference as the oracle at each boundary:
    x/z coordinates match the stack entries and whose signs are compatible with
    the original basis relation.
 3. Confirm `ThetaChangeOfBasis` plus `ProductToTheta` matches the scalar
-   `gluing_comput()` theta kernel points up to the documented coordinate frame.
-4. Confirm `gluing_codomain_lowlat_1x()` matches SQIsign `GluingCodomain` and
-   the scalar gluing codomain, accounting for any zero-coordinate permutation.
+   `gluing_comput()` theta kernel points up to the documented coordinate frame,
+   using the standalone helper or a trace cut in the fused kernel.
+4. Confirm `gluing_codomain_lowlat_1x()` consumes the internal
+   `ProductToTheta2x` output in the expected register order, then matches SQIsign
+   `GluingCodomain` and the scalar gluing codomain while accounting for any
+   zero-coordinate permutation and the projectively equivalent
+   `J' = (gamma, gamma, eta, eta)` storage.
 5. Confirm `ADDComponents` matches `jac_to_xz_add_components()` for each
    elliptic component using normalized affine curve parameters, and that the
    assembled `U`, `V` vectors match Algorithm 8.40.

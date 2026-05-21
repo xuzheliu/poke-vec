@@ -277,6 +277,27 @@ bench_fp8_mul(const fp8_52 *a, const fp8_52 *b, int inner_loops, int outer_loops
 }
 
 static void
+bench_fp8_mul_self(const fp8_52 *a, int inner_loops, int outer_loops)
+{
+    uint64_t runs[MAX_OUTER_LOOPS];
+    uint64_t total = 0;
+    fp8_52 r;
+
+    for (int i = 0; i < outer_loops; i++) {
+        r = *a;
+        const uint64_t cycles1 = (uint64_t)cpucycles();
+        for (int j = 0; j < inner_loops; j++) {
+            fp8_montgomery_mul(&r, &r, &r);
+        }
+        const uint64_t cycles2 = (uint64_t)cpucycles();
+        runs[i] = cycles2 - cycles1;
+        total += runs[i];
+    }
+
+    print_result("fp8_mont_mul_self", "mul", 8, runs, total, outer_loops, inner_loops, checksum_fp8(&r));
+}
+
+static void
 bench_fp8_sqr(const fp8_52 *a, int inner_loops, int outer_loops)
 {
     uint64_t runs[MAX_OUTER_LOOPS];
@@ -428,6 +449,7 @@ main(int argc, char **argv)
     bench_fp8_add(&a8, &b8, inner_loops, outer_loops);
     bench_fp8_sub(&a8, &b8, inner_loops, outer_loops);
     bench_fp8_mul(&a8, &b8, inner_loops, outer_loops);
+    bench_fp8_mul_self(&a8, inner_loops, outer_loops);
     bench_fp8_sqr(&a8, inner_loops, outer_loops);
     bench_fp4_add(&a4, &b4, inner_loops, outer_loops);
     bench_fp4_sub(&a4, &b4, inner_loops, outer_loops);

@@ -31,6 +31,30 @@ Command:
 | sqr | `fp8_mont_sqr` | 8 | 225.56 | 28.20 | 138.20 | 4.90x |
 | sqr | `fp4_mont_sqr` | 4 | 278.95 | 69.74 | 138.20 | 1.98x |
 
+### `fp8_mont_sqr` dedicated square vs multiply-kernel square
+
+Correctness check:
+`ctest --test-dir build --output-on-failure -R poke_test_gf_poke_lvl1_fp8_vec_scalar_fips`
+
+Command:
+`taskset -c 8 ./build/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp_interfaces 1000000 20`
+
+Measured on 2026-05-20 with `CMAKE_BUILD_TYPE=Release`. Results below are the
+arithmetic mean of two pinned-core runs. `fp8_mont_mul_self` calls
+`fp8_montgomery_mul(&r, &r, &r)`, so it measures the multiplication kernel used
+as a square operation. `fp8_mont_sqr` uses the dedicated FIPS square product
+plus the shared Montgomery reduction path. The two rows produced the same
+checksum in both runs.
+
+| interface | kernel path | call median | call average | per-`fp` median | speedup vs `fp8_mont_mul_self` |
+|---|---|---:|---:|---:|---:|
+| `fp8_mont_mul` | multiplication, `r * b` | 231.13 | 233.25 | 28.89 | n/a |
+| `fp8_mont_mul_self` | multiplication, `r * r` | 235.77 | 236.51 | 29.47 | 1.000x |
+| `fp8_mont_sqr` | dedicated square | 219.56 | 221.51 | 27.45 | 1.074x |
+
+The dedicated square saves 16.22 cycles per `fp8` call versus computing the same
+square through the multiplication kernel, a 6.88% median-cycle reduction.
+
 ### `fp2` scalar vs vector interfaces
 
 Command:
@@ -170,6 +194,33 @@ Commands:
 | `theta_isogeny_comput` direct codomain vs `theta_codomain_8torsion_1x8x1x1w` | 11115.31 | 2998.10 | 3.71x |
 | cached codomain vs `theta_codomain_8torsion_1x8x1x1w` | 9566.91 | 3917.95 | 2.44x |
 | 2x `base_change` vs `gluing_product_to_theta_2x` | 21575.77 | 4526.61 | 4.77x |
+
+### Gluing stack y-recovery
+
+Correctness check:
+`ctest --test-dir build --output-on-failure -R "vec-ec.test_poke_lvl1"`
+
+Command:
+`taskset -c 8 ./build/src/ec/opt/poke_lvl1/test/lift-recovery-4x-bench_poke_lvl1 50 10000`
+
+Measured on 2026-05-20 with `CMAKE_BUILD_TYPE=Release`.  Two pinned-core runs
+are recorded because this small EC kernel is sensitive to local scheduling
+noise.  `vector_recovery_core` measures only
+`lift_point_from_y_and_next_4x2x1w()` on already-packed `fp8_52 / 4x2x1w`
+inputs.  `vector_pack_kernel_unpack` includes the current benchmark wrapper
+that packs four separated `fp2_52t` inputs, calls the vector kernel, and unpacks
+the result back to four scalar Jacobian points.
+
+| interface | logical recoveries/call | run1 median | run2 median | per-lane median range | speedup vs 4 scalar calls |
+|---|---:|---:|---:|---:|---:|
+| 4x `lift_point_from_y_and_next` scalar | 4 | 30261.24 | 31235.69 | 7565.31-7808.92 | 1.000x |
+| `lift_point_from_y_and_next_4x2x1w` core | 4 | 7828.08 | 7802.41 | 1950.60-1957.02 | 3.866x-4.003x |
+| pack + vector core + unpack | 4 | 11428.49 | 12431.45 | 2857.12-3107.86 | 2.513x-2.648x |
+
+Conclusion: if the gluing stack directly keeps the `fp8_52 / 4x2x1w` layout,
+y-recovery is approximately a 4x win.  If every call temporarily packs and
+unpacks four separated `fp2_52t` values, data movement eats a large part of the
+gain, but the path is still clearly faster than four scalar recoveries.
 
 ## Layer 3: POKE protocol
 

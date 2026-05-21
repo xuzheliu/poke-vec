@@ -71,4 +71,10 @@ target_include_directories(${XMULV3_4X_BENCH_TARGET} PRIVATE ${EC_POKE_LVL1_TEST
 target_link_libraries(${XMULV3_4X_BENCH_TARGET} ${EC_POKE_LVL1_TEST_LIBS})
 ec_poke_lvl1_enable_avx512(${XMULV3_4X_BENCH_TARGET})
 
+set(LIFT_RECOVERY_4X_BENCH_TARGET lift-recovery-4x-bench_${SVARIANT_LOWER})
+add_executable(${LIFT_RECOVERY_4X_BENCH_TARGET} lift-recovery-4x-bench.c)
+target_include_directories(${LIFT_RECOVERY_4X_BENCH_TARGET} PRIVATE ${EC_POKE_LVL1_TEST_INCLUDE_DIRS})
+target_link_libraries(${LIFT_RECOVERY_4X_BENCH_TARGET} ${EC_POKE_LVL1_TEST_LIBS})
+ec_poke_lvl1_enable_avx512(${LIFT_RECOVERY_4X_BENCH_TARGET})
+
 ec_poke_lvl1_add_test(biscalar-8x.test biscalar-8x-test.c 200)

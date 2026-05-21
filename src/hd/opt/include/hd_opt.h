@@ -2,6 +2,7 @@
 #define HD_OPT_H
 
 #include "fp431_vec.h"
+#include <hd.h>
 
 typedef struct theta_point_2x52_t {
     /*
@@ -52,6 +53,30 @@ typedef struct theta_change_matrix_2x52_t {
     vfp2_t column[4];
 } theta_change_matrix_2x52_t;
 
+typedef struct theta_product_point_4x52_t {
+    /*
+     * Two 8x1x1w register groups hold four ProductToTheta inputs.
+     * Channels 7..0:
+     *   left_xy  = p0.x1, p0.x1, p1.x1, p1.x1, p2.x1, p2.x1, p3.x1, p3.x1
+     *   right_xy = p0.x2, p0.z2, p1.x2, p1.z2, p2.x2, p2.z2, p3.x2, p3.z2
+     *   left_zt  = p0.z1, p0.z1, p1.z1, p1.z1, p2.z1, p2.z1, p3.z1, p3.z1
+     *   right_zt = right_xy
+     */
+    vfp2_t left_xy;
+    vfp2_t right_xy;
+    vfp2_t left_zt;
+    vfp2_t right_zt;
+} theta_product_point_4x52_t;
+
+typedef struct theta_change_matrix_4x52_t {
+    /*
+     * xy_column[j] channels 7..0 are M0j, M1j repeated for points 0..3.
+     * zt_column[j] channels 7..0 are M2j, M3j repeated for points 0..3.
+     */
+    vfp2_t xy_column[4];
+    vfp2_t zt_column[4];
+} theta_change_matrix_4x52_t;
+
 typedef struct theta_dbl_precomp_2x52_t {
     /*
      * Each vfp2_t stores real parts in re.limb[] and imaginary parts in
@@ -71,6 +96,20 @@ typedef struct theta_dbl_precomp_2x52_t {
 void gluing_product_to_theta_2x(theta_point_2x52_t *out,
                                 const theta_product_point_2x52_t *P,
                                 const theta_change_matrix_2x52_t *N);
+void gluing_codomain_lowlat_1x8x1x1w(vfp2_t *out,
+                                     const theta_product_point_2x52_t *P,
+                                     const theta_change_matrix_2x52_t *N);
+void gluing_eval_special_2x(theta_point_2x52_t *out,
+                            const theta_product_point_2x52_t *P,
+                            const theta_point_2x52_t *I,
+                            const theta_change_matrix_2x52_t *N);
+void gluing_product_to_theta_4x(theta_point_4x52_t *out,
+                                const theta_product_point_4x52_t *P,
+                                const theta_change_matrix_4x52_t *N);
+void gluing_changeofbasis_1x8x1x1w(theta_change_matrix_4x52_t *out,
+                                   const theta_couple_curve_t *E12,
+                                   const theta_couple_point_t *K1_4,
+                                   const theta_couple_point_t *K2_4);
 void theta_dbl_2x(theta_point_2x52_t *out,
                   const theta_point_2x52_t *P,
                   const theta_dbl_precomp_2x52_t *A);
