@@ -1,6 +1,6 @@
 # AGENTS.md — poke-vec Knowledge Base
 
-**Updated:** 2026-05-05
+**Updated:** 2026-05-22
 **Project:** C99 isogeny-based post-quantum cryptography (POKE + INKE protocols)
 
 ## OVERVIEW
@@ -54,6 +54,9 @@ poke-vec/
 | Constant generation | `scripts/precompute_*.sage`, `scripts/ec_params.py` |
 | Public headers | `src/gf/ref/include/`, `src/ec/ref/include/`, `src/poke/ref/include/` |
 | Benchmarking | `src/common/generic/include/bench.h` |
+
+More specific `AGENTS.md` files under `src/` override or narrow these
+project-level notes. Read the nearest one before changing a subsystem.
 
 ## SOURCE CODE PATTERN — `*x` directories
 

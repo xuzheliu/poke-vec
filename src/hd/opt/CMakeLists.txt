@@ -19,6 +19,7 @@ endforeach()
 target_sources(${LIB_HD_POKE_LVL1} PRIVATE
     ${HDX_OPT_DIR}/generic_step.c
     ${HDX_OPT_DIR}/gluing_step.c
+    ${HDX_OPT_DIR}/spiliting_step.c
     ${HDX_OPT_DIR}/fp2_52_scalar.c
 )
 target_include_directories(${LIB_HD_POKE_LVL1} PRIVATE

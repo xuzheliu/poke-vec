@@ -165,6 +165,13 @@ lane3 = T2.P2 on E2
 This matches a 4x elliptic `xDBLADD` layout where lanes 0 and 1 share `E1`, and
 lanes 2 and 3 share `E2`.
 
+Status: the x-only stack/recovery primitive is complete enough for the gluing
+plan. Reuse the existing `xMULv3_4x2x1x1w` style of storing the x-only result
+and adjacent successor, then recover Jacobian stack entries with
+`lift_point_from_y_and_next_4x2x1w`. The remaining work here is integration:
+organize the gluing stack wrapper around those existing EC kernels and preserve
+the scalar strategy schedule.
+
 ## Change Of Basis
 
 After the strategy stack has produced the final 8-torsion pair, compute:
@@ -664,6 +671,39 @@ reference stores an older `precomputation` field; in the SQIsign-style design
 that field should be treated as an implementation cache, not as a separate
 mathematical output.
 
+Package the wrapper directly from the low-latency `L` register:
+
+```text
+L lanes = [alpha, beta, gamma, eta | alpha_i, gamma, beta, 0]
+
+D  = [L0, L1, L2, 0]      = [alpha, beta, gamma, 0]
+I  = [L4, L5, L6, L7]     = [alpha_i, gamma, beta, 0]
+J' = [L2, L2, L3, L3]     = [gamma, gamma, eta, eta]
+0A = H(D)
+N  = copied or referenced from the change-of-basis object used by ProductToTheta
+zero metadata = fixed `zero_idx = 3` for the SQIsign/opt convention, plus an
+                identity permutation marker
+```
+
+If a future caller wants to accept scalar-reference frames where
+`zero_idx != 3`, the wrapper boundary is the right place to apply the coordinate
+permutation before packaging `D`, `I`, and `J'`. The low-latency arithmetic
+kernel should stay in the fixed-last-coordinate-zero convention.
+
+In C-level terms, keep `gluing_codomain_lowlat_1x8x1x1w()` as the fused arithmetic
+kernel returning `L`; add a thin packaging helper above it, for example:
+
+```text
+gluing_codomain_package_1x(...):
+    gluing_codomain_lowlat_1x8x1x1w(&L, packed_T, N)
+    extract D from lanes 0,1,2 and an explicit zero lane
+    extract I from lanes 4,5,6,7
+    build J' from lanes 2,2,3,3
+    compute 0A = H(D)
+    store or alias N
+    store zero_idx = 3 and permutation = identity
+```
+
 ### Scalar Oracle Index For `gluing_codomain_1x`
 
 Use these scalar reference slices only as correctness oracles for a future
@@ -1032,7 +1072,8 @@ The planned boundaries are:
 
 ```text
 gluing_strategy_stack_xonly_4x(...)
-    uses the existing strategy to build x-only stack entries and adjacent points
+    completed primitive boundary: reuse xMULv3_4x2x1x1w-style x-only entries,
+    adjacent successors, and lift_point_from_y_and_next_4x2x1w recovery
 
 gluing_changeofbasis_1x8x1x1w(...)
     computes N from T1', T2'
@@ -1043,9 +1084,10 @@ gluing_product_to_theta_2x(...)
 gluing_codomain_lowlat_1x(...)
     calls ProductToTheta2x internally, then computes the first gluing codomain,
     J' data, and eval precomputation with a 1S8+1M8 codomain suffix
+    packaging wrapper still needed: extract D, I, J', 0A, N, and zero metadata
 
 gluing_lift_or_recover_stack_2x_or_4x(...)
-    recovers Jacobian coordinates for stack entries
+    completed primitive boundary for stack recovery
     current concrete EC kernel: lift_point_from_y_and_next_4x2x1w(...)
 
 gluing_lift_basis_2x_or_4x(...)
@@ -1065,8 +1107,10 @@ gluing_eval_2x_or_4x(...)
 
 Use the scalar reference as the oracle at each boundary:
 
-1. Confirm the x-only strategy stack matches scalar
-   `double_couple_jac_point_iter()` after canonical x/z conversion.
+1. Confirmed primitive direction: the x-only strategy stack uses the existing
+   `xMULv3_4x2x1x1w` pattern plus `lift_point_from_y_and_next_4x2x1w`; the
+   full wrapper should still compare against scalar `double_couple_jac_point_iter()`
+   after canonical x/z conversion when it is wired into the chain.
 2. Confirm y-recovery or parallel `lift_basis` produces Jacobian points whose
    x/z coordinates match the stack entries and whose signs are compatible with
    the original basis relation.

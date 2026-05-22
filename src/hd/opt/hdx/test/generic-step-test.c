@@ -13,6 +13,9 @@
 
 static volatile uint64_t bench_sink;
 
+void fp2_sett(fp2_t *a, int t);
+void theta_product_structure_to_elliptic_product(theta_couple_curve_t *E12, theta_structure_t *A);
+
 #define EVAL_POINTS 8
 
 static fp2_t *
@@ -402,6 +405,199 @@ compare_precomp(const char *name,
     return 1;
 }
 
+static void
+theta_to_product_scalar(theta_point_t *out, const theta_point_t *A)
+{
+    fp2_t x2, y2, t2;
+    fp2_t x4, y4, t4;
+    fp2_t s;
+
+    fp2_sqr(&x2, &A->x);
+    fp2_sqr(&y2, &A->y);
+    fp2_sqr(&t2, &A->t);
+    fp2_sqr(&x4, &x2);
+    fp2_sqr(&y4, &y2);
+    fp2_sqr(&t4, &t2);
+
+    fp2_add(&s, &x4, &y4);
+    fp2_add(&out->x, &s, &s);
+    fp2_neg(&out->x, &out->x);
+    fp2_sub(&out->y, &x4, &y4);
+
+    fp2_add(&s, &y4, &t4);
+    fp2_add(&out->z, &s, &s);
+    fp2_neg(&out->z, &out->z);
+    fp2_sub(&out->t, &y4, &t4);
+}
+
+static int
+check_theta_to_product_1x4x2x1w(const theta_point_t *A)
+{
+    fp8_52 A4, out4;
+    theta_point_t got, want;
+
+    pack_1x4(&A4, A);
+    theta_to_product_scalar(&want, A);
+    theta_to_product_1x4x2x1w(&out4, &A4);
+    unpack_1x4(&got, &out4);
+
+    for (int c = 0; c < 4; c++) {
+        if (!fp2_is_equal(theta_coord_const(&got, c), theta_coord_const(&want, c))) {
+            printf("theta_to_product_1x4x2x1w mismatch coord=%d\n", c);
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void
+fp2_mul_small_local(fp2_t *out, const fp2_t *in, int n)
+{
+    fp2_set_zero(out);
+    for (int i = 0; i < n; i++) {
+        fp2_add(out, out, in);
+    }
+}
+
+static void
+splitting_scalar_candidates(fp2_t want[10], const theta_point_t *A)
+{
+    fp2_t a2, b2, c2, d2;
+    fp2_t ab, ac, ad, bc, bd, cd;
+    fp2_t p0, p1, p2, p3;
+
+    fp2_sqr(&a2, &A->x);
+    fp2_sqr(&b2, &A->y);
+    fp2_sqr(&c2, &A->z);
+    fp2_sqr(&d2, &A->t);
+
+    fp2_add(&p0, &a2, &b2);
+    fp2_sub(&p1, &a2, &b2);
+    fp2_add(&p2, &c2, &d2);
+    fp2_sub(&p3, &c2, &d2);
+
+    fp2_add(&want[0], &p0, &p2);
+    fp2_add(&want[1], &p1, &p3);
+    fp2_sub(&want[2], &p0, &p2);
+    fp2_sub(&want[3], &p1, &p3);
+
+    fp2_mul(&ab, &A->x, &A->y);
+    fp2_mul(&ac, &A->x, &A->z);
+    fp2_mul(&ad, &A->x, &A->t);
+    fp2_mul(&bc, &A->y, &A->z);
+    fp2_mul(&bd, &A->y, &A->t);
+    fp2_mul(&cd, &A->z, &A->t);
+
+    fp2_add(&p0, &ab, &cd);
+    fp2_sub(&p1, &ab, &cd);
+    fp2_mul_small_local(&want[4], &p0, 4);
+    fp2_mul_small_local(&want[5], &p1, 4);
+
+    fp2_add(&p0, &ac, &bd);
+    fp2_sub(&p1, &ac, &bd);
+    fp2_mul_small_local(&want[6], &p0, 4);
+    fp2_mul_small_local(&want[7], &p1, 4);
+
+    fp2_add(&p0, &ad, &bc);
+    fp2_sub(&p1, &ad, &bc);
+    fp2_mul_small_local(&want[8], &p0, 4);
+    fp2_mul_small_local(&want[9], &p1, 4);
+}
+
+static int
+splitting_scalar_first_index(int *out_i, int *out_j, const theta_point_t *A)
+{
+    static const int candidate_to_want[10] = { 0, 4, 6, 8, 1, 7, 2, 5, 3, 9 };
+    static const int even_i[10] = { 0, 0, 0, 0, 1, 1, 2, 2, 3, 3 };
+    static const int even_j[10] = { 0, 1, 2, 3, 0, 2, 0, 1, 0, 3 };
+    fp2_t want[10];
+
+    splitting_scalar_candidates(want, A);
+    for (int idx = 0; idx < 10; idx++) {
+        if (fp2_is_zero(&want[candidate_to_want[idx]])) {
+            *out_i = even_i[idx];
+            *out_j = even_j[idx];
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static void
+fp2_set_int_local(fp2_t *out, int v)
+{
+    if (v >= 0) {
+        fp2_sett(out, v);
+    } else {
+        fp2_sett(out, -v);
+        fp2_neg(out, out);
+    }
+}
+
+static void
+make_splitting_case(theta_point_t *A, int a, int b, int c, int d)
+{
+    fp2_set_int_local(&A->x, a);
+    fp2_set_int_local(&A->y, b);
+    fp2_set_int_local(&A->z, c);
+    fp2_set_int_local(&A->t, d);
+}
+
+static int
+check_get_index_splitting_1x(const theta_point_2x52_t *A52, const theta_point_t *A)
+{
+    vfp2_t C0, C1;
+    fp2_t got[10], want[10];
+    fp2_52t got52;
+    const int c0_ch[8] = { 7, 6, 5, 4, 3, 2, 1, 0 };
+    const int c1_ch[2] = { 7, 6 };
+
+    get_index_splitting_candidates_1x(&C0, &C1, A52);
+    splitting_scalar_candidates(want, A);
+
+    for (int i = 0; i < 8; i++) {
+        get_channel_8x1w(got52.re, &C0.re, c0_ch[i]);
+        get_channel_8x1w(got52.im, &C0.im, c0_ch[i]);
+        fp2_52to64(&got[i], &got52);
+    }
+    for (int i = 0; i < 2; i++) {
+        get_channel_8x1w(got52.re, &C1.re, c1_ch[i]);
+        get_channel_8x1w(got52.im, &C1.im, c1_ch[i]);
+        fp2_52to64(&got[8 + i], &got52);
+    }
+
+    for (int i = 0; i < 10; i++) {
+        if (!fp2_is_equal(&got[i], &want[i])) {
+            printf("get_index_splitting_1x candidate mismatch index=%d\n", i);
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int
+check_get_index_splitting_1x_index(const theta_point_2x52_t *A52, const theta_point_t *A)
+{
+    int got_i = -1, got_j = -1;
+    int want_i = -1, want_j = -1;
+    int got_found = get_index_splitting_1x(&got_i, &got_j, A52);
+    int want_found = splitting_scalar_first_index(&want_i, &want_j, A);
+
+    if (got_found != want_found) {
+        printf("get_index_splitting_1x found mismatch got=%d want=%d\n", got_found, want_found);
+        return 0;
+    }
+    if (got_found && (got_i != want_i || got_j != want_j)) {
+        printf("get_index_splitting_1x index mismatch got=(%d,%d) want=(%d,%d)\n",
+               got_i,
+               got_j,
+               want_i,
+               want_j);
+        return 0;
+    }
+    return 1;
+}
+
 static uint64_t
 bench_scalar(const theta_point_t P[EVAL_POINTS], const theta_point_t I[EVAL_POINTS], int reps)
 {
@@ -446,6 +642,91 @@ bench_precomp_scalar(theta_structure_t *A, int reps)
         A->precomputation = 0;
         theta_precomputation(A);
         bench_sink ^= A->xyz0.re[0];
+    }
+    return (uint64_t)(cpucycles() - start);
+}
+
+
+static uint64_t
+bench_theta_to_product_ref(theta_structure_t *A, int reps)
+{
+    theta_couple_curve_t E12;
+    int64_t start = cpucycles();
+
+    for (int r = 0; r < reps; r++) {
+        theta_product_structure_to_elliptic_product(&E12, A);
+        bench_sink ^= E12.E1.A.re[0];
+        bench_sink ^= E12.E1.C.re[0];
+        bench_sink ^= E12.E2.A.re[0];
+        bench_sink ^= E12.E2.C.re[0];
+    }
+    return (uint64_t)(cpucycles() - start);
+}
+
+static uint64_t
+bench_theta_to_product_1x4x2x1w(const fp8_52 *A, int reps)
+{
+    fp8_52 out;
+    int64_t start = cpucycles();
+
+    for (int r = 0; r < reps; r++) {
+        theta_to_product_1x4x2x1w(&out, A);
+        bench_sink ^= ((uint64_t *)&out.limb[0])[0];
+    }
+    return (uint64_t)(cpucycles() - start);
+}
+
+static uint64_t
+bench_get_index_splitting_ref_all10(const theta_point_t *A, int reps)
+{
+    static const int even_index[10][2] = {
+        { 0, 0 },
+        { 0, 1 },
+        { 0, 2 },
+        { 0, 3 },
+        { 1, 0 },
+        { 1, 2 },
+        { 2, 0 },
+        { 2, 1 },
+        { 3, 0 },
+        { 3, 3 }
+    };
+    static const int chi_eval[4][4] = {
+        { 1,  1,  1,  1 },
+        { 1, -1,  1, -1 },
+        { 1,  1, -1, -1 },
+        { 1, -1, -1,  1 }
+    };
+    fp2_t U_cst, temp, temp2;
+    int64_t start = cpucycles();
+
+    for (int r = 0; r < reps; r++) {
+        for (int i = 0; i < 10; i++) {
+            fp2_sett(&U_cst, 0);
+            for (int t = 0; t < 4; t++) {
+                fp2_copy(&temp2, theta_coord_const(A, t));
+                fp2_copy(&temp, theta_coord_const(A, t ^ even_index[i][1]));
+                fp2_mul(&temp, &temp, &temp2);
+                fp2_sett(&temp2, chi_eval[even_index[i][0]][t]);
+                fp2_mul(&temp, &temp, &temp2);
+                fp2_add(&U_cst, &U_cst, &temp);
+            }
+            bench_sink ^= (uint64_t)fp2_is_zero(&U_cst);
+            bench_sink ^= U_cst.re[0];
+        }
+    }
+    return (uint64_t)(cpucycles() - start);
+}
+
+static uint64_t
+bench_get_index_splitting_1x(const theta_point_2x52_t *A, int reps)
+{
+    int idx_i = 0, idx_j = 0;
+    int64_t start = cpucycles();
+
+    for (int r = 0; r < reps; r++) {
+        bench_sink ^= (uint64_t)get_index_splitting_1x(&idx_i, &idx_j, A);
+        bench_sink ^= (uint64_t)(idx_i + 4 * idx_j);
     }
     return (uint64_t)(cpucycles() - start);
 }
@@ -614,6 +895,26 @@ main(int argc, char **argv)
     pack_1x8(&D8, &D);
 
     pack_1x8(&N1, &A[0].null_point);
+    if (!check_get_index_splitting_1x(&N1, &A[0].null_point)) {
+        return 1;
+    }
+    if (!check_get_index_splitting_1x_index(&N1, &A[0].null_point)) {
+        return 1;
+    }
+
+    theta_point_t split_case;
+    theta_point_2x52_t split_case52;
+    make_splitting_case(&split_case, 1, 2, 3, -6);
+    pack_1x8(&split_case52, &split_case);
+    if (!check_get_index_splitting_1x_index(&split_case52, &split_case)) {
+        return 1;
+    }
+    make_splitting_case(&split_case, 1, 2, 3, 6);
+    pack_1x8(&split_case52, &split_case);
+    if (!check_get_index_splitting_1x_index(&split_case52, &split_case)) {
+        return 1;
+    }
+
     theta_precomp_1x8x1x1w(&pre8, &N1);
     unpack_precomp_1x8(&got_null, &got_dual, &pre8);
     if (!compare_precomp("theta_precomp_1x8x1x1w", &got_null, &got_dual, &want_null, &want_dual)) {
@@ -627,6 +928,14 @@ main(int argc, char **argv)
     if (!compare_precomp("theta_precomp_1x4x2x1w", &got_null, &got_dual, &want_null, &want_dual)) {
         return 1;
     }
+
+    if (!check_theta_to_product_1x4x2x1w(&A[0].null_point)) {
+        return 1;
+    }
+    if (!check_theta_to_product_1x4x2x1w(&split_case)) {
+        return 1;
+    }
+
     theta_precomp_1x4x2x1w_3m1s(&null4_3m1s, &dual4_3m1s, &N4);
     unpack_1x4(&got_null, &null4_3m1s);
     unpack_1x4(&got_dual, &dual4_3m1s);
@@ -704,9 +1013,14 @@ main(int argc, char **argv)
     uint64_t dbl_two_cycles = bench_dbl_2x(P2, A2, reps);
     const int precomp_reps = reps * 256;
     uint64_t precomp_scalar_cycles = bench_precomp_scalar(&A[0], precomp_reps);
+    const int splitting_reps = reps * 256;
+    uint64_t splitting_ref_cycles = bench_get_index_splitting_ref_all10(&A[0].null_point, splitting_reps);
+    uint64_t splitting_1x_cycles = bench_get_index_splitting_1x(&N1, splitting_reps);
     uint64_t precomp_1x8_cycles = bench_precomp_1x8x1x1w(&N1, precomp_reps);
     uint64_t precomp_1x4_cycles = bench_precomp_1x4x2x1w(&N4, precomp_reps);
     uint64_t precomp_1x4_3m1s_cycles = bench_precomp_1x4x2x1w_3m1s(&N4, precomp_reps);
+    uint64_t theta_to_product_ref_cycles = bench_theta_to_product_ref(&A[0], precomp_reps);
+    uint64_t theta_to_product_1x4_cycles = bench_theta_to_product_1x4x2x1w(&N4, precomp_reps);
     const int codomain_reps = reps * 256;
     theta_structure_t A_direct = A[0];
     A_direct.precomputation = 0;
@@ -764,6 +1078,20 @@ main(int argc, char **argv)
            (double)precomp_scalar_cycles / (double)precomp_1x4_3m1s_cycles,
            faster,
            precomp_reps,
+           bench_sink);
+    printf("hd theta_to_product avg %s: ref_scalar=%.2f opt_1x4x2x1w=%.2f speedup=%.2fx reps=%d sink=%" PRIu64 "\n",
+           BENCH_UNITS,
+           (double)theta_to_product_ref_cycles / (double)precomp_reps,
+           (double)theta_to_product_1x4_cycles / (double)precomp_reps,
+           (double)theta_to_product_ref_cycles / (double)theta_to_product_1x4_cycles,
+           precomp_reps,
+           bench_sink);
+    printf("hd get_index_splitting avg %s: ref_all10=%.2f opt_1x=%.2f speedup=%.2fx reps=%d sink=%" PRIu64 "\n",
+           BENCH_UNITS,
+           (double)splitting_ref_cycles / (double)splitting_reps,
+           (double)splitting_1x_cycles / (double)splitting_reps,
+           (double)splitting_ref_cycles / (double)splitting_1x_cycles,
+           splitting_reps,
            bench_sink);
     printf("hd generic_codomain8 avg %s: ref_direct=%.2f codomain_1x8_direct=%.2f speedup_direct=%.2fx ref_cached=%.2f codomain_1x8_cached=%.2f speedup_cached=%.2fx reps=%d sink=%" PRIu64 "\n",
            BENCH_UNITS,

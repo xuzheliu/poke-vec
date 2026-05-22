@@ -98,19 +98,24 @@ Correctness test:
 Command:
 `taskset -c 8 ./build/src/ec/opt/poke_lvl1/test/cubical-ladder2x-bench_poke_lvl1 30 50`
 
+Measured on 2026-05-22 with `CMAKE_BUILD_TYPE=Release`.
+
 One measured batch contains 5 production `ec_dlog_weil_35` Weil pairs, i.e. 10
 logical `THREE_FIVE_pF` cubical ladders, with `THREE_FIVE_bitlen=299`.
 `per_2x_bit` is one two-ladder Weil pair per scalar bit; `per_ladder_bit` is one
 logical ladder per scalar bit.
 
 Reference cladder: `ref_biext_2x`, scalar ref `biext_ladder` twice per Weil
-pair. Current measured reference baseline: `batch_median=23328084.10`,
-`per_ladder_bit=7802.03`, `speedup=1.000x`.
+pair. `cladder2x_direct` is the comparison-only direct `biextension_vec.c` loop
+over `fp2_*_2x4x1w` and `A24.x`; `svt`/`m0` use the internally reordered
+`curve.c` paths and `curve.A`.
 
 | cladder path | batch median | per-2x bit | per-ladder bit | speedup vs refcladder | cycle reduction vs refcladder |
 |---|---:|---:|---:|---:|---:|
-| `cladder2x_svt` | 6014563.88 | 4023.12 | 2011.56 | 3.879x | 74.22% |
-| `cladder2x_m0` | 5923631.44 | 3962.30 | 1981.15 | 3.938x | 74.61% |
+| `ref_biext_2x` | 22476004.40 | 15034.12 | 7517.06 | 1.000x | 0.00% |
+| `cladder2x_svt` | 5890320.72 | 3940.01 | 1970.01 | 3.816x | 73.79% |
+| `cladder2x_m0` | 5833742.24 | 3902.17 | 1951.08 | 3.853x | 74.04% |
+| `cladder2x_direct` | 7835521.38 | 5241.15 | 2620.58 | 2.868x | 65.14% |
 
 ### `curve.c` 3-isogeny chain evaluation
 
@@ -127,30 +132,11 @@ from the same kernel, curve, and evaluation-point snapshot.
 | `vec_3isog` | `curve.c` linear vector chain evaluation | 46082410.00 | 46390018.05 | 7680401.67 | 0.182x |
 | `vec_3isog_strategy` | `curve.c` strategy-based vector chain evaluation | 3077164.00 | 3084596.80 | 512860.67 | 2.730x |
 
-### Legacy cubical ladder2x comparison
-
-Legacy test, kept for historical comparison only. This was measured before the
-current production `dlog35` fixture and before removing the `inv4`-related
-output; it uses a fixed non-production `THREEpF` input set.
-
-Command:
-`taskset -c 8 ./build/src/ec/opt/poke_lvl1/test/cubical-ladder2x-bench_poke_lvl1 20 30`
-
-One measured batch contains 8 `THREEpF` cubical ladders, with
-`THREEpF_bitlen=257`.
-
-| interface | batch median | per-ladder median | per-ladder average | speedup vs scalar |
-|---|---:|---:|---:|---:|
-| `scalar_8calls` | 15303234.80 | 1912904.35 | 1922975.19 | 1.000x |
-| `cladder2x_svt` | 4059870.60 | 507483.83 | 512464.45 | 3.769x |
-| `cladder2x_m0` | 4070724.67 | 508840.58 | 508107.81 | 3.759x |
-| `cladder8x` | 3027981.17 | 378497.65 | 378870.16 | 5.054x |
-
 ## Layer 2.5: HD theta opt microkernels
 
 Current `src/hd/opt` still routes the full HD chain through the ref HD target for
-buildability, but the lvl1 opt build compiles the `generic_step.c` and
-`gluing_step.c` vector microkernels into `poke_hd_poke_lvl1`. The rows below are
+buildability, but the lvl1 opt build compiles the `generic_step.c`, `gluing_step.c`, and
+`spiliting_step.c` vector microkernels into `poke_hd_poke_lvl1`. The rows below are
 kernel-local scalar-vs-vector measurements, not a full protocol-level HD chain
 replacement.
 
@@ -187,6 +173,22 @@ Commands:
 | `theta_precomp_1x4x2x1w_2s2m` | 2565.40 | 3.09x |
 | `theta_precomp_1x4x2x1w_3m1s` | 2235.82 | 3.55x |
 
+
+### Theta product structure to elliptic product
+
+Command:
+`taskset -c 8 ./build/src/hd/opt/hd-generic-step.test_poke_lvl1 1000`, 3 runs averaged
+
+Measured on 2026-05-22 with `CMAKE_BUILD_TYPE=Release`. The benchmark compares
+the scalar ref-side `theta_product_structure_to_elliptic_product()` against the
+RADIX-52 `theta_to_product_1x4x2x1w()` kernel on the same theta-null input. The
+test harness uses `reps=256000` internally for this sub-benchmark.
+
+| interface | cycles/call | speedup vs scalar |
+|---|---:|---:|
+| `theta_product_structure_to_elliptic_product` scalar ref | 5489.25 | 1.00x |
+| `theta_to_product_1x4x2x1w` | 901.78 | 6.09x |
+
 ### Generic codomain
 
 | operation | scalar cycles | vector cycles | speedup |
@@ -194,16 +196,16 @@ Commands:
 | `theta_isogeny_comput` direct codomain vs `theta_codomain_8torsion_1x8x1x1w` | 11115.31 | 2998.10 | 3.71x |
 | cached codomain vs `theta_codomain_8torsion_1x8x1x1w` | 9566.91 | 3917.95 | 2.44x |
 
-### Gluing step scalar-vs-vector interfaces
+### Gluing step interface comparisons
 
 Correctness test and benchmark:
 `taskset -c 8 ./build/src/hd/opt/hd-gluing-step.test_poke_lvl1 200000`
 
 Measured on 2026-05-21 with `CMAKE_BUILD_TYPE=Release`. Results are the
-arithmetic mean of three pinned-core runs. The test compares each vector path
-against the scalar reference path used by the gluing step fixture.
+arithmetic mean of three pinned-core runs. The test compares each candidate path
+against the listed reference path used by the gluing step fixture.
 
-| operation | scalar reference | vector interface | logical points/call | scalar batch cycles | vector batch cycles | scalar point cycles | vector point cycles | speedup |
+| operation | reference path | candidate path | logical points/call | reference batch cycles | candidate batch cycles | reference point cycles | candidate point cycles | speedup vs reference |
 |---|---|---|---:|---:|---:|---:|---:|---:|
 | Jacobian add components | 4x scalar `jac_add_components` | `jac_addcomponents_4x2x1w` | 4 | 30600.39 | 7757.30 | 7650.10 | 1939.33 | 3.94x |
 | gluing change of basis | scalar core fragment | `gluing_changeofbasis_1x8x1x1w` | n/a | 175699.80 | 115211.26 | n/a | n/a | 1.52x |

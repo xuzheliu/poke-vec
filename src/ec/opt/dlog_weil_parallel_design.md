@@ -1,9 +1,9 @@
-# dlog_weil_parallel_design: Parallel Weil Pairing Front-End
+# dlog_weil_parallel_design: Parallel Weil Pairing and fp2 Dlog
 
-This note records the intended optimized front-end for `ec_dlog_weil_35()` and
-`ec_dlog_weil_5()` in the lvl1 opt path. The scope is deliberately narrow: only
-parallelize the five odd-Weil pairing evaluations that feed the existing
-`fp2_dlog_35()` / `fp2_dlog_5e()` scalar recombination code.
+This note records the intended optimized path for `ec_dlog_weil_35()` and
+`ec_dlog_weil_5()` in the lvl1 opt path. The first integration boundary is the
+five-way odd-Weil pairing front-end. The next boundary is a four-lane fp2 dlog
+back-end that consumes the five pairing outputs directly.
 
 The design is for the POKE protocol cases reached from keygen and decrypt:
 
@@ -12,8 +12,18 @@ keygen  -> ec_dlog_weil_35  -> 5 pairings over THREE_FIVE_pF
 decrypt -> ec_dlog_weil_5   -> 5 pairings over FIVEpF
 ```
 
-The final fp2 discrete-log step can be optimized later, but it is not part of
-this first integration boundary.
+The pairing front-end produces one common generator and four target values. The
+fp2 discrete-log step therefore needs exactly four target dlogs:
+
+```text
+g  = w0
+x1 = dlog_g(w1) -> scalarQ1
+x2 = dlog_g(w2) -> scalarP1
+x3 = dlog_g(w3) -> scalarQ2
+x4 = dlog_g(w4) -> scalarP2
+```
+
+There is no fifth target dlog for `w0`; `w0` is only the shared generator.
 
 ## Current Scalar Shape
 
@@ -49,8 +59,9 @@ ec_dlog_weil_5_pairing_parallel(...)
 ```
 
 These should preserve the existing public scalar APIs until benchmarks justify
-switching the protocol call sites. The first implementation should still call
-`fp2_dlog_35()` / `fp2_dlog_5e()` after producing `w0..w4`.
+switching the protocol call sites. The first implementation may still call
+`fp2_dlog_35()` / `fp2_dlog_5e()` after producing `w0..w4`; the intended second
+step is to replace those four scalar calls with a four-lane fp2 dlog wrapper.
 
 The five pairings create ten directed ladder jobs:
 
@@ -186,24 +197,92 @@ for i in 0..4:
 This avoids ten per-ladder ratio inversions and replaces the five final pairing
 inversions with one batched inversion over five denominators.
 
-## Optional Fusion With fp2 Dlog Inverses
+## fp2 Dlog Inversion Rule
 
-The pairing assembly batch can optionally include one more value to help the
-next stage:
+Only the inversions inside the `fp2_dlog_*` layer are covered by this rule. The
+inputs to those routines are Weil pairing outputs and powers of those outputs,
+so they lie in the odd-order root-of-unity subgroup of `Fp2`. For these values,
+the inverse is the Frobenius conjugate:
 
 ```text
-batch_inv(D[0..4], w0)
+z^{-1} = z^p = conjugate(z)
 ```
 
-This gives `w0^{-1}` cheaply after the pairings are known. For `ec_dlog_weil_5`,
-the four `fp2_dlog_5e()` calls share the same generator `w0`, so a four-way dlog
-wrapper can reuse `w0^{-1}` instead of recomputing it per scalar dlog call.
+In the current `Fp2 = Fp[i]` representation this is just:
 
-For `ec_dlog_weil_35`, this only solves part of the inversion work. The later
-`fp2_dlog_35()` step computes lane-dependent values `t = w0^a3`; those `t`
-values are not known until after the 3-power dlogs finish. A future four-way
-`fp2_dlog_35` wrapper should batch-invert those four `t` values in a second
-batch.
+```text
+(a + b*i)^{-1} = a - b*i
+```
+
+Therefore the following dlog-layer inversions should be replaced by an explicit
+root-of-unity inverse helper rather than by `fp2_inv()`:
+
+```text
+fp2_dlog_3e:  pows_g[0] = g^{-1}
+fp2_dlog_5e:  pows_g[0] = g^{-1}
+fp2_dlog_35:  t^{-1}, where t = g^a3
+```
+
+The helper should be named for the invariant, for example
+`fp2_root_of_unity_inv()` or `fp2_mu_inv()`, and implemented as conjugation. Do
+not apply this rule to cubical point normalization, projective coordinate
+denominators, or pairing assembly denominators; those values are ordinary `Fp2`
+elements and still need real inversion or batch inversion.
+
+## Four-Lane fp2 Dlog Back-End
+
+After the vector pairing front-end, the natural back-end shape is:
+
+```text
+fp2_dlog_5e_4way(out[4], f[4] = w[1..4], g = w0, POWER_OF_5)
+fp2_dlog_35_4way(out[4], f[4] = w[1..4], g = w0)
+```
+
+This is exactly four independent target dlogs sharing one generator. The output
+ordering must match the scalar path:
+
+```text
+out[0] -> scalarQ1
+out[1] -> scalarP1
+out[2] -> scalarQ2
+out[3] -> scalarP2
+```
+
+For `ec_dlog_weil_5`, keep the whole recursive dlog arithmetic in four-lane
+fp2 form:
+
+```text
+pows_f[k][lane] = target lane state
+pows_g[k]       = shared generator state, broadcast when used
+```
+
+The initial `g^{-1}` is a conjugate of `w0`, not an inversion. The recursive
+updates are only fp2 squaring, multiplication, equality-to-one tests, and
+small-digit selection in base 5. These operations can be mapped onto the
+existing SIMD fp2 data flow with per-lane masks. The scalar multi-precision
+result accumulation remains outside the fp2 SIMD core.
+
+For `ec_dlog_weil_35`, split the four-lane work the same way as the scalar
+Garner path:
+
+```text
+f3[lane] = f[lane]^(5^POWER_OF_5)
+g3       = g^(5^POWER_OF_5)
+a3[4]    = dlog_3e_4way(f3[4], g3)
+t[lane]  = g^a3[lane]
+f5[lane] = f[lane] * conjugate(t[lane])
+g5       = g^(3^POWER_OF_3)
+a5[4]    = dlog_5e_4way(f5[4], g5)
+out[lane] = CRT/Garner(a3[lane], a5[lane])
+```
+
+The lane-dependent `t^{-1}` step is still inversion-free because each `t` is a
+power of the same pairing generator. Use conjugation lane-wise instead of
+batch-inverting the four `t` values.
+
+This makes the dlog back-end suitable for a direct fp2 SIMD replacement: the
+field work stays in fp2 lanes, while only the final digit arrays and CRT scalar
+assembly remain scalar integer code.
 
 ## Correctness Requirements
 
@@ -234,8 +313,8 @@ input basis and curve.
 
 This document does not propose a parallel multi-precision integer interface.
 The integer work in `fp2_dlog_*` is exponent reconstruction and CRT-like scalar
-assembly, not the dominant pairing arithmetic. Keep the first implementation
-focused on vector fp2 cubical ladders and batched fp2 inversions.
+assembly. The proposed dlog back-end parallelizes the fp2 data flow and returns
+four ordinary scalar digit arrays.
 
 This document also does not replace the scalar ref path. The optimized path
 should be introduced as a separate comparison implementation first, then wired

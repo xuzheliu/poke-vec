@@ -147,11 +147,26 @@ void theta_precomp_1x4x2x1w(fp8_52 *null_products,
 void theta_precomp_1x4x2x1w_3m1s(fp8_52 *null_products,
                                  fp8_52 *dual_products,
                                  const fp8_52 *A);
+// Convert one product theta-null point 0_A = V(x,y,z,t) into
+// V(A1,C1,A2,C2) for the two Montgomery product factors.
+void theta_to_product_1x4x2x1w(fp8_52 *out, const fp8_52 *A);
 void theta_codomain_8torsion_1x8x1x1w(theta_point_2x52_t *out,
                                       const theta_point_2x52_t *T,
                                       const theta_point_2x52_t *domain_dual_products,
                                       int bool1,
                                       int bool2);
+// Compute the ten splitting-index zero-test candidates for one theta-null point.
+// C0 channels 7..0 = U00 | U10 | U20 | U30 | 2U01 | 2U21 | 2U02 | 2U12.
+// C1 channels 7..6 = 2U03 | 2U33; lower lanes are unused.
+// The cross terms are scaled by 2 and must only be used as zero-test values.
+void get_index_splitting_candidates_1x(vfp2_t *C0,
+                                       vfp2_t *C1,
+                                       const theta_point_2x52_t *A);
+// Return 1 if a zero candidate is found, and write the first (i,j) in the
+// reference even-index order. Return 0 if none of the ten candidates is zero.
+int get_index_splitting_1x(int *out_i,
+                           int *out_j,
+                           const theta_point_2x52_t *A);
 void theta_generic_eval_2x(theta_point_2x52_t *out,
                            const theta_point_2x52_t *P,
                            const theta_point_2x52_t *I);
