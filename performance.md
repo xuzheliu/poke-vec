@@ -187,13 +187,61 @@ Commands:
 | `theta_precomp_1x4x2x1w_2s2m` | 2565.40 | 3.09x |
 | `theta_precomp_1x4x2x1w_3m1s` | 2235.82 | 3.55x |
 
-### Generic codomain and gluing steps
+### Generic codomain
 
 | operation | scalar cycles | vector cycles | speedup |
 |---|---:|---:|---:|
 | `theta_isogeny_comput` direct codomain vs `theta_codomain_8torsion_1x8x1x1w` | 11115.31 | 2998.10 | 3.71x |
 | cached codomain vs `theta_codomain_8torsion_1x8x1x1w` | 9566.91 | 3917.95 | 2.44x |
-| 2x `base_change` vs `gluing_product_to_theta_2x` | 21575.77 | 4526.61 | 4.77x |
+
+### Gluing step scalar-vs-vector interfaces
+
+Correctness test and benchmark:
+`taskset -c 8 ./build/src/hd/opt/hd-gluing-step.test_poke_lvl1 200000`
+
+Measured on 2026-05-21 with `CMAKE_BUILD_TYPE=Release`. Results are the
+arithmetic mean of three pinned-core runs. The test compares each vector path
+against the scalar reference path used by the gluing step fixture.
+
+| operation | scalar reference | vector interface | logical points/call | scalar batch cycles | vector batch cycles | scalar point cycles | vector point cycles | speedup |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| Jacobian add components | 4x scalar `jac_add_components` | `jac_addcomponents_4x2x1w` | 4 | 30600.39 | 7757.30 | 7650.10 | 1939.33 | 3.94x |
+| gluing change of basis | scalar core fragment | `gluing_changeofbasis_1x8x1x1w` | n/a | 175699.80 | 115211.26 | n/a | n/a | 1.52x |
+| gluing change of basis | scalar full-from-8 fragment | `gluing_changeofbasis_1x8x1x1w` | n/a | 186110.95 | 115211.26 | n/a | n/a | 1.62x |
+| gluing codomain | 2x scalar `base_change` + codomain lanes | `gluing_codomain_lowlat_1x8x1x1w` | 2 | 28631.57 | 6612.74 | 14315.78 | 3306.37 | 4.33x |
+| product-to-theta | 4x scalar `base_change` | 2x `gluing_product_to_theta_2x` calls | 4 | 48025.83 | 9305.62 | 12006.46 | 2326.41 | 5.16x |
+| product-to-theta | 4x scalar `base_change` | `gluing_product_to_theta_4x` | 4 | 48025.83 | 9178.64 | 12006.46 | 2294.66 | 5.23x |
+| product-to-theta | 2x vector calls | `gluing_product_to_theta_4x` | 4 | 9305.62 | 9178.64 | 2326.41 | 2294.66 | 1.01x |
+| special gluing eval | 2x scalar `gluing_eval_point_special_case` | `gluing_eval_special_2x` | 2 | 28314.24 | 6584.29 | 14157.12 | 3292.14 | 4.30x |
+
+The current gluing-step benchmark now covers the new fused change-of-basis,
+low-latency codomain, 4-way product-to-theta, special eval, and Jacobian
+add-component helpers. The 4x product-to-theta path is only slightly faster than
+two 2x calls in this fixture, but both are about 5x faster than four scalar
+`base_change` calls.
+
+#### General gluing eval 2x wrapper
+
+Correctness and benchmark command:
+`taskset -c 8 ./build/src/hd/opt/hd-gluing-step.test_poke_lvl1 50000`
+
+Measured on 2026-05-22 with `CMAKE_BUILD_TYPE=Release`. This is one pinned-core
+run with 50000 repetitions. The `gluing_eval_2x` wrapper takes already-packed
+`PX/PY/PZ/QX/QY/QZ/A`, packed `yyxx`, and packed `N`; it performs
+`jac_addcomponents_4x2x1w` followed by `gluing_eval_components_2x` internally
+without scalar input packing, output unpacking, or repacking. Correctness checks
+confirm exact equality with the split vector path and projective equivalence with
+the current legacy `gluing_eval_point` path on the same gluing fixture.
+
+| operation | scalar reference | vector interface | logical points/call | scalar batch cycles | vector batch cycles | scalar point cycles | vector point cycles | speedup |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| general gluing eval core | scalar `ref_gluing_eval_components` | `gluing_eval_components_2x` | 2 | 58893.85 | 12093.84 | 29446.93 | 6046.92 | 4.87x |
+| general gluing eval end-to-end oracle | scalar `jac_to_xz_add_components` + `ref_gluing_eval_components` | `gluing_eval_2x` | 2 | 87238.26 | 19624.05 | 43619.13 | 9812.02 | 4.45x |
+| general gluing eval legacy comparison | legacy `gluing_eval_point` with internal Jacobian add | `gluing_eval_2x` | 2 | 131644.01 | 19624.05 | 65822.01 | 9812.02 | 6.71x |
+
+Single-run measurements for this small wrapper fluctuate by roughly 5-10% across
+local runs, so use repeated pinned-core median/min runs before treating small
+deltas as meaningful.
 
 ### Gluing stack y-recovery
 

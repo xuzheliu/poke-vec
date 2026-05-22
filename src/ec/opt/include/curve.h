@@ -69,6 +69,9 @@ void lift_point_from_y_and_next_4x2x1w(fp8_52 *SX,
                                        const fp8_52 *xSp,
                                        const fp8_52 *zSp,
                                        const fp8_52 *A);
+void xDBL_4x2x1x1w(fp8_52 *QX, fp8_52 *QZ,
+                   const fp8_52 *PX, const fp8_52 *PZ,
+                   const fp8_52 *A24, const fp8_52 *C24);
 void xDBLADD_4x2x1x1w(fp8_52 *R0X, fp8_52 *R0Z,
                        fp8_52 *R1X, fp8_52 *R1Z,
                        const fp8_52 *XPQ, const fp8_52 *ZPQ,

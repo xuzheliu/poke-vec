@@ -442,6 +442,42 @@ void xMUL_4x1x1x2w(ec_point_52t *P1, ec_point_52t *P2,
 
 
 // -----------------------------------------------------------------------------
+// xDBL_4x2x1x1w: 4-way projective point doubling over fp8_52.
+//
+// Each projective coordinate is one fp8_52 holding four fp2 values, matching
+// pack_fp2_4x2x1_local: lanes 7..0 = < P0.im | P0.re | P1.im | P1.re | P2.im | P2.re | P3.im | P3.re >.
+// This path intentionally uses the fp2_*_4x2x1w primitive family, whose fp8_52
+// ABI stores real parts in even lanes and imaginary parts in odd lanes.
+void xDBL_4x2x1x1w(fp8_52 *QX, fp8_52 *QZ,
+                   const fp8_52 *PX, const fp8_52 *PZ,
+                   const fp8_52 *A24, const fp8_52 *C24)
+{
+    fp8_52 t0, t1, t2, t3;
+
+    fp2_add_4x2x1w(&t0, PX, PZ);         // t0 = X+Z
+    fp2_sub_4x2x1w(&t1, PX, PZ);         // t1 = X-Z
+    fp2_sqr_4x2x1w(&t3, &t0);            // t3 = (X+Z)^2
+    fp8_cond_sub_p(&t3, &t3);
+    *QX = t3;
+    fp2_sqr_4x2x1w(&t3, &t1);            // t3 = (X-Z)^2
+    fp8_cond_sub_p(&t3, &t3);
+    *QZ = t3;
+    fp2_sub_4x2x1w(&t2, QX, QZ);         // t2 = (X+Z)^2-(X-Z)^2
+    fp2_mul_4x2x1w(&t3, QZ, C24);        // t3 = C24*(X-Z)^2
+    fp8_cond_sub_p(&t3, &t3);
+    *QZ = t3;
+    fp2_mul_4x2x1w(&t3, QX, QZ);         // t3 = C24*(X+Z)^2*(X-Z)^2
+    fp8_cond_sub_p(&t3, &t3);
+    *QX = t3;
+    fp2_mul_4x2x1w(&t3, A24, &t2);       // t3 = A24*[(X+Z)^2-(X-Z)^2]
+    fp8_cond_sub_p(&t3, &t3);
+    fp2_add_4x2x1w(&t3, &t3, QZ);        // t3 = A24*t2 + C24*(X-Z)^2
+    fp2_mul_4x2x1w(&t3, &t3, &t2);       // t3 = (A24*t2+C24*(X-Z)^2)*t2
+    fp8_cond_sub_p(&t3, &t3);
+    *QZ = t3;
+}
+
+// -----------------------------------------------------------------------------
 // xDBLADD_4x2x1x1w: 4-way combined double-and-add over fp8_52.
 //
 // Each projective coordinate is one fp8_52 holding four fp2 values, matching

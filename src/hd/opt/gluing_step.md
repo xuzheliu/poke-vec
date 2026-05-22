@@ -229,12 +229,19 @@ den_i = z_i
 det_i = x_i*w_i - u_i*z_i
 ```
 
-Current limitation / TODO: the four doubled kernel components
-`P11/P12/P21/P22` are still produced by scalar `ec_dbl`.  This serial setup
-remains outside the `fp2_*_8x1x1w` schedule and should be profiled separately
-from the denominator/numerator DAG.  A later kernel can either vectorize this
-doubling step or move the change-of-basis entry point to already-doubled,
-already-packed RADIX-52 data.
+The optimized entry point accepts the original 8-torsion product points and
+keeps the doubled setup in RADIX-52 vector form.  It packs the four elliptic
+components into one `4x2x1w` register group, then calls `xDBL_4x2x1x1w` twice:
+
+```text
+K_i''      --xDBL_4x--> K_i = (x_i : z_i)
+K_i        --xDBL_4x--> [2]K_i = (u_i : w_i)
+```
+
+The first vector doubling provides the 4-torsion components used by
+`ThetaChangeOfBasis`; the second provides the 2-torsion components needed by
+the local action-by-translation matrices.  The denominator/numerator DAG below
+then consumes `x_i, z_i, u_i, w_i` in the existing `fp2_*_8x1x1w` schedule.
 
 The actual batch-inversion set is exactly eight `fp2` values:
 
@@ -758,7 +765,7 @@ There are two possible sources:
 The concrete stack-recovery kernel is now
 `lift_point_from_y_and_next_4x2x1w()`, matching the `fp8_52 / 4x2x1w` layout used
 by `xMULv3_4x2x1x1w`.  The benchmark record in
-`POKE_REF_PERFORMANCE_RESULTS.md` measures four scalar recoveries against one
+`performance.md` measures four scalar recoveries against one
 4x vector recovery on the same `E0` fixture.  With already-packed stack inputs,
 the vector core takes about `7802-7828` cycles for four recoveries versus
 `30261-31236` cycles for four scalar calls, i.e. `3.87x-4.00x`.  If each call
@@ -808,6 +815,19 @@ ref EC implementations.  The curve argument must already be normalized to
 affine Montgomery form: pass a curve with `C = 1`, so `AC->A` is the affine
 coefficient `A/C` from the projective `(A:C)` model.  Do not pass an
 unnormalized projective numerator as `AC->A`.
+
+The packed 4-way kernel interface is:
+
+```text
+jac_addcomponents_4x2x1w(U, V, W, PX, PY, PZ, QX, QY, QZ, A)
+```
+
+Inputs `PX/PY/PZ` and `QX/QY/QZ` are the four Jacobian component pairs
+`P_i = (X_i:Y_i:Z_i)` and `Q_i = (X'_i:Y'_i:Z'_i)` packed as `fp8_52`
+`4x2x1w`, with lanes `7..0 = < lane0.im | lane0.re | ... | lane3.im | lane3.re >`.
+Input `A` is the normalized affine Montgomery coefficient for each lane.
+Outputs `U`, `V`, and `W` are the lane-wise `add_components_t` fields satisfying
+`P_i + Q_i = (U_i - V_i : W_i)` and `P_i - Q_i = (U_i + V_i : W_i)`.
 
 `ADDComponents` does not return the theta vectors `U` and `V` directly, and it
 does not require first materializing the full product point `P + T1''`.  Each
@@ -889,6 +909,117 @@ operations:
 multiplications.  A vector implementation can still use the existing
 `fp2_*_8x1x1w` primitives for the row products, but it needs explicit lane
 reductions for each output coordinate.
+
+### 2x General-Point Rewrite
+
+For a general product point `P = (P1, P2)` and fixed gluing helper
+`T1'' = (T1, T2)`, `ADDComponents(Pi, Ti, Ei)` returns `(ui, vi, wi)` such that
+the x-only coordinates of `Pi + Ti` and `Pi - Ti` are:
+
+```text
+Pi + Ti = (ui - vi : wi)
+Pi - Ti = (ui + vi : wi)
+```
+
+The product-theta inputs to `N` are:
+
+```text
+U = (u1*u2 + v1*v2, u1*w2, w1*u2, w1*w2)
+V = (v1*u2 + u1*v2, v1*w2, w1*v2, 0)
+```
+
+The second coordinate uses `w2`, not `w1`: the first elliptic theta numerator is
+paired with the second curve denominator, while the third coordinate uses the
+first curve denominator with the second curve numerator. This is the same
+product-coordinate convention used by the SQIsign source implementation.
+
+The scalar middle block is:
+
+```text
+A = N * U
+B = N * V
+D = S(A) - S(B)
+```
+
+with `S(X) = X * X` coordinate-wise. The 2x vector path should use the exact
+difference-of-squares identity:
+
+```text
+S(A) - S(B) = (A + B) * (A - B)
+            = N*(U + V) * N*(U - V)
+
+Up = N * (U + V)
+Um = N * (U - V)
+D  = Up * Um
+```
+
+This introduces no extra scale factor beyond the normal projective theta scale.
+It avoids materializing and squaring both `N*U` and `N*V`.
+
+For two evaluated points, the packed `U+V` product input is:
+
+```text
+A0 =
+[
+  u1^0+v1^0, u1^0+v1^0, w1^0,      w1^0      |
+  u1^1+v1^1, u1^1+v1^1, w1^1,      w1^1
+]
+
+B0 =
+[
+  u2^0+v2^0, w2^0,      u2^0+v2^0, w2^0      |
+  u2^1+v2^1, w2^1,      u2^1+v2^1, w2^1
+]
+```
+
+and the packed `U-V` product input is:
+
+```text
+A1 =
+[
+  u1^0-v1^0, u1^0-v1^0, w1^0,      w1^0      |
+  u1^1-v1^1, u1^1-v1^1, w1^1,      w1^1
+]
+
+B1 =
+[
+  u2^0-v2^0, w2^0,      u2^0-v2^0, w2^0      |
+  u2^1-v2^1, w2^1,      u2^1-v2^1, w2^1
+]
+```
+
+After applying `N` independently to both four-coordinate halves:
+
+```text
+Up8 = [ Up0^0, Up1^0, Up2^0, Up3^0 | Up0^1, Up1^1, Up2^1, Up3^1 ]
+Um8 = [ Um0^0, Um1^0, Um2^0, Um3^0 | Um0^1, Um1^1, Um2^1, Um3^1 ]
+D8  = Up8 * Um8
+```
+
+The remaining recovery is unchanged:
+
+```text
+T8   = H4x2(D8)
+T8   = T8 * [eta, eta, gamma, gamma | eta, eta, gamma, gamma]
+out8 = H4x2(T8)
+```
+
+Here `H4x2` means applying the theta Hadamard independently to the lower and
+upper four-coordinate halves; it is not an eight-lane Hadamard. The multiplier
+is the local reduced `J' = (gamma, gamma, eta, eta)` convention, so the first two
+coordinates are multiplied by `eta` and the last two by `gamma`.
+
+Implementation checks:
+
+1. Keep `N` block-wise: the same 4-by-4 matrix is applied independently to point
+   0 and point 1, with no cross-talk across the `point0 | point1` boundary.
+2. Keep both Hadamards block-wise as `H4x2`.
+3. Map logical lanes to the local physical vector ABI explicitly. Existing
+   `_SET(...)` helpers map arguments to physical channels `7..0`.
+4. Compare scalar and vector results as projective theta points after converting
+   field representations to a common canonical form. Do not compare RADIX-52
+   vector limbs directly with scalar RADIX-64 limbs.
+5. Keep the rewrite branch-free with respect to secret data.
 
 Do not force all gluing code into the generic `theta_generic_eval_2x/4x/8x`
 shape.  `GluingEval` has extra `ADDComponents`, cross-curve products, `N`

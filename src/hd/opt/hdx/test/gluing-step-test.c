@@ -3,6 +3,7 @@
 #include <hd.h>
 #include <hd_opt.h>
 #include <theta_isogenies.h>
+#include <ec_params.h>
 
 #include <inttypes.h>
 #include <stdint.h>
@@ -11,11 +12,36 @@
 #include <string.h>
 
 void base_change(theta_point_t *out, const theta_gluing_t *phi, const theta_couple_point_t *T);
+void gluing_eval_point(theta_point_t *image1,
+                       const theta_couple_point_t *P,
+                       const theta_couple_point_t *Pt,
+                       const theta_gluing_t *phi);
 void gluing_eval_point_special_case(theta_point_t *image,
                                     const theta_couple_point_t *P,
                                     const theta_gluing_t *phi);
+void gluing_eval_components_2x(theta_point_2x52_t *out,
+                               const fp8_52 *add_u,
+                               const fp8_52 *add_v,
+                               const fp8_52 *add_w,
+                               const vfp2_t *yyxx,
+                               const theta_change_matrix_2x52_t *N);
+
+void gluing_eval_2x(theta_point_2x52_t *out,
+                    const fp8_52 *PX,
+                    const fp8_52 *PY,
+                    const fp8_52 *PZ,
+                    const fp8_52 *QX,
+                    const fp8_52 *QY,
+                    const fp8_52 *QZ,
+                    const fp8_52 *A,
+                    const vfp2_t *yyxx,
+                    const theta_change_matrix_2x52_t *N);
 
 static void ref_change_of_basis_fragment(theta_gluing_t *phi);
+extern const ec_basis_t BASIS_EVEN;
+extern const ec_curve_t CURVE_E0;
+
+static void make_precomputation(theta_gluing_t *phi, int round);
 
 static volatile uint64_t bench_sink;
 
@@ -146,6 +172,56 @@ fp2_52to64(fp2_t *out, const fp2_52t *in)
 {
     mp_52to64(&out->re, &in->re);
     mp_52to64(&out->im, &in->im);
+}
+
+static void
+pack_fp2_4x2x1w(fp8_52 *out, const fp2_t in[4])
+{
+    fp2_52t a[4];
+
+    for (int lane = 0; lane < 4; lane++) {
+        fp2_64to52(&a[lane], &in[lane]);
+    }
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        out->limb[i] = _SET(a[0].im[i], a[0].re[i],
+                            a[1].im[i], a[1].re[i],
+                            a[2].im[i], a[2].re[i],
+                            a[3].im[i], a[3].re[i]);
+    }
+}
+
+static void
+unpack_fp2_4x2x1w(fp2_t out[4], const fp8_52 *in)
+{
+    fp2_52t a[4];
+
+    get_channel_8x1w(a[0].re, in, 6);
+    get_channel_8x1w(a[0].im, in, 7);
+    get_channel_8x1w(a[1].re, in, 4);
+    get_channel_8x1w(a[1].im, in, 5);
+    get_channel_8x1w(a[2].re, in, 2);
+    get_channel_8x1w(a[2].im, in, 3);
+    get_channel_8x1w(a[3].re, in, 0);
+    get_channel_8x1w(a[3].im, in, 1);
+
+    for (int lane = 0; lane < 4; lane++) {
+        fp2_52to64(&out[lane], &a[lane]);
+    }
+}
+
+static void
+pack_jac_4x2x1w(fp8_52 *PX, fp8_52 *PY, fp8_52 *PZ, const jac_point_t P[4])
+{
+    fp2_t x[4], y[4], z[4];
+
+    for (int lane = 0; lane < 4; lane++) {
+        fp2_copy(&x[lane], &P[lane].x);
+        fp2_copy(&y[lane], &P[lane].y);
+        fp2_copy(&z[lane], &P[lane].z);
+    }
+    pack_fp2_4x2x1w(PX, x);
+    pack_fp2_4x2x1w(PY, y);
+    pack_fp2_4x2x1w(PZ, z);
 }
 
 static void
@@ -376,6 +452,50 @@ compare_theta_pair(const theta_point_t got[2], const theta_point_t want[2])
 }
 
 static int
+compare_theta_point_projective(const theta_point_t *got, const theta_point_t *want, int point)
+{
+    int base = -1;
+    fp2_t lhs, rhs;
+
+    for (int coord = 0; coord < 4; coord++) {
+        if (!fp2_is_zero(theta_coord_const(got, coord)) && !fp2_is_zero(theta_coord_const(want, coord))) {
+            base = coord;
+            break;
+        }
+    }
+    if (base < 0) {
+        for (int coord = 0; coord < 4; coord++) {
+            if (!fp2_is_zero(theta_coord_const(got, coord)) || !fp2_is_zero(theta_coord_const(want, coord))) {
+                printf("projective theta mismatch point=%d: no common nonzero coordinate\n", point);
+                return 0;
+            }
+        }
+        return 1;
+    }
+
+    for (int coord = 0; coord < 4; coord++) {
+        fp2_mul(&lhs, theta_coord_const(got, coord), theta_coord_const(want, base));
+        fp2_mul(&rhs, theta_coord_const(want, coord), theta_coord_const(got, base));
+        if (!fp2_is_equal(&lhs, &rhs)) {
+            printf("projective theta mismatch point=%d coord=%d base=%d\n", point, coord, base);
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int
+compare_theta_pair_projective(const theta_point_t got[2], const theta_point_t want[2])
+{
+    for (int point = 0; point < 2; point++) {
+        if (!compare_theta_point_projective(&got[point], &want[point], point)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int
 compare_theta_four(const theta_point_t got[4], const theta_point_t want[4])
 {
     for (int point = 0; point < 4; point++) {
@@ -387,6 +507,84 @@ compare_theta_four(const theta_point_t got[4], const theta_point_t want[4])
         }
     }
     return 1;
+}
+
+static void
+apply_change_matrix(theta_point_t *out, const theta_gluing_t *phi, const fp2_t in[4])
+{
+    fp2_t acc, term;
+
+    for (int row = 0; row < 4; row++) {
+        fp2_mul(&acc, in, gluing_matrix_coord_const(phi, row, 0));
+        for (int col = 1; col < 4; col++) {
+            fp2_mul(&term, &in[col], gluing_matrix_coord_const(phi, row, col));
+            fp2_add(&acc, &acc, &term);
+        }
+        fp2_copy(theta_coord(out, row), &acc);
+    }
+}
+
+static void
+ref_gluing_eval_components(theta_point_t out[2],
+                           const add_components_t comp[4],
+                           const fp2_t yy[2],
+                           const fp2_t xx[2],
+                           const theta_gluing_t *phi)
+{
+    fp2_t u1p, u2p, u1m, u2m, Up_in[4], Um_in[4];
+    theta_point_t Up, Um, D, T;
+
+    for (int point = 0; point < 2; point++) {
+        const add_components_t *c1 = &comp[2 * point];
+        const add_components_t *c2 = &comp[2 * point + 1];
+
+        fp2_add(&u1p, &c1->u, &c1->v);
+        fp2_add(&u2p, &c2->u, &c2->v);
+        fp2_sub(&u1m, &c1->u, &c1->v);
+        fp2_sub(&u2m, &c2->u, &c2->v);
+
+        fp2_mul(&Up_in[0], &u1p, &u2p);
+        fp2_mul(&Up_in[1], &u1p, &c2->w);
+        fp2_mul(&Up_in[2], &c1->w, &u2p);
+        fp2_mul(&Up_in[3], &c1->w, &c2->w);
+
+        fp2_mul(&Um_in[0], &u1m, &u2m);
+        fp2_mul(&Um_in[1], &u1m, &c2->w);
+        fp2_mul(&Um_in[2], &c1->w, &u2m);
+        fp2_mul(&Um_in[3], &c1->w, &c2->w);
+
+        apply_change_matrix(&Up, phi, Up_in);
+        apply_change_matrix(&Um, phi, Um_in);
+
+        fp2_mul(&D.x, &Up.x, &Um.x);
+        fp2_mul(&D.y, &Up.y, &Um.y);
+        fp2_mul(&D.z, &Up.z, &Um.z);
+        fp2_mul(&D.t, &Up.t, &Um.t);
+
+        hadamard(&T, &D);
+        fp2_mul(&T.x, &T.x, &yy[point]);
+        fp2_mul(&T.y, &T.y, &yy[point]);
+        fp2_mul(&T.z, &T.z, &xx[point]);
+        fp2_mul(&T.t, &T.t, &xx[point]);
+        hadamard(&out[point], &T);
+    }
+}
+
+static void
+pack_yyxx_2x(vfp2_t *out, const fp2_t yy[2], const fp2_t xx[2])
+{
+    fp2_52t Y[2], X[2];
+
+    for (int point = 0; point < 2; point++) {
+        fp2_64to52(&Y[point], &yy[point]);
+        fp2_64to52(&X[point], &xx[point]);
+    }
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        out->re.limb[i] = _SET(Y[0].re[i], Y[0].re[i], X[0].re[i], X[0].re[i],
+                               Y[1].re[i], Y[1].re[i], X[1].re[i], X[1].re[i]);
+        out->im.limb[i] = _SET(Y[0].im[i], Y[0].im[i], X[0].im[i], X[0].im[i],
+                               Y[1].im[i], Y[1].im[i], X[1].im[i], X[1].im[i]);
+    }
 }
 
 static int
@@ -506,13 +704,35 @@ bench_ref_change_of_basis(theta_gluing_t *phi, int reps)
 }
 
 static uint64_t
-bench_changeofbasis_1x8x1x1w(const theta_gluing_t *phi, int reps)
+bench_ref_change_of_basis_from8(theta_gluing_t *phi,
+                                const theta_couple_point_t *K1_8,
+                                const theta_couple_point_t *K2_8,
+                                int reps)
+{
+    theta_gluing_t out = *phi;
+    int64_t start = cpucycles();
+
+    for (int r = 0; r < reps; r++) {
+        double_couple_point(&out.K1_4, &out.domain, K1_8);
+        double_couple_point(&out.K2_4, &out.domain, K2_8);
+        ref_change_of_basis_fragment(&out);
+        bench_sink ^= out.M00.re[0];
+        bench_sink ^= out.M33.im[0];
+    }
+    return (uint64_t)(cpucycles() - start);
+}
+
+static uint64_t
+bench_changeofbasis_1x8x1x1w(const theta_gluing_t *phi,
+                             const theta_couple_point_t *K1_8,
+                             const theta_couple_point_t *K2_8,
+                             int reps)
 {
     theta_change_matrix_4x52_t out;
     int64_t start = cpucycles();
 
     for (int r = 0; r < reps; r++) {
-        gluing_changeofbasis_1x8x1x1w(&out, &phi->domain, &phi->K1_4, &phi->K2_4);
+        gluing_changeofbasis_1x8x1x1w(&out, &phi->domain, K1_8, K2_8);
         bench_sink ^= ((uint64_t *)&out.xy_column[0].re.limb[0])[0];
         bench_sink ^= ((uint64_t *)&out.zt_column[3].im.limb[0])[0];
     }
@@ -755,6 +975,400 @@ ref_change_of_basis_fragment(theta_gluing_t *phi)
 }
 
 static void
+make_jac_addcomponents_fixture(ec_curve_t *curve, jac_point_t P[4], jac_point_t Q[4])
+{
+    memset(curve, 0, sizeof(*curve));
+    fp2_set_one(&curve->C);
+    fp2_set_pair(&curve->A, 101, 103);
+
+    for (int lane = 0; lane < 4; lane++) {
+        digit_t p = (digit_t)(11 + 31 * lane);
+        digit_t q = (digit_t)(19 + 37 * lane);
+
+        fp2_set_pair(&P[lane].x, p, (digit_t)(p + 1));
+        fp2_set_pair(&P[lane].y, (digit_t)(p + 3), (digit_t)(p + 5));
+        fp2_set_pair(&P[lane].z, (digit_t)(p + 7), (digit_t)(p + 11));
+        fp2_set_pair(&Q[lane].x, q, (digit_t)(q + 1));
+        fp2_set_pair(&Q[lane].y, (digit_t)(q + 3), (digit_t)(q + 5));
+        fp2_set_pair(&Q[lane].z, (digit_t)(q + 7), (digit_t)(q + 11));
+    }
+}
+
+static int
+check_jac_addcomponents_4x2x1w(void)
+{
+    ec_curve_t curve;
+    jac_point_t P[4], Q[4];
+    add_components_t want[4];
+    fp2_t A[4], got_u[4], got_v[4], got_w[4];
+    fp8_52 PX, PY, PZ, QX, QY, QZ, Av, U, V, W;
+
+    make_jac_addcomponents_fixture(&curve, P, Q);
+    for (int lane = 0; lane < 4; lane++) {
+        jac_to_xz_add_components(&want[lane], &P[lane], &Q[lane], &curve);
+        fp2_copy(&A[lane], &curve.A);
+    }
+
+    pack_jac_4x2x1w(&PX, &PY, &PZ, P);
+    pack_jac_4x2x1w(&QX, &QY, &QZ, Q);
+    pack_fp2_4x2x1w(&Av, A);
+    jac_addcomponents_4x2x1w(&U, &V, &W, &PX, &PY, &PZ, &QX, &QY, &QZ, &Av);
+    unpack_fp2_4x2x1w(got_u, &U);
+    unpack_fp2_4x2x1w(got_v, &V);
+    unpack_fp2_4x2x1w(got_w, &W);
+
+    for (int lane = 0; lane < 4; lane++) {
+        if (!fp2_is_equal(&got_u[lane], &want[lane].u)) {
+            printf("jac_addcomponents_4x2x1w u mismatch lane=%d\n", lane);
+            return 0;
+        }
+        if (!fp2_is_equal(&got_v[lane], &want[lane].v)) {
+            printf("jac_addcomponents_4x2x1w v mismatch lane=%d\n", lane);
+            return 0;
+        }
+        if (!fp2_is_equal(&got_w[lane], &want[lane].w)) {
+            printf("jac_addcomponents_4x2x1w w mismatch lane=%d\n", lane);
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static uint64_t
+bench_ref_gluing_eval_components_2x(const add_components_t comp[4],
+                                    const fp2_t yy[2],
+                                    const fp2_t xx[2],
+                                    const theta_gluing_t *phi,
+                                    int reps)
+{
+    theta_point_t out[2];
+    int64_t start = cpucycles();
+
+    for (int r = 0; r < reps; r++) {
+        ref_gluing_eval_components(out, comp, yy, xx, phi);
+        bench_sink ^= out[0].x.re[0];
+        bench_sink ^= out[0].z.im[0];
+        bench_sink ^= out[1].y.re[0];
+    }
+    return (uint64_t)(cpucycles() - start);
+}
+
+static uint64_t
+bench_gluing_eval_components_2x(const fp8_52 *U,
+                                const fp8_52 *V,
+                                const fp8_52 *W,
+                                const vfp2_t *yyxx,
+                                const theta_change_matrix_2x52_t *N,
+                                int reps)
+{
+    theta_point_2x52_t out;
+    int64_t start = cpucycles();
+
+    for (int r = 0; r < reps; r++) {
+        gluing_eval_components_2x(&out, U, V, W, yyxx, N);
+        bench_sink ^= ((uint64_t *)&out.c.re.limb[0])[0];
+        bench_sink ^= ((uint64_t *)&out.c.im.limb[0])[0];
+    }
+    return (uint64_t)(cpucycles() - start);
+}
+
+static int
+check_gluing_eval_components_2x(void)
+{
+    theta_gluing_t phi;
+    theta_change_matrix_2x52_t packed_N;
+    theta_point_2x52_t packed_out;
+    theta_point_t got[2], want[2];
+    ec_curve_t curve;
+    jac_point_t P[4], Q[4];
+    add_components_t comp[4];
+    fp2_t A[4], yy[2], xx[2];
+    fp8_52 PX, PY, PZ, QX, QY, QZ, Av, U, V, W;
+    vfp2_t yyxx;
+
+    for (int round = 0; round < 6; round++) {
+        make_matrix(&phi, round + 3);
+        make_jac_addcomponents_fixture(&curve, P, Q);
+        fp2_set_pair(&yy[0], (digit_t)(307 + round), (digit_t)(311 + round));
+        fp2_set_pair(&xx[0], (digit_t)(313 + round), (digit_t)(317 + round));
+        fp2_set_pair(&yy[1], (digit_t)(331 + round), (digit_t)(337 + round));
+        fp2_set_pair(&xx[1], (digit_t)(347 + round), (digit_t)(349 + round));
+
+        for (int lane = 0; lane < 4; lane++) {
+            jac_to_xz_add_components(&comp[lane], &P[lane], &Q[lane], &curve);
+            fp2_copy(&A[lane], &curve.A);
+        }
+
+        ref_gluing_eval_components(want, comp, yy, xx, &phi);
+        pack_jac_4x2x1w(&PX, &PY, &PZ, P);
+        pack_jac_4x2x1w(&QX, &QY, &QZ, Q);
+        pack_fp2_4x2x1w(&Av, A);
+        jac_addcomponents_4x2x1w(&U, &V, &W, &PX, &PY, &PZ, &QX, &QY, &QZ, &Av);
+        pack_change_matrix_2x(&packed_N, &phi);
+        pack_yyxx_2x(&yyxx, yy, xx);
+        gluing_eval_components_2x(&packed_out, &U, &V, &W, &yyxx, &packed_N);
+        unpack_2x(got, &packed_out);
+
+        if (!compare_theta_pair(got, want)) {
+            printf("gluing_eval_components_2x round=%d\n", round);
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static const ec_curve_t *
+legacy_lane_curve(const theta_gluing_t *phi, int lane)
+{
+    return (lane & 1) ? &phi->domain.E2 : &phi->domain.E1;
+}
+
+static void
+legacy_eval_from_jac(theta_point_t out[2], const theta_gluing_t *phi, const jac_point_t P[4])
+{
+    theta_couple_point_t P_xz, Pt_xz;
+    jac_point_t sum;
+
+    for (int point = 0; point < 2; point++) {
+        int left = 2 * point;
+        int right = left + 1;
+
+        jac_to_xz(&P_xz.P1, &P[left]);
+        jac_to_xz(&P_xz.P2, &P[right]);
+        ADD(&sum, &P[left], &phi->xyK1_4.P1, &phi->domain.E1);
+        jac_to_xz(&Pt_xz.P1, &sum);
+        ADD(&sum, &P[right], &phi->xyK1_4.P2, &phi->domain.E2);
+        jac_to_xz(&Pt_xz.P2, &sum);
+        gluing_eval_point(&out[point], &P_xz, &Pt_xz, phi);
+    }
+}
+
+static void
+legacy_components_from_jac(add_components_t comp[4], fp2_t A[4], const theta_gluing_t *phi, const jac_point_t P[4], const jac_point_t K[4])
+{
+    for (int lane = 0; lane < 4; lane++) {
+        const ec_curve_t *curve = legacy_lane_curve(phi, lane);
+        jac_to_xz_add_components(&comp[lane], &P[lane], &K[lane], curve);
+        fp2_copy(&A[lane], &curve->A);
+    }
+}
+
+static uint64_t
+bench_ref_oracle_gluing_eval_2x(const theta_gluing_t *phi,
+                                const jac_point_t P[4],
+                                const jac_point_t K[4],
+                                const fp2_t yy[2],
+                                const fp2_t xx[2],
+                                int reps)
+{
+    add_components_t comp[4];
+    theta_point_t out[2];
+    int64_t start = cpucycles();
+
+    for (int r = 0; r < reps; r++) {
+        for (int lane = 0; lane < 4; lane++) {
+            jac_to_xz_add_components(&comp[lane], &P[lane], &K[lane], legacy_lane_curve(phi, lane));
+        }
+        ref_gluing_eval_components(out, comp, yy, xx, phi);
+        bench_sink ^= out[0].x.re[0];
+        bench_sink ^= out[0].z.im[0];
+        bench_sink ^= out[1].y.re[0];
+    }
+    return (uint64_t)(cpucycles() - start);
+}
+
+static uint64_t
+bench_ref_legacy_gluing_eval_2x(const theta_gluing_t *phi, const jac_point_t P[4], int reps)
+{
+    theta_point_t out[2];
+    int64_t start = cpucycles();
+
+    for (int r = 0; r < reps; r++) {
+        legacy_eval_from_jac(out, phi, P);
+        bench_sink ^= out[0].x.re[0];
+        bench_sink ^= out[0].z.im[0];
+        bench_sink ^= out[1].y.re[0];
+    }
+    return (uint64_t)(cpucycles() - start);
+}
+
+static uint64_t
+bench_vec_legacy_gluing_eval_2x(const fp8_52 *PX,
+                                const fp8_52 *PY,
+                                const fp8_52 *PZ,
+                                const fp8_52 *QX,
+                                const fp8_52 *QY,
+                                const fp8_52 *QZ,
+                                const fp8_52 *Av,
+                                const vfp2_t *yyxx,
+                                const theta_change_matrix_2x52_t *N,
+                                int reps)
+{
+    fp8_52 U, V, W;
+    theta_point_2x52_t out;
+    int64_t start = cpucycles();
+
+    for (int r = 0; r < reps; r++) {
+        gluing_eval_2x(&out, PX, PY, PZ, QX, QY, QZ, Av, yyxx, N);
+        bench_sink ^= ((uint64_t *)&out.c.re.limb[0])[0];
+        bench_sink ^= ((uint64_t *)&out.c.im.limb[0])[0];
+    }
+    return (uint64_t)(cpucycles() - start);
+}
+
+static int
+make_real_gluing_eval_fixture(theta_gluing_t *phi, jac_point_t P[4], jac_point_t K[4], fp2_t A[4], fp2_t yy[2], fp2_t xx[2])
+{
+    theta_couple_curve_t E12;
+    ec_basis_t basis;
+    jac_point_t xyP, xyQ, xyP8, xyQ8;
+    theta_couple_jac_point_t xyK1_8, xyK2_8;
+    theta_point_t TT1, TT2;
+    fp2_t gamma, eta;
+
+    E12.E1 = CURVE_E0;
+    E12.E2 = CURVE_E0;
+    copy_point(&basis.P, &BASIS_EVEN.P);
+    copy_point(&basis.Q, &BASIS_EVEN.Q);
+    copy_point(&basis.PmQ, &BASIS_EVEN.PmQ);
+    lift_basis(&xyP, &xyQ, &basis, &E12.E1);
+
+    xyP8 = xyP;
+    xyQ8 = xyQ;
+    for (int i = 0; i < TORSION_PLUS_EVEN_POWER - 3; i++) {
+        DBL(&xyP8, &xyP8, &E12.E1);
+        DBL(&xyQ8, &xyQ8, &E12.E1);
+    }
+
+    xyK1_8.P1 = xyP8;
+    xyK1_8.P2 = xyQ8;
+    xyK2_8.P1 = xyQ8;
+    xyK2_8.P2 = xyP8;
+    gluing_comput(phi, &E12, &xyK1_8, &xyK2_8);
+    if (phi->zero_idx != 3) {
+        printf("real gluing fixture zero_idx=%d; current packed J' test expects zero_idx=3\n", phi->zero_idx);
+        return 0;
+    }
+
+    P[0] = xyP;
+    P[1] = xyQ;
+    P[2] = xyQ;
+    P[3] = xyP;
+    K[0] = xyK1_8.P1;
+    K[1] = xyK1_8.P2;
+    K[2] = xyK1_8.P1;
+    K[3] = xyK1_8.P2;
+    fp2_copy(&A[0], &phi->domain.E1.A);
+    fp2_copy(&A[1], &phi->domain.E2.A);
+    fp2_copy(&A[2], &phi->domain.E1.A);
+    fp2_copy(&A[3], &phi->domain.E2.A);
+
+    to_squared_theta(&TT1, &phi->T1_8);
+    to_squared_theta(&TT2, &phi->T2_8);
+    fp2_mul(&gamma, &TT1.x, &TT2.z);
+    fp2_mul(&eta, &TT1.z, &TT2.x);
+    for (int point = 0; point < 2; point++) {
+        fp2_copy(&yy[point], &eta);
+        fp2_copy(&xx[point], &gamma);
+    }
+    return 1;
+}
+
+static int
+check_gluing_eval_components_vs_legacy_ref(void)
+{
+    theta_gluing_t phi;
+    theta_change_matrix_2x52_t packed_N;
+    theta_point_2x52_t packed_out;
+    theta_point_t got[2], want[2];
+    jac_point_t P[4], K[4];
+    add_components_t comp[4];
+    fp2_t A[4], yy[2], xx[2];
+    fp8_52 PX, PY, PZ, QX, QY, QZ, Av, U, V, W;
+    vfp2_t yyxx;
+
+    if (!make_real_gluing_eval_fixture(&phi, P, K, A, yy, xx)) {
+        return 0;
+    }
+
+    legacy_components_from_jac(comp, A, &phi, P, K);
+    legacy_eval_from_jac(want, &phi, P);
+    ref_gluing_eval_components(got, comp, yy, xx, &phi);
+    if (!compare_theta_pair_projective(got, want)) {
+        printf("scalar components vs legacy gluing_eval_point real fixture zero_idx=%d\n", phi.zero_idx);
+        return 0;
+    }
+
+    pack_jac_4x2x1w(&PX, &PY, &PZ, P);
+    pack_jac_4x2x1w(&QX, &QY, &QZ, K);
+    pack_fp2_4x2x1w(&Av, A);
+    jac_addcomponents_4x2x1w(&U, &V, &W, &PX, &PY, &PZ, &QX, &QY, &QZ, &Av);
+    pack_change_matrix_2x(&packed_N, &phi);
+    pack_yyxx_2x(&yyxx, yy, xx);
+    gluing_eval_components_2x(&packed_out, &U, &V, &W, &yyxx, &packed_N);
+    unpack_2x(got, &packed_out);
+
+    if (!compare_theta_pair_projective(got, want)) {
+        printf("gluing_eval_components_2x vs legacy gluing_eval_point real fixture zero_idx=%d\n", phi.zero_idx);
+        return 0;
+    }
+
+    gluing_eval_2x(&packed_out, &PX, &PY, &PZ, &QX, &QY, &QZ, &Av, &yyxx, &packed_N);
+    theta_point_t wrapped[2];
+    unpack_2x(wrapped, &packed_out);
+    if (!compare_theta_pair(wrapped, got)) {
+        printf("gluing_eval_2x wrapper mismatch against split vector path real fixture zero_idx=%d\n", phi.zero_idx);
+        return 0;
+    }
+    if (!compare_theta_pair_projective(wrapped, want)) {
+        printf("gluing_eval_2x wrapper vs legacy gluing_eval_point real fixture zero_idx=%d\n", phi.zero_idx);
+        return 0;
+    }
+    return 1;
+}
+
+static uint64_t
+bench_ref_jac_addcomponents_4x2x1w(const ec_curve_t *curve, const jac_point_t P[4], const jac_point_t Q[4], int reps)
+{
+    add_components_t out[4];
+    int64_t start = cpucycles();
+
+    for (int r = 0; r < reps; r++) {
+        for (int lane = 0; lane < 4; lane++) {
+            jac_to_xz_add_components(&out[lane], &P[lane], &Q[lane], curve);
+            bench_sink ^= out[lane].u.re[0];
+            bench_sink ^= out[lane].v.im[0];
+            bench_sink ^= out[lane].w.re[0];
+        }
+    }
+    return (uint64_t)(cpucycles() - start);
+}
+
+static uint64_t
+bench_jac_addcomponents_4x2x1w(const ec_curve_t *curve, const jac_point_t P[4], const jac_point_t Q[4], int reps)
+{
+    fp2_t A[4];
+    fp8_52 PX, PY, PZ, QX, QY, QZ, Av, U, V, W;
+    int64_t start;
+
+    for (int lane = 0; lane < 4; lane++) {
+        fp2_copy(&A[lane], &curve->A);
+    }
+    pack_jac_4x2x1w(&PX, &PY, &PZ, P);
+    pack_jac_4x2x1w(&QX, &QY, &QZ, Q);
+    pack_fp2_4x2x1w(&Av, A);
+
+    start = cpucycles();
+    for (int r = 0; r < reps; r++) {
+        jac_addcomponents_4x2x1w(&U, &V, &W, &PX, &PY, &PZ, &QX, &QY, &QZ, &Av);
+        bench_sink ^= ((uint64_t *)&U.limb[0])[0];
+        bench_sink ^= ((uint64_t *)&V.limb[0])[0];
+        bench_sink ^= ((uint64_t *)&W.limb[0])[0];
+    }
+    return (uint64_t)(cpucycles() - start);
+}
+
+static void
 make_precomputation(theta_gluing_t *phi, int round)
 {
     theta_point_t *I = &phi->precomputation;
@@ -825,6 +1439,16 @@ main(int argc, char **argv)
     vfp2_t packed_codomain_l;
     fp2_t want_codomain_l[8];
 
+    if (!check_jac_addcomponents_4x2x1w()) {
+        return 1;
+    }
+    if (!check_gluing_eval_components_2x()) {
+        return 1;
+    }
+    if (!check_gluing_eval_components_vs_legacy_ref()) {
+        return 1;
+    }
+
     for (int round = 0; round < 6; round++) {
         make_matrix(&phi, round);
         make_precomputation(&phi, round);
@@ -884,12 +1508,16 @@ main(int argc, char **argv)
             return 1;
         }
 
+        theta_couple_point_t K1_8 = T[0];
+        theta_couple_point_t K2_8 = T[1];
         theta_gluing_t ref_phi = phi;
+        double_couple_point(&ref_phi.K1_4, &ref_phi.domain, &K1_8);
+        double_couple_point(&ref_phi.K2_4, &ref_phi.domain, &K2_8);
         ref_change_of_basis_fragment(&ref_phi);
         for (int point = 0; point < 4; point++) {
             base_change(&want[point], &ref_phi, &T[point]);
         }
-        gluing_changeofbasis_1x8x1x1w(&packed_N4, &ref_phi.domain, &ref_phi.K1_4, &ref_phi.K2_4);
+        gluing_changeofbasis_1x8x1x1w(&packed_N4, &ref_phi.domain, &K1_8, &K2_8);
         theta_gluing_t got_phi;
         unpack_change_matrix_4x(&got_phi, &packed_N4);
         if (!compare_change_matrix(&got_phi, &ref_phi)) {
@@ -926,17 +1554,85 @@ main(int argc, char **argv)
     pack_product_point_4x(&packed_T4, T);
     pack_change_matrix_4x(&packed_N4, &phi);
 
+    theta_couple_point_t bench_K1_8 = T[0];
+    theta_couple_point_t bench_K2_8 = T[1];
+    theta_gluing_t bench_basis_phi = phi;
+    double_couple_point(&bench_basis_phi.K1_4, &bench_basis_phi.domain, &bench_K1_8);
+    double_couple_point(&bench_basis_phi.K2_4, &bench_basis_phi.domain, &bench_K2_8);
+
+    ec_curve_t jac_add_curve;
+    jac_point_t jac_add_P[4], jac_add_Q[4];
+    make_jac_addcomponents_fixture(&jac_add_curve, jac_add_P, jac_add_Q);
+
     uint64_t scalar_cycles = bench_scalar_base_change_4x(&phi, T, reps);
-    uint64_t ref_basis_cycles = bench_ref_change_of_basis(&phi, reps);
-    uint64_t fused_basis_cycles = bench_changeofbasis_1x8x1x1w(&phi, reps);
+    uint64_t ref_basis_cycles = bench_ref_change_of_basis(&bench_basis_phi, reps);
+    uint64_t ref_basis_full_cycles = bench_ref_change_of_basis_from8(&bench_basis_phi, &bench_K1_8, &bench_K2_8, reps);
+    uint64_t fused_basis_cycles = bench_changeofbasis_1x8x1x1w(&bench_basis_phi, &bench_K1_8, &bench_K2_8, reps);
     uint64_t ref_codomain_cycles = bench_ref_gluing_codomain_2x(&phi, T, reps);
     uint64_t gluing_codomain_cycles = bench_gluing_codomain_2x(&packed_T[0], &packed_N2, reps);
     uint64_t gluing_2x_cycles = bench_gluing_2x_as_4x(packed_T, &packed_N2, reps);
     uint64_t gluing_4x_cycles = bench_gluing_4x(&packed_T4, &packed_N4, reps);
     uint64_t ref_special_cycles = bench_ref_gluing_eval_special_2x(&phi, special_T, reps);
     uint64_t gluing_special_2x_cycles = bench_gluing_eval_special_2x(&packed_special_T, &packed_I2, &packed_N2, reps);
+    add_components_t eval_comp[4];
+    fp2_t eval_A[4], eval_yy[2], eval_xx[2];
+    fp8_52 eval_PX, eval_PY, eval_PZ, eval_QX, eval_QY, eval_QZ, eval_Av, eval_U, eval_V, eval_W;
+    vfp2_t eval_yyxx;
+    theta_change_matrix_2x52_t eval_N2;
+    for (int lane = 0; lane < 4; lane++) {
+        jac_to_xz_add_components(&eval_comp[lane], &jac_add_P[lane], &jac_add_Q[lane], &jac_add_curve);
+        fp2_copy(&eval_A[lane], &jac_add_curve.A);
+    }
+    fp2_set_pair(&eval_yy[0], 307, 311);
+    fp2_set_pair(&eval_xx[0], 313, 317);
+    fp2_set_pair(&eval_yy[1], 331, 337);
+    fp2_set_pair(&eval_xx[1], 347, 349);
+    pack_jac_4x2x1w(&eval_PX, &eval_PY, &eval_PZ, jac_add_P);
+    pack_jac_4x2x1w(&eval_QX, &eval_QY, &eval_QZ, jac_add_Q);
+    pack_fp2_4x2x1w(&eval_Av, eval_A);
+    jac_addcomponents_4x2x1w(&eval_U, &eval_V, &eval_W, &eval_PX, &eval_PY, &eval_PZ, &eval_QX, &eval_QY, &eval_QZ, &eval_Av);
+    pack_yyxx_2x(&eval_yyxx, eval_yy, eval_xx);
+    pack_change_matrix_2x(&eval_N2, &phi);
+
+    theta_gluing_t legacy_phi;
+    jac_point_t legacy_P[4], legacy_K[4];
+    fp2_t legacy_A[4], legacy_yy[2], legacy_xx[2];
+    fp8_52 legacy_PX, legacy_PY, legacy_PZ, legacy_QX, legacy_QY, legacy_QZ, legacy_Av;
+    vfp2_t legacy_yyxx;
+    theta_change_matrix_2x52_t legacy_N2;
+    if (!make_real_gluing_eval_fixture(&legacy_phi, legacy_P, legacy_K, legacy_A, legacy_yy, legacy_xx)) {
+        return 1;
+    }
+    pack_jac_4x2x1w(&legacy_PX, &legacy_PY, &legacy_PZ, legacy_P);
+    pack_jac_4x2x1w(&legacy_QX, &legacy_QY, &legacy_QZ, legacy_K);
+    pack_fp2_4x2x1w(&legacy_Av, legacy_A);
+    pack_yyxx_2x(&legacy_yyxx, legacy_yy, legacy_xx);
+    pack_change_matrix_2x(&legacy_N2, &legacy_phi);
+
+    uint64_t ref_jac_add_cycles = bench_ref_jac_addcomponents_4x2x1w(&jac_add_curve, jac_add_P, jac_add_Q, reps);
+    uint64_t vec_jac_add_cycles = bench_jac_addcomponents_4x2x1w(&jac_add_curve, jac_add_P, jac_add_Q, reps);
+    uint64_t ref_eval_components_cycles = bench_ref_gluing_eval_components_2x(eval_comp, eval_yy, eval_xx, &phi, reps);
+    uint64_t vec_eval_components_cycles = bench_gluing_eval_components_2x(&eval_U, &eval_V, &eval_W, &eval_yyxx, &eval_N2, reps);
+    uint64_t ref_oracle_eval_cycles = bench_ref_oracle_gluing_eval_2x(&legacy_phi,
+                                                                        legacy_P,
+                                                                        legacy_K,
+                                                                        legacy_yy,
+                                                                        legacy_xx,
+                                                                        reps);
+    uint64_t ref_legacy_eval_cycles = bench_ref_legacy_gluing_eval_2x(&legacy_phi, legacy_P, reps);
+    uint64_t vec_legacy_eval_cycles = bench_vec_legacy_gluing_eval_2x(&legacy_PX,
+                                                                      &legacy_PY,
+                                                                      &legacy_PZ,
+                                                                      &legacy_QX,
+                                                                      &legacy_QY,
+                                                                      &legacy_QZ,
+                                                                      &legacy_Av,
+                                                                      &legacy_yyxx,
+                                                                      &legacy_N2,
+                                                                      reps);
     double scalar_batch = (double)scalar_cycles / (double)reps;
     double ref_basis_batch = (double)ref_basis_cycles / (double)reps;
+    double ref_basis_full_batch = (double)ref_basis_full_cycles / (double)reps;
     double fused_basis_batch = (double)fused_basis_cycles / (double)reps;
     double ref_codomain_batch = (double)ref_codomain_cycles / (double)reps;
     double gluing_codomain_batch = (double)gluing_codomain_cycles / (double)reps;
@@ -944,12 +1640,55 @@ main(int argc, char **argv)
     double gluing_4x_batch = (double)gluing_4x_cycles / (double)reps;
     double ref_special_batch = (double)ref_special_cycles / (double)reps;
     double gluing_special_2x_batch = (double)gluing_special_2x_cycles / (double)reps;
+    double ref_jac_add_batch = (double)ref_jac_add_cycles / (double)reps;
+    double vec_jac_add_batch = (double)vec_jac_add_cycles / (double)reps;
+    double ref_eval_components_batch = (double)ref_eval_components_cycles / (double)reps;
+    double vec_eval_components_batch = (double)vec_eval_components_cycles / (double)reps;
+    double ref_oracle_eval_batch = (double)ref_oracle_eval_cycles / (double)reps;
+    double ref_legacy_eval_batch = (double)ref_legacy_eval_cycles / (double)reps;
+    double vec_legacy_eval_batch = (double)vec_legacy_eval_cycles / (double)reps;
 
-    printf("hd gluing changeofbasis_1x8x1x1w avg %s: ref_fragment=%.2f fused=%.2f speedup=%.2fx reps=%d sink=%" PRIu64 "\n",
+    printf("hd gluing_eval_components_2x core avg %s: ref_scalar_2point_batch=%.2f ref_scalar_point=%.2f vector_2x_batch=%.2f vector_point=%.2f speedup=%.2fx reps=%d sink=%" PRIu64 "\n",
+           BENCH_UNITS,
+           ref_eval_components_batch,
+           ref_eval_components_batch / 2.0,
+           vec_eval_components_batch,
+           vec_eval_components_batch / 2.0,
+           ref_eval_components_batch / vec_eval_components_batch,
+           reps,
+           bench_sink);
+    printf("hd gluing_eval_2x scalar-oracle avg %s: ref_scalar_addcomponents_eval_2point_batch=%.2f ref_scalar_point=%.2f vector_gluing_eval_2x_batch=%.2f vector_point=%.2f speedup=%.2fx reps=%d sink=%" PRIu64 "\n",
+           BENCH_UNITS,
+           ref_oracle_eval_batch,
+           ref_oracle_eval_batch / 2.0,
+           vec_legacy_eval_batch,
+           vec_legacy_eval_batch / 2.0,
+           ref_oracle_eval_batch / vec_legacy_eval_batch,
+           reps,
+           bench_sink);
+    printf("hd gluing_eval_2x legacy-ref avg %s: ref_legacy_jacadd_eval_2point_batch=%.2f ref_legacy_point=%.2f vector_gluing_eval_2x_batch=%.2f vector_point=%.2f speedup=%.2fx reps=%d sink=%" PRIu64 "\n",
+           BENCH_UNITS,
+           ref_legacy_eval_batch,
+           ref_legacy_eval_batch / 2.0,
+           vec_legacy_eval_batch,
+           vec_legacy_eval_batch / 2.0,
+           ref_legacy_eval_batch / vec_legacy_eval_batch,
+           reps,
+           bench_sink);
+    printf("hd gluing jac_addcomponents_4x2x1w avg %s: ref_scalar_4call=%.2f vector_packed_4x=%.2f speedup=%.2fx reps=%d sink=%" PRIu64 "\n",
+           BENCH_UNITS,
+           ref_jac_add_batch,
+           vec_jac_add_batch,
+           ref_jac_add_batch / vec_jac_add_batch,
+           reps,
+           bench_sink);
+    printf("hd gluing changeofbasis_1x8x1x1w avg %s: ref_core=%.2f ref_full_from8=%.2f fused=%.2f speedup_vs_core=%.2fx speedup_vs_full=%.2fx reps=%d sink=%" PRIu64 "\n",
            BENCH_UNITS,
            ref_basis_batch,
+           ref_basis_full_batch,
            fused_basis_batch,
            ref_basis_batch / fused_basis_batch,
+           ref_basis_full_batch / fused_basis_batch,
            reps,
            bench_sink);
     printf("hd gluing_codomain_lowlat_1x8x1x1w avg %s: ref_scalar_2point_batch=%.2f ref_scalar_point=%.2f vector_2x_batch=%.2f vector_point=%.2f speedup=%.2fx reps=%d sink=%" PRIu64 "\n",

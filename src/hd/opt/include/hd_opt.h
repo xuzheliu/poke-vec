@@ -103,13 +103,39 @@ void gluing_eval_special_2x(theta_point_2x52_t *out,
                             const theta_product_point_2x52_t *P,
                             const theta_point_2x52_t *I,
                             const theta_change_matrix_2x52_t *N);
+void gluing_eval_components_2x(theta_point_2x52_t *out,
+                                const fp8_52 *add_u,
+                                const fp8_52 *add_v,
+                                const fp8_52 *add_w,
+                                const vfp2_t *yyxx,
+                                const theta_change_matrix_2x52_t *N);
+void gluing_eval_2x(theta_point_2x52_t *out,
+                    const fp8_52 *PX,
+                    const fp8_52 *PY,
+                    const fp8_52 *PZ,
+                    const fp8_52 *QX,
+                    const fp8_52 *QY,
+                    const fp8_52 *QZ,
+                    const fp8_52 *A,
+                    const vfp2_t *yyxx,
+                    const theta_change_matrix_2x52_t *N);
 void gluing_product_to_theta_4x(theta_point_4x52_t *out,
                                 const theta_product_point_4x52_t *P,
                                 const theta_change_matrix_4x52_t *N);
 void gluing_changeofbasis_1x8x1x1w(theta_change_matrix_4x52_t *out,
                                    const theta_couple_curve_t *E12,
-                                   const theta_couple_point_t *K1_4,
-                                   const theta_couple_point_t *K2_4);
+                                   const theta_couple_point_t *K1_8,
+                                   const theta_couple_point_t *K2_8);
+void jac_addcomponents_4x2x1w(fp8_52 *U,
+                              fp8_52 *V,
+                              fp8_52 *W,
+                              const fp8_52 *PX,
+                              const fp8_52 *PY,
+                              const fp8_52 *PZ,
+                              const fp8_52 *QX,
+                              const fp8_52 *QY,
+                              const fp8_52 *QZ,
+                              const fp8_52 *A);
 void theta_dbl_2x(theta_point_2x52_t *out,
                   const theta_point_2x52_t *P,
                   const theta_dbl_precomp_2x52_t *A);
