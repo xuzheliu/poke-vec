@@ -91,39 +91,57 @@ void fp2_sub_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
 // zmm spill
 void fp2_mul_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
     fp8_52 t0, t1, t2;
-    fp8_52 a_re, a_im;
-    fp8_52 b_re, b_im;
+    fp8_52 a_re_copy, a_im_copy;
+    fp8_52 b_re_copy, b_im_copy;
+    const fp8_52 *a_re = &a->re;
+    const fp8_52 *a_im = &a->im;
+    const fp8_52 *b_re = &b->re;
+    const fp8_52 *b_im = &b->im;
 
-    a_re = a->re;
-    a_im = a->im;
-    b_re = b->re;
-    b_im = b->im;
+    if (r == a) {
+        a_re_copy = a->re;
+        a_im_copy = a->im;
+        a_re = &a_re_copy;
+        a_im = &a_im_copy;
+    }
+    if (r == b) {
+        b_re_copy = b->re;
+        b_im_copy = b->im;
+        b_re = &b_re_copy;
+        b_im = &b_im_copy;
+    }
 
     /* t0 = (a0 + a1)(b0 + b1), t1 = a0*b0, t2 = a1*b1. */
-    fp8_add_mod(&t0, &a_re, &a_im);      // t0 = a0 + a1
-    fp8_add_mod(&t1, &b_re, &b_im);      // t1 = b0 + b1
-    fp8_montgomery_mul(&t0, &t0, &t1);     // t0 = (a0 + a1)(b0 + b1)
-    fp8_montgomery_mul(&t1, &a_re, &b_re); // t1 = a0*b0
-    fp8_montgomery_mul(&t2, &a_im, &b_im); // t2 = a1*b1
+    fp8_add_mod(&t0, a_re, a_im);        // t0 = a0 + a1
+    fp8_add_mod(&t1, b_re, b_im);        // t1 = b0 + b1
+    fp8_montgomery_mul(&t0, &t0, &t1);   // t0 = (a0 + a1)(b0 + b1)
+    fp8_montgomery_mul(&t1, a_re, b_re); // t1 = a0*b0
+    fp8_montgomery_mul(&t2, a_im, b_im); // t2 = a1*b1
 
     /* r = (t1 - t2) + ((t0 - t1) - t2)i. */
     fp8_sub_mod(&t0, &t0, &t1);
-    fp8_sub_mod(&r->im, &t0, &t2);         // r1 = t0 - t1 - t2
-    fp8_sub_mod(&r->re, &t1, &t2);         // r0 = t1 - t2
+    fp8_sub_mod(&r->im, &t0, &t2);       // r1 = t0 - t1 - t2
+    fp8_sub_mod(&r->re, &t1, &t2);       // r0 = t1 - t2
 }
 void fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a) {
     fp8_52 t0, t1;
-    fp8_52 a_re, a_im;
+    fp8_52 a_re_copy, a_im_copy;
+    const fp8_52 *a_re = &a->re;
+    const fp8_52 *a_im = &a->im;
 
-    a_re = a->re;
-    a_im = a->im;
+    if (r == a) {
+        a_re_copy = a->re;
+        a_im_copy = a->im;
+        a_re = &a_re_copy;
+        a_im = &a_im_copy;
+    }
 
     /* r = (a0 + a1)(a0 - a1) + 2*a0*a1*i. */
-    fp8_add_mod(&t0, &a_re, &a_im);              // t0 = a0 + a1
-    fp8_sub_mod(&t1, &a_re, &a_im);              // t1 = a0 - a1
-    fp8_montgomery_mul(&r->im, &a_re, &a_im);    // r1 = a0*a1
-    fp8_add_mod(&r->im, &r->im, &r->im);         // r1 = 2*a0*a1
-    fp8_montgomery_mul(&r->re, &t0, &t1);         // r0 = (a0 + a1)(a0 - a1)
+    fp8_add_mod(&t0, a_re, a_im);              // t0 = a0 + a1
+    fp8_sub_mod(&t1, a_re, a_im);              // t1 = a0 - a1
+    fp8_montgomery_mul(&r->im, a_re, a_im);    // r1 = a0*a1
+    fp8_add_mod(&r->im, &r->im, &r->im);       // r1 = 2*a0*a1
+    fp8_montgomery_mul(&r->re, &t0, &t1);      // r0 = (a0 + a1)(a0 - a1)
 }
 //4x1x2 way fp2 add/sub/mul/sqr
 void fp2_add_4x1x2w(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b) {

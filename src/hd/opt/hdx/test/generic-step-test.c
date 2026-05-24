@@ -1,5 +1,6 @@
 #include <bench.h>
 #include <curve.h>
+#include <ec_params.h>
 #include <hd.h>
 #include <hd_opt.h>
 #include <theta_isogenies.h>
@@ -13,10 +14,34 @@
 
 static volatile uint64_t bench_sink;
 
+extern const ec_basis_t BASIS_EVEN;
+extern const ec_basis_t BASIS_THREE;
+extern const ec_basis_t BASIS_C;
+extern const ec_curve_t CURVE_E0;
+
 void fp2_sett(fp2_t *a, int t);
 void theta_product_structure_to_elliptic_product(theta_couple_curve_t *E12, theta_structure_t *A);
+void theta_point_to_montgomery_point(theta_couple_point_t *P12,
+                                     const theta_point_t *P,
+                                     const theta_structure_t *A);
+void apply_isomorphism(theta_point_t *res,
+                       const theta_splitting_t *out,
+                       const theta_point_t *P);
+static void make_splitting_case(theta_point_t *A, int a, int b, int c, int d);
 
 #define EVAL_POINTS 8
+#define CHAIN_EVAL_POINTS 6
+
+typedef struct hd_chain_fixture_t {
+    theta_couple_curve_t E12;
+    theta_couple_point_t T1;
+    theta_couple_point_t T2;
+    theta_couple_point_t T1m2;
+    theta_couple_point_t eval_input[CHAIN_EVAL_POINTS];
+    ec_point_52t kernel[4];
+    theta_chain_eval_point_52t eval52[CHAIN_EVAL_POINTS];
+    ec_curve_52t curve52[2];
+} hd_chain_fixture_t;
 
 static fp2_t *
 theta_coord(theta_point_t *P, int idx)
@@ -118,6 +143,64 @@ fp2_52to64(fp2_t *out, const fp2_52t *in)
 {
     mp_52to64(&out->re, &in->re);
     mp_52to64(&out->im, &in->im);
+}
+
+static void
+point_64to52(ec_point_52t *out, const ec_point_t *in)
+{
+    fp2_64to52(&out->X, &in->x);
+    fp2_64to52(&out->Z, &in->z);
+}
+
+static void
+curve_64to52(ec_curve_52t *out, const ec_curve_t *in)
+{
+    fp2_64to52(&out->A, &in->A);
+    fp2_64to52(&out->C, &in->C);
+    fp2_64to52(&out->A24.X, &in->A);
+    fp2_64to52(&out->A24.Z, &in->C);
+    out->is_A24_computed_and_normalized = false;
+}
+
+static int compare_xz_projective(const ec_point_t *got, const ec_point_t *want);
+
+static void
+point52_to_point(ec_point_t *out, const ec_point_52t *in)
+{
+    fp2_52to64(&out->x, &in->X);
+    fp2_52to64(&out->z, &in->Z);
+}
+
+static void
+montgomery52_to_couple(theta_couple_point_t *out,
+                       const ec_point_52t *P1,
+                       const ec_point_52t *P2)
+{
+    point52_to_point(&out->P1, P1);
+    point52_to_point(&out->P2, P2);
+}
+
+static int
+compare_product_curve52(const char *label,
+                        const ec_point_52t got_curve[2],
+                        const theta_point_t *want)
+{
+    ec_point_t got[2], expected[2];
+
+    point52_to_point(&got[0], &got_curve[0]);
+    point52_to_point(&got[1], &got_curve[1]);
+    expected[0].x = want->x;
+    expected[0].z = want->y;
+    expected[1].x = want->z;
+    expected[1].z = want->t;
+
+    for (int curve = 0; curve < 2; curve++) {
+        if (!compare_xz_projective(&got[curve], &expected[curve])) {
+            printf("%s curve mismatch curve=%d\n", label, curve);
+            return 0;
+        }
+    }
+    return 1;
 }
 
 static void
@@ -255,6 +338,36 @@ pack_4x(theta_point_4x52_t *out, const theta_point_t P[4])
 
 
 static void
+pack_4x2x1w(theta_point_4x2x1w52_t *out, const theta_point_t P[4])
+{
+    fp2_52t p[4][4];
+
+    for (int point = 0; point < 4; point++) {
+        for (int coord = 0; coord < 4; coord++) {
+            fp2_64to52(&p[point][coord], theta_coord_const(&P[point], coord));
+        }
+    }
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        out->x.limb[i] = _SET(p[0][0].im[i], p[0][0].re[i],
+                              p[1][0].im[i], p[1][0].re[i],
+                              p[2][0].im[i], p[2][0].re[i],
+                              p[3][0].im[i], p[3][0].re[i]);
+        out->y.limb[i] = _SET(p[0][1].im[i], p[0][1].re[i],
+                              p[1][1].im[i], p[1][1].re[i],
+                              p[2][1].im[i], p[2][1].re[i],
+                              p[3][1].im[i], p[3][1].re[i]);
+        out->z.limb[i] = _SET(p[0][2].im[i], p[0][2].re[i],
+                              p[1][2].im[i], p[1][2].re[i],
+                              p[2][2].im[i], p[2][2].re[i],
+                              p[3][2].im[i], p[3][2].re[i]);
+        out->t.limb[i] = _SET(p[0][3].im[i], p[0][3].re[i],
+                              p[1][3].im[i], p[1][3].re[i],
+                              p[2][3].im[i], p[2][3].re[i],
+                              p[3][3].im[i], p[3][3].re[i]);
+    }
+}
+
+static void
 pack_8x(theta_point_8x52_t *out, const theta_point_t P[EVAL_POINTS])
 {
     fp2_52t p[EVAL_POINTS][4];
@@ -339,6 +452,136 @@ unpack_8x(theta_point_t P[EVAL_POINTS], const theta_point_8x52_t *in)
         for (int coord = 0; coord < 4; coord++) {
             fp2_52to64(theta_coord(&P[point], coord), &p[point][coord]);
         }
+    }
+}
+
+static void
+scalar_theta_point_to_montgomery(theta_couple_point_t out[EVAL_POINTS],
+                                 const theta_point_t P[EVAL_POINTS],
+                                 const theta_point_t A[EVAL_POINTS])
+{
+    theta_structure_t S;
+
+    for (int i = 0; i < EVAL_POINTS; i++) {
+        memset(&S, 0, sizeof(S));
+        S.null_point = A[i];
+        theta_point_to_montgomery_point(&out[i], &P[i], &S);
+    }
+}
+
+static int
+compare_xz_projective(const ec_point_t *got, const ec_point_t *want)
+{
+    fp2_t lhs, rhs;
+
+    fp2_mul(&lhs, &got->x, &want->z);
+    fp2_mul(&rhs, &want->x, &got->z);
+    return fp2_is_equal(&lhs, &rhs);
+}
+
+static int
+compare_montgomery_products(const char *name,
+                            const theta_couple_point_t got[EVAL_POINTS],
+                            const theta_couple_point_t want[EVAL_POINTS],
+                            int count)
+{
+    for (int i = 0; i < count; i++) {
+        if (!compare_xz_projective(&got[i].P1, &want[i].P1)) {
+            printf("%s P1 mismatch point=%d\n", name, i);
+            return 0;
+        }
+        if (!compare_xz_projective(&got[i].P2, &want[i].P2)) {
+            printf("%s P2 mismatch point=%d\n", name, i);
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void
+unpack_montgomery_2x(theta_couple_point_t P[2], const theta_product_montgomery_2x52_t *in)
+{
+    const int ch[2][4] = { { 7, 6, 5, 4 }, { 3, 2, 1, 0 } };
+    fp2_52t p[2][4];
+
+    for (int point = 0; point < 2; point++) {
+        for (int coord = 0; coord < 4; coord++) {
+            get_channel_8x1w(p[point][coord].re, &in->c.re, ch[point][coord]);
+            get_channel_8x1w(p[point][coord].im, &in->c.im, ch[point][coord]);
+        }
+        fp2_52to64(&P[point].P1.x, &p[point][0]);
+        fp2_52to64(&P[point].P1.z, &p[point][1]);
+        fp2_52to64(&P[point].P2.x, &p[point][2]);
+        fp2_52to64(&P[point].P2.z, &p[point][3]);
+    }
+}
+
+static void
+unpack_montgomery_4x(theta_couple_point_t P[4], const theta_product_montgomery_4x52_t *in)
+{
+    const int ch[4][2] = { { 7, 6 }, { 5, 4 }, { 3, 2 }, { 1, 0 } };
+    fp2_52t x1[4], z1[4], x2[4], z2[4];
+
+    for (int point = 0; point < 4; point++) {
+        get_channel_8x1w(x1[point].re, &in->p1_xz.re, ch[point][0]);
+        get_channel_8x1w(x1[point].im, &in->p1_xz.im, ch[point][0]);
+        get_channel_8x1w(z1[point].re, &in->p1_xz.re, ch[point][1]);
+        get_channel_8x1w(z1[point].im, &in->p1_xz.im, ch[point][1]);
+        get_channel_8x1w(x2[point].re, &in->p2_xz.re, ch[point][0]);
+        get_channel_8x1w(x2[point].im, &in->p2_xz.im, ch[point][0]);
+        get_channel_8x1w(z2[point].re, &in->p2_xz.re, ch[point][1]);
+        get_channel_8x1w(z2[point].im, &in->p2_xz.im, ch[point][1]);
+        fp2_52to64(&P[point].P1.x, &x1[point]);
+        fp2_52to64(&P[point].P1.z, &z1[point]);
+        fp2_52to64(&P[point].P2.x, &x2[point]);
+        fp2_52to64(&P[point].P2.z, &z2[point]);
+    }
+}
+
+static void
+unpack_montgomery_4x2x1w(theta_couple_point_t P[4],
+                         const theta_product_montgomery_4x2x1w52_t *in)
+{
+    const int re_ch[4] = { 6, 4, 2, 0 };
+    const int im_ch[4] = { 7, 5, 3, 1 };
+    fp2_52t x1[4], z1[4], x2[4], z2[4];
+
+    for (int point = 0; point < 4; point++) {
+        get_channel_8x1w(x1[point].re, &in->x1, re_ch[point]);
+        get_channel_8x1w(x1[point].im, &in->x1, im_ch[point]);
+        get_channel_8x1w(z1[point].re, &in->z1, re_ch[point]);
+        get_channel_8x1w(z1[point].im, &in->z1, im_ch[point]);
+        get_channel_8x1w(x2[point].re, &in->x2, re_ch[point]);
+        get_channel_8x1w(x2[point].im, &in->x2, im_ch[point]);
+        get_channel_8x1w(z2[point].re, &in->z2, re_ch[point]);
+        get_channel_8x1w(z2[point].im, &in->z2, im_ch[point]);
+        fp2_52to64(&P[point].P1.x, &x1[point]);
+        fp2_52to64(&P[point].P1.z, &z1[point]);
+        fp2_52to64(&P[point].P2.x, &x2[point]);
+        fp2_52to64(&P[point].P2.z, &z2[point]);
+    }
+}
+
+static void
+unpack_montgomery_8x(theta_couple_point_t P[EVAL_POINTS], const theta_product_montgomery_8x52_t *in)
+{
+    fp2_52t x1[EVAL_POINTS], z1[EVAL_POINTS], x2[EVAL_POINTS], z2[EVAL_POINTS];
+
+    for (int point = 0; point < EVAL_POINTS; point++) {
+        int channel = 7 - point;
+
+        get_channel_8x1w(x1[point].re, &in->x1.re, channel);
+        get_channel_8x1w(x1[point].im, &in->x1.im, channel);
+        get_channel_8x1w(z1[point].re, &in->z1.re, channel);
+        get_channel_8x1w(z1[point].im, &in->z1.im, channel);
+        get_channel_8x1w(x2[point].re, &in->x2.re, channel);
+        get_channel_8x1w(x2[point].im, &in->x2.im, channel);
+        get_channel_8x1w(z2[point].re, &in->z2.re, channel);
+        get_channel_8x1w(z2[point].im, &in->z2.im, channel);
+        fp2_52to64(&P[point].P1.x, &x1[point]);
+        fp2_52to64(&P[point].P1.z, &z1[point]);
+        fp2_52to64(&P[point].P2.x, &x2[point]);
+        fp2_52to64(&P[point].P2.z, &z2[point]);
     }
 }
 
@@ -448,6 +691,363 @@ check_theta_to_product_1x4x2x1w(const theta_point_t *A)
         }
     }
     return 1;
+}
+
+static int
+check_theta_chain_writeback_ec_point_52(const theta_point_t P[EVAL_POINTS],
+                                       const theta_point_t *A)
+{
+    theta_point_2x52_t slots[3], A2[3];
+    theta_product_montgomery_2x52_t got_mont[3];
+    theta_couple_point_t got_points[EVAL_POINTS], want_points[EVAL_POINTS];
+    ec_point_52t got_curve52[2], got_point1_52[EVAL_POINTS], got_point2_52[EVAL_POINTS];
+    theta_point_t product_curve_want;
+    theta_structure_t A_structure;
+    fp8_52 A4, product_curve52;
+    theta_point_t A_pair[2];
+
+    memset(&A_structure, 0, sizeof(A_structure));
+    A_structure.null_point = *A;
+    A_pair[0] = *A;
+    A_pair[1] = *A;
+    for (int batch = 0; batch < 3; batch++) {
+        pack_2x(&slots[batch], &P[2 * batch]);
+        pack_2x(&A2[batch], A_pair);
+        theta_product_point_to_montgomery_2x(&got_mont[batch], &slots[batch], &A2[batch]);
+    }
+    pack_1x4(&A4, A);
+    theta_to_product_1x4x2x1w(&product_curve52, &A4);
+
+    theta_chain_writeback_ec_point_52(got_curve52,
+                                      got_point1_52,
+                                      got_point2_52,
+                                      &product_curve52,
+                                      got_mont);
+
+    theta_to_product_scalar(&product_curve_want, A);
+    if (!compare_product_curve52("theta_chain_writeback_ec_point_52", got_curve52, &product_curve_want)) {
+        return 0;
+    }
+
+    for (int point = 0; point < 6; point++) {
+        montgomery52_to_couple(&got_points[point], &got_point1_52[point], &got_point2_52[point]);
+        theta_point_to_montgomery_point(&want_points[point], &P[point], &A_structure);
+    }
+    return compare_montgomery_products("theta_chain_writeback_ec_point_52", got_points, want_points, 6);
+}
+
+static void
+make_protocol_eval_inputs(theta_couple_point_t eval_input[CHAIN_EVAL_POINTS],
+                          const theta_couple_curve_t *E12)
+{
+    ec_curve_t curve = E12->E1;
+    jac_point_t P, Q, R, S, X, Y, T;
+    jac_point_t P23x, Q23x, PmQ23x;
+    ec_basis_t E0_two, E0_three, E0_five;
+    ec_basis_t tmp_basis;
+    ec_basis_t eval_points, imPQ23x;
+    ec_basis_t RS;
+
+    copy_point(&E0_two.P, &BASIS_EVEN.P);
+    copy_point(&E0_two.Q, &BASIS_EVEN.Q);
+    copy_point(&E0_two.PmQ, &BASIS_EVEN.PmQ);
+    copy_point(&tmp_basis.P, &E0_two.P);
+    copy_point(&tmp_basis.Q, &E0_two.Q);
+    copy_point(&tmp_basis.PmQ, &E0_two.PmQ);
+
+    copy_point(&E0_three.P, &BASIS_THREE.P);
+    copy_point(&E0_three.Q, &BASIS_THREE.Q);
+    copy_point(&E0_three.PmQ, &BASIS_THREE.PmQ);
+    copy_point(&E0_five.P, &BASIS_C.P);
+    copy_point(&E0_five.Q, &BASIS_C.Q);
+    copy_point(&E0_five.PmQ, &BASIS_C.PmQ);
+
+    // lift_basis(&P, &Q, &E0_two, curve);
+    (void)P;
+    (void)Q;
+    (void)tmp_basis;
+    (void)imPQ23x;
+    lift_basis(&R, &S, &E0_three, &curve);
+    lift_basis(&X, &Y, &E0_five, &curve);
+
+    ADD(&P23x, &R, &X, &curve);
+    ADD(&Q23x, &S, &Y, &curve);
+    jac_neg(&T, &Q23x);
+    ADD(&PmQ23x, &P23x, &T, &curve);
+
+    jac_to_xz(&eval_points.P, &P23x);
+    jac_to_xz(&eval_points.Q, &Q23x);
+    jac_to_xz(&eval_points.PmQ, &PmQ23x);
+
+    ec_curve_to_basis_35(&RS, &E12->E2);
+
+    copy_point(&eval_input[0].P1, &eval_points.P);
+    ec_set_zero(&eval_input[0].P2);
+    copy_point(&eval_input[1].P1, &eval_points.Q);
+    ec_set_zero(&eval_input[1].P2);
+    copy_point(&eval_input[2].P1, &eval_points.PmQ);
+    ec_set_zero(&eval_input[2].P2);
+
+    ec_set_zero(&eval_input[3].P1);
+    copy_point(&eval_input[3].P2, &RS.P);
+    ec_set_zero(&eval_input[4].P1);
+    copy_point(&eval_input[4].P2, &RS.Q);
+    ec_set_zero(&eval_input[5].P1);
+    copy_point(&eval_input[5].P2, &RS.PmQ);
+}
+
+static void
+make_chain_bench_inputs(theta_couple_curve_t *E12,
+                        theta_couple_point_t *T1,
+                        theta_couple_point_t *T2,
+                        theta_couple_point_t *T1m2,
+                        theta_couple_point_t eval_input[CHAIN_EVAL_POINTS])
+{
+    E12->E1 = CURVE_E0;
+    E12->E2 = CURVE_E0;
+
+    copy_point(&T1->P1, &BASIS_EVEN.P);
+    copy_point(&T2->P1, &BASIS_EVEN.Q);
+    copy_point(&T1m2->P1, &BASIS_EVEN.PmQ);
+    copy_point(&T1->P2, &BASIS_EVEN.P);
+    copy_point(&T2->P2, &BASIS_EVEN.Q);
+    copy_point(&T1m2->P2, &BASIS_EVEN.PmQ);
+
+    make_protocol_eval_inputs(eval_input, E12);
+}
+
+static int
+make_opt_chain_fixture(hd_chain_fixture_t *fixture)
+{
+    const int n = POWER_OF_2 - 2;
+    int *strategy = strategies[2];
+    int len_count = 0;
+    int index = 0;
+
+    memset(fixture, 0, sizeof(*fixture));
+    make_chain_bench_inputs(&fixture->E12,
+                            &fixture->T1,
+                            &fixture->T2,
+                            &fixture->T1m2,
+                            fixture->eval_input);
+
+    point_64to52(&fixture->kernel[0], &fixture->T1.P1);
+    point_64to52(&fixture->kernel[1], &fixture->T1.P2);
+    point_64to52(&fixture->kernel[2], &fixture->T2.P1);
+    point_64to52(&fixture->kernel[3], &fixture->T2.P2);
+    for (int point = 0; point < CHAIN_EVAL_POINTS; point++) {
+        point_64to52(&fixture->eval52[point].P1, &fixture->eval_input[point].P1);
+        point_64to52(&fixture->eval52[point].P2, &fixture->eval_input[point].P2);
+    }
+    curve_64to52(&fixture->curve52[0], &fixture->E12.E1);
+    curve_64to52(&fixture->curve52[1], &fixture->E12.E2);
+
+    while (len_count != n - 1 && index < n + 10) {
+        len_count += strategy[index];
+        index++;
+    }
+    if (len_count != n - 1) {
+        printf("opt chain fixture could not match initial strategy length\n");
+        return 0;
+    }
+    if (index + 1 <= 1 || index + 1 > HD_OPT_CHAIN_MAX_STACK) {
+        printf("opt chain fixture stack length out of range: %d\n", index + 1);
+        return 0;
+    }
+    return 1;
+}
+
+static int
+compare_curve_to_product_curve52(const char *label,
+                                 const ec_point_52t got_curve[2],
+                                 const theta_couple_curve_t *want)
+{
+    theta_point_t want_product;
+
+    want_product.x = want->E1.A;
+    want_product.y = want->E1.C;
+    want_product.z = want->E2.A;
+    want_product.t = want->E2.C;
+    return compare_product_curve52(label, got_curve, &want_product);
+}
+
+static void
+free_theta_chain(theta_chain_t *chain)
+{
+    free(chain->steps);
+    chain->steps = NULL;
+}
+
+static int
+run_ref_chain(theta_chain_t *out, const hd_chain_fixture_t *fixture)
+{
+    theta_couple_curve_t E12 = fixture->E12;
+
+    memset(out, 0, sizeof(*out));
+    return theta_chain_comput_strategy(out,
+                                       POWER_OF_2 - 2,
+                                       &E12,
+                                       &fixture->T1,
+                                       &fixture->T2,
+                                       &fixture->T1m2,
+                                       strategies[2],
+                                       1);
+}
+
+static void
+eval_ref_chain(theta_couple_point_t out[CHAIN_EVAL_POINTS],
+               theta_chain_t *chain,
+               const hd_chain_fixture_t *fixture)
+{
+    theta_couple_curve_t E12 = fixture->E12;
+
+    for (int point = 0; point < CHAIN_EVAL_POINTS; point++) {
+        theta_couple_point_t input = fixture->eval_input[point];
+        theta_chain_eval_special_case(&out[point], chain, &input, &E12);
+    }
+}
+
+static int
+check_theta_chain_full_fixture(const hd_chain_fixture_t *fixture)
+{
+    theta_chain_t ref_chain;
+    theta_couple_point_t got[CHAIN_EVAL_POINTS], want[CHAIN_EVAL_POINTS];
+    theta_product_montgomery_2x52_t got_mont[3];
+    ec_point_52t got_curve52[2], got_point1_52[CHAIN_EVAL_POINTS], got_point2_52[CHAIN_EVAL_POINTS];
+    fp8_52 product_curve52;
+    int ok;
+
+    if (!run_ref_chain(&ref_chain, fixture)) {
+        printf("reference theta_chain_comput_strategy failed\n");
+        return 0;
+    }
+    eval_ref_chain(want, &ref_chain, fixture);
+
+    ok = theta_chain_compute1x(got_mont,
+                               &product_curve52,
+                               fixture->kernel,
+                               fixture->eval52,
+                               fixture->curve52,
+                               POWER_OF_2 - 2,
+                               strategies[2]);
+    if (!ok) {
+        printf("theta_chain_compute1x full fixture returned failure\n");
+        free_theta_chain(&ref_chain);
+        return 0;
+    }
+
+    theta_chain_writeback_ec_point_52(got_curve52,
+                                      got_point1_52,
+                                      got_point2_52,
+                                      &product_curve52,
+                                      got_mont);
+    if (!compare_curve_to_product_curve52("theta_chain_compute1x full fixture",
+                                          got_curve52,
+                                          &ref_chain.codomain)) {
+        free_theta_chain(&ref_chain);
+        return 0;
+    }
+
+    for (int point = 0; point < CHAIN_EVAL_POINTS; point++) {
+        montgomery52_to_couple(&got[point], &got_point1_52[point], &got_point2_52[point]);
+    }
+    ok = compare_montgomery_products("theta_chain_compute1x full fixture",
+                                     got,
+                                     want,
+                                     CHAIN_EVAL_POINTS);
+    free_theta_chain(&ref_chain);
+    return ok;
+}
+
+static uint64_t
+bench_ref_chain_strategy(const hd_chain_fixture_t *fixture, int reps)
+{
+    int64_t start = cpucycles();
+
+    for (int r = 0; r < reps; r++) {
+        theta_chain_t chain;
+
+        if (!run_ref_chain(&chain, fixture)) {
+            bench_sink ^= 1;
+            continue;
+        }
+        bench_sink ^= (uint64_t)chain.length;
+        free_theta_chain(&chain);
+    }
+    return (uint64_t)(cpucycles() - start);
+}
+
+static uint64_t
+bench_ref_chain_six_eval(const hd_chain_fixture_t *fixture, int reps)
+{
+    theta_chain_t chain;
+    int64_t start;
+
+    if (!run_ref_chain(&chain, fixture)) {
+        return 0;
+    }
+
+    start = cpucycles();
+    for (int r = 0; r < reps; r++) {
+        theta_couple_point_t out[CHAIN_EVAL_POINTS];
+
+        eval_ref_chain(out, &chain, fixture);
+        bench_sink ^= out[0].P1.x.re[0];
+        bench_sink ^= out[CHAIN_EVAL_POINTS - 1].P2.x.re[0];
+    }
+    free_theta_chain(&chain);
+    return (uint64_t)(cpucycles() - start);
+}
+
+static uint64_t
+bench_ref_chain_protocol_eval(const hd_chain_fixture_t *fixture, int reps)
+{
+    int64_t start = cpucycles();
+
+    for (int r = 0; r < reps; r++) {
+        theta_chain_t chain;
+        theta_couple_curve_t E12 = fixture->E12;
+        theta_couple_point_t eval_input[CHAIN_EVAL_POINTS];
+        theta_couple_point_t out[CHAIN_EVAL_POINTS];
+
+        if (!run_ref_chain(&chain, fixture)) {
+            bench_sink ^= 1;
+            continue;
+        }
+        make_protocol_eval_inputs(eval_input, &E12);
+        for (int point = 0; point < CHAIN_EVAL_POINTS; point++) {
+            theta_couple_point_t input = eval_input[point];
+            theta_chain_eval_special_case(&out[point], &chain, &input, &E12);
+        }
+        bench_sink ^= out[0].P1.x.re[0];
+        bench_sink ^= out[CHAIN_EVAL_POINTS - 1].P1.x.re[0];
+        free_theta_chain(&chain);
+    }
+    return (uint64_t)(cpucycles() - start);
+}
+
+static uint64_t
+bench_opt_theta_chain_compute1x(const hd_chain_fixture_t *fixture, int reps)
+{
+    int64_t start = cpucycles();
+
+    for (int r = 0; r < reps; r++) {
+        theta_product_montgomery_2x52_t out[3];
+        fp8_52 out_curve;
+        int ok;
+
+        ok = theta_chain_compute1x(out,
+                                   &out_curve,
+                                   fixture->kernel,
+                                   fixture->eval52,
+                                   fixture->curve52,
+                                   POWER_OF_2 - 2,
+                                   strategies[2]);
+        bench_sink ^= (uint64_t)ok;
+        bench_sink ^= ((uint64_t *)&out_curve.limb[0])[0];
+        bench_sink ^= ((uint64_t *)&out[0].c.re.limb[0])[0];
+    }
+    return (uint64_t)(cpucycles() - start);
 }
 
 static void
@@ -677,6 +1277,93 @@ bench_theta_to_product_1x4x2x1w(const fp8_52 *A, int reps)
 }
 
 static uint64_t
+bench_theta_point_to_montgomery_ref(const theta_point_t P[EVAL_POINTS],
+                                    const theta_point_t A[EVAL_POINTS],
+                                    int reps)
+{
+    theta_couple_point_t out;
+    theta_structure_t S;
+    int64_t start = cpucycles();
+
+    for (int r = 0; r < reps; r++) {
+        for (int i = 0; i < EVAL_POINTS; i++) {
+            memset(&S, 0, sizeof(S));
+            S.null_point = A[i];
+            theta_point_to_montgomery_point(&out, &P[i], &S);
+            bench_sink ^= out.P1.x.re[0];
+            bench_sink ^= out.P2.x.re[0];
+        }
+    }
+    return (uint64_t)(cpucycles() - start);
+}
+
+static uint64_t
+bench_theta_point_to_montgomery_2x(const theta_point_2x52_t P[4],
+                                   const theta_point_2x52_t A[4],
+                                   int reps)
+{
+    theta_product_montgomery_2x52_t out[4];
+    int64_t start = cpucycles();
+
+    for (int r = 0; r < reps; r++) {
+        for (int batch = 0; batch < 4; batch++) {
+            theta_product_point_to_montgomery_2x(&out[batch], &P[batch], &A[batch]);
+            bench_sink ^= ((uint64_t *)&out[batch].c.re.limb[0])[0];
+        }
+    }
+    return (uint64_t)(cpucycles() - start);
+}
+
+static uint64_t
+bench_theta_point_to_montgomery_4x(const theta_point_4x52_t P[2],
+                                   const theta_point_4x52_t A[2],
+                                   int reps)
+{
+    theta_product_montgomery_4x52_t out[2];
+    int64_t start = cpucycles();
+
+    for (int r = 0; r < reps; r++) {
+        for (int batch = 0; batch < 2; batch++) {
+            theta_product_point_to_montgomery_4x(&out[batch], &P[batch], &A[batch]);
+            bench_sink ^= ((uint64_t *)&out[batch].p1_xz.re.limb[0])[0];
+        }
+    }
+    return (uint64_t)(cpucycles() - start);
+}
+
+static uint64_t
+bench_theta_point_to_montgomery_4x2x1w(const theta_point_4x2x1w52_t P[2],
+                                       const theta_point_4x2x1w52_t A[2],
+                                       int reps)
+{
+    theta_product_montgomery_4x2x1w52_t out[2];
+    int64_t start = cpucycles();
+
+    for (int r = 0; r < reps; r++) {
+        for (int batch = 0; batch < 2; batch++) {
+            theta_product_point_to_montgomery_4x2x1w(&out[batch], &P[batch], &A[batch]);
+            bench_sink ^= ((uint64_t *)&out[batch].x1.limb[0])[0];
+        }
+    }
+    return (uint64_t)(cpucycles() - start);
+}
+
+static uint64_t
+bench_theta_point_to_montgomery_8x(const theta_point_8x52_t *P,
+                                   const theta_point_8x52_t *A,
+                                   int reps)
+{
+    theta_product_montgomery_8x52_t out;
+    int64_t start = cpucycles();
+
+    for (int r = 0; r < reps; r++) {
+        theta_product_point_to_montgomery_8x(&out, P, A);
+        bench_sink ^= ((uint64_t *)&out.x1.re.limb[0])[0];
+    }
+    return (uint64_t)(cpucycles() - start);
+}
+
+static uint64_t
 bench_get_index_splitting_ref_all10(const theta_point_t *A, int reps)
 {
     static const int even_index[10][2] = {
@@ -868,13 +1555,21 @@ int
 main(int argc, char **argv)
 {
     int reps = argc > 1 ? atoi(argv[1]) : 400;
+    int chain_reps = argc > 2 ? atoi(argv[2]) : (reps < 10 ? reps : 10);
     theta_point_t P[EVAL_POINTS], I[EVAL_POINTS], ref[EVAL_POINTS], got[EVAL_POINTS];
+    theta_couple_point_t mont_ref[EVAL_POINTS], mont_got[EVAL_POINTS];
     theta_point_t dbl_ref[4];
     theta_structure_t A[4];
+    hd_chain_fixture_t chain_fixture;
     theta_point_2x52_t P2[4], I2[4], O2[4];
+    theta_product_montgomery_2x52_t M2[4];
     theta_dbl_precomp_2x52_t A2[2];
     theta_point_4x52_t P4[2], I4[2], O4[2];
+    theta_product_montgomery_4x52_t M4[2];
+    theta_point_4x2x1w52_t P4d[2], I4d[2];
+    theta_product_montgomery_4x2x1w52_t M4d[2];
     theta_point_8x52_t P8, I8, O8;
+    theta_product_montgomery_8x52_t M8;
     theta_point_2x52_t N1;
     theta_point_2x52_t T8, D8, C8;
     vfp2_t pre8;
@@ -883,9 +1578,14 @@ main(int argc, char **argv)
     theta_point_t T[2], D, codomain_ref[2], codomain_got[2];
     theta_isogeny_t phi;
 
+    if (chain_reps <= 0) {
+        chain_reps = 1;
+    }
+
     make_inputs(P, I);
     make_dbl_structures(A);
     scalar_eval(ref, P, I);
+    scalar_theta_point_to_montgomery(mont_ref, P, I);
     scalar_dbl(dbl_ref, A, P);
     make_scaled_precomp(&want_null, &want_dual, &A[0]);
     T[0] = P[0];
@@ -933,6 +1633,53 @@ main(int argc, char **argv)
         return 1;
     }
     if (!check_theta_to_product_1x4x2x1w(&split_case)) {
+        return 1;
+    }
+    if (!check_theta_chain_writeback_ec_point_52(P, &split_case)) {
+        return 1;
+    }
+    if (!make_opt_chain_fixture(&chain_fixture)) {
+        return 1;
+    }
+    if (!check_theta_chain_full_fixture(&chain_fixture)) {
+        return 1;
+    }
+
+    for (int batch = 0; batch < 4; batch++) {
+        pack_2x(&P2[batch], &P[2 * batch]);
+        pack_2x(&I2[batch], &I[2 * batch]);
+        theta_product_point_to_montgomery_2x(&M2[batch], &P2[batch], &I2[batch]);
+        unpack_montgomery_2x(&mont_got[2 * batch], &M2[batch]);
+    }
+    if (!compare_montgomery_products("theta_product_point_to_montgomery_2x", mont_got, mont_ref, EVAL_POINTS)) {
+        return 1;
+    }
+
+    for (int batch = 0; batch < 2; batch++) {
+        pack_4x(&P4[batch], &P[4 * batch]);
+        pack_4x(&I4[batch], &I[4 * batch]);
+        theta_product_point_to_montgomery_4x(&M4[batch], &P4[batch], &I4[batch]);
+        unpack_montgomery_4x(&mont_got[4 * batch], &M4[batch]);
+    }
+    if (!compare_montgomery_products("theta_product_point_to_montgomery_4x", mont_got, mont_ref, EVAL_POINTS)) {
+        return 1;
+    }
+
+    for (int batch = 0; batch < 2; batch++) {
+        pack_4x2x1w(&P4d[batch], &P[4 * batch]);
+        pack_4x2x1w(&I4d[batch], &I[4 * batch]);
+        theta_product_point_to_montgomery_4x2x1w(&M4d[batch], &P4d[batch], &I4d[batch]);
+        unpack_montgomery_4x2x1w(&mont_got[4 * batch], &M4d[batch]);
+    }
+    if (!compare_montgomery_products("theta_product_point_to_montgomery_4x2x1w", mont_got, mont_ref, EVAL_POINTS)) {
+        return 1;
+    }
+
+    pack_8x(&P8, P);
+    pack_8x(&I8, I);
+    theta_product_point_to_montgomery_8x(&M8, &P8, &I8);
+    unpack_montgomery_8x(mont_got, &M8);
+    if (!compare_montgomery_products("theta_product_point_to_montgomery_8x", mont_got, mont_ref, EVAL_POINTS)) {
         return 1;
     }
 
@@ -1021,6 +1768,11 @@ main(int argc, char **argv)
     uint64_t precomp_1x4_3m1s_cycles = bench_precomp_1x4x2x1w_3m1s(&N4, precomp_reps);
     uint64_t theta_to_product_ref_cycles = bench_theta_to_product_ref(&A[0], precomp_reps);
     uint64_t theta_to_product_1x4_cycles = bench_theta_to_product_1x4x2x1w(&N4, precomp_reps);
+    uint64_t theta_mont_ref_cycles = bench_theta_point_to_montgomery_ref(P, I, reps);
+    uint64_t theta_mont_2x_cycles = bench_theta_point_to_montgomery_2x(P2, I2, reps);
+    uint64_t theta_mont_4x_cycles = bench_theta_point_to_montgomery_4x(P4, I4, reps);
+    uint64_t theta_mont_4x2x1w_cycles = bench_theta_point_to_montgomery_4x2x1w(P4d, I4d, reps);
+    uint64_t theta_mont_8x_cycles = bench_theta_point_to_montgomery_8x(&P8, &I8, reps);
     const int codomain_reps = reps * 256;
     theta_structure_t A_direct = A[0];
     A_direct.precomputation = 0;
@@ -1032,6 +1784,10 @@ main(int argc, char **argv)
         bench_codomain_scalar(&A[0], T, 0, 1, codomain_reps);
     uint64_t codomain_1x8_cached_cycles =
         bench_codomain_1x8x1x1w(&T8, &D8, 0, 1, codomain_reps);
+    uint64_t ref_chain_protocol_cycles = bench_ref_chain_protocol_eval(&chain_fixture, chain_reps);
+    uint64_t opt_chain_cycles = bench_opt_theta_chain_compute1x(&chain_fixture, chain_reps);
+    double ref_chain_protocol_avg = (double)ref_chain_protocol_cycles / (double)chain_reps;
+    double opt_chain_avg = (double)opt_chain_cycles / (double)chain_reps;
 
     double eval_scalar_point = (double)scalar_cycles / (double)(EVAL_POINTS * reps);
     double eval_2x_batch = (double)two_cycles / (double)(4 * reps);
@@ -1086,6 +1842,23 @@ main(int argc, char **argv)
            (double)theta_to_product_ref_cycles / (double)theta_to_product_1x4_cycles,
            precomp_reps,
            bench_sink);
+    printf("hd theta_point_to_montgomery avg %s: ref_scalar_point=%.2f mont_2x_batch=%.2f mont_2x_point=%.2f mont_4x_batch=%.2f mont_4x_point=%.2f mont_4x2x1w_batch=%.2f mont_4x2x1w_point=%.2f mont_8x_batch=%.2f mont_8x_point=%.2f speedup_2x=%.2fx speedup_4x=%.2fx speedup_4x2x1w=%.2fx speedup_8x=%.2fx reps=%d sink=%" PRIu64 "\n",
+           BENCH_UNITS,
+           (double)theta_mont_ref_cycles / (double)(EVAL_POINTS * reps),
+           (double)theta_mont_2x_cycles / (double)(4 * reps),
+           (double)theta_mont_2x_cycles / (double)(EVAL_POINTS * reps),
+           (double)theta_mont_4x_cycles / (double)(2 * reps),
+           (double)theta_mont_4x_cycles / (double)(EVAL_POINTS * reps),
+           (double)theta_mont_4x2x1w_cycles / (double)(2 * reps),
+           (double)theta_mont_4x2x1w_cycles / (double)(EVAL_POINTS * reps),
+           (double)theta_mont_8x_cycles / (double)reps,
+           (double)theta_mont_8x_cycles / (double)(EVAL_POINTS * reps),
+           (double)theta_mont_ref_cycles / (double)theta_mont_2x_cycles,
+           (double)theta_mont_ref_cycles / (double)theta_mont_4x_cycles,
+           (double)theta_mont_ref_cycles / (double)theta_mont_4x2x1w_cycles,
+           (double)theta_mont_ref_cycles / (double)theta_mont_8x_cycles,
+           reps,
+           bench_sink);
     printf("hd get_index_splitting avg %s: ref_all10=%.2f opt_1x=%.2f speedup=%.2fx reps=%d sink=%" PRIu64 "\n",
            BENCH_UNITS,
            (double)splitting_ref_cycles / (double)splitting_reps,
@@ -1102,6 +1875,13 @@ main(int argc, char **argv)
            (double)codomain_1x8_cached_cycles / (double)codomain_reps,
            (double)codomain_scalar_cached_cycles / (double)codomain_1x8_cached_cycles,
            codomain_reps,
+           bench_sink);
+    printf("hd chain_compute avg %s: ref_protocol_strategy_plus_6eval=%.2f opt_theta_chain_compute1x=%.2f speedup_vs_ref_protocol=%.2fx chain_reps=%d sink=%" PRIu64 "\n",
+           BENCH_UNITS,
+           ref_chain_protocol_avg,
+           opt_chain_avg,
+           ref_chain_protocol_avg / opt_chain_avg,
+           chain_reps,
            bench_sink);
     return 0;
 }

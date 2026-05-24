@@ -432,6 +432,7 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     theta_chain_comput_strategy(&hd_isog, POWER_OF_2 - 2, &E01, &T1, &T2, &T1m2, strategies[2], 1);
 
     // Point evaluation via 2-dim isogeny
+    // under our HD optimization we can use x-only as input not lift basis to jacobian.
     jac_point_t P, Q, R, S, X, Y, T;
     ec_basis_t tmp_basis;
     copy_point(&tmp_basis.P, &E0_two.P);

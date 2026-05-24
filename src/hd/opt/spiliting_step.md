@@ -270,6 +270,68 @@ needed, replace `ctz(mask)` with a popcount check plus `ctz(mask)`.
    `V21`, `V02`, `V12`, `V03`, or `V33` to later code as exact unscaled
    `U_{i,j}` values unless they are explicitly rescaled.
 
+## Applying The Splitting Matrix To One Theta Point
+
+After `GetIndexSplitting` returns `(i, j)`, the chain wrapper must select the
+same splitting matrix `M` as the scalar oracle and apply it before any
+theta-product conversion:
+
+```text
+B0        = M * current_null_point
+P_product = M * P
+```
+
+This note deliberately does not define a standalone `apply_M` kernel.  For the
+first optimized chain, the matrix application should be an inline wrapper
+schedule at the final splitting boundary.  The selected matrix coefficients can
+be materialized as packed fp2 constants, and the same schedule can be reused for
+the final null point and for each of the six evaluated theta points.
+
+For one logical theta point
+
+```text
+P = (x, y, z, t)
+Q = M * P = (q0, q1, q2, q3)
+```
+
+use two `fp2_mul_8x1x1w` calls.  The first packed multiply covers rows 0 and 1
+of the 4-by-4 matrix:
+
+```text
+L01  channels 7..0 = m00, m01, m02, m03, m10, m11, m12, m13
+R01  channels 7..0 = x,   y,   z,   t,   x,   y,   z,   t
+P01 = L01 * R01
+     channels 7..0 = m00*x, m01*y, m02*z, m03*t,
+                     m10*x, m11*y, m12*z, m13*t
+
+q0 = P01[7] + P01[6] + P01[5] + P01[4]
+q1 = P01[3] + P01[2] + P01[1] + P01[0]
+```
+
+The second packed multiply covers rows 2 and 3:
+
+```text
+L23  channels 7..0 = m20, m21, m22, m23, m30, m31, m32, m33
+R23  channels 7..0 = x,   y,   z,   t,   x,   y,   z,   t
+P23 = L23 * R23
+     channels 7..0 = m20*x, m21*y, m22*z, m23*t,
+                     m30*x, m31*y, m32*z, m33*t
+
+q2 = P23[7] + P23[6] + P23[5] + P23[4]
+q3 = P23[3] + P23[2] + P23[1] + P23[0]
+```
+
+The add tree can use vector fp2 add/sub operations after lane alignment.  No
+RADIX-52 to scalar `theta_point_t` conversion is needed between matrix
+application and `theta_to_product_1x4x2x1w()` /
+`theta_product_point_to_montgomery_*()`.
+
+For a `theta_point_2x52_t` slot, repeat this same two-multiply schedule for
+each logical point in the slot.  This keeps the final chain boundary simple:
+one logical point costs two `fp2_mul_8x1x1w` calls, one 2x slot costs four
+calls, and the six final evaluated points cost twelve calls total.  The final
+null point adds two more calls before `theta_to_product_1x4x2x1w()`.
+
 ## Theta Product Structure To Elliptic Product
 
 The final splitting step also needs the inverse direction from the product
@@ -493,6 +555,26 @@ out.p2_xz channels 7..0 = X2_0, Z2_0, X2_1, Z2_1, X2_2, Z2_2, X2_3, Z2_3
 This keeps `4x` in the same `vfp2_t` family as generic eval.  It also avoids a
 layout detour through `fp8_52` unless the caller already starts from a
 `4x2x1w` curve-side path.
+
+A direct `4x2x1w` comparison kernel is useful for that second case:
+
+```text
+theta_product_point_to_montgomery_4x2x1w(out, P, A)
+
+P.x, P.y, P.z, P.t each store four fp2 lanes as
+p0.im, p0.re, p1.im, p1.re, p2.im, p2.re, p3.im, p3.re.
+
+out.x1 = A.y * P.x + A.x * P.y
+out.z1 = A.x * P.y - A.y * P.x
+out.x2 = A.t * P.y + A.y * P.t
+out.z2 = A.y * P.t - A.t * P.y
+```
+
+This variant uses four `fp2_mul_4x2x1w` calls and four `fp2_add/sub_4x2x1w`
+calls.  It removes the `vfp2_t` pairwise shuffle/blend output schedule, but it
+is not a free replacement for a `theta_generic_eval_4x()` caller unless the
+caller already keeps theta coordinates in direct `fp8_52` coordinate registers.
+Keep both benchmark lines until the surrounding caller layout is fixed.
 
 ### 8x Layout
 

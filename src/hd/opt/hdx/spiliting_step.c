@@ -158,6 +158,157 @@ theta_to_product_1x4x2x1w(fp8_52 *out, const fp8_52 *A)
     }
 }
 
+// INPUT  P.c : channels 7..0 = x0 | y0 | z0 | t0 | x1 | y1 | z1 | t1.
+// INPUT  A.c : channels 7..0 = a0 | b0 | c0 | d0 | a1 | b1 | c1 | d1.
+// OUTPUT out.c: X1_0 | Z1_0 | X2_0 | Z2_0 | X1_1 | Z1_1 | X2_1 | Z2_1.
+void
+theta_product_point_to_montgomery_2x(theta_product_montgomery_2x52_t *out,
+                                      const theta_point_2x52_t *P,
+                                      const theta_point_2x52_t *A)
+{
+    vfp2_t t0, t1, t2, t3, t4, t5;
+    const __m512i left_idx = VSET(6, 7, 4, 6, 2, 3, 0, 2);
+    const __m512i right_idx = VSET(7, 6, 6, 4, 3, 2, 2, 0);
+    const __m512i swap = VSET(6, 7, 4, 5, 2, 3, 0, 1);
+    const __m512i diff_idx = VSET(7, 7, 5, 5, 3, 3, 1, 1);
+
+    // t0 = b0 | a0 | d0 | b0 | b1 | a1 | d1 | b1.
+    // t1 = x0 | y0 | y0 | t0 | x1 | y1 | y1 | t1.
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        t0.re.limb[i] = VPERMV(left_idx, A->c.re.limb[i]);
+        t0.im.limb[i] = VPERMV(left_idx, A->c.im.limb[i]);
+        t1.re.limb[i] = VPERMV(right_idx, P->c.re.limb[i]);
+        t1.im.limb[i] = VPERMV(right_idx, P->c.im.limb[i]);
+    }
+
+    fp2_mul_8x1x1w(&t2, &t0, &t1);                  // t2 = bx | ay | dy | bt for both points.
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        t3.re.limb[i] = VPERMV(swap, t2.re.limb[i]);
+        t3.im.limb[i] = VPERMV(swap, t2.im.limb[i]);
+    }
+    fp2_add_8x1x1w(&t4, &t2, &t3);                  // t4 = X1 | X1 | X2 | X2 for both points.
+    fp2_sub_8x1x1w(&t5, &t3, &t2);                  // t5 high pair lanes = Z1, Z2 for each point.
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        t3.re.limb[i] = VPERMV(diff_idx, t5.re.limb[i]);
+        t3.im.limb[i] = VPERMV(diff_idx, t5.im.limb[i]);
+        out->c.re.limb[i] = VMBLEND(0x55, t4.re.limb[i], t3.re.limb[i]);
+        out->c.im.limb[i] = VMBLEND(0x55, t4.im.limb[i], t3.im.limb[i]);
+    }
+}
+
+// INPUT  P.xy: x0 | y0 | x1 | y1 | x2 | y2 | x3 | y3.
+// INPUT  P.zt: z0 | t0 | z1 | t1 | z2 | t2 | z3 | t3.
+// OUTPUT p1_xz: X1_0 | Z1_0 | X1_1 | Z1_1 | X1_2 | Z1_2 | X1_3 | Z1_3.
+// OUTPUT p2_xz: X2_0 | Z2_0 | X2_1 | Z2_1 | X2_2 | Z2_2 | X2_3 | Z2_3.
+void
+theta_product_point_to_montgomery_4x(theta_product_montgomery_4x52_t *out,
+                                      const theta_point_4x52_t *P,
+                                      const theta_point_4x52_t *A)
+{
+    vfp2_t t0, t1, t2, t3, t4, t5, t6, t7;
+    const __m512i ba_idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
+    const __m512i bd_idx = VSET(6, 6, 4, 4, 2, 2, 0, 0);
+    const __m512i swap = VSET(6, 7, 4, 5, 2, 3, 0, 1);
+    const __m512i diff_idx = VSET(7, 7, 5, 5, 3, 3, 1, 1);
+
+    // First factor: t0 = b | a for four points, t1 = x | y for four points.
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        t0.re.limb[i] = VPERMV(ba_idx, A->xy.re.limb[i]);
+        t0.im.limb[i] = VPERMV(ba_idx, A->xy.im.limb[i]);
+        t1.re.limb[i] = P->xy.re.limb[i];
+        t1.im.limb[i] = P->xy.im.limb[i];
+    }
+    fp2_mul_8x1x1w(&t2, &t0, &t1);                  // t2 = bx0 | ay0 | ... | bx3 | ay3.
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        t3.re.limb[i] = VPERMV(swap, t2.re.limb[i]);
+        t3.im.limb[i] = VPERMV(swap, t2.im.limb[i]);
+    }
+    fp2_add_8x1x1w(&t4, &t2, &t3);                  // t4 = X1 duplicated in each pair.
+    fp2_sub_8x1x1w(&t5, &t3, &t2);                  // t5 high pair lanes = Z1.
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        t3.re.limb[i] = VPERMV(diff_idx, t5.re.limb[i]);
+        t3.im.limb[i] = VPERMV(diff_idx, t5.im.limb[i]);
+        out->p1_xz.re.limb[i] = VMBLEND(0x55, t4.re.limb[i], t3.re.limb[i]);
+        out->p1_xz.im.limb[i] = VMBLEND(0x55, t4.im.limb[i], t3.im.limb[i]);
+    }
+
+    // Second factor: t0 = d | b and t1 = y | t for four points.
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        t6.re.limb[i] = VPERMV(bd_idx, A->zt.re.limb[i]);
+        t6.im.limb[i] = VPERMV(bd_idx, A->zt.im.limb[i]);
+        t7.re.limb[i] = VPERMV(bd_idx, A->xy.re.limb[i]);
+        t7.im.limb[i] = VPERMV(bd_idx, A->xy.im.limb[i]);
+        t0.re.limb[i] = VMBLEND(0x55, t6.re.limb[i], t7.re.limb[i]);
+        t0.im.limb[i] = VMBLEND(0x55, t6.im.limb[i], t7.im.limb[i]);
+
+        t6.re.limb[i] = VPERMV(bd_idx, P->xy.re.limb[i]);
+        t6.im.limb[i] = VPERMV(bd_idx, P->xy.im.limb[i]);
+        t7.re.limb[i] = VPERMV(bd_idx, P->zt.re.limb[i]);
+        t7.im.limb[i] = VPERMV(bd_idx, P->zt.im.limb[i]);
+        t1.re.limb[i] = VMBLEND(0x55, t6.re.limb[i], t7.re.limb[i]);
+        t1.im.limb[i] = VMBLEND(0x55, t6.im.limb[i], t7.im.limb[i]);
+    }
+    fp2_mul_8x1x1w(&t2, &t0, &t1);                  // t2 = dy0 | bt0 | ... | dy3 | bt3.
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        t3.re.limb[i] = VPERMV(swap, t2.re.limb[i]);
+        t3.im.limb[i] = VPERMV(swap, t2.im.limb[i]);
+    }
+    fp2_add_8x1x1w(&t4, &t2, &t3);                  // t4 = X2 duplicated in each pair.
+    fp2_sub_8x1x1w(&t5, &t3, &t2);                  // t5 high pair lanes = Z2.
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        t3.re.limb[i] = VPERMV(diff_idx, t5.re.limb[i]);
+        t3.im.limb[i] = VPERMV(diff_idx, t5.im.limb[i]);
+        out->p2_xz.re.limb[i] = VMBLEND(0x55, t4.re.limb[i], t3.re.limb[i]);
+        out->p2_xz.im.limb[i] = VMBLEND(0x55, t4.im.limb[i], t3.im.limb[i]);
+    }
+}
+
+// INPUT  P and A : direct 4x2x1w theta coordinates.
+//                  Each fp8_52 stores < p0.im | p0.re | ... | p3.im | p3.re >.
+// OUTPUT x1,z1,x2,z2: direct 4x2x1w Montgomery product coordinates.
+void
+theta_product_point_to_montgomery_4x2x1w(theta_product_montgomery_4x2x1w52_t *out,
+                                          const theta_point_4x2x1w52_t *P,
+                                          const theta_point_4x2x1w52_t *A)
+{
+    fp8_52 t0, t1, t2, t3;
+
+    fp2_mul_4x2x1w(&t0, &A->y, &P->x);              // t0 = b*x.
+    fp2_mul_4x2x1w(&t1, &A->x, &P->y);              // t1 = a*y.
+    fp2_mul_4x2x1w(&t2, &A->t, &P->y);              // t2 = d*y.
+    fp2_mul_4x2x1w(&t3, &A->y, &P->t);              // t3 = b*t.
+
+    fp2_add_4x2x1w(&out->x1, &t0, &t1);             // X1 = b*x + a*y.
+    fp2_sub_4x2x1w(&out->z1, &t1, &t0);             // Z1 = a*y - b*x.
+    fp2_add_4x2x1w(&out->x2, &t2, &t3);             // X2 = d*y + b*t.
+    fp2_sub_4x2x1w(&out->z2, &t3, &t2);             // Z2 = b*t - d*y.
+}
+
+// INPUT  P and A: each theta coordinate is one 8x1x1w register, point0..point7 in channels 7..0.
+// OUTPUT x1,z1,x2,z2: one Montgomery product coordinate per 8x1x1w register.
+void
+theta_product_point_to_montgomery_8x(theta_product_montgomery_8x52_t *out,
+                                      const theta_point_8x52_t *P,
+                                      const theta_point_8x52_t *A)
+{
+    vfp2_t t0, t1, t2, t3;
+
+    fp2_mul_8x1x1w(&t0, &A->y, &P->x);              // t0 = b*x.
+    fp2_mul_8x1x1w(&t1, &A->x, &P->y);              // t1 = a*y.
+    fp2_mul_8x1x1w(&t2, &A->t, &P->y);              // t2 = d*y.
+    fp2_mul_8x1x1w(&t3, &A->y, &P->t);              // t3 = b*t.
+
+    fp2_add_8x1x1w(&out->x1, &t0, &t1);             // X1 = b*x + a*y.
+    fp2_sub_8x1x1w(&out->z1, &t1, &t0);             // Z1 = a*y - b*x.
+    fp2_add_8x1x1w(&out->x2, &t2, &t3);             // X2 = d*y + b*t.
+    fp2_sub_8x1x1w(&out->z2, &t3, &t2);             // Z2 = b*t - d*y.
+}
+
+
+
 static __mmask8
 fp2_zero_mask_8x1x1w(const vfp2_t *A)
 {

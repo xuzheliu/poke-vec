@@ -2,7 +2,12 @@
 #define HD_OPT_H
 
 #include "fp431_vec.h"
+#include <curve.h>
 #include <hd.h>
+#include <stddef.h>
+
+#define HD_OPT_CHAIN_FIXED_SLOTS 3
+#define HD_OPT_CHAIN_MAX_STACK 256
 
 typedef struct theta_point_2x52_t {
     /*
@@ -21,6 +26,17 @@ typedef struct theta_point_4x52_t {
     vfp2_t xy;
     vfp2_t zt;
 } theta_point_4x52_t;
+
+typedef struct theta_point_4x2x1w52_t {
+    /*
+     * Direct 4x2x1w form.  Each fp8_52 stores four fp2 values with
+     * channels 7..0 = p0.im, p0.re, p1.im, p1.re, p2.im, p2.re, p3.im, p3.re.
+     */
+    fp8_52 x;
+    fp8_52 y;
+    fp8_52 z;
+    fp8_52 t;
+} theta_point_4x2x1w52_t;
 
 typedef struct theta_point_8x52_t {
     /*
@@ -68,6 +84,40 @@ typedef struct theta_product_point_4x52_t {
     vfp2_t right_zt;
 } theta_product_point_4x52_t;
 
+typedef struct theta_product_montgomery_2x52_t {
+    /*
+     * Channels 7..0:
+     *   point0: X1, Z1, X2, Z2
+     *   point1: X1, Z1, X2, Z2
+     */
+    vfp2_t c;
+} theta_product_montgomery_2x52_t;
+
+typedef struct theta_product_montgomery_4x52_t {
+    /*
+     * p1_xz channels 7..0 = X1_0, Z1_0, X1_1, Z1_1, X1_2, Z1_2, X1_3, Z1_3.
+     * p2_xz channels 7..0 = X2_0, Z2_0, X2_1, Z2_1, X2_2, Z2_2, X2_3, Z2_3.
+     */
+    vfp2_t p1_xz;
+    vfp2_t p2_xz;
+} theta_product_montgomery_4x52_t;
+
+typedef struct theta_product_montgomery_4x2x1w52_t {
+    /* Direct 4x2x1w Montgomery output: four fp2 lanes per coordinate. */
+    fp8_52 x1;
+    fp8_52 z1;
+    fp8_52 x2;
+    fp8_52 z2;
+} theta_product_montgomery_4x2x1w52_t;
+
+typedef struct theta_product_montgomery_8x52_t {
+    /* Each register stores one Montgomery product coordinate for eight points. */
+    vfp2_t x1;
+    vfp2_t z1;
+    vfp2_t x2;
+    vfp2_t z2;
+} theta_product_montgomery_8x52_t;
+
 typedef struct theta_change_matrix_4x52_t {
     /*
      * xy_column[j] channels 7..0 are M0j, M1j repeated for points 0..3.
@@ -92,6 +142,11 @@ typedef struct theta_dbl_precomp_2x52_t {
     vfp2_t dual_products;
     vfp2_t null_products;
 } theta_dbl_precomp_2x52_t;
+
+typedef struct theta_chain_eval_point_52t {
+    ec_point_52t P1;
+    ec_point_52t P2;
+} theta_chain_eval_point_52t;
 
 void gluing_product_to_theta_2x(theta_point_2x52_t *out,
                                 const theta_product_point_2x52_t *P,
@@ -122,6 +177,11 @@ void gluing_eval_2x(theta_point_2x52_t *out,
 void gluing_product_to_theta_4x(theta_point_4x52_t *out,
                                 const theta_product_point_4x52_t *P,
                                 const theta_change_matrix_4x52_t *N);
+void gluing_changeofbasis_packed_1x8x1x1w(theta_change_matrix_4x52_t *out,
+                                          const fp8_52 *K8X,
+                                          const fp8_52 *K8Z,
+                                          const fp8_52 *A24,
+                                          const fp8_52 *C24);
 void gluing_changeofbasis_1x8x1x1w(theta_change_matrix_4x52_t *out,
                                    const theta_couple_curve_t *E12,
                                    const theta_couple_point_t *K1_8,
@@ -150,6 +210,30 @@ void theta_precomp_1x4x2x1w_3m1s(fp8_52 *null_products,
 // Convert one product theta-null point 0_A = V(x,y,z,t) into
 // V(A1,C1,A2,C2) for the two Montgomery product factors.
 void theta_to_product_1x4x2x1w(fp8_52 *out, const fp8_52 *A);
+void theta_product_point_to_montgomery_2x(theta_product_montgomery_2x52_t *out,
+                                          const theta_point_2x52_t *P,
+                                          const theta_point_2x52_t *A);
+void theta_product_point_to_montgomery_4x(theta_product_montgomery_4x52_t *out,
+                                          const theta_point_4x52_t *P,
+                                          const theta_point_4x52_t *A);
+void theta_product_point_to_montgomery_4x2x1w(theta_product_montgomery_4x2x1w52_t *out,
+                                              const theta_point_4x2x1w52_t *P,
+                                              const theta_point_4x2x1w52_t *A);
+void theta_product_point_to_montgomery_8x(theta_product_montgomery_8x52_t *out,
+                                          const theta_point_8x52_t *P,
+                                          const theta_point_8x52_t *A);
+int theta_chain_compute1x(theta_product_montgomery_2x52_t out[3],
+                          fp8_52 *out_curve,
+                          const ec_point_52t kernel[4],
+                          const theta_chain_eval_point_52t eval[6],
+                          const ec_curve_52t curve[2],
+                          int e,
+                          const int *strategy);
+void theta_chain_writeback_ec_point_52(ec_point_52t out_curve[2],
+                                      ec_point_52t out_point1[6],
+                                      ec_point_52t out_point2[6],
+                                      const fp8_52 *product_curve,
+                                      const theta_product_montgomery_2x52_t product_point[3]);
 void theta_codomain_8torsion_1x8x1x1w(theta_point_2x52_t *out,
                                       const theta_point_2x52_t *T,
                                       const theta_point_2x52_t *domain_dual_products,

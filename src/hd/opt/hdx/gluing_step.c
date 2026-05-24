@@ -167,22 +167,21 @@ gluing_pack_change_matrix_4x(theta_change_matrix_4x52_t *out, const fp2_52t M[4]
     }
 }
 
-// INPUT  E12, K1_8, K2_8 : scalar ref 8-torsion objects in the same Montgomery field.
-// OUTPUT out               : 4x ProductToTheta matrix columns in RADIX-52 lanes.
+// INPUT  K4*, K2* : packed 4-torsion and 2-torsion x-only points in 4x2x1w form.
+// OUTPUT out     : 4x ProductToTheta matrix columns in RADIX-52 lanes.
 // This is one change-of-basis instance scheduled across 8 fp2 lanes, not four
 // independent matrices. The only scalar island is the RADIX-52 batch inverse.
-void
-gluing_changeofbasis_1x8x1x1w(theta_change_matrix_4x52_t *out,
-                              const theta_couple_curve_t *E12,
-                              const theta_couple_point_t *K1_8,
-                              const theta_couple_point_t *K2_8)
+static void
+gluing_changeofbasis_from_k4k2_1x8x1x1w(theta_change_matrix_4x52_t *out,
+                                        const fp8_52 *K4X,
+                                        const fp8_52 *K4Z,
+                                        const fp8_52 *K2X,
+                                        const fp8_52 *K2Z)
 {
     fp2_52t x[4], z[4], u[4], w[4];
-    fp2_52t x8[4], z8[4], a24[4], c24[4];
     fp2_52t a[8], b[8], den[8];
     fp2_52t one, zero;
-    fp2_t one64, a24_64, c24_64;
-    fp8_52 K8X, K8Z, K4X, K4Z, K2X, K2Z, A24v, C24v;
+    fp2_t one64;
     vfp2_t p0, p1, p0_pair, detv;
     vfp2_t q0_l, q0_r, q0, q1_l, q1_r, q1, diff, neg_q0, neg_q1, zv;
     vfp2_t term0, term1, term2, acc, pair;
@@ -195,36 +194,10 @@ gluing_changeofbasis_1x8x1x1w(theta_change_matrix_4x52_t *out,
     fp2_set_one(&one64);
     gluing_fp2_to52(&one, &one64);
 
-    gluing_fp2_to52(&x8[0], &K1_8->P1.x); gluing_fp2_to52(&z8[0], &K1_8->P1.z);
-    gluing_fp2_to52(&x8[1], &K1_8->P2.x); gluing_fp2_to52(&z8[1], &K1_8->P2.z);
-    gluing_fp2_to52(&x8[2], &K2_8->P1.x); gluing_fp2_to52(&z8[2], &K2_8->P1.z);
-    gluing_fp2_to52(&x8[3], &K2_8->P2.x); gluing_fp2_to52(&z8[3], &K2_8->P2.z);
-
-    // A24 = A+2C and C24 = 4C, packed as E1 | E2 | E1 | E2.
-    fp2_add(&c24_64, &E12->E1.C, &E12->E1.C);
-    fp2_add(&a24_64, &E12->E1.A, &c24_64);
-    fp2_add(&c24_64, &c24_64, &c24_64);
-    gluing_fp2_to52(&a24[0], &a24_64); gluing_fp2_to52(&c24[0], &c24_64);
-    a24[2] = a24[0]; c24[2] = c24[0];
-    fp2_add(&c24_64, &E12->E2.C, &E12->E2.C);
-    fp2_add(&a24_64, &E12->E2.A, &c24_64);
-    fp2_add(&c24_64, &c24_64, &c24_64);
-    gluing_fp2_to52(&a24[1], &a24_64); gluing_fp2_to52(&c24[1], &c24_64);
-    a24[3] = a24[1]; c24[3] = c24[1];
-
-    gluing_pack4_4x2x1w(&K8X, x8);
-    gluing_pack4_4x2x1w(&K8Z, z8);
-    gluing_pack4_4x2x1w(&A24v, a24);
-    gluing_pack4_4x2x1w(&C24v, c24);
-
-    // First xDBL_4x: 8-torsion K_i'' -> 4-torsion K_i = (x_i:z_i).
-    // Second xDBL_4x: 4-torsion K_i -> 2-torsion [2]K_i = (u_i:w_i).
-    xDBL_4x2x1x1w(&K4X, &K4Z, &K8X, &K8Z, &A24v, &C24v);
-    xDBL_4x2x1x1w(&K2X, &K2Z, &K4X, &K4Z, &A24v, &C24v);
-    gluing_unpack4_4x2x1w(x, &K4X);
-    gluing_unpack4_4x2x1w(z, &K4Z);
-    gluing_unpack4_4x2x1w(u, &K2X);
-    gluing_unpack4_4x2x1w(w, &K2Z);
+    gluing_unpack4_4x2x1w(x, K4X);
+    gluing_unpack4_4x2x1w(z, K4Z);
+    gluing_unpack4_4x2x1w(u, K2X);
+    gluing_unpack4_4x2x1w(w, K2Z);
 
     // p0 = x*w | u*z, channels 7..0 = xw11 | xw12 | xw21 | xw22 | uz11 | uz12 | uz21 | uz22.
     a[0] = x[0]; a[1] = x[1]; a[2] = x[2]; a[3] = x[3];
@@ -391,6 +364,60 @@ gluing_changeofbasis_1x8x1x1w(theta_change_matrix_4x52_t *out,
     gluing_get_logical_channel_8x1x1w(&M[3][3], &term2, 6);
 
     gluing_pack_change_matrix_4x(out, M);
+}
+
+
+// INPUT  K8X/K8Z, A24/C24 : packed 8-torsion x-only points and curve constants.
+// OUTPUT out               : 4x ProductToTheta matrix columns in RADIX-52 lanes.
+void
+gluing_changeofbasis_packed_1x8x1x1w(theta_change_matrix_4x52_t *out,
+                                      const fp8_52 *K8X,
+                                      const fp8_52 *K8Z,
+                                      const fp8_52 *A24,
+                                      const fp8_52 *C24)
+{
+    fp8_52 K4X, K4Z, K2X, K2Z;
+
+    xDBL_4x2x1x1w(&K4X, &K4Z, K8X, K8Z, A24, C24);
+    xDBL_4x2x1x1w(&K2X, &K2Z, &K4X, &K4Z, A24, C24);
+    gluing_changeofbasis_from_k4k2_1x8x1x1w(out, &K4X, &K4Z, &K2X, &K2Z);
+}
+
+// INPUT  E12, K1_8, K2_8 : scalar ref 8-torsion objects in the same Montgomery field.
+// OUTPUT out               : 4x ProductToTheta matrix columns in RADIX-52 lanes.
+// Compatibility wrapper.  The fused chain should call the packed entry above.
+void
+gluing_changeofbasis_1x8x1x1w(theta_change_matrix_4x52_t *out,
+                              const theta_couple_curve_t *E12,
+                              const theta_couple_point_t *K1_8,
+                              const theta_couple_point_t *K2_8)
+{
+    fp2_52t x8[4], z8[4], a24[4], c24[4];
+    fp2_t a24_64, c24_64;
+    fp8_52 K8X, K8Z, A24v, C24v;
+
+    gluing_fp2_to52(&x8[0], &K1_8->P1.x); gluing_fp2_to52(&z8[0], &K1_8->P1.z);
+    gluing_fp2_to52(&x8[1], &K1_8->P2.x); gluing_fp2_to52(&z8[1], &K1_8->P2.z);
+    gluing_fp2_to52(&x8[2], &K2_8->P1.x); gluing_fp2_to52(&z8[2], &K2_8->P1.z);
+    gluing_fp2_to52(&x8[3], &K2_8->P2.x); gluing_fp2_to52(&z8[3], &K2_8->P2.z);
+
+    // A24 = A+2C and C24 = 4C, packed as E1 | E2 | E1 | E2.
+    fp2_add(&c24_64, &E12->E1.C, &E12->E1.C);
+    fp2_add(&a24_64, &E12->E1.A, &c24_64);
+    fp2_add(&c24_64, &c24_64, &c24_64);
+    gluing_fp2_to52(&a24[0], &a24_64); gluing_fp2_to52(&c24[0], &c24_64);
+    a24[2] = a24[0]; c24[2] = c24[0];
+    fp2_add(&c24_64, &E12->E2.C, &E12->E2.C);
+    fp2_add(&a24_64, &E12->E2.A, &c24_64);
+    fp2_add(&c24_64, &c24_64, &c24_64);
+    gluing_fp2_to52(&a24[1], &a24_64); gluing_fp2_to52(&c24[1], &c24_64);
+    a24[3] = a24[1]; c24[3] = c24[1];
+
+    gluing_pack4_4x2x1w(&K8X, x8);
+    gluing_pack4_4x2x1w(&K8Z, z8);
+    gluing_pack4_4x2x1w(&A24v, a24);
+    gluing_pack4_4x2x1w(&C24v, c24);
+    gluing_changeofbasis_packed_1x8x1x1w(out, &K8X, &K8Z, &A24v, &C24v);
 }
 
 // INPUT  P.left/P.right : packed operands for two product points.

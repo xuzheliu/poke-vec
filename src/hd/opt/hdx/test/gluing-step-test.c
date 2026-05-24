@@ -210,6 +210,38 @@ unpack_fp2_4x2x1w(fp2_t out[4], const fp8_52 *in)
 }
 
 static void
+pack_changeofbasis_xonly_inputs(fp8_52 *K8X,
+                                fp8_52 *K8Z,
+                                fp8_52 *A24v,
+                                fp8_52 *C24v,
+                                const theta_couple_curve_t *E12,
+                                const theta_couple_point_t *K1_8,
+                                const theta_couple_point_t *K2_8)
+{
+    fp2_t x8[4], z8[4], a24[4], c24[4], c2;
+
+    fp2_copy(&x8[0], &K1_8->P1.x); fp2_copy(&z8[0], &K1_8->P1.z);
+    fp2_copy(&x8[1], &K1_8->P2.x); fp2_copy(&z8[1], &K1_8->P2.z);
+    fp2_copy(&x8[2], &K2_8->P1.x); fp2_copy(&z8[2], &K2_8->P1.z);
+    fp2_copy(&x8[3], &K2_8->P2.x); fp2_copy(&z8[3], &K2_8->P2.z);
+
+    fp2_add(&c2, &E12->E1.C, &E12->E1.C);
+    fp2_add(&a24[0], &E12->E1.A, &c2);
+    fp2_add(&c24[0], &c2, &c2);
+    fp2_copy(&a24[2], &a24[0]); fp2_copy(&c24[2], &c24[0]);
+
+    fp2_add(&c2, &E12->E2.C, &E12->E2.C);
+    fp2_add(&a24[1], &E12->E2.A, &c2);
+    fp2_add(&c24[1], &c2, &c2);
+    fp2_copy(&a24[3], &a24[1]); fp2_copy(&c24[3], &c24[1]);
+
+    pack_fp2_4x2x1w(K8X, x8);
+    pack_fp2_4x2x1w(K8Z, z8);
+    pack_fp2_4x2x1w(A24v, a24);
+    pack_fp2_4x2x1w(C24v, c24);
+}
+
+static void
 pack_jac_4x2x1w(fp8_52 *PX, fp8_52 *PY, fp8_52 *PZ, const jac_point_t P[4])
 {
     fp2_t x[4], y[4], z[4];
@@ -1524,7 +1556,18 @@ main(int argc, char **argv)
             printf("changeofbasis_1x8x1x1w matrix round=%d\n", round);
             return 1;
         }
-        gluing_product_to_theta_4x(&packed_out4, &packed_T4, &packed_N4);
+
+        fp8_52 K8X, K8Z, A24v, C24v;
+        theta_change_matrix_4x52_t packed_N4_from_xonly;
+        pack_changeofbasis_xonly_inputs(&K8X, &K8Z, &A24v, &C24v, &ref_phi.domain, &K1_8, &K2_8);
+        gluing_changeofbasis_packed_1x8x1x1w(&packed_N4_from_xonly, &K8X, &K8Z, &A24v, &C24v);
+        unpack_change_matrix_4x(&got_phi, &packed_N4_from_xonly);
+        if (!compare_change_matrix(&got_phi, &ref_phi)) {
+            printf("changeofbasis_packed_1x8x1x1w matrix round=%d\n", round);
+            return 1;
+        }
+
+        gluing_product_to_theta_4x(&packed_out4, &packed_T4, &packed_N4_from_xonly);
         unpack_4x(got, &packed_out4);
 
         if (!compare_theta_four(got, want)) {

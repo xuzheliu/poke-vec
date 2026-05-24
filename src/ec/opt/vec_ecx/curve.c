@@ -456,25 +456,20 @@ void xDBL_4x2x1x1w(fp8_52 *QX, fp8_52 *QZ,
 
     fp2_add_4x2x1w(&t0, PX, PZ);         // t0 = X+Z
     fp2_sub_4x2x1w(&t1, PX, PZ);         // t1 = X-Z
-    fp2_sqr_4x2x1w(&t3, &t0);            // t3 = (X+Z)^2
-    fp8_cond_sub_p(&t3, &t3);
-    *QX = t3;
-    fp2_sqr_4x2x1w(&t3, &t1);            // t3 = (X-Z)^2
-    fp8_cond_sub_p(&t3, &t3);
-    *QZ = t3;
+    fp2_sqr_4x2x1w(QX, &t0);             // QX = (X+Z)^2
+    fp8_cond_sub_p(QX, QX);
+    fp2_sqr_4x2x1w(QZ, &t1);             // QZ = (X-Z)^2
+    fp8_cond_sub_p(QZ, QZ);
     fp2_sub_4x2x1w(&t2, QX, QZ);         // t2 = (X+Z)^2-(X-Z)^2
-    fp2_mul_4x2x1w(&t3, QZ, C24);        // t3 = C24*(X-Z)^2
-    fp8_cond_sub_p(&t3, &t3);
-    *QZ = t3;
-    fp2_mul_4x2x1w(&t3, QX, QZ);         // t3 = C24*(X+Z)^2*(X-Z)^2
-    fp8_cond_sub_p(&t3, &t3);
-    *QX = t3;
+    fp2_mul_4x2x1w(QZ, QZ, C24);         // QZ = C24*(X-Z)^2
+    fp8_cond_sub_p(QZ, QZ);
+    fp2_mul_4x2x1w(QX, QX, QZ);          // QX = C24*(X+Z)^2*(X-Z)^2
+    fp8_cond_sub_p(QX, QX);
     fp2_mul_4x2x1w(&t3, A24, &t2);       // t3 = A24*[(X+Z)^2-(X-Z)^2]
     fp8_cond_sub_p(&t3, &t3);
     fp2_add_4x2x1w(&t3, &t3, QZ);        // t3 = A24*t2 + C24*(X-Z)^2
-    fp2_mul_4x2x1w(&t3, &t3, &t2);       // t3 = (A24*t2+C24*(X-Z)^2)*t2
-    fp8_cond_sub_p(&t3, &t3);
-    *QZ = t3;
+    fp2_mul_4x2x1w(QZ, &t3, &t2);        // QZ = (A24*t2+C24*(X-Z)^2)*t2
+    fp8_cond_sub_p(QZ, QZ);
 }
 
 // -----------------------------------------------------------------------------
@@ -489,56 +484,41 @@ void xDBLADD_4x2x1x1w(fp8_52 *R0X, fp8_52 *R0Z,
                        const fp8_52 *XPQ, const fp8_52 *ZPQ,
                        const fp8_52 *A24, const fp8_52 *C24)
 {
-    fp8_52 t0, t1, t2, t3;
+    fp8_52 t0, t1, t2;
 
     // Keep product outputs tight before they feed the next 4x2x1w primitive.
     fp2_add_4x2x1w(&t0, R0X, R0Z);        // t0 = X0+Z0
     fp2_sub_4x2x1w(&t1, R0X, R0Z);        // t1 = X0-Z0
-    fp2_sqr_4x2x1w(&t3, &t0);             // t3 = (X0+Z0)^2
-    fp8_cond_sub_p(&t3, &t3);
-    *R0X = t3;
+    fp2_sqr_4x2x1w(R0X, &t0);             // R0X = (X0+Z0)^2
+    fp8_cond_sub_p(R0X, R0X);
     fp2_sub_4x2x1w(&t2, R1X, R1Z);        // t2 = X1-Z1
-    fp2_add_4x2x1w(&t3, R1X, R1Z);        // t3 = X1+Z1
-    *R1X = t3;
-    fp2_mul_4x2x1w(&t3, &t0, &t2);        // t3 = (X0+Z0)(X1-Z1)
-    fp8_cond_sub_p(&t3, &t3);
-    t0 = t3;
-    fp2_sqr_4x2x1w(&t3, &t1);             // t3 = (X0-Z0)^2
-    fp8_cond_sub_p(&t3, &t3);
-    *R0Z = t3;
-    fp2_mul_4x2x1w(&t3, &t1, R1X);        // t3 = (X0-Z0)(X1+Z1)
-    fp8_cond_sub_p(&t3, &t3);
-    t1 = t3;
+    fp2_add_4x2x1w(R1X, R1X, R1Z);        // R1X = X1+Z1
+    fp2_mul_4x2x1w(&t0, &t0, &t2);        // t0 = (X0+Z0)(X1-Z1)
+    fp8_cond_sub_p(&t0, &t0);
+    fp2_sqr_4x2x1w(R0Z, &t1);             // R0Z = (X0-Z0)^2
+    fp8_cond_sub_p(R0Z, R0Z);
+    fp2_mul_4x2x1w(&t1, &t1, R1X);        // t1 = (X0-Z0)(X1+Z1)
+    fp8_cond_sub_p(&t1, &t1);
     fp2_sub_4x2x1w(&t2, R0X, R0Z);        // t2 = (X0+Z0)^2-(X0-Z0)^2
-    fp2_mul_4x2x1w(&t3, R0Z, C24);        // t3 = C24*(X0-Z0)^2
-    fp8_cond_sub_p(&t3, &t3);
-    *R0Z = t3;
-    fp2_mul_4x2x1w(&t3, R0X, R0Z);        // t3 = C24*(X0+Z0)^2*(X0-Z0)^2
-    fp8_cond_sub_p(&t3, &t3);
-    *R0X = t3;
-    fp2_mul_4x2x1w(&t3, A24, &t2);        // t3 = A24*t2
-    fp8_cond_sub_p(&t3, &t3);
-    *R1X = t3;
+    fp2_mul_4x2x1w(R0Z, R0Z, C24);        // R0Z = C24*(X0-Z0)^2
+    fp8_cond_sub_p(R0Z, R0Z);
+    fp2_mul_4x2x1w(R0X, R0X, R0Z);        // R0X = C24*(X0+Z0)^2*(X0-Z0)^2
+    fp8_cond_sub_p(R0X, R0X);
+    fp2_mul_4x2x1w(R1X, A24, &t2);        // R1X = A24*t2
+    fp8_cond_sub_p(R1X, R1X);
     fp2_sub_4x2x1w(R1Z, &t0, &t1);        // R1.Z = u-v
-    fp2_add_4x2x1w(&t3, R1X, R0Z);        // t3 = A24*t2 + C24*(X0-Z0)^2
-    *R0Z = t3;
-    fp2_add_4x2x1w(&t3, &t0, &t1);        // t3 = u+v
-    *R1X = t3;
-    fp2_mul_4x2x1w(&t3, R0Z, &t2);        // t3 = (A24*t2+C24*(X0-Z0)^2)*t2
-    fp8_cond_sub_p(&t3, &t3);
-    *R0Z = t3;
-    fp2_sqr_4x2x1w(&t3, R1Z);             // t3 = (u-v)^2
-    fp8_cond_sub_p(&t3, &t3);
-    *R1Z = t3;
-    fp2_sqr_4x2x1w(&t3, R1X);             // t3 = (u+v)^2
-    fp8_cond_sub_p(&t3, &t3);
-    *R1X = t3;
-    fp2_mul_4x2x1w(&t3, R1Z, XPQ);        // t3 = XPQ*(u-v)^2
-    fp8_cond_sub_p(&t3, &t3);
-    *R1Z = t3;
-    fp2_mul_4x2x1w(&t3, R1X, ZPQ);        // t3 = ZPQ*(u+v)^2
-    fp8_cond_sub_p(&t3, &t3);
-    *R1X = t3;
+    fp2_add_4x2x1w(R0Z, R1X, R0Z);        // R0Z = A24*t2 + C24*(X0-Z0)^2
+    fp2_add_4x2x1w(R1X, &t0, &t1);        // R1X = u+v
+    fp2_mul_4x2x1w(R0Z, R0Z, &t2);        // R0Z = (A24*t2+C24*(X0-Z0)^2)*t2
+    fp8_cond_sub_p(R0Z, R0Z);
+    fp2_sqr_4x2x1w(R1Z, R1Z);             // R1Z = (u-v)^2
+    fp8_cond_sub_p(R1Z, R1Z);
+    fp2_sqr_4x2x1w(R1X, R1X);             // R1X = (u+v)^2
+    fp8_cond_sub_p(R1X, R1X);
+    fp2_mul_4x2x1w(R1Z, R1Z, XPQ);        // R1Z = XPQ*(u-v)^2
+    fp8_cond_sub_p(R1Z, R1Z);
+    fp2_mul_4x2x1w(R1X, R1X, ZPQ);        // R1X = ZPQ*(u+v)^2
+    fp8_cond_sub_p(R1X, R1X);
 }
 
 // xMUL_4x2x1x1w: experimental 4-way scalar multiplication over fp8_52.

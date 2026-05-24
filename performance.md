@@ -146,6 +146,7 @@ Correctness check:
 Commands:
 
 - Generic step: `taskset -c 8 ./build/src/hd/opt/hd-generic-step.test_poke_lvl1 1000`, 3 runs averaged
+- Packed chain: `taskset -c 8 ./build/src/hd/opt/hd-generic-step.test_poke_lvl1 400 30`, 3 runs averaged
 - Gluing step: `taskset -c 8 ./build/src/hd/opt/hd-gluing-step.test_poke_lvl1 200000`, 3 runs averaged
 
 ### Generic theta evaluation
@@ -195,6 +196,42 @@ test harness uses `reps=256000` internally for this sub-benchmark.
 |---|---:|---:|---:|
 | `theta_isogeny_comput` direct codomain vs `theta_codomain_8torsion_1x8x1x1w` | 11115.31 | 2998.10 | 3.71x |
 | cached codomain vs `theta_codomain_8torsion_1x8x1x1w` | 9566.91 | 3917.95 | 2.44x |
+
+### Packed `(2,2)` chain compute
+
+Command:
+`taskset -c 8 ./build/src/hd/opt/hd-generic-step.test_poke_lvl1 400 30`
+
+Measured on 2026-05-24 with `CMAKE_BUILD_TYPE=Release`. Results are the
+arithmetic mean of three pinned-core runs. The test verifies
+`theta_chain_compute1x()` against the protocol-shaped ref point-evaluation
+path, then times the ref and opt boundaries separately.
+
+The ref row measures `theta_chain_comput_strategy()` followed by the protocol
+point-evaluation setup used before `eval_dimtwo_isog`: copy `BASIS_THREE` and
+`BASIS_C`, lift both bases, form `P23x = R + X`, `Q23x = S + Y`, and
+`PmQ23x = P23x - Q23x`, convert them to an `eval_points` basis, build the
+second-factor `RS` basis with `ec_curve_to_basis_35`, then run six
+`theta_chain_eval_special_case()` calls. It excludes the later dlog and
+biscalar recovery inside `eval_dimtwo_isog`.
+
+The opt row measures `theta_chain_compute1x()` from packed RADIX-52 Montgomery
+kernel/eval/curve inputs. This includes the three current opt stages: x-only
+stack and gluing package, packed generic `(2,2)` chain, and final
+splitting/product conversion for six special-eval points.
+
+| path | cycles/op | speedup vs ref protocol strategy+6 eval |
+|---|---:|---:|
+| ref protocol strategy + eval-basis setup + 6 eval | 33053615.91 | 1.00x |
+| opt `theta_chain_compute1x` | 8031030.64 | 4.12x |
+
+Raw pinned-core runs:
+
+| run | ref protocol strategy+6 eval | opt `theta_chain_compute1x` | speedup |
+|---:|---:|---:|---:|
+| 1 | 34100233.37 | 7307005.03 | 4.67x |
+| 2 | 31160105.10 | 8582845.73 | 3.63x |
+| 3 | 33900509.27 | 8203241.17 | 4.13x |
 
 ### Gluing step interface comparisons
 
