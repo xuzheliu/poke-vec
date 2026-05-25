@@ -53,6 +53,12 @@ ec_poke_lvl1_add_test(cubical-ladder2x-weil.test cubical-ladder2x-weil-test.c)
 ec_poke_lvl1_add_test(cubical-ladder8x.test cubical-ladder8x-test.c)
 ec_poke_lvl1_add_test(dlog-weil-parallel.test dlog-weil-parallel-test.c)
 
+set(DLOG_WEIL_PARALLEL_BENCH_TARGET dlog-weil-parallel-bench_${SVARIANT_LOWER})
+add_executable(${DLOG_WEIL_PARALLEL_BENCH_TARGET} dlog-weil-parallel-bench.c)
+target_include_directories(${DLOG_WEIL_PARALLEL_BENCH_TARGET} PRIVATE ${EC_POKE_LVL1_TEST_INCLUDE_DIRS})
+target_link_libraries(${DLOG_WEIL_PARALLEL_BENCH_TARGET} ${EC_POKE_LVL1_TEST_LIBS})
+ec_poke_lvl1_enable_avx512(${DLOG_WEIL_PARALLEL_BENCH_TARGET})
+
 set(CUBICAL_LADDER2X_BENCH_TARGET cubical-ladder2x-bench_${SVARIANT_LOWER})
 add_executable(${CUBICAL_LADDER2X_BENCH_TARGET} cubical-ladder2x-bench.c)
 target_include_directories(${CUBICAL_LADDER2X_BENCH_TARGET} PRIVATE ${EC_POKE_LVL1_TEST_INCLUDE_DIRS})

@@ -1,12 +1,31 @@
+#include "curve.h"
+
 #include <biextension.h>
 #include <ec.h>
 #include <ec_params.h>
 #include <endomorphism_action.h>
 #include <torsion_constants.h>
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 
+bool fp2_dlog_5e(digit_t *scal, const fp2_t *f, const fp2_t *g, int e);
+bool fp2_dlog_3e(digit_t *scal, const fp2_t *f, const fp2_t *g, int e);
+bool fp2_dlog_35(digit_t *scal, const fp2_t *f, const fp2_t *g);
+bool fp2_dlog_5e_4x(digit_t *scal[4], const fp2_t f[4], const fp2_t *g, int e);
+bool fp2_dlog_35_4x(digit_t *scal[4], const fp2_t f[4], const fp2_t *g);
+unsigned fp2_is_one_mask_4x_packed(const fp8_52 *a);
+unsigned fp2_is_one_mask_4x_packed_2p(const fp8_52 *a);
+void fp2_pow3(fp2_t *a, const fp2_t *b);
+void fp2_pow5(fp2_t *a, const fp2_t *b);
+void weil_odd(fp2_t *r,
+              const digit_t *n,
+              const int n_bitlen,
+              ec_point_t *P,
+              ec_point_t *Q,
+              ec_point_t *PQ,
+              const ec_point_t *A24);
 
 typedef void (*dlog_fn_t)(digit_t *scalarP1,
                           digit_t *scalarQ1,
@@ -27,6 +46,345 @@ static int
 scalars_equal(const digit_t *a, const digit_t *b)
 {
     return memcmp(a, b, NWORDS_ORDER * sizeof(digit_t)) == 0;
+}
+
+static void
+print_scalar_hex(const char *label, const digit_t *a)
+{
+    printf("%s=0x", label);
+    for (int i = NWORDS_ORDER - 1; i >= 0; i--) {
+        printf("%016lx", a[i]);
+    }
+    printf("\n");
+}
+
+static void
+make_weil_generator(fp2_t *g, const ec_basis_t *source, const digit_t *n, int n_bitlen)
+{
+    ec_basis_t PQ = *source;
+    ec_curve_t curve = CURVE_E0;
+    ec_point_t AC;
+    ec_point_t A24;
+
+    fp2_copy(&AC.x, &curve.A);
+    fp2_copy(&AC.z, &curve.C);
+    A24_from_AC(&A24, &AC);
+    weil_odd(g, n, n_bitlen, &PQ.P, &PQ.Q, &PQ.PmQ, &A24);
+}
+
+static void
+make_composite_35_generator(fp2_t *g)
+{
+    fp2_t g3;
+    fp2_t g5;
+
+    make_weil_generator(&g3, &BASIS_THREE, THREEpF, THREEpF_bitlen);
+    make_weil_generator(&g5, &BASIS_C, FIVEpF, FIVEpF_bitlen);
+    fp2_mul(g, &g3, &g5);
+}
+
+static void
+pack_fp2_4x_local(fp8_52 *packed, const fp2_t a[4])
+{
+    fp2_52t a52[4];
+
+    for (int i = 0; i < 4; i++) {
+        mp_64to52(&a52[i].re, &a[i].re);
+        mp_64to52(&a52[i].im, &a[i].im);
+    }
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        packed->limb[i] = _SET(a52[0].im[i], a52[0].re[i],
+                               a52[1].im[i], a52[1].re[i],
+                               a52[2].im[i], a52[2].re[i],
+                               a52[3].im[i], a52[3].re[i]);
+    }
+}
+
+static void
+unpack_fp2_4x_local(fp2_t out[4], const fp8_52 *packed)
+{
+    fp2_52t out52[4];
+
+    get_channel_8x1w(out52[0].re, packed, 6);
+    get_channel_8x1w(out52[0].im, packed, 7);
+    get_channel_8x1w(out52[1].re, packed, 4);
+    get_channel_8x1w(out52[1].im, packed, 5);
+    get_channel_8x1w(out52[2].re, packed, 2);
+    get_channel_8x1w(out52[2].im, packed, 3);
+    get_channel_8x1w(out52[3].re, packed, 0);
+    get_channel_8x1w(out52[3].im, packed, 1);
+
+    for (int i = 0; i < 4; i++) {
+        mp_52to64(&out[i].re, &out52[i].re);
+        mp_52to64(&out[i].im, &out52[i].im);
+    }
+}
+
+static void
+fp2_mul_red_4x_local(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
+{
+    fp2_mul_4x2x1w(r, a, b);
+    fp8_cond_sub_p(r, r);
+}
+
+static void
+fp2_sqr_red_4x_local(fp8_52 *r, const fp8_52 *a)
+{
+    fp2_sqr_4x2x1w(r, a);
+    fp8_cond_sub_p(r, r);
+}
+
+static void
+fp2_pow3_4x_local(fp8_52 *r, const fp8_52 *a)
+{
+    fp8_52 tmp;
+
+    fp2_sqr_red_4x_local(&tmp, a);
+    fp2_mul_red_4x_local(r, &tmp, a);
+}
+
+static void
+fp2_pow5_4x_local(fp8_52 *r, const fp8_52 *a)
+{
+    fp8_52 tmp;
+
+    fp2_sqr_red_4x_local(&tmp, a);
+    fp2_sqr_red_4x_local(&tmp, &tmp);
+    fp2_mul_red_4x_local(r, &tmp, a);
+}
+
+static int
+run_is_one_mask_4x_case(void)
+{
+    fp2_t values[4];
+    fp8_52 packed;
+    fp8_52 p_all;
+    unsigned mask;
+
+    fp2_set_one(&values[0]);
+    fp2_copy(&values[1], &BASIS_C.P.x);
+    fp2_set_one(&values[2]);
+    fp2_copy(&values[3], &BASIS_C.Q.x);
+
+    pack_fp2_4x_local(&packed, values);
+    mask = fp2_is_one_mask_4x_packed(&packed);
+    if (mask != 0x5) {
+        printf("fp2_is_one_mask_4x result=FAIL canonical mask=0x%x\n", mask);
+        return 0;
+    }
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        p_all.limb[i] = _SET(P52[i], P52[i],
+                             P52[i], P52[i],
+                             P52[i], P52[i],
+                             P52[i], P52[i]);
+    }
+    mp8_add(&packed, &packed, &p_all);
+
+    mask = fp2_is_one_mask_4x_packed(&packed);
+    if (mask != 0x5) {
+        printf("fp2_is_one_mask_4x result=FAIL noncanonical mask=0x%x\n", mask);
+        return 0;
+    }
+
+    mask = fp2_is_one_mask_4x_packed_2p(&packed);
+    if (mask != 0x5) {
+        printf("fp2_is_one_mask_4x_2p result=FAIL noncanonical mask=0x%x\n", mask);
+        return 0;
+    }
+
+    printf("fp2_is_one_mask_4x result=PASS\n");
+    printf("fp2_is_one_mask_4x_2p result=PASS\n");
+    return 1;
+}
+
+static int
+run_direct_pow_chains_4x_case(void)
+{
+    static const digit_t exponents[4] = { 0, 1, 0, 1 };
+    fp2_t g;
+    fp2_t scalar3[4];
+    fp2_t scalar5[4];
+    fp8_52 vec3;
+    fp8_52 vec5;
+
+    make_composite_35_generator(&g);
+
+    for (int i = 0; i < 4; i++) {
+        digit_t exp[NWORDS_ORDER] = { 0 };
+
+        exp[0] = exponents[i];
+        fp2_pow_vartime(&scalar3[i], &g, exp, NWORDS_ORDER);
+        fp2_copy(&scalar5[i], &scalar3[i]);
+    }
+
+    pack_fp2_4x_local(&vec3, scalar3);
+    vec5 = vec3;
+
+    for (int step = 0; step < POWER_OF_3; step++) {
+        fp2_t got[4];
+
+        for (int i = 0; i < 4; i++) {
+            fp2_pow3(&scalar3[i], &scalar3[i]);
+        }
+        fp2_pow3_4x_local(&vec3, &vec3);
+        unpack_fp2_4x_local(got, &vec3);
+
+        for (int i = 0; i < 4; i++) {
+            if (!fp2_is_equal(&got[i], &scalar3[i])) {
+                printf("fp2_pow3_4x chain result=FAIL step=%d lane=%d\n", step + 1, i);
+                return 0;
+            }
+        }
+    }
+
+    for (int step = 0; step < POWER_OF_5; step++) {
+        fp2_t got[4];
+
+        for (int i = 0; i < 4; i++) {
+            fp2_pow5(&scalar5[i], &scalar5[i]);
+        }
+        fp2_pow5_4x_local(&vec5, &vec5);
+        unpack_fp2_4x_local(got, &vec5);
+
+        for (int i = 0; i < 4; i++) {
+            if (!fp2_is_equal(&got[i], &scalar5[i])) {
+                printf("fp2_pow5_4x chain result=FAIL step=%d lane=%d\n", step + 1, i);
+                return 0;
+            }
+        }
+    }
+
+    printf("fp2_pow3_4x chain result=PASS\n");
+    printf("fp2_pow5_4x chain result=PASS\n");
+    return 1;
+}
+
+static int
+run_root_inverse_case(void)
+{
+    fp2_t g;
+    fp2_t inv;
+    fp2_t conj;
+
+    make_composite_35_generator(&g);
+    fp2_copy(&inv, &g);
+    fp2_inv(&inv);
+    fp2_conj(&conj, &g);
+    if (!fp2_is_equal(&inv, &conj)) {
+        printf("fp2 root inverse result=FAIL\n");
+        return 0;
+    }
+
+    for (int i = 0; i < POWER_OF_5; i++) {
+        fp2_pow5(&g, &g);
+    }
+    fp2_copy(&inv, &g);
+    fp2_inv(&inv);
+    fp2_conj(&conj, &g);
+    if (!fp2_is_equal(&inv, &conj)) {
+        printf("fp2 root inverse after pow5 result=FAIL\n");
+        return 0;
+    }
+
+    printf("fp2 root inverse result=PASS\n");
+    return 1;
+}
+
+static int
+run_direct_5e_4x_case(void)
+{
+    static const digit_t exponents[4] = { 0, 1, 7, 42 };
+    fp2_t g;
+    fp2_t f[4];
+    digit_t expected[4][NWORDS_ORDER] = { 0 };
+    digit_t got[4][NWORDS_ORDER] = { 0 };
+    digit_t *got_ptr[4] = { got[0], got[1], got[2], got[3] };
+
+    make_weil_generator(&g, &BASIS_C, FIVEpF, FIVEpF_bitlen);
+
+    for (int i = 0; i < 4; i++) {
+        digit_t exp[NWORDS_ORDER] = { 0 };
+
+        exp[0] = exponents[i];
+        fp2_pow_vartime(&f[i], &g, exp, NWORDS_ORDER);
+        if (!fp2_dlog_5e(expected[i], &f[i], &g, POWER_OF_5)) {
+            printf("scalar fp2_dlog_5e result=FAIL\n");
+            return 0;
+        }
+    }
+
+    if (!fp2_dlog_5e_4x(got_ptr, f, &g, POWER_OF_5)) {
+        printf("fp2_dlog_5e_4x result=FAIL\n");
+        return 0;
+    }
+
+    for (int i = 0; i < 4; i++) {
+        if (!scalars_equal(got[i], expected[i])) {
+            printf("fp2_dlog_5e_4x result=FAIL\n");
+            print_scalar_hex("expected", expected[i]);
+            print_scalar_hex("got", got[i]);
+            return 0;
+        }
+    }
+
+    printf("fp2_dlog_5e_4x result=PASS\n");
+    return 1;
+}
+
+static int
+run_direct_35_4x_case(void)
+{
+    static const digit_t exponents[4] = { 0, 1, 0, 1 };
+    fp2_t g;
+    fp2_t f[4];
+    digit_t expected[4][NWORDS_ORDER] = { 0 };
+    digit_t got[4][NWORDS_ORDER] = { 0 };
+    digit_t *got_ptr[4] = { got[0], got[1], got[2], got[3] };
+
+    make_composite_35_generator(&g);
+
+    for (int i = 0; i < 4; i++) {
+        digit_t exp[NWORDS_ORDER] = { 0 };
+        fp2_t f3;
+        fp2_t g3;
+        digit_t a3[NWORDS_ORDER] = { 0 };
+
+        exp[0] = exponents[i];
+        fp2_pow_vartime(&f[i], &g, exp, NWORDS_ORDER);
+        fp2_copy(&f3, &f[i]);
+        fp2_copy(&g3, &g);
+        for (int j = 0; j < POWER_OF_5; j++) {
+            fp2_pow5(&f3, &f3);
+            fp2_pow5(&g3, &g3);
+        }
+        if (!fp2_dlog_3e(a3, &f3, &g3, POWER_OF_3)) {
+            printf("scalar fp2_dlog_3e component result=FAIL lane=%d\n", i);
+            return 0;
+        }
+        if (!fp2_dlog_35(expected[i], &f[i], &g)) {
+            printf("scalar fp2_dlog_35 result=FAIL\n");
+            return 0;
+        }
+    }
+
+    if (!fp2_dlog_35_4x(got_ptr, f, &g)) {
+        printf("fp2_dlog_35_4x result=FAIL\n");
+        return 0;
+    }
+
+    for (int i = 0; i < 4; i++) {
+        if (!scalars_equal(got[i], expected[i])) {
+            printf("fp2_dlog_35_4x result=FAIL\n");
+            print_scalar_hex("expected", expected[i]);
+            print_scalar_hex("got", got[i]);
+            return 0;
+        }
+    }
+
+    printf("fp2_dlog_35_4x result=PASS\n");
+    return 1;
 }
 
 static void
@@ -85,6 +443,14 @@ run_case(const char *label, const ec_basis_t *source, dlog_fn_t scalar_fn, dlog_
         !scalars_equal(scalar_p2, parallel_p2) ||
         !scalars_equal(scalar_q2, parallel_q2)) {
         printf("%s result=FAIL\n", label);
+        print_scalar_hex("scalar_p1", scalar_p1);
+        print_scalar_hex("parallel_p1", parallel_p1);
+        print_scalar_hex("scalar_q1", scalar_q1);
+        print_scalar_hex("parallel_q1", parallel_q1);
+        print_scalar_hex("scalar_p2", scalar_p2);
+        print_scalar_hex("parallel_p2", parallel_p2);
+        print_scalar_hex("scalar_q2", scalar_q2);
+        print_scalar_hex("parallel_q2", parallel_q2);
         return 0;
     }
 
@@ -97,6 +463,11 @@ main(void)
 {
     int ok = 1;
 
+    ok &= run_is_one_mask_4x_case();
+    ok &= run_root_inverse_case();
+    ok &= run_direct_pow_chains_4x_case();
+    ok &= run_direct_5e_4x_case();
+    ok &= run_direct_35_4x_case();
     ok &= run_case("ec_dlog_weil_5_pairing_parallel",
                    &BASIS_C,
                    ec_dlog_weil_5,

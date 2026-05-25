@@ -558,6 +558,12 @@ weil(fp2_t *r, uint64_t e, ec_point_t *P, ec_point_t *Q, ec_point_t *PQ, ec_poin
     weil_n(r, e, P, Q, PQ, &ixP, &ixQ, A24);
 }
 
+static void
+fp2_root_of_unity_inv(fp2_t *x, const fp2_t *y)
+{
+    fp2_conj(x, y);
+}
+
 // recursive dlog function
 bool
 fp2_dlog_2e_rec(digit_t *a, long len, fp2_t *pows_f, fp2_t *pows_g, long stacklen)
@@ -734,8 +740,7 @@ bool fp2_dlog_5e(digit_t *scal, const fp2_t *f, const fp2_t *g, int e)
 
     fp2_t pows_f[log], pows_g[log];
     pows_f[0] = *f;
-    pows_g[0] = *g;
-    fp2_inv(&pows_g[0]);
+    fp2_root_of_unity_inv(&pows_g[0], g);
 
     for (int i = 0; i < NWORDS_ORDER; i++) {
         scal[i] = 0;
@@ -838,8 +843,7 @@ bool fp2_dlog_3e(digit_t *scal, const fp2_t *f, const fp2_t *g, int e)
 
     fp2_t pows_f[log], pows_g[log];
     pows_f[0] = *f;
-    pows_g[0] = *g;
-    fp2_inv(&pows_g[0]);
+    fp2_root_of_unity_inv(&pows_g[0], g);
 
     for (int i = 0; i < NWORDS_ORDER; i++) {
         scal[i] = 0;
@@ -869,7 +873,7 @@ bool fp2_dlog_35(digit_t *scal, const fp2_t *f, const fp2_t *g) {
     // t <- g^a3
     fp2_pow_vartime(&t, g, a3, (TORSION_3POWER_BYTES * 8 + RADIX) / RADIX);
     // f5 <- f * g^{-a3}
-    fp2_inv(&t);
+    fp2_root_of_unity_inv(&t, &t);
     fp2_mul(&f5, f, &t);
 
     fp2_dlog_5e(a5, &f5, &g5, POWER_OF_5);

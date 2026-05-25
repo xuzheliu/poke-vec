@@ -231,58 +231,286 @@ elements and still need real inversion or batch inversion.
 
 ## Four-Lane fp2 Dlog Back-End
 
-After the vector pairing front-end, the natural back-end shape is:
+After the vector pairing front-end, the back-end consumes four target pairing
+values and one shared generator:
 
 ```text
-fp2_dlog_5e_4way(out[4], f[4] = w[1..4], g = w0, POWER_OF_5)
-fp2_dlog_35_4way(out[4], f[4] = w[1..4], g = w0)
+fp2_dlog_5e_4x(out[4], f[4] = w[1..4], g = w0, POWER_OF_5)
+fp2_dlog_35_4x(out[4], f[4] = w[1..4], g = w0)
 ```
 
-This is exactly four independent target dlogs sharing one generator. The output
-ordering must match the scalar path:
+The output order is part of the ABI. It must match the scalar Weil dlog path:
 
 ```text
-out[0] -> scalarQ1
-out[1] -> scalarP1
-out[2] -> scalarQ2
-out[3] -> scalarP2
+out[0] -> scalarQ1   from w1 = e(P,  P1)
+out[1] -> scalarP1   from w2 = e(P1, Q)
+out[2] -> scalarQ2   from w3 = e(P,  P2)
+out[3] -> scalarP2   from w4 = e(P2, Q)
 ```
 
-For `ec_dlog_weil_5`, keep the whole recursive dlog arithmetic in four-lane
-fp2 form:
+### Packed fp2 Layout
+
+Use the existing `fp8_52` plus `fp2_*_4x2x1w()` arithmetic for four fp2
+elements. Each physical field vector stores interleaved real/imaginary lanes.
+With `_SET(a7, ..., a0)`, the logical packing is:
 
 ```text
-pows_f[k][lane] = target lane state
-pows_g[k]       = shared generator state, broadcast when used
+physical lane: 7    6    5    4    3    2    1    0
+value:         im0  re0  im1  re1  im2  re2  im3  re3
+logical fp2:   f0        f1        f2        f3
 ```
 
-The initial `g^{-1}` is a conjugate of `w0`, not an inversion. The recursive
-updates are only fp2 squaring, multiplication, equality-to-one tests, and
-small-digit selection in base 5. These operations can be mapped onto the
-existing SIMD fp2 data flow with per-lane masks. The scalar multi-precision
-result accumulation remains outside the fp2 SIMD core.
+All lane masks must be expressed in terms of logical fp2 lanes and expanded to
+both physical lanes before blending or comparing:
 
-For `ec_dlog_weil_35`, split the four-lane work the same way as the scalar
-Garner path:
+```text
+logical lane 0 -> physical mask 0xc0
+logical lane 1 -> physical mask 0x30
+logical lane 2 -> physical mask 0x0c
+logical lane 3 -> physical mask 0x03
+```
+
+The pack/unpack helpers should be private to `dlog_weil_parallel.c` unless a
+second caller appears. They convert only representation and lane layout:
+
+```text
+fp2_pack_4x(fp8_52 *r, const fp2_t f[4])
+fp2_broadcast_4x(fp8_52 *r, const fp2_t *g)
+```
+
+`fp2_pack_4x()` converts each scalar RADIX-64 fp2 element to RADIX-52 and writes
+the interleaved 4x layout above. `fp2_broadcast_4x()` writes the same generator
+into all four logical lanes.
+
+### Root-Of-Unity Helpers
+
+The dlog layer only handles powers of pairing outputs, so inverses are
+conjugates. The four-lane helper is:
+
+```text
+fp2_conj_4x(re + im*i) = re - im*i
+```
+
+This helper is used for:
+
+```text
+pows_g[0] = conjugate(g)
+t_inv     = conjugate(t), where t[lane] = g^a3[lane]
+```
+
+It must not be reused for arbitrary cubical denominators or point
+normalization. Those still require actual inversion or batched inversion.
+
+### Recursive `p^e` Dlog Kernel
+
+Implement one shared kernel parameterized by the small radix:
+
+```text
+fp2_dlog_pe_digits_4x(digits[e][4], f4, g4, e, radix)
+```
+
+where `radix` is `3` or `5`. The kernel follows the scalar divide-and-conquer
+recursion exactly, but its fp2 state is four-lane:
+
+```text
+pows_f[k] = lane-dependent target state
+pows_g[k] = inverse generator state, normally broadcast across lanes
+```
+
+At each recursive split:
+
+```text
+right = len / 2
+left  = len - right
+pows_f[stack] = pows_f[stack - 1]^(radix^left)
+pows_g[stack] = pows_g[stack - 1]^(radix^left)
+recurse right at the same output digit offset
+recurse left  at offset + right
+```
+
+The base case extracts one digit per lane. It first checks whether
+`pows_f[top] == 1`; lanes that match get digit `0`. For each candidate
+`i = 1 .. radix-1`, multiply by one more `pows_g[top]` and select only the
+lanes that become one:
+
+```text
+cur = pows_f[top]
+found = is_one_4x(cur)
+digit[lane] = 0 where found
+
+for i in 1 .. radix-1:
+    cur *= pows_g[top]
+    newly_found = is_one_4x(cur) & ~found
+    digit[lane] = i where newly_found
+    found |= newly_found
+```
+
+All four lanes must be found. A missing lane is a correctness failure; do not
+silently return zero. After a digit is known, update lower stack frames just as
+the scalar code does:
+
+```text
+factor[lane] = pows_g[j][lane]^digit[lane]
+pows_f[j]    = pows_f[j] * factor
+pows_g[j]    = pows_g[j]^radix
+```
+
+`factor` is built with small fixed candidates and per-lane blends, not with
+variable-time scalar exponentiation:
+
+```text
+factor = 1
+pow    = pows_g[j]
+for i in 1 .. radix-1:
+    factor = select(factor, pow, digit == i)
+    pow *= pows_g[j]
+```
+
+The kernel stores only small digits:
+
+```text
+uint8_t digits[POWER_OF_3][4]
+uint8_t digits[POWER_OF_5][4]
+```
+
+The multi-precision scalar values are reconstructed after the fp2 recursion has
+finished.
+
+### Equality-To-One
+
+`is_one_4x()` is a correctness-sensitive boundary. The vector arithmetic may
+leave field limbs in a valid but non-canonical representative, so a raw limb
+comparison against Montgomery one is only valid if the preceding operation is
+known to produce canonical outputs. The robust rule is:
+
+```text
+reduce each physical field lane before comparison
+compare real lane with R52
+compare imaginary lane with zero
+combine the two physical lanes into one logical fp2 result
+```
+
+If the vector field API later exposes a constant-time `fp8_is_equal_modp()`,
+use that. Until then, the dlog helper should either canonicalize before the
+raw compare or use a checked unpack-to-scalar comparison in diagnostic builds.
+
+### `fp2_dlog_5e_4x`
+
+The five-power entry point is the thin wrapper around the shared kernel:
+
+```text
+pack f[0..3] into f4
+broadcast g into g4
+digits5 = dlog_pe_digits_4x(f4, g4, POWER_OF_5, 5)
+out     = sum_i digits5[i] * 5^i
+```
+
+The final reconstruction can still be vectorized at the limb level without
+creating a public vector big-int API. Use an internal `mp4_64_t`:
+
+```text
+typedef struct {
+    __m512i limb[NWORDS_ORDER];  // lanes 0..3 hold the four scalars
+} mp4_64_t;
+```
+
+For each digit position, precompute scalar multiples of the current weight:
+
+```text
+multiple[d] = d * weight, d in 0..4
+term[lane]  = multiple[digit[i][lane]]
+acc        += term
+weight     *= 5
+```
+
+`mp4_add()` must propagate carry independently in lanes 0..3. Lanes 4..7 are
+unused and should remain zero.
+
+### `fp2_dlog_35_4x`
+
+The `35` entry point keeps the scalar Garner decomposition but executes the fp2
+work in four lanes:
 
 ```text
 f3[lane] = f[lane]^(5^POWER_OF_5)
 g3       = g^(5^POWER_OF_5)
-a3[4]    = dlog_3e_4way(f3[4], g3)
+digits3  = dlog_pe_digits_4x(f3, g3, POWER_OF_3, 3)
+
 t[lane]  = g^a3[lane]
 f5[lane] = f[lane] * conjugate(t[lane])
 g5       = g^(3^POWER_OF_3)
-a5[4]    = dlog_5e_4way(f5[4], g5)
-out[lane] = CRT/Garner(a3[lane], a5[lane])
+digits5  = dlog_pe_digits_4x(f5, g5, POWER_OF_5, 5)
 ```
 
-The lane-dependent `t^{-1}` step is still inversion-free because each `t` is a
-power of the same pairing generator. Use conjugation lane-wise instead of
-batch-inverting the four `t` values.
+`t = g^a3` should be computed directly from the base-3 digit table in four-lane
+fp2 form:
 
-This makes the dlog back-end suitable for a direct fp2 SIMD replacement: the
-field work stays in fp2 lanes, while only the final digit arrays and CRT scalar
-assembly remain scalar integer code.
+```text
+t    = 1
+base = g
+for i in 0 .. POWER_OF_3-1:
+    factor[lane] = base^digits3[i][lane]
+    t *= factor
+    base = base^3
+```
+
+No inversion is needed for `f5`; `conjugate(t)` is valid because `t` is still a
+root of unity.
+
+The final scalar is:
+
+```text
+out[lane] = a3[lane] + THREEpF * a5[lane]
+```
+
+This can reuse the same `mp4_64_t` accumulation routine by changing only the
+initial weight:
+
+```text
+acc = 0
+add_weighted_digits(acc, digits3, radix = 3, start_weight = 1)
+add_weighted_digits(acc, digits5, radix = 5, start_weight = THREEpF)
+store acc lanes 0..3 into out[0..3]
+```
+
+The scalar reference finishes with a modular reduction by the full
+`3^POWER_OF_3 * 5^POWER_OF_5` order. In this construction `a3` is already in
+`[0, 3^POWER_OF_3)` and `a5` is in `[0, 5^POWER_OF_5)`, so the sum above is
+strictly below the full order and does not require a reduction. Keep the
+reduction in mind if a future CRT formula changes.
+
+### Integration Boundary
+
+`ec_dlog_weil_5_pairing_parallel()` and
+`ec_dlog_weil_35_pairing_parallel()` should call the vector dlog wrappers after
+assembling `w[0..4]`:
+
+```text
+targets = { w[1], w[2], w[3], w[4] }
+outs    = { scalarQ1, scalarP1, scalarQ2, scalarP2 }
+
+fp2_dlog_5e_4x(outs, targets, &w[0], POWER_OF_5)
+fp2_dlog_35_4x(outs, targets, &w[0])
+```
+
+The wrappers should return `bool`. The pairing-parallel entry points may assert
+success in debug builds, but test binaries should check the return value so
+lane-local failures are visible.
+
+### Known Traps
+
+Do not use the 4x dlog functions as four scalar calls hidden behind a SIMD API.
+The recursive fp2 state, digit search, and `35` decomposition should stay in
+packed fp2 form through the final digit tables.
+
+Do not assume `fp2_sqr_4x2x1w()` and `fp2_mul_4x2x1w(a, a)` are interchangeable
+until both are covered by scalar/vector differential tests for this exact
+layout. Repeated `pow3` and `pow5` chains amplify even a one-lane shuffle bug.
+
+Do not wire the vector dlog wrappers into the protocol path until direct dlog
+tests pass for independent exponents in all four lanes and the full
+pairing-parallel comparison matches the scalar `ec_dlog_weil_5()` and
+`ec_dlog_weil_35()` outputs.
 
 ## Correctness Requirements
 
@@ -290,7 +518,7 @@ The vector cubical ladder output must be validated by final Weil ratio, not only
 by projective point equality. Cubical representatives may carry scale factors,
 and the ratio consumer is sensitive to whether those scales cancel correctly.
 
-Required tests before protocol integration:
+Required ladder and pairing tests before protocol integration:
 
 ```text
 ctest -V -R "cubical-ladder2x-weil.test_poke_lvl1"
@@ -309,12 +537,25 @@ The protocol comparison test should then check the new parallel entry point
 against the scalar `ec_dlog_weil_35()` / `ec_dlog_weil_5()` outputs for the same
 input basis and curve.
 
+Required direct dlog coverage:
+
+```text
+fp2_dlog_5e_4x(f = g^a for four independent a values)
+fp2_dlog_35_4x(f = g^a for four independent a values)
+ec_dlog_weil_5_pairing_parallel()  == ec_dlog_weil_5()
+ec_dlog_weil_35_pairing_parallel() == ec_dlog_weil_35()
+```
+
+The direct dlog exponents should not all be small. Include cases that exercise
+nonzero higher base-3 and base-5 digits, because failures in recursive stack
+updates often pass trivial low-digit tests.
+
 ## Non-Goals
 
-This document does not propose a parallel multi-precision integer interface.
-The integer work in `fp2_dlog_*` is exponent reconstruction and CRT-like scalar
-assembly. The proposed dlog back-end parallelizes the fp2 data flow and returns
-four ordinary scalar digit arrays.
+This document does not propose a public parallel multi-precision integer
+interface. The dlog back-end may use a private `mp4_64_t` accumulator for digit
+reconstruction and CRT assembly, but it returns four ordinary scalar digit
+arrays and does not expose vector integer arithmetic outside the opt dlog file.
 
 This document also does not replace the scalar ref path. The optimized path
 should be introduced as a separate comparison implementation first, then wired

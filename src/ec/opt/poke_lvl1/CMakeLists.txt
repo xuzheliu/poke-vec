@@ -29,7 +29,7 @@ target_link_libraries(${LIB_EC_${SVARIANT_UPPER}} ${LIB_PRECOMP_${SVARIANT_UPPER
 if(NOT MSVC)
     set_source_files_properties(${EC_VEC_ECX_DIR}/curve.c PROPERTIES COMPILE_FLAGS "-mavx512f -mavx512ifma")
     set_source_files_properties(${EC_VEC_ECX_DIR}/biextension_vec.c PROPERTIES COMPILE_FLAGS "-mavx512f -mavx512ifma")
-    set_source_files_properties(${EC_VEC_ECX_DIR}/dlog_weil_parallel.c PROPERTIES COMPILE_FLAGS "-mavx512f -mavx512ifma")
+    set_source_files_properties(${EC_VEC_ECX_DIR}/dlog_weil_parallel.c PROPERTIES COMPILE_FLAGS "-mavx512f -mavx512ifma -mavx512dq")
 endif()
 
 add_subdirectory(test)
