@@ -843,6 +843,44 @@ lift_point_from_y_and_next_4x2x1w(fp8_52 *SX,
     fp8_cond_sub_p(SX, SX);
 }
 
+// recover_y_from_p_and_pmQ_2x4x1w: Okeya-Sakurai basis y-recovery for two lanes.
+//
+// INPUT xP/inv_2yP/xQ/xPmQ/A:
+//   2x4x1w active lanes are lane0=re0, lane2=im0, lane4=re1, lane6=im1.
+//   xP/yP is affine P, xQ is affine Q, xPmQ is affine x(P-Q), A is affine
+//   Montgomery A, and inv_2yP is 1/(2*yP).
+// OUTPUT yQ:
+//   affine y-coordinate of Q in the same 2x4x1w layout.
+void
+recover_y_from_p_and_pmQ_2x4x1w(fp8_52 *yQ,
+                                const fp8_52 *xP,
+                                const fp8_52 *inv_2yP,
+                                const fp8_52 *xQ,
+                                const fp8_52 *xPmQ,
+                                const fp8_52 *A)
+{
+    fp8_52 v1, v2, v3, v4, one;
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        one.limb[i] = _SET(0, 0, 0, ONE_52[i],
+                           0, 0, 0, ONE_52[i]);
+    }
+
+    fp2_add_2x4x1w(&v2, xQ, xP);          // v2 = xQ + xP
+    fp2_sub_2x4x1w(&v3, xQ, xP);          // v3 = xQ - xP
+    fp2_sqr_2x4x1w(&v3, &v3);             // v3 = (xQ - xP)^2
+    fp2_mul_2x4x1w(&v3, &v3, xPmQ);       // v3 = x(P-Q)*(xQ - xP)^2
+
+    fp2_add_2x4x1w(&v1, A, A);            // v1 = 2A
+    fp2_add_2x4x1w(&v2, &v2, &v1);        // v2 = xQ + xP + 2A
+    fp2_mul_2x4x1w(&v4, xP, xQ);          // v4 = xP*xQ
+    fp2_add_2x4x1w(&v4, &v4, &one);       // v4 = xP*xQ + 1
+    fp2_mul_2x4x1w(&v2, &v2, &v4);        // v2 = (xQ + xP + 2A)*(xP*xQ + 1)
+    fp2_sub_2x4x1w(&v2, &v2, &v1);        // v2 = v2 - 2A
+    fp2_sub_2x4x1w(yQ, &v3, &v2);         // yQ = raw numerator for basis recovery
+    fp2_mul_2x4x1w(yQ, yQ, inv_2yP);      // yQ = raw/(2*yP)
+}
+
 // -----------------------------------------------------------------------------
 // 8x1x1x1-way curve/isogeny arithmetic.
 // NOTE: 8x1x1x1-way means each function performs 8 point/isogeny operations

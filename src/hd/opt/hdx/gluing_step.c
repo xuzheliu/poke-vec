@@ -149,7 +149,8 @@ jac_addcomponents_4x2x1w(fp8_52 *U,
 }
 
 static void
-gluing_pack_change_matrix_4x(theta_change_matrix_4x52_t *out, const fp2_52t M[4][4])
+gluing_pack_change_matrix_4x(vfp2_t out[HD_THETA_MATRIX_4X_ROWS][HD_THETA_MATRIX_COLUMNS],
+                             const fp2_52t M[4][4])
 {
     fp2_52t xy[8], zt[8];
 
@@ -162,8 +163,8 @@ gluing_pack_change_matrix_4x(theta_change_matrix_4x52_t *out, const fp2_52t M[4]
         zt[2] = M[2][col]; zt[3] = M[3][col];
         zt[4] = M[2][col]; zt[5] = M[3][col];
         zt[6] = M[2][col]; zt[7] = M[3][col];
-        gluing_pack8_8x1x1w(&out->xy_column[col], xy);
-        gluing_pack8_8x1x1w(&out->zt_column[col], zt);
+        gluing_pack8_8x1x1w(&out[HD_THETA_MATRIX_XY][col], xy);
+        gluing_pack8_8x1x1w(&out[HD_THETA_MATRIX_ZT][col], zt);
     }
 }
 
@@ -172,7 +173,7 @@ gluing_pack_change_matrix_4x(theta_change_matrix_4x52_t *out, const fp2_52t M[4]
 // This is one change-of-basis instance scheduled across 8 fp2 lanes, not four
 // independent matrices. The only scalar island is the RADIX-52 batch inverse.
 static void
-gluing_changeofbasis_from_k4k2_1x8x1x1w(theta_change_matrix_4x52_t *out,
+gluing_changeofbasis_from_k4k2_1x8x1x1w(vfp2_t out[HD_THETA_MATRIX_4X_ROWS][HD_THETA_MATRIX_COLUMNS],
                                         const fp8_52 *K4X,
                                         const fp8_52 *K4Z,
                                         const fp8_52 *K2X,
@@ -370,7 +371,7 @@ gluing_changeofbasis_from_k4k2_1x8x1x1w(theta_change_matrix_4x52_t *out,
 // INPUT  K8X/K8Z, A24/C24 : packed 8-torsion x-only points and curve constants.
 // OUTPUT out               : 4x ProductToTheta matrix columns in RADIX-52 lanes.
 void
-gluing_changeofbasis_packed_1x8x1x1w(theta_change_matrix_4x52_t *out,
+gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[HD_THETA_MATRIX_4X_ROWS][HD_THETA_MATRIX_COLUMNS],
                                       const fp8_52 *K8X,
                                       const fp8_52 *K8Z,
                                       const fp8_52 *A24,
@@ -387,7 +388,7 @@ gluing_changeofbasis_packed_1x8x1x1w(theta_change_matrix_4x52_t *out,
 // OUTPUT out               : 4x ProductToTheta matrix columns in RADIX-52 lanes.
 // Compatibility wrapper.  The fused chain should call the packed entry above.
 void
-gluing_changeofbasis_1x8x1x1w(theta_change_matrix_4x52_t *out,
+gluing_changeofbasis_1x8x1x1w(vfp2_t out[HD_THETA_MATRIX_4X_ROWS][HD_THETA_MATRIX_COLUMNS],
                               const theta_couple_curve_t *E12,
                               const theta_couple_point_t *K1_8,
                               const theta_couple_point_t *K2_8)
@@ -420,41 +421,41 @@ gluing_changeofbasis_1x8x1x1w(theta_change_matrix_4x52_t *out,
     gluing_changeofbasis_packed_1x8x1x1w(out, &K8X, &K8Z, &A24v, &C24v);
 }
 
-// INPUT  P.left/P.right : packed operands for two product points.
+// INPUT  P : ProductToTheta 2x operands, indexed by HD_THETA_PRODUCT_*.
 // OUTPUT out            : channels 7..0 = x0 | y0 | z0 | t0 | x1 | y1 | z1 | t1.
 void
 gluing_product_to_theta_2x(theta_point_2x52_t *out,
-                           const theta_product_point_2x52_t *P,
-                           const theta_change_matrix_2x52_t *N)
+                           const vfp2_t P[HD_THETA_PRODUCT_2X_WORDS],
+                           const vfp2_t N[HD_THETA_MATRIX_COLUMNS])
 {
     vfp2_t product, coord, acc, term;
 
-    fp2_mul_8x1x1w(&product, &P->left, &P->right);
+    fp2_mul_8x1x1w(&product, &P[HD_THETA_PRODUCT_LEFT], &P[HD_THETA_PRODUCT_RIGHT]);
 
     gluing_broadcast_product_coord_2x(&coord, &product, 0);
-    fp2_mul_8x1x1w(&acc, &coord, &N->column[0]);
+    fp2_mul_8x1x1w(&acc, &coord, &N[0]);
 
     gluing_broadcast_product_coord_2x(&coord, &product, 1);
-    fp2_mul_8x1x1w(&term, &coord, &N->column[1]);
+    fp2_mul_8x1x1w(&term, &coord, &N[1]);
     fp2_add_8x1x1w(&acc, &acc, &term);
 
     gluing_broadcast_product_coord_2x(&coord, &product, 2);
-    fp2_mul_8x1x1w(&term, &coord, &N->column[2]);
+    fp2_mul_8x1x1w(&term, &coord, &N[2]);
     fp2_add_8x1x1w(&acc, &acc, &term);
 
     gluing_broadcast_product_coord_2x(&coord, &product, 3);
-    fp2_mul_8x1x1w(&term, &coord, &N->column[3]);
+    fp2_mul_8x1x1w(&term, &coord, &N[3]);
     fp2_add_8x1x1w(&out->c, &acc, &term);
 }
 
-// INPUT  P.left/P.right : packed operands for two product points.
+// INPUT  P              : ProductToTheta 2x operands, indexed by HD_THETA_PRODUCT_*.
 // INPUT  N              : change-of-basis columns for ProductToTheta2x.
 // OUTPUT out            : channels 7..0 =
 //                         alpha | beta | gamma | eta | alpha_i | gamma | beta | 0.
 void
 gluing_codomain_lowlat_1x8x1x1w(vfp2_t *out,
-                                const theta_product_point_2x52_t *P,
-                                const theta_change_matrix_2x52_t *N)
+                                const vfp2_t P[HD_THETA_PRODUCT_2X_WORDS],
+                                const vfp2_t N[HD_THETA_MATRIX_COLUMNS])
 {
     theta_point_2x52_t t1;
     vfp2_t t0, t2, t3, t4, t5;
@@ -521,9 +522,9 @@ gluing_eval_components_2x(theta_point_2x52_t *out,
                           const fp8_52 *add_v,
                           const fp8_52 *add_w,
                           const vfp2_t *yyxx,
-                          const theta_change_matrix_2x52_t *N)
+                          const vfp2_t N[HD_THETA_MATRIX_COLUMNS])
 {
-    theta_product_point_2x52_t Pp, Pm;
+    vfp2_t Pp[HD_THETA_PRODUCT_2X_WORDS], Pm[HD_THETA_PRODUCT_2X_WORDS];
     theta_point_2x52_t Up, Um, T;
     fp8_52 add_p, add_m;
     vfp2_t t1, t2, pair, sum, diff, diff_aligned;
@@ -545,36 +546,36 @@ gluing_eval_components_2x(theta_point_2x52_t *out,
         t1.im.limb[i] = VPERMV(idx13_im, add_p.limb[i]);
         t2.re.limb[i] = VPERMV(idx13_re, add_w->limb[i]);
         t2.im.limb[i] = VPERMV(idx13_im, add_w->limb[i]);
-        Pp.left.re.limb[i] = VMBLEND(0x33, t1.re.limb[i], t2.re.limb[i]);
-        Pp.left.im.limb[i] = VMBLEND(0x33, t1.im.limb[i], t2.im.limb[i]);
+        Pp[HD_THETA_PRODUCT_LEFT].re.limb[i] = VMBLEND(0x33, t1.re.limb[i], t2.re.limb[i]);
+        Pp[HD_THETA_PRODUCT_LEFT].im.limb[i] = VMBLEND(0x33, t1.im.limb[i], t2.im.limb[i]);
 
         // Pp.right = u2+v2 | w2 | u2+v2 | w2 for both evaluated points.
         t1.re.limb[i] = VPERMV(idx24_re, add_p.limb[i]);
         t1.im.limb[i] = VPERMV(idx24_im, add_p.limb[i]);
         t2.re.limb[i] = VPERMV(idx24_re, add_w->limb[i]);
         t2.im.limb[i] = VPERMV(idx24_im, add_w->limb[i]);
-        Pp.right.re.limb[i] = VMBLEND(0x55, t1.re.limb[i], t2.re.limb[i]);
-        Pp.right.im.limb[i] = VMBLEND(0x55, t1.im.limb[i], t2.im.limb[i]);
+        Pp[HD_THETA_PRODUCT_RIGHT].re.limb[i] = VMBLEND(0x55, t1.re.limb[i], t2.re.limb[i]);
+        Pp[HD_THETA_PRODUCT_RIGHT].im.limb[i] = VMBLEND(0x55, t1.im.limb[i], t2.im.limb[i]);
 
         // Pm.left = u1-v1 | u1-v1 | w1 | w1 for both evaluated points.
         t1.re.limb[i] = VPERMV(idx13_re, add_m.limb[i]);
         t1.im.limb[i] = VPERMV(idx13_im, add_m.limb[i]);
         t2.re.limb[i] = VPERMV(idx13_re, add_w->limb[i]);
         t2.im.limb[i] = VPERMV(idx13_im, add_w->limb[i]);
-        Pm.left.re.limb[i] = VMBLEND(0x33, t1.re.limb[i], t2.re.limb[i]);
-        Pm.left.im.limb[i] = VMBLEND(0x33, t1.im.limb[i], t2.im.limb[i]);
+        Pm[HD_THETA_PRODUCT_LEFT].re.limb[i] = VMBLEND(0x33, t1.re.limb[i], t2.re.limb[i]);
+        Pm[HD_THETA_PRODUCT_LEFT].im.limb[i] = VMBLEND(0x33, t1.im.limb[i], t2.im.limb[i]);
 
         // Pm.right = u2-v2 | w2 | u2-v2 | w2 for both evaluated points.
         t1.re.limb[i] = VPERMV(idx24_re, add_m.limb[i]);
         t1.im.limb[i] = VPERMV(idx24_im, add_m.limb[i]);
         t2.re.limb[i] = VPERMV(idx24_re, add_w->limb[i]);
         t2.im.limb[i] = VPERMV(idx24_im, add_w->limb[i]);
-        Pm.right.re.limb[i] = VMBLEND(0x55, t1.re.limb[i], t2.re.limb[i]);
-        Pm.right.im.limb[i] = VMBLEND(0x55, t1.im.limb[i], t2.im.limb[i]);
+        Pm[HD_THETA_PRODUCT_RIGHT].re.limb[i] = VMBLEND(0x55, t1.re.limb[i], t2.re.limb[i]);
+        Pm[HD_THETA_PRODUCT_RIGHT].im.limb[i] = VMBLEND(0x55, t1.im.limb[i], t2.im.limb[i]);
     }
 
-    gluing_product_to_theta_2x(&Up, &Pp, N);          // Up = N*(U+V).
-    gluing_product_to_theta_2x(&Um, &Pm, N);          // Um = N*(U-V).
+    gluing_product_to_theta_2x(&Up, Pp, N);           // Up = N*(U+V).
+    gluing_product_to_theta_2x(&Um, Pm, N);           // Um = N*(U-V).
     fp2_mul_8x1x1w(&T.c, &Up.c, &Um.c);              // T = S(N*U)-S(N*V).
 
     // T = H4x2(T), with no cross-talk across the point0 | point1 boundary.
@@ -646,7 +647,7 @@ gluing_eval_2x(theta_point_2x52_t *out,
                 const fp8_52 *QZ,
                 const fp8_52 *A,
                 const vfp2_t *yyxx,
-                const theta_change_matrix_2x52_t *N)
+                const vfp2_t N[HD_THETA_MATRIX_COLUMNS])
 {
     fp8_52 U, V, W;
 
@@ -654,15 +655,15 @@ gluing_eval_2x(theta_point_2x52_t *out,
     gluing_eval_components_2x(out, &U, &V, &W, yyxx, N);
 }
 
-// INPUT  P.left/P.right : packed operands for two special product points.
+// INPUT  P              : ProductToTheta 2x operands, indexed by HD_THETA_PRODUCT_*.
 // INPUT  I              : channels 7..0 = I.x, I.y, I.z, I.t repeated twice.
 // INPUT  N              : change-of-basis columns for ProductToTheta.
 // OUTPUT out            : channels 7..0 = x0 | y0 | z0 | t0 | x1 | y1 | z1 | t1.
 void
 gluing_eval_special_2x(theta_point_2x52_t *out,
-                       const theta_product_point_2x52_t *P,
+                       const vfp2_t P[HD_THETA_PRODUCT_2X_WORDS],
                        const theta_point_2x52_t *I,
-                       const theta_change_matrix_2x52_t *N)
+                       const vfp2_t N[HD_THETA_MATRIX_COLUMNS])
 {
     theta_point_2x52_t t1, t2;
     vfp2_t pair, sum, diff, diff_aligned;
@@ -729,57 +730,57 @@ gluing_eval_special_2x(theta_point_2x52_t *out,
     }
 }
 
-// INPUT  P : four product points split into two 8x1x1w register groups.
-//   P.left_xy  | P.right_xy -> x0 | y0 | x1 | y1 | x2 | y2 | x3 | y3
-//   P.left_zt  | P.right_zt -> z0 | t0 | z1 | t1 | z2 | t2 | z3 | t3
-// INPUT  N.xy_column[j] : M0j | M1j repeated for points 0..3.
-// INPUT  N.zt_column[j] : M2j | M3j repeated for points 0..3.
-// OUTPUT out.xy         : X0 | Y0 | X1 | Y1 | X2 | Y2 | X3 | Y3
-// OUTPUT out.zt         : Z0 | T0 | Z1 | T1 | Z2 | T2 | Z3 | T3
+// INPUT  P : four product points split into HD_THETA_PRODUCT_4X_* registers.
+//   LEFT_XY  | RIGHT_XY -> x0 | y0 | x1 | y1 | x2 | y2 | x3 | y3
+//   LEFT_ZT  | RIGHT_ZT -> z0 | t0 | z1 | t1 | z2 | t2 | z3 | t3
+// INPUT  N[HD_THETA_MATRIX_XY][j] : M0j | M1j repeated for points 0..3.
+// INPUT  N[HD_THETA_MATRIX_ZT][j] : M2j | M3j repeated for points 0..3.
+// OUTPUT out[HD_THETA_4X_XY]      : X0 | Y0 | X1 | Y1 | X2 | Y2 | X3 | Y3
+// OUTPUT out[HD_THETA_4X_ZT]      : Z0 | T0 | Z1 | T1 | Z2 | T2 | Z3 | T3
 void
-gluing_product_to_theta_4x(theta_point_4x52_t *out,
-                           const theta_product_point_4x52_t *P,
-                           const theta_change_matrix_4x52_t *N)
+gluing_product_to_theta_4x(vfp2_t out[HD_THETA_POINT_4X_WORDS],
+                           const vfp2_t P[HD_THETA_PRODUCT_4X_WORDS],
+                           const vfp2_t N[HD_THETA_MATRIX_4X_ROWS][HD_THETA_MATRIX_COLUMNS])
 {
     vfp2_t xy, zt;
     vfp2_t t1, t2, t3, t4;
     const __m512i even_coord = VSET(7, 7, 5, 5, 3, 3, 1, 1);
     const __m512i odd_coord = VSET(6, 6, 4, 4, 2, 2, 0, 0);
 
-    fp2_mul_8x1x1w(&xy, &P->left_xy, &P->right_xy);  // xy = x0 | y0 | x1 | y1 | x2 | y2 | x3 | y3
-    fp2_mul_8x1x1w(&zt, &P->left_zt, &P->right_zt);  // zt = z0 | t0 | z1 | t1 | z2 | t2 | z3 | t3
+    fp2_mul_8x1x1w(&xy, &P[HD_THETA_PRODUCT_4X_LEFT_XY], &P[HD_THETA_PRODUCT_4X_RIGHT_XY]);
+    fp2_mul_8x1x1w(&zt, &P[HD_THETA_PRODUCT_4X_LEFT_ZT], &P[HD_THETA_PRODUCT_4X_RIGHT_ZT]);
 
     for (int i = 0; i < FP52_LIMBS; i++) {
         t1.re.limb[i] = VPERMV(even_coord, xy.re.limb[i]);
         t1.im.limb[i] = VPERMV(even_coord, xy.im.limb[i]);
     }
-    fp2_mul_8x1x1w(&t2, &t1, &N->xy_column[0]);      // t2 = x * (M00 | M10) for points 0..3
-    fp2_mul_8x1x1w(&t3, &t1, &N->zt_column[0]);      // t3 = x * (M20 | M30) for points 0..3
+    fp2_mul_8x1x1w(&t2, &t1, &N[HD_THETA_MATRIX_XY][0]);
+    fp2_mul_8x1x1w(&t3, &t1, &N[HD_THETA_MATRIX_ZT][0]);
 
     for (int i = 0; i < FP52_LIMBS; i++) {
         t1.re.limb[i] = VPERMV(odd_coord, xy.re.limb[i]);
         t1.im.limb[i] = VPERMV(odd_coord, xy.im.limb[i]);
     }
-    fp2_mul_8x1x1w(&t4, &t1, &N->xy_column[1]);      // t4 = y * (M01 | M11)
+    fp2_mul_8x1x1w(&t4, &t1, &N[HD_THETA_MATRIX_XY][1]);
     fp2_add_8x1x1w(&t2, &t2, &t4);                   // t2 += y contribution to output x/y
-    fp2_mul_8x1x1w(&t4, &t1, &N->zt_column[1]);      // t4 = y * (M21 | M31)
+    fp2_mul_8x1x1w(&t4, &t1, &N[HD_THETA_MATRIX_ZT][1]);
     fp2_add_8x1x1w(&t3, &t3, &t4);                   // t3 += y contribution to output z/t
 
     for (int i = 0; i < FP52_LIMBS; i++) {
         t1.re.limb[i] = VPERMV(even_coord, zt.re.limb[i]);
         t1.im.limb[i] = VPERMV(even_coord, zt.im.limb[i]);
     }
-    fp2_mul_8x1x1w(&t4, &t1, &N->xy_column[2]);      // t4 = z * (M02 | M12)
+    fp2_mul_8x1x1w(&t4, &t1, &N[HD_THETA_MATRIX_XY][2]);
     fp2_add_8x1x1w(&t2, &t2, &t4);                   // t2 += z contribution to output x/y
-    fp2_mul_8x1x1w(&t4, &t1, &N->zt_column[2]);      // t4 = z * (M22 | M32)
+    fp2_mul_8x1x1w(&t4, &t1, &N[HD_THETA_MATRIX_ZT][2]);
     fp2_add_8x1x1w(&t3, &t3, &t4);                   // t3 += z contribution to output z/t
 
     for (int i = 0; i < FP52_LIMBS; i++) {
         t1.re.limb[i] = VPERMV(odd_coord, zt.re.limb[i]);
         t1.im.limb[i] = VPERMV(odd_coord, zt.im.limb[i]);
     }
-    fp2_mul_8x1x1w(&t4, &t1, &N->xy_column[3]);      // t4 = t * (M03 | M13)
-    fp2_add_8x1x1w(&out->xy, &t2, &t4);              // out.xy = N rows 0/1 applied to x/y/z/t
-    fp2_mul_8x1x1w(&t4, &t1, &N->zt_column[3]);      // t4 = t * (M23 | M33)
-    fp2_add_8x1x1w(&out->zt, &t3, &t4);              // out.zt = N rows 2/3 applied to x/y/z/t
+    fp2_mul_8x1x1w(&t4, &t1, &N[HD_THETA_MATRIX_XY][3]);
+    fp2_add_8x1x1w(&out[HD_THETA_4X_XY], &t2, &t4);
+    fp2_mul_8x1x1w(&t4, &t1, &N[HD_THETA_MATRIX_ZT][3]);
+    fp2_add_8x1x1w(&out[HD_THETA_4X_ZT], &t3, &t4);
 }

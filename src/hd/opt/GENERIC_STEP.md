@@ -230,11 +230,19 @@ differences, `Seed`, and `Third` construction should be implemented with
 permutation, blend, and 8-lane fp2 add/sub operations. Do not unpack to scalar
 `fp2_t` values for the middle linear work.
 
-### Unscaled 1x `4x2x1w` precomputation sketch
+### Scaled 1x `4x2x1w` direct-product precomputation (`3m1s`)
 
-This is the preferred `4x2x1w` variant when exact agreement with the scalar
-`theta_precomputation()` constants is useful. Unlike the difference-of-squares
-sketch below, this schedule does not introduce a factor `4`.
+This is the current design implemented by
+`theta_precomp_1x4x2x1w_3m1s()`.  It is the chain-side default recorded in
+`chain.md`: the wrapper packs the live theta-null point to `V(a,b,c,d)`, calls
+this precomputation, then duplicates the four output products into the
+raw `dual_products` and `null_products` `vfp2_t` inputs consumed by
+`theta_dbl_2x()`.
+
+The route is "direct product" because it obtains `cd`, `ab`, `CD`, and `AB`
+with one `M4` instead of using difference-of-squares side paths.  The current C
+implementation then doubles that seed twice, so the returned products are
+scaled by `4`.  An older unscaled sketch is not the implemented boundary.
 
 Use the logical `4x2x1w` packing:
 
@@ -265,35 +273,39 @@ R1:
         V(d, b, D, B)
     )
          = V(cd, ab, CD, AB)
+
+R1 scale:
+    Seed4 = 4 * Seed
+          = V(4cd, 4ab, 4CD, 4AB)
 ```
 
-Use the low half of `Seed` to build the theta-null products:
+Use the low half of `Seed4` to build the theta-null products:
 
 ```text
 R2:
     pre.lo = M4(
-        V(cd, cd, ab, ab),
+        V(4cd, 4cd, 4ab, 4ab),
         V(b,  a,  d,  c)
     )
-           = V(bcd, acd, abd, abc)
+           = V(4bcd, 4acd, 4abd, 4abc)
 ```
 
-Use the high half of `Seed` to build the dual products:
+Use the high half of `Seed4` to build the dual products:
 
 ```text
 R3:
     pre.hi = M4(
-        V(CD, CD, AB, AB),
+        V(4CD, 4CD, 4AB, 4AB),
         V(B,  A,  D,  C)
     )
-           = V(BCD, ACD, ABD, ABC)
+           = V(4BCD, 4ACD, 4ABD, 4ABC)
 ```
 
-The result maps directly to the reference fields:
+The result maps to the reference fields with a common factor `4`:
 
 ```text
-pre.lo = V(yzt0, xzt0, xyt0, xyz0)
-pre.hi = V(YZT0, XZT0, XYT0, XYZ0)
+pre.lo = V(4*yzt0, 4*xzt0, 4*xyt0, 4*xyz0)
+pre.hi = V(4*YZT0, 4*XZT0, 4*XYT0, 4*XYZ0)
 ```
 
 Correctness check:
@@ -304,21 +316,27 @@ Seed[1] = a*b = ab
 Seed[2] = C*D = CD
 Seed[3] = A*B = AB
 
-pre.lo = (cd*b, cd*a, ab*d, ab*c)
-       = (bcd, acd, abd, abc)
+Seed4 = 4 * Seed
 
-pre.hi = (CD*B, CD*A, AB*D, AB*C)
-       = (BCD, ACD, ABD, ABC)
+pre.lo = (4cd*b, 4cd*a, 4ab*d, 4ab*c)
+       = (4bcd, 4acd, 4abd, 4abc)
+
+pre.hi = (4CD*B, 4CD*A, 4AB*D, 4AB*C)
+       = (4BCD, 4ACD, 4ABD, 4ABC)
 ```
 
-All `Seed`, `pre.lo`, and `pre.hi` operand construction should stay in the
-packed `fp8_52` representation using lane permutation and blend operations.
-The only arithmetic kernels needed after `H4` are three `fp2_mul_4x2x1w`
-calls. Because this path is unscaled, it can be compared against the scalar
-reference precomputation with exact coordinate equality after the usual
-RADIX-52/RADIX-64 conversion.
+All `Seed`, `Seed4`, `pre.lo`, and `pre.hi` operand construction should stay in
+the packed `fp8_52` representation using lane permutation, blend, and packed
+add operations.  The only multiplication kernels needed after `H4` are three
+`fp2_mul_4x2x1w` calls.  Tests should compare against a scalar oracle with the
+same factor `4`, or compare later theta outputs projectively.
 
-### Alternative scaled 1x `4x2x1w` precomputation sketch
+### Scaled 1x `4x2x1w` difference-of-squares precomputation (`2s2m`)
+
+This is the current design implemented by `theta_precomp_1x4x2x1w()`, which the
+benchmark labels as `1x4x2x1w_2s2m`.  It produces the same scaled-by-4 semantic
+output as the `3m1s` direct-product path, but obtains `4ab`, `4cd`, `4AB`, and
+`4CD` through pair sums/differences and squaring.
 
 For a single theta structure, the low-latency vector path should pack the four
 theta coordinates in one `fp8_52` value:
@@ -448,9 +466,10 @@ precomputation groups.
 
 This schedule leaves the two square-product side paths mostly independent:
 `R1/R3` can run from `P` and `Ppm`, while `R2/R4` waits for `H0` and `Upm`.
-The intended implementation boundary is a precompute producer that returns the
-packed `pre.hi` and `pre.lo`; the doubling kernel should only consume those
-packed constants.
+It is a useful comparison path for the same output contract, but the fused chain
+currently uses the `3m1s` direct-product path because it consumes the existing
+`V(a,b,c,d)` handoff directly and avoids building the two pair-sum square
+inputs solely for precomputation.
 
 ### Scalar reference path
 
@@ -646,7 +665,7 @@ For tests, compare the optimized core against the scalar reference in the
 The pure 8-way path uses a coordinate-major layout:
 
 ```text
-theta_point_8x52_t:
+vfp2_t P[HD_THETA_COORDS]:
     x = x0 | x1 | x2 | x3 | x4 | x5 | x6 | x7
     y = y0 | y1 | y2 | y3 | y4 | y5 | y6 | y7
     z = z0 | z1 | z2 | z3 | z4 | z5 | z6 | z7

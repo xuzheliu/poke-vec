@@ -160,9 +160,9 @@ theta_to_product_1x4x2x1w(fp8_52 *out, const fp8_52 *A)
 
 // INPUT  P.c : channels 7..0 = x0 | y0 | z0 | t0 | x1 | y1 | z1 | t1.
 // INPUT  A.c : channels 7..0 = a0 | b0 | c0 | d0 | a1 | b1 | c1 | d1.
-// OUTPUT out.c: X1_0 | Z1_0 | X2_0 | Z2_0 | X1_1 | Z1_1 | X2_1 | Z2_1.
+// OUTPUT out: X1_0 | Z1_0 | X2_0 | Z2_0 | X1_1 | Z1_1 | X2_1 | Z2_1.
 void
-theta_product_point_to_montgomery_2x(theta_product_montgomery_2x52_t *out,
+theta_product_point_to_montgomery_2x(vfp2_t *out,
                                       const theta_point_2x52_t *P,
                                       const theta_point_2x52_t *A)
 {
@@ -192,19 +192,21 @@ theta_product_point_to_montgomery_2x(theta_product_montgomery_2x52_t *out,
     for (int i = 0; i < FP52_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(diff_idx, t5.re.limb[i]);
         t3.im.limb[i] = VPERMV(diff_idx, t5.im.limb[i]);
-        out->c.re.limb[i] = VMBLEND(0x55, t4.re.limb[i], t3.re.limb[i]);
-        out->c.im.limb[i] = VMBLEND(0x55, t4.im.limb[i], t3.im.limb[i]);
+        out->re.limb[i] = VMBLEND(0x55, t4.re.limb[i], t3.re.limb[i]);
+        out->im.limb[i] = VMBLEND(0x55, t4.im.limb[i], t3.im.limb[i]);
     }
 }
 
-// INPUT  P.xy: x0 | y0 | x1 | y1 | x2 | y2 | x3 | y3.
-// INPUT  P.zt: z0 | t0 | z1 | t1 | z2 | t2 | z3 | t3.
-// OUTPUT p1_xz: X1_0 | Z1_0 | X1_1 | Z1_1 | X1_2 | Z1_2 | X1_3 | Z1_3.
-// OUTPUT p2_xz: X2_0 | Z2_0 | X2_1 | Z2_1 | X2_2 | Z2_2 | X2_3 | Z2_3.
+// INPUT  P[HD_THETA_4X_XY]: x0 | y0 | x1 | y1 | x2 | y2 | x3 | y3.
+// INPUT  P[HD_THETA_4X_ZT]: z0 | t0 | z1 | t1 | z2 | t2 | z3 | t3.
+// OUTPUT out[HD_THETA_MONT_P1_XZ]:
+//   X1_0 | Z1_0 | X1_1 | Z1_1 | X1_2 | Z1_2 | X1_3 | Z1_3.
+// OUTPUT out[HD_THETA_MONT_P2_XZ]:
+//   X2_0 | Z2_0 | X2_1 | Z2_1 | X2_2 | Z2_2 | X2_3 | Z2_3.
 void
-theta_product_point_to_montgomery_4x(theta_product_montgomery_4x52_t *out,
-                                      const theta_point_4x52_t *P,
-                                      const theta_point_4x52_t *A)
+theta_product_point_to_montgomery_4x(vfp2_t out[HD_THETA_MONT_4X_WORDS],
+                                      const vfp2_t P[HD_THETA_POINT_4X_WORDS],
+                                      const vfp2_t A[HD_THETA_POINT_4X_WORDS])
 {
     vfp2_t t0, t1, t2, t3, t4, t5, t6, t7;
     const __m512i ba_idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
@@ -214,10 +216,10 @@ theta_product_point_to_montgomery_4x(theta_product_montgomery_4x52_t *out,
 
     // First factor: t0 = b | a for four points, t1 = x | y for four points.
     for (int i = 0; i < FP52_LIMBS; i++) {
-        t0.re.limb[i] = VPERMV(ba_idx, A->xy.re.limb[i]);
-        t0.im.limb[i] = VPERMV(ba_idx, A->xy.im.limb[i]);
-        t1.re.limb[i] = P->xy.re.limb[i];
-        t1.im.limb[i] = P->xy.im.limb[i];
+        t0.re.limb[i] = VPERMV(ba_idx, A[HD_THETA_4X_XY].re.limb[i]);
+        t0.im.limb[i] = VPERMV(ba_idx, A[HD_THETA_4X_XY].im.limb[i]);
+        t1.re.limb[i] = P[HD_THETA_4X_XY].re.limb[i];
+        t1.im.limb[i] = P[HD_THETA_4X_XY].im.limb[i];
     }
     fp2_mul_8x1x1w(&t2, &t0, &t1);                  // t2 = bx0 | ay0 | ... | bx3 | ay3.
 
@@ -230,23 +232,23 @@ theta_product_point_to_montgomery_4x(theta_product_montgomery_4x52_t *out,
     for (int i = 0; i < FP52_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(diff_idx, t5.re.limb[i]);
         t3.im.limb[i] = VPERMV(diff_idx, t5.im.limb[i]);
-        out->p1_xz.re.limb[i] = VMBLEND(0x55, t4.re.limb[i], t3.re.limb[i]);
-        out->p1_xz.im.limb[i] = VMBLEND(0x55, t4.im.limb[i], t3.im.limb[i]);
+        out[HD_THETA_MONT_P1_XZ].re.limb[i] = VMBLEND(0x55, t4.re.limb[i], t3.re.limb[i]);
+        out[HD_THETA_MONT_P1_XZ].im.limb[i] = VMBLEND(0x55, t4.im.limb[i], t3.im.limb[i]);
     }
 
     // Second factor: t0 = d | b and t1 = y | t for four points.
     for (int i = 0; i < FP52_LIMBS; i++) {
-        t6.re.limb[i] = VPERMV(bd_idx, A->zt.re.limb[i]);
-        t6.im.limb[i] = VPERMV(bd_idx, A->zt.im.limb[i]);
-        t7.re.limb[i] = VPERMV(bd_idx, A->xy.re.limb[i]);
-        t7.im.limb[i] = VPERMV(bd_idx, A->xy.im.limb[i]);
+        t6.re.limb[i] = VPERMV(bd_idx, A[HD_THETA_4X_ZT].re.limb[i]);
+        t6.im.limb[i] = VPERMV(bd_idx, A[HD_THETA_4X_ZT].im.limb[i]);
+        t7.re.limb[i] = VPERMV(bd_idx, A[HD_THETA_4X_XY].re.limb[i]);
+        t7.im.limb[i] = VPERMV(bd_idx, A[HD_THETA_4X_XY].im.limb[i]);
         t0.re.limb[i] = VMBLEND(0x55, t6.re.limb[i], t7.re.limb[i]);
         t0.im.limb[i] = VMBLEND(0x55, t6.im.limb[i], t7.im.limb[i]);
 
-        t6.re.limb[i] = VPERMV(bd_idx, P->xy.re.limb[i]);
-        t6.im.limb[i] = VPERMV(bd_idx, P->xy.im.limb[i]);
-        t7.re.limb[i] = VPERMV(bd_idx, P->zt.re.limb[i]);
-        t7.im.limb[i] = VPERMV(bd_idx, P->zt.im.limb[i]);
+        t6.re.limb[i] = VPERMV(bd_idx, P[HD_THETA_4X_XY].re.limb[i]);
+        t6.im.limb[i] = VPERMV(bd_idx, P[HD_THETA_4X_XY].im.limb[i]);
+        t7.re.limb[i] = VPERMV(bd_idx, P[HD_THETA_4X_ZT].re.limb[i]);
+        t7.im.limb[i] = VPERMV(bd_idx, P[HD_THETA_4X_ZT].im.limb[i]);
         t1.re.limb[i] = VMBLEND(0x55, t6.re.limb[i], t7.re.limb[i]);
         t1.im.limb[i] = VMBLEND(0x55, t6.im.limb[i], t7.im.limb[i]);
     }
@@ -261,50 +263,50 @@ theta_product_point_to_montgomery_4x(theta_product_montgomery_4x52_t *out,
     for (int i = 0; i < FP52_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(diff_idx, t5.re.limb[i]);
         t3.im.limb[i] = VPERMV(diff_idx, t5.im.limb[i]);
-        out->p2_xz.re.limb[i] = VMBLEND(0x55, t4.re.limb[i], t3.re.limb[i]);
-        out->p2_xz.im.limb[i] = VMBLEND(0x55, t4.im.limb[i], t3.im.limb[i]);
+        out[HD_THETA_MONT_P2_XZ].re.limb[i] = VMBLEND(0x55, t4.re.limb[i], t3.re.limb[i]);
+        out[HD_THETA_MONT_P2_XZ].im.limb[i] = VMBLEND(0x55, t4.im.limb[i], t3.im.limb[i]);
     }
 }
 
-// INPUT  P and A : direct 4x2x1w theta coordinates.
-//                  Each fp8_52 stores < p0.im | p0.re | ... | p3.im | p3.re >.
-// OUTPUT x1,z1,x2,z2: direct 4x2x1w Montgomery product coordinates.
+// INPUT  P/A[HD_THETA_COORD_*] : direct 4x2x1w theta coordinates.
+// Each fp8_52 stores < p0.im | p0.re | ... | p3.im | p3.re >.
+// OUTPUT out[HD_THETA_MONT_X1/Z1/X2/Z2]: direct 4x2x1w product coordinates.
 void
-theta_product_point_to_montgomery_4x2x1w(theta_product_montgomery_4x2x1w52_t *out,
-                                          const theta_point_4x2x1w52_t *P,
-                                          const theta_point_4x2x1w52_t *A)
+theta_product_point_to_montgomery_4x2x1w(fp8_52 out[HD_THETA_MONT_COORDS],
+                                          const fp8_52 P[HD_THETA_COORDS],
+                                          const fp8_52 A[HD_THETA_COORDS])
 {
     fp8_52 t0, t1, t2, t3;
 
-    fp2_mul_4x2x1w(&t0, &A->y, &P->x);              // t0 = b*x.
-    fp2_mul_4x2x1w(&t1, &A->x, &P->y);              // t1 = a*y.
-    fp2_mul_4x2x1w(&t2, &A->t, &P->y);              // t2 = d*y.
-    fp2_mul_4x2x1w(&t3, &A->y, &P->t);              // t3 = b*t.
+    fp2_mul_4x2x1w(&t0, &A[HD_THETA_COORD_Y], &P[HD_THETA_COORD_X]); // t0 = b*x.
+    fp2_mul_4x2x1w(&t1, &A[HD_THETA_COORD_X], &P[HD_THETA_COORD_Y]); // t1 = a*y.
+    fp2_mul_4x2x1w(&t2, &A[HD_THETA_COORD_T], &P[HD_THETA_COORD_Y]); // t2 = d*y.
+    fp2_mul_4x2x1w(&t3, &A[HD_THETA_COORD_Y], &P[HD_THETA_COORD_T]); // t3 = b*t.
 
-    fp2_add_4x2x1w(&out->x1, &t0, &t1);             // X1 = b*x + a*y.
-    fp2_sub_4x2x1w(&out->z1, &t1, &t0);             // Z1 = a*y - b*x.
-    fp2_add_4x2x1w(&out->x2, &t2, &t3);             // X2 = d*y + b*t.
-    fp2_sub_4x2x1w(&out->z2, &t3, &t2);             // Z2 = b*t - d*y.
+    fp2_add_4x2x1w(&out[HD_THETA_MONT_X1], &t0, &t1); // X1 = b*x + a*y.
+    fp2_sub_4x2x1w(&out[HD_THETA_MONT_Z1], &t1, &t0); // Z1 = a*y - b*x.
+    fp2_add_4x2x1w(&out[HD_THETA_MONT_X2], &t2, &t3); // X2 = d*y + b*t.
+    fp2_sub_4x2x1w(&out[HD_THETA_MONT_Z2], &t3, &t2); // Z2 = b*t - d*y.
 }
 
-// INPUT  P and A: each theta coordinate is one 8x1x1w register, point0..point7 in channels 7..0.
-// OUTPUT x1,z1,x2,z2: one Montgomery product coordinate per 8x1x1w register.
+// INPUT  P/A[HD_THETA_COORD_*]: one 8x1x1w register per theta coordinate.
+// OUTPUT out[HD_THETA_MONT_X1/Z1/X2/Z2]: one product coordinate per register.
 void
-theta_product_point_to_montgomery_8x(theta_product_montgomery_8x52_t *out,
-                                      const theta_point_8x52_t *P,
-                                      const theta_point_8x52_t *A)
+theta_product_point_to_montgomery_8x(vfp2_t out[HD_THETA_MONT_COORDS],
+                                      const vfp2_t P[HD_THETA_COORDS],
+                                      const vfp2_t A[HD_THETA_COORDS])
 {
     vfp2_t t0, t1, t2, t3;
 
-    fp2_mul_8x1x1w(&t0, &A->y, &P->x);              // t0 = b*x.
-    fp2_mul_8x1x1w(&t1, &A->x, &P->y);              // t1 = a*y.
-    fp2_mul_8x1x1w(&t2, &A->t, &P->y);              // t2 = d*y.
-    fp2_mul_8x1x1w(&t3, &A->y, &P->t);              // t3 = b*t.
+    fp2_mul_8x1x1w(&t0, &A[HD_THETA_COORD_Y], &P[HD_THETA_COORD_X]);
+    fp2_mul_8x1x1w(&t1, &A[HD_THETA_COORD_X], &P[HD_THETA_COORD_Y]);
+    fp2_mul_8x1x1w(&t2, &A[HD_THETA_COORD_T], &P[HD_THETA_COORD_Y]);
+    fp2_mul_8x1x1w(&t3, &A[HD_THETA_COORD_Y], &P[HD_THETA_COORD_T]);
 
-    fp2_add_8x1x1w(&out->x1, &t0, &t1);             // X1 = b*x + a*y.
-    fp2_sub_8x1x1w(&out->z1, &t1, &t0);             // Z1 = a*y - b*x.
-    fp2_add_8x1x1w(&out->x2, &t2, &t3);             // X2 = d*y + b*t.
-    fp2_sub_8x1x1w(&out->z2, &t3, &t2);             // Z2 = b*t - d*y.
+    fp2_add_8x1x1w(&out[HD_THETA_MONT_X1], &t0, &t1);
+    fp2_sub_8x1x1w(&out[HD_THETA_MONT_Z1], &t1, &t0);
+    fp2_add_8x1x1w(&out[HD_THETA_MONT_X2], &t2, &t3);
+    fp2_sub_8x1x1w(&out[HD_THETA_MONT_Z2], &t3, &t2);
 }
 
 

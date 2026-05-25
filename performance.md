@@ -202,36 +202,107 @@ test harness uses `reps=256000` internally for this sub-benchmark.
 Command:
 `taskset -c 8 ./build/src/hd/opt/hd-generic-step.test_poke_lvl1 400 30`
 
-Measured on 2026-05-24 with `CMAKE_BUILD_TYPE=Release`. Results are the
+Measured on 2026-05-25 with `CMAKE_BUILD_TYPE=Release`. Results are the
 arithmetic mean of three pinned-core runs. The test verifies
 `theta_chain_compute1x()` against the protocol-shaped ref point-evaluation
-path, then times the ref and opt boundaries separately.
+path, then times the ref and opt boundaries separately. The stage rows are
+separate microbenchmarks; the measured rows are timed end-to-end in one loop.
 
-The ref row measures `theta_chain_comput_strategy()` followed by the protocol
-point-evaluation setup used before `eval_dimtwo_isog`: copy `BASIS_THREE` and
-`BASIS_C`, lift both bases, form `P23x = R + X`, `Q23x = S + Y`, and
-`PmQ23x = P23x - Q23x`, convert them to an `eval_points` basis, build the
-second-factor `RS` basis with `ec_curve_to_basis_35`, then run six
-`theta_chain_eval_special_case()` calls. It excludes the later dlog and
-biscalar recovery inside `eval_dimtwo_isog`.
+The ref comparison row is aligned to the four-stage flow around
+`eval_dimtwo_isog`: `theta_chain_comput_strategy()`, the two `lift_basis()`
+calls for `BASIS_THREE` and `BASIS_C`, the three Jacobian `ADD` operations
+forming `P23x`, `Q23x`, and `PmQ23x`, and the six
+`theta_chain_eval_special_case()` calls inside `eval_dimtwo_isog`. It excludes
+`ec_curve_to_basis_35()` and other setup/copying inside `eval_dimtwo_isog`;
+those are listed separately below.
 
 The opt row measures `theta_chain_compute1x()` from packed RADIX-52 Montgomery
 kernel/eval/curve inputs. This includes the three current opt stages: x-only
 stack and gluing package, packed generic `(2,2)` chain, and final
 splitting/product conversion for six special-eval points.
 
-| path | cycles/op | speedup vs ref protocol strategy+6 eval |
+| path | cycles/op | speedup vs ref four-stage flow |
 |---|---:|---:|
-| ref protocol strategy + eval-basis setup + 6 eval | 33053615.91 | 1.00x |
-| opt `theta_chain_compute1x` | 8031030.64 | 4.12x |
+| ref `strategy + lift_basis + jacobian_add + 6 eval` | 20735016.79 | 1.00x |
+| opt `theta_chain_compute1x` + writeback, packed inputs | 4300555.60 | 4.82x |
+| opt prepare inputs + `theta_chain_compute1x` + writeback | 5551327.95 | 3.74x |
+
+Opt stage split:
+
+| opt stage | cycles/op |
+|---|---:|
+| prepare inputs feeding `theta_chain_compute1x` | 1249134.15 |
+| `theta_chain_compute1x` only | 4334152.97 |
+| `theta_chain_writeback_ec_point_52` only | 262.20 |
+| separately timed staged total | 5583549.32 |
+| measured compute + writeback | 4300555.60 |
+| measured prepare + compute + writeback | 5551327.95 |
+
+Vectorized `(2,2)` strategy comparison:
+
+The opt chain now also checks the vector-cost-model schedule `stragey22` against
+the same scalar oracle.  The model-estimated chain cost is slightly lower than
+the ref-derived schedule (`3379382.71` vs `3383610.71` model units, `1.0013x`),
+with a different initial gluing prefix (`56, 34, 22, 13` instead of
+`49, 34, 21, 13, 8`).  The measured compute-only timing is noisy at this
+granularity; the end-to-end compute+writeback row is more stable.
+
+| strategy | avg `theta_chain_compute1x` | median `theta_chain_compute1x` | avg compute + writeback | median compute + writeback |
+|---|---:|---:|---:|---:|
+| ref `strategies[2]` | 4407174.92 | 4300919.87 | 4662669.23 | 4616589.40 |
+| vector `stragey22` | 4600052.22 | 4235091.13 | 4356890.92 | 4351328.07 |
+| speedup, old/new | 0.9581x | 1.0156x | 1.0702x | 1.0610x |
+
+Raw `stragey22` pinned-core runs:
+
+| run | `strategies[2]` compute | `stragey22` compute | compute speedup | `strategies[2]` compute+writeback | `stragey22` compute+writeback | compute+writeback speedup |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 4300919.87 | 4223797.53 | 1.0183x | 5056449.73 | 4176409.00 | 1.2107x |
+| 2 | 4702047.57 | 5361268.00 | 0.8770x | 4314968.57 | 4351328.07 | 0.9916x |
+| 3 | 4218557.33 | 4235091.13 | 0.9961x | 4616589.40 | 4542935.70 | 1.0162x |
+
+Ref four-stage split:
+
+| ref stage | cycles/op | share |
+|---|---:|---:|
+| `theta_chain_comput_strategy` | 16010626.11 | 77.22% |
+| two `lift_basis` calls | 1314563.65 | 6.34% |
+| three Jacobian `ADD` operations | 53533.29 | 0.26% |
+| six `theta_chain_eval_special_case` calls | 3356293.74 | 16.19% |
+
+Excluded ref-side setup diagnostics:
+
+| excluded item | cycles/op | note |
+|---|---:|---|
+| `ec_curve_to_basis_35` for `RS` | 11439021.35 | `eval_dimtwo_isog` internal setup, not in the four-stage comparison total |
+| other setup/copying | 6942.02 | not in the four-stage comparison total |
 
 Raw pinned-core runs:
 
-| run | ref protocol strategy+6 eval | opt `theta_chain_compute1x` | speedup |
-|---:|---:|---:|---:|
-| 1 | 34100233.37 | 7307005.03 | 4.67x |
-| 2 | 31160105.10 | 8582845.73 | 3.63x |
-| 3 | 33900509.27 | 8203241.17 | 4.13x |
+| run | ref four-stage flow | opt compute + writeback | opt full prepare + compute + writeback | speedup compute+writeback | speedup fullprep |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 21202966.29 | 4412975.93 | 5624169.77 | 4.80x | 3.77x |
+| 2 | 20247260.99 | 4248539.37 | 5500764.67 | 4.77x | 3.68x |
+| 3 | 20754823.10 | 4240151.50 | 5529049.40 | 4.89x | 3.75x |
+
+Input-preparation diagnostics:
+
+| prepare sub-benchmark | cycles/op |
+|---|---:|
+| full prepare | 1346411.34 |
+| kernel/eval RADIX-64 to RADIX-52 conversion | 9251.99 |
+| precomputed point preparation after kernel/eval already RADIX-52 | 1239228.92 |
+| 6-way RADIX-64 batch inversion | 121735.15 |
+| 8-way RADIX-64 batch inversion | 117632.42 |
+| 6-way RADIX-52 batch inversion | 82415.00 |
+| RADIX-64 batch inversion plus affine curve coefficients | 110435.45 |
+| x/y recovery in RADIX-64 fixture path | 2114954.28 |
+| x/y RHS without sqrt | 8365.57 |
+| four RADIX-64 square roots, old path | 2141505.86 |
+| two RADIX-64 square roots | 1106239.63 |
+| two `1/(2yP)` inversions | 104098.21 |
+| 2-way RADIX-52 y recovery from `P` and `PmQ` | 1906.68 |
+| final RADIX-52 output packing | 4459.33 |
 
 ### Gluing step interface comparisons
 

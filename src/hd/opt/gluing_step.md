@@ -481,7 +481,7 @@ standalone helper at that outer boundary.
 A 4x `ProductToTheta` interface should not force the implementation onto the
 `fp2_*_4x2x1w` field family.  Four output theta points contain sixteen `fp2`
 coordinates, so the natural `vfp2_t` implementation is two 8-lane register
-groups matching `theta_point_4x52_t`:
+groups matching the raw `vfp2_t out[HD_THETA_POINT_4X_WORDS]` view:
 
 ```text
 xy = x0 | y0 | x1 | y1 | x2 | y2 | x3 | y3

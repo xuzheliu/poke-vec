@@ -289,6 +289,176 @@ def strategy3_vec(nstep, stack_bound=VEC3ISOG_STRATEGY_STACK_BOUND, tpl_cost=VEC
     get_strategy3_vec(nstep, 0)
     return strategy_arr
 
+# Cost model for the lvl1 vectorized (2,2)-isogeny HD theta-chain strategy.
+# These default cycle weights are calibrated from the current RADIX-52 AVX-512
+# kernels and intentionally model the packed 8x/4x/2x eval batching rather than
+# scalar M/S/I counts.
+VEC22_XDBLADD_COST = 1.0
+VEC22_THETA_DBL2X_COST = 3220.50
+VEC22_GLUE_FIXED_COST = 122567.75 + 5893.47 + 3 * 6336.39
+VEC22_GLUE_STACK_SLOT_COST = 7633.22 + 18694.79
+VEC22_CODOMAIN_MID_COST = 3662.32
+VEC22_CODOMAIN_LATE_COST = 2783.90
+VEC22_CODOMAIN_LAST_COST = 2783.90
+VEC22_PRECOMP_COST = 2156.66
+VEC22_EVAL2_COST = 1954.47
+VEC22_EVAL4_COST = 6858.68 / 2
+VEC22_EVAL8_COST = 6813.40
+VEC22_PROXY_GRID = (
+    (3000, 1, 1500, 20000),
+    (3000, 1, 2000, 30000),
+    (3220, 1, 1500, 20000),
+    (3220, 1, 2000, 20000),
+    (3220, 1, 2000, 30000),
+    (3500, 1, 1500, 20000),
+    (3500, 1, 2000, 20000),
+    (3500, 1, 2000, 30000),
+    (3500, 1, 2500, 30000),
+)
+
+def stragey22_proxy_strategy(n, left_regular, left_left, right_regular, right_first):
+    checkpoints = ({}, {})
+
+    @functools.cache
+    def cost(n, leftmost):
+        if n <= 1:
+            return 0
+
+        best_cost = float("inf")
+        best_i = 1
+        for i in range(1, n):
+            thiscost = sum([
+                cost(n - i, leftmost),
+                i * (left_left if leftmost else left_regular),
+                cost(i, False),
+                right_first if leftmost else right_regular,
+                (n - i - 1) * right_regular,
+            ])
+            if thiscost < best_cost:
+                best_cost = thiscost
+                best_i = i
+        checkpoints[leftmost][n] = best_i
+        return best_cost
+
+    def convert(n):
+        kernels = [n]
+        doubles = []
+        leftmost = 1
+
+        while kernels:
+            point = kernels[-1]
+            if point == 1:
+                kernels.pop()
+                kernels = [k - 1 for k in kernels]
+                leftmost = 0
+            else:
+                d = checkpoints[leftmost][point]
+                doubles.append(d)
+                kernels.append(point - d)
+        return doubles
+
+    cost(n, True)
+    return convert(n)
+
+def stragey22_eval_hp_cost(point_count,
+                           eval2_cost=VEC22_EVAL2_COST,
+                           eval4_cost=VEC22_EVAL4_COST,
+                           eval8_cost=VEC22_EVAL8_COST):
+    batches8 = point_count // 8
+    rem = point_count - 8 * batches8
+    tail_cost = {
+        0: 0,
+        2: eval2_cost,
+        4: eval4_cost,
+        6: eval4_cost + eval2_cost,
+    }[rem]
+    return batches8 * eval8_cost + tail_cost
+
+def stragey22_score(strategy,
+                    e,
+                    max_stack=256,
+                    xdbladd_cost=VEC22_XDBLADD_COST,
+                    theta_dbl2x_cost=VEC22_THETA_DBL2X_COST,
+                    glue_fixed_cost=VEC22_GLUE_FIXED_COST,
+                    glue_stack_slot_cost=VEC22_GLUE_STACK_SLOT_COST,
+                    codomain_mid_cost=VEC22_CODOMAIN_MID_COST,
+                    codomain_late_cost=VEC22_CODOMAIN_LATE_COST,
+                    codomain_last_cost=VEC22_CODOMAIN_LAST_COST,
+                    precomp_cost=VEC22_PRECOMP_COST):
+    level = [0 for _ in range(max_stack)]
+    idx = 0
+    len_count = 0
+    gluing_stack_len = 1
+    xdbladd_count = 0
+
+    while len_count != e - 1:
+        if idx >= len(strategy):
+            return None
+        d = strategy[idx]
+        if d <= 0 or len_count + d > e - 1 or gluing_stack_len >= max_stack:
+            return None
+        xdbladd_count += d
+        len_count += d
+        gluing_stack_len += 1
+        level[gluing_stack_len - 1] = d
+        idx += 1
+
+    generic_stack_len = gluing_stack_len - 1
+    stack = generic_stack_len
+    total = glue_fixed_cost + generic_stack_len * glue_stack_slot_cost
+    total += xdbladd_count * xdbladd_cost
+    max_seen_stack = stack
+    two_x_tail_count = 0
+
+    for round_idx in range(e - 1):
+        target = e - round_idx - 2
+        len_count = sum(level[:stack])
+        while len_count != target:
+            if idx >= len(strategy):
+                return None
+            d = strategy[idx]
+            if d <= 0 or len_count + d > target or stack >= max_stack:
+                return None
+            len_count += d
+            total += d * theta_dbl2x_cost
+            level[stack] = d
+            stack += 1
+            idx += 1
+            max_seen_stack = max(max_seen_stack, stack)
+
+        if round_idx == e - 2:
+            total += codomain_last_cost
+        elif round_idx < e - 3:
+            total += codomain_mid_cost
+        else:
+            total += codomain_late_cost
+
+        stack -= 1
+        active_points = 6 + 2 * stack
+        if active_points % 8 in (2, 6):
+            two_x_tail_count += 1
+        total += stragey22_eval_hp_cost(active_points)
+        if round_idx + 1 < e - 1:
+            total += precomp_cost
+
+    return total, max_seen_stack, two_x_tail_count
+
+def stragey22_vec(e):
+    best = None
+    best_strategy = None
+    for params in VEC22_PROXY_GRID:
+        strategy = stragey22_proxy_strategy(e, *params)
+        scored = stragey22_score(strategy, e)
+        if scored is None:
+            continue
+        candidate = scored + (tuple(strategy),)
+        if best is None or candidate < best:
+            best = candidate
+            best_strategy = strategy
+    if best_strategy is None:
+        raise ValueError("No valid vectorized (2,2)-chain strategy found")
+    return best_strategy
+
 if __name__ == '__main__':
     lvl,p,POWER_OF_2,POWER_OF_3,POWER_OF_5,Pfactors,Mfactors = config()
     PMfactors = Pfactors + Mfactors
@@ -422,6 +592,10 @@ if __name__ == '__main__':
     for i in range(0,number_strategy_dim2_isog):
         f.write(f'{list2str(optimised_strategy(POWER_OF_2-i,75,52,3314)+[0]*(i))},\n')
     f.write(f''+'};')
+    f.write('\n')
+    f.write('// Vectorized lvl1 opt strategy for dim2 (2,2)-isogenies\n')
+    stragey22 = stragey22_vec(POWER_OF_2 - 2)
+    f.write(f'static int stragey22[{POWER_OF_2-1}] =\n\t{list2str(stragey22+[0]*(POWER_OF_2-1-len(stragey22)))};\n')
     f.write('\n')
     f.write('#endif\n')
 

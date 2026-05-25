@@ -12,33 +12,119 @@ implementation complexity.
 
 ## Public Chain Boundary
 
-The fused 1x entry owns the first package step and the x-only strategy stack:
+The fused 1x entry owns the x-only strategy stack but receives the entry
+package in explicit packed variables.  Do not hide these inputs behind a new
+grouping struct unless repeated callers prove that abstraction useful.
 
 ```c
-int theta_chain_compute1x(theta_product_montgomery_2x52_t out[3],
+int theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
                           fp8_52 *out_curve,
-                          const ec_point_52t kernel[4],
+                          const fp8_52 *kernel_X,
+                          const fp8_52 *kernel_Z,
+                          const fp8_52 *A24,
+                          const fp8_52 *C24,
+                          const fp8_52 *A_lift,
+                          const fp8_52 *xP,
+                          const fp8_52 *yP,
                           const theta_chain_eval_point_52t eval[6],
-                          const ec_curve_52t curve[2],
                           int e,
                           const int *strategy);
 ```
 
-`kernel[4]` is the four initial Kummer-line x-only generators in 4x2x1w
-logical order:
+`kernel_X/kernel_Z` are the four initial Kummer-line x-only generators in
+4x2x1w logical order:
 
 ```text
-kernel[0] = T1.P1 on E1
-kernel[1] = T1.P2 on E2
-kernel[2] = T2.P1 on E1
-kernel[3] = T2.P2 on E2
+logical 0 = T1.P1 on E1
+logical 1 = T1.P2 on E2
+logical 2 = T2.P1 on E1
+logical 3 = T2.P2 on E2
 ```
 
-The order convention is fixed by the caller contract: the kernel generators
-have order `e + 2`, so generic chain steps always use 8-torsion kernels and the
-entry does not take a separate order argument.  `eval[6]` holds the six special
-product points that are written back after splitting.  The final conversion out
-of `theta_product_montgomery_2x52_t` remains outside the fused chain entry.
+The caller prepares `A24 = A + 2C`, `C24 = 4C`, affine `A_lift = A/C`, and the
+packed affine seed `xP/yP`.  Any RADIX-64 work needed for `C^-1`, `Z^-1`, and
+affine `x = X/Z` happens before this entry and can share one scalar-side batch
+inversion.  The caller should not recover all four seed `y` coordinates with
+independent square roots.  It should take square roots only for `T1.P1` and
+`T1.P2`, then use `T1m2 = T1 - T2` and Okeya-Sakurai recovery to derive
+`T2.P1.y` and `T2.P2.y`.
+
+The order convention is fixed by the caller contract: the kernel generators have
+order `e + 2`, so generic chain steps always use 8-torsion kernels and the entry
+does not take a separate order argument.  `eval[6]` remains unpacked at the
+interface; the function body packs it into the three `fixed_eval` slots before
+`gluing_eval_special_2x`.  The final conversion out of
+`vfp2_t product_point[HD_OPT_CHAIN_FIXED_SLOTS]` remains outside the fused
+chain entry.
+
+## Production Call Order
+
+The production wrapper should call the three stages in this order:
+
+```text
+1. theta_chain_prepare_compute1x_inputs
+2. theta_chain_compute1x
+3. theta_chain_writeback_ec_point_52
+```
+
+`theta_chain_prepare_compute1x_inputs` owns all entry normalization, radix
+conversion, y recovery, and packed-index construction.  `theta_chain_compute1x`
+then consumes only packed RADIX-52 inputs and returns packed Montgomery product
+outputs.  `theta_chain_writeback_ec_point_52` converts the chain result back to
+the two output curves and six evaluated product points.
+
+## `theta_chain_prepare_compute1x_inputs`
+
+The current prepared-input boundary is:
+
+```text
+RADIX-64:
+  batch invert:
+      inv[0] = C1
+      inv[1] = C2
+      inv[2] = T1.P1.z
+      inv[3] = T1.P2.z
+      inv[4] = T2.P1.z
+      inv[5] = T2.P2.z
+      inv[6] = T1m2.P1.z
+      inv[7] = T1m2.P2.z
+  A1 = E1.A / E1.C, A2 = E2.A / E2.C
+  xP52[0] = x(T1.P1)
+  xP52[1] = x(T1.P2)
+  xP52[2] = x(T2.P1)
+  xP52[3] = x(T2.P2)
+  xPmQ52[0] = x(T1m2.P1)
+  xPmQ52[1] = x(T1m2.P2)
+  y(T1.P1) = sqrt(x^3 + A1*x^2 + x)
+  y(T1.P2) = sqrt(x^3 + A2*x^2 + x)
+  inv_2yP = 1 / (2*y(T1.P1)), 1 / (2*y(T1.P2))
+
+RADIX-52:
+  recover_y_from_p_and_pmQ_2x4x1w(...)
+      lane 0: P = T1.P1, Q = T2.P1, PmQ = T1m2.P1, A = A1
+      lane 1: P = T1.P2, Q = T2.P2, PmQ = T1m2.P2, A = A2
+      output lane 0 = y(T2.P1)
+      output lane 1 = y(T2.P2)
+
+  pack kernel_X/kernel_Z, xP/yP, A24/C24/A_lift in 4x2x1w logical order:
+      logical 0 = T1.P1 on E1, A index = A1
+      logical 1 = T1.P2 on E2, A index = A2
+      logical 2 = T2.P1 on E1, A index = A1
+      logical 3 = T2.P2 on E2, A index = A2
+
+  copy eval[0..5] as theta_chain_eval_point_52t:
+      eval[0] = (P, 0)
+      eval[1] = (Q, 0)
+      eval[2] = (P - Q, 0)
+      eval[3] = (0, R)
+      eval[4] = (0, S)
+      eval[5] = (0, R - S)
+```
+
+This keeps the chain entry unchanged while reducing entry seed square roots from
+four `fp2_sqrt` calls to two.  The extra `1/(2*yP)` inversion is over two
+elements and is separate from the initial normalization batch because it depends
+on the two square-root outputs.
 
 ## Gluing Storage Convention
 
@@ -155,9 +241,9 @@ lift_point_from_y_and_next_4x2x1w(&SX, &SY, &SZ,
 
 Here `xP/yP` are the packed original affine points used for y-recovery, and
 `A` is the packed affine Montgomery coefficient expected by the lift helper.
-In `theta_chain_compute1x`, `xP/yP` are derived once during the entry package
-from the four x-only inputs and the initial curves; stack entries themselves do
-not round-trip through `ec_point_52t`.
+They are passed directly into `theta_chain_compute1x`; the function body must
+not derive them by normalizing `kernel_X/kernel_Z` or by converting through
+RADIX-64.  Stack entries themselves do not round-trip through `ec_point_52t`.
 
 The lifted points are then converted to ADDComponents and evaluated:
 
@@ -189,21 +275,22 @@ The actual interface is:
 
 ```c
 void gluing_eval_special_2x(theta_point_2x52_t *out,
-                            const theta_product_point_2x52_t *P,
+                            const vfp2_t P[HD_THETA_PRODUCT_2X_WORDS],
                             const theta_point_2x52_t *I,
-                            const theta_change_matrix_2x52_t *N);
+                            const vfp2_t N[HD_THETA_MATRIX_COLUMNS]);
 ```
 
 The point argument is named `P` and has the packed ProductToTheta layout:
 
 ```c
-theta_product_point_2x52_t P;
-P.left;
-P.right;
+vfp2_t P[HD_THETA_PRODUCT_2X_WORDS];
+P[HD_THETA_PRODUCT_LEFT];
+P[HD_THETA_PRODUCT_RIGHT];
 ```
 
-`P.left` and `P.right` carry the two product-point operands for the two batched
-special evaluations.  In `hd_opt.h`, their channels are documented as:
+`P[HD_THETA_PRODUCT_LEFT]` and `P[HD_THETA_PRODUCT_RIGHT]` carry the two
+product-point operands for the two batched special evaluations.  In `hd_opt.h`,
+their channels are documented as:
 
 ```text
 left  = p0.x1, p0.x1, p0.z1, p0.z1, p1.x1, p1.x1, p1.z1, p1.z1
@@ -211,7 +298,7 @@ right = p0.x2, p0.z2, p0.x2, p0.z2, p1.x2, p1.z2, p1.x2, p1.z2
 ```
 
 So the chain wrapper may start from x-only evaluation coordinates, but it must
-pack them into `theta_product_point_2x52_t P` before calling
+pack them into `vfp2_t P[HD_THETA_PRODUCT_2X_WORDS]` before calling
 `gluing_eval_special_2x`.  The inverse theta products and change-of-basis data
 are passed as the existing `I` and `N` arguments.
 
@@ -219,8 +306,8 @@ The special-case flow is:
 
 ```text
 packed x-only product coordinates
-    -> build theta_product_point_2x52_t P
-    -> gluing_eval_special_2x(out, &P, I, N)
+    -> build vfp2_t P[HD_THETA_PRODUCT_2X_WORDS]
+    -> gluing_eval_special_2x(out, P, I, N)
     -> packed theta output for later theta-chain evaluation
 ```
 
@@ -274,11 +361,12 @@ and compute the packed doubling constants for the generic stage:
 theta_point_2x52_t A0;              // high half holds 0_A; low half can be scratch
 fp8_52 A0_4x;                       // V(a, b, c, d) in 1x4x2x1w layout
 fp8_52 A0_null, A0_dual;            // V(yzt0, xzt0, xyt0, xyz0) and V(YZT0, XZT0, XYT0, XYZ0)
-theta_dbl_precomp_2x52_t A0_pre;    // duplicated layout consumed by theta_dbl_2x
+vfp2_t A0_dual_products;            // duplicated layout consumed by theta_dbl_2x
+vfp2_t A0_null_products;
 
 pack_theta_point_high_half_to_1x4x2x1w(&A0_4x, &A0);
 theta_precomp_1x4x2x1w_3m1s(&A0_null, &A0_dual, &A0_4x);
-pack_theta_dbl_precomp_2x_from_1x4x2x1w(&A0_pre, &A0_null, &A0_dual);
+pack_theta_dbl_precomp_2x_from_1x4x2x1w(&A0_dual_products, &A0_null_products, &A0_null, &A0_dual);
 ```
 
 `theta_precomp_1x4x2x1w_3m1s()` is the default chain-side replacement for
@@ -459,7 +547,8 @@ theta_precomp_1x4x2x1w_3m1s(current_null_point) -> current_precomp for later the
 
 This is the same default as the first post-gluing precomputation: use the
 `1x4x2x1w_3m1s` precomp path, then duplicate its four-product outputs into the
-`theta_dbl_precomp_2x52_t` layout consumed by `theta_dbl_2x()`.
+raw `dual_products` and `null_products` `vfp2_t` inputs consumed by
+`theta_dbl_2x()`.
 
 The late 8-torsion cases must preserve the reference frame flags:
 
@@ -474,41 +563,34 @@ should not produce separate long-lived storage formats.
 
 ## Generic Eval Batching
 
-Persistent storage stays in `theta_point_2x52_t slots[]`.  The 8x and 4x
-formats are temporary batch views used only while evaluating a contiguous active
-range:
+Persistent storage stays in `theta_point_2x52_t slots[]`.  The helper
+`generic_eval_hp(slots, point_count, I)` owns the temporary 8x/4x views and
+scatters results back into the same 2x slots:
 
 ```text
-4 slots -> pack to theta_point_8x52_t -> theta_generic_eval_8x -> scatter back
-2 slots -> pack to theta_point_4x52_t -> theta_generic_eval_4x -> scatter back
+4 slots -> pack to vfp2_t[HD_THETA_COORDS] -> theta_generic_eval_8x -> scatter back
+2 slots -> pack to vfp2_t[HD_THETA_POINT_4X_WORDS] -> theta_generic_eval_4x -> scatter back
 1 slot  -> theta_generic_eval_2x in place
 ```
 
-The batching loop is:
+The chain passes `point_count = 2 * active_slots`, so current production calls
+are even-sized.  The helper still implements the padded odd-count cases because
+the interface is point-count based.  First consume as many full eight-point
+blocks as possible, then handle `r = point_count % 8` as follows:
 
 ```text
-slot = 0
-while slot + 4 <= active_slots:
-    eval slots[slot .. slot+3] with theta_generic_eval_8x
-    slot += 4
-if slot + 2 <= active_slots:
-    eval slots[slot .. slot+1] with theta_generic_eval_4x
-    slot += 2
-if slot < active_slots:
-    eval slots[slot] with theta_generic_eval_2x
+r = 0 -> no tail
+r = 1 -> 2x padded
+r = 2 -> 2x
+r = 3 -> 4x padded
+r = 4 -> 4x
+r = 5 -> 4x + 2x padded
+r = 6 -> 4x + 2x
+r = 7 -> 8x padded
 ```
 
-This gives the natural combinations:
-
-```text
-8x
-8x + 2x
-8x + 4x
-8x + 4x + 2x
-4x
-4x + 2x
-2x
-```
+For mixed tails such as `8x + 2x`, `4x + 2x`, or `8x + 4x + 2x`, the trailing
+2x evaluation is deliberately delayed until after every available 8x/4x batch.
 
 Do not permanently reorder the fixed evaluation points or stack entries to make
 8x batches look denser.  Permanent order is part of the chain state:
@@ -519,6 +601,144 @@ eval0/eval1, eval2/eval3, eval4/eval5, stack0, stack1, ..., stack_top
 
 Only the temporary batch view is transposed.
 
+## Vectorized Strategy Cost Model
+
+The current caller can pass any `const int *strategy` into
+`theta_chain_compute1x`.  The ref-side `strategies[2]` table is therefore only
+the current schedule source, not a required ABI.  A vector-specific schedule
+should be generated as a separate one-dimensional table named `stragey22`:
+
+```c
+static int stragey22[POWER_OF_2 - 1] = { ... };
+```
+
+A two-dimensional table is not needed for the first lvl1 opt target because the
+fused chain only consumes the fixed POKE lvl1 length `e = POWER_OF_2 - 2`.
+If later opt code supports several levels or several chain lengths, each level
+can get its own one-dimensional table or the generator can be generalized at
+that point.  For now, avoiding a new 2D table keeps the benchmark and call site
+unambiguous: compare `theta_chain_compute1x(..., strategies[2])` against
+`theta_chain_compute1x(..., stragey22)` with the same packed inputs.
+
+The generator should not reuse the scalar `M/S/I` model as the final objective.
+Those symbolic counts are useful only as initial weights.  The optimized chain
+has costs that are invisible to a scalar field-operation model:
+
+- `generic_eval_hp` has step-function costs from 8x/4x/2x batching.
+- every generic round evaluates `active_points = 6 + 2 * stack_len`, so the
+  strategy controls whether the round is near a full 8-point batch or pays a
+  4x/2x tail;
+- packed-to-packed transposes and scatters are real costs;
+- the first gluing prefix uses x-only 4x2x1w ladder work, then ordinary gluing
+  eval for every stored non-top stack entry;
+- generic codomain, next precomputation, and the late frame flags have fixed
+  per-round costs that are not captured by only counting doublings and images.
+
+The model should therefore be cycle-calibrated against the current vector
+kernels.  The cost constants can be measured by the existing HD opt benchmark
+binary or by small kernel-local benches, then written into the generator as
+named parameters:
+
+```text
+C_xdbladd          cost of one xDBLADD_4x2x1x1w during gluing stack growth
+C_theta_dbl2x      cost of one theta_dbl_2x during generic stack growth
+C_glue_fixed       change-of-basis, gluing codomain, and three fixed eval slots
+C_glue_stack_slot  one lift_point_from_y_and_next_4x2x1w + gluing_eval_2x slot
+C_codomain_mid     theta_codomain_8torsion_1x8x1x1w with bool1=0,bool2=1
+C_codomain_late    theta_codomain_8torsion_1x8x1x1w with bool1=0,bool2=0
+C_codomain_last    theta_codomain_8torsion_1x8x1x1w with bool1=1,bool2=0
+C_precomp          theta_precomp_1x4x2x1w_3m1s plus duplication to 2x precomp
+C_eval2            theta_generic_eval_2x in-place cost
+C_eval4            pack-to-4x + theta_generic_eval_4x + scatter cost
+C_eval8            pack-to-8x + theta_generic_eval_8x + scatter cost
+```
+
+The strategy generator should evaluate candidates by simulating the same
+state transitions as `theta_chain_compute1x`, not by using a separate abstract
+tree shape.  For a candidate schedule, the simulator walks the two phases below.
+
+```text
+gluing prefix:
+    stack_len = 1
+    len_count = 0
+    idx = 0
+    while len_count != e - 1:
+        d = strategy[idx]
+        cost += d * C_xdbladd
+        len_count += d
+        idx += 1
+        stack_len += 1
+
+    generic_stack_len = stack_len - 1
+    cost += C_glue_fixed
+    cost += generic_stack_len * C_glue_stack_slot
+
+generic chain:
+    stack = generic_stack_len
+    levels = levels kept by the gluing prefix, excluding the consumed top
+    for round in 0 .. e - 2:
+        target = e - round - 2
+        len_count = sum(levels[0 .. stack - 1])
+        while len_count != target:
+            d = strategy[idx]
+            cost += d * C_theta_dbl2x
+            push d into levels
+            len_count += d
+            idx += 1
+            stack += 1
+
+        cost += C_codomain_mid, C_codomain_late, or C_codomain_last
+        stack -= 1
+        active_points = 6 + 2 * stack
+        cost += eval_hp_cost(active_points)
+        if round + 1 < e - 1:
+            cost += C_precomp
+```
+
+`eval_hp_cost(points)` must match the current `generic_eval_hp` policy exactly.
+For production calls `points` is even, so only these cases matter:
+
+```text
+points % 8 = 0 -> (points / 8) * C_eval8
+points % 8 = 2 -> floor(points / 8) * C_eval8 + C_eval2
+points % 8 = 4 -> floor(points / 8) * C_eval8 + C_eval4
+points % 8 = 6 -> floor(points / 8) * C_eval8 + C_eval4 + C_eval2
+```
+
+This makes the model prefer schedules that reduce the number of expensive
+under-filled eval tails, even if their scalar doubling/image count is slightly
+worse.  It also exposes a real tradeoff in the gluing prefix: more stored stack
+entries can reduce later generic doublings but immediately add ordinary gluing
+eval slots and may change the active-point histogram.
+
+The dynamic-programming search should optimize the simulated cycle cost subject
+to the same validity constraints enforced by the C code:
+
+- every consumed `d` is positive;
+- prefix sums never overshoot their target;
+- stack depth stays below `HD_OPT_CHAIN_MAX_STACK`;
+- the schedule is public and precomputed, so choosing it has no secret-data
+  dependency;
+- ties prefer the smaller maximum stack depth, then the smaller number of 2x
+  generic eval tails, then lexical stability.
+
+The first implementation should emit only `stragey22` and a generator-side cost
+report:
+
+```text
+total estimated cycles
+max stack depth
+gluing stack entries
+theta_dbl_2x count
+generic eval histogram by points % 8
+codomain/precomp counts
+```
+
+The table should become the default only after a direct benchmark shows it beats
+`strategies[2]` under the same boundary: packed `theta_chain_compute1x` input,
+packed writeback outside or inside the benchmark according to the row being
+updated, and scalar comparison only through canonical/projective equality.
+
 ## Repack And Range Rules
 
 The chain may store packed objects in memory; it should not try to keep the
@@ -528,7 +748,7 @@ complete kernel outputs only:
 ```text
 gluing x-only stack entries: fp8_52 X/Z/Xp/Zp
 generic slots:              theta_point_2x52_t
-generic precomputation:     theta_dbl_precomp_2x52_t or equivalent packed view
+generic precomputation:     vfp2_t dual_products/null_products packed view
 ```
 
 Do not store lazy intermediate values such as "after first Hadamard but before
@@ -539,7 +759,7 @@ The expected repack costs are:
 
 ```text
 allowed:
-    theta_point_2x52_t slots[] -> temporary theta_point_8x52_t/4x52_t batch
+    theta_point_2x52_t slots[] -> temporary vfp2_t[HD_THETA_COORDS] or vfp2_t[HD_THETA_POINT_4X_WORDS] batch
     BI low half -> I2/I4/I8 broadcast once per round
 
 avoid in production chain:
