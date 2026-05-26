@@ -5,6 +5,8 @@
  * This test compares the following vectorized functions against their scalar counterparts:
  *   - vec_3isog vs ec_eval_three
  *   - xMUL_4x1x1x2w vs xMULv2
+ *   - xMUL_2x4x1x1w vs xMULv2
+ *   - xMUL_8x1x1x1w vs xMULv2
  *   - xMULv3_4x2x1x1w vs xMULv3
  *   - vxadd_2x4x1x1w vs xADD
  *   - ladder3pt_2x4x1x1w vs ec_ladder3pt
@@ -1161,6 +1163,133 @@ static int test_xMUL_4x(int round)
     return pass;
 }
 
+static int test_xMUL_2x4x1x1w(int round)
+{
+    printf("  Testing xMUL_2x4x1x1w vs xMULv2...\n");
+
+    uint64_t seed_w0 = UINT64_C(0xb893164a2d7c51e9) ^ (uint64_t)(round + 1);
+    uint64_t seed_w1 = UINT64_C(0x4dc21f9708ab36f5) ^ (uint64_t)(round + 1);
+    digit_t scalar0[NWORDS_ORDER] = {0};
+    digit_t scalar1[NWORDS_ORDER] = {0};
+    unsigned bits0 = (unsigned)((round * 37) % (OMEGA_BITS + 1));
+    unsigned bits1 = (unsigned)((round * 53 + 17) % (OMEGA_BITS + 1));
+
+    generate_deterministic_scalar_with_actual_bits(scalar0, bits0, seed_w0);
+    generate_deterministic_scalar_with_actual_bits(scalar1, bits1, seed_w1);
+
+    ec_curve_t curve0 = CURVE_E0;
+    ec_curve_t curve1 = CURVE_E0;
+    ec_point_t A24_0, A24_1;
+    ec_curve_normalize_A24(&curve0);
+    ec_curve_normalize_A24(&curve1);
+    AC_to_A24(&A24_0, &curve0);
+    AC_to_A24(&A24_1, &curve1);
+
+    ec_point_t scalar_in0, scalar_in1;
+    copy_ec_point(&scalar_in0, &BASIS_EVEN.P);
+    copy_ec_point(&scalar_in1, &BASIS_EVEN.Q);
+
+    ec_point_t scalar_R0, scalar_R1;
+    xMULv2(&scalar_R0, &scalar_in0, scalar0, OMEGA_BITS, &A24_0);
+    xMULv2(&scalar_R1, &scalar_in1, scalar1, OMEGA_BITS, &A24_1);
+
+    ec_point_52t vec_P0, vec_P1;
+    ec_point_52t vec_R0, vec_R1;
+    fp2_52t A0_52, A1_52;
+
+    ec64to52(&vec_P0, &scalar_in0);
+    ec64to52(&vec_P1, &scalar_in1);
+    fp2_64to52(&A0_52, &curve0.A);
+    fp2_64to52(&A1_52, &curve1.A);
+
+    xMUL_2x4x1x1w(&vec_R0, &vec_R1,
+                  &vec_P0, &vec_P1,
+                  scalar0, scalar1, OMEGA_BITS,
+                  &A0_52, &A1_52);
+
+    ec_point_t vec_result0, vec_result1;
+    ec52to64(&vec_result0, &vec_R0);
+    ec52to64(&vec_result1, &vec_R1);
+
+    int pass0 = cmp_point(&scalar_R0, &vec_result0);
+    int pass1 = cmp_point(&scalar_R1, &vec_result1);
+
+    printf("    Lane0 ([k0]P0): %s\n", pass0 ? "PASS" : "FAIL");
+    printf("    Lane1 ([k1]P1): %s\n", pass1 ? "PASS" : "FAIL");
+
+    if (!pass0) {
+        print_point("    scalar lane0", &scalar_R0);
+        print_point("    vector lane0", &vec_result0);
+    }
+    if (!pass1) {
+        print_point("    scalar lane1", &scalar_R1);
+        print_point("    vector lane1", &vec_result1);
+    }
+
+    int pass = pass0 && pass1;
+    printf("  xMUL_2x4x1x1w overall: %s\n", pass ? "PASS" : "FAIL");
+    return pass;
+}
+
+static int test_xMUL_8x1x1x1w(int round)
+{
+    printf("  Testing xMUL_8x1x1x1w vs xMULv2...\n");
+
+    ec_curve_t curve = CURVE_E0;
+    ec_point_t A24;
+    ec_point_t scalar_in[8];
+    ec_point_t scalar_out[8];
+    ec_point_52t vec_in[8];
+    ec_point_52t vec_out[8];
+    fp2_52t A24plus[8];
+    fp2_52t C24[8];
+    digit_t scalar[8][7];
+    int pass = 1;
+
+    AC_to_A24(&A24, &curve);
+
+    copy_ec_point(&scalar_in[0], &BASIS_EVEN.P);
+    copy_ec_point(&scalar_in[1], &BASIS_EVEN.Q);
+    copy_ec_point(&scalar_in[2], &BASIS_EVEN.PmQ);
+    copy_ec_point(&scalar_in[3], &BASIS_C.P);
+    copy_ec_point(&scalar_in[4], &BASIS_C.Q);
+    copy_ec_point(&scalar_in[5], &BASIS_C.PmQ);
+    copy_ec_point(&scalar_in[6], &BASIS_EVEN.P);
+    copy_ec_point(&scalar_in[7], &BASIS_C.Q);
+
+    for (int lane = 0; lane < 8; lane++) {
+        const unsigned bits = (unsigned)((round * 41 + lane * 29) % (OMEGA_BITS + 1));
+        const uint64_t seed = UINT64_C(0xc42ef6a35b91d70f) ^
+                              (uint64_t)((round + 1) * 31 + lane);
+
+        generate_deterministic_scalar_with_actual_bits(scalar[lane], bits, seed);
+        xMULv2(&scalar_out[lane], &scalar_in[lane], scalar[lane], OMEGA_BITS, &A24);
+
+        ec64to52(&vec_in[lane], &scalar_in[lane]);
+        fp2_64to52(&A24plus[lane], &A24.x);
+        fp2_64to52(&C24[lane], &A24.z);
+    }
+
+    xMUL_8x1x1x1w(vec_out, vec_in, scalar, OMEGA_BITS, A24plus, C24);
+
+    for (int lane = 0; lane < 8; lane++) {
+        ec_point_t vec_result;
+
+        ec52to64(&vec_result, &vec_out[lane]);
+        if (!cmp_point(&scalar_out[lane], &vec_result)) {
+            printf("    Lane%d ([k%d]P%d): FAIL\n", lane, lane, lane);
+            print_point("    scalar", &scalar_out[lane]);
+            print_point("    vector", &vec_result);
+            pass = 0;
+        } else {
+            printf("    Lane%d ([k%d]P%d): PASS\n", lane, lane, lane);
+        }
+    }
+
+    printf("  xMUL_8x1x1x1w overall: %s\n", pass ? "PASS" : "FAIL");
+    return pass;
+}
+
 static int test_xMULv3_4x2x1x1w(int round)
 {
     enum { XMULV3_BITS = 64 * 7 };
@@ -1706,19 +1835,21 @@ int main(int argc, char *argv[])
     printf("\n");
     
     int all_pass = conv_pass && pack_pass && fp2_add_pass && fp2_sqr_pass && fp2_mul_pass && fp2_4x2_mul_pass && fp2_4x2_sqr_pass && strategy_pass && eval_width_pass;
-    int test_results[8] = {0};  // Count passes for each test
+    int test_results[10] = {0};  // Count passes for each test
     
     for (int round = 0; round < loops; round++) {
         printf("--- Round %d/%d ---\n", round + 1, loops);
         
         if (test_vxadd_2x(round)) test_results[0]++;
         if (test_xMUL_4x(round)) test_results[1]++;
-        if (test_xMULv3_4x2x1x1w(round)) test_results[2]++;
-        if (test_lift_point_from_y_and_next_4x2x1w(round)) test_results[3]++;
-        if (test_recover_y_from_p_and_pmQ_2x4x1w(round)) test_results[4]++;
-        if (test_ladder3pt_2x(round)) test_results[5]++;
-        if (test_biscalar_8x(round)) test_results[6]++;
-        if (test_3isog(round)) test_results[7]++;
+        if (test_xMUL_2x4x1x1w(round)) test_results[2]++;
+        if (test_xMUL_8x1x1x1w(round)) test_results[3]++;
+        if (test_xMULv3_4x2x1x1w(round)) test_results[4]++;
+        if (test_lift_point_from_y_and_next_4x2x1w(round)) test_results[5]++;
+        if (test_recover_y_from_p_and_pmQ_2x4x1w(round)) test_results[6]++;
+        if (test_ladder3pt_2x(round)) test_results[7]++;
+        if (test_biscalar_8x(round)) test_results[8]++;
+        if (test_3isog(round)) test_results[9]++;
         
         printf("\n");
     }
@@ -1728,15 +1859,17 @@ int main(int argc, char *argv[])
     printf("Test Summary:\n");
     printf("  vxadd_2x4x1x1w:      %d/%d passed\n", test_results[0], loops);
     printf("  xMUL_4x1x1x2w:       %d/%d passed\n", test_results[1], loops);
-    printf("  xMULv3_4x2x1x1w:     %d/%d passed\n", test_results[2], loops);
-    printf("  lift_point_from_y_and_next_4x2x1w: %d/%d passed\n", test_results[3], loops);
-    printf("  recover_y_from_p_and_pmQ_2x4x1w: %d/%d passed\n", test_results[4], loops);
-    printf("  ladder3pt_2x4x1x1w:  %d/%d passed\n", test_results[5], loops);
-    printf("  vec_biscalar_8x1w:   %d/%d passed\n", test_results[6], loops);
-    printf("  vec_3isog:           %d/%d passed\n", test_results[7], loops);
+    printf("  xMUL_2x4x1x1w:       %d/%d passed\n", test_results[2], loops);
+    printf("  xMUL_8x1x1x1w:       %d/%d passed\n", test_results[3], loops);
+    printf("  xMULv3_4x2x1x1w:     %d/%d passed\n", test_results[4], loops);
+    printf("  lift_point_from_y_and_next_4x2x1w: %d/%d passed\n", test_results[5], loops);
+    printf("  recover_y_from_p_and_pmQ_2x4x1w: %d/%d passed\n", test_results[6], loops);
+    printf("  ladder3pt_2x4x1x1w:  %d/%d passed\n", test_results[7], loops);
+    printf("  vec_biscalar_8x1w:   %d/%d passed\n", test_results[8], loops);
+    printf("  vec_3isog:           %d/%d passed\n", test_results[9], loops);
     printf("============================================================\n");
     
-    for (int i = 0; i < 8; i++) {
+    for (int i = 0; i < 10; i++) {
         if (test_results[i] != loops) {
             all_pass = 0;
             break;

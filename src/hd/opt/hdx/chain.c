@@ -1,8 +1,6 @@
 #include <curve.h>
 #include "hd_opt.h"
 
-void fp2_52_batched_inv(fp2_52t *x, int len);
-
 static void
 theta_chain_fp2_set_zero_52(fp2_52t *out)
 {

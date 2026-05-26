@@ -132,6 +132,42 @@ from the same kernel, curve, and evaluation-point snapshot.
 | `vec_3isog` | `curve.c` linear vector chain evaluation | 46082410.00 | 46390018.05 | 7680401.67 | 0.182x |
 | `vec_3isog_strategy` | `curve.c` strategy-based vector chain evaluation | 3077164.00 | 3084596.80 | 512860.67 | 2.730x |
 
+### x-only scalar multiplication vector interfaces
+
+Correctness test:
+`ctest -V -R "vec-ec.test_poke_lvl1"`
+
+Command:
+`taskset -c 8 ./build/src/ec/opt/poke_lvl1/test/xmul-vector-bench_poke_lvl1`
+
+Measured on 2026-05-25 with `CMAKE_BUILD_TYPE=Release`. The benchmark fixture is
+`E0`, `POWER_OF_2=128`, and `outer=20 inner=10`. Rows measure the native
+interface call cost after benchmark-local input setup. The 4-way `xMUL_*`
+interfaces expose the current two-scalar ABI: slots 0/2 use `w1`, slots 1/3 use
+`w2`. `xMUL_8x1x1x1w` accepts one independent scalar per lane. The `xMULv3` row
+also computes the successor `[s+1]P`, so it is only directly comparable when the
+caller can use that ABI or can ignore the extra outputs.
+
+| interface | logical points/call | median total | average total | median/point | average/point |
+|---|---:|---:|---:|---:|---:|
+| `scalar_xMULv2_1x` | 1 | 907063.80 | 930534.77 | 907063.80 | 930534.77 |
+| `xMUL_2x4x1x1w` | 2 | 391939.60 | 428884.59 | 195969.80 | 214442.30 |
+| `xMUL_4x1x1x2w` | 4 | 1664514.00 | 1729515.21 | 416128.50 | 432378.80 |
+| `xMUL_4x2x1x1w` | 4 | 834290.60 | 882920.29 | 208572.65 | 220730.07 |
+| `xMUL_8x1x1x1w` | 8 | 1204189.60 | 1209620.50 | 150523.70 | 151202.56 |
+| `xMULv3_4x2x1x1w+succ` | 4 | 746377.00 | 772246.52 | 186594.25 | 193061.63 |
+
+Partial-batch choice from these median totals:
+
+| useful instances | preferred plain-`xMUL` composition | estimated total | estimated useful-point cost | note |
+|---:|---|---:|---:|---|
+| 3 | `2 * xMUL_2x4x1x1w` with one dummy lane | 783879.20 | 261293.07 | Best for three arbitrary scalars. One padded `xMUL_8x1x1x1w` costs 1204189.60. |
+| 6 | `3 * xMUL_2x4x1x1w` | 1175818.80 | 195969.80 | Slightly cheaper than one padded `xMUL_8x1x1x1w` at 1204189.60; use 8x if a single packed call is simpler or input layout is already 8-lane. |
+
+If the caller needs `[s+1]P` as well, or can use the `xMULv3` two-scalar ABI,
+one padded `xMULv3_4x2x1x1w` call is the fastest measured 3-instance option
+(746377.00 total, 248792.33 per useful point).
+
 ## Layer 2.5: HD theta opt microkernels
 
 Current `src/hd/opt` still routes the full HD chain through the ref HD target for

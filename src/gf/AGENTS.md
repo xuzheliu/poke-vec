@@ -19,7 +19,7 @@ src/gf/
 |   `-- <variant>/ # Per-variant scalar fp_p*.c and CMake wiring
 `-- opt/
     |-- gfx/       # Shared vectorized fp2 implementation: fp2_vec.c
-    |-- include/   # Placeholder for opt public headers
+    |-- include/   # Shared opt helper headers: fp2_52.h
     |-- poke_lvl1/ # P431/RADIX-52 vector helpers: fp431_vec.h
     |-- poke_lvl3/ # Placeholder README, no compiled opt kernels
     `-- poke_lvl5/ # Placeholder README, no compiled opt kernels
@@ -36,6 +36,7 @@ src/gf/
 | Field sizes / `NWORDS_FIELD` | `src/precomp/ref/<variant>/include/fp_constants.h` |
 | Scalar public API | `ref/include/fp.h`, `ref/include/fp2.h` |
 | Vectorized lvl1 field ops | `opt/gfx/fp2_vec.c`, `opt/poke_lvl1/fp431_vec.h` |
+| Scalar RADIX-52 fp2 helpers | `opt/gfx/fp2_52.c`, `opt/include/fp2_52.h` |
 
 ## VARIANT FIELD SIZES
 

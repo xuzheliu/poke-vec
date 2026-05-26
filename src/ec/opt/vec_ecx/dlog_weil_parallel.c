@@ -1,5 +1,6 @@
 #include "curve.h"
 #include "curve_extras.h"
+#include "fp2_52.h"
 
 #include <assert.h>
 #include <bench.h>
@@ -43,6 +44,13 @@ typedef struct dlog_pairing_input_t
     ec_point_t P2mQ;
 } dlog_pairing_input_t;
 
+typedef struct jac_point_52t
+{
+    fp2_52t x;
+    fp2_52t y;
+    fp2_52t z;
+} jac_point_52t;
+
 static const dlog_pairing_job_t dlog_jobs[10] = {
     { DLOG_POINT_P, DLOG_POINT_Q, DLOG_POINT_PMQ },
     { DLOG_POINT_Q, DLOG_POINT_P, DLOG_POINT_PMQ },
@@ -77,6 +85,13 @@ fp2_64to52_local(fp2_52t *dst, const fp2_t *src)
 {
     mp_64to52(&dst->re, &src->re);
     mp_64to52(&dst->im, &src->im);
+}
+
+static void
+fp2_52to64_local(fp2_t *dst, const fp2_52t *src)
+{
+    mp_52to64(&dst->re, &src->re);
+    mp_52to64(&dst->im, &src->im);
 }
 
 typedef struct mp4_64_t
@@ -783,6 +798,292 @@ lift_two_bases(jac_point_t *P,
 }
 
 static void
+normalize_points_i_52(ec_point_52t *points, fp2_52t *ix, int len)
+{
+    fp2_52t t[2 * len];
+
+    for (int i = 0; i < len; i++) {
+        fp2_52_copy(&t[2 * i], &points[i].X);
+        fp2_52_copy(&t[2 * i + 1], &points[i].Z);
+    }
+    fp2_52_batched_inv(t, 2 * len);
+
+    for (int i = 0; i < len; i++) {
+        fp2_52_mul(&ix[i], &points[i].Z, &t[2 * i]);
+        fp2_52_mul(&points[i].X, &points[i].X, &t[2 * i + 1]);
+        fp2_52_set_one(&points[i].Z);
+    }
+}
+
+static void
+recover_y52(fp2_52t *y, const fp2_52t *x, const fp2_52t *A)
+{
+    fp2_52t t0;
+
+    fp2_52_sqr(&t0, x);
+    fp2_52_mul(y, &t0, A);
+    fp2_52_add(y, y, x);
+    fp2_52_mul(&t0, &t0, x);
+    fp2_52_add(y, y, &t0);
+    fp2_52_sqrt(y);
+}
+
+static void
+jac_init_52(jac_point_52t *P)
+{
+    fp2_52_set_zero(&P->x);
+    fp2_52_set_one(&P->y);
+    fp2_52_set_zero(&P->z);
+}
+
+static void
+copy_jac_point_52(jac_point_52t *P, const jac_point_52t *Q)
+{
+    fp2_52_copy(&P->x, &Q->x);
+    fp2_52_copy(&P->y, &Q->y);
+    fp2_52_copy(&P->z, &Q->z);
+}
+
+static void
+jac_neg_52(jac_point_52t *Q, const jac_point_52t *P)
+{
+    fp2_52_copy(&Q->x, &P->x);
+    fp2_52_neg(&Q->y, &P->y);
+    fp2_52_copy(&Q->z, &P->z);
+}
+
+static bool
+is_jac_equal_52(const jac_point_52t *P, const jac_point_52t *Q)
+{
+    fp2_52t t0, t1, t2, t3;
+
+    fp2_52_sqr(&t0, &Q->z);
+    fp2_52_mul(&t2, &P->x, &t0);
+    fp2_52_sqr(&t1, &P->z);
+    fp2_52_mul(&t3, &Q->x, &t1);
+    fp2_52_sub(&t2, &t2, &t3);
+
+    fp2_52_mul(&t0, &t0, &Q->z);
+    fp2_52_mul(&t0, &P->y, &t0);
+    fp2_52_mul(&t1, &t1, &P->z);
+    fp2_52_mul(&t1, &Q->y, &t1);
+    fp2_52_sub(&t0, &t0, &t1);
+
+    return fp2_52_is_zero(&t0) && fp2_52_is_zero(&t2);
+}
+
+static void
+DBL_52(jac_point_52t *Q, const jac_point_52t *P, const fp2_52t *A)
+{
+    fp2_52t t0, t1, t2, t3;
+
+    if (fp2_52_is_zero(&P->x) && fp2_52_is_zero(&P->z)) {
+        jac_init_52(Q);
+        return;
+    }
+
+    fp2_52_sqr(&t0, &P->x);
+    fp2_52_add(&t1, &t0, &t0);
+    fp2_52_add(&t0, &t0, &t1);
+    fp2_52_sqr(&t1, &P->z);
+    fp2_52_mul(&t2, &P->x, A);
+    fp2_52_add(&t2, &t2, &t2);
+    fp2_52_add(&t2, &t1, &t2);
+    fp2_52_mul(&t2, &t1, &t2);
+    fp2_52_add(&t2, &t0, &t2);
+    fp2_52_mul(&Q->z, &P->y, &P->z);
+    fp2_52_add(&Q->z, &Q->z, &Q->z);
+    fp2_52_sqr(&t0, &Q->z);
+    fp2_52_mul(&t0, &t0, A);
+    fp2_52_sqr(&t1, &P->y);
+    fp2_52_add(&t1, &t1, &t1);
+    fp2_52_add(&t3, &P->x, &P->x);
+    fp2_52_mul(&t3, &t1, &t3);
+    fp2_52_sqr(&Q->x, &t2);
+    fp2_52_sub(&Q->x, &Q->x, &t0);
+    fp2_52_sub(&Q->x, &Q->x, &t3);
+    fp2_52_sub(&Q->x, &Q->x, &t3);
+    fp2_52_sub(&Q->y, &t3, &Q->x);
+    fp2_52_mul(&Q->y, &Q->y, &t2);
+    fp2_52_sqr(&t1, &t1);
+    fp2_52_sub(&Q->y, &Q->y, &t1);
+    fp2_52_sub(&Q->y, &Q->y, &t1);
+}
+
+static void
+ADD_52(jac_point_52t *R, const jac_point_52t *P, const jac_point_52t *Q, const fp2_52t *A)
+{
+    fp2_52t t0, t1, t2, t3, t4, t5, t6;
+    jac_point_52t T;
+
+    if (is_jac_equal_52(P, Q)) {
+        DBL_52(R, P, A);
+        return;
+    }
+    jac_neg_52(&T, P);
+    if (is_jac_equal_52(&T, Q)) {
+        jac_init_52(R);
+        return;
+    }
+    if (fp2_52_is_zero(&P->x) && fp2_52_is_zero(&P->z)) {
+        copy_jac_point_52(R, Q);
+        return;
+    } else if (fp2_52_is_zero(&Q->x) && fp2_52_is_zero(&Q->z)) {
+        copy_jac_point_52(R, P);
+        return;
+    }
+
+    fp2_52_sqr(&t0, &P->z);
+    fp2_52_mul(&t1, &t0, &P->z);
+    fp2_52_sqr(&t2, &Q->z);
+    fp2_52_mul(&t3, &t2, &Q->z);
+    fp2_52_mul(&t1, &t1, &Q->y);
+    fp2_52_mul(&t3, &t3, &P->y);
+    fp2_52_sub(&t1, &t1, &t3);
+    fp2_52_mul(&t0, &t0, &Q->x);
+    fp2_52_mul(&t2, &t2, &P->x);
+    fp2_52_sub(&t4, &t0, &t2);
+    fp2_52_add(&t0, &t0, &t2);
+    fp2_52_mul(&t5, &P->z, &Q->z);
+    fp2_52_mul(&R->z, &t4, &t5);
+    fp2_52_sqr(&t5, &t5);
+    fp2_52_mul(&t5, A, &t5);
+    fp2_52_add(&t0, &t0, &t5);
+    fp2_52_sqr(&t6, &t4);
+    fp2_52_mul(&t5, &t0, &t6);
+    fp2_52_sqr(&R->x, &t1);
+    fp2_52_sub(&R->x, &R->x, &t5);
+    fp2_52_mul(&t3, &t3, &t4);
+    fp2_52_mul(&t3, &t3, &t6);
+    fp2_52_mul(&t2, &t2, &t6);
+    fp2_52_sub(&R->y, &t2, &R->x);
+    fp2_52_mul(&R->y, &R->y, &t1);
+    fp2_52_sub(&R->y, &R->y, &t3);
+}
+
+static void
+jac_to_xz_52(ec_point_52t *P, const jac_point_52t *xyP)
+{
+    fp2_52_copy(&P->X, &xyP->x);
+    fp2_52_copy(&P->Z, &xyP->z);
+    fp2_52_sqr(&P->Z, &P->Z);
+}
+
+static void
+lift_second_point_52(jac_point_52t *Q,
+                     const jac_point_52t *P,
+                     const ec_point_52t *PmQ,
+                     const fp2_52t *A)
+{
+    fp2_52t v1, v2, v3, v4;
+
+    fp2_52_mul(&v1, &P->x, &Q->z);
+    fp2_52_add(&v2, &Q->x, &v1);
+    fp2_52_sub(&v3, &Q->x, &v1);
+    fp2_52_sqr(&v3, &v3);
+    fp2_52_mul(&v3, &v3, &PmQ->X);
+    fp2_52_add(&v1, A, A);
+    fp2_52_mul(&v1, &v1, &Q->z);
+    fp2_52_add(&v2, &v2, &v1);
+    fp2_52_mul(&v4, &P->x, &Q->x);
+    fp2_52_add(&v4, &v4, &Q->z);
+    fp2_52_mul(&v2, &v2, &v4);
+    fp2_52_mul(&v1, &v1, &Q->z);
+    fp2_52_sub(&v2, &v2, &v1);
+    fp2_52_mul(&v2, &v2, &PmQ->Z);
+    fp2_52_sub(&Q->y, &v3, &v2);
+    fp2_52_add(&v1, &P->y, &P->y);
+    fp2_52_mul(&v1, &v1, &Q->z);
+    fp2_52_mul(&v1, &v1, &PmQ->Z);
+    fp2_52_mul(&Q->x, &Q->x, &v1);
+    fp2_52_mul(&Q->z, &Q->z, &v1);
+
+    fp2_52_sqr(&v1, &Q->z);
+    fp2_52_mul(&Q->y, &Q->y, &v1);
+    fp2_52_mul(&Q->x, &Q->x, &Q->z);
+}
+
+static void
+lift_two_bases_52(jac_point_52t *P,
+                  jac_point_52t *Q,
+                  jac_point_52t *P1,
+                  jac_point_52t *P2,
+                  ec_basis_52t *PQ,
+                  ec_basis_52t *basis,
+                  const ec_point_52t *curve,
+                  fp2_52t *A,
+                  fp2_52t *A24)
+{
+    fp2_52t inverses[4];
+    fp2_52t twoC;
+
+    fp2_52_copy(&inverses[0], &PQ->P.Z);
+    fp2_52_copy(&inverses[1], &basis->P.Z);
+    fp2_52_copy(&inverses[2], &curve->Z);
+    fp2_52_add(&twoC, &curve->Z, &curve->Z);
+    fp2_52_add(A24, &curve->X, &twoC);
+    fp2_52_add(&inverses[3], &twoC, &twoC);
+    fp2_52_batched_inv(inverses, 4);
+
+    fp2_52_set_one(&PQ->P.Z);
+    fp2_52_set_one(&basis->P.Z);
+    fp2_52_mul(&PQ->P.X, &PQ->P.X, &inverses[0]);
+    fp2_52_mul(&basis->P.X, &basis->P.X, &inverses[1]);
+    fp2_52_mul(A, &curve->X, &inverses[2]);
+    fp2_52_mul(A24, A24, &inverses[3]);
+
+    fp2_52_copy(&P->x, &PQ->P.X);
+    fp2_52_copy(&Q->x, &PQ->Q.X);
+    fp2_52_copy(&Q->z, &PQ->Q.Z);
+    fp2_52_set_one(&P->z);
+    recover_y52(&P->y, &P->x, A);
+    lift_second_point_52(Q, P, &PQ->PmQ, A);
+
+    fp2_52_copy(&P1->x, &basis->P.X);
+    fp2_52_copy(&P2->x, &basis->Q.X);
+    fp2_52_copy(&P2->z, &basis->Q.Z);
+    fp2_52_set_one(&P1->z);
+    recover_y52(&P1->y, &P1->x, A);
+    lift_second_point_52(P2, P1, &basis->PmQ, A);
+}
+
+static void
+prepare_pairing_input_52(dlog_pairing_input_t *in,
+                         ec_basis_52t *PQ,
+                         ec_basis_52t *basis,
+                         ec_point_52t *curve)
+{
+    jac_point_52t xyP;
+    jac_point_52t xyQ;
+    jac_point_52t xyP1;
+    jac_point_52t xyP2;
+    jac_point_52t temp;
+
+    lift_two_bases_52(&xyP, &xyQ, &xyP1, &xyP2, PQ, basis, curve, &in->A52, &in->A2452);
+
+    jac_neg_52(&temp, &xyP1);
+    ADD_52(&temp, &temp, &xyP, &in->A52);
+    jac_to_xz_52(&in->point52[DLOG_POINT_PMP1], &temp);
+    jac_neg_52(&temp, &xyP2);
+    ADD_52(&temp, &temp, &xyP, &in->A52);
+    jac_to_xz_52(&in->point52[DLOG_POINT_PMP2], &temp);
+    jac_neg_52(&temp, &xyQ);
+    ADD_52(&temp, &temp, &xyP1, &in->A52);
+    jac_to_xz_52(&in->point52[DLOG_POINT_P1MQ], &temp);
+    jac_neg_52(&temp, &xyQ);
+    ADD_52(&temp, &temp, &xyP2, &in->A52);
+    jac_to_xz_52(&in->point52[DLOG_POINT_P2MQ], &temp);
+
+    in->point52[DLOG_POINT_P] = PQ->P;
+    in->point52[DLOG_POINT_Q] = PQ->Q;
+    in->point52[DLOG_POINT_P1] = basis->P;
+    in->point52[DLOG_POINT_P2] = basis->Q;
+    in->point52[DLOG_POINT_PMQ] = PQ->PmQ;
+
+    normalize_points_i_52(in->point52, in->ix52, DLOG_POINT_COUNT);
+}
+
+static void
 prepare_pairing_input(dlog_pairing_input_t *in,
                       ec_basis_t *PQ,
                       ec_basis_t *basis,
@@ -929,6 +1230,36 @@ assemble_pairings(fp2_t w[5],
 }
 
 static void
+assemble_pairings_52(fp2_t w[5],
+                     const ec_point_52t QnP[5],
+                     const ec_point_52t nP[5],
+                     const ec_point_52t PnQ[5],
+                     const ec_point_52t nQ[5],
+                     const dlog_pairing_input_t *in)
+{
+    fp2_52t num[5];
+    fp2_52t den[5];
+
+    for (int i = 0; i < 5; i++) {
+        fp2_52t den0;
+        fp2_52t den1;
+
+        fp2_52_mul(&den0, &nP[i].X, &in->point52[dlog_pair_q[i]].Z);
+        fp2_52_mul(&den1, &nQ[i].X, &in->point52[dlog_pair_p[i]].Z);
+        fp2_52_mul(&num[i], &QnP[i].Z, &den1);
+        fp2_52_mul(&den[i], &den0, &PnQ[i].Z);
+    }
+
+    fp2_52_batched_inv(den, 5);
+    for (int i = 0; i < 5; i++) {
+        fp2_52t value;
+
+        fp2_52_mul(&value, &num[i], &den[i]);
+        fp2_52to64_local(&w[i], &value);
+    }
+}
+
+static void
 dlog_pairing_parallel(fp2_t w[5],
                       ec_basis_t *PQ,
                       ec_basis_t *basis,
@@ -945,6 +1276,25 @@ dlog_pairing_parallel(fp2_t w[5],
     prepare_pairing_input(&input, PQ, basis, curve);
     run_vector_ladders(QnP, nP, PnQ, nQ, &input, n, n_bitlen);
     assemble_pairings(w, QnP, nP, PnQ, nQ, &input);
+}
+
+static void
+dlog_pairing_parallel_52(fp2_t w[5],
+                         ec_basis_52t *PQ,
+                         ec_basis_52t *basis,
+                         ec_point_52t *curve,
+                         const digit_t *n,
+                         int n_bitlen)
+{
+    dlog_pairing_input_t input;
+    ec_point_52t QnP[5];
+    ec_point_52t nP[5];
+    ec_point_52t PnQ[5];
+    ec_point_52t nQ[5];
+
+    prepare_pairing_input_52(&input, PQ, basis, curve);
+    run_vector_ladders(QnP, nP, PnQ, nQ, &input, n, n_bitlen);
+    assemble_pairings_52(w, QnP, nP, PnQ, nQ, &input);
 }
 
 void
@@ -1117,4 +1467,52 @@ ec_dlog_weil_35_pairing_parallel(digit_t *scalarP1,
     ec_biscalar_mul(&test_comput, curve, scalarP2, scalarQ2, PQ35);
     assert(ec_is_equal(&test_comput, &basis->Q));
 #endif
+}
+
+void
+ec_dlog_weil_5_pairing_parallel_52(digit_t *scalarP1,
+                                   digit_t *scalarQ1,
+                                   digit_t *scalarP2,
+                                   digit_t *scalarQ2,
+                                   ec_basis_52t *PQ5,
+                                   ec_basis_52t *basis,
+                                   ec_point_52t *curve)
+{
+    fp2_t w[5];
+    fp2_t targets[4];
+    digit_t *scalars[4] = { scalarQ1, scalarP1, scalarQ2, scalarP2 };
+    bool ok;
+
+    dlog_pairing_parallel_52(w, PQ5, basis, curve, FIVEpF, FIVEpF_bitlen);
+    targets[0] = w[1];
+    targets[1] = w[2];
+    targets[2] = w[3];
+    targets[3] = w[4];
+    ok = fp2_dlog_5e_4x(scalars, targets, &w[0], POWER_OF_5);
+    assert(ok);
+    (void)ok;
+}
+
+void
+ec_dlog_weil_35_pairing_parallel_52(digit_t *scalarP1,
+                                    digit_t *scalarQ1,
+                                    digit_t *scalarP2,
+                                    digit_t *scalarQ2,
+                                    ec_basis_52t *PQ35,
+                                    ec_basis_52t *basis,
+                                    ec_point_52t *curve)
+{
+    fp2_t w[5];
+    fp2_t targets[4];
+    digit_t *scalars[4] = { scalarQ1, scalarP1, scalarQ2, scalarP2 };
+    bool ok;
+
+    dlog_pairing_parallel_52(w, PQ35, basis, curve, THREE_FIVE_pF, THREE_FIVE_bitlen);
+    targets[0] = w[1];
+    targets[1] = w[2];
+    targets[2] = w[3];
+    targets[3] = w[4];
+    ok = fp2_dlog_35_4x(scalars, targets, &w[0]);
+    assert(ok);
+    (void)ok;
 }

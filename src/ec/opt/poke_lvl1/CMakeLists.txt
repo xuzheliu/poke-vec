@@ -22,6 +22,7 @@ target_include_directories(${LIB_EC_${SVARIANT_UPPER}} PRIVATE
     ${INC_COMMON}
     ${INC_EC}
     ${INC_EC_VEC}
+    ${INC_GF_OPT}
     ${INC_GF_VEC_POKE_LVL1}
 )
 target_link_libraries(${LIB_EC_${SVARIANT_UPPER}} ${LIB_PRECOMP_${SVARIANT_UPPER}} ${LIB_GF_${SVARIANT_UPPER}})

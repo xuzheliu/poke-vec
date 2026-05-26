@@ -303,13 +303,10 @@ static inline void fp8_cond_sub_p(fp8_52 *r, const fp8_52 *a) {
     // 先执行a-p
     for (int i = 0; i < FP52_LIMBS; i++) {
         __m512i pi = fp_broadcast_u64(P52[i]);
-      
-        __m512i t  = _mm512_sub_epi64(_mm512_sub_epi64(a->limb[i], pi), borrow);  // t的结果如果下溢则最高位为1 够减则最高位为0 
-        
-        
-        __m512i sign = _mm512_srai_epi64(t, 63);  // 对每个lane执行右移 高位用符号位填充 算术右移 正数用0填充 负数用1填充 得到64位掩码 全为1则为负 全为0则为正                
-        
-        borrow = _mm512_and_si512(sign, _mm512_set1_epi64(1));    // 按位与 先将1广播到8lane中，最后与全0掩码或者全1掩码按位与，返回64位0或1的掩码 且有8个lane
+
+        __m512i t  = _mm512_sub_epi64(_mm512_sub_epi64(a->limb[i], pi), borrow);  // t的结果如果下溢则最高位为1 够减则最高位为0
+
+        borrow = _mm512_srli_epi64(t, 63);  // 每个lane得到0/1借位
         tmp[i] = t;
     }
     __mmask8 no_borrow = _mm512_cmpeq_epi64_mask(borrow, FP52_ZERO);// 对八个lane分别比较 返回一个8个lane的64位掩码 对应8个lane的比较结果 borrow ==0  no_borrow == 1 说明没有借位

@@ -34,6 +34,13 @@ typedef void (*dlog_fn_t)(digit_t *scalarP1,
                           ec_basis_t *PQ,
                           ec_basis_t *basis,
                           ec_curve_t *curve);
+typedef void (*dlog_52_fn_t)(digit_t *scalarP1,
+                             digit_t *scalarQ1,
+                             digit_t *scalarP2,
+                             digit_t *scalarQ2,
+                             ec_basis_52t *PQ,
+                             ec_basis_52t *basis,
+                             ec_point_52t *curve);
 
 static void
 set_small_scalar(digit_t *scalar, digit_t value)
@@ -458,6 +465,85 @@ run_case(const char *label, const ec_basis_t *source, dlog_fn_t scalar_fn, dlog_
     return 1;
 }
 
+static void
+ec_basis_64to52_local(ec_basis_52t *dst, const ec_basis_t *src)
+{
+    ec64to52(&dst->P, &src->P);
+    ec64to52(&dst->Q, &src->Q);
+    ec64to52(&dst->PmQ, &src->PmQ);
+}
+
+static void
+curve_64to52_local(ec_point_52t *dst, const ec_curve_t *src)
+{
+    mp_64to52(&dst->X.re, &src->A.re);
+    mp_64to52(&dst->X.im, &src->A.im);
+    mp_64to52(&dst->Z.re, &src->C.re);
+    mp_64to52(&dst->Z.im, &src->C.im);
+}
+
+static int
+run_pairing_52_case(const char *label,
+                    const ec_basis_t *source,
+                    dlog_fn_t parallel_fn,
+                    dlog_52_fn_t parallel_52_fn)
+{
+    digit_t baseline_p1[NWORDS_ORDER] = { 0 };
+    digit_t baseline_q1[NWORDS_ORDER] = { 0 };
+    digit_t baseline_p2[NWORDS_ORDER] = { 0 };
+    digit_t baseline_q2[NWORDS_ORDER] = { 0 };
+    digit_t got_p1[NWORDS_ORDER] = { 0 };
+    digit_t got_q1[NWORDS_ORDER] = { 0 };
+    digit_t got_p2[NWORDS_ORDER] = { 0 };
+    digit_t got_q2[NWORDS_ORDER] = { 0 };
+    ec_basis_t pq;
+    ec_basis_t basis;
+    ec_curve_t curve;
+    ec_basis_t baseline_pq;
+    ec_basis_t baseline_basis;
+    ec_curve_t baseline_curve;
+    ec_basis_52t pq52;
+    ec_basis_52t basis52;
+    ec_point_52t curve52;
+
+    make_dlog_input(&pq, &basis, &curve, source);
+    baseline_pq = pq;
+    baseline_basis = basis;
+    baseline_curve = curve;
+
+    parallel_fn(baseline_p1,
+                baseline_q1,
+                baseline_p2,
+                baseline_q2,
+                &baseline_pq,
+                &baseline_basis,
+                &baseline_curve);
+
+    ec_basis_64to52_local(&pq52, &pq);
+    ec_basis_64to52_local(&basis52, &basis);
+    curve_64to52_local(&curve52, &curve);
+    parallel_52_fn(got_p1, got_q1, got_p2, got_q2, &pq52, &basis52, &curve52);
+
+    if (!scalars_equal(baseline_p1, got_p1) ||
+        !scalars_equal(baseline_q1, got_q1) ||
+        !scalars_equal(baseline_p2, got_p2) ||
+        !scalars_equal(baseline_q2, got_q2)) {
+        printf("%s result=FAIL\n", label);
+        print_scalar_hex("baseline_p1", baseline_p1);
+        print_scalar_hex("got_p1", got_p1);
+        print_scalar_hex("baseline_q1", baseline_q1);
+        print_scalar_hex("got_q1", got_q1);
+        print_scalar_hex("baseline_p2", baseline_p2);
+        print_scalar_hex("got_p2", got_p2);
+        print_scalar_hex("baseline_q2", baseline_q2);
+        print_scalar_hex("got_q2", got_q2);
+        return 0;
+    }
+
+    printf("%s result=PASS\n", label);
+    return 1;
+}
+
 int
 main(void)
 {
@@ -476,6 +562,14 @@ main(void)
                    &BASIS_CHALLENGE,
                    ec_dlog_weil_35,
                    ec_dlog_weil_35_pairing_parallel);
+    ok &= run_pairing_52_case("ec_dlog_weil_5_pairing_parallel_52",
+                              &BASIS_C,
+                              ec_dlog_weil_5_pairing_parallel,
+                              ec_dlog_weil_5_pairing_parallel_52);
+    ok &= run_pairing_52_case("ec_dlog_weil_35_pairing_parallel_52",
+                              &BASIS_CHALLENGE,
+                              ec_dlog_weil_35_pairing_parallel,
+                              ec_dlog_weil_35_pairing_parallel_52);
 
     return ok ? 0 : 1;
 }

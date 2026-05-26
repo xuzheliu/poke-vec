@@ -19,6 +19,7 @@ NUL
 NU_
 
 # Local paper downloads
+paper/
 src/ec/opt/*.pdf
 src/ec/opt/*.pdf:Zone.Identifier
 src/hd/*.pdf

@@ -82,9 +82,46 @@ void xDBLADD_4x2x1x1w(fp8_52 *R0X, fp8_52 *R0Z,
                        fp8_52 *R1X, fp8_52 *R1Z,
                        const fp8_52 *XPQ, const fp8_52 *ZPQ,
                        const fp8_52 *A24, const fp8_52 *C24);
+void xADD_4x2x1x1w(fp8_52 *RX, fp8_52 *RZ,
+                   const fp8_52 *PX, const fp8_52 *PZ,
+                   const fp8_52 *QX, const fp8_52 *QZ,
+                   const fp8_52 *XD, const fp8_52 *ZD);
+int xDBLMUL_1x_4x2x1w(ec_point_52t *S,
+                      const ec_point_52t *P,
+                      const digit_t k[7],
+                      const ec_point_52t *Q,
+                      const digit_t l[7],
+                      const ec_point_52t *PmQ,
+                      unsigned kbits,
+                      const fp2_52t *A24plus,
+                      const fp2_52t *C24);
+int xDBLMUL_2x_4x2x1w(ec_point_52t S[2],
+                      const ec_point_52t P[2],
+                      const digit_t k[2][7],
+                      const ec_point_52t Q[2],
+                      const digit_t l[2][7],
+                      const ec_point_52t PmQ[2],
+                      const unsigned kbits[2],
+                      const fp2_52t A24plus[2],
+                      const fp2_52t C24[2]);
+int xDBLMUL_4x_4x2x1w(ec_point_52t S[4],
+                      const ec_point_52t P[4],
+                      const digit_t k[4][7],
+                      const ec_point_52t Q[4],
+                      const digit_t l[4][7],
+                      const ec_point_52t PmQ[4],
+                      unsigned kbits,
+                      const fp2_52t A24plus[4],
+                      const fp2_52t C24[4]);
 // -----------------------------------------------------------------------------
 void xADD_8x1x1x1w(vpoint_proj_t *P,const vpoint_proj_t *Q,const vfp2_t *XPQ, const vfp2_t *ZPQ);
 void xDBL_8x1x1x1w(const vpoint_proj_t *P, vpoint_proj_t *Q, const vfp2_t *A24plus, const vfp2_t *C24);
+void xMUL_8x1x1x1w(ec_point_52t Q[8],
+                   const ec_point_52t P[8],
+                   const digit_t k[8][7],
+                   unsigned kbits,
+                   const fp2_52t A24plus[8],
+                   const fp2_52t C24[8]);
 void xDBLMUL_8x1x1x1w(vpoint_proj_t *S,
                       const vpoint_proj_t *P, const uint64_t *k,
                       const vpoint_proj_t *Q, const uint64_t *l,
@@ -104,6 +141,11 @@ void xDBLADD_1x4x2x1w(fp8_52 *x3z3x2z2, const fp8_52 *z1x1_A);
 // (2x4x1x1)-way curve/isogeny arithmetic.
 
 void xDBLADD_2x4x1x1w(vfp2_t *x3z3x2z2, const vfp2_t *z1x1_A);
+void xMUL_2x4x1x1w(ec_point_52t *Q0, ec_point_52t *Q1,
+                   const ec_point_52t *P0, const ec_point_52t *P1,
+                   const digit_t k0[7], const digit_t k1[7],
+                   unsigned kbits,
+                   const fp2_52t *A0, const fp2_52t *A1);
 void xADD_2x4x1x1w(vfp2_t *xQzQxPzP, const vfp2_t *zPQxPQ);
 void vxadd_2x4x1x1w(ec_point_52t *R, ec_point_52t *_R, const ec_point_52t *P, const ec_point_52t *Q, const ec_point_52t *PQ, 
                                          const ec_point_52t *_P, const ec_point_52t *_Q,const ec_point_52t *_PQ);
@@ -161,6 +203,21 @@ void cubical_ladder8x_8x1x1x1w(ec_point_52t QnP[8],
                                const fp2_52t A24[8],
                                const digit_t *m,
                                size_t mbitlen);
+
+void ec_dlog_weil_5_pairing_parallel_52(digit_t *scalarP1,
+                                        digit_t *scalarQ1,
+                                        digit_t *scalarP2,
+                                        digit_t *scalarQ2,
+                                        ec_basis_52t *PQ,
+                                        ec_basis_52t *basis,
+                                        ec_point_52t *curve);
+void ec_dlog_weil_35_pairing_parallel_52(digit_t *scalarP1,
+                                         digit_t *scalarQ1,
+                                         digit_t *scalarP2,
+                                         digit_t *scalarQ2,
+                                         ec_basis_52t *PQ,
+                                         ec_basis_52t *basis,
+                                         ec_point_52t *curve);
 // -----------------------------------------------------------------------------
 // (1x2x2x2)-way curve/isogeny arithmetic.
 void xTPL_1x2x2x2w(const fp4_52 *P, fp4_52 *Q, const fp4_52 *C24_A24plus);

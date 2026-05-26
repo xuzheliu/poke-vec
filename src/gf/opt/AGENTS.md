@@ -11,7 +11,7 @@ Only `poke_lvl1` currently has compiled vector field support.
 ```text
 src/gf/opt/
 |-- gfx/       # fp2_vec.c: shared AVX-512 fp2 implementation
-|-- include/   # Placeholder README, no public opt header yet
+|-- include/   # Shared opt helper headers, including fp2_52.h
 |-- poke_lvl1/ # fp431_vec.h: P431 RADIX-52 types/macros/helpers
 |-- poke_lvl3/ # Placeholder README
 `-- poke_lvl5/ # Placeholder README
@@ -22,6 +22,7 @@ src/gf/opt/
 | Task | File |
 |------|------|
 | Vector fp2 operations | `gfx/fp2_vec.c` |
+| Scalar RADIX-52 fp2 helpers | `gfx/fp2_52.c`, `include/fp2_52.h` |
 | RADIX-52 P431 types/helpers | `poke_lvl1/fp431_vec.h` |
 | Opt EC users | `src/ec/opt/include/curve.h`, `src/ec/opt/vec_ecx/curve.c` |
 | Opt protocol users | `src/poke/opt/pokex/poke.c` |
@@ -29,8 +30,10 @@ src/gf/opt/
 ## BUILD NOTES
 
 - There is no standalone `src/gf/opt/CMakeLists.txt` yet.
-- `src/gf/ref/poke_lvl1/CMakeLists.txt` compiles `gfx/fp2_vec.c` into the `poke_lvl1` GF library and adds AVX-512 flags to that source only.
+- `src/gf/ref/poke_lvl1/CMakeLists.txt` compiles `gfx/fp2_vec.c` into the `poke_lvl1` GF library and adds AVX-512 flags to GF opt sources that include `fp431_vec.h`.
+- `src/gf/ref/poke_lvl1/CMakeLists.txt` also compiles `gfx/fp2_52.c` into the `poke_lvl1` GF library for shared scalar RADIX-52 helpers used by EC/HD opt code.
 - Consumers must include `src/gf/opt/poke_lvl1` for `fp431_vec.h`.
+- Consumers must include `src/gf/opt/include` for `fp2_52.h`.
 - Keep lvl3/lvl5 opt directories as placeholders unless real kernels are added.
 
 ## TESTS

@@ -27,7 +27,6 @@ void theta_point_to_montgomery_point(theta_couple_point_t *P12,
 void apply_isomorphism(theta_point_t *res,
                        const theta_splitting_t *out,
                        const theta_point_t *P);
-void fp2_52_batched_inv(fp2_52t *x, int len);
 static void make_splitting_case(theta_point_t *A, int a, int b, int c, int d);
 
 #define EVAL_POINTS 8
@@ -200,63 +199,69 @@ unpack2_fp8_52(fp2_52t out[2], const fp8_52 *in)
 static int
 theta_chain_prepare_compute1x_packed_inputs(hd_chain_fixture_t *fixture)
 {
-    fp2_t inv[8], inv_2yP64[2], A_aff64[2], x64[4], y64[4], xPmQ64[2], t64, c2, a24_64, c24_64;
-    fp2_52t A_aff52[2], xP52[4], yP52[4], a24[4], c24[4], kernel_X[4], kernel_Z[4], A_lift[4];
+    fp2_52t A52[2], C52[2], inv[8], A_aff52[2], xP52[4], yP52[4], a24[4], c24[4];
+    fp2_52t kernel_X[4], kernel_Z[4], A_lift[4], t52, c2;
     fp2_52t x_seed52[2], inv_2yP52[2], xQ52[2], xPmQ52[2], recovered_yQ52[2];
+    ec_point_52t kernel52[4], t1m2_52[2];
     fp8_52 x_seed2, inv_2yP2, xQ2, xPmQ2, A2, recovered_yQ2;
 
-    inv[0] = fixture->E12.E1.C;
-    inv[1] = fixture->E12.E2.C;
-    inv[2] = fixture->T1.P1.z;
-    inv[3] = fixture->T1.P2.z;
-    inv[4] = fixture->T2.P1.z;
-    inv[5] = fixture->T2.P2.z;
-    inv[6] = fixture->T1m2.P1.z;
-    inv[7] = fixture->T1m2.P2.z;
+    fp2_64to52(&A52[0], &fixture->E12.E1.A);
+    fp2_64to52(&A52[1], &fixture->E12.E2.A);
+    fp2_64to52(&C52[0], &fixture->E12.E1.C);
+    fp2_64to52(&C52[1], &fixture->E12.E2.C);
+    point_64to52(&kernel52[0], &fixture->T1.P1);
+    point_64to52(&kernel52[1], &fixture->T1.P2);
+    point_64to52(&kernel52[2], &fixture->T2.P1);
+    point_64to52(&kernel52[3], &fixture->T2.P2);
+    point_64to52(&t1m2_52[0], &fixture->T1m2.P1);
+    point_64to52(&t1m2_52[1], &fixture->T1m2.P2);
+
+    inv[0] = C52[0];
+    inv[1] = C52[1];
+    inv[2] = kernel52[0].Z;
+    inv[3] = kernel52[1].Z;
+    inv[4] = kernel52[2].Z;
+    inv[5] = kernel52[3].Z;
+    inv[6] = t1m2_52[0].Z;
+    inv[7] = t1m2_52[1].Z;
     for (int i = 0; i < 8; i++) {
-        if (fp2_is_zero(&inv[i])) {
+        if (fp2_52_is_zero(&inv[i])) {
             return 0;
         }
     }
-    fp2_batched_inv(inv, 8);
+    fp2_52_batched_inv(inv, 8);
 
-    fp2_mul(&A_aff64[0], &fixture->E12.E1.A, &inv[0]);
-    fp2_mul(&A_aff64[1], &fixture->E12.E2.A, &inv[1]);
-    fp2_64to52(&A_aff52[0], &A_aff64[0]);
-    fp2_64to52(&A_aff52[1], &A_aff64[1]);
-
-    const ec_point_t *kernel64[4] = {
-        &fixture->T1.P1,
-        &fixture->T1.P2,
-        &fixture->T2.P1,
-        &fixture->T2.P2,
-    };
+    fp2_52_mul(&A_aff52[0], &A52[0], &inv[0]);
+    fp2_52_mul(&A_aff52[1], &A52[1], &inv[1]);
+    fp2_52_normalize(&A_aff52[0]);
+    fp2_52_normalize(&A_aff52[1]);
     for (int lane = 0; lane < 4; lane++) {
-        fp2_mul(&x64[lane], &kernel64[lane]->x, &inv[2 + lane]);
-        fp2_64to52(&xP52[lane], &x64[lane]);
+        fp2_52_mul(&xP52[lane], &kernel52[lane].X, &inv[2 + lane]);
+        fp2_52_normalize(&xP52[lane]);
     }
-    fp2_mul(&xPmQ64[0], &fixture->T1m2.P1.x, &inv[6]);
-    fp2_mul(&xPmQ64[1], &fixture->T1m2.P2.x, &inv[7]);
+    fp2_52_mul(&xPmQ52[0], &t1m2_52[0].X, &inv[6]);
+    fp2_52_mul(&xPmQ52[1], &t1m2_52[1].X, &inv[7]);
+    fp2_52_normalize(&xPmQ52[0]);
+    fp2_52_normalize(&xPmQ52[1]);
 
     for (int lane = 0; lane < 2; lane++) {
-        fp2_sqr(&t64, &x64[lane]);
-        fp2_mul(&y64[lane], &t64, &A_aff64[lane]);
-        fp2_add(&y64[lane], &y64[lane], &x64[lane]);
-        fp2_mul(&t64, &t64, &x64[lane]);
-        fp2_add(&y64[lane], &y64[lane], &t64);
-        fp2_sqrt(&y64[lane]);
-        fp2_add(&inv_2yP64[lane], &y64[lane], &y64[lane]);
-        if (fp2_is_zero(&inv_2yP64[lane])) {
+        fp2_52_sqr(&t52, &xP52[lane]);
+        fp2_52_mul(&yP52[lane], &t52, &A_aff52[lane]);
+        fp2_52_add(&yP52[lane], &yP52[lane], &xP52[lane]);
+        fp2_52_mul(&t52, &t52, &xP52[lane]);
+        fp2_52_add(&yP52[lane], &yP52[lane], &t52);
+        fp2_52_sqrt(&yP52[lane]);
+        fp2_52_normalize(&yP52[lane]);
+        fp2_52_add(&inv_2yP52[lane], &yP52[lane], &yP52[lane]);
+        if (fp2_52_is_zero(&inv_2yP52[lane])) {
             return 0;
         }
-        fp2_64to52(&yP52[lane], &y64[lane]);
     }
-    fp2_batched_inv(inv_2yP64, 2);
+    fp2_52_batched_inv(inv_2yP52, 2);
     for (int lane = 0; lane < 2; lane++) {
+        fp2_52_normalize(&inv_2yP52[lane]);
         x_seed52[lane] = xP52[lane];
         xQ52[lane] = xP52[2 + lane];
-        fp2_64to52(&inv_2yP52[lane], &inv_2yP64[lane]);
-        fp2_64to52(&xPmQ52[lane], &xPmQ64[lane]);
     }
     pack2_fp8_52(&x_seed2, x_seed52);
     pack2_fp8_52(&inv_2yP2, inv_2yP52);
@@ -269,8 +274,8 @@ theta_chain_prepare_compute1x_packed_inputs(hd_chain_fixture_t *fixture)
     yP52[3] = recovered_yQ52[1];
 
     for (int lane = 0; lane < 4; lane++) {
-        kernel_X[lane] = fixture->kernel[lane].X;
-        kernel_Z[lane] = fixture->kernel[lane].Z;
+        kernel_X[lane] = kernel52[lane].X;
+        kernel_Z[lane] = kernel52[lane].Z;
         A_lift[lane] = A_aff52[lane & 1];
     }
     pack4_fp8_52(&fixture->kernel_X, kernel_X);
@@ -279,19 +284,19 @@ theta_chain_prepare_compute1x_packed_inputs(hd_chain_fixture_t *fixture)
     pack4_fp8_52(&fixture->xP, xP52);
     pack4_fp8_52(&fixture->yP, yP52);
 
-    fp2_add(&c2, &fixture->E12.E1.C, &fixture->E12.E1.C);
-    fp2_add(&a24_64, &fixture->E12.E1.A, &c2);
-    fp2_add(&c24_64, &c2, &c2);
-    fp2_64to52(&a24[0], &a24_64);
-    fp2_64to52(&c24[0], &c24_64);
+    fp2_52_add(&c2, &C52[0], &C52[0]);
+    fp2_52_add(&a24[0], &A52[0], &c2);
+    fp2_52_add(&c24[0], &c2, &c2);
+    fp2_52_normalize(&a24[0]);
+    fp2_52_normalize(&c24[0]);
     a24[2] = a24[0];
     c24[2] = c24[0];
 
-    fp2_add(&c2, &fixture->E12.E2.C, &fixture->E12.E2.C);
-    fp2_add(&a24_64, &fixture->E12.E2.A, &c2);
-    fp2_add(&c24_64, &c2, &c2);
-    fp2_64to52(&a24[1], &a24_64);
-    fp2_64to52(&c24[1], &c24_64);
+    fp2_52_add(&c2, &C52[1], &C52[1]);
+    fp2_52_add(&a24[1], &A52[1], &c2);
+    fp2_52_add(&c24[1], &c2, &c2);
+    fp2_52_normalize(&a24[1]);
+    fp2_52_normalize(&c24[1]);
     a24[3] = a24[1];
     c24[3] = c24[1];
     pack4_fp8_52(&fixture->A24, a24);

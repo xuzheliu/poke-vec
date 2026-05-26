@@ -52,6 +52,8 @@ ec_poke_lvl1_add_test(ladder3pt-compare.test ladder3pt-compare-test.c 200)
 ec_poke_lvl1_add_test(cubical-ladder2x-weil.test cubical-ladder2x-weil-test.c)
 ec_poke_lvl1_add_test(cubical-ladder8x.test cubical-ladder8x-test.c)
 ec_poke_lvl1_add_test(dlog-weil-parallel.test dlog-weil-parallel-test.c)
+ec_poke_lvl1_add_test(xdbmul-small.test xdbmul-small-test.c 20)
+ec_poke_lvl1_add_test(xdbmul-4x.test xdbmul-4x-test.c 20)
 
 set(DLOG_WEIL_PARALLEL_BENCH_TARGET dlog-weil-parallel-bench_${SVARIANT_LOWER})
 add_executable(${DLOG_WEIL_PARALLEL_BENCH_TARGET} dlog-weil-parallel-bench.c)
@@ -77,10 +79,28 @@ target_include_directories(${XMULV3_4X_BENCH_TARGET} PRIVATE ${EC_POKE_LVL1_TEST
 target_link_libraries(${XMULV3_4X_BENCH_TARGET} ${EC_POKE_LVL1_TEST_LIBS})
 ec_poke_lvl1_enable_avx512(${XMULV3_4X_BENCH_TARGET})
 
+set(XMUL_VECTOR_BENCH_TARGET xmul-vector-bench_${SVARIANT_LOWER})
+add_executable(${XMUL_VECTOR_BENCH_TARGET} xmul-vector-bench.c)
+target_include_directories(${XMUL_VECTOR_BENCH_TARGET} PRIVATE ${EC_POKE_LVL1_TEST_INCLUDE_DIRS})
+target_link_libraries(${XMUL_VECTOR_BENCH_TARGET} ${EC_POKE_LVL1_TEST_LIBS})
+ec_poke_lvl1_enable_avx512(${XMUL_VECTOR_BENCH_TARGET})
+
+set(XDBLMUL_VECTOR_BENCH_TARGET xdbmul-vector-bench_${SVARIANT_LOWER})
+add_executable(${XDBLMUL_VECTOR_BENCH_TARGET} xdbmul-vector-bench.c)
+target_include_directories(${XDBLMUL_VECTOR_BENCH_TARGET} PRIVATE ${EC_POKE_LVL1_TEST_INCLUDE_DIRS})
+target_link_libraries(${XDBLMUL_VECTOR_BENCH_TARGET} ${EC_POKE_LVL1_TEST_LIBS})
+ec_poke_lvl1_enable_avx512(${XDBLMUL_VECTOR_BENCH_TARGET})
+
 set(LIFT_RECOVERY_4X_BENCH_TARGET lift-recovery-4x-bench_${SVARIANT_LOWER})
 add_executable(${LIFT_RECOVERY_4X_BENCH_TARGET} lift-recovery-4x-bench.c)
 target_include_directories(${LIFT_RECOVERY_4X_BENCH_TARGET} PRIVATE ${EC_POKE_LVL1_TEST_INCLUDE_DIRS})
 target_link_libraries(${LIFT_RECOVERY_4X_BENCH_TARGET} ${EC_POKE_LVL1_TEST_LIBS})
 ec_poke_lvl1_enable_avx512(${LIFT_RECOVERY_4X_BENCH_TARGET})
+
+set(RADIX_SQRT_BENCH_TARGET radix-sqrt-bench_${SVARIANT_LOWER})
+add_executable(${RADIX_SQRT_BENCH_TARGET} radix-sqrt-bench.c radix52-sqrt-helper.c)
+target_include_directories(${RADIX_SQRT_BENCH_TARGET} PRIVATE ${EC_POKE_LVL1_TEST_INCLUDE_DIRS})
+target_link_libraries(${RADIX_SQRT_BENCH_TARGET} ${EC_POKE_LVL1_TEST_LIBS})
+ec_poke_lvl1_enable_avx512(${RADIX_SQRT_BENCH_TARGET})
 
 ec_poke_lvl1_add_test(biscalar-8x.test biscalar-8x-test.c 200)

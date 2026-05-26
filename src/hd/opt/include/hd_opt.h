@@ -1,7 +1,7 @@
 #ifndef HD_OPT_H
 #define HD_OPT_H
 
-#include "fp431_vec.h"
+#include "fp2_52.h"
 #include <curve.h>
 #include <hd.h>
 #include <stddef.h>

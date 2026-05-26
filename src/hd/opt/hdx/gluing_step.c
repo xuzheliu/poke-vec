@@ -29,8 +29,6 @@ gluing_broadcast_product_coord_2x(vfp2_t *out, const vfp2_t *product, int coord)
 }
 
 
-void fp2_52_batched_inv(fp2_52t *x, int len);
-
 // INPUT  a[0..7] : logical channels 7..0.
 // OUTPUT r       : a0 | a1 | a2 | a3 | a4 | a5 | a6 | a7.
 static void
