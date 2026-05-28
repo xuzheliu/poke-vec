@@ -351,24 +351,15 @@ matrix_application_three_basis(ec_basis_t *bas, ec_curve_t *E, ibz_mat_2x2_t *ma
     ibz_mod(&(*mat)[1][0], &(*mat)[1][0], &pow_three);
     ibz_mod(&(*mat)[1][1], &(*mat)[1][1], &pow_three);
 
-    jac_point_t P, Q, R;
-
-
     // first basis element
     ibz_to_digit_array(scalars[0], &(*mat)[0][0]);
     // ibz_set(&mat[0][1],0);
     ibz_to_digit_array(scalars[1], &(*mat)[1][0]);
-    lift_basis(&P, &Q, &tmp_bas, E);
-    DBLMUL_generic(&R, &P, scalars[0], &Q, scalars[1], E, NWORDS_FIELD);
-    jac_to_xz(&bas->P, &R);
-    // ec_biscalar_mul(&bas->P, E, scalars[0], scalars[1], &tmp_bas);
+    ec_biscalar_mul(&bas->P, E, scalars[0], scalars[1], &tmp_bas);
     // point_print("bas->P: ", bas->P);
     ibz_to_digit_array(scalars[0], &(*mat)[0][1]);
     ibz_to_digit_array(scalars[1], &(*mat)[1][1]);
-    lift_basis(&P, &Q, &tmp_bas, E);
-    DBLMUL_generic(&R, &P, scalars[0], &Q, scalars[1], E, NWORDS_FIELD);
-    jac_to_xz(&bas->Q, &R);
-    // ec_biscalar_mul(&bas->Q, E, scalars[0], scalars[1], &tmp_bas);
+    ec_biscalar_mul(&bas->Q, E, scalars[0], scalars[1], &tmp_bas);
 
     ibz_sub(&tmp, &(*mat)[0][0], &(*mat)[0][1]);
     ibz_mod(&tmp, &tmp, &pow_three);
@@ -376,10 +367,7 @@ matrix_application_three_basis(ec_basis_t *bas, ec_curve_t *E, ibz_mat_2x2_t *ma
     ibz_sub(&tmp, &(*mat)[1][0], &(*mat)[1][1]);
     ibz_mod(&tmp, &tmp, &pow_three);
     ibz_to_digit_array(scalars[1], &tmp);
-    lift_basis(&P, &Q, &tmp_bas, E);
-    DBLMUL_generic(&R, &P, scalars[0], &Q, scalars[1], E, NWORDS_FIELD);
-    jac_to_xz(&bas->PmQ, &R);
-    // ec_biscalar_mul(&bas->PmQ, E, scalars[0], scalars[1], &tmp_bas);
+    ec_biscalar_mul(&bas->PmQ, E, scalars[0], scalars[1], &tmp_bas);
 
     ibz_finalize(&tmp);
     ibz_finalize(&pow_three);

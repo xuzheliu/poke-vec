@@ -514,17 +514,40 @@ theta_chain_compute_glued_2x52(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
 }
 
 int
-theta_chain_prepare_compute1x_inputs_52(fp8_52 *kernel_X,
-                                        fp8_52 *kernel_Z,
-                                        fp8_52 *A24,
-                                        fp8_52 *C24,
-                                        fp8_52 *A_lift,
-                                        fp8_52 *xP,
-                                        fp8_52 *yP,
-                                        const fp2_52t A[2],
-                                        const fp2_52t C[2],
-                                        const ec_point_52t kernel[4],
-                                        const ec_point_52t t1m2[2])
+theta_chain_prepare_affine_A_52(fp2_52t A_aff[2],
+                                const fp2_52t A[2],
+                                const fp2_52t C[2])
+{
+    fp2_52t inv[2];
+
+    if (A_aff == 0 || A == 0 || C == 0 ||
+        fp2_52_is_zero(&C[0]) || fp2_52_is_zero(&C[1])) {
+        return 0;
+    }
+
+    inv[0] = C[0];
+    inv[1] = C[1];
+    fp2_52_batched_inv(inv, 2);
+    fp2_52_mul(&A_aff[0], &A[0], &inv[0]);
+    fp2_52_mul(&A_aff[1], &A[1], &inv[1]);
+    fp2_52_normalize(&A_aff[0]);
+    fp2_52_normalize(&A_aff[1]);
+    return 1;
+}
+
+int
+theta_chain_prepare_compute1x_inputs_52_with_affine_A(fp8_52 *kernel_X,
+                                                      fp8_52 *kernel_Z,
+                                                      fp8_52 *A24,
+                                                      fp8_52 *C24,
+                                                      fp8_52 *A_lift,
+                                                      fp8_52 *xP,
+                                                      fp8_52 *yP,
+                                                      fp2_52t A_aff_out[2],
+                                                      const fp2_52t A[2],
+                                                      const fp2_52t C[2],
+                                                      const ec_point_52t kernel[4],
+                                                      const ec_point_52t t1m2[2])
 {
     fp2_52t inv[8], A_aff[2], xP52[4], yP52[4], a24[4], c24[4];
     fp2_52t kernel_X52[4], kernel_Z52[4], A_lift52[4], t52, c2;
@@ -556,6 +579,10 @@ theta_chain_prepare_compute1x_inputs_52(fp8_52 *kernel_X,
     fp2_52_mul(&A_aff[1], &A[1], &inv[1]);
     fp2_52_normalize(&A_aff[0]);
     fp2_52_normalize(&A_aff[1]);
+    if (A_aff_out != 0) {
+        A_aff_out[0] = A_aff[0];
+        A_aff_out[1] = A_aff[1];
+    }
     for (int lane = 0; lane < 4; lane++) {
         fp2_52_mul(&xP52[lane], &kernel[lane].X, &inv[2 + lane]);
         fp2_52_normalize(&xP52[lane]);
@@ -626,19 +653,47 @@ theta_chain_prepare_compute1x_inputs_52(fp8_52 *kernel_X,
 }
 
 int
-theta_chain_prepare_compute1x_inputs(fp8_52 *kernel_X,
-                                      fp8_52 *kernel_Z,
-                                      fp8_52 *A24,
-                                      fp8_52 *C24,
-                                      fp8_52 *A_lift,
-                                      fp8_52 *xP,
-                                      fp8_52 *yP,
-                                      theta_chain_eval_point_52t eval52[6],
-                                      const theta_couple_curve_t *E12,
-                                      const theta_couple_point_t *T1,
-                                      const theta_couple_point_t *T2,
-                                      const theta_couple_point_t *T1m2,
-                                      const theta_couple_point_t eval_input[6])
+theta_chain_prepare_compute1x_inputs_52(fp8_52 *kernel_X,
+                                        fp8_52 *kernel_Z,
+                                        fp8_52 *A24,
+                                        fp8_52 *C24,
+                                        fp8_52 *A_lift,
+                                        fp8_52 *xP,
+                                        fp8_52 *yP,
+                                        const fp2_52t A[2],
+                                        const fp2_52t C[2],
+                                        const ec_point_52t kernel[4],
+                                        const ec_point_52t t1m2[2])
+{
+    return theta_chain_prepare_compute1x_inputs_52_with_affine_A(kernel_X,
+                                                                 kernel_Z,
+                                                                 A24,
+                                                                 C24,
+                                                                 A_lift,
+                                                                 xP,
+                                                                 yP,
+                                                                 0,
+                                                                 A,
+                                                                 C,
+                                                                 kernel,
+                                                                 t1m2);
+}
+
+int
+theta_chain_prepare_compute1x_inputs_with_affine_A(fp8_52 *kernel_X,
+                                                   fp8_52 *kernel_Z,
+                                                   fp8_52 *A24,
+                                                   fp8_52 *C24,
+                                                   fp8_52 *A_lift,
+                                                   fp8_52 *xP,
+                                                   fp8_52 *yP,
+                                                   fp2_52t A_aff_out[2],
+                                                   theta_chain_eval_point_52t eval52[6],
+                                                   const theta_couple_curve_t *E12,
+                                                   const theta_couple_point_t *T1,
+                                                   const theta_couple_point_t *T2,
+                                                   const theta_couple_point_t *T1m2,
+                                                   const theta_couple_point_t eval_input[6])
 {
     fp2_52t A[2], C[2];
     ec_point_52t kernel[4], t1m2[2];
@@ -662,17 +717,49 @@ theta_chain_prepare_compute1x_inputs(fp8_52 *kernel_X,
         ec64to52(&eval52[point].P2, &eval_input[point].P2);
     }
 
-    return theta_chain_prepare_compute1x_inputs_52(kernel_X,
-                                                   kernel_Z,
-                                                   A24,
-                                                   C24,
-                                                   A_lift,
-                                                   xP,
-                                                   yP,
-                                                   A,
-                                                   C,
-                                                   kernel,
-                                                   t1m2);
+    return theta_chain_prepare_compute1x_inputs_52_with_affine_A(kernel_X,
+                                                                 kernel_Z,
+                                                                 A24,
+                                                                 C24,
+                                                                 A_lift,
+                                                                 xP,
+                                                                 yP,
+                                                                 A_aff_out,
+                                                                 A,
+                                                                 C,
+                                                                 kernel,
+                                                                 t1m2);
+}
+
+int
+theta_chain_prepare_compute1x_inputs(fp8_52 *kernel_X,
+                                      fp8_52 *kernel_Z,
+                                      fp8_52 *A24,
+                                      fp8_52 *C24,
+                                      fp8_52 *A_lift,
+                                      fp8_52 *xP,
+                                      fp8_52 *yP,
+                                      theta_chain_eval_point_52t eval52[6],
+                                      const theta_couple_curve_t *E12,
+                                      const theta_couple_point_t *T1,
+                                      const theta_couple_point_t *T2,
+                                      const theta_couple_point_t *T1m2,
+                                      const theta_couple_point_t eval_input[6])
+{
+    return theta_chain_prepare_compute1x_inputs_with_affine_A(kernel_X,
+                                                              kernel_Z,
+                                                              A24,
+                                                              C24,
+                                                              A_lift,
+                                                              xP,
+                                                              yP,
+                                                              0,
+                                                              eval52,
+                                                              E12,
+                                                              T1,
+                                                              T2,
+                                                              T1m2,
+                                                              eval_input);
 }
 
 static int

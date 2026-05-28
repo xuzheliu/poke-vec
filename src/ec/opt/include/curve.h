@@ -1,6 +1,8 @@
 #ifndef CURVE_H
 #define CURVE_H
 
+#include <stdint.h>
+
 #include "fp.h"
 #include "fp431_vec.h"
 #include "ec.h"
@@ -9,6 +11,23 @@ typedef struct ec_point_52t
     fp2_52t X;
     fp2_52t Z;
 }ec_point_52t;
+enum {
+    XDBLMUL_1X4X2X1W_SCALAR_WORDS = 7,
+    XDBLMUL_1X4X2X1W_SCALAR_MAXBITS = 64 * XDBLMUL_1X4X2X1W_SCALAR_WORDS
+};
+typedef struct xdbmul_1x4x2x1w_package_t
+{
+    fp8_52 M0_L;
+    fp8_52 M0_R;
+    fp2_52t XD1[2];
+    fp2_52t XD2[2];
+    fp2_52t A_affine;
+    ec_point_52t small_output;
+    uint8_t r_table[2 * XDBLMUL_1X4X2X1W_SCALAR_MAXBITS];
+    uint8_t k0;
+    uint8_t l0;
+    unsigned bits;
+} xdbmul_1x4x2x1w_package_t;
 typedef struct vpoint_proj_t
 {
     vfp2_t X;
@@ -95,6 +114,26 @@ int xDBLMUL_1x_4x2x1w(ec_point_52t *S,
                       unsigned kbits,
                       const fp2_52t *A24plus,
                       const fp2_52t *C24);
+int xDBLMUL_1x4x2x1w_package(xdbmul_1x4x2x1w_package_t *pack,
+                             const ec_point_52t *P_norm,
+                             const digit_t k[7],
+                             const ec_point_52t *Q_norm,
+                             const digit_t l[7],
+                             const ec_point_52t *PpQ_norm,
+                             const ec_point_52t *PmQ_norm,
+                             unsigned kbits,
+                             const fp2_52t *A_affine);
+int xDBLMUL_1x4x2x1w_prepare(xdbmul_1x4x2x1w_package_t *pack,
+                             const ec_point_52t *P,
+                             const digit_t k[7],
+                             const ec_point_52t *Q,
+                             const digit_t l[7],
+                             const ec_point_52t *PmQ,
+                             unsigned kbits,
+                             const fp2_52t *A24plus,
+                             const fp2_52t *C24);
+int xDBLMUL_1x4x2x1w(ec_point_52t *S,
+                     const xdbmul_1x4x2x1w_package_t *pack);
 int xDBLMUL_2x_4x2x1w(ec_point_52t S[2],
                       const ec_point_52t P[2],
                       const digit_t k[2][7],
@@ -104,6 +143,28 @@ int xDBLMUL_2x_4x2x1w(ec_point_52t S[2],
                       const unsigned kbits[2],
                       const fp2_52t A24plus[2],
                       const fp2_52t C24[2]);
+// Prepare affine inputs for xDBLMUL_2x4x1x1w. The hot kernel expects
+// P_norm, Q_norm, PpQ_norm, and PmQ_norm with Z = 1, and A_affine = A/C.
+// Callers that already have these normalized values may bypass this helper.
+int xDBLMUL_2x4x1x1w_prepare(ec_point_52t P_norm[2],
+                             ec_point_52t Q_norm[2],
+                             ec_point_52t PpQ_norm[2],
+                             ec_point_52t PmQ_norm[2],
+                             fp2_52t A_affine[2],
+                             const ec_point_52t P[2],
+                             const ec_point_52t Q[2],
+                             const ec_point_52t PmQ[2],
+                             const fp2_52t A24plus[2],
+                             const fp2_52t C24[2]);
+int xDBLMUL_2x4x1x1w(ec_point_52t S[2],
+                     const ec_point_52t P_norm[2],
+                     const digit_t k[2][7],
+                     const ec_point_52t Q_norm[2],
+                     const digit_t l[2][7],
+                     const ec_point_52t PpQ_norm[2],
+                     const ec_point_52t PmQ_norm[2],
+                     const unsigned kbits[2],
+                     const fp2_52t A_affine[2]);
 int xDBLMUL_4x_4x2x1w(ec_point_52t S[4],
                       const ec_point_52t P[4],
                       const digit_t k[4][7],
@@ -126,8 +187,10 @@ void xDBLMUL_8x1x1x1w(vpoint_proj_t *S,
                       const vpoint_proj_t *P, const uint64_t *k,
                       const vpoint_proj_t *Q, const uint64_t *l,
                       const vpoint_proj_t *PQ,
+                      unsigned kbits,
                       const vfp2_t *A24plus, const vfp2_t *C24);
 void vec_biscalar_8x1w(ec_point_52t *S, const ec_point_52t *P, const ec_point_52t *Q, const ec_point_52t *PmQ, const uint64_t *k,const uint64_t *l,const fp2_52t *A24plus, const fp2_52t *C24,
+                                        unsigned kbits,
                                         const fp2_52t *_A24plus, const fp2_52t *_C24);
 void eval_3_isog_8x1x1x1w(vpoint_proj_t *Q, const vfp2_t *coeff);
 

@@ -384,6 +384,7 @@ main(void)
                       (const uint64_t *)l,
                       &fixture.EB_A24.X,
                       &fixture.EB_A24.Z,
+                      POWER_OF_2 - 2,
                       &fixture.EAB_A24.X,
                       &fixture.EAB_A24.Z);
 

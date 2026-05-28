@@ -420,24 +420,11 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
         }
         copy_point(&isog.ker_plus, &E0_three.Q);
     } else {
-        ec_mul_ibz(&test_point, &curve, &three_m1_order, &E0_three.P);
-        if (ec_is_zero(&test_point)) {
-            printf("invalid 3^b-torsion points\n");
-            POKE_REF_PROFILE_CANCEL();
-            return 1;
-        }
         copy_point(&isog.ker_plus, &E0_three.P);
     }
 
     ec_set_zero(&isog.ker_minus);
 
-    ec_mul_ibz(&test_point, &curve, &three_m1_order, &isog.ker_plus);
-    if (ec_is_zero(&test_point)){
-        printf("the order of the kernel point is not 3^m\n");
-        POKE_REF_PROFILE_CANCEL();
-        return 1;
-    }
-    
     isog.degree[0] = POWER_OF_3;
     for(int i = 1; i < P_LEN + M_LEN; i++) {
         isog.degree[i] = 0;
@@ -494,7 +481,7 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     lift_basis(&R, &S, &E0_three, &curve);
     lift_basis(&X, &Y, &E0_five, &curve);
 
-    // P23x = R + X and Q23x = S + Y
+    // P23x = R + X and Q23x = S + Y //这部分是否可以直接保存六个点 不算R+X S+Y的像点 直接算R,S,X,Y的像点 可以省掉两次fp2_sqrt的成本大约1M cycles
     jac_point_t P23x, Q23x, PmQ23x;
     ADD(&P23x, &R, &X, &curve);
     ADD(&Q23x, &S, &Y, &curve);

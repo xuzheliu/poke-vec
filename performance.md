@@ -168,6 +168,61 @@ If the caller needs `[s+1]P` as well, or can use the `xMULv3` two-scalar ABI,
 one padded `xMULv3_4x2x1x1w` call is the fastest measured 3-instance option
 (746377.00 total, 248792.33 per useful point).
 
+### x-only double-scalar multiplication vector interfaces
+
+Correctness check:
+`xdbmul-vector-bench_poke_lvl1` validates each measured vector result against
+`xDBLMUL_bounded()` before timing.
+
+Command:
+`taskset -c 8 ./build/src/ec/opt/poke_lvl1/test/xdbmul-vector-bench_poke_lvl1 20 10`
+
+Measured on 2026-05-28 with the current Release build. The benchmark fixture is
+`E0`, `POWER_OF_2=128`, and `outer=20 inner=10`. Rows measure the native
+interface call cost after benchmark-local input setup. For `xDBLMUL_2x4x1x1w`,
+the batch inversion, point normalization, `P+Q`, and affine `A/C` preparation
+are done by `xDBLMUL_2x4x1x1w_prepare` during setup, not inside the timed hot
+kernel call. For `xDBLMUL_1x4x2x1w`, the benchmark setup also performs scalar
+recoding and initial `M0_L/M0_R` packaging through `xDBLMUL_1x4x2x1w_prepare`;
+the timed function receives only the package. `xDBLMUL_4x_active1` and
+`xDBLMUL_4x_active2` still execute the same 4-way implementation, but the
+reported useful-lane cost only charges one or two checked output lanes.
+
+| interface | logical outputs/call | median total | average total | median/output | average/output |
+|---|---:|---:|---:|---:|---:|
+| `scalar_xDBLMUL_1x` | 1 | 1062689.00 | 1071853.18 | 1062689.00 | 1071853.18 |
+| `scalar_xDBLMUL_2x` | 2 | 2088970.30 | 2091753.89 | 1044485.15 | 1045876.94 |
+| `xDBLMUL_1x_4x2x1w` | 1 | 405064.80 | 405199.22 | 405064.80 | 405199.22 |
+| `xDBLMUL_1x4x2x1w` | 1 | 304790.40 | 305816.78 | 304790.40 | 305816.78 |
+| `xDBLMUL_2x_4x2x1w` | 2 | 796145.60 | 796328.95 | 398072.80 | 398164.47 |
+| `xDBLMUL_2x4x1x1w` | 2 | 485662.80 | 483056.76 | 242831.40 | 241528.38 |
+| `xDBLMUL_4x_active1` | 1 | 1169427.20 | 1171157.34 | 1169427.20 | 1171157.34 |
+| `xDBLMUL_4x_active2` | 2 | 1179423.10 | 1180429.15 | 589711.55 | 590214.57 |
+| `xDBLMUL_4x` | 4 | 1295743.00 | 1287772.00 | 323935.75 | 321943.00 |
+| `vec_biscalar_8x1w` | 8 | 2124900.60 | 2073396.66 | 265612.58 | 259174.58 |
+
+In this run, the package-only hot `xDBLMUL_1x4x2x1w` schedule is `1.33x`
+faster than the existing `xDBLMUL_1x_4x2x1w` one-output interface by median
+total cycles (405064.80 / 304790.40), and `1.59x` lower latency than using one
+normalized two-output `xDBLMUL_2x4x1x1w` call for a single useful instance
+(485662.80 / 304790.40). For paired instances, `xDBLMUL_2x4x1x1w` remains the
+better useful-output row at 242831.40 cycles/output. The normalized hot
+`xDBLMUL_2x4x1x1w` schedule is `1.64x` faster than the existing
+`xDBLMUL_2x_4x2x1w` two-output interface by median total cycles
+(796145.60 / 485662.80).
+
+Partial-batch choice from these median totals:
+
+| useful instances | preferred composition | estimated total | estimated useful-output cost | scalar/ref baseline | speedup vs ref | note |
+|---:|---|---:|---:|---:|---:|---|
+| 3 | `xDBLMUL_2x4x1x1w + xDBLMUL_1x4x2x1w` | 790453.20 | 263484.40 | 3151659.30 | 3.99x | Faster than padding to one `xDBLMUL_4x` call at 1295743.00. |
+| 5 | `2 * xDBLMUL_2x4x1x1w + xDBLMUL_1x4x2x1w` | 1276116.00 | 255223.20 | 5240629.60 | 4.11x | Cheaper than `xDBLMUL_4x + xDBLMUL_1x4x2x1w` at 1600533.40 in this run. |
+| 6 | `3 * xDBLMUL_2x4x1x1w` | 1456988.40 | 242831.40 | 6266910.90 | 4.30x | Cheaper than `xDBLMUL_4x + xDBLMUL_2x4x1x1w` at 1781405.80; also cheaper than one padded `vec_biscalar_8x1w` call. |
+
+These choices are specific to the double-scalar `xDBLMUL` ABI. Do not reuse the
+plain-`xMUL` partial-batch rule above for `xDBLMUL`; the measured `xDBLMUL_4x`
+padding behavior is different.
+
 ## Layer 2.5: HD theta opt microkernels
 
 Current `src/hd/opt` still routes the full HD chain through the ref HD target for
@@ -238,41 +293,42 @@ test harness uses `reps=256000` internally for this sub-benchmark.
 Command:
 `taskset -c 8 ./build/src/hd/opt/hd-generic-step.test_poke_lvl1 400 30`
 
-Measured on 2026-05-25 with `CMAKE_BUILD_TYPE=Release`. Results are the
-arithmetic mean of three pinned-core runs. The test verifies
+Measured on 2026-05-28 with `CMAKE_BUILD_TYPE=Release`. Results are the
+arithmetic mean of ten pinned-core runs. The test verifies
 `theta_chain_compute1x()` against the protocol-shaped ref point-evaluation
 path, then times the ref and opt boundaries separately. The stage rows are
 separate microbenchmarks; the measured rows are timed end-to-end in one loop.
 
-The ref comparison row is aligned to the four-stage flow around
-`eval_dimtwo_isog`: `theta_chain_comput_strategy()`, the two `lift_basis()`
-calls for `BASIS_THREE` and `BASIS_C`, the three Jacobian `ADD` operations
-forming `P23x`, `Q23x`, and `PmQ23x`, and the six
-`theta_chain_eval_special_case()` calls inside `eval_dimtwo_isog`. It excludes
-`ec_curve_to_basis_35()` and other setup/copying inside `eval_dimtwo_isog`;
-those are listed separately below.
+The ref comparison row is now aligned to the oracle boundary after the six
+special-eval inputs have already been constructed. It measures
+`theta_chain_comput_strategy()` plus six `theta_chain_eval_special_case()` calls
+on the cached protocol-shaped inputs. The shared input construction around
+`eval_dimtwo_isog` (`lift_basis`, Jacobian `ADD`, and `jac_to_xz`) is not charged
+to the ref oracle.
 
 The opt row measures `theta_chain_compute1x()` from packed RADIX-52 Montgomery
 kernel/eval/curve inputs. This includes the three current opt stages: x-only
 stack and gluing package, packed generic `(2,2)` chain, and final
-splitting/product conversion for six special-eval points.
+splitting/product conversion for six special-eval points. The prepare row times
+the production `theta_chain_prepare_compute1x_inputs_with_affine_A()` path
+without benchmark-only affine-A self-checks.
 
-| path | cycles/op | speedup vs ref four-stage flow |
+| path | cycles/op | speedup vs ref oracle |
 |---|---:|---:|
-| ref `strategy + lift_basis + jacobian_add + 6 eval` | 20735016.79 | 1.00x |
-| opt `theta_chain_compute1x` + writeback, packed inputs | 4300555.60 | 4.82x |
-| opt prepare inputs + `theta_chain_compute1x` + writeback | 5551327.95 | 3.74x |
+| ref `strategy + 6 eval`, cached eval inputs | 18442329.64 | 1.00x |
+| opt `theta_chain_compute1x` + writeback, packed inputs | 4313371.43 | 4.28x |
+| opt prepare inputs + `theta_chain_compute1x` + writeback | 5199616.12 | 3.55x |
 
 Opt stage split:
 
 | opt stage | cycles/op |
 |---|---:|
-| prepare inputs feeding `theta_chain_compute1x` | 1249134.15 |
-| `theta_chain_compute1x` only | 4334152.97 |
-| `theta_chain_writeback_ec_point_52` only | 262.20 |
-| separately timed staged total | 5583549.32 |
-| measured compute + writeback | 4300555.60 |
-| measured prepare + compute + writeback | 5551327.95 |
+| prepare inputs feeding `theta_chain_compute1x` | 893102.79 |
+| `theta_chain_compute1x` only | 4380732.07 |
+| `theta_chain_writeback_ec_point_52` only | 242.06 |
+| separately timed staged total | 5274076.92 |
+| measured compute + writeback | 4313371.43 |
+| measured prepare + compute + writeback | 5199616.12 |
 
 Vectorized `(2,2)` strategy comparison:
 
@@ -285,60 +341,66 @@ granularity; the end-to-end compute+writeback row is more stable.
 
 | strategy | avg `theta_chain_compute1x` | median `theta_chain_compute1x` | avg compute + writeback | median compute + writeback |
 |---|---:|---:|---:|---:|
-| ref `strategies[2]` | 4407174.92 | 4300919.87 | 4662669.23 | 4616589.40 |
-| vector `stragey22` | 4600052.22 | 4235091.13 | 4356890.92 | 4351328.07 |
-| speedup, old/new | 0.9581x | 1.0156x | 1.0702x | 1.0610x |
+| ref `strategies[2]` | 4380732.07 | 4307086.15 | 4313371.43 | 4261112.69 |
+| vector `stragey22` | 4363669.22 | 4316772.13 | 4295080.85 | 4240686.31 |
+| speedup, old/new | 1.0039x | 0.9978x | 1.0043x | 1.0048x |
 
 Raw `stragey22` pinned-core runs:
 
 | run | `strategies[2]` compute | `stragey22` compute | compute speedup | `strategies[2]` compute+writeback | `stragey22` compute+writeback | compute+writeback speedup |
 |---:|---:|---:|---:|---:|---:|---:|
-| 1 | 4300919.87 | 4223797.53 | 1.0183x | 5056449.73 | 4176409.00 | 1.2107x |
-| 2 | 4702047.57 | 5361268.00 | 0.8770x | 4314968.57 | 4351328.07 | 0.9916x |
-| 3 | 4218557.33 | 4235091.13 | 0.9961x | 4616589.40 | 4542935.70 | 1.0162x |
+| 1 | 4480384.93 | 4401413.33 | 1.0179x | 4625594.33 | 4575957.47 | 1.0108x |
+| 2 | 4197120.90 | 4214782.67 | 0.9958x | 4277796.17 | 4240895.63 | 1.0087x |
+| 3 | 4242073.00 | 4173051.07 | 1.0165x | 4138106.27 | 4142407.87 | 0.9990x |
+| 4 | 4242226.90 | 4232130.93 | 1.0024x | 4237827.13 | 4264270.07 | 0.9938x |
+| 5 | 4604239.60 | 4564573.50 | 1.0087x | 4137706.00 | 4142547.20 | 0.9988x |
+| 6 | 4588175.73 | 4508881.13 | 1.0176x | 4321577.43 | 4139022.07 | 1.0441x |
+| 7 | 4336520.10 | 4178868.87 | 1.0377x | 4359365.07 | 4178955.63 | 1.0432x |
+| 8 | 4256526.33 | 4140898.60 | 1.0279x | 4227564.60 | 4365912.47 | 0.9683x |
+| 9 | 4582401.00 | 4651421.67 | 0.9852x | 4244429.20 | 4240477.00 | 1.0009x |
+| 10 | 4277652.20 | 4570670.40 | 0.9359x | 4563748.07 | 4660363.07 | 0.9793x |
 
-Ref four-stage split:
+Ref oracle split:
 
 | ref stage | cycles/op | share |
 |---|---:|---:|
-| `theta_chain_comput_strategy` | 16010626.11 | 77.22% |
-| two `lift_basis` calls | 1314563.65 | 6.34% |
-| three Jacobian `ADD` operations | 53533.29 | 0.26% |
-| six `theta_chain_eval_special_case` calls | 3356293.74 | 16.19% |
-
-Excluded ref-side setup diagnostics:
-
-| excluded item | cycles/op | note |
-|---|---:|---|
-| `ec_curve_to_basis_35` for `RS` | 11439021.35 | `eval_dimtwo_isog` internal setup, not in the four-stage comparison total |
-| other setup/copying | 6942.02 | not in the four-stage comparison total |
+| `theta_chain_comput_strategy` | 15293799.72 | 82.93% |
+| six `theta_chain_eval_special_case` calls | 3147578.92 | 17.07% |
+| benchmark loop/copy overhead | 951.00 | 0.01% |
 
 Raw pinned-core runs:
 
-| run | ref four-stage flow | opt compute + writeback | opt full prepare + compute + writeback | speedup compute+writeback | speedup fullprep |
+| run | ref oracle flow | opt compute + writeback | opt full prepare + compute + writeback | speedup compute+writeback | speedup fullprep |
 |---:|---:|---:|---:|---:|---:|
-| 1 | 21202966.29 | 4412975.93 | 5624169.77 | 4.80x | 3.77x |
-| 2 | 20247260.99 | 4248539.37 | 5500764.67 | 4.77x | 3.68x |
-| 3 | 20754823.10 | 4240151.50 | 5529049.40 | 4.89x | 3.75x |
+| 1 | 18717299.00 | 4625594.33 | 5622935.57 | 4.05x | 3.33x |
+| 2 | 18021741.93 | 4277796.17 | 5129122.20 | 4.21x | 3.51x |
+| 3 | 18299705.60 | 4138106.27 | 5114065.33 | 4.42x | 3.58x |
+| 4 | 18045460.23 | 4237827.13 | 5058451.07 | 4.26x | 3.57x |
+| 5 | 19526387.40 | 4137706.00 | 5421202.03 | 4.72x | 3.60x |
+| 6 | 18522621.63 | 4321577.43 | 5088972.67 | 4.29x | 3.64x |
+| 7 | 18314204.50 | 4359365.07 | 5057221.10 | 4.20x | 3.62x |
+| 8 | 17968695.20 | 4227564.60 | 5041503.70 | 4.25x | 3.56x |
+| 9 | 18162898.43 | 4244429.20 | 5087985.30 | 4.28x | 3.57x |
+| 10 | 18844282.53 | 4563748.07 | 5374702.27 | 4.13x | 3.51x |
 
 Input-preparation diagnostics:
 
 | prepare sub-benchmark | cycles/op |
 |---|---:|
-| full prepare | 1346411.34 |
-| kernel/eval RADIX-64 to RADIX-52 conversion | 9251.99 |
-| precomputed point preparation after kernel/eval already RADIX-52 | 1239228.92 |
-| 6-way RADIX-64 batch inversion | 121735.15 |
-| 8-way RADIX-64 batch inversion | 117632.42 |
-| 6-way RADIX-52 batch inversion | 82415.00 |
-| RADIX-64 batch inversion plus affine curve coefficients | 110435.45 |
-| x/y recovery in RADIX-64 fixture path | 2114954.28 |
-| x/y RHS without sqrt | 8365.57 |
-| four RADIX-64 square roots, old path | 2141505.86 |
-| two RADIX-64 square roots | 1106239.63 |
-| two `1/(2yP)` inversions | 104098.21 |
-| 2-way RADIX-52 y recovery from `P` and `PmQ` | 1906.68 |
-| final RADIX-52 output packing | 4459.33 |
+| full prepare | 896961.15 |
+| kernel/eval RADIX-64 to RADIX-52 conversion | 9260.57 |
+| precomputed point preparation after kernel/eval already RADIX-52 | 896333.39 |
+| 6-way RADIX-64 batch inversion | 109890.49 |
+| 8-way RADIX-64 batch inversion | 112998.70 |
+| 6-way RADIX-52 batch inversion | 81802.16 |
+| RADIX-64 batch inversion plus affine curve coefficients | 111827.20 |
+| x/y recovery in RADIX-64 fixture path | 2020829.47 |
+| x/y RHS without sqrt | 8082.06 |
+| four RADIX-64 square roots, old path | 2004397.91 |
+| two RADIX-64 square roots | 996179.33 |
+| two `1/(2yP)` inversions | 101220.86 |
+| 2-way RADIX-52 y recovery from `P` and `PmQ` | 1844.28 |
+| final RADIX-52 output packing | 4111.36 |
 
 ### Gluing step interface comparisons
 
@@ -423,24 +485,26 @@ gain, but the path is still clearly faster than four scalar recoveries.
 Commands:
 
 - Scalar: `taskset -c 8 ./build-ref/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100`
-- Vector/opt: `taskset -c 8 ./build/src/poke/opt/poke_lvl1/test/poke-test_poke_lvl1 100`
+- Vector/opt: `taskset -c 8 ./build-opt-check/src/poke/opt/poke_lvl1/test/poke-test_poke_lvl1 100`
 
-Measured sequentially on 2026-05-28 with `CMAKE_BUILD_TYPE=Release`.  Do not
-run the scalar and vector commands concurrently on the same pinned CPU; doing so
-causes the two benchmark processes to contend for CPU 8 and inflates the cycle
-counts.
+The scalar/ref row is retained from the 2026-05-28 sequential pinned-CPU run.
+The vector/opt row was refreshed on 2026-05-29 after aligning decrypt with the
+`ec_dlog_weil_5_pairing_parallel_52` path and using the default
+`CMAKE_BUILD_TYPE=Release` / `-DNDEBUG` benchmark build.  Do not run the scalar
+and vector commands concurrently on the same pinned CPU; doing so causes the two
+benchmark processes to contend for CPU 8 and inflates the cycle counts.
 
 | operation | scalar/ref cycles/op | vector/opt cycles/op | speedup |
 |---|---:|---:|---:|
-| keygen | 166392966.01 | 120578516.87 | 1.38x |
-| encrypt | 38815754.90 | 10004157.48 | 3.88x |
-| decrypt | 56558371.52 | 52571597.83 | 1.08x |
-| keygen+encrypt+decrypt | 261767092.43 | 183154272.18 | 1.43x |
+| keygen | 167733475.65 | 48166153.41 | 3.48x |
+| encrypt | 39280887.43 | 9667796.28 | 4.06x |
+| decrypt | 56036484.95 | 16110865.62 | 3.48x |
+| keygen+encrypt+decrypt | 263050848.03 | 73944815.31 | 3.56x |
 
 The current lvl1 optimized protocol path improves all three measured
-`poke-test.c` stages in this run; `encrypt` remains the dominant win, and the
-current optimized HD/keygen path moves `keygen` further ahead of the scalar
-reference in this working tree.
+`poke-test.c` stages in this run.  The current optimized keygen and decrypt
+paths now both show multi-x speedups against the scalar reference in this
+working tree, while `encrypt` remains the largest individual stage win.
 
 ### POKE lvl1 production dlog ladder front-end
 

@@ -202,6 +202,7 @@ run_biscalar_tail_case(const char *case_name,
                       (const uint64_t *)l,
                       &eb_a24_52.X,
                       &eb_a24_52.Z,
+                      POWER_OF_2 - 2,
                       &eab_a24_52.X,
                       &eab_a24_52.Z);
 

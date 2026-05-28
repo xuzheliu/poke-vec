@@ -253,19 +253,22 @@ prepare_fixture_kernel52(hd_chain_fixture_t *fixture)
 static int
 prepare_fixture_theta_chain_inputs(hd_chain_fixture_t *fixture)
 {
-    return theta_chain_prepare_compute1x_inputs(&fixture->kernel_X,
-                                                &fixture->kernel_Z,
-                                                &fixture->A24,
-                                                &fixture->C24,
-                                                &fixture->A_lift,
-                                                &fixture->xP,
-                                                &fixture->yP,
-                                                fixture->eval52,
-                                                &fixture->E12,
-                                                &fixture->T1,
-                                                &fixture->T2,
-                                                &fixture->T1m2,
-                                                fixture->eval_input);
+    fp2_52t A_aff[2];
+
+    return theta_chain_prepare_compute1x_inputs_with_affine_A(&fixture->kernel_X,
+                                                              &fixture->kernel_Z,
+                                                              &fixture->A24,
+                                                              &fixture->C24,
+                                                              &fixture->A_lift,
+                                                              &fixture->xP,
+                                                              &fixture->yP,
+                                                              A_aff,
+                                                              fixture->eval52,
+                                                              &fixture->E12,
+                                                              &fixture->T1,
+                                                              &fixture->T2,
+                                                              &fixture->T1m2,
+                                                              fixture->eval_input);
 }
 
 static int compare_xz_projective(const ec_point_t *got, const ec_point_t *want);
@@ -2120,6 +2123,38 @@ bench_ref_chain_protocol_eval_breakdown(const hd_chain_fixture_t *fixture,
 }
 
 static uint64_t
+bench_ref_chain_oracle_eval_breakdown(const hd_chain_fixture_t *fixture,
+                                      int reps,
+                                      ref_chain_breakdown_t *profile)
+{
+    int64_t total_start;
+
+    memset(profile, 0, sizeof(*profile));
+    total_start = cpucycles();
+    for (int r = 0; r < reps; r++) {
+        theta_chain_t chain;
+        theta_couple_point_t out[CHAIN_EVAL_POINTS];
+        int64_t start;
+
+        start = cpucycles();
+        if (!run_ref_chain(&chain, fixture)) {
+            bench_sink ^= 1;
+            continue;
+        }
+        profile->strategy += (uint64_t)(cpucycles() - start);
+
+        start = cpucycles();
+        eval_ref_chain(out, &chain, fixture);
+        profile->theta_eval += (uint64_t)(cpucycles() - start);
+
+        bench_sink ^= out[0].P1.x.re[0];
+        bench_sink ^= out[CHAIN_EVAL_POINTS - 1].P1.x.re[0];
+        free_theta_chain(&chain);
+    }
+    return (uint64_t)(cpucycles() - total_start);
+}
+
+static uint64_t
 bench_opt_theta_chain_compute1x_strategy(const hd_chain_fixture_t *fixture,
                                          int reps,
                                          const int *strategy)
@@ -3654,7 +3689,7 @@ main(int argc, char **argv)
     uint64_t codomain_1x8_cached_cycles =
         bench_codomain_1x8x1x1w(&T8, &D8.c, 0, 1, codomain_reps);
     uint64_t ref_chain_protocol_cycles =
-        bench_ref_chain_protocol_eval_breakdown(&chain_fixture, chain_reps, &ref_chain_breakdown);
+        bench_ref_chain_oracle_eval_breakdown(&chain_fixture, chain_reps, &ref_chain_breakdown);
     uint64_t opt_chain_compute_cycles = bench_opt_theta_chain_compute1x(&chain_fixture, chain_reps);
     uint64_t opt_chain_stragey22_compute_cycles =
         bench_opt_theta_chain_compute1x_strategy(&chain_fixture, chain_reps, stragey22);
@@ -3842,7 +3877,7 @@ main(int argc, char **argv)
            (double)codomain_scalar_cached_cycles / (double)codomain_1x8_cached_cycles,
            codomain_reps,
            bench_sink);
-    printf("hd chain_compute avg %s: ref_protocol_strategy_liftbasis_jacadd_jactoxz_plus_6eval=%.2f opt_radix52_chain_plus_writeback=%.2f speedup_vs_ref_protocol=%.2fx chain_reps=%d sink=%" PRIu64 "\n",
+    printf("hd chain_compute avg %s: ref_oracle_strategy_plus_6eval=%.2f opt_radix52_chain_plus_writeback=%.2f speedup_vs_ref_oracle=%.2fx chain_reps=%d sink=%" PRIu64 "\n",
            BENCH_UNITS,
            ref_chain_protocol_avg,
            opt_chain_avg,
@@ -3859,7 +3894,7 @@ main(int argc, char **argv)
            opt_chain_avg / opt_chain_stragey22_avg,
            chain_reps,
            bench_sink);
-    printf("hd chain_compute_stages avg %s: prepare_inputs=%.2f theta_chain_compute1x=%.2f writeback=%.2f staged_total=%.2f measured_compute_plus_writeback=%.2f measured_prepare_plus_compute_plus_writeback=%.2f speedup_staged_total_vs_ref=%.2fx speedup_measured_fullprep_vs_ref=%.2fx chain_reps=%d sink=%" PRIu64 "\n",
+    printf("hd chain_compute_stages avg %s: prepare_inputs=%.2f theta_chain_compute1x=%.2f writeback=%.2f staged_total=%.2f measured_compute_plus_writeback=%.2f measured_prepare_plus_compute_plus_writeback=%.2f speedup_staged_total_vs_ref_oracle=%.2fx speedup_measured_fullprep_vs_ref_oracle=%.2fx chain_reps=%d sink=%" PRIu64 "\n",
            BENCH_UNITS,
            opt_chain_prepare_input_avg,
            opt_chain_compute_avg,
@@ -3888,7 +3923,7 @@ main(int argc, char **argv)
            100.0 * ref_chain_other_avg / ref_chain_protocol_avg,
            chain_reps,
            bench_sink);
-    printf("hd chain_compute_fullprep avg %s: ref_protocol_strategy_liftbasis_jacadd_jactoxz_plus_6eval=%.2f opt_prepare_inputs=%.2f opt_prepare_pack_plus_radix52_chain_plus_writeback=%.2f opt_fullprep_over_chain_only=%.2f speedup_vs_ref_protocol=%.2fx chain_reps=%d sink=%" PRIu64 "\n",
+    printf("hd chain_compute_fullprep avg %s: ref_oracle_strategy_plus_6eval=%.2f opt_prepare_inputs=%.2f opt_prepare_pack_plus_radix52_chain_plus_writeback=%.2f opt_fullprep_over_chain_only=%.2f speedup_vs_ref_oracle=%.2fx chain_reps=%d sink=%" PRIu64 "\n",
            BENCH_UNITS,
            ref_chain_protocol_avg,
            opt_chain_prepare_input_avg,

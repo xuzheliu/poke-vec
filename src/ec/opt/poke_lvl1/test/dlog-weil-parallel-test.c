@@ -482,11 +482,36 @@ curve_64to52_local(ec_point_52t *dst, const ec_curve_t *src)
     mp_64to52(&dst->Z.im, &src->C.im);
 }
 
+static void
+dirty_fp2_52_raw(fp2_52t *x)
+{
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        x->re[i] += P52[i];
+        x->im[i] += P52[i];
+    }
+}
+
+static void
+dirty_point_52_raw(ec_point_52t *P)
+{
+    dirty_fp2_52_raw(&P->X);
+    dirty_fp2_52_raw(&P->Z);
+}
+
+static void
+dirty_basis_52_raw(ec_basis_52t *basis)
+{
+    dirty_point_52_raw(&basis->P);
+    dirty_point_52_raw(&basis->Q);
+    dirty_point_52_raw(&basis->PmQ);
+}
+
 static int
 run_pairing_52_case(const char *label,
                     const ec_basis_t *source,
                     dlog_fn_t parallel_fn,
-                    dlog_52_fn_t parallel_52_fn)
+                    dlog_52_fn_t parallel_52_fn,
+                    int dirty_raw)
 {
     digit_t baseline_p1[NWORDS_ORDER] = { 0 };
     digit_t baseline_q1[NWORDS_ORDER] = { 0 };
@@ -522,6 +547,11 @@ run_pairing_52_case(const char *label,
     ec_basis_64to52_local(&pq52, &pq);
     ec_basis_64to52_local(&basis52, &basis);
     curve_64to52_local(&curve52, &curve);
+    if (dirty_raw) {
+        dirty_basis_52_raw(&pq52);
+        dirty_basis_52_raw(&basis52);
+        dirty_point_52_raw(&curve52);
+    }
     parallel_52_fn(got_p1, got_q1, got_p2, got_q2, &pq52, &basis52, &curve52);
 
     if (!scalars_equal(baseline_p1, got_p1) ||
@@ -565,11 +595,18 @@ main(void)
     ok &= run_pairing_52_case("ec_dlog_weil_5_pairing_parallel_52",
                               &BASIS_C,
                               ec_dlog_weil_5_pairing_parallel,
-                              ec_dlog_weil_5_pairing_parallel_52);
+                              ec_dlog_weil_5_pairing_parallel_52,
+                              0);
     ok &= run_pairing_52_case("ec_dlog_weil_35_pairing_parallel_52",
                               &BASIS_CHALLENGE,
                               ec_dlog_weil_35_pairing_parallel,
-                              ec_dlog_weil_35_pairing_parallel_52);
+                              ec_dlog_weil_35_pairing_parallel_52,
+                              0);
+    ok &= run_pairing_52_case("ec_dlog_weil_35_pairing_parallel_52_dirty_raw",
+                              &BASIS_CHALLENGE,
+                              ec_dlog_weil_35_pairing_parallel,
+                              ec_dlog_weil_35_pairing_parallel_52,
+                              1);
 
     return ok ? 0 : 1;
 }

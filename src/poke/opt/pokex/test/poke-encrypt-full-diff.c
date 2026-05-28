@@ -447,6 +447,7 @@ main(void)
                       (const uint64_t *)l,
                       &eb_a24.X,
                       &eb_a24.Z,
+                      POWER_OF_2 - 2,
                       &eab_a24.X,
                       &eab_a24.Z);
 

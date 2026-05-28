@@ -513,7 +513,7 @@ static int test_kat_vector(const kat_vector_t *kat)
     
     vec_biscalar_8x1w(vec_R, vec_P, vec_Q, vec_PmQ, 
                       (const uint64_t *)k, (const uint64_t *)l,
-                      &A24plus_1, &C24_1, &A24plus_2, &C24_2);
+                      &A24plus_1, &C24_1, POWER_OF_2, &A24plus_2, &C24_2);
     
     // Convert results back
     ec_point_t vec_result[8];
@@ -620,7 +620,7 @@ static int test_biscalar_8x(void)
     
     vec_biscalar_8x1w(vec_R, vec_P, vec_Q, vec_PmQ, 
                       (const uint64_t *)k, (const uint64_t *)l,
-                      &A24plus_1, &C24_1, &A24plus_2, &C24_2);
+                      &A24plus_1, &C24_1, POWER_OF_2, &A24plus_2, &C24_2);
     
     // Convert results back
     ec_point_t vec_result[8];

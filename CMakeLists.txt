@@ -4,6 +4,11 @@ project(POKE VERSION 1.0 LANGUAGES C)
 set(POKE_VERSION "0")
 set(CMAKE_C_STANDARD 99)
 
+if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+    set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS Debug Release RelWithDebInfo MinSizeRel)
+endif()
+
 include(CTest)
 
 option(ENABLE_STRICT "Build with strict compile options." OFF)

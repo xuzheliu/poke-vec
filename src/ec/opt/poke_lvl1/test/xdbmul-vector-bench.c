@@ -27,6 +27,12 @@ typedef struct xdbmul_vector_input_t
     ec_point_52t PmQ52[8];
     fp2_52t A24plus[8];
     fp2_52t C24[8];
+    ec_point_52t P_norm2[2];
+    ec_point_52t Q_norm2[2];
+    ec_point_52t PpQ_norm2[2];
+    ec_point_52t PmQ_norm2[2];
+    fp2_52t A_affine2[2];
+    xdbmul_1x4x2x1w_package_t pack1x4;
     digit_t k[8][7];
     digit_t l[8][7];
 } xdbmul_vector_input_t;
@@ -196,6 +202,20 @@ prepare_input(xdbmul_vector_input_t *in)
         generate_deterministic_scalar_with_bits(in->k[lane], XDBLMUL_BENCH_BITS, seeds[lane]);
         generate_deterministic_scalar_with_bits(in->l[lane], XDBLMUL_BENCH_BITS, seeds[lane + 8]);
     }
+
+    if (!xDBLMUL_2x4x1x1w_prepare(in->P_norm2, in->Q_norm2, in->PpQ_norm2,
+                                  in->PmQ_norm2, in->A_affine2, in->P52,
+                                  in->Q52, in->PmQ52, in->A24plus, in->C24)) {
+        fprintf(stderr, "xDBLMUL_2x4x1x1w_prepare rejected benchmark input\n");
+        abort();
+    }
+    if (!xDBLMUL_1x4x2x1w_prepare(&in->pack1x4, &in->P52[0], in->k[0],
+                                  &in->Q52[0], in->l[0], &in->PmQ52[0],
+                                  XDBLMUL_BENCH_BITS, &in->A24plus[0],
+                                  &in->C24[0])) {
+        fprintf(stderr, "xDBLMUL_1x4x2x1w_prepare rejected benchmark input\n");
+        abort();
+    }
 }
 
 static void
@@ -228,12 +248,27 @@ run_xdbmul1(const xdbmul_vector_input_t *in, ec_point_52t out[8])
 }
 
 static void
+run_xdbmul1_1x4(const xdbmul_vector_input_t *in, ec_point_52t out[8])
+{
+    xDBLMUL_1x4x2x1w(&out[0], &in->pack1x4);
+}
+
+static void
 run_xdbmul2(const xdbmul_vector_input_t *in, ec_point_52t out[8])
 {
     const unsigned kbits[2] = { XDBLMUL_BENCH_BITS, XDBLMUL_BENCH_BITS };
 
     xDBLMUL_2x_4x2x1w(out, in->P52, in->k, in->Q52, in->l, in->PmQ52,
                       kbits, in->A24plus, in->C24);
+}
+
+static void
+run_xdbmul2_2x4(const xdbmul_vector_input_t *in, ec_point_52t out[8])
+{
+    const unsigned kbits[2] = { XDBLMUL_BENCH_BITS, XDBLMUL_BENCH_BITS };
+
+    xDBLMUL_2x4x1x1w(out, in->P_norm2, in->k, in->Q_norm2, in->l,
+                     in->PpQ_norm2, in->PmQ_norm2, kbits, in->A_affine2);
 }
 
 static void
@@ -250,6 +285,7 @@ run_vec_biscalar_8x(const xdbmul_vector_input_t *in, ec_point_52t out[8])
                       (const uint64_t *)in->k,
                       (const uint64_t *)in->l,
                       &in->A24plus[0], &in->C24[0],
+                      XDBLMUL_BENCH_BITS,
                       &in->A24plus[4], &in->C24[4]);
 }
 
@@ -328,7 +364,9 @@ main(int argc, char **argv)
         { "scalar_xDBLMUL_1x", 1, run_scalar_1x },
         { "scalar_xDBLMUL_2x", 2, run_scalar_2x },
         { "xDBLMUL_1x_4x2x1w", 1, run_xdbmul1 },
+        { "xDBLMUL_1x4x2x1w", 1, run_xdbmul1_1x4 },
         { "xDBLMUL_2x_4x2x1w", 2, run_xdbmul2 },
+        { "xDBLMUL_2x4x1x1w", 2, run_xdbmul2_2x4 },
         { "xDBLMUL_4x_active1", 1, run_xdbmul4 },
         { "xDBLMUL_4x_active2", 2, run_xdbmul4 },
         { "xDBLMUL_4x", 4, run_xdbmul4 },

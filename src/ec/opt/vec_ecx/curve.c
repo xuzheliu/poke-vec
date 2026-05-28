@@ -6,6 +6,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include "fp2.h"
+#include "fp2_52.h"
 
 #ifndef VEC3ISOG_PROFILE
 #define VEC3ISOG_PROFILE 0
@@ -2095,6 +2096,613 @@ xmul8_scalar_swap_mask(const digit_t k[8][7], unsigned bit_index, const digit_t 
     return mask;
 }
 
+
+static void
+xdbmul2_normalize_point(ec_point_52t *R, const ec_point_52t *P, const fp2_52t *inv_z)
+{
+    fp2_52_mul(&R->X, &P->X, inv_z);
+    fp2_52_set_one(&R->Z);
+    fp2_52_normalize(&R->X);
+}
+
+int
+xDBLMUL_2x4x1x1w_prepare(ec_point_52t P_norm[2],
+                         ec_point_52t Q_norm[2],
+                         ec_point_52t PpQ_norm[2],
+                         ec_point_52t PmQ_norm[2],
+                         fp2_52t A_affine[2],
+                         const ec_point_52t P[2],
+                         const ec_point_52t Q[2],
+                         const ec_point_52t PmQ[2],
+                         const fp2_52t A24plus[2],
+                         const fp2_52t C24[2])
+{
+    ec_point_52t PpQ[2];
+    fp2_52t inv[10], two;
+
+    for (int lane = 0; lane < 2; lane++) {
+        if (xdbmul4_point_has_zero_coordinate(&P[lane]) ||
+            xdbmul4_point_has_zero_coordinate(&Q[lane]) ||
+            xdbmul4_point_has_zero_coordinate(&PmQ[lane]) ||
+            xdbmul4_fp2_is_zero_raw(&C24[lane])) {
+            return 0;
+        }
+    }
+
+    xdbmul_xadd_pair_4x2x1w(&PpQ[0], &PpQ[1],
+                            &P[0], &Q[0], &PmQ[0],
+                            &P[1], &Q[1], &PmQ[1]);
+
+    for (int lane = 0; lane < 2; lane++) {
+        if (xdbmul4_point_has_zero_coordinate(&PpQ[lane])) {
+            return 0;
+        }
+        inv[5 * lane + 0] = P[lane].Z;
+        inv[5 * lane + 1] = Q[lane].Z;
+        inv[5 * lane + 2] = PpQ[lane].Z;
+        inv[5 * lane + 3] = PmQ[lane].Z;
+        inv[5 * lane + 4] = C24[lane];
+    }
+
+    fp2_52_batched_inv(inv, 10);
+    fp2_52_set_one(&two);
+    fp2_52_add(&two, &two, &two);
+
+    for (int lane = 0; lane < 2; lane++) {
+        xdbmul2_normalize_point(&P_norm[lane], &P[lane], &inv[5 * lane + 0]);
+        xdbmul2_normalize_point(&Q_norm[lane], &Q[lane], &inv[5 * lane + 1]);
+        xdbmul2_normalize_point(&PpQ_norm[lane], &PpQ[lane], &inv[5 * lane + 2]);
+        xdbmul2_normalize_point(&PmQ_norm[lane], &PmQ[lane], &inv[5 * lane + 3]);
+        fp2_52_mul(&A_affine[lane], &A24plus[lane], &inv[5 * lane + 4]);
+        fp2_52_add(&A_affine[lane], &A_affine[lane], &A_affine[lane]);
+        fp2_52_add(&A_affine[lane], &A_affine[lane], &A_affine[lane]);
+        fp2_52_sub(&A_affine[lane], &A_affine[lane], &two);
+        fp2_52_normalize(&A_affine[lane]);
+    }
+
+    return 1;
+}
+
+int
+xDBLMUL_1x4x2x1w_package(xdbmul_1x4x2x1w_package_t *pack,
+                         const ec_point_52t *P_norm,
+                         const digit_t k[XDBLMUL4_SCALAR_WORDS],
+                         const ec_point_52t *Q_norm,
+                         const digit_t l[XDBLMUL4_SCALAR_WORDS],
+                         const ec_point_52t *PpQ_norm,
+                         const ec_point_52t *PmQ_norm,
+                         unsigned kbits,
+                         const fp2_52t *A_affine)
+{
+    uint8_t sigma[2] = { 0 };
+    ec_point_52t R0, R1, B2, S0, T;
+
+    memset(pack, 0, sizeof(*pack));
+    if (kbits > XDBLMUL4_SCALAR_MAXBITS) {
+        kbits = XDBLMUL4_SCALAR_MAXBITS;
+    }
+    pack->bits = kbits;
+    if (kbits == 0) {
+        xdbmul_small_set_infty(&pack->small_output);
+        return 1;
+    }
+    if (kbits == 1) {
+        if (xdbmul4_fp2_is_zero_raw(&PmQ_norm->Z)) {
+            return 0;
+        }
+        xdbmul_small_select_kbits1(&pack->small_output, P_norm, k, Q_norm, l, PmQ_norm);
+        return 1;
+    }
+    if (xdbmul4_point_has_zero_coordinate(P_norm) ||
+        xdbmul4_point_has_zero_coordinate(Q_norm) ||
+        xdbmul4_point_has_zero_coordinate(PpQ_norm) ||
+        xdbmul4_point_has_zero_coordinate(PmQ_norm)) {
+        return 0;
+    }
+
+    xdbmul_recode_one(pack->r_table, sigma, &pack->k0, &pack->l0, k, l, kbits);
+    xdbmul_small_set_infty(&R0);
+    xdbmul_small_select_point(&R1, P_norm, Q_norm, sigma[0]);
+    xdbmul_small_select_point(&B2, Q_norm, P_norm, sigma[0]);
+
+    pack->XD1[0] = R1.X;
+    pack->XD1[1] = B2.X;
+    pack->XD2[0] = PpQ_norm->X;
+    pack->XD2[1] = PmQ_norm->X;
+    pack->A_affine = *A_affine;
+
+    {
+        const uint8_t b1 = pack->r_table[2 * (kbits - 1u) + 1];
+
+        xdbmul_small_select_point(&S0, &R0, PpQ_norm, b1);
+        xdbmul_small_select_point(&T, PpQ_norm, &R0, b1);
+    }
+    xdbmul4_pack_fp2_ptrs(&pack->M0_L, &S0.X, &S0.Z, &S0.X, &S0.Z);
+    xdbmul4_pack_fp2_ptrs(&pack->M0_R, &R1.X, &R1.Z, &T.X, &T.Z);
+
+    return 1;
+}
+
+int
+xDBLMUL_1x4x2x1w_prepare(xdbmul_1x4x2x1w_package_t *pack,
+                         const ec_point_52t *P,
+                         const digit_t k[XDBLMUL4_SCALAR_WORDS],
+                         const ec_point_52t *Q,
+                         const digit_t l[XDBLMUL4_SCALAR_WORDS],
+                         const ec_point_52t *PmQ,
+                         unsigned kbits,
+                         const fp2_52t *A24plus,
+                         const fp2_52t *C24)
+{
+    ec_point_52t PpQ, PpQ_dummy, P_norm, Q_norm, PpQ_norm, PmQ_norm;
+    fp2_52t inv[5], A_affine, two;
+
+    if (xdbmul4_point_has_zero_coordinate(P) ||
+        xdbmul4_point_has_zero_coordinate(Q) ||
+        xdbmul4_point_has_zero_coordinate(PmQ) ||
+        xdbmul4_fp2_is_zero_raw(C24)) {
+        return 0;
+    }
+
+    xdbmul_xadd_pair_4x2x1w(&PpQ, &PpQ_dummy, P, Q, PmQ, P, Q, PmQ);
+    if (xdbmul4_point_has_zero_coordinate(&PpQ)) {
+        return 0;
+    }
+
+    inv[0] = P->Z;
+    inv[1] = Q->Z;
+    inv[2] = PpQ.Z;
+    inv[3] = PmQ->Z;
+    inv[4] = *C24;
+    fp2_52_batched_inv(inv, 5);
+
+    xdbmul2_normalize_point(&P_norm, P, &inv[0]);
+    xdbmul2_normalize_point(&Q_norm, Q, &inv[1]);
+    xdbmul2_normalize_point(&PpQ_norm, &PpQ, &inv[2]);
+    xdbmul2_normalize_point(&PmQ_norm, PmQ, &inv[3]);
+
+    fp2_52_set_one(&two);
+    fp2_52_add(&two, &two, &two);
+    fp2_52_mul(&A_affine, A24plus, &inv[4]);
+    fp2_52_add(&A_affine, &A_affine, &A_affine);
+    fp2_52_add(&A_affine, &A_affine, &A_affine);
+    fp2_52_sub(&A_affine, &A_affine, &two);
+    fp2_52_normalize(&A_affine);
+
+    return xDBLMUL_1x4x2x1w_package(pack, &P_norm, k, &Q_norm, l,
+                                    &PpQ_norm, &PmQ_norm, kbits, &A_affine);
+}
+
+// INPUT  M0_L slots 0..3: < S0.X | S0.Z | S0.X | S0.Z >.
+// INPUT  M0_R slots 0..3: < S1.X | S1.Z | T.X  | T.Z  >.
+// INPUT  pack: recoded bits, affine x-differences XD1/XD2, and affine A/C.
+int
+xDBLMUL_1x4x2x1w(ec_point_52t *S,
+                 const xdbmul_1x4x2x1w_package_t *pack)
+{
+    const __mmask8 slot1_slot3 = XDBLMUL4_FP2_LANE1_MASK | XDBLMUL4_FP2_LANE3_MASK;
+    const __mmask8 slot2_slot3 = XDBLMUL4_FP2_LANE2_MASK | XDBLMUL4_FP2_LANE3_MASK;
+    const __m512i rin_h2_idx = VSET(7, 6, 3, 2, 7, 6, 5, 4);
+    const __m512i u_s0_idx = VSET(7, 6, 7, 6, 5, 4, 7, 6);
+    const __m512i u_s1_idx = VSET(7, 6, 7, 6, 7, 6, 5, 4);
+    const __m512i sin_h2_idx = VSET(5, 4, 1, 0, 7, 6, 5, 4);
+    const __m512i eps_idx = VSET(7, 6, 5, 4, 1, 0, 1, 0);
+    const __m512i slot0_idx = VSET(7, 6, 7, 6, 7, 6, 7, 6);
+    const __m512i slot1_idx = VSET(5, 4, 5, 4, 5, 4, 5, 4);
+    const __m512i slot2_idx = VSET(3, 2, 3, 2, 3, 2, 3, 2);
+    fp8_52 M0_L = pack->M0_L;
+    fp8_52 M0_R = pack->M0_R;
+    uint8_t sd1 = 0;
+    uint8_t sd2 = 0;
+
+    if (pack->bits <= 1) {
+        *S = pack->small_output;
+        return 1;
+    }
+
+    for (int bit_index = (int)pack->bits - 1; bit_index >= 0; bit_index--) {
+        fp8_52 M0_L_pair, M0_R_pair, L_plus, L_minus, R_plus, R_minus, R_minus_pair;
+        fp8_52 M0_L_h, M0_R_h, C, H2, Rin, U0, U1, U, Rout, Sigma_eps;
+        fp8_52 Sin, S4, M1_L, M1_R, Eps, F, S4_pair, DBL_X_pair, DBL_X;
+        fp8_52 F_pair, F_twice, DBL_Z_pair, DBL_Z, DBL, A1_X, A1_Z, A1;
+        fp8_52 A2_X, A2_Z, A2, Tnext;
+        fp2_52t xD1, xD2, zero;
+        const uint8_t b0 = pack->r_table[2 * (unsigned)bit_index];
+        const uint8_t b1 = pack->r_table[2 * (unsigned)bit_index + 1];
+        const uint8_t q = (uint8_t)(b0 ^ b1);
+        const uint8_t next_b1 = (bit_index > 0) ?
+                                pack->r_table[2 * ((unsigned)bit_index - 1u) + 1] : 0;
+        const __mmask8 qmask = (__mmask8)(((uint8_t)0 - (q & 1u)) & slot2_slot3);
+        const __mmask8 next_mask = (__mmask8)((uint8_t)0 - (next_b1 & 1u));
+
+        sd1 ^= b1;
+        xdbmul_small_select_fp2(&xD1, &pack->XD1[0], &pack->XD1[1], sd1);
+        xdbmul_small_select_fp2(&xD2, &pack->XD2[0], &pack->XD2[1], sd2);
+
+        // M0_L_h = S0- | S0+ | S0- | S0+; M0_R_h = S1+ | S1- | T+ | T-.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            M0_L_pair.limb[i] = VPERM(M0_L.limb[i], 0x4e);
+            M0_R_pair.limb[i] = VPERM(M0_R.limb[i], 0x4e);
+        }
+        fp2_add_4x2x1w(&L_plus, &M0_L, &M0_L_pair);
+        fp2_sub_4x2x1w(&L_minus, &M0_L, &M0_L_pair);
+        fp2_add_4x2x1w(&R_plus, &M0_R, &M0_R_pair);
+        fp2_sub_4x2x1w(&R_minus, &M0_R, &M0_R_pair);
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            R_minus_pair.limb[i] = VPERM(R_minus.limb[i], 0x4e);
+            M0_L_h.limb[i] = VMBLEND(slot1_slot3, L_minus.limb[i], L_plus.limb[i]);
+            M0_R_h.limb[i] = VMBLEND(slot1_slot3, R_plus.limb[i], R_minus_pair.limb[i]);
+        }
+
+        fp2_mul_4x2x1w(&C, &M0_L_h, &M0_R_h);       // C = r00 | r01 | u00 | u01.
+        fp8_cond_sub_p(&C, &C);
+        xdbmul4_pair_sumdiff(&H2, &C);              // H2 = rp | rm | up | um.
+
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            Rin.limb[i] = VPERMV(rin_h2_idx, H2.limb[i]);
+            U0.limb[i] = VPERMV(u_s0_idx, M0_L_h.limb[i]);
+            U1.limb[i] = VPERMV(u_s1_idx, M0_R_h.limb[i]);
+            U.limb[i] = VMBLEND(qmask, U0.limb[i], U1.limb[i]);
+            Rin.limb[i] = VMBLEND(slot2_slot3, Rin.limb[i], U.limb[i]);
+        }                                           // Rin = rp | up | U+ | U-.
+        fp2_sqr_4x2x1w(&Rout, &Rin);                // Rout = rp^2 | up^2 | alpha | beta.
+        fp8_cond_sub_p(&Rout, &Rout);
+        xdbmul4_pair_sumdiff(&Sigma_eps, &Rout);    // Sigma_eps slots 2,3 = sigma,eps.
+
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            Sin.limb[i] = VPERMV(sin_h2_idx, H2.limb[i]);
+            Sin.limb[i] = VMBLEND(slot2_slot3, Sin.limb[i], Sigma_eps.limb[i]);
+        }                                           // Sin = rm | um | sigma | eps.
+        fp2_sqr_4x2x1w(&S4, &Sin);                  // S4 = rm^2 | um^2 | sigma^2 | eps^2.
+        fp8_cond_sub_p(&S4, &S4);
+
+        fp2_52_set_zero(&zero);
+        xdbmul4_pack_fp2_ptrs(&M1_L, &xD1, &xD2, &zero, &pack->A_affine);
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            M1_L.limb[i] = VMBLEND(XDBLMUL4_FP2_LANE2_MASK,
+                                   M1_L.limb[i], Sigma_eps.limb[i]);
+            Eps.limb[i] = VPERMV(eps_idx, Sigma_eps.limb[i]);
+            M1_R.limb[i] = VMBLEND(XDBLMUL4_FP2_LANE2_MASK,
+                                   S4.limb[i], Eps.limb[i]);
+        }                                           // M1 = xD1|xD2|sigma|A times rm^2|um^2|eps|eps^2.
+        fp2_mul_4x2x1w(&F, &M1_L, &M1_R);           // F = A1.Z | A2.Z | sigma*eps | A*eps^2.
+        fp8_cond_sub_p(&F, &F);
+        sd2 ^= q;
+
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            S4_pair.limb[i] = VPERM(S4.limb[i], 0x4e);
+        }
+        fp2_sub_4x2x1w(&DBL_X_pair, &S4, &S4_pair);
+        fp2_add_4x2x1w(&F_twice, &F, &F);
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            F_pair.limb[i] = VPERM(F.limb[i], 0x4e);
+        }
+        fp2_add_4x2x1w(&DBL_Z_pair, &F_twice, &F_pair);
+
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            DBL_X.limb[i] = VPERMV(slot2_idx, DBL_X_pair.limb[i]);
+            DBL_Z.limb[i] = VPERMV(slot2_idx, DBL_Z_pair.limb[i]);
+            DBL.limb[i] = VMBLEND(slot1_slot3, DBL_X.limb[i], DBL_Z.limb[i]);
+
+            A1_X.limb[i] = VPERMV(slot0_idx, Rout.limb[i]);
+            A1_Z.limb[i] = VPERMV(slot0_idx, F.limb[i]);
+            A1.limb[i] = VMBLEND(slot1_slot3, A1_X.limb[i], A1_Z.limb[i]);
+
+            A2_X.limb[i] = VPERMV(slot1_idx, Rout.limb[i]);
+            A2_Z.limb[i] = VPERMV(slot1_idx, F.limb[i]);
+            A2.limb[i] = VMBLEND(slot1_slot3, A2_X.limb[i], A2_Z.limb[i]);
+
+            M0_L.limb[i] = VMBLEND(next_mask, DBL.limb[i], A2.limb[i]);
+            Tnext.limb[i] = VMBLEND(next_mask, A2.limb[i], DBL.limb[i]);
+            M0_R.limb[i] = VMBLEND(slot2_slot3, A1.limb[i], Tnext.limb[i]);
+        }                                           // Next raw M0_L/M0_R boundary.
+    }
+
+    {
+        ec_point_52t R0, R1, R2;
+
+        xdbmul4_unpack_fp2_slot(&R0.X, &M0_L, 0);
+        xdbmul4_unpack_fp2_slot(&R0.Z, &M0_L, 1);
+        xdbmul4_unpack_fp2_slot(&R1.X, &M0_R, 0);
+        xdbmul4_unpack_fp2_slot(&R1.Z, &M0_R, 1);
+        xdbmul4_unpack_fp2_slot(&R2.X, &M0_R, 2);
+        xdbmul4_unpack_fp2_slot(&R2.Z, &M0_R, 3);
+
+        *S = R1;
+        xdbmul_small_select_point(S, S, &R0, (unsigned)((pack->k0 ^ 1u) & (pack->l0 ^ 1u)));
+        xdbmul_small_select_point(S, S, &R2, (unsigned)(pack->k0 & pack->l0));
+    }
+
+    return 1;
+}
+
+// INPUT  M0_L lanes 7..0:
+//   < S0_0.X | S0_0.Z | S0_0.X | S0_0.Z | S0_1.X | S0_1.Z | S0_1.X | S0_1.Z >
+// INPUT  M0_R lanes 7..0:
+//   < S1_0.X | S1_0.Z | T_0.X  | T_0.Z  | S1_1.X | S1_1.Z | T_1.X  | T_1.Z  >
+// INPUT  P_norm,Q_norm,PpQ_norm,PmQ_norm: affine x-only points (Z = 1).
+// INPUT  A_affine: affine Montgomery parameter A/C.
+int
+xDBLMUL_2x4x1x1w(ec_point_52t S[2],
+                 const ec_point_52t P_norm[2],
+                 const digit_t k[2][XDBLMUL4_SCALAR_WORDS],
+                 const ec_point_52t Q_norm[2],
+                 const digit_t l[2][XDBLMUL4_SCALAR_WORDS],
+                 const ec_point_52t PpQ_norm[2],
+                 const ec_point_52t PmQ_norm[2],
+                 const unsigned kbits[2],
+                 const fp2_52t A_affine[2])
+{
+    uint8_t r_table[2][2 * XDBLMUL4_SCALAR_MAXBITS] = {{ 0 }};
+    uint8_t sigma[2][2] = {{ 0 }};
+    uint8_t k0[2] = { 0 }, l0[2] = { 0 };
+    uint8_t sd1[2] = { 0 }, sd2[2] = { 0 };
+    ec_point_52t R[2][3], B2[2];
+    fp2_52t XD1[2][2], XD2[2][2];
+    vfp2_t M0_L, M0_R;
+    unsigned bits0 = kbits[0];
+    unsigned bits1 = kbits[1];
+    unsigned bits;
+
+    if (bits0 > XDBLMUL4_SCALAR_MAXBITS) {
+        bits0 = XDBLMUL4_SCALAR_MAXBITS;
+    }
+    if (bits1 > XDBLMUL4_SCALAR_MAXBITS) {
+        bits1 = XDBLMUL4_SCALAR_MAXBITS;
+    }
+    if (bits0 != bits1) {
+        return 0;
+    }
+    bits = bits0;
+    if (bits == 0) {
+        xdbmul_small_set_infty(&S[0]);
+        xdbmul_small_set_infty(&S[1]);
+        return 1;
+    }
+    if (bits == 1) {
+        for (int lane = 0; lane < 2; lane++) {
+            if (xdbmul4_fp2_is_zero_raw(&PmQ_norm[lane].Z)) {
+                return 0;
+            }
+            xdbmul_small_select_kbits1(&S[lane], &P_norm[lane], k[lane], &Q_norm[lane],
+                                       l[lane], &PmQ_norm[lane]);
+        }
+        return 1;
+    }
+    for (int lane = 0; lane < 2; lane++) {
+        if (xdbmul4_point_has_zero_coordinate(&P_norm[lane]) ||
+            xdbmul4_point_has_zero_coordinate(&Q_norm[lane]) ||
+            xdbmul4_point_has_zero_coordinate(&PpQ_norm[lane]) ||
+            xdbmul4_point_has_zero_coordinate(&PmQ_norm[lane])) {
+            return 0;
+        }
+    }
+
+    for (int lane = 0; lane < 2; lane++) {
+        xdbmul_recode_one(r_table[lane], sigma[lane], &k0[lane], &l0[lane],
+                          k[lane], l[lane], bits);
+        xdbmul_small_set_infty(&R[lane][0]);
+        xdbmul_small_select_point(&R[lane][1], &P_norm[lane], &Q_norm[lane], sigma[lane][0]);
+        xdbmul_small_select_point(&B2[lane], &Q_norm[lane], &P_norm[lane], sigma[lane][0]);
+        R[lane][2] = PpQ_norm[lane];
+        XD1[lane][0] = R[lane][1].X;
+        XD1[lane][1] = B2[lane].X;
+        XD2[lane][0] = PpQ_norm[lane].X;
+        XD2[lane][1] = PmQ_norm[lane].X;
+    }
+
+    {
+        ec_point_52t S0[2], T[2];
+        fp2_52t m0_l_init[8], m0_r_init[8];
+
+        for (int lane = 0; lane < 2; lane++) {
+            const uint8_t b1 = r_table[lane][2 * (bits - 1u) + 1];
+
+            xdbmul_small_select_point(&S0[lane], &R[lane][0], &R[lane][2], b1);
+            xdbmul_small_select_point(&T[lane], &R[lane][2], &R[lane][0], b1);
+        }
+        m0_l_init[7] = S0[0].X; m0_l_init[6] = S0[0].Z;
+        m0_l_init[5] = S0[0].X; m0_l_init[4] = S0[0].Z;
+        m0_l_init[3] = S0[1].X; m0_l_init[2] = S0[1].Z;
+        m0_l_init[1] = S0[1].X; m0_l_init[0] = S0[1].Z;
+        m0_r_init[7] = R[0][1].X; m0_r_init[6] = R[0][1].Z;
+        m0_r_init[5] = T[0].X;    m0_r_init[4] = T[0].Z;
+        m0_r_init[3] = R[1][1].X; m0_r_init[2] = R[1][1].Z;
+        m0_r_init[1] = T[1].X;    m0_r_init[0] = T[1].Z;
+        vfp2_pack_8x1x1x1w(&M0_L, m0_l_init);
+        vfp2_pack_8x1x1x1w(&M0_R, m0_r_init);
+    }
+
+    for (int bit_index = (int)bits - 1; bit_index >= 0; bit_index--) {
+        const __m512i pair_idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
+        const __m512i rin_h2_idx = VSET(7, 5, 5, 4, 3, 1, 1, 0);
+        const __m512i u_s0_idx = VSET(7, 6, 6, 7, 3, 2, 2, 3);
+        const __m512i u_s1_idx = VSET(7, 6, 7, 6, 3, 2, 3, 2);
+        const __m512i sin_h2_idx = VSET(6, 4, 5, 4, 2, 0, 1, 0);
+        const __m512i eps_idx = VSET(7, 6, 4, 4, 3, 2, 0, 0);
+        const __m512i dbl_idx = VSET(5, 5, 5, 5, 1, 1, 1, 1);
+        const __m512i a1_idx = VSET(7, 7, 7, 7, 3, 3, 3, 3);
+        const __m512i a2_idx = VSET(6, 6, 6, 6, 2, 2, 2, 2);
+        vfp2_t M0_L_pair, M0_R_pair, L_plus, L_minus, R_plus, R_minus, R_minus_pair;
+        vfp2_t M0_L_h, M0_R_h, C, C_pair, C_plus, C_diff, C_diff_pair, H2;
+        vfp2_t Rin, U0, U1, U, Rout, Rout_pair, AB_plus, AB_diff, AB_diff_pair, Sigma_eps;
+        vfp2_t Sin, S4, M1_L, M1_R, Eps, F, S4_pair, DBL_X_pair, DBL_X;
+        vfp2_t F_pair, F_twice, DBL_Z_pair, DBL_Z, DBL, A1_X, A1_Z, A1;
+        vfp2_t A2_X, A2_Z, A2, Tnext;
+        fp2_52t xD1[2], xD2[2], m1_l_const[8];
+        uint8_t b0[2], b1[2], q[2], next_b1[2];
+        __mmask8 qmask, next_mask;
+
+        for (int lane = 0; lane < 2; lane++) {
+            b0[lane] = r_table[lane][2 * (unsigned)bit_index];
+            b1[lane] = r_table[lane][2 * (unsigned)bit_index + 1];
+            q[lane] = (uint8_t)(b0[lane] ^ b1[lane]);
+            sd1[lane] ^= b1[lane];
+            xdbmul_small_select_fp2(&xD1[lane], &XD1[lane][0], &XD1[lane][1], sd1[lane]);
+            xdbmul_small_select_fp2(&xD2[lane], &XD2[lane][0], &XD2[lane][1], sd2[lane]);
+            next_b1[lane] = (bit_index > 0) ?
+                            r_table[lane][2 * ((unsigned)bit_index - 1u) + 1] : 0;
+        }
+        qmask = (__mmask8)((((uint8_t)0 - (q[0] & 1u)) & 0x30u) |
+                           (((uint8_t)0 - (q[1] & 1u)) & 0x03u));
+        next_mask = (__mmask8)((((uint8_t)0 - (next_b1[0] & 1u)) & 0xf0u) |
+                               (((uint8_t)0 - (next_b1[1] & 1u)) & 0x0fu));
+
+        // M0_L_h = S0- | S0+ duplicated; M0_R_h = S1+ | S1- and T+ | T-.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            M0_L_pair.re.limb[i] = VPERMV(pair_idx, M0_L.re.limb[i]);
+            M0_L_pair.im.limb[i] = VPERMV(pair_idx, M0_L.im.limb[i]);
+            M0_R_pair.re.limb[i] = VPERMV(pair_idx, M0_R.re.limb[i]);
+            M0_R_pair.im.limb[i] = VPERMV(pair_idx, M0_R.im.limb[i]);
+        }
+        fp2_add_8x1x1w(&L_plus, &M0_L, &M0_L_pair);
+        fp2_sub_8x1x1w(&L_minus, &M0_L, &M0_L_pair);
+        fp2_add_8x1x1w(&R_plus, &M0_R, &M0_R_pair);
+        fp2_sub_8x1x1w(&R_minus, &M0_R, &M0_R_pair);
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            R_minus_pair.re.limb[i] = VPERMV(pair_idx, R_minus.re.limb[i]);
+            R_minus_pair.im.limb[i] = VPERMV(pair_idx, R_minus.im.limb[i]);
+            M0_L_h.re.limb[i] = VMBLEND(0x55, L_minus.re.limb[i], L_plus.re.limb[i]);
+            M0_L_h.im.limb[i] = VMBLEND(0x55, L_minus.im.limb[i], L_plus.im.limb[i]);
+            M0_R_h.re.limb[i] = VMBLEND(0x55, R_plus.re.limb[i], R_minus_pair.re.limb[i]);
+            M0_R_h.im.limb[i] = VMBLEND(0x55, R_plus.im.limb[i], R_minus_pair.im.limb[i]);
+        }
+
+        fp2_mul_8x1x1w(&C, &M0_L_h, &M0_R_h);       // C = r00|r01|u00|u01|r10|r11|u10|u11
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            C_pair.re.limb[i] = VPERMV(pair_idx, C.re.limb[i]);
+            C_pair.im.limb[i] = VPERMV(pair_idx, C.im.limb[i]);
+        }
+        fp2_add_8x1x1w(&C_plus, &C, &C_pair);
+        fp2_sub_8x1x1w(&C_diff, &C, &C_pair);
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            C_diff_pair.re.limb[i] = VPERMV(pair_idx, C_diff.re.limb[i]);
+            C_diff_pair.im.limb[i] = VPERMV(pair_idx, C_diff.im.limb[i]);
+            H2.re.limb[i] = VMBLEND(0x55, C_plus.re.limb[i], C_diff_pair.re.limb[i]);
+            H2.im.limb[i] = VMBLEND(0x55, C_plus.im.limb[i], C_diff_pair.im.limb[i]);
+        }                                             // H2 = rp0|rm0|up0|um0|rp1|rm1|up1|um1
+
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            Rin.re.limb[i] = VPERMV(rin_h2_idx, H2.re.limb[i]);
+            Rin.im.limb[i] = VPERMV(rin_h2_idx, H2.im.limb[i]);
+            U0.re.limb[i] = VPERMV(u_s0_idx, M0_L_h.re.limb[i]);
+            U0.im.limb[i] = VPERMV(u_s0_idx, M0_L_h.im.limb[i]);
+            U1.re.limb[i] = VPERMV(u_s1_idx, M0_R_h.re.limb[i]);
+            U1.im.limb[i] = VPERMV(u_s1_idx, M0_R_h.im.limb[i]);
+            U.re.limb[i] = VMBLEND(qmask, U0.re.limb[i], U1.re.limb[i]);
+            U.im.limb[i] = VMBLEND(qmask, U0.im.limb[i], U1.im.limb[i]);
+            Rin.re.limb[i] = VMBLEND(0x33, Rin.re.limb[i], U.re.limb[i]);
+            Rin.im.limb[i] = VMBLEND(0x33, Rin.im.limb[i], U.im.limb[i]);
+        }                                             // Rin = rp0|up0|U+0|U-0|rp1|up1|U+1|U-1
+        fp2_sqr_8x1x1w(&Rout, &Rin);
+
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            Rout_pair.re.limb[i] = VPERMV(pair_idx, Rout.re.limb[i]);
+            Rout_pair.im.limb[i] = VPERMV(pair_idx, Rout.im.limb[i]);
+        }
+        fp2_add_8x1x1w(&AB_plus, &Rout, &Rout_pair);
+        fp2_sub_8x1x1w(&AB_diff, &Rout, &Rout_pair);
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            AB_diff_pair.re.limb[i] = VPERMV(pair_idx, AB_diff.re.limb[i]);
+            AB_diff_pair.im.limb[i] = VPERMV(pair_idx, AB_diff.im.limb[i]);
+            Sigma_eps.re.limb[i] = VMBLEND(0x11, AB_plus.re.limb[i], AB_diff_pair.re.limb[i]);
+            Sigma_eps.im.limb[i] = VMBLEND(0x11, AB_plus.im.limb[i], AB_diff_pair.im.limb[i]);
+            Sin.re.limb[i] = VPERMV(sin_h2_idx, H2.re.limb[i]);
+            Sin.im.limb[i] = VPERMV(sin_h2_idx, H2.im.limb[i]);
+            Sin.re.limb[i] = VMBLEND(0x33, Sin.re.limb[i], Sigma_eps.re.limb[i]);
+            Sin.im.limb[i] = VMBLEND(0x33, Sin.im.limb[i], Sigma_eps.im.limb[i]);
+        }                                             // Sin = rm0|um0|sigma0|eps0|rm1|um1|sigma1|eps1
+        fp2_sqr_8x1x1w(&S4, &Sin);
+
+        fp2_52_set_zero(&m1_l_const[0]);
+        m1_l_const[7] = xD1[0]; m1_l_const[6] = xD2[0];
+        m1_l_const[5] = m1_l_const[0]; m1_l_const[4] = A_affine[0];
+        m1_l_const[3] = xD1[1]; m1_l_const[2] = xD2[1];
+        m1_l_const[1] = m1_l_const[0]; m1_l_const[0] = A_affine[1];
+        vfp2_pack_8x1x1x1w(&M1_L, m1_l_const);
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            M1_L.re.limb[i] = VMBLEND(0x22, M1_L.re.limb[i], Sigma_eps.re.limb[i]);
+            M1_L.im.limb[i] = VMBLEND(0x22, M1_L.im.limb[i], Sigma_eps.im.limb[i]);
+            Eps.re.limb[i] = VPERMV(eps_idx, Sigma_eps.re.limb[i]);
+            Eps.im.limb[i] = VPERMV(eps_idx, Sigma_eps.im.limb[i]);
+            M1_R.re.limb[i] = VMBLEND(0x22, S4.re.limb[i], Eps.re.limb[i]);
+            M1_R.im.limb[i] = VMBLEND(0x22, S4.im.limb[i], Eps.im.limb[i]);
+        }                                             // M1 = xD1|xD2|sigma|A times rm^2|um^2|eps|eps^2
+        fp2_mul_8x1x1w(&F, &M1_L, &M1_R);
+
+        for (int lane = 0; lane < 2; lane++) {
+            sd2[lane] ^= q[lane];
+        }
+
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            S4_pair.re.limb[i] = VPERMV(pair_idx, S4.re.limb[i]);
+            S4_pair.im.limb[i] = VPERMV(pair_idx, S4.im.limb[i]);
+        }
+        fp2_sub_8x1x1w(&DBL_X_pair, &S4, &S4_pair);
+        fp2_add_8x1x1w(&F_twice, &F, &F);
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            F_pair.re.limb[i] = VPERMV(pair_idx, F.re.limb[i]);
+            F_pair.im.limb[i] = VPERMV(pair_idx, F.im.limb[i]);
+        }
+        fp2_add_8x1x1w(&DBL_Z_pair, &F_twice, &F_pair);
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            DBL_X.re.limb[i] = VPERMV(dbl_idx, DBL_X_pair.re.limb[i]);
+            DBL_X.im.limb[i] = VPERMV(dbl_idx, DBL_X_pair.im.limb[i]);
+            DBL_Z.re.limb[i] = VPERMV(dbl_idx, DBL_Z_pair.re.limb[i]);
+            DBL_Z.im.limb[i] = VPERMV(dbl_idx, DBL_Z_pair.im.limb[i]);
+            DBL.re.limb[i] = VMBLEND(0x55, DBL_X.re.limb[i], DBL_Z.re.limb[i]);
+            DBL.im.limb[i] = VMBLEND(0x55, DBL_X.im.limb[i], DBL_Z.im.limb[i]);
+
+            A1_X.re.limb[i] = VPERMV(a1_idx, Rout.re.limb[i]);
+            A1_X.im.limb[i] = VPERMV(a1_idx, Rout.im.limb[i]);
+            A1_Z.re.limb[i] = VPERMV(a1_idx, F.re.limb[i]);
+            A1_Z.im.limb[i] = VPERMV(a1_idx, F.im.limb[i]);
+            A1.re.limb[i] = VMBLEND(0x55, A1_X.re.limb[i], A1_Z.re.limb[i]);
+            A1.im.limb[i] = VMBLEND(0x55, A1_X.im.limb[i], A1_Z.im.limb[i]);
+
+            A2_X.re.limb[i] = VPERMV(a2_idx, Rout.re.limb[i]);
+            A2_X.im.limb[i] = VPERMV(a2_idx, Rout.im.limb[i]);
+            A2_Z.re.limb[i] = VPERMV(a2_idx, F.re.limb[i]);
+            A2_Z.im.limb[i] = VPERMV(a2_idx, F.im.limb[i]);
+            A2.re.limb[i] = VMBLEND(0x55, A2_X.re.limb[i], A2_Z.re.limb[i]);
+            A2.im.limb[i] = VMBLEND(0x55, A2_X.im.limb[i], A2_Z.im.limb[i]);
+
+            M0_L.re.limb[i] = VMBLEND(next_mask, DBL.re.limb[i], A2.re.limb[i]);
+            M0_L.im.limb[i] = VMBLEND(next_mask, DBL.im.limb[i], A2.im.limb[i]);
+            Tnext.re.limb[i] = VMBLEND(next_mask, A2.re.limb[i], DBL.re.limb[i]);
+            Tnext.im.limb[i] = VMBLEND(next_mask, A2.im.limb[i], DBL.im.limb[i]);
+            M0_R.re.limb[i] = VMBLEND(0x33, A1.re.limb[i], Tnext.re.limb[i]);
+            M0_R.im.limb[i] = VMBLEND(0x33, A1.im.limb[i], Tnext.im.limb[i]);
+        }                                             // Next raw M0_L/M0_R boundary.
+    }
+
+    for (int lane = 0; lane < 2; lane++) {
+        ec_point_52t R0, R1, R2;
+        const int base_lane = (lane == 0) ? 7 : 3;
+
+        get_channel_8x1w(R0.X.re, &M0_L.re, base_lane);
+        get_channel_8x1w(R0.X.im, &M0_L.im, base_lane);
+        get_channel_8x1w(R0.Z.re, &M0_L.re, base_lane - 1);
+        get_channel_8x1w(R0.Z.im, &M0_L.im, base_lane - 1);
+        get_channel_8x1w(R1.X.re, &M0_R.re, base_lane);
+        get_channel_8x1w(R1.X.im, &M0_R.im, base_lane);
+        get_channel_8x1w(R1.Z.re, &M0_R.re, base_lane - 1);
+        get_channel_8x1w(R1.Z.im, &M0_R.im, base_lane - 1);
+        get_channel_8x1w(R2.X.re, &M0_R.re, base_lane - 2);
+        get_channel_8x1w(R2.X.im, &M0_R.im, base_lane - 2);
+        get_channel_8x1w(R2.Z.re, &M0_R.re, base_lane - 3);
+        get_channel_8x1w(R2.Z.im, &M0_R.im, base_lane - 3);
+
+        S[lane] = R1;
+        xdbmul_small_select_point(&S[lane], &S[lane], &R0,
+                                  (unsigned)((k0[lane] ^ 1u) & (l0[lane] ^ 1u)));
+        xdbmul_small_select_point(&S[lane], &S[lane], &R2,
+                                  (unsigned)(k0[lane] & l0[lane]));
+    }
+
+    return 1;
+}
+
 void
 xMUL_8x1x1x1w(ec_point_52t Q[8],
               const ec_point_52t P[8],
@@ -2158,20 +2766,18 @@ xMUL_8x1x1x1w(ec_point_52t Q[8],
 // scalars are publicly bounded by POWER_OF_2 bits.
 // -----------------------------------------------------------------------------
 enum {
-    VEC_BISCALAR_SCALAR_BITS = POWER_OF_2,
-    VEC_BISCALAR_SCALAR_USED_WORDS = (VEC_BISCALAR_SCALAR_BITS + 63) / 64,
-    VEC_BISCALAR_TOP_BITS =
-        VEC_BISCALAR_SCALAR_BITS - 64 * (VEC_BISCALAR_SCALAR_USED_WORDS - 1)
+    VEC_BISCALAR_SCALAR_BITS = POWER_OF_2
 };
 
-static const uint64_t VEC_BISCALAR_TOP_MASK =
-    ~UINT64_C(0) >> (64 - VEC_BISCALAR_TOP_BITS);
-
 static void
-scalar_clear_biscalar_tail_bits_8x1w(uint64_t scalar[NWORDS_ORDER])
+scalar_clear_biscalar_tail_bits_8x1w(uint64_t scalar[NWORDS_ORDER], unsigned kbits)
 {
-    scalar[VEC_BISCALAR_SCALAR_USED_WORDS - 1] &= VEC_BISCALAR_TOP_MASK;
-    for (unsigned w = VEC_BISCALAR_SCALAR_USED_WORDS; w < NWORDS_ORDER; w++) {
+    const unsigned used_words = (kbits + 63u) / 64u;
+    const unsigned top_bits = kbits - 64u * (used_words - 1u);
+    const uint64_t top_mask = ~UINT64_C(0) >> (64u - top_bits);
+
+    scalar[used_words - 1u] &= top_mask;
+    for (unsigned w = used_words; w < NWORDS_ORDER; w++) {
         scalar[w] = 0;
     }
 }
@@ -2180,10 +2786,15 @@ void xDBLMUL_8x1x1x1w(vpoint_proj_t *S,
                       const vpoint_proj_t *P, const uint64_t *k,
                       const vpoint_proj_t *Q, const uint64_t *l,
                       const vpoint_proj_t *PQ,
+                      unsigned kbits,
                       const vfp2_t *A24plus, const vfp2_t *C24)
 {
     const int SCALAR_WORDS = NWORDS_ORDER;
-    const int SCALAR_BITS = VEC_BISCALAR_SCALAR_BITS;
+    if (kbits > VEC_BISCALAR_SCALAR_BITS) {
+        kbits = VEC_BISCALAR_SCALAR_BITS;
+    }
+    assert(kbits > 0);
+    const int SCALAR_BITS = (int)kbits;
 
     // Local scalar storage for recoding (per-lane, scalar bits processed serially)
     uint64_t k_t[8][SCALAR_WORDS], l_t[8][SCALAR_WORDS];
@@ -2201,8 +2812,8 @@ void xDBLMUL_8x1x1x1w(vpoint_proj_t *S,
       memcpy(k_t[lane], k_ptr, SCALAR_WORDS * sizeof(uint64_t));
       memcpy(l_t[lane], l_ptr, SCALAR_WORDS * sizeof(uint64_t));
 
-      scalar_clear_biscalar_tail_bits_8x1w(k_t[lane]);
-      scalar_clear_biscalar_tail_bits_8x1w(l_t[lane]);
+      scalar_clear_biscalar_tail_bits_8x1w(k_t[lane], kbits);
+      scalar_clear_biscalar_tail_bits_8x1w(l_t[lane], kbits);
 
       m0_lane[lane] = (uint8_t)(k_t[lane][0] & 1);
       n0_lane[lane] = (uint8_t)(l_t[lane][0] & 1);
@@ -2216,27 +2827,27 @@ void xDBLMUL_8x1x1x1w(vpoint_proj_t *S,
       // m' = m; if even then m'--
       if (m0_lane[lane] == 0) {
           uint64_t borrow = 0;
-          for (unsigned w = 0; w < VEC_BISCALAR_SCALAR_USED_WORDS; w++) {
+          for (unsigned w = 0; w < (kbits + 63u) / 64u; w++) {
               uint64_t x = k_t[lane][w];
               uint64_t y = 1 + borrow;
               k_t[lane][w] = x - y;
               borrow = (x < y);
               if (!borrow) break;
           }
-          scalar_clear_biscalar_tail_bits_8x1w(k_t[lane]);
+          scalar_clear_biscalar_tail_bits_8x1w(k_t[lane], kbits);
       }
 
       // n' = n; if even then n'--
       if (n0_lane[lane] == 0) {
           uint64_t borrow = 0;
-          for (unsigned w = 0; w < VEC_BISCALAR_SCALAR_USED_WORDS; w++) {
+          for (unsigned w = 0; w < (kbits + 63u) / 64u; w++) {
               uint64_t x = l_t[lane][w];
               uint64_t y = 1 + borrow;
               l_t[lane][w] = x - y;
               borrow = (x < y);
               if (!borrow) break;
           }
-          scalar_clear_biscalar_tail_bits_8x1w(l_t[lane]);
+          scalar_clear_biscalar_tail_bits_8x1w(l_t[lane], kbits);
       }
 
         // Recoding loop (Algorithm lines 11-18, implemented in the same style as your code):
@@ -2261,7 +2872,7 @@ void xDBLMUL_8x1x1x1w(vpoint_proj_t *S,
                 bs2_ip1 = 0;
             } else {
                 uint64_t carry_k = 0, carry_l = 0;
-                for (int w = VEC_BISCALAR_SCALAR_USED_WORDS - 1; w >= 0; w--) {
+                for (int w = (int)((kbits + 63u) / 64u) - 1; w >= 0; w--) {
                     uint64_t xk = k_t[lane][w];
                     uint64_t xl = l_t[lane][w];
 
@@ -2275,8 +2886,8 @@ void xDBLMUL_8x1x1x1w(vpoint_proj_t *S,
                     l_t[lane][w] = nl;
                 }
 
-                scalar_clear_biscalar_tail_bits_8x1w(k_t[lane]);
-                scalar_clear_biscalar_tail_bits_8x1w(l_t[lane]);
+                scalar_clear_biscalar_tail_bits_8x1w(k_t[lane], kbits);
+                scalar_clear_biscalar_tail_bits_8x1w(l_t[lane], kbits);
 
                 bs1_ip1 = (uint8_t)(k_t[lane][0] & 1);
                 bs2_ip1 = (uint8_t)(l_t[lane][0] & 1);
@@ -2396,6 +3007,7 @@ void xDBLMUL_8x1x1x1w(vpoint_proj_t *S,
 }
 
 void vec_biscalar_8x1w(ec_point_52t *S, const ec_point_52t *P, const ec_point_52t *Q, const ec_point_52t *PmQ, const uint64_t *k,const uint64_t *l,const fp2_52t *A24plus, const fp2_52t *C24,
+                                        unsigned kbits,
                                         const fp2_52t *_A24plus, const fp2_52t *_C24)
 {
     int i;
@@ -2420,7 +3032,7 @@ void vec_biscalar_8x1w(ec_point_52t *S, const ec_point_52t *P, const ec_point_52
         vC24.re.limb[i]=_SET(_C24->re[i],_C24->re[i],_C24->re[i],_C24->re[i],C24->re[i],C24->re[i],C24->re[i],C24->re[i]);
         vC24.im.limb[i]=_SET(_C24->im[i],_C24->im[i],_C24->im[i],_C24->im[i],C24->im[i],C24->im[i],C24->im[i],C24->im[i]);
     }
-    xDBLMUL_8x1x1x1w(&R,&vP,k,&vQ,l,&vPmQ,&vA24,&vC24);
+    xDBLMUL_8x1x1x1w(&R,&vP,k,&vQ,l,&vPmQ,kbits,&vA24,&vC24);
     for (i=0;i<8;i++){
     get_channel_8x1w(S[i].X.re,&R.X.re,i);
     get_channel_8x1w(S[i].X.im,&R.X.im,i);

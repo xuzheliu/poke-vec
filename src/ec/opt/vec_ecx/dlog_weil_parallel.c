@@ -811,6 +811,8 @@ normalize_points_i_52(ec_point_52t *points, fp2_52t *ix, int len)
     for (int i = 0; i < len; i++) {
         fp2_52_mul(&ix[i], &points[i].Z, &t[2 * i]);
         fp2_52_mul(&points[i].X, &points[i].X, &t[2 * i + 1]);
+        fp2_52_normalize(&ix[i]);
+        fp2_52_normalize(&points[i].X);
         fp2_52_set_one(&points[i].Z);
     }
 }
@@ -1031,6 +1033,8 @@ lift_two_bases_52(jac_point_52t *P,
     fp2_52_mul(&basis->P.X, &basis->P.X, &inverses[1]);
     fp2_52_mul(A, &curve->X, &inverses[2]);
     fp2_52_mul(A24, A24, &inverses[3]);
+    fp2_52_normalize(A);
+    fp2_52_normalize(A24);
 
     fp2_52_copy(&P->x, &PQ->P.X);
     fp2_52_copy(&Q->x, &PQ->Q.X);
