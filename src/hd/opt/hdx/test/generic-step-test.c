@@ -3,6 +3,9 @@
 #include <ec_params.h>
 #include <hd.h>
 #include <hd_opt.h>
+#include <id2iso.h>
+#include <klpt.h>
+#include <quaternion.h>
 #include <theta_isogenies.h>
 #include <theta_structure.h>
 
@@ -27,11 +30,15 @@ void theta_point_to_montgomery_point(theta_couple_point_t *P12,
 void apply_isomorphism(theta_point_t *res,
                        const theta_splitting_t *out,
                        const theta_point_t *P);
+void gluing_eval_point_special_case(theta_point_t *image,
+                                    const theta_couple_point_t *P,
+                                    const theta_gluing_t *phi);
 static void make_splitting_case(theta_point_t *A, int a, int b, int c, int d);
 
 #define EVAL_POINTS 8
 #define HP_EVAL_POINTS 16
 #define CHAIN_EVAL_POINTS 6
+#define CHAIN_FULL_FIXTURE_CASES 8
 
 typedef struct hd_chain_fixture_t {
     theta_couple_curve_t E12;
@@ -160,6 +167,44 @@ fp2_52to64(fp2_t *out, const fp2_52t *in)
     mp_52to64(&out->im, &in->im);
 }
 
+static int
+fp52_lt_p_local(const fp52_t a)
+{
+    for (int i = FP52_LIMBS - 1; i >= 0; i--) {
+        if (a[i] < P52[i]) {
+            return 1;
+        }
+        if (a[i] > P52[i]) {
+            return 0;
+        }
+    }
+    return 0;
+}
+
+static int
+fp8_52_is_strict_local(const fp8_52 *a)
+{
+    fp52_t lane;
+
+    for (int ch = 0; ch < 8; ch++) {
+        get_channel_8x1w(lane, a, ch);
+        if (!fp52_lt_p_local(lane)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int
+check_fp8_52_strict_local(const char *label, const fp8_52 *a)
+{
+    if (!fp8_52_is_strict_local(a)) {
+        printf("%s is not strictly reduced\n", label);
+        return 0;
+    }
+    return 1;
+}
+
 static void
 point_64to52(ec_point_52t *out, const ec_point_t *in)
 {
@@ -196,126 +241,31 @@ unpack2_fp8_52(fp2_52t out[2], const fp8_52 *in)
     get_channel_8x1w(out[1].im, in, 6);
 }
 
-static int
-theta_chain_prepare_compute1x_packed_inputs(hd_chain_fixture_t *fixture)
-{
-    fp2_52t A52[2], C52[2], inv[8], A_aff52[2], xP52[4], yP52[4], a24[4], c24[4];
-    fp2_52t kernel_X[4], kernel_Z[4], A_lift[4], t52, c2;
-    fp2_52t x_seed52[2], inv_2yP52[2], xQ52[2], xPmQ52[2], recovered_yQ52[2];
-    ec_point_52t kernel52[4], t1m2_52[2];
-    fp8_52 x_seed2, inv_2yP2, xQ2, xPmQ2, A2, recovered_yQ2;
-
-    fp2_64to52(&A52[0], &fixture->E12.E1.A);
-    fp2_64to52(&A52[1], &fixture->E12.E2.A);
-    fp2_64to52(&C52[0], &fixture->E12.E1.C);
-    fp2_64to52(&C52[1], &fixture->E12.E2.C);
-    point_64to52(&kernel52[0], &fixture->T1.P1);
-    point_64to52(&kernel52[1], &fixture->T1.P2);
-    point_64to52(&kernel52[2], &fixture->T2.P1);
-    point_64to52(&kernel52[3], &fixture->T2.P2);
-    point_64to52(&t1m2_52[0], &fixture->T1m2.P1);
-    point_64to52(&t1m2_52[1], &fixture->T1m2.P2);
-
-    inv[0] = C52[0];
-    inv[1] = C52[1];
-    inv[2] = kernel52[0].Z;
-    inv[3] = kernel52[1].Z;
-    inv[4] = kernel52[2].Z;
-    inv[5] = kernel52[3].Z;
-    inv[6] = t1m2_52[0].Z;
-    inv[7] = t1m2_52[1].Z;
-    for (int i = 0; i < 8; i++) {
-        if (fp2_52_is_zero(&inv[i])) {
-            return 0;
-        }
-    }
-    fp2_52_batched_inv(inv, 8);
-
-    fp2_52_mul(&A_aff52[0], &A52[0], &inv[0]);
-    fp2_52_mul(&A_aff52[1], &A52[1], &inv[1]);
-    fp2_52_normalize(&A_aff52[0]);
-    fp2_52_normalize(&A_aff52[1]);
-    for (int lane = 0; lane < 4; lane++) {
-        fp2_52_mul(&xP52[lane], &kernel52[lane].X, &inv[2 + lane]);
-        fp2_52_normalize(&xP52[lane]);
-    }
-    fp2_52_mul(&xPmQ52[0], &t1m2_52[0].X, &inv[6]);
-    fp2_52_mul(&xPmQ52[1], &t1m2_52[1].X, &inv[7]);
-    fp2_52_normalize(&xPmQ52[0]);
-    fp2_52_normalize(&xPmQ52[1]);
-
-    for (int lane = 0; lane < 2; lane++) {
-        fp2_52_sqr(&t52, &xP52[lane]);
-        fp2_52_mul(&yP52[lane], &t52, &A_aff52[lane]);
-        fp2_52_add(&yP52[lane], &yP52[lane], &xP52[lane]);
-        fp2_52_mul(&t52, &t52, &xP52[lane]);
-        fp2_52_add(&yP52[lane], &yP52[lane], &t52);
-        fp2_52_sqrt(&yP52[lane]);
-        fp2_52_normalize(&yP52[lane]);
-        fp2_52_add(&inv_2yP52[lane], &yP52[lane], &yP52[lane]);
-        if (fp2_52_is_zero(&inv_2yP52[lane])) {
-            return 0;
-        }
-    }
-    fp2_52_batched_inv(inv_2yP52, 2);
-    for (int lane = 0; lane < 2; lane++) {
-        fp2_52_normalize(&inv_2yP52[lane]);
-        x_seed52[lane] = xP52[lane];
-        xQ52[lane] = xP52[2 + lane];
-    }
-    pack2_fp8_52(&x_seed2, x_seed52);
-    pack2_fp8_52(&inv_2yP2, inv_2yP52);
-    pack2_fp8_52(&xQ2, xQ52);
-    pack2_fp8_52(&xPmQ2, xPmQ52);
-    pack2_fp8_52(&A2, A_aff52);
-    recover_y_from_p_and_pmQ_2x4x1w(&recovered_yQ2, &x_seed2, &inv_2yP2, &xQ2, &xPmQ2, &A2);
-    unpack2_fp8_52(recovered_yQ52, &recovered_yQ2);
-    yP52[2] = recovered_yQ52[0];
-    yP52[3] = recovered_yQ52[1];
-
-    for (int lane = 0; lane < 4; lane++) {
-        kernel_X[lane] = kernel52[lane].X;
-        kernel_Z[lane] = kernel52[lane].Z;
-        A_lift[lane] = A_aff52[lane & 1];
-    }
-    pack4_fp8_52(&fixture->kernel_X, kernel_X);
-    pack4_fp8_52(&fixture->kernel_Z, kernel_Z);
-    pack4_fp8_52(&fixture->A_lift, A_lift);
-    pack4_fp8_52(&fixture->xP, xP52);
-    pack4_fp8_52(&fixture->yP, yP52);
-
-    fp2_52_add(&c2, &C52[0], &C52[0]);
-    fp2_52_add(&a24[0], &A52[0], &c2);
-    fp2_52_add(&c24[0], &c2, &c2);
-    fp2_52_normalize(&a24[0]);
-    fp2_52_normalize(&c24[0]);
-    a24[2] = a24[0];
-    c24[2] = c24[0];
-
-    fp2_52_add(&c2, &C52[1], &C52[1]);
-    fp2_52_add(&a24[1], &A52[1], &c2);
-    fp2_52_add(&c24[1], &c2, &c2);
-    fp2_52_normalize(&a24[1]);
-    fp2_52_normalize(&c24[1]);
-    a24[3] = a24[1];
-    c24[3] = c24[1];
-    pack4_fp8_52(&fixture->A24, a24);
-    pack4_fp8_52(&fixture->C24, c24);
-    return 1;
-}
-
-static int
-theta_chain_prepare_compute1x_inputs(hd_chain_fixture_t *fixture)
+static void
+prepare_fixture_kernel52(hd_chain_fixture_t *fixture)
 {
     point_64to52(&fixture->kernel[0], &fixture->T1.P1);
     point_64to52(&fixture->kernel[1], &fixture->T1.P2);
     point_64to52(&fixture->kernel[2], &fixture->T2.P1);
     point_64to52(&fixture->kernel[3], &fixture->T2.P2);
-    for (int point = 0; point < CHAIN_EVAL_POINTS; point++) {
-        point_64to52(&fixture->eval52[point].P1, &fixture->eval_input[point].P1);
-        point_64to52(&fixture->eval52[point].P2, &fixture->eval_input[point].P2);
-    }
-    return theta_chain_prepare_compute1x_packed_inputs(fixture);
+}
+
+static int
+prepare_fixture_theta_chain_inputs(hd_chain_fixture_t *fixture)
+{
+    return theta_chain_prepare_compute1x_inputs(&fixture->kernel_X,
+                                                &fixture->kernel_Z,
+                                                &fixture->A24,
+                                                &fixture->C24,
+                                                &fixture->A_lift,
+                                                &fixture->xP,
+                                                &fixture->yP,
+                                                fixture->eval52,
+                                                &fixture->E12,
+                                                &fixture->T1,
+                                                &fixture->T2,
+                                                &fixture->T1m2,
+                                                fixture->eval_input);
 }
 
 static int compare_xz_projective(const ec_point_t *got, const ec_point_t *want);
@@ -957,6 +907,112 @@ compare_theta(const char *name, const theta_point_t got[4], const theta_point_t 
 }
 
 static int
+compare_theta_point_projective(const char *name,
+                               const theta_point_t *got,
+                               const theta_point_t *want,
+                               int point)
+{
+    int base = -1;
+    fp2_t lhs, rhs;
+
+    for (int coord = 0; coord < 4; coord++) {
+        if (!fp2_is_zero(theta_coord_const(got, coord)) &&
+            !fp2_is_zero(theta_coord_const(want, coord))) {
+            base = coord;
+            break;
+        }
+    }
+    if (base < 0) {
+        for (int coord = 0; coord < 4; coord++) {
+            if (!fp2_is_zero(theta_coord_const(got, coord)) ||
+                !fp2_is_zero(theta_coord_const(want, coord))) {
+                printf("%s projective mismatch point=%d no common nonzero coord\n", name, point);
+                return 0;
+            }
+        }
+        return 1;
+    }
+
+    for (int coord = 0; coord < 4; coord++) {
+        fp2_mul(&lhs, theta_coord_const(got, coord), theta_coord_const(want, base));
+        fp2_mul(&rhs, theta_coord_const(want, coord), theta_coord_const(got, base));
+        if (!fp2_is_equal(&lhs, &rhs)) {
+            printf("%s projective mismatch point=%d coord=%d base=%d\n",
+                   name,
+                   point,
+                   coord,
+                   base);
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int
+compare_theta_pair_projective(const char *name,
+                              const theta_point_t got[2],
+                              const theta_point_t want[2])
+{
+    for (int point = 0; point < 2; point++) {
+        if (!compare_theta_point_projective(name, &got[point], &want[point], point)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static void
+test_chain_high_half_to_1x4x2x1w(fp8_52 *out, const theta_point_2x52_t *in)
+{
+    const __m512i high_dup = VSET(7, 7, 6, 6, 5, 5, 4, 4);
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        const __m512i re = VPERMV(high_dup, in->c.re.limb[i]);
+        const __m512i im = VPERMV(high_dup, in->c.im.limb[i]);
+        out->limb[i] = VMBLEND(0xaa, re, im);
+    }
+}
+
+static void
+test_chain_precomp_from_high_null_2x52(vfp2_t *dual_products,
+                                           vfp2_t *null_products,
+                                           const theta_point_2x52_t *current_null)
+{
+    fp8_52 A4, null4, dual4;
+    const __m512i re_idx = VSET(6, 4, 2, 0, 6, 4, 2, 0);
+    const __m512i im_idx = VSET(7, 5, 3, 1, 7, 5, 3, 1);
+
+    test_chain_high_half_to_1x4x2x1w(&A4, current_null);
+    theta_precomp_1x4x2x1w_3m1s(&null4, &dual4, &A4);
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        null_products->re.limb[i] = VPERMV(re_idx, null4.limb[i]);
+        null_products->im.limb[i] = VPERMV(im_idx, null4.limb[i]);
+        dual_products->re.limb[i] = VPERMV(re_idx, dual4.limb[i]);
+        dual_products->im.limb[i] = VPERMV(im_idx, dual4.limb[i]);
+    }
+}
+
+static void
+test_chain_keep_high_half_2x52(theta_point_2x52_t *out, const theta_point_2x52_t *in)
+{
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        out->c.re.limb[i] = VMBLEND(0x0f, in->c.re.limb[i], VZERO);
+        out->c.im.limb[i] = VMBLEND(0x0f, in->c.im.limb[i], VZERO);
+    }
+}
+
+static void
+test_chain_broadcast_eval_I_2x52(theta_point_2x52_t *out, const theta_point_2x52_t *BI)
+{
+    const __m512i low_to_both = VSET(3, 2, 1, 0, 3, 2, 1, 0);
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        out->c.re.limb[i] = VPERMV(low_to_both, BI->c.re.limb[i]);
+        out->c.im.limb[i] = VPERMV(low_to_both, BI->c.im.limb[i]);
+    }
+}
+
+static int
 check_generic_eval_hp_policy(void)
 {
     theta_point_t P[HP_EVAL_POINTS], I[HP_EVAL_POINTS], ref[HP_EVAL_POINTS], got[HP_EVAL_POINTS];
@@ -1276,24 +1332,170 @@ make_protocol_eval_inputs(theta_couple_point_t eval_input[CHAIN_EVAL_POINTS],
     make_protocol_eval_inputs_profile(eval_input, E12, NULL);
 }
 
-static void
+static int
+keygen_fixture_eval_three_vec(ec_curve_t *image,
+                              const ec_isog_odd_t *phi,
+                              ec_point_t *points,
+                              unsigned short length)
+{
+    ec_point_t A24_64;
+    ec_point_52t R_52, A24_52, pts_52[6];
+
+    if (length > 6) {
+        return 0;
+    }
+
+    AC_to_A24(&A24_64, &phi->curve);
+    ec64to52(&R_52, &phi->ker_plus);
+    ec64to52(&A24_52, &A24_64);
+
+    for (unsigned short i = 0; i < length; i++) {
+        ec64to52(&pts_52[i], &points[i]);
+    }
+    for (unsigned short i = length; i < 6; i++) {
+        pts_52[i] = (length == 0) ? R_52 : pts_52[i % length];
+    }
+
+    vec_3isog_strategy(&R_52, &A24_52, pts_52, (uint8_t)phi->degree[0]);
+
+    for (unsigned short i = 0; i < length; i++) {
+        ec52to64(&points[i], &pts_52[i]);
+    }
+    ec52to64(&A24_64, &A24_52);
+    A24_to_AC(image, &A24_64);
+    A24_to_AC(image, &A24_64);
+    image->is_A24_computed_and_normalized = false;
+    return 1;
+}
+
+static int
 make_chain_bench_inputs(theta_couple_curve_t *E12,
                         theta_couple_point_t *T1,
                         theta_couple_point_t *T2,
                         theta_couple_point_t *T1m2,
                         theta_couple_point_t eval_input[CHAIN_EVAL_POINTS])
 {
-    E12->E1 = CURVE_E0;
-    E12->E2 = CURVE_E0;
+    ibz_t q, rhs, deg, A, q_bound, three_m1_order, remainder, inverse;
+    quat_alg_elem_t tau;
+    ec_curve_t curve = CURVE_E0;
+    ec_curve_t E1;
+    ec_basis_t E0_two, E0_three;
+    ec_isog_odd_t isog;
+    ec_point_t test_point;
+    int ok = 0;
+    int found_q = 0;
+
+    ibz_init(&q);
+    ibz_init(&rhs);
+    ibz_init(&deg);
+    ibz_init(&A);
+    ibz_init(&q_bound);
+    ibz_init(&three_m1_order);
+    ibz_init(&remainder);
+    ibz_init(&inverse);
+    quat_alg_elem_init(&tau);
+
+    ibz_div_2exp(&A, &TORSION_PLUS_2POWER, 2);
+    ibz_div_2exp(&q_bound, &TORSION_PLUS_2POWER, 4);
+    for (int i = 0; i < 1000; i++) {
+        ibz_rand_interval(&q, &ibz_const_zero, &q_bound);
+        ibz_sub(&deg, &A, &q);
+        if (ibz_divides(&q, &ibz_const_two) == 0 &&
+            ibz_divides(&q, &ibz_const_three) == 0 &&
+            ibz_divides(&q, &ibz_const_five) == 0 &&
+            ibz_divides(&deg, &ibz_const_three) == 0 &&
+            ibz_divides(&deg, &ibz_const_five) == 0) {
+            found_q = 1;
+            break;
+        }
+    }
+    if (!found_q) {
+        printf("production chain fixture could not find a keygen q\n");
+        goto cleanup;
+    }
+
+    ibz_mul(&rhs, &deg, &q);
+    ibz_mul(&rhs, &rhs, &TORSION_PLUS_3POWER);
+    if (represent_integer(&tau, &rhs, &QUATALG_PINFTY) == 0) {
+        printf("production chain fixture represent_integer failed\n");
+        goto cleanup;
+    }
+
+    copy_point(&E0_two.P, &BASIS_EVEN.P);
+    copy_point(&E0_two.Q, &BASIS_EVEN.Q);
+    copy_point(&E0_two.PmQ, &BASIS_EVEN.PmQ);
+    copy_point(&E0_three.P, &BASIS_THREE.P);
+    copy_point(&E0_three.Q, &BASIS_THREE.Q);
+    copy_point(&E0_three.PmQ, &BASIS_THREE.PmQ);
+
+    endomorphism_application_three_basis(&E0_three, &curve, &tau, POWER_OF_3);
+    endomorphism_application_even_basis(&E0_two, &curve, &tau, POWER_OF_2);
+
+    isog.curve = curve;
+    ibz_div(&three_m1_order, &remainder, &TORSION_PLUS_3POWER, &ibz_const_three);
+    ec_mul_ibz(&test_point, &curve, &three_m1_order, &E0_three.P);
+    if (ec_is_zero(&test_point)) {
+        ec_mul_ibz(&test_point, &curve, &three_m1_order, &E0_three.Q);
+        if (ec_is_zero(&test_point)) {
+            printf("production chain fixture invalid 3^b torsion points\n");
+            goto cleanup;
+        }
+        copy_point(&isog.ker_plus, &E0_three.Q);
+    } else {
+        ec_mul_ibz(&test_point, &curve, &three_m1_order, &E0_three.P);
+        if (ec_is_zero(&test_point)) {
+            printf("production chain fixture invalid 3^b torsion points\n");
+            goto cleanup;
+        }
+        copy_point(&isog.ker_plus, &E0_three.P);
+    }
+    ec_set_zero(&isog.ker_minus);
+    ec_mul_ibz(&test_point, &curve, &three_m1_order, &isog.ker_plus);
+    if (ec_is_zero(&test_point)) {
+        printf("production chain fixture 3-isogeny kernel has wrong order\n");
+        goto cleanup;
+    }
+    isog.degree[0] = POWER_OF_3;
+    for (int i = 1; i < P_LEN + M_LEN; i++) {
+        isog.degree[i] = 0;
+    }
+    if (!keygen_fixture_eval_three_vec(&E1, &isog, (ec_point_t *)&E0_two, 3)) {
+        printf("production chain fixture 3-isogeny evaluation failed\n");
+        goto cleanup;
+    }
+
+    E12->E1 = curve;
+    E12->E2 = E1;
 
     copy_point(&T1->P1, &BASIS_EVEN.P);
     copy_point(&T2->P1, &BASIS_EVEN.Q);
     copy_point(&T1m2->P1, &BASIS_EVEN.PmQ);
-    copy_point(&T1->P2, &BASIS_EVEN.P);
-    copy_point(&T2->P2, &BASIS_EVEN.Q);
-    copy_point(&T1m2->P2, &BASIS_EVEN.PmQ);
+    ec_mul_ibz(&T1->P1, &curve, &q, &T1->P1);
+    ec_mul_ibz(&T2->P1, &curve, &q, &T2->P1);
+    ec_mul_ibz(&T1m2->P1, &curve, &q, &T1m2->P1);
+
+    ibz_invmod(&inverse, &TORSION_PLUS_3POWER, &TORSION_PLUS_2POWER);
+    ec_mul_ibz(&E0_two.P, &E1, &inverse, &E0_two.P);
+    ec_mul_ibz(&E0_two.Q, &E1, &inverse, &E0_two.Q);
+    ec_mul_ibz(&E0_two.PmQ, &E1, &inverse, &E0_two.PmQ);
+    T1->P2 = E0_two.P;
+    T2->P2 = E0_two.Q;
+    T1m2->P2 = E0_two.PmQ;
 
     make_protocol_eval_inputs(eval_input, E12);
+    ok = 1;
+
+cleanup:
+    quat_alg_elem_finalize(&tau);
+    ibz_finalize(&inverse);
+    ibz_finalize(&remainder);
+    ibz_finalize(&three_m1_order);
+    ibz_finalize(&q_bound);
+    ibz_finalize(&A);
+    ibz_finalize(&deg);
+    ibz_finalize(&rhs);
+    ibz_finalize(&q);
+    return ok;
 }
 
 static int
@@ -1305,13 +1507,16 @@ make_opt_chain_fixture(hd_chain_fixture_t *fixture)
     int index = 0;
 
     memset(fixture, 0, sizeof(*fixture));
-    make_chain_bench_inputs(&fixture->E12,
-                            &fixture->T1,
-                            &fixture->T2,
-                            &fixture->T1m2,
-                            fixture->eval_input);
+    if (!make_chain_bench_inputs(&fixture->E12,
+                                 &fixture->T1,
+                                 &fixture->T2,
+                                 &fixture->T1m2,
+                                 fixture->eval_input)) {
+        return 0;
+    }
 
-    if (!theta_chain_prepare_compute1x_inputs(fixture)) {
+    prepare_fixture_kernel52(fixture);
+    if (!prepare_fixture_theta_chain_inputs(fixture)) {
         return 0;
     }
 
@@ -1378,6 +1583,364 @@ eval_ref_chain(theta_couple_point_t out[CHAIN_EVAL_POINTS],
         theta_couple_point_t input = fixture->eval_input[point];
         theta_chain_eval_special_case(&out[point], chain, &input, &E12);
     }
+}
+
+static int
+check_theta_chain_gluing_handoff(const hd_chain_fixture_t *fixture)
+{
+    const int n = POWER_OF_2 - 2;
+    const int *strategy = strategies[2];
+    theta_chain_gluing_debug_t debug;
+    theta_couple_curve_t E12 = fixture->E12;
+    theta_couple_jac_point_t xyT1, xyT2, xyK1, xyK2;
+    theta_couple_jac_point_t points1[HD_OPT_CHAIN_MAX_STACK];
+    theta_couple_jac_point_t points2[HD_OPT_CHAIN_MAX_STACK];
+    theta_point_t Q1[HD_OPT_CHAIN_MAX_STACK], Q2[HD_OPT_CHAIN_MAX_STACK];
+    theta_point_t fixed[CHAIN_EVAL_POINTS];
+    theta_point_t got_pair[2], want_pair[2];
+    theta_point_t got_null[2], got_dual[2];
+    theta_point_t want_null, want_dual;
+    theta_point_2x52_t packed_precomp;
+    theta_point_2x52_t BI, I2;
+    theta_gluing_t phi;
+    theta_isogeny_t step;
+    theta_structure_t codomain;
+    ec_basis_t bas1, bas2;
+    int level[HD_OPT_CHAIN_MAX_STACK] = { 0 };
+    int len_count = 0;
+    int index = 0;
+    size_t len_list;
+    size_t ref_stack_len;
+
+    if (!theta_chain_debug_gluing_handoff(&debug,
+                                          &fixture->kernel_X,
+                                          &fixture->kernel_Z,
+                                          &fixture->A24,
+                                          &fixture->C24,
+                                          &fixture->A_lift,
+                                          &fixture->xP,
+                                          &fixture->yP,
+                                          fixture->eval52,
+                                          n,
+                                          strategy)) {
+        printf("theta_chain_debug_gluing_handoff returned failure\n");
+        return 0;
+    }
+
+    copy_point(&bas1.P, &fixture->T1.P1);
+    copy_point(&bas1.Q, &fixture->T2.P1);
+    copy_point(&bas1.PmQ, &fixture->T1m2.P1);
+    copy_point(&bas2.P, &fixture->T1.P2);
+    copy_point(&bas2.Q, &fixture->T2.P2);
+    copy_point(&bas2.PmQ, &fixture->T1m2.P2);
+
+    lift_basis(&xyT1.P1, &xyT2.P1, &bas1, &E12.E1);
+    lift_basis(&xyT1.P2, &xyT2.P2, &bas2, &E12.E2);
+
+    while (len_count != n - 1 && index < n + 10) {
+        const int d = strategy[index];
+        if (d <= 0 || len_count + d > n - 1) {
+            printf("ref gluing handoff strategy invalid index=%d d=%d len_count=%d\n",
+                   index,
+                   d,
+                   len_count);
+            return 0;
+        }
+        len_count += d;
+        index++;
+    }
+    if (len_count != n - 1) {
+        printf("ref gluing handoff could not match initial strategy length\n");
+        return 0;
+    }
+    len_list = (size_t)index + 1;
+    if (len_list <= 1 || len_list > HD_OPT_CHAIN_MAX_STACK) {
+        printf("ref gluing handoff stack length out of range: %zu\n", len_list);
+        return 0;
+    }
+
+    copy_jac_point(&points1[0].P1, &xyT1.P1);
+    copy_jac_point(&points1[0].P2, &xyT1.P2);
+    copy_jac_point(&points2[0].P1, &xyT2.P1);
+    copy_jac_point(&points2[0].P2, &xyT2.P2);
+    level[0] = 0;
+    for (size_t i = 1; i < len_list; i++) {
+        double_couple_jac_point_iter(&points1[i], strategy[i - 1], &E12, &points1[i - 1]);
+        double_couple_jac_point_iter(&points2[i], strategy[i - 1], &E12, &points2[i - 1]);
+        level[i] = strategy[i - 1];
+    }
+
+    copy_jac_point(&xyK1.P1, &points1[len_list - 1].P1);
+    copy_jac_point(&xyK1.P2, &points1[len_list - 1].P2);
+    copy_jac_point(&xyK2.P1, &points2[len_list - 1].P1);
+    copy_jac_point(&xyK2.P2, &points2[len_list - 1].P2);
+    gluing_comput(&phi, &E12, &xyK1, &xyK2);
+
+    ref_stack_len = len_list - 1;
+    if (debug.generic_stack_len != ref_stack_len) {
+        printf("gluing handoff stack_len mismatch got=%zu want=%zu\n",
+               debug.generic_stack_len,
+               ref_stack_len);
+        return 0;
+    }
+    if (debug.strategy_index != index) {
+        printf("gluing handoff strategy_index mismatch got=%d want=%d\n",
+               debug.strategy_index,
+               index);
+        return 0;
+    }
+    for (size_t i = 0; i < ref_stack_len; i++) {
+        if (debug.level[i] != (uint16_t)level[i]) {
+            printf("gluing handoff level mismatch slot=%zu got=%u want=%d\n",
+                   i,
+                   (unsigned)debug.level[i],
+                   level[i]);
+            return 0;
+        }
+    }
+
+    unpack_2x(got_pair, &debug.current_null);
+    if (!compare_theta_point_projective("gluing handoff current_null",
+                                        &got_pair[0],
+                                        &phi.codomain,
+                                        0)) {
+        return 0;
+    }
+
+    codomain.null_point = phi.codomain;
+    codomain.precomputation = 0;
+    theta_precomputation(&codomain);
+    make_scaled_precomp(&want_null, &want_dual, &codomain);
+    packed_precomp.c = debug.current_null_products;
+    unpack_2x(got_null, &packed_precomp);
+    packed_precomp.c = debug.current_dual_products;
+    unpack_2x(got_dual, &packed_precomp);
+    for (int point = 0; point < 2; point++) {
+        char label[96];
+
+        snprintf(label, sizeof(label), "gluing handoff theta_precomp point=%d", point);
+        if (!compare_precomp(label, &got_null[point], &got_dual[point], &want_null, &want_dual)) {
+            return 0;
+        }
+    }
+
+    unpack_2x(got_pair, &debug.gluing_I);
+    want_pair[0] = phi.precomputation;
+    want_pair[1] = phi.precomputation;
+    if (!compare_theta_pair_projective("gluing handoff gluing_I", got_pair, want_pair)) {
+        return 0;
+    }
+
+    for (int batch = 0; batch < HD_OPT_CHAIN_FIXED_SLOTS; batch++) {
+        char label[96];
+
+        gluing_eval_point_special_case(&want_pair[0], &fixture->eval_input[2 * batch], &phi);
+        gluing_eval_point_special_case(&want_pair[1], &fixture->eval_input[2 * batch + 1], &phi);
+        fixed[2 * batch] = want_pair[0];
+        fixed[2 * batch + 1] = want_pair[1];
+        unpack_2x(got_pair, &debug.slots[batch]);
+        snprintf(label, sizeof(label), "gluing handoff special slot=%d", batch);
+        if (!compare_theta_pair_projective(label, got_pair, want_pair)) {
+            return 0;
+        }
+    }
+
+    for (size_t slot = 0; slot < ref_stack_len; slot++) {
+        char label[96];
+
+        gluing_eval_basis(&want_pair[0], &want_pair[1], &points1[slot], &points2[slot], &E12, &phi);
+        Q1[slot] = want_pair[0];
+        Q2[slot] = want_pair[1];
+        unpack_2x(got_pair, &debug.slots[HD_OPT_CHAIN_FIXED_SLOTS + slot]);
+        snprintf(label, sizeof(label), "gluing handoff stack slot=%zu", slot);
+        if (!compare_theta_pair_projective(label, got_pair, want_pair)) {
+            return 0;
+        }
+    }
+
+    {
+        theta_point_2x52_t current_null = debug.current_null;
+        vfp2_t current_dual_products = debug.current_dual_products;
+        vfp2_t current_null_products = debug.current_null_products;
+        size_t opt_stack = debug.generic_stack_len;
+        size_t scalar_stack = ref_stack_len;
+        int opt_index = debug.strategy_index;
+        int scalar_index = index;
+
+        for (int round = 0; round < n - 1; round++) {
+            int opt_len_count = 0;
+            int scalar_len_count = 0;
+            const int target = n - round - 2;
+            const int bool1 = 0;
+            const int bool2 = (round < n - 2);
+
+            for (size_t slot = 0; slot < opt_stack; slot++) {
+                opt_len_count += debug.level[slot];
+            }
+            while (opt_len_count != target) {
+                if (opt_index >= n + 10 || opt_stack >= HD_OPT_CHAIN_MAX_STACK) {
+                    printf("generic trace opt stack growth out of range round=%d stack=%zu index=%d\n",
+                           round,
+                           opt_stack,
+                           opt_index);
+                    return 0;
+                }
+                const int d = strategy[opt_index];
+                if (d <= 0 || opt_len_count + d > target) {
+                    printf("generic trace opt strategy invalid round=%d index=%d d=%d len=%d target=%d\n",
+                           round,
+                           opt_index,
+                           d,
+                           opt_len_count,
+                           target);
+                    return 0;
+                }
+                debug.slots[HD_OPT_CHAIN_FIXED_SLOTS + opt_stack] =
+                    debug.slots[HD_OPT_CHAIN_FIXED_SLOTS + opt_stack - 1];
+                for (int j = 0; j < d; j++) {
+                    theta_dbl_2x(&debug.slots[HD_OPT_CHAIN_FIXED_SLOTS + opt_stack],
+                                 &debug.slots[HD_OPT_CHAIN_FIXED_SLOTS + opt_stack],
+                                 &current_dual_products,
+                                 &current_null_products);
+                }
+                debug.level[opt_stack] = (uint16_t)d;
+                opt_len_count += d;
+                opt_index++;
+                opt_stack++;
+            }
+
+            for (size_t slot = 0; slot < scalar_stack; slot++) {
+                scalar_len_count += level[slot];
+            }
+            while (scalar_len_count != target) {
+                if (scalar_index >= n + 10 || scalar_stack >= HD_OPT_CHAIN_MAX_STACK) {
+                    printf("generic trace scalar stack growth out of range round=%d stack=%zu index=%d\n",
+                           round,
+                           scalar_stack,
+                           scalar_index);
+                    return 0;
+                }
+                const int d = strategy[scalar_index];
+                if (d <= 0 || scalar_len_count + d > target) {
+                    printf("generic trace scalar strategy invalid round=%d index=%d d=%d len=%d target=%d\n",
+                           round,
+                           scalar_index,
+                           d,
+                           scalar_len_count,
+                           target);
+                    return 0;
+                }
+                double_iter(&Q1[scalar_stack], &codomain, &Q1[scalar_stack - 1], d);
+                double_iter(&Q2[scalar_stack], &codomain, &Q2[scalar_stack - 1], d);
+                level[scalar_stack] = d;
+                scalar_len_count += d;
+                scalar_index++;
+                scalar_stack++;
+            }
+
+            if (opt_stack != scalar_stack || opt_index != scalar_index) {
+                printf("generic trace stack metadata mismatch round=%d opt_stack=%zu scalar_stack=%zu opt_index=%d scalar_index=%d\n",
+                       round,
+                       opt_stack,
+                       scalar_stack,
+                       opt_index,
+                       scalar_index);
+                return 0;
+            }
+            if (opt_stack == 0) {
+                printf("generic trace empty kernel stack before round=%d\n", round);
+                return 0;
+            }
+
+            unpack_2x(got_pair, &debug.slots[HD_OPT_CHAIN_FIXED_SLOTS + opt_stack - 1]);
+            want_pair[0] = Q1[scalar_stack - 1];
+            want_pair[1] = Q2[scalar_stack - 1];
+            {
+                char label[96];
+                snprintf(label, sizeof(label), "generic trace kernel round=%d", round);
+                if (!compare_theta_pair_projective(label, got_pair, want_pair)) {
+                    return 0;
+                }
+            }
+
+            theta_isogeny_comput(&step, &codomain, &Q1[scalar_stack - 1], &Q2[scalar_stack - 1], bool1, bool2);
+            theta_codomain_8torsion_1x8x1x1w(&BI,
+                                             &debug.slots[HD_OPT_CHAIN_FIXED_SLOTS + opt_stack - 1],
+                                             &current_dual_products,
+                                             bool1,
+                                             bool2);
+            unpack_2x(got_pair, &BI);
+            want_pair[0] = step.codomain.null_point;
+            want_pair[1] = step.precomputation;
+            {
+                char label[96];
+                snprintf(label, sizeof(label), "generic trace codomain round=%d", round);
+                if (!compare_theta_pair_projective(label, got_pair, want_pair)) {
+                    return 0;
+                }
+            }
+
+            codomain = step.codomain;
+            opt_stack--;
+            scalar_stack--;
+            test_chain_broadcast_eval_I_2x52(&I2, &BI);
+            if (bool2) {
+                generic_eval_hp(debug.slots, 2 * (HD_OPT_CHAIN_FIXED_SLOTS + opt_stack), &I2);
+            } else {
+                generic_eval_hp_no_h(debug.slots, 2 * (HD_OPT_CHAIN_FIXED_SLOTS + opt_stack), &I2);
+            }
+
+            for (int point = 0; point < CHAIN_EVAL_POINTS; point++) {
+                theta_isogeny_eval(&fixed[point], &step, &fixed[point]);
+            }
+            for (size_t slot = 0; slot < scalar_stack; slot++) {
+                theta_isogeny_eval(&Q1[slot], &step, &Q1[slot]);
+                theta_isogeny_eval(&Q2[slot], &step, &Q2[slot]);
+            }
+
+            for (int batch = 0; batch < HD_OPT_CHAIN_FIXED_SLOTS; batch++) {
+                char label[96];
+
+                want_pair[0] = fixed[2 * batch];
+                want_pair[1] = fixed[2 * batch + 1];
+                unpack_2x(got_pair, &debug.slots[batch]);
+                snprintf(label, sizeof(label), "generic trace fixed round=%d slot=%d", round, batch);
+                if (!compare_theta_pair_projective(label, got_pair, want_pair)) {
+                    return 0;
+                }
+            }
+            for (size_t slot = 0; slot < scalar_stack; slot++) {
+                char label[96];
+
+                want_pair[0] = Q1[slot];
+                want_pair[1] = Q2[slot];
+                unpack_2x(got_pair, &debug.slots[HD_OPT_CHAIN_FIXED_SLOTS + slot]);
+                snprintf(label, sizeof(label), "generic trace stack round=%d slot=%zu", round, slot);
+                if (!compare_theta_pair_projective(label, got_pair, want_pair)) {
+                    return 0;
+                }
+            }
+
+            test_chain_keep_high_half_2x52(&current_null, &BI);
+            if (round + 1 < n - 1) {
+                test_chain_precomp_from_high_null_2x52(&current_dual_products,
+                                                       &current_null_products,
+                                                       &current_null);
+            }
+        }
+
+        {
+            int split_i = -1;
+            int split_j = -1;
+            if (!get_index_splitting_1x(&split_i, &split_j, &current_null)) {
+                printf("generic trace matched projectively, but final opt splitting index is missing\n");
+                return 0;
+            }
+            printf("generic trace final opt splitting i=%d j=%d\n", split_i, split_j);
+        }
+    }
+
+    return 1;
 }
 
 static int
@@ -1688,7 +2251,7 @@ bench_opt_theta_chain_prepare_compute1x_inputs(const hd_chain_fixture_t *fixture
     int64_t start = cpucycles();
 
     for (int r = 0; r < reps; r++) {
-        int ok = theta_chain_prepare_compute1x_inputs(&work);
+        int ok = prepare_fixture_theta_chain_inputs(&work);
 
         bench_sink ^= (uint64_t)ok;
         bench_sink ^= ((uint64_t *)&work.kernel_X.limb[0])[0];
@@ -1710,7 +2273,7 @@ bench_opt_theta_chain_prepare_compute1x_writeback(const hd_chain_fixture_t *fixt
         fp8_52 out_curve;
         int ok;
 
-        ok = theta_chain_prepare_compute1x_inputs(&work);
+        ok = prepare_fixture_theta_chain_inputs(&work);
         if (ok) {
             ok = theta_chain_compute1x(out,
                                        &out_curve,
@@ -1790,16 +2353,40 @@ bench_prepare_kernel_eval_64to52(const hd_chain_fixture_t *fixture, int reps)
 static uint64_t
 bench_prepare_precomputed_points_52(const hd_chain_fixture_t *fixture, int reps)
 {
-    hd_chain_fixture_t work = *fixture;
     int64_t start = cpucycles();
 
     for (int r = 0; r < reps; r++) {
-        int ok = theta_chain_prepare_compute1x_packed_inputs(&work);
+        fp2_52t A52[2], C52[2];
+        ec_point_52t kernel52[4], t1m2_52[2];
+        fp8_52 kernel_X, kernel_Z, A24, C24, A_lift, xP, yP;
+
+        fp2_64to52(&A52[0], &fixture->E12.E1.A);
+        fp2_64to52(&A52[1], &fixture->E12.E2.A);
+        fp2_64to52(&C52[0], &fixture->E12.E1.C);
+        fp2_64to52(&C52[1], &fixture->E12.E2.C);
+        point_64to52(&kernel52[0], &fixture->T1.P1);
+        point_64to52(&kernel52[1], &fixture->T1.P2);
+        point_64to52(&kernel52[2], &fixture->T2.P1);
+        point_64to52(&kernel52[3], &fixture->T2.P2);
+        point_64to52(&t1m2_52[0], &fixture->T1m2.P1);
+        point_64to52(&t1m2_52[1], &fixture->T1m2.P2);
+
+        int ok = theta_chain_prepare_compute1x_inputs_52(&kernel_X,
+                                                          &kernel_Z,
+                                                          &A24,
+                                                          &C24,
+                                                          &A_lift,
+                                                          &xP,
+                                                          &yP,
+                                                          A52,
+                                                          C52,
+                                                          kernel52,
+                                                          t1m2_52);
 
         bench_sink ^= (uint64_t)ok;
-        bench_sink ^= ((uint64_t *)&work.kernel_X.limb[0])[0];
-        bench_sink ^= ((uint64_t *)&work.xP.limb[0])[0];
-        bench_sink ^= ((uint64_t *)&work.A24.limb[0])[0];
+        bench_sink ^= ((uint64_t *)&kernel_X.limb[0])[0];
+        bench_sink ^= ((uint64_t *)&xP.limb[0])[0];
+        bench_sink ^= ((uint64_t *)&A24.limb[0])[0];
     }
     return (uint64_t)(cpucycles() - start);
 }
@@ -2862,6 +3449,10 @@ main(int argc, char **argv)
 
     pack_1x4(&N4, &A[0].null_point);
     theta_precomp_1x4x2x1w(&null4, &dual4, &N4);
+    if (!check_fp8_52_strict_local("theta_precomp_1x4x2x1w null", &null4) ||
+        !check_fp8_52_strict_local("theta_precomp_1x4x2x1w dual", &dual4)) {
+        return 1;
+    }
     unpack_1x4(&got_null, &null4);
     unpack_1x4(&got_dual, &dual4);
     if (!compare_precomp("theta_precomp_1x4x2x1w", &got_null, &got_dual, &want_null, &want_dual)) {
@@ -2877,11 +3468,19 @@ main(int argc, char **argv)
     if (!check_theta_chain_writeback_ec_point_52(P, &split_case)) {
         return 1;
     }
-    if (!make_opt_chain_fixture(&chain_fixture)) {
-        return 1;
-    }
-    if (!check_theta_chain_full_fixture(&chain_fixture)) {
-        return 1;
+    for (int fixture_id = 0; fixture_id < CHAIN_FULL_FIXTURE_CASES; fixture_id++) {
+        if (!make_opt_chain_fixture(&chain_fixture)) {
+            printf("theta_chain full fixture setup failed case=%d\n", fixture_id);
+            return 1;
+        }
+        if (!check_theta_chain_gluing_handoff(&chain_fixture)) {
+            printf("theta_chain gluing handoff failed case=%d\n", fixture_id);
+            return 1;
+        }
+        if (!check_theta_chain_full_fixture(&chain_fixture)) {
+            printf("theta_chain full fixture failed case=%d\n", fixture_id);
+            return 1;
+        }
     }
 
     for (int batch = 0; batch < 4; batch++) {
@@ -2908,6 +3507,11 @@ main(int argc, char **argv)
         pack_4x2x1w(P4d[batch], &P[4 * batch]);
         pack_4x2x1w(I4d[batch], &I[4 * batch]);
         theta_product_point_to_montgomery_4x2x1w(M4d[batch], P4d[batch], I4d[batch]);
+        for (int coord = 0; coord < HD_THETA_MONT_COORDS; coord++) {
+            if (!check_fp8_52_strict_local("theta_product_point_to_montgomery_4x2x1w", &M4d[batch][coord])) {
+                return 1;
+            }
+        }
         unpack_montgomery_4x2x1w(&mont_got[4 * batch], M4d[batch]);
     }
     if (!compare_montgomery_products("theta_product_point_to_montgomery_4x2x1w", mont_got, mont_ref, EVAL_POINTS)) {
@@ -2923,6 +3527,10 @@ main(int argc, char **argv)
     }
 
     theta_precomp_1x4x2x1w_3m1s(&null4_3m1s, &dual4_3m1s, &N4);
+    if (!check_fp8_52_strict_local("theta_precomp_1x4x2x1w_3m1s null", &null4_3m1s) ||
+        !check_fp8_52_strict_local("theta_precomp_1x4x2x1w_3m1s dual", &dual4_3m1s)) {
+        return 1;
+    }
     unpack_1x4(&got_null, &null4_3m1s);
     unpack_1x4(&got_dual, &dual4_3m1s);
     if (!compare_precomp("theta_precomp_1x4x2x1w_3m1s", &got_null, &got_dual, &want_null, &want_dual)) {

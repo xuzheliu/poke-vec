@@ -1,5 +1,6 @@
 #include "poke.h"
 #include <hd.h>
+#include <hd_opt.h>
 #include <endomorphism_action.h>
 #include <torsion_constants.h>
 #include <klpt.h>
@@ -406,8 +407,6 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     // Evaluating the theta-based 2-dim isogeny
     theta_couple_curve_t E01;
     theta_couple_point_t T1, T2, T1m2;
-    theta_chain_t hd_isog;
-
     E01.E1 = curve; E01.E2 = E1;
 
     copy_point(&T1.P1, &BASIS_EVEN.P);
@@ -429,11 +428,9 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     T2.P2 = E0_two.Q;
     T1m2.P2 = E0_two.PmQ;
 
-    theta_chain_comput_strategy(&hd_isog, POWER_OF_2 - 2, &E01, &T1, &T2, &T1m2, strategies[2], 1);
 
-    // Point evaluation via 2-dim isogeny
-    // under our HD optimization we can use x-only as input not lift basis to jacobian.
-    jac_point_t P, Q, R, S, X, Y, T;
+    // Point evaluation via vectorized 2-dim isogeny chain.
+    jac_point_t R, S, X, Y, T;
     ec_basis_t tmp_basis;
     copy_point(&tmp_basis.P, &E0_two.P);
     copy_point(&tmp_basis.Q, &E0_two.Q);
@@ -446,26 +443,170 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     copy_point(&E0_five.Q, &BASIS_C.Q);
     copy_point(&E0_five.PmQ, &BASIS_C.PmQ);
 
-    // lift_basis(&P, &Q, &E0_two, &curve);
     lift_basis(&R, &S, &E0_three, &curve);
     lift_basis(&X, &Y, &E0_five, &curve);
 
-    // P23x = R + X and Q23x = S + Y
+    // P23x = R + X and Q23x = S + Y.
     jac_point_t P23x, Q23x, PmQ23x;
     ADD(&P23x, &R, &X, &curve);
     ADD(&Q23x, &S, &Y, &curve);
     jac_neg(&T, &Q23x);
     ADD(&PmQ23x, &P23x, &T, &curve);
 
-    ec_basis_t eval_points, imPQ23x;
+    ec_basis_t eval_points, imPQ23x, RS;
     jac_to_xz(&eval_points.P, &P23x);
     jac_to_xz(&eval_points.Q, &Q23x);
     jac_to_xz(&eval_points.PmQ, &PmQ23x);
+    ec_curve_to_basis_35(&RS, &E01.E2);
 
-    eval_dimtwo_isog(&hd_isog, &deg, &imPQ23x, &eval_points, &E01, false);
+    theta_couple_point_t chain_eval_input[6];
+    theta_chain_eval_point_52t eval52[6];
+    fp8_52 kernel_X8, kernel_Z8, A248, C248, A_lift8, xP8, yP8, product_curve52;
+    vfp2_t chain_out[HD_OPT_CHAIN_FIXED_SLOTS];
+    ec_point_52t out_curve52[2], out_point1_52[6], out_point2_52[6];
 
-    ibz_t cofactor;
+    for (int point = 0; point < 6; point++) {
+        ec_set_zero(&chain_eval_input[point].P1);
+        ec_set_zero(&chain_eval_input[point].P2);
+    }
+    copy_point(&chain_eval_input[0].P1, &eval_points.P);
+    copy_point(&chain_eval_input[1].P1, &eval_points.Q);
+    copy_point(&chain_eval_input[2].P1, &eval_points.PmQ);
+    copy_point(&chain_eval_input[3].P2, &RS.P);
+    copy_point(&chain_eval_input[4].P2, &RS.Q);
+    copy_point(&chain_eval_input[5].P2, &RS.PmQ);
+
+    if (!theta_chain_prepare_compute1x_inputs(&kernel_X8,
+                                              &kernel_Z8,
+                                              &A248,
+                                              &C248,
+                                              &A_lift8,
+                                              &xP8,
+                                              &yP8,
+                                              eval52,
+                                              &E01,
+                                              &T1,
+                                              &T2,
+                                              &T1m2,
+                                              chain_eval_input)) {
+        return 0;
+    }
+    if (!theta_chain_compute1x(chain_out,
+                               &product_curve52,
+                               &kernel_X8,
+                               &kernel_Z8,
+                               &A248,
+                               &C248,
+                               &A_lift8,
+                               &xP8,
+                               &yP8,
+                               eval52,
+                               POWER_OF_2 - 2,
+                               strategies[2])) {
+        return 0;
+    }
+    theta_chain_writeback_ec_point_52(out_curve52,
+                                      out_point1_52,
+                                      out_point2_52,
+                                      &product_curve52,
+                                      chain_out);
+
+    ec_basis_52t imPQ_basis52, imRS_basis52;
+    imPQ_basis52.P = out_point1_52[0];
+    imPQ_basis52.Q = out_point1_52[1];
+    imPQ_basis52.PmQ = out_point1_52[2];
+    imRS_basis52.P = out_point1_52[3];
+    imRS_basis52.Q = out_point1_52[4];
+    imRS_basis52.PmQ = out_point1_52[5];
+
+    digit_t x1[NWORDS_ORDER] = {0}, x2[NWORDS_ORDER] = {0};
+    digit_t x3[NWORDS_ORDER] = {0}, x4[NWORDS_ORDER] = {0};
+    digit_t x5[NWORDS_ORDER] = {0}, x6[NWORDS_ORDER] = {0};
+    digit_t t[NWORDS_ORDER] = {0};
+    const int nwords = (TORSION_3CPOWER_BYTES * 8 + RADIX) / RADIX;
+    ec_basis_t imPQ_basis64, imRS_basis64;
+    ec_point_t out_curve64_point;
+    ec_curve_t out_curve64;
+
+    // The 52-bit dlog prep is not equivalent on theta-chain writeback points;
+    // keep the vectorized pairing/dlog path but feed it scalar EC objects.
+    ec52to64(&imPQ_basis64.P, &imPQ_basis52.P);
+    ec52to64(&imPQ_basis64.Q, &imPQ_basis52.Q);
+    ec52to64(&imPQ_basis64.PmQ, &imPQ_basis52.PmQ);
+    ec52to64(&imRS_basis64.P, &imRS_basis52.P);
+    ec52to64(&imRS_basis64.Q, &imRS_basis52.Q);
+    ec52to64(&imRS_basis64.PmQ, &imRS_basis52.PmQ);
+    ec52to64(&out_curve64_point, &out_curve52[0]);
+    fp2_copy(&out_curve64.A, &out_curve64_point.x);
+    fp2_copy(&out_curve64.C, &out_curve64_point.z);
+    out_curve64.is_A24_computed_and_normalized = false;
+    ec_dlog_weil_35_pairing_parallel(x1, x2, x3, x4, &imRS_basis64, &imPQ_basis64, &out_curve64);
+    mp_add(x5, x1, THREE_FIVE_pF, nwords);
+    mp_sub(t, x5, x3, nwords);
+    if (mp_compare(t, THREE_FIVE_pF, nwords) != -1) {
+        mp_sub(x5, t, THREE_FIVE_pF, nwords);
+    } else {
+        memcpy(x5, t, NWORDS_ORDER * RADIX / 8);
+    }
+
+    mp_add(x6, x2, THREE_FIVE_pF, nwords);
+    mp_sub(t, x6, x4, nwords);
+    if (mp_compare(t, THREE_FIVE_pF, nwords) != -1) {
+        mp_sub(x6, t, THREE_FIVE_pF, nwords);
+    } else {
+        memcpy(x6, t, NWORDS_ORDER * RADIX / 8);
+    }
+
+    ec_basis_52t RS52;
+    ec_point_t E2_A24;
+    ec_point_52t E2_A24_52, imPQ23x52[3];
+    ec_point_52t db_P[2], db_Q[2], db_PmQ[2];
+    fp2_52t db_A24[2], db_C24[2];
+    digit_t db_k[2][NWORDS_ORDER] = {{0}};
+    digit_t db_l[2][NWORDS_ORDER] = {{0}};
+    const unsigned db_kbits[2] = { TORSION_3CPOWER_BYTES * 8, TORSION_3CPOWER_BYTES * 8 };
+
+    ec64to52(&RS52.P, &RS.P);
+    ec64to52(&RS52.Q, &RS.Q);
+    ec64to52(&RS52.PmQ, &RS.PmQ);
+    AC_to_A24(&E2_A24, &E01.E2);
+    ec64to52(&E2_A24_52, &E2_A24);
+
+    db_P[0] = RS52.P;
+    db_P[1] = RS52.P;
+    db_Q[0] = RS52.Q;
+    db_Q[1] = RS52.Q;
+    db_PmQ[0] = RS52.PmQ;
+    db_PmQ[1] = RS52.PmQ;
+    db_A24[0] = E2_A24_52.X;
+    db_A24[1] = E2_A24_52.X;
+    db_C24[0] = E2_A24_52.Z;
+    db_C24[1] = E2_A24_52.Z;
+    memcpy(db_k[0], x1, sizeof(x1));
+    memcpy(db_l[0], x2, sizeof(x2));
+    memcpy(db_k[1], x3, sizeof(x3));
+    memcpy(db_l[1], x4, sizeof(x4));
+
+    if (!xDBLMUL_2x_4x2x1w(imPQ23x52, db_P, db_k, db_Q, db_l, db_PmQ,
+                            db_kbits, db_A24, db_C24)) {
+        return 0;
+    }
+    if (!xDBLMUL_1x_4x2x1w(&imPQ23x52[2],
+                            &RS52.P,
+                            x5,
+                            &RS52.Q,
+                            x6,
+                            &RS52.PmQ,
+                            TORSION_3CPOWER_BYTES * 8,
+                            &E2_A24_52.X,
+                            &E2_A24_52.Z)) {
+        return 0;
+    }
+    ec52to64(&imPQ23x.P, &imPQ23x52[0]);
+    ec52to64(&imPQ23x.Q, &imPQ23x52[1]);
+    ec52to64(&imPQ23x.PmQ, &imPQ23x52[2]);
     // Compute X_A, Y_B
+    ibz_t cofactor;
     ibz_init(&cofactor);
     ibz_invmod(&cofactor, &TORSION_PLUS_23POWER, &TORSION_PLUS_CPOWER);
     ibz_mul(&cofactor, &cofactor, &TORSION_PLUS_23POWER);

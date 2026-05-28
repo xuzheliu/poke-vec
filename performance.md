@@ -422,20 +422,25 @@ gain, but the path is still clearly faster than four scalar recoveries.
 
 Commands:
 
-- Scalar: `taskset -c 8 ./build-ref/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 10`
-- Vector/opt: `taskset -c 8 ./build/src/poke/opt/poke_lvl1/test/poke-test_poke_lvl1 10`
+- Scalar: `taskset -c 8 ./build-ref/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100`
+- Vector/opt: `taskset -c 8 ./build/src/poke/opt/poke_lvl1/test/poke-test_poke_lvl1 100`
+
+Measured sequentially on 2026-05-28 with `CMAKE_BUILD_TYPE=Release`.  Do not
+run the scalar and vector commands concurrently on the same pinned CPU; doing so
+causes the two benchmark processes to contend for CPU 8 and inflates the cycle
+counts.
 
 | operation | scalar/ref cycles/op | vector/opt cycles/op | speedup |
 |---|---:|---:|---:|
-| keygen | 161495719.30 | 151637308.80 | 1.07x |
-| encrypt | 38936836.50 | 10208061.30 | 3.81x |
-| decrypt | 55908886.90 | 51570073.30 | 1.08x |
-| keygen+encrypt+decrypt | 256341442.70 | 213415443.40 | 1.20x |
+| keygen | 166392966.01 | 120578516.87 | 1.38x |
+| encrypt | 38815754.90 | 10004157.48 | 3.88x |
+| decrypt | 56558371.52 | 52571597.83 | 1.08x |
+| keygen+encrypt+decrypt | 261767092.43 | 183154272.18 | 1.43x |
 
 The current lvl1 optimized protocol path improves all three measured
 `poke-test.c` stages in this run; `encrypt` remains the dominant win, and the
-new dlog pairing front-end now also moves `keygen` and `decrypt` ahead of the
-scalar reference.
+current optimized HD/keygen path moves `keygen` further ahead of the scalar
+reference in this working tree.
 
 ### POKE lvl1 production dlog ladder front-end
 

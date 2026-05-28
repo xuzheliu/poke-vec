@@ -5,6 +5,7 @@
 #include <curve.h>
 #include <hd.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #define HD_OPT_CHAIN_FIXED_SLOTS 3
 #define HD_OPT_CHAIN_MAX_STACK 256
@@ -118,6 +119,17 @@ typedef struct theta_chain_eval_point_52t {
     ec_point_52t P2;
 } theta_chain_eval_point_52t;
 
+typedef struct theta_chain_gluing_debug_t {
+    theta_point_2x52_t current_null;
+    vfp2_t current_dual_products;
+    vfp2_t current_null_products;
+    theta_point_2x52_t gluing_I;
+    theta_point_2x52_t slots[HD_OPT_CHAIN_FIXED_SLOTS + HD_OPT_CHAIN_MAX_STACK];
+    uint16_t level[HD_OPT_CHAIN_MAX_STACK];
+    size_t generic_stack_len;
+    int strategy_index;
+} theta_chain_gluing_debug_t;
+
 void gluing_product_to_theta_2x(theta_point_2x52_t *out,
                                 const vfp2_t P[HD_THETA_PRODUCT_2X_WORDS],
                                 const vfp2_t N[HD_THETA_MATRIX_COLUMNS]);
@@ -193,6 +205,30 @@ void theta_product_point_to_montgomery_4x2x1w(fp8_52 out[HD_THETA_MONT_COORDS],
 void theta_product_point_to_montgomery_8x(vfp2_t out[HD_THETA_MONT_COORDS],
                                           const vfp2_t P[HD_THETA_COORDS],
                                           const vfp2_t A[HD_THETA_COORDS]);
+int theta_chain_prepare_compute1x_inputs_52(fp8_52 *kernel_X,
+                                             fp8_52 *kernel_Z,
+                                             fp8_52 *A24,
+                                             fp8_52 *C24,
+                                             fp8_52 *A_lift,
+                                             fp8_52 *xP,
+                                             fp8_52 *yP,
+                                             const fp2_52t A[2],
+                                             const fp2_52t C[2],
+                                             const ec_point_52t kernel[4],
+                                             const ec_point_52t t1m2[2]);
+int theta_chain_prepare_compute1x_inputs(fp8_52 *kernel_X,
+                                         fp8_52 *kernel_Z,
+                                         fp8_52 *A24,
+                                         fp8_52 *C24,
+                                         fp8_52 *A_lift,
+                                         fp8_52 *xP,
+                                         fp8_52 *yP,
+                                         theta_chain_eval_point_52t eval52[6],
+                                         const theta_couple_curve_t *E12,
+                                         const theta_couple_point_t *T1,
+                                         const theta_couple_point_t *T2,
+                                         const theta_couple_point_t *T1m2,
+                                         const theta_couple_point_t eval_input[6]);
 int theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
                           fp8_52 *out_curve,
                           const fp8_52 *kernel_X,
@@ -205,6 +241,17 @@ int theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
                           const theta_chain_eval_point_52t eval[6],
                           int e,
                           const int *strategy);
+int theta_chain_debug_gluing_handoff(theta_chain_gluing_debug_t *debug,
+                                     const fp8_52 *kernel_X,
+                                     const fp8_52 *kernel_Z,
+                                     const fp8_52 *A24,
+                                     const fp8_52 *C24,
+                                     const fp8_52 *A_lift,
+                                     const fp8_52 *xP,
+                                     const fp8_52 *yP,
+                                     const theta_chain_eval_point_52t eval[6],
+                                     int e,
+                                     const int *strategy);
 void theta_chain_writeback_ec_point_52(ec_point_52t out_curve[2],
                                       ec_point_52t out_point1[6],
                                       ec_point_52t out_point2[6],
@@ -230,6 +277,12 @@ int get_index_splitting_1x(int *out_i,
 void theta_generic_eval_2x(theta_point_2x52_t *out,
                            const theta_point_2x52_t *P,
                            const theta_point_2x52_t *I);
+void theta_generic_eval_2x_no_h(theta_point_2x52_t *out,
+                                const theta_point_2x52_t *P,
+                                const theta_point_2x52_t *I);
+void theta_generic_eval_4x_no_h(vfp2_t out[HD_THETA_POINT_4X_WORDS],
+                                const vfp2_t P[HD_THETA_POINT_4X_WORDS],
+                                const vfp2_t I[HD_THETA_POINT_4X_WORDS]);
 void theta_generic_eval_4x(vfp2_t out[HD_THETA_POINT_4X_WORDS],
                            const vfp2_t P[HD_THETA_POINT_4X_WORDS],
                            const vfp2_t I[HD_THETA_POINT_4X_WORDS]);
@@ -239,5 +292,8 @@ void theta_generic_eval_8x(vfp2_t out[HD_THETA_COORDS],
 void generic_eval_hp(theta_point_2x52_t slots[],
                      size_t point_count,
                      const theta_point_2x52_t *I);
+void generic_eval_hp_no_h(theta_point_2x52_t slots[],
+                          size_t point_count,
+                          const theta_point_2x52_t *I);
 
 #endif

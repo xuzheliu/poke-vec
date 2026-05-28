@@ -89,6 +89,9 @@ if(ENABLE_TESTS)
         ${INC_GF_OPT}
         ${INC_GF_VEC_POKE_LVL1}
         ${INC_INTBIG}
+        ${INC_QUATERNION}
+        ${INC_KLPT}
+        ${INC_ID2ISO}
         ${INC_COMMON}
         ${INC_PRECOMP_POKE_LVL1}
         ${INC_PUBLIC}
@@ -97,6 +100,9 @@ if(ENABLE_TESTS)
         ${LIB_HD_POKE_LVL1}
         ${LIB_EC_POKE_LVL1}
         ${LIB_GF_POKE_LVL1}
+        ${LIB_ID2ISO_POKE_LVL1}
+        ${LIB_KLPT_POKE_LVL1}
+        ${LIB_QUATERNION}
         ${LIB_INTBIG}
         ${GMP}
         poke_common_sys

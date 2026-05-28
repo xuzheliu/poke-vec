@@ -1897,12 +1897,12 @@ theta_chain_comput_strategy(theta_chain_t *out,
         // computing the next step
         if (i == n - 3) {
             if (eight_above) {
-                theta_isogeny_comput(&out->steps[i], &codomain, &R1, &R2, 0, 0);
+                theta_isogeny_comput(&out->steps[i], &codomain, &R1, &R2, 0, 1);
             }
 
         } else if (i == n - 2) {
             if (eight_above) {
-                theta_isogeny_comput(&out->steps[i], &codomain, &R1, &R2, 1, 0);
+                theta_isogeny_comput(&out->steps[i], &codomain, &R1, &R2, 0, 0);
             }
 
         } else {

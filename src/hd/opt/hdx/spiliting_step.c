@@ -282,6 +282,10 @@ theta_product_point_to_montgomery_4x2x1w(fp8_52 out[HD_THETA_MONT_COORDS],
     fp2_mul_4x2x1w(&t1, &A[HD_THETA_COORD_X], &P[HD_THETA_COORD_Y]); // t1 = a*y.
     fp2_mul_4x2x1w(&t2, &A[HD_THETA_COORD_T], &P[HD_THETA_COORD_Y]); // t2 = d*y.
     fp2_mul_4x2x1w(&t3, &A[HD_THETA_COORD_Y], &P[HD_THETA_COORD_T]); // t3 = b*t.
+    fp8_cond_sub_p(&t0, &t0);
+    fp8_cond_sub_p(&t1, &t1);
+    fp8_cond_sub_p(&t2, &t2);
+    fp8_cond_sub_p(&t3, &t3);
 
     fp2_add_4x2x1w(&out[HD_THETA_MONT_X1], &t0, &t1); // X1 = b*x + a*y.
     fp2_sub_4x2x1w(&out[HD_THETA_MONT_Z1], &t1, &t0); // Z1 = a*y - b*x.
@@ -323,6 +327,27 @@ fp2_zero_mask_8x1x1w(const vfp2_t *A)
     return _mm512_cmpeq_epi64_mask(acc, VZERO);
 }
 
+#if defined(__GNUC__) || defined(__clang__)
+#define HD_OPT_MAYBE_UNUSED __attribute__((unused))
+#else
+#define HD_OPT_MAYBE_UNUSED
+#endif
+
+// Lazy-reduction zero test for carry-propagated lanes in [0, 2p).
+// In that range, a field element is zero mod p iff its representation is 0 or p.
+static HD_OPT_MAYBE_UNUSED __mmask8
+fp8_zero_mod_p_mask_8x1x1w(const fp8_52 *A)
+{
+    __m512i acc_zero = A->limb[0];
+    __mmask8 is_p = _mm512_cmpeq_epi64_mask(A->limb[0], fp_broadcast_u64(P52[0]));
+
+    for (int i = 1; i < FP52_LIMBS; i++) {
+        acc_zero = VOR(acc_zero, A->limb[i]);
+        is_p &= _mm512_cmpeq_epi64_mask(A->limb[i], fp_broadcast_u64(P52[i]));
+    }
+    return _mm512_cmpeq_epi64_mask(acc_zero, VZERO) | is_p;
+}
+
 int
 get_index_splitting_1x(int *out_i, int *out_j, const theta_point_2x52_t *A)
 {
@@ -335,6 +360,9 @@ get_index_splitting_1x(int *out_i, int *out_j, const theta_point_2x52_t *A)
     // Candidate packing is not the reference order. Build a 10-bit scalar mask
     // from the lane-zero masks, then use ctz to match splitting_comput()'s
     // first-zero semantics.
+    // Future lazy-reduction chains with carry-propagated candidates in [0, 2p)
+    // should replace these strict physical-zero masks with
+    // fp8_zero_mod_p_mask_8x1x1w(&C*.re) & fp8_zero_mod_p_mask_8x1x1w(&C*.im).
     const uint32_t c0 = (uint32_t)fp2_zero_mask_8x1x1w(&C0);
     const uint32_t c1 = (uint32_t)fp2_zero_mask_8x1x1w(&C1) & 0xc0u;
     const uint32_t zero_candidates =

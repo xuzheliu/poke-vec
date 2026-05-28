@@ -1,0 +1,1 @@
+- [ ] Add `gluing_eval_special_2x` support for `gluing_eval_special_case`.

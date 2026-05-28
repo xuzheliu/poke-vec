@@ -669,6 +669,30 @@ static int test_fp2_4x2x1_mul_sanity(void)
         }
     }
 
+    fp2_t one_minus_one;
+    fp_set_one(&one_minus_one.re);
+    fp_sub(&one_minus_one.im, (fp_t *)&ZERO, (fp_t *)&ONE);
+    for (int i = 0; i < 4; i++) {
+        fp2_copy(&a64[i], &one_minus_one);
+        fp2_copy(&b64[i], &one_minus_one);
+        fp2_mul(&scalar_out[i], &a64[i], &b64[i]);
+        fp2_64to52(&a52[i], &a64[i]);
+        fp2_64to52(&b52[i], &b64[i]);
+    }
+
+    pack_fp2_4x2x1_local(&va, &a52[0], &a52[1], &a52[2], &a52[3]);
+    pack_fp2_4x2x1_local(&vb, &b52[0], &b52[1], &b52[2], &b52[3]);
+    fp2_mul_4x2x1w(&vr, &va, &vb);
+    unpack_fp2_4x2x1_local(&out52[0], &out52[1], &out52[2], &out52[3], &vr);
+
+    for (int i = 0; i < 4; i++) {
+        fp2_52to64(&vec_out64[i], &out52[i]);
+        if (!cmp_fp2_value(&scalar_out[i], &vec_out64[i])) {
+            printf("FAIL (carry-heavy lane %d)\n", i);
+            return 0;
+        }
+    }
+
     printf("PASS\n");
     return 1;
 }
