@@ -339,11 +339,11 @@ static HD_OPT_MAYBE_UNUSED __mmask8
 fp8_zero_mod_p_mask_8x1x1w(const fp8_52 *A)
 {
     __m512i acc_zero = A->limb[0];
-    __mmask8 is_p = _mm512_cmpeq_epi64_mask(A->limb[0], fp_broadcast_u64(P52[0]));
+    __mmask8 is_p = _mm512_cmpeq_epi64_mask(A->limb[0], VSET1((long long)P52[0]));
 
     for (int i = 1; i < FP52_LIMBS; i++) {
         acc_zero = VOR(acc_zero, A->limb[i]);
-        is_p &= _mm512_cmpeq_epi64_mask(A->limb[i], fp_broadcast_u64(P52[i]));
+        is_p &= _mm512_cmpeq_epi64_mask(A->limb[i], VSET1((long long)P52[i]));
     }
     return _mm512_cmpeq_epi64_mask(acc_zero, VZERO) | is_p;
 }

@@ -38,7 +38,6 @@ typedef struct vfp2_4t
 }vfp2_4t;
 // AVX-512 header file
 
-
 // packed 64-bit integer arithmetics (AVX-512IFMA)
 #define VADD(X, Y)            _mm512_add_epi64(X, Y)
 #define VMADD(W, X, Y, Z)     _mm512_mask_add_epi64(W, X, Y, Z)
@@ -130,7 +129,6 @@ void fp2_sqr_2x2x2w(fp4_52 *r, const fp4_52 *a);
 #define Radix 52
 #define Nbits 431
 #define Nbytes 54
-
 
 typedef uint64_t digit_t;
 typedef digit_t fp52_t[Nlimbs]; 
@@ -237,256 +235,128 @@ static const uint64_t montRmul[7] = {
 5.没有lazy_reduction 加减乘平方单次运算都立刻约简到modp内
 */
 
-/* 把一个64bit的整数复制到8个lane中*/
-static  __m512i fp_broadcast_u64(uint64_t c) {
-    return _mm512_set1_epi64((long long)c);
-}
-/* 将一个9个limb的标量 放到向量的第一个lane */
-static void fp8_load_scalar(fp8_52 *r, const uint64_t a[FP52_LIMBS]) {
-    for (int i = 0; i < FP52_LIMBS; i++)
-        r->limb[i] = _mm512_set1_epi64((long long)a[i]);  
-}
-
-// 将8个独立的 fp_t 打包到一个 fp8_52 中 //
-static void fp8_pack_8elements(fp8_52 *r, const fp52_t arr[8]) {
+// INPUT  a : 9 scalar RADIX-52 limbs.
+// OUTPUT r : all 8 lanes hold the same scalar limb schedule.
+static void
+fp8_load_scalar(fp8_52 *r, const uint64_t a[FP52_LIMBS])
+{
     for (int i = 0; i < FP52_LIMBS; i++) {
-        // 将第i个limb的8个值打包到一个 __m512i 中，并掩码到52位 //
-        r->limb[i] = _mm512_setr_epi64(
-            (long long)(arr[0][i] & FP52_MASK),  /* lane 0 */
-            (long long)(arr[1][i] & FP52_MASK),  /* lane 1 */
-            (long long)(arr[2][i] & FP52_MASK),  /* lane 2 */
-            (long long)(arr[3][i] & FP52_MASK),  /* lane 3 */
-            (long long)(arr[4][i] & FP52_MASK),  /* lane 4 */
-            (long long)(arr[5][i] & FP52_MASK),  /* lane 5 */
-            (long long)(arr[6][i] & FP52_MASK),  /* lane 6 */
-            (long long)(arr[7][i] & FP52_MASK)   /* lane 7 */
-        );
+        r->limb[i] = VSET1((long long)a[i]);
     }
 }
 
-// 将一个 fp8_52 解包到8个独立的 fp_t 中 (SoA -> AoS 转换) //
-static void fp8_unpack_8elements(fp52_t arr[8], const fp8_52 *a) {
-    // 临时存储，用于从 __m512i 中提取数据 //
-    uint64_t temp[8];
-    
+// INPUT  arr[k] : scalar lane k in RADIX-52.
+// OUTPUT r      : r->limb[i] = < lane7 | ... | lane0 >.
+static void
+fp8_pack_8elements(fp8_52 *r, const fp52_t arr[8])
+{
     for (int i = 0; i < FP52_LIMBS; i++) {
-        // 将 __m512i 存储到临时数组 //
-        _mm512_storeu_si512((__m512i*)temp, a->limb[i]);
-        
-        // 分发到8个独立元素，并掩码到52位以清除高位垃圾数据 //
+        r->limb[i] = VSET(
+            (long long)(arr[7][i] & FP52_MASK),
+            (long long)(arr[6][i] & FP52_MASK),
+            (long long)(arr[5][i] & FP52_MASK),
+            (long long)(arr[4][i] & FP52_MASK),
+            (long long)(arr[3][i] & FP52_MASK),
+            (long long)(arr[2][i] & FP52_MASK),
+            (long long)(arr[1][i] & FP52_MASK),
+            (long long)(arr[0][i] & FP52_MASK));
+    }
+}
+
+// INPUT  a      : a->limb[i] = < lane7 | ... | lane0 >.
+// OUTPUT arr[k] : scalar lane k in RADIX-52.
+static void
+fp8_unpack_8elements(fp52_t arr[8], const fp8_52 *a)
+{
+    uint64_t temp[8];
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        _mm512_storeu_si512((__m512i *)temp, a->limb[i]);
         for (int j = 0; j < 8; j++) {
-            arr[j][i] = temp[j];// & FP52_MASK;
+            arr[j][i] = temp[j];
         }
     }
 }
-/* r = a + b  结果放在(0,2p)*/
-static inline void mp8_add(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
+
+// r = a + b, limb-normalized in RADIX-52; caller applies modular correction.
+static inline void
+mp8_add(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
-    __m512i mask = _mm512_set1_epi64((long long)FP52_MASK);
-    __m512i carry = _mm512_setzero_si512();
+    const __m512i mask = FP52_VEC_MASK;
+    __m512i c = VZERO;
 
     for (int i = 0; i < FP52_LIMBS; i++) {
-        // lane-wise 的加法
-        __m512i t = _mm512_add_epi64(a->limb[i], b->limb[i]);
-        t = _mm512_add_epi64(t, carry);
-        r->limb[i] = _mm512_and_si512(t, mask);
-        // 右移高位用0填充 取高52位
-        carry = _mm512_srli_epi64(t, FP52_RADIX);
+        __m512i t = VADD(a->limb[i], b->limb[i]);  // t = ai + bi + c
+        t = VADD(t, c);
+        r->limb[i] = VAND(t, mask);                // r_i = t mod 2^52
+        c = VSHR(t, FP52_RADIX);                   // c = t / 2^52
     }
-    
-    
 }
 
-/* r = a - p if a >= p */
-static inline void fp8_cond_sub_p(fp8_52 *r, const fp8_52 *a) {
-    __m512i borrow = FP52_ZERO, tmp[FP52_LIMBS];
-    // 先执行a-p
+// r = a - p if a >= p, else a; each lane is corrected independently.
+static inline void
+fp8_cond_sub_p(fp8_52 *r, const fp8_52 *a)
+{
+    __m512i c = VZERO;
+    __m512i t[FP52_LIMBS];
+
     for (int i = 0; i < FP52_LIMBS; i++) {
-        __m512i pi = fp_broadcast_u64(P52[i]);
+        const __m512i p = VSET1(P52[i]);
 
-        __m512i t  = _mm512_sub_epi64(_mm512_sub_epi64(a->limb[i], pi), borrow);  // t的结果如果下溢则最高位为1 够减则最高位为0
-
-        borrow = _mm512_srli_epi64(t, 63);  // 每个lane得到0/1借位
-        tmp[i] = t;
+        t[i] = VSUB(VSUB(a->limb[i], p), c);   // t = a - p - c
+        c = VSHR(t[i], 63);                    // c = borrow bit per lane
     }
-    __mmask8 no_borrow = _mm512_cmpeq_epi64_mask(borrow, FP52_ZERO);// 对八个lane分别比较 返回一个8个lane的64位掩码 对应8个lane的比较结果 borrow ==0  no_borrow == 1 说明没有借位
+
+    const __mmask8 smask = _mm512_cmpeq_epi64_mask(c, VZERO);
     for (int i = 0; i < FP52_LIMBS; i++) {
-        
-        __m512i sel = _mm512_mask_blend_epi64(no_borrow, a->limb[i], tmp[i]); // 根据no_borrow掩码选择tmp[i]或a->limb[i] 常数时间选择 掩码为1选择第三个变量
-       
-        r->limb[i] = _mm512_and_si512(sel, FP52_VEC_MASK);  // 按位与取低52位
+        const __m512i sel = VMBLEND(smask, a->limb[i], t[i]);
+        r->limb[i] = VAND(sel, FP52_VEC_MASK);
     }
 }
 
 /* a + b mod p */
-static inline void fp8_add_mod(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
+static inline void
+fp8_add_mod(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
+{
     mp8_add(r, a, b);
     fp8_cond_sub_p(r, r);
 }
 
-/* a - b (lazy)  结果放在[0,2p] 连续用会有问题*/
-static inline void fp8_sub_raw(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
-    // 先计算 a + p
-    __m512i carry = FP52_ZERO;
+// r = a + p - b in [0, 2p); caller applies modular correction when needed.
+static inline void
+fp8_sub_raw(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
+{
+    const __m512i one = VSET1(1);
+    __m512i c = VZERO;
+
     for (int i = 0; i < FP52_LIMBS; i++) {
-        __m512i pi = fp_broadcast_u64(P52[i]);
-        __m512i t = _mm512_add_epi64(_mm512_add_epi64(a->limb[i], pi), carry);
-        r->limb[i] = _mm512_and_si512(t, FP52_VEC_MASK);
-        carry = _mm512_srli_epi64(t, FP52_RADIX);
+        const __m512i p = VSET1(P52[i]);
+        const __m512i t = VADD(VADD(a->limb[i], p), c);  // t = a + p + c
+        r->limb[i] = VAND(t, FP52_VEC_MASK);
+        c = VSHR(t, FP52_RADIX);
     }
-    
-    // 再减去 b
-    __m512i borrow = FP52_ZERO;
+
+    c = VZERO;
     for (int i = 0; i < FP52_LIMBS; i++) {
-        __m512i t = _mm512_sub_epi64(_mm512_sub_epi64(r->limb[i], b->limb[i]), borrow);
-        // 得到t的符号位
-        __m512i sign = _mm512_srai_epi64(t, 63);
-        // 根据符号位判断是否借位 全为1则借位
-        borrow = _mm512_and_si512(sign, _mm512_set1_epi64(1));
-        r->limb[i] = _mm512_and_si512(t, FP52_VEC_MASK);
+        const __m512i t = VSUB(VSUB(r->limb[i], b->limb[i]), c);
+        const __m512i s = VSRA(t, 63);
+        c = VAND(s, one);                             // c = borrow bit per lane
+        r->limb[i] = VAND(t, FP52_VEC_MASK);
     }
-    // 结果在 [0, 2p)，不需要立即归约！
-    // borrow 应该总是 0（因为 a+p >= b，假设 a,b ∈ [0, p)）
 }
 
 /* a - b mod p */
-static inline void fp8_sub_mod(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
+static inline void
+fp8_sub_mod(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
+{
     fp8_sub_raw(r, a, b);
     fp8_cond_sub_p(r, r);  
 }
 
-#ifndef CIOS
-#define CIOS 1
-#endif
-
-#ifndef FIOS
-#define FIOS 2
-#endif
-
-#ifndef FIPS
-#define FIPS 3
-#endif
-
-#ifndef FP8_MONTGOMERY_MUL_IMPL
-#define FP8_MONTGOMERY_MUL_IMPL FIPS
-#endif
-
-#ifndef FP8_MONTGOMERY_MUL_LAZY_OUTPUT
-#define FP8_MONTGOMERY_MUL_LAZY_OUTPUT 0
-#endif
-
-#ifndef FP4_MONTGOMERY_MUL_IMPL_CIOS
-#define FP4_MONTGOMERY_MUL_IMPL_CIOS 1
-#endif
-
-#ifndef FP4_MONTGOMERY_MUL_IMPL_FIPS
-#define FP4_MONTGOMERY_MUL_IMPL_FIPS 2
-#endif
-
-#ifndef FP4_MONTGOMERY_MUL_IMPL
-#define FP4_MONTGOMERY_MUL_IMPL FP4_MONTGOMERY_MUL_IMPL_FIPS
-#endif
-
 // Montgomery multiplication: r = a * b * R^{-1} mod p 输入的a,b在mont域中 当前的输出在[0,p]
-static  void fp8_montgomery_mul_cios(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
-    __m512i t[FP52_LIMBS + 1];
-    #pragma unroll
-    for (int k = 0; k < FP52_LIMBS + 1; k++) t[k] = FP52_ZERO;
-
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        __m512i carry = FP52_ZERO;
-        //逐个limb 计算t_i[j]=t_i-1[j]+a[j]*b[i] j为limb个数
-        for (int j = 0; j < FP52_LIMBS; j++) {
-            // IFMA 指令集的乘加
-            __m512i acc = _mm512_madd52lo_epu64(t[j], a->limb[j], b->limb[i]);
-            __m512i hi  = _mm512_madd52hi_epu64(FP52_ZERO, a->limb[j], b->limb[i]);
-
-
-            /* 是否可以不立即处理进位？ */
-            acc = _mm512_add_epi64(acc, carry);
-            t[j] = _mm512_and_si512(acc, FP52_VEC_MASK);
-            carry = _mm512_add_epi64(hi, _mm512_srli_epi64(acc, FP52_RADIX));
-        }
-        // 这里的t的设置多一位
-        t[FP52_LIMBS] = _mm512_add_epi64(t[FP52_LIMBS], carry);
-
-        // Montgomery step
-        /* m = t0 * ninv mod B */
-        __m512i m = _mm512_and_si512(t[0], FP52_VEC_MASK);
-        carry = FP52_ZERO;
-        /* t = t + mp */
-        for (int j = 0; j < FP52_LIMBS; j++) {
-
-            // IFMA 指令集的乘加
-            __m512i acc = _mm512_madd52lo_epu64(t[j], m, fp_broadcast_u64(P52[j]));
-            __m512i hi  = _mm512_madd52hi_epu64(FP52_ZERO, m, fp_broadcast_u64(P52[j]));
-
-            acc = _mm512_add_epi64(acc, carry);
-            /* 取低52位 modβ下的值 */
-            t[j] = _mm512_and_si512(acc, FP52_VEC_MASK);
-            /* 得到进位值 hi是mp的高52位 与t+mp+carry的进位值加和 */
-            carry = _mm512_add_epi64(hi, _mm512_srli_epi64(acc, FP52_RADIX));
-        }
-        t[FP52_LIMBS] = _mm512_add_epi64(t[FP52_LIMBS], carry);
-
-        /* t = t[0] + t[1]×β + t[2]×β² + ... + t[9]×β⁹ 除以β 这里的t[0]=0  */
-        for (int k = 0; k < FP52_LIMBS; k++) t[k] = t[k + 1];
-        t[FP52_LIMBS] = FP52_ZERO;
-    }
-    // 得到的ab*R 落在（0，2p） 最后的规约可以舍去把结果保持在[0,2P]//
-    for (int i = 0; i < FP52_LIMBS; i++) r->limb[i] = t[i];
-    /* 立即归约 */
-#if !FP8_MONTGOMERY_MUL_LAZY_OUTPUT
-    fp8_cond_sub_p(r, r);
-#endif
-}
-
-static  void fp8_montgomery_mul_fios(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
-    __m512i t[FP52_LIMBS + 1];
-    #pragma unroll
-    for (int k = 0; k < FP52_LIMBS + 1; k++) t[k] = FP52_ZERO;
-
-    const __m512i p0 = fp_broadcast_u64(P52[0]);
-
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        __m512i bi = b->limb[i];
-
-        __m512i acc0 = _mm512_madd52lo_epu64(t[0], a->limb[0], bi);
-        __m512i m = _mm512_and_si512(acc0, FP52_VEC_MASK);
-
-        acc0 = _mm512_madd52lo_epu64(acc0, m, p0);
-
-        __m512i carry = _mm512_madd52hi_epu64(FP52_ZERO, a->limb[0], bi);
-        carry = _mm512_add_epi64(carry, _mm512_madd52hi_epu64(FP52_ZERO, m, p0));
-        carry = _mm512_add_epi64(carry, _mm512_srli_epi64(acc0, FP52_RADIX));
-
-        for (int j = 1; j < FP52_LIMBS; j++) {
-            __m512i pj = fp_broadcast_u64(P52[j]);
-
-            __m512i acc = _mm512_madd52lo_epu64(t[j], a->limb[j], bi);
-            acc = _mm512_madd52lo_epu64(acc, m, pj);
-            acc = _mm512_add_epi64(acc, carry);
-
-            t[j - 1] = _mm512_and_si512(acc, FP52_VEC_MASK);
-
-            __m512i hi_ab = _mm512_madd52hi_epu64(FP52_ZERO, a->limb[j], bi);
-            __m512i hi_mp = _mm512_madd52hi_epu64(FP52_ZERO, m, pj);
-            carry = _mm512_add_epi64(hi_ab, hi_mp);
-            carry = _mm512_add_epi64(carry, _mm512_srli_epi64(acc, FP52_RADIX));
-        }
-
-        t[FP52_LIMBS - 1] = _mm512_add_epi64(t[FP52_LIMBS], carry);
-        t[FP52_LIMBS] = FP52_ZERO;
-    }
-
-    for (int i = 0; i < FP52_LIMBS; i++) r->limb[i] = t[i];
-#if !FP8_MONTGOMERY_MUL_LAZY_OUTPUT
-    fp8_cond_sub_p(r, r);
-#endif
-}
 
 static void
-fp8_montgomery_mul_fips(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
+fp8_montgomery_mul(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
     const __m512i a0 = a->limb[0], a1 = a->limb[1], a2 = a->limb[2];
     const __m512i a3 = a->limb[3], a4 = a->limb[4], a5 = a->limb[5];
@@ -507,328 +377,584 @@ fp8_montgomery_mul_fips(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
     const __m512i pc5 = VSET1(P52[7]);
     const __m512i pc6 = VSET1(P52[8]);
 
-#define FP8_MACC52(ZL, ZH, X, Y) \
-    do {                         \
-        ZL = VMACLO(ZL, X, Y);   \
-        ZH = VMACHI(ZH, X, Y);   \
-    } while (0)
-
-#define FP8_CARRY52(ZL, ZH)                   \
-    do {                                      \
-        ZH = VADD(ZH, VSHR(ZL, FP52_RADIX)); \
-        ZL = VAND(ZL, FP52_VEC_MASK);        \
-    } while (0)
-
-#define FP8_REDC_POKE(U, Z2, Z3, Z4, Z5, Z6, Z7, Z8, Z9) \
-    do {                                                 \
-        FP8_MACC52(Z2, Z3, U, pc0);                      \
-        FP8_MACC52(Z3, Z4, U, pc1);                      \
-        FP8_MACC52(Z4, Z5, U, pc2);                      \
-        FP8_MACC52(Z5, Z6, U, pc3);                      \
-        FP8_MACC52(Z6, Z7, U, pc4);                      \
-        FP8_MACC52(Z7, Z8, U, pc5);                      \
-        FP8_MACC52(Z8, Z9, U, pc6);                      \
-    } while (0)
-
-#define FP8_CARRY_FROM_2()                     \
-    do {                                       \
-        FP8_CARRY52(z2, z3);                   \
-        FP8_CARRY52(z3, z4);                   \
-        FP8_CARRY52(z4, z5);                   \
-        FP8_CARRY52(z5, z6);                   \
-        FP8_CARRY52(z6, z7);                   \
-        FP8_CARRY52(z7, z8);                   \
-        FP8_CARRY52(z8, z9);                   \
-        FP8_CARRY52(z9, z10);                  \
-        FP8_CARRY52(z10, z11);                 \
-        FP8_CARRY52(z11, z12);                 \
-        FP8_CARRY52(z12, z13);                 \
-        FP8_CARRY52(z13, z14);                 \
-        FP8_CARRY52(z14, z15);                 \
-        FP8_CARRY52(z15, z16);                 \
-        FP8_CARRY52(z16, z17);                 \
-        FP8_CARRY52(z17, z18);                 \
-    } while (0)
-
-#define FP8_CARRY_FROM_3()                     \
-    do {                                       \
-        FP8_CARRY52(z3, z4);                   \
-        FP8_CARRY52(z4, z5);                   \
-        FP8_CARRY52(z5, z6);                   \
-        FP8_CARRY52(z6, z7);                   \
-        FP8_CARRY52(z7, z8);                   \
-        FP8_CARRY52(z8, z9);                   \
-        FP8_CARRY52(z9, z10);                  \
-        FP8_CARRY52(z10, z11);                 \
-        FP8_CARRY52(z11, z12);                 \
-        FP8_CARRY52(z12, z13);                 \
-        FP8_CARRY52(z13, z14);                 \
-        FP8_CARRY52(z14, z15);                 \
-        FP8_CARRY52(z15, z16);                 \
-        FP8_CARRY52(z16, z17);                 \
-        FP8_CARRY52(z17, z18);                 \
-    } while (0)
-
-#define FP8_CARRY_FROM_4()                     \
-    do {                                       \
-        FP8_CARRY52(z4, z5);                   \
-        FP8_CARRY52(z5, z6);                   \
-        FP8_CARRY52(z6, z7);                   \
-        FP8_CARRY52(z7, z8);                   \
-        FP8_CARRY52(z8, z9);                   \
-        FP8_CARRY52(z9, z10);                  \
-        FP8_CARRY52(z10, z11);                 \
-        FP8_CARRY52(z11, z12);                 \
-        FP8_CARRY52(z12, z13);                 \
-        FP8_CARRY52(z13, z14);                 \
-        FP8_CARRY52(z14, z15);                 \
-        FP8_CARRY52(z15, z16);                 \
-        FP8_CARRY52(z16, z17);                 \
-        FP8_CARRY52(z17, z18);                 \
-    } while (0)
-
-#define FP8_CARRY_FROM_5()                     \
-    do {                                       \
-        FP8_CARRY52(z5, z6);                   \
-        FP8_CARRY52(z6, z7);                   \
-        FP8_CARRY52(z7, z8);                   \
-        FP8_CARRY52(z8, z9);                   \
-        FP8_CARRY52(z9, z10);                  \
-        FP8_CARRY52(z10, z11);                 \
-        FP8_CARRY52(z11, z12);                 \
-        FP8_CARRY52(z12, z13);                 \
-        FP8_CARRY52(z13, z14);                 \
-        FP8_CARRY52(z14, z15);                 \
-        FP8_CARRY52(z15, z16);                 \
-        FP8_CARRY52(z16, z17);                 \
-        FP8_CARRY52(z17, z18);                 \
-    } while (0)
-
-#define FP8_CARRY_FROM_6()                     \
-    do {                                       \
-        FP8_CARRY52(z6, z7);                   \
-        FP8_CARRY52(z7, z8);                   \
-        FP8_CARRY52(z8, z9);                   \
-        FP8_CARRY52(z9, z10);                  \
-        FP8_CARRY52(z10, z11);                 \
-        FP8_CARRY52(z11, z12);                 \
-        FP8_CARRY52(z12, z13);                 \
-        FP8_CARRY52(z13, z14);                 \
-        FP8_CARRY52(z14, z15);                 \
-        FP8_CARRY52(z15, z16);                 \
-        FP8_CARRY52(z16, z17);                 \
-        FP8_CARRY52(z17, z18);                 \
-    } while (0)
-
-#define FP8_CARRY_FROM_7()                     \
-    do {                                       \
-        FP8_CARRY52(z7, z8);                   \
-        FP8_CARRY52(z8, z9);                   \
-        FP8_CARRY52(z9, z10);                  \
-        FP8_CARRY52(z10, z11);                 \
-        FP8_CARRY52(z11, z12);                 \
-        FP8_CARRY52(z12, z13);                 \
-        FP8_CARRY52(z13, z14);                 \
-        FP8_CARRY52(z14, z15);                 \
-        FP8_CARRY52(z15, z16);                 \
-        FP8_CARRY52(z16, z17);                 \
-        FP8_CARRY52(z17, z18);                 \
-    } while (0)
-
-#define FP8_CARRY_FROM_8()                     \
-    do {                                       \
-        FP8_CARRY52(z8, z9);                   \
-        FP8_CARRY52(z9, z10);                  \
-        FP8_CARRY52(z10, z11);                 \
-        FP8_CARRY52(z11, z12);                 \
-        FP8_CARRY52(z12, z13);                 \
-        FP8_CARRY52(z13, z14);                 \
-        FP8_CARRY52(z14, z15);                 \
-        FP8_CARRY52(z15, z16);                 \
-        FP8_CARRY52(z16, z17);                 \
-        FP8_CARRY52(z17, z18);                 \
-    } while (0)
-
-#define FP8_CARRY_FROM_9()                     \
-    do {                                       \
-        FP8_CARRY52(z9, z10);                  \
-        FP8_CARRY52(z10, z11);                 \
-        FP8_CARRY52(z11, z12);                 \
-        FP8_CARRY52(z12, z13);                 \
-        FP8_CARRY52(z13, z14);                 \
-        FP8_CARRY52(z14, z15);                 \
-        FP8_CARRY52(z15, z16);                 \
-        FP8_CARRY52(z16, z17);                 \
-        FP8_CARRY52(z17, z18);                 \
-    } while (0)
-
-#define FP8_CARRY_FROM_10()                    \
-    do {                                       \
-        FP8_CARRY52(z10, z11);                 \
-        FP8_CARRY52(z11, z12);                 \
-        FP8_CARRY52(z12, z13);                 \
-        FP8_CARRY52(z13, z14);                 \
-        FP8_CARRY52(z14, z15);                 \
-        FP8_CARRY52(z15, z16);                 \
-        FP8_CARRY52(z16, z17);                 \
-        FP8_CARRY52(z17, z18);                 \
-    } while (0)
-
     /* Schoolbook product, grouped by output limb. */
-    FP8_MACC52(z0, z1, a0, b0);
+    z0 = VMACLO(z0, a0, b0);
+    z1 = VMACHI(z1, a0, b0);
 
-    FP8_MACC52(z1, z2, a0, b1);
-    FP8_MACC52(z1, z2, a1, b0);
+    z1 = VMACLO(z1, a0, b1);
+    z2 = VMACHI(z2, a0, b1);
+    z1 = VMACLO(z1, a1, b0);
+    z2 = VMACHI(z2, a1, b0);
 
-    FP8_MACC52(z2, z3, a0, b2);
-    FP8_MACC52(z2, z3, a1, b1);
-    FP8_MACC52(z2, z3, a2, b0);
+    z2 = VMACLO(z2, a0, b2);
+    z3 = VMACHI(z3, a0, b2);
+    z2 = VMACLO(z2, a1, b1);
+    z3 = VMACHI(z3, a1, b1);
+    z2 = VMACLO(z2, a2, b0);
+    z3 = VMACHI(z3, a2, b0);
 
-    FP8_MACC52(z3, z4, a0, b3);
-    FP8_MACC52(z3, z4, a1, b2);
-    FP8_MACC52(z3, z4, a2, b1);
-    FP8_MACC52(z3, z4, a3, b0);
+    z3 = VMACLO(z3, a0, b3);
+    z4 = VMACHI(z4, a0, b3);
+    z3 = VMACLO(z3, a1, b2);
+    z4 = VMACHI(z4, a1, b2);
+    z3 = VMACLO(z3, a2, b1);
+    z4 = VMACHI(z4, a2, b1);
+    z3 = VMACLO(z3, a3, b0);
+    z4 = VMACHI(z4, a3, b0);
 
-    FP8_MACC52(z4, z5, a0, b4);
-    FP8_MACC52(z4, z5, a1, b3);
-    FP8_MACC52(z4, z5, a2, b2);
-    FP8_MACC52(z4, z5, a3, b1);
-    FP8_MACC52(z4, z5, a4, b0);
+    z4 = VMACLO(z4, a0, b4);
+    z5 = VMACHI(z5, a0, b4);
+    z4 = VMACLO(z4, a1, b3);
+    z5 = VMACHI(z5, a1, b3);
+    z4 = VMACLO(z4, a2, b2);
+    z5 = VMACHI(z5, a2, b2);
+    z4 = VMACLO(z4, a3, b1);
+    z5 = VMACHI(z5, a3, b1);
+    z4 = VMACLO(z4, a4, b0);
+    z5 = VMACHI(z5, a4, b0);
 
-    FP8_MACC52(z5, z6, a0, b5);
-    FP8_MACC52(z5, z6, a1, b4);
-    FP8_MACC52(z5, z6, a2, b3);
-    FP8_MACC52(z5, z6, a3, b2);
-    FP8_MACC52(z5, z6, a4, b1);
-    FP8_MACC52(z5, z6, a5, b0);
+    z5 = VMACLO(z5, a0, b5);
+    z6 = VMACHI(z6, a0, b5);
+    z5 = VMACLO(z5, a1, b4);
+    z6 = VMACHI(z6, a1, b4);
+    z5 = VMACLO(z5, a2, b3);
+    z6 = VMACHI(z6, a2, b3);
+    z5 = VMACLO(z5, a3, b2);
+    z6 = VMACHI(z6, a3, b2);
+    z5 = VMACLO(z5, a4, b1);
+    z6 = VMACHI(z6, a4, b1);
+    z5 = VMACLO(z5, a5, b0);
+    z6 = VMACHI(z6, a5, b0);
 
-    FP8_MACC52(z6, z7, a0, b6);
-    FP8_MACC52(z6, z7, a1, b5);
-    FP8_MACC52(z6, z7, a2, b4);
-    FP8_MACC52(z6, z7, a3, b3);
-    FP8_MACC52(z6, z7, a4, b2);
-    FP8_MACC52(z6, z7, a5, b1);
-    FP8_MACC52(z6, z7, a6, b0);
+    z6 = VMACLO(z6, a0, b6);
+    z7 = VMACHI(z7, a0, b6);
+    z6 = VMACLO(z6, a1, b5);
+    z7 = VMACHI(z7, a1, b5);
+    z6 = VMACLO(z6, a2, b4);
+    z7 = VMACHI(z7, a2, b4);
+    z6 = VMACLO(z6, a3, b3);
+    z7 = VMACHI(z7, a3, b3);
+    z6 = VMACLO(z6, a4, b2);
+    z7 = VMACHI(z7, a4, b2);
+    z6 = VMACLO(z6, a5, b1);
+    z7 = VMACHI(z7, a5, b1);
+    z6 = VMACLO(z6, a6, b0);
+    z7 = VMACHI(z7, a6, b0);
 
-    FP8_MACC52(z7, z8, a0, b7);
-    FP8_MACC52(z7, z8, a1, b6);
-    FP8_MACC52(z7, z8, a2, b5);
-    FP8_MACC52(z7, z8, a3, b4);
-    FP8_MACC52(z7, z8, a4, b3);
-    FP8_MACC52(z7, z8, a5, b2);
-    FP8_MACC52(z7, z8, a6, b1);
-    FP8_MACC52(z7, z8, a7, b0);
+    z7 = VMACLO(z7, a0, b7);
+    z8 = VMACHI(z8, a0, b7);
+    z7 = VMACLO(z7, a1, b6);
+    z8 = VMACHI(z8, a1, b6);
+    z7 = VMACLO(z7, a2, b5);
+    z8 = VMACHI(z8, a2, b5);
+    z7 = VMACLO(z7, a3, b4);
+    z8 = VMACHI(z8, a3, b4);
+    z7 = VMACLO(z7, a4, b3);
+    z8 = VMACHI(z8, a4, b3);
+    z7 = VMACLO(z7, a5, b2);
+    z8 = VMACHI(z8, a5, b2);
+    z7 = VMACLO(z7, a6, b1);
+    z8 = VMACHI(z8, a6, b1);
+    z7 = VMACLO(z7, a7, b0);
+    z8 = VMACHI(z8, a7, b0);
 
-    FP8_MACC52(z8, z9, a0, b8);
-    FP8_MACC52(z8, z9, a1, b7);
-    FP8_MACC52(z8, z9, a2, b6);
-    FP8_MACC52(z8, z9, a3, b5);
-    FP8_MACC52(z8, z9, a4, b4);
-    FP8_MACC52(z8, z9, a5, b3);
-    FP8_MACC52(z8, z9, a6, b2);
-    FP8_MACC52(z8, z9, a7, b1);
-    FP8_MACC52(z8, z9, a8, b0);
+    z8 = VMACLO(z8, a0, b8);
+    z9 = VMACHI(z9, a0, b8);
+    z8 = VMACLO(z8, a1, b7);
+    z9 = VMACHI(z9, a1, b7);
+    z8 = VMACLO(z8, a2, b6);
+    z9 = VMACHI(z9, a2, b6);
+    z8 = VMACLO(z8, a3, b5);
+    z9 = VMACHI(z9, a3, b5);
+    z8 = VMACLO(z8, a4, b4);
+    z9 = VMACHI(z9, a4, b4);
+    z8 = VMACLO(z8, a5, b3);
+    z9 = VMACHI(z9, a5, b3);
+    z8 = VMACLO(z8, a6, b2);
+    z9 = VMACHI(z9, a6, b2);
+    z8 = VMACLO(z8, a7, b1);
+    z9 = VMACHI(z9, a7, b1);
+    z8 = VMACLO(z8, a8, b0);
+    z9 = VMACHI(z9, a8, b0);
 
-    FP8_MACC52(z9, z10, a1, b8);
-    FP8_MACC52(z9, z10, a2, b7);
-    FP8_MACC52(z9, z10, a3, b6);
-    FP8_MACC52(z9, z10, a4, b5);
-    FP8_MACC52(z9, z10, a5, b4);
-    FP8_MACC52(z9, z10, a6, b3);
-    FP8_MACC52(z9, z10, a7, b2);
-    FP8_MACC52(z9, z10, a8, b1);
+    z9 = VMACLO(z9, a1, b8);
+    z10 = VMACHI(z10, a1, b8);
+    z9 = VMACLO(z9, a2, b7);
+    z10 = VMACHI(z10, a2, b7);
+    z9 = VMACLO(z9, a3, b6);
+    z10 = VMACHI(z10, a3, b6);
+    z9 = VMACLO(z9, a4, b5);
+    z10 = VMACHI(z10, a4, b5);
+    z9 = VMACLO(z9, a5, b4);
+    z10 = VMACHI(z10, a5, b4);
+    z9 = VMACLO(z9, a6, b3);
+    z10 = VMACHI(z10, a6, b3);
+    z9 = VMACLO(z9, a7, b2);
+    z10 = VMACHI(z10, a7, b2);
+    z9 = VMACLO(z9, a8, b1);
+    z10 = VMACHI(z10, a8, b1);
 
-    FP8_MACC52(z10, z11, a2, b8);
-    FP8_MACC52(z10, z11, a3, b7);
-    FP8_MACC52(z10, z11, a4, b6);
-    FP8_MACC52(z10, z11, a5, b5);
-    FP8_MACC52(z10, z11, a6, b4);
-    FP8_MACC52(z10, z11, a7, b3);
-    FP8_MACC52(z10, z11, a8, b2);
+    z10 = VMACLO(z10, a2, b8);
+    z11 = VMACHI(z11, a2, b8);
+    z10 = VMACLO(z10, a3, b7);
+    z11 = VMACHI(z11, a3, b7);
+    z10 = VMACLO(z10, a4, b6);
+    z11 = VMACHI(z11, a4, b6);
+    z10 = VMACLO(z10, a5, b5);
+    z11 = VMACHI(z11, a5, b5);
+    z10 = VMACLO(z10, a6, b4);
+    z11 = VMACHI(z11, a6, b4);
+    z10 = VMACLO(z10, a7, b3);
+    z11 = VMACHI(z11, a7, b3);
+    z10 = VMACLO(z10, a8, b2);
+    z11 = VMACHI(z11, a8, b2);
 
-    FP8_MACC52(z11, z12, a3, b8);
-    FP8_MACC52(z11, z12, a4, b7);
-    FP8_MACC52(z11, z12, a5, b6);
-    FP8_MACC52(z11, z12, a6, b5);
-    FP8_MACC52(z11, z12, a7, b4);
-    FP8_MACC52(z11, z12, a8, b3);
+    z11 = VMACLO(z11, a3, b8);
+    z12 = VMACHI(z12, a3, b8);
+    z11 = VMACLO(z11, a4, b7);
+    z12 = VMACHI(z12, a4, b7);
+    z11 = VMACLO(z11, a5, b6);
+    z12 = VMACHI(z12, a5, b6);
+    z11 = VMACLO(z11, a6, b5);
+    z12 = VMACHI(z12, a6, b5);
+    z11 = VMACLO(z11, a7, b4);
+    z12 = VMACHI(z12, a7, b4);
+    z11 = VMACLO(z11, a8, b3);
+    z12 = VMACHI(z12, a8, b3);
 
-    FP8_MACC52(z12, z13, a4, b8);
-    FP8_MACC52(z12, z13, a5, b7);
-    FP8_MACC52(z12, z13, a6, b6);
-    FP8_MACC52(z12, z13, a7, b5);
-    FP8_MACC52(z12, z13, a8, b4);
+    z12 = VMACLO(z12, a4, b8);
+    z13 = VMACHI(z13, a4, b8);
+    z12 = VMACLO(z12, a5, b7);
+    z13 = VMACHI(z13, a5, b7);
+    z12 = VMACLO(z12, a6, b6);
+    z13 = VMACHI(z13, a6, b6);
+    z12 = VMACLO(z12, a7, b5);
+    z13 = VMACHI(z13, a7, b5);
+    z12 = VMACLO(z12, a8, b4);
+    z13 = VMACHI(z13, a8, b4);
 
-    FP8_MACC52(z13, z14, a5, b8);
-    FP8_MACC52(z13, z14, a6, b7);
-    FP8_MACC52(z13, z14, a7, b6);
-    FP8_MACC52(z13, z14, a8, b5);
+    z13 = VMACLO(z13, a5, b8);
+    z14 = VMACHI(z14, a5, b8);
+    z13 = VMACLO(z13, a6, b7);
+    z14 = VMACHI(z14, a6, b7);
+    z13 = VMACLO(z13, a7, b6);
+    z14 = VMACHI(z14, a7, b6);
+    z13 = VMACLO(z13, a8, b5);
+    z14 = VMACHI(z14, a8, b5);
 
-    FP8_MACC52(z14, z15, a6, b8);
-    FP8_MACC52(z14, z15, a7, b7);
-    FP8_MACC52(z14, z15, a8, b6);
+    z14 = VMACLO(z14, a6, b8);
+    z15 = VMACHI(z15, a6, b8);
+    z14 = VMACLO(z14, a7, b7);
+    z15 = VMACHI(z15, a7, b7);
+    z14 = VMACLO(z14, a8, b6);
+    z15 = VMACHI(z15, a8, b6);
 
-    FP8_MACC52(z15, z16, a7, b8);
-    FP8_MACC52(z15, z16, a8, b7);
+    z15 = VMACLO(z15, a7, b8);
+    z16 = VMACHI(z16, a7, b8);
+    z15 = VMACLO(z15, a8, b7);
+    z16 = VMACHI(z16, a8, b7);
 
-    FP8_MACC52(z16, z17, a8, b8);
+    z16 = VMACLO(z16, a8, b8);
+    z17 = VMACHI(z17, a8, b8);
 
     /* Normalize the 18-limb product before the Montgomery folds. */
-    FP8_CARRY52(z0, z1);
-    FP8_CARRY52(z1, z2);
-    FP8_CARRY52(z2, z3);
-    FP8_CARRY52(z3, z4);
-    FP8_CARRY52(z4, z5);
-    FP8_CARRY52(z5, z6);
-    FP8_CARRY52(z6, z7);
-    FP8_CARRY52(z7, z8);
-    FP8_CARRY52(z8, z9);
-    FP8_CARRY52(z9, z10);
-    FP8_CARRY52(z10, z11);
-    FP8_CARRY52(z11, z12);
-    FP8_CARRY52(z12, z13);
-    FP8_CARRY52(z13, z14);
-    FP8_CARRY52(z14, z15);
-    FP8_CARRY52(z15, z16);
-    FP8_CARRY52(z16, z17);
-    FP8_CARRY52(z17, z18);
+    z1 = VADD(z1, VSHR(z0, FP52_RADIX));
+    z0 = VAND(z0, FP52_VEC_MASK);
+    z2 = VADD(z2, VSHR(z1, FP52_RADIX));
+    z1 = VAND(z1, FP52_VEC_MASK);
+    z3 = VADD(z3, VSHR(z2, FP52_RADIX));
+    z2 = VAND(z2, FP52_VEC_MASK);
+    z4 = VADD(z4, VSHR(z3, FP52_RADIX));
+    z3 = VAND(z3, FP52_VEC_MASK);
+    z5 = VADD(z5, VSHR(z4, FP52_RADIX));
+    z4 = VAND(z4, FP52_VEC_MASK);
+    z6 = VADD(z6, VSHR(z5, FP52_RADIX));
+    z5 = VAND(z5, FP52_VEC_MASK);
+    z7 = VADD(z7, VSHR(z6, FP52_RADIX));
+    z6 = VAND(z6, FP52_VEC_MASK);
+    z8 = VADD(z8, VSHR(z7, FP52_RADIX));
+    z7 = VAND(z7, FP52_VEC_MASK);
+    z9 = VADD(z9, VSHR(z8, FP52_RADIX));
+    z8 = VAND(z8, FP52_VEC_MASK);
+    z10 = VADD(z10, VSHR(z9, FP52_RADIX));
+    z9 = VAND(z9, FP52_VEC_MASK);
+    z11 = VADD(z11, VSHR(z10, FP52_RADIX));
+    z10 = VAND(z10, FP52_VEC_MASK);
+    z12 = VADD(z12, VSHR(z11, FP52_RADIX));
+    z11 = VAND(z11, FP52_VEC_MASK);
+    z13 = VADD(z13, VSHR(z12, FP52_RADIX));
+    z12 = VAND(z12, FP52_VEC_MASK);
+    z14 = VADD(z14, VSHR(z13, FP52_RADIX));
+    z13 = VAND(z13, FP52_VEC_MASK);
+    z15 = VADD(z15, VSHR(z14, FP52_RADIX));
+    z14 = VAND(z14, FP52_VEC_MASK);
+    z16 = VADD(z16, VSHR(z15, FP52_RADIX));
+    z15 = VAND(z15, FP52_VEC_MASK);
+    z17 = VADD(z17, VSHR(z16, FP52_RADIX));
+    z16 = VAND(z16, FP52_VEC_MASK);
+    z18 = VADD(z18, VSHR(z17, FP52_RADIX));
+    z17 = VAND(z17, FP52_VEC_MASK);
 
     /* Nine Montgomery folds; p0 = -1 mod 2^52, so u is the active low limb. */
     u = z0;
-    FP8_REDC_POKE(u, z2, z3, z4, z5, z6, z7, z8, z9);
-    FP8_CARRY_FROM_2();
+    z2 = VMACLO(z2, u, pc0);
+    z3 = VMACHI(z3, u, pc0);
+    z3 = VMACLO(z3, u, pc1);
+    z4 = VMACHI(z4, u, pc1);
+    z4 = VMACLO(z4, u, pc2);
+    z5 = VMACHI(z5, u, pc2);
+    z5 = VMACLO(z5, u, pc3);
+    z6 = VMACHI(z6, u, pc3);
+    z6 = VMACLO(z6, u, pc4);
+    z7 = VMACHI(z7, u, pc4);
+    z7 = VMACLO(z7, u, pc5);
+    z8 = VMACHI(z8, u, pc5);
+    z8 = VMACLO(z8, u, pc6);
+    z9 = VMACHI(z9, u, pc6);
+    z3 = VADD(z3, VSHR(z2, FP52_RADIX));
+    z2 = VAND(z2, FP52_VEC_MASK);
+    z4 = VADD(z4, VSHR(z3, FP52_RADIX));
+    z3 = VAND(z3, FP52_VEC_MASK);
+    z5 = VADD(z5, VSHR(z4, FP52_RADIX));
+    z4 = VAND(z4, FP52_VEC_MASK);
+    z6 = VADD(z6, VSHR(z5, FP52_RADIX));
+    z5 = VAND(z5, FP52_VEC_MASK);
+    z7 = VADD(z7, VSHR(z6, FP52_RADIX));
+    z6 = VAND(z6, FP52_VEC_MASK);
+    z8 = VADD(z8, VSHR(z7, FP52_RADIX));
+    z7 = VAND(z7, FP52_VEC_MASK);
+    z9 = VADD(z9, VSHR(z8, FP52_RADIX));
+    z8 = VAND(z8, FP52_VEC_MASK);
+    z10 = VADD(z10, VSHR(z9, FP52_RADIX));
+    z9 = VAND(z9, FP52_VEC_MASK);
+    z11 = VADD(z11, VSHR(z10, FP52_RADIX));
+    z10 = VAND(z10, FP52_VEC_MASK);
+    z12 = VADD(z12, VSHR(z11, FP52_RADIX));
+    z11 = VAND(z11, FP52_VEC_MASK);
+    z13 = VADD(z13, VSHR(z12, FP52_RADIX));
+    z12 = VAND(z12, FP52_VEC_MASK);
+    z14 = VADD(z14, VSHR(z13, FP52_RADIX));
+    z13 = VAND(z13, FP52_VEC_MASK);
+    z15 = VADD(z15, VSHR(z14, FP52_RADIX));
+    z14 = VAND(z14, FP52_VEC_MASK);
+    z16 = VADD(z16, VSHR(z15, FP52_RADIX));
+    z15 = VAND(z15, FP52_VEC_MASK);
+    z17 = VADD(z17, VSHR(z16, FP52_RADIX));
+    z16 = VAND(z16, FP52_VEC_MASK);
+    z18 = VADD(z18, VSHR(z17, FP52_RADIX));
+    z17 = VAND(z17, FP52_VEC_MASK);
 
     u = z1;
-    FP8_REDC_POKE(u, z3, z4, z5, z6, z7, z8, z9, z10);
-    FP8_CARRY_FROM_3();
+    z3 = VMACLO(z3, u, pc0);
+    z4 = VMACHI(z4, u, pc0);
+    z4 = VMACLO(z4, u, pc1);
+    z5 = VMACHI(z5, u, pc1);
+    z5 = VMACLO(z5, u, pc2);
+    z6 = VMACHI(z6, u, pc2);
+    z6 = VMACLO(z6, u, pc3);
+    z7 = VMACHI(z7, u, pc3);
+    z7 = VMACLO(z7, u, pc4);
+    z8 = VMACHI(z8, u, pc4);
+    z8 = VMACLO(z8, u, pc5);
+    z9 = VMACHI(z9, u, pc5);
+    z9 = VMACLO(z9, u, pc6);
+    z10 = VMACHI(z10, u, pc6);
+    z4 = VADD(z4, VSHR(z3, FP52_RADIX));
+    z3 = VAND(z3, FP52_VEC_MASK);
+    z5 = VADD(z5, VSHR(z4, FP52_RADIX));
+    z4 = VAND(z4, FP52_VEC_MASK);
+    z6 = VADD(z6, VSHR(z5, FP52_RADIX));
+    z5 = VAND(z5, FP52_VEC_MASK);
+    z7 = VADD(z7, VSHR(z6, FP52_RADIX));
+    z6 = VAND(z6, FP52_VEC_MASK);
+    z8 = VADD(z8, VSHR(z7, FP52_RADIX));
+    z7 = VAND(z7, FP52_VEC_MASK);
+    z9 = VADD(z9, VSHR(z8, FP52_RADIX));
+    z8 = VAND(z8, FP52_VEC_MASK);
+    z10 = VADD(z10, VSHR(z9, FP52_RADIX));
+    z9 = VAND(z9, FP52_VEC_MASK);
+    z11 = VADD(z11, VSHR(z10, FP52_RADIX));
+    z10 = VAND(z10, FP52_VEC_MASK);
+    z12 = VADD(z12, VSHR(z11, FP52_RADIX));
+    z11 = VAND(z11, FP52_VEC_MASK);
+    z13 = VADD(z13, VSHR(z12, FP52_RADIX));
+    z12 = VAND(z12, FP52_VEC_MASK);
+    z14 = VADD(z14, VSHR(z13, FP52_RADIX));
+    z13 = VAND(z13, FP52_VEC_MASK);
+    z15 = VADD(z15, VSHR(z14, FP52_RADIX));
+    z14 = VAND(z14, FP52_VEC_MASK);
+    z16 = VADD(z16, VSHR(z15, FP52_RADIX));
+    z15 = VAND(z15, FP52_VEC_MASK);
+    z17 = VADD(z17, VSHR(z16, FP52_RADIX));
+    z16 = VAND(z16, FP52_VEC_MASK);
+    z18 = VADD(z18, VSHR(z17, FP52_RADIX));
+    z17 = VAND(z17, FP52_VEC_MASK);
 
     u = z2;
-    FP8_REDC_POKE(u, z4, z5, z6, z7, z8, z9, z10, z11);
-    FP8_CARRY_FROM_4();
+    z4 = VMACLO(z4, u, pc0);
+    z5 = VMACHI(z5, u, pc0);
+    z5 = VMACLO(z5, u, pc1);
+    z6 = VMACHI(z6, u, pc1);
+    z6 = VMACLO(z6, u, pc2);
+    z7 = VMACHI(z7, u, pc2);
+    z7 = VMACLO(z7, u, pc3);
+    z8 = VMACHI(z8, u, pc3);
+    z8 = VMACLO(z8, u, pc4);
+    z9 = VMACHI(z9, u, pc4);
+    z9 = VMACLO(z9, u, pc5);
+    z10 = VMACHI(z10, u, pc5);
+    z10 = VMACLO(z10, u, pc6);
+    z11 = VMACHI(z11, u, pc6);
+    z5 = VADD(z5, VSHR(z4, FP52_RADIX));
+    z4 = VAND(z4, FP52_VEC_MASK);
+    z6 = VADD(z6, VSHR(z5, FP52_RADIX));
+    z5 = VAND(z5, FP52_VEC_MASK);
+    z7 = VADD(z7, VSHR(z6, FP52_RADIX));
+    z6 = VAND(z6, FP52_VEC_MASK);
+    z8 = VADD(z8, VSHR(z7, FP52_RADIX));
+    z7 = VAND(z7, FP52_VEC_MASK);
+    z9 = VADD(z9, VSHR(z8, FP52_RADIX));
+    z8 = VAND(z8, FP52_VEC_MASK);
+    z10 = VADD(z10, VSHR(z9, FP52_RADIX));
+    z9 = VAND(z9, FP52_VEC_MASK);
+    z11 = VADD(z11, VSHR(z10, FP52_RADIX));
+    z10 = VAND(z10, FP52_VEC_MASK);
+    z12 = VADD(z12, VSHR(z11, FP52_RADIX));
+    z11 = VAND(z11, FP52_VEC_MASK);
+    z13 = VADD(z13, VSHR(z12, FP52_RADIX));
+    z12 = VAND(z12, FP52_VEC_MASK);
+    z14 = VADD(z14, VSHR(z13, FP52_RADIX));
+    z13 = VAND(z13, FP52_VEC_MASK);
+    z15 = VADD(z15, VSHR(z14, FP52_RADIX));
+    z14 = VAND(z14, FP52_VEC_MASK);
+    z16 = VADD(z16, VSHR(z15, FP52_RADIX));
+    z15 = VAND(z15, FP52_VEC_MASK);
+    z17 = VADD(z17, VSHR(z16, FP52_RADIX));
+    z16 = VAND(z16, FP52_VEC_MASK);
+    z18 = VADD(z18, VSHR(z17, FP52_RADIX));
+    z17 = VAND(z17, FP52_VEC_MASK);
 
     u = z3;
-    FP8_REDC_POKE(u, z5, z6, z7, z8, z9, z10, z11, z12);
-    FP8_CARRY_FROM_5();
+    z5 = VMACLO(z5, u, pc0);
+    z6 = VMACHI(z6, u, pc0);
+    z6 = VMACLO(z6, u, pc1);
+    z7 = VMACHI(z7, u, pc1);
+    z7 = VMACLO(z7, u, pc2);
+    z8 = VMACHI(z8, u, pc2);
+    z8 = VMACLO(z8, u, pc3);
+    z9 = VMACHI(z9, u, pc3);
+    z9 = VMACLO(z9, u, pc4);
+    z10 = VMACHI(z10, u, pc4);
+    z10 = VMACLO(z10, u, pc5);
+    z11 = VMACHI(z11, u, pc5);
+    z11 = VMACLO(z11, u, pc6);
+    z12 = VMACHI(z12, u, pc6);
+    z6 = VADD(z6, VSHR(z5, FP52_RADIX));
+    z5 = VAND(z5, FP52_VEC_MASK);
+    z7 = VADD(z7, VSHR(z6, FP52_RADIX));
+    z6 = VAND(z6, FP52_VEC_MASK);
+    z8 = VADD(z8, VSHR(z7, FP52_RADIX));
+    z7 = VAND(z7, FP52_VEC_MASK);
+    z9 = VADD(z9, VSHR(z8, FP52_RADIX));
+    z8 = VAND(z8, FP52_VEC_MASK);
+    z10 = VADD(z10, VSHR(z9, FP52_RADIX));
+    z9 = VAND(z9, FP52_VEC_MASK);
+    z11 = VADD(z11, VSHR(z10, FP52_RADIX));
+    z10 = VAND(z10, FP52_VEC_MASK);
+    z12 = VADD(z12, VSHR(z11, FP52_RADIX));
+    z11 = VAND(z11, FP52_VEC_MASK);
+    z13 = VADD(z13, VSHR(z12, FP52_RADIX));
+    z12 = VAND(z12, FP52_VEC_MASK);
+    z14 = VADD(z14, VSHR(z13, FP52_RADIX));
+    z13 = VAND(z13, FP52_VEC_MASK);
+    z15 = VADD(z15, VSHR(z14, FP52_RADIX));
+    z14 = VAND(z14, FP52_VEC_MASK);
+    z16 = VADD(z16, VSHR(z15, FP52_RADIX));
+    z15 = VAND(z15, FP52_VEC_MASK);
+    z17 = VADD(z17, VSHR(z16, FP52_RADIX));
+    z16 = VAND(z16, FP52_VEC_MASK);
+    z18 = VADD(z18, VSHR(z17, FP52_RADIX));
+    z17 = VAND(z17, FP52_VEC_MASK);
 
     u = z4;
-    FP8_REDC_POKE(u, z6, z7, z8, z9, z10, z11, z12, z13);
-    FP8_CARRY_FROM_6();
+    z6 = VMACLO(z6, u, pc0);
+    z7 = VMACHI(z7, u, pc0);
+    z7 = VMACLO(z7, u, pc1);
+    z8 = VMACHI(z8, u, pc1);
+    z8 = VMACLO(z8, u, pc2);
+    z9 = VMACHI(z9, u, pc2);
+    z9 = VMACLO(z9, u, pc3);
+    z10 = VMACHI(z10, u, pc3);
+    z10 = VMACLO(z10, u, pc4);
+    z11 = VMACHI(z11, u, pc4);
+    z11 = VMACLO(z11, u, pc5);
+    z12 = VMACHI(z12, u, pc5);
+    z12 = VMACLO(z12, u, pc6);
+    z13 = VMACHI(z13, u, pc6);
+    z7 = VADD(z7, VSHR(z6, FP52_RADIX));
+    z6 = VAND(z6, FP52_VEC_MASK);
+    z8 = VADD(z8, VSHR(z7, FP52_RADIX));
+    z7 = VAND(z7, FP52_VEC_MASK);
+    z9 = VADD(z9, VSHR(z8, FP52_RADIX));
+    z8 = VAND(z8, FP52_VEC_MASK);
+    z10 = VADD(z10, VSHR(z9, FP52_RADIX));
+    z9 = VAND(z9, FP52_VEC_MASK);
+    z11 = VADD(z11, VSHR(z10, FP52_RADIX));
+    z10 = VAND(z10, FP52_VEC_MASK);
+    z12 = VADD(z12, VSHR(z11, FP52_RADIX));
+    z11 = VAND(z11, FP52_VEC_MASK);
+    z13 = VADD(z13, VSHR(z12, FP52_RADIX));
+    z12 = VAND(z12, FP52_VEC_MASK);
+    z14 = VADD(z14, VSHR(z13, FP52_RADIX));
+    z13 = VAND(z13, FP52_VEC_MASK);
+    z15 = VADD(z15, VSHR(z14, FP52_RADIX));
+    z14 = VAND(z14, FP52_VEC_MASK);
+    z16 = VADD(z16, VSHR(z15, FP52_RADIX));
+    z15 = VAND(z15, FP52_VEC_MASK);
+    z17 = VADD(z17, VSHR(z16, FP52_RADIX));
+    z16 = VAND(z16, FP52_VEC_MASK);
+    z18 = VADD(z18, VSHR(z17, FP52_RADIX));
+    z17 = VAND(z17, FP52_VEC_MASK);
 
     u = z5;
-    FP8_REDC_POKE(u, z7, z8, z9, z10, z11, z12, z13, z14);
-    FP8_CARRY_FROM_7();
+    z7 = VMACLO(z7, u, pc0);
+    z8 = VMACHI(z8, u, pc0);
+    z8 = VMACLO(z8, u, pc1);
+    z9 = VMACHI(z9, u, pc1);
+    z9 = VMACLO(z9, u, pc2);
+    z10 = VMACHI(z10, u, pc2);
+    z10 = VMACLO(z10, u, pc3);
+    z11 = VMACHI(z11, u, pc3);
+    z11 = VMACLO(z11, u, pc4);
+    z12 = VMACHI(z12, u, pc4);
+    z12 = VMACLO(z12, u, pc5);
+    z13 = VMACHI(z13, u, pc5);
+    z13 = VMACLO(z13, u, pc6);
+    z14 = VMACHI(z14, u, pc6);
+    z8 = VADD(z8, VSHR(z7, FP52_RADIX));
+    z7 = VAND(z7, FP52_VEC_MASK);
+    z9 = VADD(z9, VSHR(z8, FP52_RADIX));
+    z8 = VAND(z8, FP52_VEC_MASK);
+    z10 = VADD(z10, VSHR(z9, FP52_RADIX));
+    z9 = VAND(z9, FP52_VEC_MASK);
+    z11 = VADD(z11, VSHR(z10, FP52_RADIX));
+    z10 = VAND(z10, FP52_VEC_MASK);
+    z12 = VADD(z12, VSHR(z11, FP52_RADIX));
+    z11 = VAND(z11, FP52_VEC_MASK);
+    z13 = VADD(z13, VSHR(z12, FP52_RADIX));
+    z12 = VAND(z12, FP52_VEC_MASK);
+    z14 = VADD(z14, VSHR(z13, FP52_RADIX));
+    z13 = VAND(z13, FP52_VEC_MASK);
+    z15 = VADD(z15, VSHR(z14, FP52_RADIX));
+    z14 = VAND(z14, FP52_VEC_MASK);
+    z16 = VADD(z16, VSHR(z15, FP52_RADIX));
+    z15 = VAND(z15, FP52_VEC_MASK);
+    z17 = VADD(z17, VSHR(z16, FP52_RADIX));
+    z16 = VAND(z16, FP52_VEC_MASK);
+    z18 = VADD(z18, VSHR(z17, FP52_RADIX));
+    z17 = VAND(z17, FP52_VEC_MASK);
 
     u = z6;
-    FP8_REDC_POKE(u, z8, z9, z10, z11, z12, z13, z14, z15);
-    FP8_CARRY_FROM_8();
+    z8 = VMACLO(z8, u, pc0);
+    z9 = VMACHI(z9, u, pc0);
+    z9 = VMACLO(z9, u, pc1);
+    z10 = VMACHI(z10, u, pc1);
+    z10 = VMACLO(z10, u, pc2);
+    z11 = VMACHI(z11, u, pc2);
+    z11 = VMACLO(z11, u, pc3);
+    z12 = VMACHI(z12, u, pc3);
+    z12 = VMACLO(z12, u, pc4);
+    z13 = VMACHI(z13, u, pc4);
+    z13 = VMACLO(z13, u, pc5);
+    z14 = VMACHI(z14, u, pc5);
+    z14 = VMACLO(z14, u, pc6);
+    z15 = VMACHI(z15, u, pc6);
+    z9 = VADD(z9, VSHR(z8, FP52_RADIX));
+    z8 = VAND(z8, FP52_VEC_MASK);
+    z10 = VADD(z10, VSHR(z9, FP52_RADIX));
+    z9 = VAND(z9, FP52_VEC_MASK);
+    z11 = VADD(z11, VSHR(z10, FP52_RADIX));
+    z10 = VAND(z10, FP52_VEC_MASK);
+    z12 = VADD(z12, VSHR(z11, FP52_RADIX));
+    z11 = VAND(z11, FP52_VEC_MASK);
+    z13 = VADD(z13, VSHR(z12, FP52_RADIX));
+    z12 = VAND(z12, FP52_VEC_MASK);
+    z14 = VADD(z14, VSHR(z13, FP52_RADIX));
+    z13 = VAND(z13, FP52_VEC_MASK);
+    z15 = VADD(z15, VSHR(z14, FP52_RADIX));
+    z14 = VAND(z14, FP52_VEC_MASK);
+    z16 = VADD(z16, VSHR(z15, FP52_RADIX));
+    z15 = VAND(z15, FP52_VEC_MASK);
+    z17 = VADD(z17, VSHR(z16, FP52_RADIX));
+    z16 = VAND(z16, FP52_VEC_MASK);
+    z18 = VADD(z18, VSHR(z17, FP52_RADIX));
+    z17 = VAND(z17, FP52_VEC_MASK);
 
     u = z7;
-    FP8_REDC_POKE(u, z9, z10, z11, z12, z13, z14, z15, z16);
-    FP8_CARRY_FROM_9();
+    z9 = VMACLO(z9, u, pc0);
+    z10 = VMACHI(z10, u, pc0);
+    z10 = VMACLO(z10, u, pc1);
+    z11 = VMACHI(z11, u, pc1);
+    z11 = VMACLO(z11, u, pc2);
+    z12 = VMACHI(z12, u, pc2);
+    z12 = VMACLO(z12, u, pc3);
+    z13 = VMACHI(z13, u, pc3);
+    z13 = VMACLO(z13, u, pc4);
+    z14 = VMACHI(z14, u, pc4);
+    z14 = VMACLO(z14, u, pc5);
+    z15 = VMACHI(z15, u, pc5);
+    z15 = VMACLO(z15, u, pc6);
+    z16 = VMACHI(z16, u, pc6);
+    z10 = VADD(z10, VSHR(z9, FP52_RADIX));
+    z9 = VAND(z9, FP52_VEC_MASK);
+    z11 = VADD(z11, VSHR(z10, FP52_RADIX));
+    z10 = VAND(z10, FP52_VEC_MASK);
+    z12 = VADD(z12, VSHR(z11, FP52_RADIX));
+    z11 = VAND(z11, FP52_VEC_MASK);
+    z13 = VADD(z13, VSHR(z12, FP52_RADIX));
+    z12 = VAND(z12, FP52_VEC_MASK);
+    z14 = VADD(z14, VSHR(z13, FP52_RADIX));
+    z13 = VAND(z13, FP52_VEC_MASK);
+    z15 = VADD(z15, VSHR(z14, FP52_RADIX));
+    z14 = VAND(z14, FP52_VEC_MASK);
+    z16 = VADD(z16, VSHR(z15, FP52_RADIX));
+    z15 = VAND(z15, FP52_VEC_MASK);
+    z17 = VADD(z17, VSHR(z16, FP52_RADIX));
+    z16 = VAND(z16, FP52_VEC_MASK);
+    z18 = VADD(z18, VSHR(z17, FP52_RADIX));
+    z17 = VAND(z17, FP52_VEC_MASK);
 
     u = z8;
-    FP8_REDC_POKE(u, z10, z11, z12, z13, z14, z15, z16, z17);
-    FP8_CARRY_FROM_10();
+    z10 = VMACLO(z10, u, pc0);
+    z11 = VMACHI(z11, u, pc0);
+    z11 = VMACLO(z11, u, pc1);
+    z12 = VMACHI(z12, u, pc1);
+    z12 = VMACLO(z12, u, pc2);
+    z13 = VMACHI(z13, u, pc2);
+    z13 = VMACLO(z13, u, pc3);
+    z14 = VMACHI(z14, u, pc3);
+    z14 = VMACLO(z14, u, pc4);
+    z15 = VMACHI(z15, u, pc4);
+    z15 = VMACLO(z15, u, pc5);
+    z16 = VMACHI(z16, u, pc5);
+    z16 = VMACLO(z16, u, pc6);
+    z17 = VMACHI(z17, u, pc6);
+    z11 = VADD(z11, VSHR(z10, FP52_RADIX));
+    z10 = VAND(z10, FP52_VEC_MASK);
+    z12 = VADD(z12, VSHR(z11, FP52_RADIX));
+    z11 = VAND(z11, FP52_VEC_MASK);
+    z13 = VADD(z13, VSHR(z12, FP52_RADIX));
+    z12 = VAND(z12, FP52_VEC_MASK);
+    z14 = VADD(z14, VSHR(z13, FP52_RADIX));
+    z13 = VAND(z13, FP52_VEC_MASK);
+    z15 = VADD(z15, VSHR(z14, FP52_RADIX));
+    z14 = VAND(z14, FP52_VEC_MASK);
+    z16 = VADD(z16, VSHR(z15, FP52_RADIX));
+    z15 = VAND(z15, FP52_VEC_MASK);
+    z17 = VADD(z17, VSHR(z16, FP52_RADIX));
+    z16 = VAND(z16, FP52_VEC_MASK);
+    z18 = VADD(z18, VSHR(z17, FP52_RADIX));
+    z17 = VAND(z17, FP52_VEC_MASK);
 
     r->limb[0] = z9;
     r->limb[1] = z10;
@@ -839,78 +965,22 @@ fp8_montgomery_mul_fips(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
     r->limb[6] = z15;
     r->limb[7] = z16;
     r->limb[8] = z17;
-#if !FP8_MONTGOMERY_MUL_LAZY_OUTPUT
     fp8_cond_sub_p(r, r);
-#endif
 
-#undef FP8_CARRY_FROM_10
-#undef FP8_CARRY_FROM_9
-#undef FP8_CARRY_FROM_8
-#undef FP8_CARRY_FROM_7
-#undef FP8_CARRY_FROM_6
-#undef FP8_CARRY_FROM_5
-#undef FP8_CARRY_FROM_4
-#undef FP8_CARRY_FROM_3
-#undef FP8_CARRY_FROM_2
-#undef FP8_REDC_POKE
-#undef FP8_CARRY52
-#undef FP8_MACC52
 }
-static inline void fp8_montgomery_mul(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
-    #if FP8_MONTGOMERY_MUL_IMPL == FIPS
-    fp8_montgomery_mul_fips(r, a, b);
-    #elif FP8_MONTGOMERY_MUL_IMPL == FIOS
-    fp8_montgomery_mul_fios(r, a, b);
-    #else
-    fp8_montgomery_mul_cios(r, a, b);
-    #endif
-}
-
-#define FP8_PRODUCT_LIMBS ((2 * FP52_LIMBS) + 1)
-
-#define FP8_MACC52(ZL, ZH, X, Y) \
-    do {                         \
-        ZL = VMACLO(ZL, X, Y);   \
-        ZH = VMACHI(ZH, X, Y);   \
-    } while (0)
-
-#define FP8_MACC52X2(ZL, ZH, X, Y)                 \
-    do {                                           \
-        const __m512i fp8_lo = VMACLO(VZERO, X, Y); \
-        const __m512i fp8_hi = VMACHI(VZERO, X, Y); \
-        ZL = VADD(ZL, VADD(fp8_lo, fp8_lo));       \
-        ZH = VADD(ZH, VADD(fp8_hi, fp8_hi));       \
-    } while (0)
-
-#define FP8_CARRY52(ZL, ZH)                   \
-    do {                                      \
-        ZH = VADD(ZH, VSHR(ZL, FP52_RADIX)); \
-        ZL = VAND(ZL, FP52_VEC_MASK);        \
-    } while (0)
 
 static inline void
-fp8_sqr_logical_product(__m512i z[FP8_PRODUCT_LIMBS], const fp8_52 *a)
+fp8_sqr_logical_product(__m512i z[19], const fp8_52 *a)
 {
     __m512i ad[FP52_LIMBS];
+    __m512i t0, t1;
 
-    z[0] = VZERO;
-    z[1] = VZERO;
-    z[2] = VZERO;
-    z[3] = VZERO;
-    z[4] = VZERO;
-    z[5] = VZERO;
-    z[6] = VZERO;
-    z[7] = VZERO;
-    z[8] = VZERO;
-    z[9] = VZERO;
-    z[10] = VZERO;
-    z[11] = VZERO;
-    z[12] = VZERO;
-    z[13] = VZERO;
-    z[14] = VZERO;
-    z[15] = VZERO;
-    z[16] = VZERO;
-    z[17] = VZERO;
+    z[0] = VZERO;           z[1] = VZERO;           z[2] = VZERO;
+    z[3] = VZERO;           z[4] = VZERO;           z[5] = VZERO;
+    z[6] = VZERO;           z[7] = VZERO;           z[8] = VZERO;
+    z[9] = VZERO;           z[10] = VZERO;          z[11] = VZERO;
+    z[12] = VZERO;          z[13] = VZERO;          z[14] = VZERO;
+    z[15] = VZERO;          z[16] = VZERO;          z[17] = VZERO;
     z[18] = VZERO;
 
     ad[0] = a->limb[0];
@@ -924,110 +994,183 @@ fp8_sqr_logical_product(__m512i z[FP8_PRODUCT_LIMBS], const fp8_52 *a)
     ad[8] = a->limb[8];
 
     /* Logical square product. Diagonal terms use MACC52, off-diagonals use 2x. */
-    FP8_MACC52(z[0], z[1], ad[0], ad[0]);
-    FP8_MACC52X2(z[1], z[2], ad[0], ad[1]);
-    FP8_MACC52X2(z[2], z[3], ad[0], ad[2]);
-    FP8_MACC52X2(z[3], z[4], ad[0], ad[3]);
-    FP8_MACC52X2(z[4], z[5], ad[0], ad[4]);
-    FP8_MACC52X2(z[5], z[6], ad[0], ad[5]);
-    FP8_MACC52X2(z[6], z[7], ad[0], ad[6]);
-    FP8_MACC52X2(z[7], z[8], ad[0], ad[7]);
-    FP8_MACC52X2(z[8], z[9], ad[0], ad[8]);
+    z[0] = VMACLO(z[0], ad[0], ad[0]);
+    z[1] = VMACHI(z[1], ad[0], ad[0]);
+    t0 = VMACLO(VZERO, ad[0], ad[1]);
+    t1 = VMACHI(VZERO, ad[0], ad[1]);
+    z[1] = VADD(z[1], VADD(t0, t0));
+    z[2] = VADD(z[2], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[0], ad[2]);
+    t1 = VMACHI(VZERO, ad[0], ad[2]);
+    z[2] = VADD(z[2], VADD(t0, t0));
+    z[3] = VADD(z[3], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[0], ad[3]);
+    t1 = VMACHI(VZERO, ad[0], ad[3]);
+    z[3] = VADD(z[3], VADD(t0, t0));
+    z[4] = VADD(z[4], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[0], ad[4]);
+    t1 = VMACHI(VZERO, ad[0], ad[4]);
+    z[4] = VADD(z[4], VADD(t0, t0));
+    z[5] = VADD(z[5], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[0], ad[5]);
+    t1 = VMACHI(VZERO, ad[0], ad[5]);
+    z[5] = VADD(z[5], VADD(t0, t0));
+    z[6] = VADD(z[6], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[0], ad[6]);
+    t1 = VMACHI(VZERO, ad[0], ad[6]);
+    z[6] = VADD(z[6], VADD(t0, t0));
+    z[7] = VADD(z[7], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[0], ad[7]);
+    t1 = VMACHI(VZERO, ad[0], ad[7]);
+    z[7] = VADD(z[7], VADD(t0, t0));
+    z[8] = VADD(z[8], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[0], ad[8]);
+    t1 = VMACHI(VZERO, ad[0], ad[8]);
+    z[8] = VADD(z[8], VADD(t0, t0));
+    z[9] = VADD(z[9], VADD(t1, t1));
 
-    FP8_MACC52(z[2], z[3], ad[1], ad[1]);
-    FP8_MACC52X2(z[3], z[4], ad[1], ad[2]);
-    FP8_MACC52X2(z[4], z[5], ad[1], ad[3]);
-    FP8_MACC52X2(z[5], z[6], ad[1], ad[4]);
-    FP8_MACC52X2(z[6], z[7], ad[1], ad[5]);
-    FP8_MACC52X2(z[7], z[8], ad[1], ad[6]);
-    FP8_MACC52X2(z[8], z[9], ad[1], ad[7]);
-    FP8_MACC52X2(z[9], z[10], ad[1], ad[8]);
+    z[2] = VMACLO(z[2], ad[1], ad[1]);
+    z[3] = VMACHI(z[3], ad[1], ad[1]);
+    t0 = VMACLO(VZERO, ad[1], ad[2]);
+    t1 = VMACHI(VZERO, ad[1], ad[2]);
+    z[3] = VADD(z[3], VADD(t0, t0));
+    z[4] = VADD(z[4], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[1], ad[3]);
+    t1 = VMACHI(VZERO, ad[1], ad[3]);
+    z[4] = VADD(z[4], VADD(t0, t0));
+    z[5] = VADD(z[5], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[1], ad[4]);
+    t1 = VMACHI(VZERO, ad[1], ad[4]);
+    z[5] = VADD(z[5], VADD(t0, t0));
+    z[6] = VADD(z[6], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[1], ad[5]);
+    t1 = VMACHI(VZERO, ad[1], ad[5]);
+    z[6] = VADD(z[6], VADD(t0, t0));
+    z[7] = VADD(z[7], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[1], ad[6]);
+    t1 = VMACHI(VZERO, ad[1], ad[6]);
+    z[7] = VADD(z[7], VADD(t0, t0));
+    z[8] = VADD(z[8], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[1], ad[7]);
+    t1 = VMACHI(VZERO, ad[1], ad[7]);
+    z[8] = VADD(z[8], VADD(t0, t0));
+    z[9] = VADD(z[9], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[1], ad[8]);
+    t1 = VMACHI(VZERO, ad[1], ad[8]);
+    z[9] = VADD(z[9], VADD(t0, t0));
+    z[10] = VADD(z[10], VADD(t1, t1));
 
-    FP8_MACC52(z[4], z[5], ad[2], ad[2]);
-    FP8_MACC52X2(z[5], z[6], ad[2], ad[3]);
-    FP8_MACC52X2(z[6], z[7], ad[2], ad[4]);
-    FP8_MACC52X2(z[7], z[8], ad[2], ad[5]);
-    FP8_MACC52X2(z[8], z[9], ad[2], ad[6]);
-    FP8_MACC52X2(z[9], z[10], ad[2], ad[7]);
-    FP8_MACC52X2(z[10], z[11], ad[2], ad[8]);
+    z[4] = VMACLO(z[4], ad[2], ad[2]);
+    z[5] = VMACHI(z[5], ad[2], ad[2]);
+    t0 = VMACLO(VZERO, ad[2], ad[3]);
+    t1 = VMACHI(VZERO, ad[2], ad[3]);
+    z[5] = VADD(z[5], VADD(t0, t0));
+    z[6] = VADD(z[6], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[2], ad[4]);
+    t1 = VMACHI(VZERO, ad[2], ad[4]);
+    z[6] = VADD(z[6], VADD(t0, t0));
+    z[7] = VADD(z[7], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[2], ad[5]);
+    t1 = VMACHI(VZERO, ad[2], ad[5]);
+    z[7] = VADD(z[7], VADD(t0, t0));
+    z[8] = VADD(z[8], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[2], ad[6]);
+    t1 = VMACHI(VZERO, ad[2], ad[6]);
+    z[8] = VADD(z[8], VADD(t0, t0));
+    z[9] = VADD(z[9], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[2], ad[7]);
+    t1 = VMACHI(VZERO, ad[2], ad[7]);
+    z[9] = VADD(z[9], VADD(t0, t0));
+    z[10] = VADD(z[10], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[2], ad[8]);
+    t1 = VMACHI(VZERO, ad[2], ad[8]);
+    z[10] = VADD(z[10], VADD(t0, t0));
+    z[11] = VADD(z[11], VADD(t1, t1));
 
-    FP8_MACC52(z[6], z[7], ad[3], ad[3]);
-    FP8_MACC52X2(z[7], z[8], ad[3], ad[4]);
-    FP8_MACC52X2(z[8], z[9], ad[3], ad[5]);
-    FP8_MACC52X2(z[9], z[10], ad[3], ad[6]);
-    FP8_MACC52X2(z[10], z[11], ad[3], ad[7]);
-    FP8_MACC52X2(z[11], z[12], ad[3], ad[8]);
+    z[6] = VMACLO(z[6], ad[3], ad[3]);
+    z[7] = VMACHI(z[7], ad[3], ad[3]);
+    t0 = VMACLO(VZERO, ad[3], ad[4]);
+    t1 = VMACHI(VZERO, ad[3], ad[4]);
+    z[7] = VADD(z[7], VADD(t0, t0));
+    z[8] = VADD(z[8], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[3], ad[5]);
+    t1 = VMACHI(VZERO, ad[3], ad[5]);
+    z[8] = VADD(z[8], VADD(t0, t0));
+    z[9] = VADD(z[9], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[3], ad[6]);
+    t1 = VMACHI(VZERO, ad[3], ad[6]);
+    z[9] = VADD(z[9], VADD(t0, t0));
+    z[10] = VADD(z[10], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[3], ad[7]);
+    t1 = VMACHI(VZERO, ad[3], ad[7]);
+    z[10] = VADD(z[10], VADD(t0, t0));
+    z[11] = VADD(z[11], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[3], ad[8]);
+    t1 = VMACHI(VZERO, ad[3], ad[8]);
+    z[11] = VADD(z[11], VADD(t0, t0));
+    z[12] = VADD(z[12], VADD(t1, t1));
 
-    FP8_MACC52(z[8], z[9], ad[4], ad[4]);
-    FP8_MACC52X2(z[9], z[10], ad[4], ad[5]);
-    FP8_MACC52X2(z[10], z[11], ad[4], ad[6]);
-    FP8_MACC52X2(z[11], z[12], ad[4], ad[7]);
-    FP8_MACC52X2(z[12], z[13], ad[4], ad[8]);
+    z[8] = VMACLO(z[8], ad[4], ad[4]);
+    z[9] = VMACHI(z[9], ad[4], ad[4]);
+    t0 = VMACLO(VZERO, ad[4], ad[5]);
+    t1 = VMACHI(VZERO, ad[4], ad[5]);
+    z[9] = VADD(z[9], VADD(t0, t0));
+    z[10] = VADD(z[10], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[4], ad[6]);
+    t1 = VMACHI(VZERO, ad[4], ad[6]);
+    z[10] = VADD(z[10], VADD(t0, t0));
+    z[11] = VADD(z[11], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[4], ad[7]);
+    t1 = VMACHI(VZERO, ad[4], ad[7]);
+    z[11] = VADD(z[11], VADD(t0, t0));
+    z[12] = VADD(z[12], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[4], ad[8]);
+    t1 = VMACHI(VZERO, ad[4], ad[8]);
+    z[12] = VADD(z[12], VADD(t0, t0));
+    z[13] = VADD(z[13], VADD(t1, t1));
 
-    FP8_MACC52(z[10], z[11], ad[5], ad[5]);
-    FP8_MACC52X2(z[11], z[12], ad[5], ad[6]);
-    FP8_MACC52X2(z[12], z[13], ad[5], ad[7]);
-    FP8_MACC52X2(z[13], z[14], ad[5], ad[8]);
+    z[10] = VMACLO(z[10], ad[5], ad[5]);
+    z[11] = VMACHI(z[11], ad[5], ad[5]);
+    t0 = VMACLO(VZERO, ad[5], ad[6]);
+    t1 = VMACHI(VZERO, ad[5], ad[6]);
+    z[11] = VADD(z[11], VADD(t0, t0));
+    z[12] = VADD(z[12], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[5], ad[7]);
+    t1 = VMACHI(VZERO, ad[5], ad[7]);
+    z[12] = VADD(z[12], VADD(t0, t0));
+    z[13] = VADD(z[13], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[5], ad[8]);
+    t1 = VMACHI(VZERO, ad[5], ad[8]);
+    z[13] = VADD(z[13], VADD(t0, t0));
+    z[14] = VADD(z[14], VADD(t1, t1));
 
-    FP8_MACC52(z[12], z[13], ad[6], ad[6]);
-    FP8_MACC52X2(z[13], z[14], ad[6], ad[7]);
-    FP8_MACC52X2(z[14], z[15], ad[6], ad[8]);
+    z[12] = VMACLO(z[12], ad[6], ad[6]);
+    z[13] = VMACHI(z[13], ad[6], ad[6]);
+    t0 = VMACLO(VZERO, ad[6], ad[7]);
+    t1 = VMACHI(VZERO, ad[6], ad[7]);
+    z[13] = VADD(z[13], VADD(t0, t0));
+    z[14] = VADD(z[14], VADD(t1, t1));
+    t0 = VMACLO(VZERO, ad[6], ad[8]);
+    t1 = VMACHI(VZERO, ad[6], ad[8]);
+    z[14] = VADD(z[14], VADD(t0, t0));
+    z[15] = VADD(z[15], VADD(t1, t1));
 
-    FP8_MACC52(z[14], z[15], ad[7], ad[7]);
-    FP8_MACC52X2(z[15], z[16], ad[7], ad[8]);
+    z[14] = VMACLO(z[14], ad[7], ad[7]);
+    z[15] = VMACHI(z[15], ad[7], ad[7]);
+    t0 = VMACLO(VZERO, ad[7], ad[8]);
+    t1 = VMACHI(VZERO, ad[7], ad[8]);
+    z[15] = VADD(z[15], VADD(t0, t0));
+    z[16] = VADD(z[16], VADD(t1, t1));
 
-    FP8_MACC52(z[16], z[17], ad[8], ad[8]);
+    z[16] = VMACLO(z[16], ad[8], ad[8]);
+    z[17] = VMACHI(z[17], ad[8], ad[8]);
 }
 
-#define FP8_PRODUCT_CARRY_FROM(Z, FIRST)               \
-    do {                                               \
-        _Pragma("unroll")                              \
-        for (int fp8_k = (FIRST);                      \
-             fp8_k < (2 * FP52_LIMBS);                 \
-             fp8_k++) {                                \
-            FP8_CARRY52((Z)[fp8_k], (Z)[fp8_k + 1]);   \
-        }                                              \
-        (Z)[2 * FP52_LIMBS] =                          \
-            VAND((Z)[2 * FP52_LIMBS], FP52_VEC_MASK);  \
-    } while (0)
-
-#define FP8_FOLD_P_PLUS_ONE(Z, FIRST, U)                   \
-    do {                                                   \
-        __m512i fp8_h = VZERO;                             \
-        FP8_MACC52((Z)[(FIRST) + 2], fp8_h, (U), pc0);     \
-        (Z)[(FIRST) + 3] = VADD((Z)[(FIRST) + 3], fp8_h);  \
-        fp8_h = VZERO;                                     \
-        FP8_MACC52((Z)[(FIRST) + 3], fp8_h, (U), pc1);     \
-        (Z)[(FIRST) + 4] = VADD((Z)[(FIRST) + 4], fp8_h);  \
-        fp8_h = VZERO;                                     \
-        FP8_MACC52((Z)[(FIRST) + 4], fp8_h, (U), pc2);     \
-        (Z)[(FIRST) + 5] = VADD((Z)[(FIRST) + 5], fp8_h);  \
-        fp8_h = VZERO;                                     \
-        FP8_MACC52((Z)[(FIRST) + 5], fp8_h, (U), pc3);     \
-        (Z)[(FIRST) + 6] = VADD((Z)[(FIRST) + 6], fp8_h);  \
-        fp8_h = VZERO;                                     \
-        FP8_MACC52((Z)[(FIRST) + 6], fp8_h, (U), pc4);     \
-        (Z)[(FIRST) + 7] = VADD((Z)[(FIRST) + 7], fp8_h);  \
-        fp8_h = VZERO;                                     \
-        FP8_MACC52((Z)[(FIRST) + 7], fp8_h, (U), pc5);     \
-        (Z)[(FIRST) + 8] = VADD((Z)[(FIRST) + 8], fp8_h);  \
-        fp8_h = VZERO;                                     \
-        FP8_MACC52((Z)[(FIRST) + 8], fp8_h, (U), pc6);     \
-        (Z)[(FIRST) + 9] = VADD((Z)[(FIRST) + 9], fp8_h);  \
-    } while (0)
-
-#define FP8_REDC_STEP(Z, FIRST)                 \
-    do {                                        \
-        const __m512i u =                       \
-            VAND((Z)[(FIRST)], FP52_VEC_MASK);  \
-        FP8_FOLD_P_PLUS_ONE((Z), (FIRST), u);   \
-        FP8_PRODUCT_CARRY_FROM((Z), (FIRST) + 2); \
-    } while (0)
-
 static inline void
-fp8_rdc_mont_fips_logical(fp8_52 *r, const __m512i in[FP8_PRODUCT_LIMBS])
+fp8_rdc_mont_fips_logical(fp8_52 *r, const __m512i in[19])
 {
-    __m512i z[FP8_PRODUCT_LIMBS];
+    __m512i z[19];
+    __m512i u, fp8_h;
     const __m512i pc0 = VSET1(P52[2] + 1);
     const __m512i pc1 = VSET1(P52[3]);
     const __m512i pc2 = VSET1(P52[4]);
@@ -1036,37 +1179,485 @@ fp8_rdc_mont_fips_logical(fp8_52 *r, const __m512i in[FP8_PRODUCT_LIMBS])
     const __m512i pc5 = VSET1(P52[7]);
     const __m512i pc6 = VSET1(P52[8]);
 
-    z[0] = in[0];
-    z[1] = in[1];
-    z[2] = in[2];
-    z[3] = in[3];
-    z[4] = in[4];
-    z[5] = in[5];
-    z[6] = in[6];
-    z[7] = in[7];
-    z[8] = in[8];
-    z[9] = in[9];
-    z[10] = in[10];
-    z[11] = in[11];
-    z[12] = in[12];
-    z[13] = in[13];
-    z[14] = in[14];
-    z[15] = in[15];
-    z[16] = in[16];
-    z[17] = in[17];
+    z[0] = in[0];           z[1] = in[1];           z[2] = in[2];
+    z[3] = in[3];           z[4] = in[4];           z[5] = in[5];
+    z[6] = in[6];           z[7] = in[7];           z[8] = in[8];
+    z[9] = in[9];           z[10] = in[10];         z[11] = in[11];
+    z[12] = in[12];         z[13] = in[13];         z[14] = in[14];
+    z[15] = in[15];         z[16] = in[16];         z[17] = in[17];
     z[18] = in[18];
 
-    /* Same nine Montgomery folds as fp8_montgomery_mul_fips. */
-    FP8_PRODUCT_CARRY_FROM(z, 0);
-    FP8_REDC_STEP(z, 0);
-    FP8_REDC_STEP(z, 1);
-    FP8_REDC_STEP(z, 2);
-    FP8_REDC_STEP(z, 3);
-    FP8_REDC_STEP(z, 4);
-    FP8_REDC_STEP(z, 5);
-    FP8_REDC_STEP(z, 6);
-    FP8_REDC_STEP(z, 7);
-    FP8_REDC_STEP(z, 8);
+    // Same nine Montgomery folds as fp8_montgomery_mul.
+    z[1] = VADD(z[1], VSHR(z[0], FP52_RADIX));
+    z[0] = VAND(z[0], FP52_VEC_MASK);
+    z[2] = VADD(z[2], VSHR(z[1], FP52_RADIX));
+    z[1] = VAND(z[1], FP52_VEC_MASK);
+    z[3] = VADD(z[3], VSHR(z[2], FP52_RADIX));
+    z[2] = VAND(z[2], FP52_VEC_MASK);
+    z[4] = VADD(z[4], VSHR(z[3], FP52_RADIX));
+    z[3] = VAND(z[3], FP52_VEC_MASK);
+    z[5] = VADD(z[5], VSHR(z[4], FP52_RADIX));
+    z[4] = VAND(z[4], FP52_VEC_MASK);
+    z[6] = VADD(z[6], VSHR(z[5], FP52_RADIX));
+    z[5] = VAND(z[5], FP52_VEC_MASK);
+    z[7] = VADD(z[7], VSHR(z[6], FP52_RADIX));
+    z[6] = VAND(z[6], FP52_VEC_MASK);
+    z[8] = VADD(z[8], VSHR(z[7], FP52_RADIX));
+    z[7] = VAND(z[7], FP52_VEC_MASK);
+    z[9] = VADD(z[9], VSHR(z[8], FP52_RADIX));
+    z[8] = VAND(z[8], FP52_VEC_MASK);
+    z[10] = VADD(z[10], VSHR(z[9], FP52_RADIX));
+    z[9] = VAND(z[9], FP52_VEC_MASK);
+    z[11] = VADD(z[11], VSHR(z[10], FP52_RADIX));
+    z[10] = VAND(z[10], FP52_VEC_MASK);
+    z[12] = VADD(z[12], VSHR(z[11], FP52_RADIX));
+    z[11] = VAND(z[11], FP52_VEC_MASK);
+    z[13] = VADD(z[13], VSHR(z[12], FP52_RADIX));
+    z[12] = VAND(z[12], FP52_VEC_MASK);
+    z[14] = VADD(z[14], VSHR(z[13], FP52_RADIX));
+    z[13] = VAND(z[13], FP52_VEC_MASK);
+    z[15] = VADD(z[15], VSHR(z[14], FP52_RADIX));
+    z[14] = VAND(z[14], FP52_VEC_MASK);
+    z[16] = VADD(z[16], VSHR(z[15], FP52_RADIX));
+    z[15] = VAND(z[15], FP52_VEC_MASK);
+    z[17] = VADD(z[17], VSHR(z[16], FP52_RADIX));
+    z[16] = VAND(z[16], FP52_VEC_MASK);
+    z[18] = VADD(z[18], VSHR(z[17], FP52_RADIX));
+    z[17] = VAND(z[17], FP52_VEC_MASK);
+    z[18] = VAND(z[18], FP52_VEC_MASK);
+
+    // Fold each active low limb with p+1; p0 = -1 and p1 = 0 in RADIX-52.
+    u = VAND(z[0], FP52_VEC_MASK);
+    z[2] = VMACLO(z[2], u, pc0);
+    fp8_h = VMACHI(VZERO, u, pc0);
+    z[3] = VADD(z[3], fp8_h);
+    z[3] = VMACLO(z[3], u, pc1);
+    fp8_h = VMACHI(VZERO, u, pc1);
+    z[4] = VADD(z[4], fp8_h);
+    z[4] = VMACLO(z[4], u, pc2);
+    fp8_h = VMACHI(VZERO, u, pc2);
+    z[5] = VADD(z[5], fp8_h);
+    z[5] = VMACLO(z[5], u, pc3);
+    fp8_h = VMACHI(VZERO, u, pc3);
+    z[6] = VADD(z[6], fp8_h);
+    z[6] = VMACLO(z[6], u, pc4);
+    fp8_h = VMACHI(VZERO, u, pc4);
+    z[7] = VADD(z[7], fp8_h);
+    z[7] = VMACLO(z[7], u, pc5);
+    fp8_h = VMACHI(VZERO, u, pc5);
+    z[8] = VADD(z[8], fp8_h);
+    z[8] = VMACLO(z[8], u, pc6);
+    fp8_h = VMACHI(VZERO, u, pc6);
+    z[9] = VADD(z[9], fp8_h);
+    z[3] = VADD(z[3], VSHR(z[2], FP52_RADIX));
+    z[2] = VAND(z[2], FP52_VEC_MASK);
+    z[4] = VADD(z[4], VSHR(z[3], FP52_RADIX));
+    z[3] = VAND(z[3], FP52_VEC_MASK);
+    z[5] = VADD(z[5], VSHR(z[4], FP52_RADIX));
+    z[4] = VAND(z[4], FP52_VEC_MASK);
+    z[6] = VADD(z[6], VSHR(z[5], FP52_RADIX));
+    z[5] = VAND(z[5], FP52_VEC_MASK);
+    z[7] = VADD(z[7], VSHR(z[6], FP52_RADIX));
+    z[6] = VAND(z[6], FP52_VEC_MASK);
+    z[8] = VADD(z[8], VSHR(z[7], FP52_RADIX));
+    z[7] = VAND(z[7], FP52_VEC_MASK);
+    z[9] = VADD(z[9], VSHR(z[8], FP52_RADIX));
+    z[8] = VAND(z[8], FP52_VEC_MASK);
+    z[10] = VADD(z[10], VSHR(z[9], FP52_RADIX));
+    z[9] = VAND(z[9], FP52_VEC_MASK);
+    z[11] = VADD(z[11], VSHR(z[10], FP52_RADIX));
+    z[10] = VAND(z[10], FP52_VEC_MASK);
+    z[12] = VADD(z[12], VSHR(z[11], FP52_RADIX));
+    z[11] = VAND(z[11], FP52_VEC_MASK);
+    z[13] = VADD(z[13], VSHR(z[12], FP52_RADIX));
+    z[12] = VAND(z[12], FP52_VEC_MASK);
+    z[14] = VADD(z[14], VSHR(z[13], FP52_RADIX));
+    z[13] = VAND(z[13], FP52_VEC_MASK);
+    z[15] = VADD(z[15], VSHR(z[14], FP52_RADIX));
+    z[14] = VAND(z[14], FP52_VEC_MASK);
+    z[16] = VADD(z[16], VSHR(z[15], FP52_RADIX));
+    z[15] = VAND(z[15], FP52_VEC_MASK);
+    z[17] = VADD(z[17], VSHR(z[16], FP52_RADIX));
+    z[16] = VAND(z[16], FP52_VEC_MASK);
+    z[18] = VADD(z[18], VSHR(z[17], FP52_RADIX));
+    z[17] = VAND(z[17], FP52_VEC_MASK);
+    z[18] = VAND(z[18], FP52_VEC_MASK);
+
+    u = VAND(z[1], FP52_VEC_MASK);
+    z[3] = VMACLO(z[3], u, pc0);
+    fp8_h = VMACHI(VZERO, u, pc0);
+    z[4] = VADD(z[4], fp8_h);
+    z[4] = VMACLO(z[4], u, pc1);
+    fp8_h = VMACHI(VZERO, u, pc1);
+    z[5] = VADD(z[5], fp8_h);
+    z[5] = VMACLO(z[5], u, pc2);
+    fp8_h = VMACHI(VZERO, u, pc2);
+    z[6] = VADD(z[6], fp8_h);
+    z[6] = VMACLO(z[6], u, pc3);
+    fp8_h = VMACHI(VZERO, u, pc3);
+    z[7] = VADD(z[7], fp8_h);
+    z[7] = VMACLO(z[7], u, pc4);
+    fp8_h = VMACHI(VZERO, u, pc4);
+    z[8] = VADD(z[8], fp8_h);
+    z[8] = VMACLO(z[8], u, pc5);
+    fp8_h = VMACHI(VZERO, u, pc5);
+    z[9] = VADD(z[9], fp8_h);
+    z[9] = VMACLO(z[9], u, pc6);
+    fp8_h = VMACHI(VZERO, u, pc6);
+    z[10] = VADD(z[10], fp8_h);
+    z[4] = VADD(z[4], VSHR(z[3], FP52_RADIX));
+    z[3] = VAND(z[3], FP52_VEC_MASK);
+    z[5] = VADD(z[5], VSHR(z[4], FP52_RADIX));
+    z[4] = VAND(z[4], FP52_VEC_MASK);
+    z[6] = VADD(z[6], VSHR(z[5], FP52_RADIX));
+    z[5] = VAND(z[5], FP52_VEC_MASK);
+    z[7] = VADD(z[7], VSHR(z[6], FP52_RADIX));
+    z[6] = VAND(z[6], FP52_VEC_MASK);
+    z[8] = VADD(z[8], VSHR(z[7], FP52_RADIX));
+    z[7] = VAND(z[7], FP52_VEC_MASK);
+    z[9] = VADD(z[9], VSHR(z[8], FP52_RADIX));
+    z[8] = VAND(z[8], FP52_VEC_MASK);
+    z[10] = VADD(z[10], VSHR(z[9], FP52_RADIX));
+    z[9] = VAND(z[9], FP52_VEC_MASK);
+    z[11] = VADD(z[11], VSHR(z[10], FP52_RADIX));
+    z[10] = VAND(z[10], FP52_VEC_MASK);
+    z[12] = VADD(z[12], VSHR(z[11], FP52_RADIX));
+    z[11] = VAND(z[11], FP52_VEC_MASK);
+    z[13] = VADD(z[13], VSHR(z[12], FP52_RADIX));
+    z[12] = VAND(z[12], FP52_VEC_MASK);
+    z[14] = VADD(z[14], VSHR(z[13], FP52_RADIX));
+    z[13] = VAND(z[13], FP52_VEC_MASK);
+    z[15] = VADD(z[15], VSHR(z[14], FP52_RADIX));
+    z[14] = VAND(z[14], FP52_VEC_MASK);
+    z[16] = VADD(z[16], VSHR(z[15], FP52_RADIX));
+    z[15] = VAND(z[15], FP52_VEC_MASK);
+    z[17] = VADD(z[17], VSHR(z[16], FP52_RADIX));
+    z[16] = VAND(z[16], FP52_VEC_MASK);
+    z[18] = VADD(z[18], VSHR(z[17], FP52_RADIX));
+    z[17] = VAND(z[17], FP52_VEC_MASK);
+    z[18] = VAND(z[18], FP52_VEC_MASK);
+
+    u = VAND(z[2], FP52_VEC_MASK);
+    z[4] = VMACLO(z[4], u, pc0);
+    fp8_h = VMACHI(VZERO, u, pc0);
+    z[5] = VADD(z[5], fp8_h);
+    z[5] = VMACLO(z[5], u, pc1);
+    fp8_h = VMACHI(VZERO, u, pc1);
+    z[6] = VADD(z[6], fp8_h);
+    z[6] = VMACLO(z[6], u, pc2);
+    fp8_h = VMACHI(VZERO, u, pc2);
+    z[7] = VADD(z[7], fp8_h);
+    z[7] = VMACLO(z[7], u, pc3);
+    fp8_h = VMACHI(VZERO, u, pc3);
+    z[8] = VADD(z[8], fp8_h);
+    z[8] = VMACLO(z[8], u, pc4);
+    fp8_h = VMACHI(VZERO, u, pc4);
+    z[9] = VADD(z[9], fp8_h);
+    z[9] = VMACLO(z[9], u, pc5);
+    fp8_h = VMACHI(VZERO, u, pc5);
+    z[10] = VADD(z[10], fp8_h);
+    z[10] = VMACLO(z[10], u, pc6);
+    fp8_h = VMACHI(VZERO, u, pc6);
+    z[11] = VADD(z[11], fp8_h);
+    z[5] = VADD(z[5], VSHR(z[4], FP52_RADIX));
+    z[4] = VAND(z[4], FP52_VEC_MASK);
+    z[6] = VADD(z[6], VSHR(z[5], FP52_RADIX));
+    z[5] = VAND(z[5], FP52_VEC_MASK);
+    z[7] = VADD(z[7], VSHR(z[6], FP52_RADIX));
+    z[6] = VAND(z[6], FP52_VEC_MASK);
+    z[8] = VADD(z[8], VSHR(z[7], FP52_RADIX));
+    z[7] = VAND(z[7], FP52_VEC_MASK);
+    z[9] = VADD(z[9], VSHR(z[8], FP52_RADIX));
+    z[8] = VAND(z[8], FP52_VEC_MASK);
+    z[10] = VADD(z[10], VSHR(z[9], FP52_RADIX));
+    z[9] = VAND(z[9], FP52_VEC_MASK);
+    z[11] = VADD(z[11], VSHR(z[10], FP52_RADIX));
+    z[10] = VAND(z[10], FP52_VEC_MASK);
+    z[12] = VADD(z[12], VSHR(z[11], FP52_RADIX));
+    z[11] = VAND(z[11], FP52_VEC_MASK);
+    z[13] = VADD(z[13], VSHR(z[12], FP52_RADIX));
+    z[12] = VAND(z[12], FP52_VEC_MASK);
+    z[14] = VADD(z[14], VSHR(z[13], FP52_RADIX));
+    z[13] = VAND(z[13], FP52_VEC_MASK);
+    z[15] = VADD(z[15], VSHR(z[14], FP52_RADIX));
+    z[14] = VAND(z[14], FP52_VEC_MASK);
+    z[16] = VADD(z[16], VSHR(z[15], FP52_RADIX));
+    z[15] = VAND(z[15], FP52_VEC_MASK);
+    z[17] = VADD(z[17], VSHR(z[16], FP52_RADIX));
+    z[16] = VAND(z[16], FP52_VEC_MASK);
+    z[18] = VADD(z[18], VSHR(z[17], FP52_RADIX));
+    z[17] = VAND(z[17], FP52_VEC_MASK);
+    z[18] = VAND(z[18], FP52_VEC_MASK);
+
+    u = VAND(z[3], FP52_VEC_MASK);
+    z[5] = VMACLO(z[5], u, pc0);
+    fp8_h = VMACHI(VZERO, u, pc0);
+    z[6] = VADD(z[6], fp8_h);
+    z[6] = VMACLO(z[6], u, pc1);
+    fp8_h = VMACHI(VZERO, u, pc1);
+    z[7] = VADD(z[7], fp8_h);
+    z[7] = VMACLO(z[7], u, pc2);
+    fp8_h = VMACHI(VZERO, u, pc2);
+    z[8] = VADD(z[8], fp8_h);
+    z[8] = VMACLO(z[8], u, pc3);
+    fp8_h = VMACHI(VZERO, u, pc3);
+    z[9] = VADD(z[9], fp8_h);
+    z[9] = VMACLO(z[9], u, pc4);
+    fp8_h = VMACHI(VZERO, u, pc4);
+    z[10] = VADD(z[10], fp8_h);
+    z[10] = VMACLO(z[10], u, pc5);
+    fp8_h = VMACHI(VZERO, u, pc5);
+    z[11] = VADD(z[11], fp8_h);
+    z[11] = VMACLO(z[11], u, pc6);
+    fp8_h = VMACHI(VZERO, u, pc6);
+    z[12] = VADD(z[12], fp8_h);
+    z[6] = VADD(z[6], VSHR(z[5], FP52_RADIX));
+    z[5] = VAND(z[5], FP52_VEC_MASK);
+    z[7] = VADD(z[7], VSHR(z[6], FP52_RADIX));
+    z[6] = VAND(z[6], FP52_VEC_MASK);
+    z[8] = VADD(z[8], VSHR(z[7], FP52_RADIX));
+    z[7] = VAND(z[7], FP52_VEC_MASK);
+    z[9] = VADD(z[9], VSHR(z[8], FP52_RADIX));
+    z[8] = VAND(z[8], FP52_VEC_MASK);
+    z[10] = VADD(z[10], VSHR(z[9], FP52_RADIX));
+    z[9] = VAND(z[9], FP52_VEC_MASK);
+    z[11] = VADD(z[11], VSHR(z[10], FP52_RADIX));
+    z[10] = VAND(z[10], FP52_VEC_MASK);
+    z[12] = VADD(z[12], VSHR(z[11], FP52_RADIX));
+    z[11] = VAND(z[11], FP52_VEC_MASK);
+    z[13] = VADD(z[13], VSHR(z[12], FP52_RADIX));
+    z[12] = VAND(z[12], FP52_VEC_MASK);
+    z[14] = VADD(z[14], VSHR(z[13], FP52_RADIX));
+    z[13] = VAND(z[13], FP52_VEC_MASK);
+    z[15] = VADD(z[15], VSHR(z[14], FP52_RADIX));
+    z[14] = VAND(z[14], FP52_VEC_MASK);
+    z[16] = VADD(z[16], VSHR(z[15], FP52_RADIX));
+    z[15] = VAND(z[15], FP52_VEC_MASK);
+    z[17] = VADD(z[17], VSHR(z[16], FP52_RADIX));
+    z[16] = VAND(z[16], FP52_VEC_MASK);
+    z[18] = VADD(z[18], VSHR(z[17], FP52_RADIX));
+    z[17] = VAND(z[17], FP52_VEC_MASK);
+    z[18] = VAND(z[18], FP52_VEC_MASK);
+
+    u = VAND(z[4], FP52_VEC_MASK);
+    z[6] = VMACLO(z[6], u, pc0);
+    fp8_h = VMACHI(VZERO, u, pc0);
+    z[7] = VADD(z[7], fp8_h);
+    z[7] = VMACLO(z[7], u, pc1);
+    fp8_h = VMACHI(VZERO, u, pc1);
+    z[8] = VADD(z[8], fp8_h);
+    z[8] = VMACLO(z[8], u, pc2);
+    fp8_h = VMACHI(VZERO, u, pc2);
+    z[9] = VADD(z[9], fp8_h);
+    z[9] = VMACLO(z[9], u, pc3);
+    fp8_h = VMACHI(VZERO, u, pc3);
+    z[10] = VADD(z[10], fp8_h);
+    z[10] = VMACLO(z[10], u, pc4);
+    fp8_h = VMACHI(VZERO, u, pc4);
+    z[11] = VADD(z[11], fp8_h);
+    z[11] = VMACLO(z[11], u, pc5);
+    fp8_h = VMACHI(VZERO, u, pc5);
+    z[12] = VADD(z[12], fp8_h);
+    z[12] = VMACLO(z[12], u, pc6);
+    fp8_h = VMACHI(VZERO, u, pc6);
+    z[13] = VADD(z[13], fp8_h);
+    z[7] = VADD(z[7], VSHR(z[6], FP52_RADIX));
+    z[6] = VAND(z[6], FP52_VEC_MASK);
+    z[8] = VADD(z[8], VSHR(z[7], FP52_RADIX));
+    z[7] = VAND(z[7], FP52_VEC_MASK);
+    z[9] = VADD(z[9], VSHR(z[8], FP52_RADIX));
+    z[8] = VAND(z[8], FP52_VEC_MASK);
+    z[10] = VADD(z[10], VSHR(z[9], FP52_RADIX));
+    z[9] = VAND(z[9], FP52_VEC_MASK);
+    z[11] = VADD(z[11], VSHR(z[10], FP52_RADIX));
+    z[10] = VAND(z[10], FP52_VEC_MASK);
+    z[12] = VADD(z[12], VSHR(z[11], FP52_RADIX));
+    z[11] = VAND(z[11], FP52_VEC_MASK);
+    z[13] = VADD(z[13], VSHR(z[12], FP52_RADIX));
+    z[12] = VAND(z[12], FP52_VEC_MASK);
+    z[14] = VADD(z[14], VSHR(z[13], FP52_RADIX));
+    z[13] = VAND(z[13], FP52_VEC_MASK);
+    z[15] = VADD(z[15], VSHR(z[14], FP52_RADIX));
+    z[14] = VAND(z[14], FP52_VEC_MASK);
+    z[16] = VADD(z[16], VSHR(z[15], FP52_RADIX));
+    z[15] = VAND(z[15], FP52_VEC_MASK);
+    z[17] = VADD(z[17], VSHR(z[16], FP52_RADIX));
+    z[16] = VAND(z[16], FP52_VEC_MASK);
+    z[18] = VADD(z[18], VSHR(z[17], FP52_RADIX));
+    z[17] = VAND(z[17], FP52_VEC_MASK);
+    z[18] = VAND(z[18], FP52_VEC_MASK);
+
+    u = VAND(z[5], FP52_VEC_MASK);
+    z[7] = VMACLO(z[7], u, pc0);
+    fp8_h = VMACHI(VZERO, u, pc0);
+    z[8] = VADD(z[8], fp8_h);
+    z[8] = VMACLO(z[8], u, pc1);
+    fp8_h = VMACHI(VZERO, u, pc1);
+    z[9] = VADD(z[9], fp8_h);
+    z[9] = VMACLO(z[9], u, pc2);
+    fp8_h = VMACHI(VZERO, u, pc2);
+    z[10] = VADD(z[10], fp8_h);
+    z[10] = VMACLO(z[10], u, pc3);
+    fp8_h = VMACHI(VZERO, u, pc3);
+    z[11] = VADD(z[11], fp8_h);
+    z[11] = VMACLO(z[11], u, pc4);
+    fp8_h = VMACHI(VZERO, u, pc4);
+    z[12] = VADD(z[12], fp8_h);
+    z[12] = VMACLO(z[12], u, pc5);
+    fp8_h = VMACHI(VZERO, u, pc5);
+    z[13] = VADD(z[13], fp8_h);
+    z[13] = VMACLO(z[13], u, pc6);
+    fp8_h = VMACHI(VZERO, u, pc6);
+    z[14] = VADD(z[14], fp8_h);
+    z[8] = VADD(z[8], VSHR(z[7], FP52_RADIX));
+    z[7] = VAND(z[7], FP52_VEC_MASK);
+    z[9] = VADD(z[9], VSHR(z[8], FP52_RADIX));
+    z[8] = VAND(z[8], FP52_VEC_MASK);
+    z[10] = VADD(z[10], VSHR(z[9], FP52_RADIX));
+    z[9] = VAND(z[9], FP52_VEC_MASK);
+    z[11] = VADD(z[11], VSHR(z[10], FP52_RADIX));
+    z[10] = VAND(z[10], FP52_VEC_MASK);
+    z[12] = VADD(z[12], VSHR(z[11], FP52_RADIX));
+    z[11] = VAND(z[11], FP52_VEC_MASK);
+    z[13] = VADD(z[13], VSHR(z[12], FP52_RADIX));
+    z[12] = VAND(z[12], FP52_VEC_MASK);
+    z[14] = VADD(z[14], VSHR(z[13], FP52_RADIX));
+    z[13] = VAND(z[13], FP52_VEC_MASK);
+    z[15] = VADD(z[15], VSHR(z[14], FP52_RADIX));
+    z[14] = VAND(z[14], FP52_VEC_MASK);
+    z[16] = VADD(z[16], VSHR(z[15], FP52_RADIX));
+    z[15] = VAND(z[15], FP52_VEC_MASK);
+    z[17] = VADD(z[17], VSHR(z[16], FP52_RADIX));
+    z[16] = VAND(z[16], FP52_VEC_MASK);
+    z[18] = VADD(z[18], VSHR(z[17], FP52_RADIX));
+    z[17] = VAND(z[17], FP52_VEC_MASK);
+    z[18] = VAND(z[18], FP52_VEC_MASK);
+
+    u = VAND(z[6], FP52_VEC_MASK);
+    z[8] = VMACLO(z[8], u, pc0);
+    fp8_h = VMACHI(VZERO, u, pc0);
+    z[9] = VADD(z[9], fp8_h);
+    z[9] = VMACLO(z[9], u, pc1);
+    fp8_h = VMACHI(VZERO, u, pc1);
+    z[10] = VADD(z[10], fp8_h);
+    z[10] = VMACLO(z[10], u, pc2);
+    fp8_h = VMACHI(VZERO, u, pc2);
+    z[11] = VADD(z[11], fp8_h);
+    z[11] = VMACLO(z[11], u, pc3);
+    fp8_h = VMACHI(VZERO, u, pc3);
+    z[12] = VADD(z[12], fp8_h);
+    z[12] = VMACLO(z[12], u, pc4);
+    fp8_h = VMACHI(VZERO, u, pc4);
+    z[13] = VADD(z[13], fp8_h);
+    z[13] = VMACLO(z[13], u, pc5);
+    fp8_h = VMACHI(VZERO, u, pc5);
+    z[14] = VADD(z[14], fp8_h);
+    z[14] = VMACLO(z[14], u, pc6);
+    fp8_h = VMACHI(VZERO, u, pc6);
+    z[15] = VADD(z[15], fp8_h);
+    z[9] = VADD(z[9], VSHR(z[8], FP52_RADIX));
+    z[8] = VAND(z[8], FP52_VEC_MASK);
+    z[10] = VADD(z[10], VSHR(z[9], FP52_RADIX));
+    z[9] = VAND(z[9], FP52_VEC_MASK);
+    z[11] = VADD(z[11], VSHR(z[10], FP52_RADIX));
+    z[10] = VAND(z[10], FP52_VEC_MASK);
+    z[12] = VADD(z[12], VSHR(z[11], FP52_RADIX));
+    z[11] = VAND(z[11], FP52_VEC_MASK);
+    z[13] = VADD(z[13], VSHR(z[12], FP52_RADIX));
+    z[12] = VAND(z[12], FP52_VEC_MASK);
+    z[14] = VADD(z[14], VSHR(z[13], FP52_RADIX));
+    z[13] = VAND(z[13], FP52_VEC_MASK);
+    z[15] = VADD(z[15], VSHR(z[14], FP52_RADIX));
+    z[14] = VAND(z[14], FP52_VEC_MASK);
+    z[16] = VADD(z[16], VSHR(z[15], FP52_RADIX));
+    z[15] = VAND(z[15], FP52_VEC_MASK);
+    z[17] = VADD(z[17], VSHR(z[16], FP52_RADIX));
+    z[16] = VAND(z[16], FP52_VEC_MASK);
+    z[18] = VADD(z[18], VSHR(z[17], FP52_RADIX));
+    z[17] = VAND(z[17], FP52_VEC_MASK);
+    z[18] = VAND(z[18], FP52_VEC_MASK);
+
+    u = VAND(z[7], FP52_VEC_MASK);
+    z[9] = VMACLO(z[9], u, pc0);
+    fp8_h = VMACHI(VZERO, u, pc0);
+    z[10] = VADD(z[10], fp8_h);
+    z[10] = VMACLO(z[10], u, pc1);
+    fp8_h = VMACHI(VZERO, u, pc1);
+    z[11] = VADD(z[11], fp8_h);
+    z[11] = VMACLO(z[11], u, pc2);
+    fp8_h = VMACHI(VZERO, u, pc2);
+    z[12] = VADD(z[12], fp8_h);
+    z[12] = VMACLO(z[12], u, pc3);
+    fp8_h = VMACHI(VZERO, u, pc3);
+    z[13] = VADD(z[13], fp8_h);
+    z[13] = VMACLO(z[13], u, pc4);
+    fp8_h = VMACHI(VZERO, u, pc4);
+    z[14] = VADD(z[14], fp8_h);
+    z[14] = VMACLO(z[14], u, pc5);
+    fp8_h = VMACHI(VZERO, u, pc5);
+    z[15] = VADD(z[15], fp8_h);
+    z[15] = VMACLO(z[15], u, pc6);
+    fp8_h = VMACHI(VZERO, u, pc6);
+    z[16] = VADD(z[16], fp8_h);
+    z[10] = VADD(z[10], VSHR(z[9], FP52_RADIX));
+    z[9] = VAND(z[9], FP52_VEC_MASK);
+    z[11] = VADD(z[11], VSHR(z[10], FP52_RADIX));
+    z[10] = VAND(z[10], FP52_VEC_MASK);
+    z[12] = VADD(z[12], VSHR(z[11], FP52_RADIX));
+    z[11] = VAND(z[11], FP52_VEC_MASK);
+    z[13] = VADD(z[13], VSHR(z[12], FP52_RADIX));
+    z[12] = VAND(z[12], FP52_VEC_MASK);
+    z[14] = VADD(z[14], VSHR(z[13], FP52_RADIX));
+    z[13] = VAND(z[13], FP52_VEC_MASK);
+    z[15] = VADD(z[15], VSHR(z[14], FP52_RADIX));
+    z[14] = VAND(z[14], FP52_VEC_MASK);
+    z[16] = VADD(z[16], VSHR(z[15], FP52_RADIX));
+    z[15] = VAND(z[15], FP52_VEC_MASK);
+    z[17] = VADD(z[17], VSHR(z[16], FP52_RADIX));
+    z[16] = VAND(z[16], FP52_VEC_MASK);
+    z[18] = VADD(z[18], VSHR(z[17], FP52_RADIX));
+    z[17] = VAND(z[17], FP52_VEC_MASK);
+    z[18] = VAND(z[18], FP52_VEC_MASK);
+
+    u = VAND(z[8], FP52_VEC_MASK);
+    z[10] = VMACLO(z[10], u, pc0);
+    fp8_h = VMACHI(VZERO, u, pc0);
+    z[11] = VADD(z[11], fp8_h);
+    z[11] = VMACLO(z[11], u, pc1);
+    fp8_h = VMACHI(VZERO, u, pc1);
+    z[12] = VADD(z[12], fp8_h);
+    z[12] = VMACLO(z[12], u, pc2);
+    fp8_h = VMACHI(VZERO, u, pc2);
+    z[13] = VADD(z[13], fp8_h);
+    z[13] = VMACLO(z[13], u, pc3);
+    fp8_h = VMACHI(VZERO, u, pc3);
+    z[14] = VADD(z[14], fp8_h);
+    z[14] = VMACLO(z[14], u, pc4);
+    fp8_h = VMACHI(VZERO, u, pc4);
+    z[15] = VADD(z[15], fp8_h);
+    z[15] = VMACLO(z[15], u, pc5);
+    fp8_h = VMACHI(VZERO, u, pc5);
+    z[16] = VADD(z[16], fp8_h);
+    z[16] = VMACLO(z[16], u, pc6);
+    fp8_h = VMACHI(VZERO, u, pc6);
+    z[17] = VADD(z[17], fp8_h);
+    z[11] = VADD(z[11], VSHR(z[10], FP52_RADIX));
+    z[10] = VAND(z[10], FP52_VEC_MASK);
+    z[12] = VADD(z[12], VSHR(z[11], FP52_RADIX));
+    z[11] = VAND(z[11], FP52_VEC_MASK);
+    z[13] = VADD(z[13], VSHR(z[12], FP52_RADIX));
+    z[12] = VAND(z[12], FP52_VEC_MASK);
+    z[14] = VADD(z[14], VSHR(z[13], FP52_RADIX));
+    z[13] = VAND(z[13], FP52_VEC_MASK);
+    z[15] = VADD(z[15], VSHR(z[14], FP52_RADIX));
+    z[14] = VAND(z[14], FP52_VEC_MASK);
+    z[16] = VADD(z[16], VSHR(z[15], FP52_RADIX));
+    z[15] = VAND(z[15], FP52_VEC_MASK);
+    z[17] = VADD(z[17], VSHR(z[16], FP52_RADIX));
+    z[16] = VAND(z[16], FP52_VEC_MASK);
+    z[18] = VADD(z[18], VSHR(z[17], FP52_RADIX));
+    z[17] = VAND(z[17], FP52_VEC_MASK);
+    z[18] = VAND(z[18], FP52_VEC_MASK);
 
     r->limb[0] = z[9];
     r->limb[1] = z[10];
@@ -1081,428 +1672,649 @@ fp8_rdc_mont_fips_logical(fp8_52 *r, const __m512i in[FP8_PRODUCT_LIMBS])
 }
 
 static inline void
-fp8_montgomery_sqr_fips(fp8_52 *r, const fp8_52 *a)
+fp8_montgomery_sqr(fp8_52 *r, const fp8_52 *a)
 {
-    __m512i z[FP8_PRODUCT_LIMBS];
+    __m512i z[19];
 
     fp8_sqr_logical_product(z, a);
     fp8_rdc_mont_fips_logical(r, z);
 }
 
-#undef FP8_REDC_STEP
-#undef FP8_FOLD_P_PLUS_ONE
-#undef FP8_PRODUCT_CARRY_FROM
-#undef FP8_CARRY52
-#undef FP8_MACC52X2
-#undef FP8_MACC52
-#undef FP8_PRODUCT_LIMBS
+static inline void
+fp8_from_mont(fp8_52 *r, const fp8_52 *a)
+{
+    fp8_52 one;
 
-/* Montgomery square: r = a^2 * R^{-1} mod p */
-
-static inline void fp8_montgomery_reduce(fp8_52 *r, __m512i t[FP52_LIMBS + 1]) {
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        /* m = (t0 * (-p^{-1} mod B)) mod B ; here p0 = 2^52-1 => ninv = 1 */
-        __m512i m = _mm512_and_si512(t[0], FP52_VEC_MASK);  /* since ninv = 1 */
-
-        /* t = t + m * p */
-        __m512i carry = FP52_ZERO;
-        for (int j = 0; j < FP52_LIMBS; j++) {
-            __m512i pj = fp_broadcast_u64(P52[j]);
-            // IFMA 指令集的乘加
-            __m512i acc = _mm512_madd52lo_epu64(t[j], m, pj);
-            __m512i hi  = _mm512_madd52hi_epu64(FP52_ZERO, m, pj);
-
-            acc = _mm512_add_epi64(acc, carry);
-            t[j] = _mm512_and_si512(acc, FP52_VEC_MASK);
-            carry = _mm512_add_epi64(hi, _mm512_srli_epi64(acc, FP52_RADIX));
-        }
-        t[FP52_LIMBS] = _mm512_add_epi64(t[FP52_LIMBS], carry);
-
-        /* shift right by one limb: drop t[0], move others down */
-        for (int k = 0; k < FP52_LIMBS; k++) t[k] = t[k + 1];
-        t[FP52_LIMBS] = FP52_ZERO;
-    }
-    for (int i = 0; i < FP52_LIMBS; i++) r->limb[i] = t[i];
-    fp8_cond_sub_p(r, r);
-}
-static inline void fp8_montgomery_sqr(fp8_52 *r, const fp8_52 *a) {
-#if FP8_MONTGOMERY_MUL_IMPL == FIPS
-    fp8_montgomery_sqr_fips(r, a);
-#else
-    fp8_montgomery_mul(r, a, a);
-#endif
-}
-static inline void fp8_from_mont(fp8_52 *r, const fp8_52 *a) { fp8_52 one;fp8_load_scalar(&one, ONE_52);fp8_montgomery_mul(r, a, &one); }
-static inline void fp8_to_mont(fp8_52 *r, const fp8_52 *a)   { fp8_load_scalar((fp8_52 *)r, R2_52); fp8_montgomery_mul(r, a, r); }
-
-/* 4x2的AVX-512实现 做5个512bit寄存器 每个寄存器装4个元素的2个limb 
-zmm[0]=[a0.limb0,a0.limb5,a1.limb0,a1.limb5,a2.limb0,a2.limb5,a3.limb0,a3.limb5]*/
-
-/* 把一个uint64_t 广播到fp4_52中 */
-static inline void fp4_load_scalar(fp4_52 *vec, const uint64_t scalar[9]) {
-    uint64_t tmp[10];
-    /* 复制数据并清零高位 */
-    memcpy(tmp, scalar, 9 * sizeof(uint64_t));
-    tmp[9] = 0; // 第10个limb总是0，用于填充最后一个寄存器的高位
-    /* 2. 填充 5 个 ZMM 寄存器 */
-    for (int i = 0; i < 5; i++) {
-        uint64_t lo = tmp[i];     // 低位部分: Limb 0, 1, 2, 3, 4
-        uint64_t hi = tmp[i + 5]; // 高位部分: Limb 5, 6, 7, 8, 0
-
-        /* * 使用 setr (set reverse) 按顺序填充:
-         * Lane 0: Instance 0 Low  (lo)
-         * Lane 1: Instance 0 High (hi)
-         * Lane 2: Instance 1 Low  (lo)
-         * Lane 3: Instance 1 High (hi)
-         * ... 以此类推，将常数广播到 4 个并行实例
-         */
-        vec->zmm[i] = _mm512_setr_epi64(
-            (long long)lo, (long long)hi,
-            (long long)lo, (long long)hi,
-            (long long)lo, (long long)hi,
-            (long long)lo, (long long)hi
-        );
-    }
-}
-// 4个fp元素打包成一个mm_512中
-static inline void fp4_pack_4elements(fp4_52 *r, const fp52_t arr[4]) {
-    for (int i = 0; i < 4; i++) {
-        /* 将第i个limb的8个值打包到一个 __m512i 中，并掩码到52位 */
-        r->zmm[i] = _mm512_setr_epi64(
-            (long long)(arr[0][i] & FP52_MASK),  /* lane 0 */
-            (long long)(arr[0][i+5] & FP52_MASK),  /* lane 1 */
-            (long long)(arr[1][i] & FP52_MASK),  /* lane 2 */
-            (long long)(arr[1][i+5] & FP52_MASK),/* lane 3 */
-            (long long)((arr[2][i]) &FP52_MASK),  /* lane 4 */
-            (long long)((arr[2][i+5]) &FP52_MASK),  /* lane 5 */
-            (long long)((arr[3][i]) &FP52_MASK),  /* lane 6 */
-            (long long)((arr[3][i+5]) &FP52_MASK)   /* lane 7 */
-        );
-     // 第五个寄存器的处理
-    r->zmm[4] = _mm512_setr_epi64(
-        (long long)(arr[0][4] & FP52_MASK), 0,
-        (long long)(arr[1][4] & FP52_MASK), 0,
-        (long long)(arr[2][4] & FP52_MASK), 0,
-        (long long)(arr[3][4] & FP52_MASK), 0
-    );
-    }
-}
-static inline void fp4_unpack_4elements(fp52_t arr[4], const fp4_52 *a) {
-    
-    //装第j个fp元素的limb[i] 第1个元素在前两个lane 
-    for (int i = 0; i < 5; i++) {    
-        /* 分发到4个独立元素，并掩码到52位以清除高位垃圾数据 */
-        for (int j = 0; j < 4; j++) {
-            // 
-            arr[j][i] = a->zmm[i][2*j];// & FP52_MASK;
-            if(i+5<9)
-                arr[j][i+5] = a->zmm[i][2*j+1];// & FP52_MASK;
-        }
-    }
-}
-/* ============================================================================
- * 4x2 Layout Helper Constants
- * ============================================================================ */
-
-// swap lane0<->1, 2<->3, 4<->5, 6<->7  (pair swap)
-static __m512i zmm_swap_pairs(__m512i x) {
-    const __m512i idx = _mm512_setr_epi64(1,0,3,2,5,4,7,6);
-    //  按照索引重排512bit寄存器中的lane
-    return _mm512_permutexvar_epi64(idx, x);
-}
-/* 把一个只有奇数lane或者偶数lane的值扩充为所有lane都有值的512bit寄存器
-     1. x_one_lane_per_pair: 假设只有偶数位有值 [A, 0, B, 0, ...]
-     2. zmm_swap_pairs:      交换位置得到       [0, A, 0, B, ...]
-     3. _mm512_or_si512:     按位或运算         [A, A, B, B, ...]*/
-static  __m512i zmm_dup_pair(__m512i x_one_lane_per_pair) {
-    return _mm512_or_si512(x_one_lane_per_pair, zmm_swap_pairs(x_one_lane_per_pair));
-}
-//  从 4x2的数据中提取第 i 个 limb 并复制到对应的一对 lane 中  
-static  __m512i fp4_get_bi_dup(const fp4_52 *b, int i) {
-    __m512i x;
-    if (i < 5) {
-        // limb i is in even lanes of zmm[i]
-        // 从b[i]中提取指定lane的值 提取偶数位奇数位全部清0
-        x = _mm512_maskz_mov_epi64(MASK_LO, b->zmm[i]);
-    } else {
-        // limb i is in odd lanes of zmm[i-5]
-        // 从b[i-5]中提取指定lane的值 提取奇数位偶数位全部清0
-        x = _mm512_maskz_mov_epi64(MASK_HI, b->zmm[i - 5]);
-    }
-    return zmm_dup_pair(x);
-}
-// 右移 1 limb 在 9-limb CIOS 乘法:
-// digits: [0..4] in even lanes of t[0..4], [5..9] in odd lanes of t[0..4] (digit9 is extra)
-// After shift: digit9 becomes 0 (like scalar code t[n]=0).
-static  void fp4_shift1(__m512i t[5]) {
-    __m512i old0 = t[0], old1 = t[1], old2 = t[2], old3 = t[3], old4 = t[4];
-
-    t[0] = old1; // (a1, a6)
-    t[1] = old2; // (a2, a7)
-    t[2] = old3; // (a3, a8)
-    t[3] = old4; // (a4, a9)
-
-    // 交换两个相邻lane的值这样就有 v4=[a5,a0,b5,b0,c5,c0,d5,d0]
-    __m512i v4 = zmm_swap_pairs(old0);
-    // v4取偶数lane的值 奇数lane置0
-    v4 = _mm512_maskz_mov_epi64(MASK_LO, v4); // odd lanes cleared => digit9 := 0
-    t[4] = v4;
-}
-// generic "t += x * k" with full carry chain across 9 limbs,
-// where x is in 4x2 layout (x[j] holds limb j in even lanes, limb j+5 in odd lanes).
-// digit9 (extra) is stored in odd lanes of t[4] and may temporarily exceed 52 bits.
-static inline void fp4_os_muladd_9(__m512i t[5], const __m512i x[5], __m512i k_dup) {
-    // -------- 低位: digits 0..4 (偶数通道) --------
-    __m512i carry = FP52_ZERO; // carry lives in even lanes only
-    for (int j = 0; j < 5; j++) {
-        // 挑选偶数lane出来 只算低位 奇数lane置0 
-        __m512i xlo = _mm512_maskz_mov_epi64(MASK_LO, x[j]);
-        // acc的奇数lane为0
-        __m512i acc = _mm512_madd52lo_epu64(t[j], xlo, k_dup);
-        __m512i hi  = _mm512_madd52hi_epu64(FP52_ZERO, xlo, k_dup);
-
-        acc = _mm512_add_epi64(acc, carry);
-
-        __m512i out = _mm512_and_si512(acc, FP52_VEC_MASK);
-    
-        t[j] = _mm512_mask_mov_epi64(t[j], MASK_LO, out);
-
-        carry = _mm512_add_epi64(hi, _mm512_srli_epi64(acc, FP52_RADIX));
-        //只保留偶数lane的有效进位
-        carry = _mm512_maskz_mov_epi64(MASK_LO, carry);
-    }
-
-    // move even-lane carry into odd lanes 把关于第四个limb产生的进位放到奇数lane中
-    carry = zmm_swap_pairs(carry); // now carry in odd lanes
-
-    // -------- high half: digits 5..8 (odd lanes) + digit9 extra --------
-    for (int j = 0; j < 4; j++) {
-        // 挑选奇数lane出来 只算高位[0,aj+5,0,bj+5,...]
-        __m512i xhi = _mm512_maskz_mov_epi64(MASK_HI, x[j]);
-        // 只加了乘积的低半部分
-        __m512i acc = _mm512_madd52lo_epu64(t[j], xhi, k_dup);
-        __m512i hi  = _mm512_madd52hi_epu64(FP52_ZERO, xhi, k_dup);
-    
-        acc = _mm512_add_epi64(acc, carry);
-
-        __m512i out = _mm512_and_si512(acc, FP52_VEC_MASK);
-        // 只取了奇数lane部分作为t[j]
-        t[j] = _mm512_mask_mov_epi64(t[j], MASK_HI, out);
-
-        carry = _mm512_add_epi64(hi, _mm512_srli_epi64(acc, FP52_RADIX));
-        carry = _mm512_maskz_mov_epi64(MASK_HI, carry);
-    }
-
-    // add final carry into digit9 (odd lanes of t[4]); keep it as accumulator (no masking here)
-    t[4] = _mm512_mask_add_epi64(t[4], MASK_HI, t[4], carry);
+    fp8_load_scalar(&one, ONE_52);
+    fp8_montgomery_mul(r, a, &one);
 }
 
+static inline void
+fp8_to_mont(fp8_52 *r, const fp8_52 *a)
+{
+    fp8_load_scalar(r, R2_52);
+    fp8_montgomery_mul(r, a, r);
+}
 
-// r = a - p if a >= p else a   (constant-time, per-element)
-static inline void fp4_cond_sub_p(fp4_52 *r, const fp4_52 *a)
+/* 4x2 AVX-512 layout:
+ * zmm[0] = < a3.limb5 | a3.limb0 | a2.limb5 | a2.limb0 |
+ *            a1.limb5 | a1.limb0 | a0.limb5 | a0.limb0 >.
+ * zmm[4] keeps only even lanes for limb4; odd lanes are padding.
+ */
+
+static inline void
+fp4_load_scalar(fp4_52 *vec, const uint64_t scalar[9])
+{
+    vec->zmm[0] = VSET(scalar[5], scalar[0], scalar[5], scalar[0],
+                       scalar[5], scalar[0], scalar[5], scalar[0]);
+    vec->zmm[1] = VSET(scalar[6], scalar[1], scalar[6], scalar[1],
+                       scalar[6], scalar[1], scalar[6], scalar[1]);
+    vec->zmm[2] = VSET(scalar[7], scalar[2], scalar[7], scalar[2],
+                       scalar[7], scalar[2], scalar[7], scalar[2]);
+    vec->zmm[3] = VSET(scalar[8], scalar[3], scalar[8], scalar[3],
+                       scalar[8], scalar[3], scalar[8], scalar[3]);
+    vec->zmm[4] = VSET(0, scalar[4], 0, scalar[4], 0, scalar[4], 0, scalar[4]);
+}
+
+static inline void
+fp4_pack_4elements(fp4_52 *r, const fp52_t arr[4])
+{
+    r->zmm[0] = VSET(arr[3][5] & FP52_MASK, arr[3][0] & FP52_MASK,
+                     arr[2][5] & FP52_MASK, arr[2][0] & FP52_MASK,
+                     arr[1][5] & FP52_MASK, arr[1][0] & FP52_MASK,
+                     arr[0][5] & FP52_MASK, arr[0][0] & FP52_MASK);
+    r->zmm[1] = VSET(arr[3][6] & FP52_MASK, arr[3][1] & FP52_MASK,
+                     arr[2][6] & FP52_MASK, arr[2][1] & FP52_MASK,
+                     arr[1][6] & FP52_MASK, arr[1][1] & FP52_MASK,
+                     arr[0][6] & FP52_MASK, arr[0][1] & FP52_MASK);
+    r->zmm[2] = VSET(arr[3][7] & FP52_MASK, arr[3][2] & FP52_MASK,
+                     arr[2][7] & FP52_MASK, arr[2][2] & FP52_MASK,
+                     arr[1][7] & FP52_MASK, arr[1][2] & FP52_MASK,
+                     arr[0][7] & FP52_MASK, arr[0][2] & FP52_MASK);
+    r->zmm[3] = VSET(arr[3][8] & FP52_MASK, arr[3][3] & FP52_MASK,
+                     arr[2][8] & FP52_MASK, arr[2][3] & FP52_MASK,
+                     arr[1][8] & FP52_MASK, arr[1][3] & FP52_MASK,
+                     arr[0][8] & FP52_MASK, arr[0][3] & FP52_MASK);
+    r->zmm[4] = VSET(0, arr[3][4] & FP52_MASK, 0, arr[2][4] & FP52_MASK,
+                     0, arr[1][4] & FP52_MASK, 0, arr[0][4] & FP52_MASK);
+}
+
+static inline void
+fp4_unpack_4elements(fp52_t arr[4], const fp4_52 *a)
+{
+    arr[0][0] = a->zmm[0][0];  arr[0][5] = a->zmm[0][1];
+    arr[1][0] = a->zmm[0][2];  arr[1][5] = a->zmm[0][3];
+    arr[2][0] = a->zmm[0][4];  arr[2][5] = a->zmm[0][5];
+    arr[3][0] = a->zmm[0][6];  arr[3][5] = a->zmm[0][7];
+
+    arr[0][1] = a->zmm[1][0];  arr[0][6] = a->zmm[1][1];
+    arr[1][1] = a->zmm[1][2];  arr[1][6] = a->zmm[1][3];
+    arr[2][1] = a->zmm[1][4];  arr[2][6] = a->zmm[1][5];
+    arr[3][1] = a->zmm[1][6];  arr[3][6] = a->zmm[1][7];
+
+    arr[0][2] = a->zmm[2][0];  arr[0][7] = a->zmm[2][1];
+    arr[1][2] = a->zmm[2][2];  arr[1][7] = a->zmm[2][3];
+    arr[2][2] = a->zmm[2][4];  arr[2][7] = a->zmm[2][5];
+    arr[3][2] = a->zmm[2][6];  arr[3][7] = a->zmm[2][7];
+
+    arr[0][3] = a->zmm[3][0];  arr[0][8] = a->zmm[3][1];
+    arr[1][3] = a->zmm[3][2];  arr[1][8] = a->zmm[3][3];
+    arr[2][3] = a->zmm[3][4];  arr[2][8] = a->zmm[3][5];
+    arr[3][3] = a->zmm[3][6];  arr[3][8] = a->zmm[3][7];
+
+    arr[0][4] = a->zmm[4][0];  arr[1][4] = a->zmm[4][2];
+    arr[2][4] = a->zmm[4][4];  arr[3][4] = a->zmm[4][6];
+}
+// r = a - p if a >= p, else a; mask is expanded over each 4x2 pair.
+static inline void
+fp4_cond_sub_p(fp4_52 *r, const fp4_52 *a)
 {
     fp4_52 p;
+    fp4_52 diff;
+    const __m512i one = VSET1(1);
+    const __m512i pair_idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
+    __m512i t, s, c = VZERO;
+
     fp4_load_scalar(&p, P52);
 
-    fp4_52 diff;
-    for (int i = 0; i < 5; i++) diff.zmm[i] = FP52_ZERO;
+    diff.zmm[0] = VZERO;  diff.zmm[1] = VZERO;  diff.zmm[2] = VZERO;
+    diff.zmm[3] = VZERO;  diff.zmm[4] = VZERO;
 
-    const __m512i ONE = _mm512_set1_epi64(1);
+    // Subtract p over limbs 0..4 in even lanes.
+    t = VMSUB(VZERO, MASK_LO, a->zmm[0], p.zmm[0]);
+    t = VMSUB(t, MASK_LO, t, c);
+    diff.zmm[0] = VMAND(diff.zmm[0], MASK_LO, t, FP52_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_LO, c);
+    t = VMSUB(VZERO, MASK_LO, a->zmm[1], p.zmm[1]);
+    t = VMSUB(t, MASK_LO, t, c);
+    diff.zmm[1] = VMAND(diff.zmm[1], MASK_LO, t, FP52_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_LO, c);
+    t = VMSUB(VZERO, MASK_LO, a->zmm[2], p.zmm[2]);
+    t = VMSUB(t, MASK_LO, t, c);
+    diff.zmm[2] = VMAND(diff.zmm[2], MASK_LO, t, FP52_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_LO, c);
+    t = VMSUB(VZERO, MASK_LO, a->zmm[3], p.zmm[3]);
+    t = VMSUB(t, MASK_LO, t, c);
+    diff.zmm[3] = VMAND(diff.zmm[3], MASK_LO, t, FP52_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_LO, c);
+    t = VMSUB(VZERO, MASK_LO, a->zmm[4], p.zmm[4]);
+    t = VMSUB(t, MASK_LO, t, c);
+    diff.zmm[4] = VMAND(diff.zmm[4], MASK_LO, t, FP52_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_LO, c);
 
-    __m512i t, borrow = FP52_ZERO;
+    // Carry the borrow from limb4 to limb5 by swapping each 4x2 pair.
+    c = VPERMV(pair_idx, c);
 
-    // Phase 1: limbs 0..4 in even lanes
-    for (int i = 0; i < 5; i++) {
-        t = _mm512_mask_sub_epi64(FP52_ZERO, MASK_LO, a->zmm[i], p.zmm[i]);
-        t = _mm512_mask_sub_epi64(t,        MASK_LO, t,         borrow);
+    // Continue over limbs 5..8 in odd lanes.
+    t = VMSUB(diff.zmm[0], MASK_HI, a->zmm[0], p.zmm[0]);
+    t = VMSUB(t, MASK_HI, t, c);
+    diff.zmm[0] = VMAND(diff.zmm[0], MASK_HI, t, FP52_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_HI, c);
+    t = VMSUB(diff.zmm[1], MASK_HI, a->zmm[1], p.zmm[1]);
+    t = VMSUB(t, MASK_HI, t, c);
+    diff.zmm[1] = VMAND(diff.zmm[1], MASK_HI, t, FP52_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_HI, c);
+    t = VMSUB(diff.zmm[2], MASK_HI, a->zmm[2], p.zmm[2]);
+    t = VMSUB(t, MASK_HI, t, c);
+    diff.zmm[2] = VMAND(diff.zmm[2], MASK_HI, t, FP52_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_HI, c);
+    t = VMSUB(diff.zmm[3], MASK_HI, a->zmm[3], p.zmm[3]);
+    t = VMSUB(t, MASK_HI, t, c);
+    diff.zmm[3] = VMAND(diff.zmm[3], MASK_HI, t, FP52_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_HI, c);
 
-        diff.zmm[i] = _mm512_mask_and_epi64(diff.zmm[i], MASK_LO, t, FP52_VEC_MASK);
+    const __mmask8 m_hi = _mm512_test_epi64_mask(c, one);
+    const __mmask8 m_pair = (m_hi | (m_hi >> 1));
 
-        __m512i s = _mm512_srai_epi64(t, 63);                  // all-1 if negative
-        borrow = _mm512_and_si512(s, ONE);                     // 1 if underflow
-        borrow = _mm512_maskz_mov_epi64(MASK_LO, borrow);      // keep only even lanes
-    }
-
-    // borrow from limb4 -> limb5 (odd lanes)
-    borrow = zmm_swap_pairs(borrow);
-
-    // Phase 2: limbs 5..8 in odd lanes of zmm[0..3]
-    for (int i = 0; i < 4; i++) {
-        t = _mm512_mask_sub_epi64(diff.zmm[i], MASK_HI, a->zmm[i], p.zmm[i]);
-        t = _mm512_mask_sub_epi64(t,          MASK_HI, t,         borrow);
-
-        diff.zmm[i] = _mm512_mask_and_epi64(diff.zmm[i], MASK_HI, t, FP52_VEC_MASK);
-
-        __m512i s = _mm512_srai_epi64(t, 63);
-        borrow = _mm512_and_si512(s, ONE);
-        borrow = _mm512_maskz_mov_epi64(MASK_HI, borrow);      // keep only odd lanes
-    }
-
-    // borrow==1 means a < p => keep a; else use diff
-    __mmask8 m_hi   = _mm512_test_epi64_mask(borrow, ONE);     // bits only on odd lanes
-    __mmask8 m_pair = (m_hi | (m_hi >> 1));                    // expand to (lo,hi) pair
-
-    for (int i = 0; i < 5; i++) {
-        r->zmm[i] = _mm512_mask_blend_epi64(m_pair, diff.zmm[i], a->zmm[i]);
-    }
-
+    r->zmm[0] = VMBLEND(m_pair, diff.zmm[0], a->zmm[0]);
+    r->zmm[1] = VMBLEND(m_pair, diff.zmm[1], a->zmm[1]);
+    r->zmm[2] = VMBLEND(m_pair, diff.zmm[2], a->zmm[2]);
+    r->zmm[3] = VMBLEND(m_pair, diff.zmm[3], a->zmm[3]);
+    r->zmm[4] = VMBLEND(m_pair, diff.zmm[4], a->zmm[4]);
     r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[4]);
 }
 
-#define FP4_PRODUCT_LIMBS ((2 * FP52_LIMBS) + 1)
-
-#define FP4_MACC52(ZL, ZH, X, Y) \
-    do {                         \
-        ZL = VMACLO(ZL, X, Y);   \
-        ZH = VMACHI(ZH, X, Y);   \
-    } while (0)
-
-#define FP4_MACC52X2(ZL, ZH, X, Y)                 \
-    do {                                           \
-        const __m512i fp4_lo = VMACLO(VZERO, X, Y); \
-        const __m512i fp4_hi = VMACHI(VZERO, X, Y); \
-        ZL = VADD(ZL, VADD(fp4_lo, fp4_lo));       \
-        ZH = VADD(ZH, VADD(fp4_hi, fp4_hi));       \
-    } while (0)
-
-#define FP4_CARRY52(ZL, ZH)                   \
-    do {                                      \
-        ZH = VADD(ZH, VSHR(ZL, FP52_RADIX)); \
-        ZL = VAND(ZL, FP52_VEC_MASK);        \
-    } while (0)
-
 static inline void
-fp4_mul_logical_product(__m512i z[FP4_PRODUCT_LIMBS], const fp4_52 *a, const fp4_52 *b)
+fp4_mul_logical_product(__m512i z[19], const fp4_52 *a, const fp4_52 *b)
 {
-    __m512i ad[FP52_LIMBS];
-    __m512i bd[FP52_LIMBS];
-    __m512i h[2 * FP52_LIMBS];
+    const __m512i pair_idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
+    __m512i a0, a1, a2, a3, a4, a5, a6, a7, a8;
+    __m512i b0, b1, b2, b3, b4, b5, b6, b7, b8;
+    __m512i h0 = VZERO, h1 = VZERO, h2 = VZERO, h3 = VZERO, h4 = VZERO;
+    __m512i h5 = VZERO, h6 = VZERO, h7 = VZERO, h8 = VZERO, h9 = VZERO;
+    __m512i h10 = VZERO, h11 = VZERO, h12 = VZERO, h13 = VZERO, h14 = VZERO;
+    __m512i h15 = VZERO, h16 = VZERO;
 
-#pragma unroll
-    for (int i = 0; i < FP4_PRODUCT_LIMBS; i++) {
-        z[i] = VZERO;
-    }
+    z[0] = VZERO;           z[1] = VZERO;           z[2] = VZERO;
+    z[3] = VZERO;           z[4] = VZERO;           z[5] = VZERO;
+    z[6] = VZERO;           z[7] = VZERO;           z[8] = VZERO;
+    z[9] = VZERO;           z[10] = VZERO;          z[11] = VZERO;
+    z[12] = VZERO;          z[13] = VZERO;          z[14] = VZERO;
+    z[15] = VZERO;          z[16] = VZERO;          z[17] = VZERO;
+    z[18] = VZERO;
 
-#pragma unroll
-    for (int i = 0; i < 2 * FP52_LIMBS; i++) {
-        h[i] = VZERO;
-    }
+    a0 = _mm512_maskz_mov_epi64(MASK_LO, a->zmm[0]); a0 = VOR(a0, VPERMV(pair_idx, a0));
+    a1 = _mm512_maskz_mov_epi64(MASK_LO, a->zmm[1]); a1 = VOR(a1, VPERMV(pair_idx, a1));
+    a2 = _mm512_maskz_mov_epi64(MASK_LO, a->zmm[2]); a2 = VOR(a2, VPERMV(pair_idx, a2));
+    a3 = _mm512_maskz_mov_epi64(MASK_LO, a->zmm[3]); a3 = VOR(a3, VPERMV(pair_idx, a3));
+    a4 = _mm512_maskz_mov_epi64(MASK_LO, a->zmm[4]); a4 = VOR(a4, VPERMV(pair_idx, a4));
+    a5 = _mm512_maskz_mov_epi64(MASK_HI, a->zmm[0]); a5 = VOR(a5, VPERMV(pair_idx, a5));
+    a6 = _mm512_maskz_mov_epi64(MASK_HI, a->zmm[1]); a6 = VOR(a6, VPERMV(pair_idx, a6));
+    a7 = _mm512_maskz_mov_epi64(MASK_HI, a->zmm[2]); a7 = VOR(a7, VPERMV(pair_idx, a7));
+    a8 = _mm512_maskz_mov_epi64(MASK_HI, a->zmm[3]); a8 = VOR(a8, VPERMV(pair_idx, a8));
 
-#pragma unroll
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        ad[i] = fp4_get_bi_dup(a, i);
-        bd[i] = fp4_get_bi_dup(b, i);
-    }
+    b0 = _mm512_maskz_mov_epi64(MASK_LO, b->zmm[0]); b0 = VOR(b0, VPERMV(pair_idx, b0));
+    b1 = _mm512_maskz_mov_epi64(MASK_LO, b->zmm[1]); b1 = VOR(b1, VPERMV(pair_idx, b1));
+    b2 = _mm512_maskz_mov_epi64(MASK_LO, b->zmm[2]); b2 = VOR(b2, VPERMV(pair_idx, b2));
+    b3 = _mm512_maskz_mov_epi64(MASK_LO, b->zmm[3]); b3 = VOR(b3, VPERMV(pair_idx, b3));
+    b4 = _mm512_maskz_mov_epi64(MASK_LO, b->zmm[4]); b4 = VOR(b4, VPERMV(pair_idx, b4));
+    b5 = _mm512_maskz_mov_epi64(MASK_HI, b->zmm[0]); b5 = VOR(b5, VPERMV(pair_idx, b5));
+    b6 = _mm512_maskz_mov_epi64(MASK_HI, b->zmm[1]); b6 = VOR(b6, VPERMV(pair_idx, b6));
+    b7 = _mm512_maskz_mov_epi64(MASK_HI, b->zmm[2]); b7 = VOR(b7, VPERMV(pair_idx, b7));
+    b8 = _mm512_maskz_mov_epi64(MASK_HI, b->zmm[3]); b8 = VOR(b8, VPERMV(pair_idx, b8));
 
-#pragma unroll
-    for (int i = 0; i < FP52_LIMBS; i++) {
-#pragma unroll
-        for (int j = 0; j < FP52_LIMBS; j++) {
-            FP4_MACC52(z[i + j], h[i + j], ad[i], bd[j]);
-        }
-    }
+    // Schoolbook product, grouped by output limb.
+    z[0] = VMACLO(z[0], a0, b0);
+    h0 = VMACHI(h0, a0, b0);
 
-#pragma unroll
-    for (int i = 0; i < (2 * FP52_LIMBS) - 1; i++) {
-        z[i + 1] = VADD(z[i + 1], h[i]);
-    }
+    z[1] = VMACLO(z[1], a0, b1);
+    h1 = VMACHI(h1, a0, b1);
+    z[1] = VMACLO(z[1], a1, b0);
+    h1 = VMACHI(h1, a1, b0);
+
+    z[2] = VMACLO(z[2], a0, b2);
+    h2 = VMACHI(h2, a0, b2);
+    z[2] = VMACLO(z[2], a1, b1);
+    h2 = VMACHI(h2, a1, b1);
+    z[2] = VMACLO(z[2], a2, b0);
+    h2 = VMACHI(h2, a2, b0);
+
+    z[3] = VMACLO(z[3], a0, b3);
+    h3 = VMACHI(h3, a0, b3);
+    z[3] = VMACLO(z[3], a1, b2);
+    h3 = VMACHI(h3, a1, b2);
+    z[3] = VMACLO(z[3], a2, b1);
+    h3 = VMACHI(h3, a2, b1);
+    z[3] = VMACLO(z[3], a3, b0);
+    h3 = VMACHI(h3, a3, b0);
+
+    z[4] = VMACLO(z[4], a0, b4);
+    h4 = VMACHI(h4, a0, b4);
+    z[4] = VMACLO(z[4], a1, b3);
+    h4 = VMACHI(h4, a1, b3);
+    z[4] = VMACLO(z[4], a2, b2);
+    h4 = VMACHI(h4, a2, b2);
+    z[4] = VMACLO(z[4], a3, b1);
+    h4 = VMACHI(h4, a3, b1);
+    z[4] = VMACLO(z[4], a4, b0);
+    h4 = VMACHI(h4, a4, b0);
+
+    z[5] = VMACLO(z[5], a0, b5);
+    h5 = VMACHI(h5, a0, b5);
+    z[5] = VMACLO(z[5], a1, b4);
+    h5 = VMACHI(h5, a1, b4);
+    z[5] = VMACLO(z[5], a2, b3);
+    h5 = VMACHI(h5, a2, b3);
+    z[5] = VMACLO(z[5], a3, b2);
+    h5 = VMACHI(h5, a3, b2);
+    z[5] = VMACLO(z[5], a4, b1);
+    h5 = VMACHI(h5, a4, b1);
+    z[5] = VMACLO(z[5], a5, b0);
+    h5 = VMACHI(h5, a5, b0);
+
+    z[6] = VMACLO(z[6], a0, b6);
+    h6 = VMACHI(h6, a0, b6);
+    z[6] = VMACLO(z[6], a1, b5);
+    h6 = VMACHI(h6, a1, b5);
+    z[6] = VMACLO(z[6], a2, b4);
+    h6 = VMACHI(h6, a2, b4);
+    z[6] = VMACLO(z[6], a3, b3);
+    h6 = VMACHI(h6, a3, b3);
+    z[6] = VMACLO(z[6], a4, b2);
+    h6 = VMACHI(h6, a4, b2);
+    z[6] = VMACLO(z[6], a5, b1);
+    h6 = VMACHI(h6, a5, b1);
+    z[6] = VMACLO(z[6], a6, b0);
+    h6 = VMACHI(h6, a6, b0);
+
+    z[7] = VMACLO(z[7], a0, b7);
+    h7 = VMACHI(h7, a0, b7);
+    z[7] = VMACLO(z[7], a1, b6);
+    h7 = VMACHI(h7, a1, b6);
+    z[7] = VMACLO(z[7], a2, b5);
+    h7 = VMACHI(h7, a2, b5);
+    z[7] = VMACLO(z[7], a3, b4);
+    h7 = VMACHI(h7, a3, b4);
+    z[7] = VMACLO(z[7], a4, b3);
+    h7 = VMACHI(h7, a4, b3);
+    z[7] = VMACLO(z[7], a5, b2);
+    h7 = VMACHI(h7, a5, b2);
+    z[7] = VMACLO(z[7], a6, b1);
+    h7 = VMACHI(h7, a6, b1);
+    z[7] = VMACLO(z[7], a7, b0);
+    h7 = VMACHI(h7, a7, b0);
+
+    z[8] = VMACLO(z[8], a0, b8);
+    h8 = VMACHI(h8, a0, b8);
+    z[8] = VMACLO(z[8], a1, b7);
+    h8 = VMACHI(h8, a1, b7);
+    z[8] = VMACLO(z[8], a2, b6);
+    h8 = VMACHI(h8, a2, b6);
+    z[8] = VMACLO(z[8], a3, b5);
+    h8 = VMACHI(h8, a3, b5);
+    z[8] = VMACLO(z[8], a4, b4);
+    h8 = VMACHI(h8, a4, b4);
+    z[8] = VMACLO(z[8], a5, b3);
+    h8 = VMACHI(h8, a5, b3);
+    z[8] = VMACLO(z[8], a6, b2);
+    h8 = VMACHI(h8, a6, b2);
+    z[8] = VMACLO(z[8], a7, b1);
+    h8 = VMACHI(h8, a7, b1);
+    z[8] = VMACLO(z[8], a8, b0);
+    h8 = VMACHI(h8, a8, b0);
+
+    z[9] = VMACLO(z[9], a1, b8);
+    h9 = VMACHI(h9, a1, b8);
+    z[9] = VMACLO(z[9], a2, b7);
+    h9 = VMACHI(h9, a2, b7);
+    z[9] = VMACLO(z[9], a3, b6);
+    h9 = VMACHI(h9, a3, b6);
+    z[9] = VMACLO(z[9], a4, b5);
+    h9 = VMACHI(h9, a4, b5);
+    z[9] = VMACLO(z[9], a5, b4);
+    h9 = VMACHI(h9, a5, b4);
+    z[9] = VMACLO(z[9], a6, b3);
+    h9 = VMACHI(h9, a6, b3);
+    z[9] = VMACLO(z[9], a7, b2);
+    h9 = VMACHI(h9, a7, b2);
+    z[9] = VMACLO(z[9], a8, b1);
+    h9 = VMACHI(h9, a8, b1);
+
+    z[10] = VMACLO(z[10], a2, b8);
+    h10 = VMACHI(h10, a2, b8);
+    z[10] = VMACLO(z[10], a3, b7);
+    h10 = VMACHI(h10, a3, b7);
+    z[10] = VMACLO(z[10], a4, b6);
+    h10 = VMACHI(h10, a4, b6);
+    z[10] = VMACLO(z[10], a5, b5);
+    h10 = VMACHI(h10, a5, b5);
+    z[10] = VMACLO(z[10], a6, b4);
+    h10 = VMACHI(h10, a6, b4);
+    z[10] = VMACLO(z[10], a7, b3);
+    h10 = VMACHI(h10, a7, b3);
+    z[10] = VMACLO(z[10], a8, b2);
+    h10 = VMACHI(h10, a8, b2);
+
+    z[11] = VMACLO(z[11], a3, b8);
+    h11 = VMACHI(h11, a3, b8);
+    z[11] = VMACLO(z[11], a4, b7);
+    h11 = VMACHI(h11, a4, b7);
+    z[11] = VMACLO(z[11], a5, b6);
+    h11 = VMACHI(h11, a5, b6);
+    z[11] = VMACLO(z[11], a6, b5);
+    h11 = VMACHI(h11, a6, b5);
+    z[11] = VMACLO(z[11], a7, b4);
+    h11 = VMACHI(h11, a7, b4);
+    z[11] = VMACLO(z[11], a8, b3);
+    h11 = VMACHI(h11, a8, b3);
+
+    z[12] = VMACLO(z[12], a4, b8);
+    h12 = VMACHI(h12, a4, b8);
+    z[12] = VMACLO(z[12], a5, b7);
+    h12 = VMACHI(h12, a5, b7);
+    z[12] = VMACLO(z[12], a6, b6);
+    h12 = VMACHI(h12, a6, b6);
+    z[12] = VMACLO(z[12], a7, b5);
+    h12 = VMACHI(h12, a7, b5);
+    z[12] = VMACLO(z[12], a8, b4);
+    h12 = VMACHI(h12, a8, b4);
+
+    z[13] = VMACLO(z[13], a5, b8);
+    h13 = VMACHI(h13, a5, b8);
+    z[13] = VMACLO(z[13], a6, b7);
+    h13 = VMACHI(h13, a6, b7);
+    z[13] = VMACLO(z[13], a7, b6);
+    h13 = VMACHI(h13, a7, b6);
+    z[13] = VMACLO(z[13], a8, b5);
+    h13 = VMACHI(h13, a8, b5);
+
+    z[14] = VMACLO(z[14], a6, b8);
+    h14 = VMACHI(h14, a6, b8);
+    z[14] = VMACLO(z[14], a7, b7);
+    h14 = VMACHI(h14, a7, b7);
+    z[14] = VMACLO(z[14], a8, b6);
+    h14 = VMACHI(h14, a8, b6);
+
+    z[15] = VMACLO(z[15], a7, b8);
+    h15 = VMACHI(h15, a7, b8);
+    z[15] = VMACLO(z[15], a8, b7);
+    h15 = VMACHI(h15, a8, b7);
+
+    z[16] = VMACLO(z[16], a8, b8);
+    h16 = VMACHI(h16, a8, b8);
+
+    z[1] = VADD(z[1], h0);
+    z[2] = VADD(z[2], h1);
+    z[3] = VADD(z[3], h2);
+    z[4] = VADD(z[4], h3);
+    z[5] = VADD(z[5], h4);
+    z[6] = VADD(z[6], h5);
+    z[7] = VADD(z[7], h6);
+    z[8] = VADD(z[8], h7);
+    z[9] = VADD(z[9], h8);
+    z[10] = VADD(z[10], h9);
+    z[11] = VADD(z[11], h10);
+    z[12] = VADD(z[12], h11);
+    z[13] = VADD(z[13], h12);
+    z[14] = VADD(z[14], h13);
+    z[15] = VADD(z[15], h14);
+    z[16] = VADD(z[16], h15);
+    z[17] = VADD(z[17], h16);
 }
 
 static inline void
-fp4_sqr_logical_product(__m512i z[FP4_PRODUCT_LIMBS], const fp4_52 *a)
+fp4_sqr_logical_product(__m512i z[19], const fp4_52 *a)
 {
-    __m512i ad[FP52_LIMBS];
-    __m512i h[2 * FP52_LIMBS];
+    const __m512i pair_idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
+    __m512i a0, a1, a2, a3, a4, a5, a6, a7, a8;
+    __m512i t0, t1;
+    __m512i h0 = VZERO, h1 = VZERO, h2 = VZERO, h3 = VZERO, h4 = VZERO;
+    __m512i h5 = VZERO, h6 = VZERO, h7 = VZERO, h8 = VZERO, h9 = VZERO;
+    __m512i h10 = VZERO, h11 = VZERO, h12 = VZERO, h13 = VZERO, h14 = VZERO;
+    __m512i h15 = VZERO, h16 = VZERO;
 
-#pragma unroll
-    for (int i = 0; i < FP4_PRODUCT_LIMBS; i++) {
-        z[i] = VZERO;
-    }
+    z[0] = VZERO;           z[1] = VZERO;           z[2] = VZERO;
+    z[3] = VZERO;           z[4] = VZERO;           z[5] = VZERO;
+    z[6] = VZERO;           z[7] = VZERO;           z[8] = VZERO;
+    z[9] = VZERO;           z[10] = VZERO;          z[11] = VZERO;
+    z[12] = VZERO;          z[13] = VZERO;          z[14] = VZERO;
+    z[15] = VZERO;          z[16] = VZERO;          z[17] = VZERO;
+    z[18] = VZERO;
 
-#pragma unroll
-    for (int i = 0; i < 2 * FP52_LIMBS; i++) {
-        h[i] = VZERO;
-    }
+    a0 = _mm512_maskz_mov_epi64(MASK_LO, a->zmm[0]); a0 = VOR(a0, VPERMV(pair_idx, a0));
+    a1 = _mm512_maskz_mov_epi64(MASK_LO, a->zmm[1]); a1 = VOR(a1, VPERMV(pair_idx, a1));
+    a2 = _mm512_maskz_mov_epi64(MASK_LO, a->zmm[2]); a2 = VOR(a2, VPERMV(pair_idx, a2));
+    a3 = _mm512_maskz_mov_epi64(MASK_LO, a->zmm[3]); a3 = VOR(a3, VPERMV(pair_idx, a3));
+    a4 = _mm512_maskz_mov_epi64(MASK_LO, a->zmm[4]); a4 = VOR(a4, VPERMV(pair_idx, a4));
+    a5 = _mm512_maskz_mov_epi64(MASK_HI, a->zmm[0]); a5 = VOR(a5, VPERMV(pair_idx, a5));
+    a6 = _mm512_maskz_mov_epi64(MASK_HI, a->zmm[1]); a6 = VOR(a6, VPERMV(pair_idx, a6));
+    a7 = _mm512_maskz_mov_epi64(MASK_HI, a->zmm[2]); a7 = VOR(a7, VPERMV(pair_idx, a7));
+    a8 = _mm512_maskz_mov_epi64(MASK_HI, a->zmm[3]); a8 = VOR(a8, VPERMV(pair_idx, a8));
 
-#pragma unroll
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        ad[i] = fp4_get_bi_dup(a, i);
-    }
+    // Logical square product. Diagonal terms use MACC52, off-diagonals use 2x.
+    z[0] = VMACLO(z[0], a0, a0);
+    h0 = VMACHI(h0, a0, a0);
+    t0 = VMACLO(VZERO, a0, a1);
+    t1 = VMACHI(VZERO, a0, a1);
+    z[1] = VADD(z[1], VADD(t0, t0));
+    h1 = VADD(h1, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a0, a2);
+    t1 = VMACHI(VZERO, a0, a2);
+    z[2] = VADD(z[2], VADD(t0, t0));
+    h2 = VADD(h2, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a0, a3);
+    t1 = VMACHI(VZERO, a0, a3);
+    z[3] = VADD(z[3], VADD(t0, t0));
+    h3 = VADD(h3, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a0, a4);
+    t1 = VMACHI(VZERO, a0, a4);
+    z[4] = VADD(z[4], VADD(t0, t0));
+    h4 = VADD(h4, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a0, a5);
+    t1 = VMACHI(VZERO, a0, a5);
+    z[5] = VADD(z[5], VADD(t0, t0));
+    h5 = VADD(h5, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a0, a6);
+    t1 = VMACHI(VZERO, a0, a6);
+    z[6] = VADD(z[6], VADD(t0, t0));
+    h6 = VADD(h6, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a0, a7);
+    t1 = VMACHI(VZERO, a0, a7);
+    z[7] = VADD(z[7], VADD(t0, t0));
+    h7 = VADD(h7, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a0, a8);
+    t1 = VMACHI(VZERO, a0, a8);
+    z[8] = VADD(z[8], VADD(t0, t0));
+    h8 = VADD(h8, VADD(t1, t1));
 
-#pragma unroll
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        FP4_MACC52(z[2 * i], h[2 * i], ad[i], ad[i]);
-#pragma unroll
-        for (int j = i + 1; j < FP52_LIMBS; j++) {
-            FP4_MACC52X2(z[i + j], h[i + j], ad[i], ad[j]);
-        }
-    }
+    z[2] = VMACLO(z[2], a1, a1);
+    h2 = VMACHI(h2, a1, a1);
+    t0 = VMACLO(VZERO, a1, a2);
+    t1 = VMACHI(VZERO, a1, a2);
+    z[3] = VADD(z[3], VADD(t0, t0));
+    h3 = VADD(h3, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a1, a3);
+    t1 = VMACHI(VZERO, a1, a3);
+    z[4] = VADD(z[4], VADD(t0, t0));
+    h4 = VADD(h4, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a1, a4);
+    t1 = VMACHI(VZERO, a1, a4);
+    z[5] = VADD(z[5], VADD(t0, t0));
+    h5 = VADD(h5, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a1, a5);
+    t1 = VMACHI(VZERO, a1, a5);
+    z[6] = VADD(z[6], VADD(t0, t0));
+    h6 = VADD(h6, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a1, a6);
+    t1 = VMACHI(VZERO, a1, a6);
+    z[7] = VADD(z[7], VADD(t0, t0));
+    h7 = VADD(h7, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a1, a7);
+    t1 = VMACHI(VZERO, a1, a7);
+    z[8] = VADD(z[8], VADD(t0, t0));
+    h8 = VADD(h8, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a1, a8);
+    t1 = VMACHI(VZERO, a1, a8);
+    z[9] = VADD(z[9], VADD(t0, t0));
+    h9 = VADD(h9, VADD(t1, t1));
 
-#pragma unroll
-    for (int i = 0; i < (2 * FP52_LIMBS) - 1; i++) {
-        z[i + 1] = VADD(z[i + 1], h[i]);
-    }
+    z[4] = VMACLO(z[4], a2, a2);
+    h4 = VMACHI(h4, a2, a2);
+    t0 = VMACLO(VZERO, a2, a3);
+    t1 = VMACHI(VZERO, a2, a3);
+    z[5] = VADD(z[5], VADD(t0, t0));
+    h5 = VADD(h5, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a2, a4);
+    t1 = VMACHI(VZERO, a2, a4);
+    z[6] = VADD(z[6], VADD(t0, t0));
+    h6 = VADD(h6, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a2, a5);
+    t1 = VMACHI(VZERO, a2, a5);
+    z[7] = VADD(z[7], VADD(t0, t0));
+    h7 = VADD(h7, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a2, a6);
+    t1 = VMACHI(VZERO, a2, a6);
+    z[8] = VADD(z[8], VADD(t0, t0));
+    h8 = VADD(h8, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a2, a7);
+    t1 = VMACHI(VZERO, a2, a7);
+    z[9] = VADD(z[9], VADD(t0, t0));
+    h9 = VADD(h9, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a2, a8);
+    t1 = VMACHI(VZERO, a2, a8);
+    z[10] = VADD(z[10], VADD(t0, t0));
+    h10 = VADD(h10, VADD(t1, t1));
+
+    z[6] = VMACLO(z[6], a3, a3);
+    h6 = VMACHI(h6, a3, a3);
+    t0 = VMACLO(VZERO, a3, a4);
+    t1 = VMACHI(VZERO, a3, a4);
+    z[7] = VADD(z[7], VADD(t0, t0));
+    h7 = VADD(h7, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a3, a5);
+    t1 = VMACHI(VZERO, a3, a5);
+    z[8] = VADD(z[8], VADD(t0, t0));
+    h8 = VADD(h8, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a3, a6);
+    t1 = VMACHI(VZERO, a3, a6);
+    z[9] = VADD(z[9], VADD(t0, t0));
+    h9 = VADD(h9, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a3, a7);
+    t1 = VMACHI(VZERO, a3, a7);
+    z[10] = VADD(z[10], VADD(t0, t0));
+    h10 = VADD(h10, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a3, a8);
+    t1 = VMACHI(VZERO, a3, a8);
+    z[11] = VADD(z[11], VADD(t0, t0));
+    h11 = VADD(h11, VADD(t1, t1));
+
+    z[8] = VMACLO(z[8], a4, a4);
+    h8 = VMACHI(h8, a4, a4);
+    t0 = VMACLO(VZERO, a4, a5);
+    t1 = VMACHI(VZERO, a4, a5);
+    z[9] = VADD(z[9], VADD(t0, t0));
+    h9 = VADD(h9, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a4, a6);
+    t1 = VMACHI(VZERO, a4, a6);
+    z[10] = VADD(z[10], VADD(t0, t0));
+    h10 = VADD(h10, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a4, a7);
+    t1 = VMACHI(VZERO, a4, a7);
+    z[11] = VADD(z[11], VADD(t0, t0));
+    h11 = VADD(h11, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a4, a8);
+    t1 = VMACHI(VZERO, a4, a8);
+    z[12] = VADD(z[12], VADD(t0, t0));
+    h12 = VADD(h12, VADD(t1, t1));
+
+    z[10] = VMACLO(z[10], a5, a5);
+    h10 = VMACHI(h10, a5, a5);
+    t0 = VMACLO(VZERO, a5, a6);
+    t1 = VMACHI(VZERO, a5, a6);
+    z[11] = VADD(z[11], VADD(t0, t0));
+    h11 = VADD(h11, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a5, a7);
+    t1 = VMACHI(VZERO, a5, a7);
+    z[12] = VADD(z[12], VADD(t0, t0));
+    h12 = VADD(h12, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a5, a8);
+    t1 = VMACHI(VZERO, a5, a8);
+    z[13] = VADD(z[13], VADD(t0, t0));
+    h13 = VADD(h13, VADD(t1, t1));
+
+    z[12] = VMACLO(z[12], a6, a6);
+    h12 = VMACHI(h12, a6, a6);
+    t0 = VMACLO(VZERO, a6, a7);
+    t1 = VMACHI(VZERO, a6, a7);
+    z[13] = VADD(z[13], VADD(t0, t0));
+    h13 = VADD(h13, VADD(t1, t1));
+    t0 = VMACLO(VZERO, a6, a8);
+    t1 = VMACHI(VZERO, a6, a8);
+    z[14] = VADD(z[14], VADD(t0, t0));
+    h14 = VADD(h14, VADD(t1, t1));
+
+    z[14] = VMACLO(z[14], a7, a7);
+    h14 = VMACHI(h14, a7, a7);
+    t0 = VMACLO(VZERO, a7, a8);
+    t1 = VMACHI(VZERO, a7, a8);
+    z[15] = VADD(z[15], VADD(t0, t0));
+    h15 = VADD(h15, VADD(t1, t1));
+
+    z[16] = VMACLO(z[16], a8, a8);
+    h16 = VMACHI(h16, a8, a8);
+
+    z[1] = VADD(z[1], h0);
+    z[2] = VADD(z[2], h1);
+    z[3] = VADD(z[3], h2);
+    z[4] = VADD(z[4], h3);
+    z[5] = VADD(z[5], h4);
+    z[6] = VADD(z[6], h5);
+    z[7] = VADD(z[7], h6);
+    z[8] = VADD(z[8], h7);
+    z[9] = VADD(z[9], h8);
+    z[10] = VADD(z[10], h9);
+    z[11] = VADD(z[11], h10);
+    z[12] = VADD(z[12], h11);
+    z[13] = VADD(z[13], h12);
+    z[14] = VADD(z[14], h13);
+    z[15] = VADD(z[15], h14);
+    z[16] = VADD(z[16], h15);
+    z[17] = VADD(z[17], h16);
 }
 
-#define FP4_PRODUCT_CARRY_FROM(Z, FIRST)               \
-    do {                                               \
-        _Pragma("unroll")                              \
-        for (int fp4_k = (FIRST);                      \
-             fp4_k < (2 * FP52_LIMBS);                 \
-             fp4_k++) {                                \
-            FP4_CARRY52((Z)[fp4_k], (Z)[fp4_k + 1]);   \
-        }                                              \
-        (Z)[2 * FP52_LIMBS] =                          \
-            VAND((Z)[2 * FP52_LIMBS], FP52_VEC_MASK);  \
-    } while (0)
-
-#define FP4_FOLD_P_PLUS_ONE(Z, FIRST, U)                   \
-    do {                                                   \
-        __m512i fp4_h = VZERO;                             \
-        FP4_MACC52((Z)[(FIRST) + 2], fp4_h, (U), pc0);     \
-        (Z)[(FIRST) + 3] = VADD((Z)[(FIRST) + 3], fp4_h);  \
-        fp4_h = VZERO;                                     \
-        FP4_MACC52((Z)[(FIRST) + 3], fp4_h, (U), pc1);     \
-        (Z)[(FIRST) + 4] = VADD((Z)[(FIRST) + 4], fp4_h);  \
-        fp4_h = VZERO;                                     \
-        FP4_MACC52((Z)[(FIRST) + 4], fp4_h, (U), pc2);     \
-        (Z)[(FIRST) + 5] = VADD((Z)[(FIRST) + 5], fp4_h);  \
-        fp4_h = VZERO;                                     \
-        FP4_MACC52((Z)[(FIRST) + 5], fp4_h, (U), pc3);     \
-        (Z)[(FIRST) + 6] = VADD((Z)[(FIRST) + 6], fp4_h);  \
-        fp4_h = VZERO;                                     \
-        FP4_MACC52((Z)[(FIRST) + 6], fp4_h, (U), pc4);     \
-        (Z)[(FIRST) + 7] = VADD((Z)[(FIRST) + 7], fp4_h);  \
-        fp4_h = VZERO;                                     \
-        FP4_MACC52((Z)[(FIRST) + 7], fp4_h, (U), pc5);     \
-        (Z)[(FIRST) + 8] = VADD((Z)[(FIRST) + 8], fp4_h);  \
-        fp4_h = VZERO;                                     \
-        FP4_MACC52((Z)[(FIRST) + 8], fp4_h, (U), pc6);     \
-        (Z)[(FIRST) + 9] = VADD((Z)[(FIRST) + 9], fp4_h);  \
-    } while (0)
-
-#define FP4_REDC_STEP(Z, FIRST)                 \
-    do {                                        \
-        const __m512i u =                       \
-            VAND((Z)[(FIRST)], FP52_VEC_MASK);  \
-        FP4_FOLD_P_PLUS_ONE((Z), (FIRST), u);   \
-        FP4_PRODUCT_CARRY_FROM((Z), (FIRST) + 2); \
-    } while (0)
-
 static inline void
-fp4_pack_logical_result(fp4_52 *r, const __m512i z[FP4_PRODUCT_LIMBS])
+fp4_rdc_mont_fips_logical(fp4_52 *r, const __m512i in[19])
 {
-    r->zmm[0] = VMBLEND(MASK_HI, z[9], z[14]);
-    r->zmm[1] = VMBLEND(MASK_HI, z[10], z[15]);
-    r->zmm[2] = VMBLEND(MASK_HI, z[11], z[16]);
-    r->zmm[3] = VMBLEND(MASK_HI, z[12], z[17]);
-    r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, z[13]);
-}
-
-static inline void
-fp4_rdc_mont_fips_logical(fp4_52 *r, const __m512i in[FP4_PRODUCT_LIMBS])
-{
-    __m512i z[FP4_PRODUCT_LIMBS];
+    __m512i z[19];
+    __m512i u, fp4_h;
     const __m512i pc0 = VSET1(P52[2] + 1);
     const __m512i pc1 = VSET1(P52[3]);
     const __m512i pc2 = VSET1(P52[4]);
@@ -1511,145 +2323,575 @@ fp4_rdc_mont_fips_logical(fp4_52 *r, const __m512i in[FP4_PRODUCT_LIMBS])
     const __m512i pc5 = VSET1(P52[7]);
     const __m512i pc6 = VSET1(P52[8]);
 
-#pragma unroll
-    for (int i = 0; i < FP4_PRODUCT_LIMBS; i++) {
-        z[i] = in[i];
-    }
+    z[0] = in[0];           z[1] = in[1];           z[2] = in[2];
+    z[3] = in[3];           z[4] = in[4];           z[5] = in[5];
+    z[6] = in[6];           z[7] = in[7];           z[8] = in[8];
+    z[9] = in[9];           z[10] = in[10];         z[11] = in[11];
+    z[12] = in[12];         z[13] = in[13];         z[14] = in[14];
+    z[15] = in[15];         z[16] = in[16];         z[17] = in[17];
+    z[18] = in[18];
 
-    FP4_PRODUCT_CARRY_FROM(z, 0);
-    FP4_REDC_STEP(z, 0);
-    FP4_REDC_STEP(z, 1);
-    FP4_REDC_STEP(z, 2);
-    FP4_REDC_STEP(z, 3);
-    FP4_REDC_STEP(z, 4);
-    FP4_REDC_STEP(z, 5);
-    FP4_REDC_STEP(z, 6);
-    FP4_REDC_STEP(z, 7);
-    FP4_REDC_STEP(z, 8);
+    // Normalize the 18-limb logical product before Montgomery folding.
+    z[1] = VADD(z[1], VSHR(z[0], FP52_RADIX));
+    z[0] = VAND(z[0], FP52_VEC_MASK);
+    z[2] = VADD(z[2], VSHR(z[1], FP52_RADIX));
+    z[1] = VAND(z[1], FP52_VEC_MASK);
+    z[3] = VADD(z[3], VSHR(z[2], FP52_RADIX));
+    z[2] = VAND(z[2], FP52_VEC_MASK);
+    z[4] = VADD(z[4], VSHR(z[3], FP52_RADIX));
+    z[3] = VAND(z[3], FP52_VEC_MASK);
+    z[5] = VADD(z[5], VSHR(z[4], FP52_RADIX));
+    z[4] = VAND(z[4], FP52_VEC_MASK);
+    z[6] = VADD(z[6], VSHR(z[5], FP52_RADIX));
+    z[5] = VAND(z[5], FP52_VEC_MASK);
+    z[7] = VADD(z[7], VSHR(z[6], FP52_RADIX));
+    z[6] = VAND(z[6], FP52_VEC_MASK);
+    z[8] = VADD(z[8], VSHR(z[7], FP52_RADIX));
+    z[7] = VAND(z[7], FP52_VEC_MASK);
+    z[9] = VADD(z[9], VSHR(z[8], FP52_RADIX));
+    z[8] = VAND(z[8], FP52_VEC_MASK);
+    z[10] = VADD(z[10], VSHR(z[9], FP52_RADIX));
+    z[9] = VAND(z[9], FP52_VEC_MASK);
+    z[11] = VADD(z[11], VSHR(z[10], FP52_RADIX));
+    z[10] = VAND(z[10], FP52_VEC_MASK);
+    z[12] = VADD(z[12], VSHR(z[11], FP52_RADIX));
+    z[11] = VAND(z[11], FP52_VEC_MASK);
+    z[13] = VADD(z[13], VSHR(z[12], FP52_RADIX));
+    z[12] = VAND(z[12], FP52_VEC_MASK);
+    z[14] = VADD(z[14], VSHR(z[13], FP52_RADIX));
+    z[13] = VAND(z[13], FP52_VEC_MASK);
+    z[15] = VADD(z[15], VSHR(z[14], FP52_RADIX));
+    z[14] = VAND(z[14], FP52_VEC_MASK);
+    z[16] = VADD(z[16], VSHR(z[15], FP52_RADIX));
+    z[15] = VAND(z[15], FP52_VEC_MASK);
+    z[17] = VADD(z[17], VSHR(z[16], FP52_RADIX));
+    z[16] = VAND(z[16], FP52_VEC_MASK);
+    z[18] = VADD(z[18], VSHR(z[17], FP52_RADIX));
+    z[17] = VAND(z[17], FP52_VEC_MASK);
+    z[18] = VAND(z[18], FP52_VEC_MASK);
 
-    fp4_pack_logical_result(r, z);
+    u = VAND(z[0], FP52_VEC_MASK);
+    z[2] = VMACLO(z[2], u, pc0);
+    fp4_h = VMACHI(VZERO, u, pc0);
+    z[3] = VADD(z[3], fp4_h);
+    z[3] = VMACLO(z[3], u, pc1);
+    fp4_h = VMACHI(VZERO, u, pc1);
+    z[4] = VADD(z[4], fp4_h);
+    z[4] = VMACLO(z[4], u, pc2);
+    fp4_h = VMACHI(VZERO, u, pc2);
+    z[5] = VADD(z[5], fp4_h);
+    z[5] = VMACLO(z[5], u, pc3);
+    fp4_h = VMACHI(VZERO, u, pc3);
+    z[6] = VADD(z[6], fp4_h);
+    z[6] = VMACLO(z[6], u, pc4);
+    fp4_h = VMACHI(VZERO, u, pc4);
+    z[7] = VADD(z[7], fp4_h);
+    z[7] = VMACLO(z[7], u, pc5);
+    fp4_h = VMACHI(VZERO, u, pc5);
+    z[8] = VADD(z[8], fp4_h);
+    z[8] = VMACLO(z[8], u, pc6);
+    fp4_h = VMACHI(VZERO, u, pc6);
+    z[9] = VADD(z[9], fp4_h);
+    z[3] = VADD(z[3], VSHR(z[2], FP52_RADIX));
+    z[2] = VAND(z[2], FP52_VEC_MASK);
+    z[4] = VADD(z[4], VSHR(z[3], FP52_RADIX));
+    z[3] = VAND(z[3], FP52_VEC_MASK);
+    z[5] = VADD(z[5], VSHR(z[4], FP52_RADIX));
+    z[4] = VAND(z[4], FP52_VEC_MASK);
+    z[6] = VADD(z[6], VSHR(z[5], FP52_RADIX));
+    z[5] = VAND(z[5], FP52_VEC_MASK);
+    z[7] = VADD(z[7], VSHR(z[6], FP52_RADIX));
+    z[6] = VAND(z[6], FP52_VEC_MASK);
+    z[8] = VADD(z[8], VSHR(z[7], FP52_RADIX));
+    z[7] = VAND(z[7], FP52_VEC_MASK);
+    z[9] = VADD(z[9], VSHR(z[8], FP52_RADIX));
+    z[8] = VAND(z[8], FP52_VEC_MASK);
+    z[10] = VADD(z[10], VSHR(z[9], FP52_RADIX));
+    z[9] = VAND(z[9], FP52_VEC_MASK);
+    z[11] = VADD(z[11], VSHR(z[10], FP52_RADIX));
+    z[10] = VAND(z[10], FP52_VEC_MASK);
+    z[12] = VADD(z[12], VSHR(z[11], FP52_RADIX));
+    z[11] = VAND(z[11], FP52_VEC_MASK);
+    z[13] = VADD(z[13], VSHR(z[12], FP52_RADIX));
+    z[12] = VAND(z[12], FP52_VEC_MASK);
+    z[14] = VADD(z[14], VSHR(z[13], FP52_RADIX));
+    z[13] = VAND(z[13], FP52_VEC_MASK);
+    z[15] = VADD(z[15], VSHR(z[14], FP52_RADIX));
+    z[14] = VAND(z[14], FP52_VEC_MASK);
+    z[16] = VADD(z[16], VSHR(z[15], FP52_RADIX));
+    z[15] = VAND(z[15], FP52_VEC_MASK);
+    z[17] = VADD(z[17], VSHR(z[16], FP52_RADIX));
+    z[16] = VAND(z[16], FP52_VEC_MASK);
+    z[18] = VADD(z[18], VSHR(z[17], FP52_RADIX));
+    z[17] = VAND(z[17], FP52_VEC_MASK);
+    z[18] = VAND(z[18], FP52_VEC_MASK);
+
+    u = VAND(z[1], FP52_VEC_MASK);
+    z[3] = VMACLO(z[3], u, pc0);
+    fp4_h = VMACHI(VZERO, u, pc0);
+    z[4] = VADD(z[4], fp4_h);
+    z[4] = VMACLO(z[4], u, pc1);
+    fp4_h = VMACHI(VZERO, u, pc1);
+    z[5] = VADD(z[5], fp4_h);
+    z[5] = VMACLO(z[5], u, pc2);
+    fp4_h = VMACHI(VZERO, u, pc2);
+    z[6] = VADD(z[6], fp4_h);
+    z[6] = VMACLO(z[6], u, pc3);
+    fp4_h = VMACHI(VZERO, u, pc3);
+    z[7] = VADD(z[7], fp4_h);
+    z[7] = VMACLO(z[7], u, pc4);
+    fp4_h = VMACHI(VZERO, u, pc4);
+    z[8] = VADD(z[8], fp4_h);
+    z[8] = VMACLO(z[8], u, pc5);
+    fp4_h = VMACHI(VZERO, u, pc5);
+    z[9] = VADD(z[9], fp4_h);
+    z[9] = VMACLO(z[9], u, pc6);
+    fp4_h = VMACHI(VZERO, u, pc6);
+    z[10] = VADD(z[10], fp4_h);
+    z[4] = VADD(z[4], VSHR(z[3], FP52_RADIX));
+    z[3] = VAND(z[3], FP52_VEC_MASK);
+    z[5] = VADD(z[5], VSHR(z[4], FP52_RADIX));
+    z[4] = VAND(z[4], FP52_VEC_MASK);
+    z[6] = VADD(z[6], VSHR(z[5], FP52_RADIX));
+    z[5] = VAND(z[5], FP52_VEC_MASK);
+    z[7] = VADD(z[7], VSHR(z[6], FP52_RADIX));
+    z[6] = VAND(z[6], FP52_VEC_MASK);
+    z[8] = VADD(z[8], VSHR(z[7], FP52_RADIX));
+    z[7] = VAND(z[7], FP52_VEC_MASK);
+    z[9] = VADD(z[9], VSHR(z[8], FP52_RADIX));
+    z[8] = VAND(z[8], FP52_VEC_MASK);
+    z[10] = VADD(z[10], VSHR(z[9], FP52_RADIX));
+    z[9] = VAND(z[9], FP52_VEC_MASK);
+    z[11] = VADD(z[11], VSHR(z[10], FP52_RADIX));
+    z[10] = VAND(z[10], FP52_VEC_MASK);
+    z[12] = VADD(z[12], VSHR(z[11], FP52_RADIX));
+    z[11] = VAND(z[11], FP52_VEC_MASK);
+    z[13] = VADD(z[13], VSHR(z[12], FP52_RADIX));
+    z[12] = VAND(z[12], FP52_VEC_MASK);
+    z[14] = VADD(z[14], VSHR(z[13], FP52_RADIX));
+    z[13] = VAND(z[13], FP52_VEC_MASK);
+    z[15] = VADD(z[15], VSHR(z[14], FP52_RADIX));
+    z[14] = VAND(z[14], FP52_VEC_MASK);
+    z[16] = VADD(z[16], VSHR(z[15], FP52_RADIX));
+    z[15] = VAND(z[15], FP52_VEC_MASK);
+    z[17] = VADD(z[17], VSHR(z[16], FP52_RADIX));
+    z[16] = VAND(z[16], FP52_VEC_MASK);
+    z[18] = VADD(z[18], VSHR(z[17], FP52_RADIX));
+    z[17] = VAND(z[17], FP52_VEC_MASK);
+    z[18] = VAND(z[18], FP52_VEC_MASK);
+
+    u = VAND(z[2], FP52_VEC_MASK);
+    z[4] = VMACLO(z[4], u, pc0);
+    fp4_h = VMACHI(VZERO, u, pc0);
+    z[5] = VADD(z[5], fp4_h);
+    z[5] = VMACLO(z[5], u, pc1);
+    fp4_h = VMACHI(VZERO, u, pc1);
+    z[6] = VADD(z[6], fp4_h);
+    z[6] = VMACLO(z[6], u, pc2);
+    fp4_h = VMACHI(VZERO, u, pc2);
+    z[7] = VADD(z[7], fp4_h);
+    z[7] = VMACLO(z[7], u, pc3);
+    fp4_h = VMACHI(VZERO, u, pc3);
+    z[8] = VADD(z[8], fp4_h);
+    z[8] = VMACLO(z[8], u, pc4);
+    fp4_h = VMACHI(VZERO, u, pc4);
+    z[9] = VADD(z[9], fp4_h);
+    z[9] = VMACLO(z[9], u, pc5);
+    fp4_h = VMACHI(VZERO, u, pc5);
+    z[10] = VADD(z[10], fp4_h);
+    z[10] = VMACLO(z[10], u, pc6);
+    fp4_h = VMACHI(VZERO, u, pc6);
+    z[11] = VADD(z[11], fp4_h);
+    z[5] = VADD(z[5], VSHR(z[4], FP52_RADIX));
+    z[4] = VAND(z[4], FP52_VEC_MASK);
+    z[6] = VADD(z[6], VSHR(z[5], FP52_RADIX));
+    z[5] = VAND(z[5], FP52_VEC_MASK);
+    z[7] = VADD(z[7], VSHR(z[6], FP52_RADIX));
+    z[6] = VAND(z[6], FP52_VEC_MASK);
+    z[8] = VADD(z[8], VSHR(z[7], FP52_RADIX));
+    z[7] = VAND(z[7], FP52_VEC_MASK);
+    z[9] = VADD(z[9], VSHR(z[8], FP52_RADIX));
+    z[8] = VAND(z[8], FP52_VEC_MASK);
+    z[10] = VADD(z[10], VSHR(z[9], FP52_RADIX));
+    z[9] = VAND(z[9], FP52_VEC_MASK);
+    z[11] = VADD(z[11], VSHR(z[10], FP52_RADIX));
+    z[10] = VAND(z[10], FP52_VEC_MASK);
+    z[12] = VADD(z[12], VSHR(z[11], FP52_RADIX));
+    z[11] = VAND(z[11], FP52_VEC_MASK);
+    z[13] = VADD(z[13], VSHR(z[12], FP52_RADIX));
+    z[12] = VAND(z[12], FP52_VEC_MASK);
+    z[14] = VADD(z[14], VSHR(z[13], FP52_RADIX));
+    z[13] = VAND(z[13], FP52_VEC_MASK);
+    z[15] = VADD(z[15], VSHR(z[14], FP52_RADIX));
+    z[14] = VAND(z[14], FP52_VEC_MASK);
+    z[16] = VADD(z[16], VSHR(z[15], FP52_RADIX));
+    z[15] = VAND(z[15], FP52_VEC_MASK);
+    z[17] = VADD(z[17], VSHR(z[16], FP52_RADIX));
+    z[16] = VAND(z[16], FP52_VEC_MASK);
+    z[18] = VADD(z[18], VSHR(z[17], FP52_RADIX));
+    z[17] = VAND(z[17], FP52_VEC_MASK);
+    z[18] = VAND(z[18], FP52_VEC_MASK);
+
+    u = VAND(z[3], FP52_VEC_MASK);
+    z[5] = VMACLO(z[5], u, pc0);
+    fp4_h = VMACHI(VZERO, u, pc0);
+    z[6] = VADD(z[6], fp4_h);
+    z[6] = VMACLO(z[6], u, pc1);
+    fp4_h = VMACHI(VZERO, u, pc1);
+    z[7] = VADD(z[7], fp4_h);
+    z[7] = VMACLO(z[7], u, pc2);
+    fp4_h = VMACHI(VZERO, u, pc2);
+    z[8] = VADD(z[8], fp4_h);
+    z[8] = VMACLO(z[8], u, pc3);
+    fp4_h = VMACHI(VZERO, u, pc3);
+    z[9] = VADD(z[9], fp4_h);
+    z[9] = VMACLO(z[9], u, pc4);
+    fp4_h = VMACHI(VZERO, u, pc4);
+    z[10] = VADD(z[10], fp4_h);
+    z[10] = VMACLO(z[10], u, pc5);
+    fp4_h = VMACHI(VZERO, u, pc5);
+    z[11] = VADD(z[11], fp4_h);
+    z[11] = VMACLO(z[11], u, pc6);
+    fp4_h = VMACHI(VZERO, u, pc6);
+    z[12] = VADD(z[12], fp4_h);
+    z[6] = VADD(z[6], VSHR(z[5], FP52_RADIX));
+    z[5] = VAND(z[5], FP52_VEC_MASK);
+    z[7] = VADD(z[7], VSHR(z[6], FP52_RADIX));
+    z[6] = VAND(z[6], FP52_VEC_MASK);
+    z[8] = VADD(z[8], VSHR(z[7], FP52_RADIX));
+    z[7] = VAND(z[7], FP52_VEC_MASK);
+    z[9] = VADD(z[9], VSHR(z[8], FP52_RADIX));
+    z[8] = VAND(z[8], FP52_VEC_MASK);
+    z[10] = VADD(z[10], VSHR(z[9], FP52_RADIX));
+    z[9] = VAND(z[9], FP52_VEC_MASK);
+    z[11] = VADD(z[11], VSHR(z[10], FP52_RADIX));
+    z[10] = VAND(z[10], FP52_VEC_MASK);
+    z[12] = VADD(z[12], VSHR(z[11], FP52_RADIX));
+    z[11] = VAND(z[11], FP52_VEC_MASK);
+    z[13] = VADD(z[13], VSHR(z[12], FP52_RADIX));
+    z[12] = VAND(z[12], FP52_VEC_MASK);
+    z[14] = VADD(z[14], VSHR(z[13], FP52_RADIX));
+    z[13] = VAND(z[13], FP52_VEC_MASK);
+    z[15] = VADD(z[15], VSHR(z[14], FP52_RADIX));
+    z[14] = VAND(z[14], FP52_VEC_MASK);
+    z[16] = VADD(z[16], VSHR(z[15], FP52_RADIX));
+    z[15] = VAND(z[15], FP52_VEC_MASK);
+    z[17] = VADD(z[17], VSHR(z[16], FP52_RADIX));
+    z[16] = VAND(z[16], FP52_VEC_MASK);
+    z[18] = VADD(z[18], VSHR(z[17], FP52_RADIX));
+    z[17] = VAND(z[17], FP52_VEC_MASK);
+    z[18] = VAND(z[18], FP52_VEC_MASK);
+
+    u = VAND(z[4], FP52_VEC_MASK);
+    z[6] = VMACLO(z[6], u, pc0);
+    fp4_h = VMACHI(VZERO, u, pc0);
+    z[7] = VADD(z[7], fp4_h);
+    z[7] = VMACLO(z[7], u, pc1);
+    fp4_h = VMACHI(VZERO, u, pc1);
+    z[8] = VADD(z[8], fp4_h);
+    z[8] = VMACLO(z[8], u, pc2);
+    fp4_h = VMACHI(VZERO, u, pc2);
+    z[9] = VADD(z[9], fp4_h);
+    z[9] = VMACLO(z[9], u, pc3);
+    fp4_h = VMACHI(VZERO, u, pc3);
+    z[10] = VADD(z[10], fp4_h);
+    z[10] = VMACLO(z[10], u, pc4);
+    fp4_h = VMACHI(VZERO, u, pc4);
+    z[11] = VADD(z[11], fp4_h);
+    z[11] = VMACLO(z[11], u, pc5);
+    fp4_h = VMACHI(VZERO, u, pc5);
+    z[12] = VADD(z[12], fp4_h);
+    z[12] = VMACLO(z[12], u, pc6);
+    fp4_h = VMACHI(VZERO, u, pc6);
+    z[13] = VADD(z[13], fp4_h);
+    z[7] = VADD(z[7], VSHR(z[6], FP52_RADIX));
+    z[6] = VAND(z[6], FP52_VEC_MASK);
+    z[8] = VADD(z[8], VSHR(z[7], FP52_RADIX));
+    z[7] = VAND(z[7], FP52_VEC_MASK);
+    z[9] = VADD(z[9], VSHR(z[8], FP52_RADIX));
+    z[8] = VAND(z[8], FP52_VEC_MASK);
+    z[10] = VADD(z[10], VSHR(z[9], FP52_RADIX));
+    z[9] = VAND(z[9], FP52_VEC_MASK);
+    z[11] = VADD(z[11], VSHR(z[10], FP52_RADIX));
+    z[10] = VAND(z[10], FP52_VEC_MASK);
+    z[12] = VADD(z[12], VSHR(z[11], FP52_RADIX));
+    z[11] = VAND(z[11], FP52_VEC_MASK);
+    z[13] = VADD(z[13], VSHR(z[12], FP52_RADIX));
+    z[12] = VAND(z[12], FP52_VEC_MASK);
+    z[14] = VADD(z[14], VSHR(z[13], FP52_RADIX));
+    z[13] = VAND(z[13], FP52_VEC_MASK);
+    z[15] = VADD(z[15], VSHR(z[14], FP52_RADIX));
+    z[14] = VAND(z[14], FP52_VEC_MASK);
+    z[16] = VADD(z[16], VSHR(z[15], FP52_RADIX));
+    z[15] = VAND(z[15], FP52_VEC_MASK);
+    z[17] = VADD(z[17], VSHR(z[16], FP52_RADIX));
+    z[16] = VAND(z[16], FP52_VEC_MASK);
+    z[18] = VADD(z[18], VSHR(z[17], FP52_RADIX));
+    z[17] = VAND(z[17], FP52_VEC_MASK);
+    z[18] = VAND(z[18], FP52_VEC_MASK);
+
+    u = VAND(z[5], FP52_VEC_MASK);
+    z[7] = VMACLO(z[7], u, pc0);
+    fp4_h = VMACHI(VZERO, u, pc0);
+    z[8] = VADD(z[8], fp4_h);
+    z[8] = VMACLO(z[8], u, pc1);
+    fp4_h = VMACHI(VZERO, u, pc1);
+    z[9] = VADD(z[9], fp4_h);
+    z[9] = VMACLO(z[9], u, pc2);
+    fp4_h = VMACHI(VZERO, u, pc2);
+    z[10] = VADD(z[10], fp4_h);
+    z[10] = VMACLO(z[10], u, pc3);
+    fp4_h = VMACHI(VZERO, u, pc3);
+    z[11] = VADD(z[11], fp4_h);
+    z[11] = VMACLO(z[11], u, pc4);
+    fp4_h = VMACHI(VZERO, u, pc4);
+    z[12] = VADD(z[12], fp4_h);
+    z[12] = VMACLO(z[12], u, pc5);
+    fp4_h = VMACHI(VZERO, u, pc5);
+    z[13] = VADD(z[13], fp4_h);
+    z[13] = VMACLO(z[13], u, pc6);
+    fp4_h = VMACHI(VZERO, u, pc6);
+    z[14] = VADD(z[14], fp4_h);
+    z[8] = VADD(z[8], VSHR(z[7], FP52_RADIX));
+    z[7] = VAND(z[7], FP52_VEC_MASK);
+    z[9] = VADD(z[9], VSHR(z[8], FP52_RADIX));
+    z[8] = VAND(z[8], FP52_VEC_MASK);
+    z[10] = VADD(z[10], VSHR(z[9], FP52_RADIX));
+    z[9] = VAND(z[9], FP52_VEC_MASK);
+    z[11] = VADD(z[11], VSHR(z[10], FP52_RADIX));
+    z[10] = VAND(z[10], FP52_VEC_MASK);
+    z[12] = VADD(z[12], VSHR(z[11], FP52_RADIX));
+    z[11] = VAND(z[11], FP52_VEC_MASK);
+    z[13] = VADD(z[13], VSHR(z[12], FP52_RADIX));
+    z[12] = VAND(z[12], FP52_VEC_MASK);
+    z[14] = VADD(z[14], VSHR(z[13], FP52_RADIX));
+    z[13] = VAND(z[13], FP52_VEC_MASK);
+    z[15] = VADD(z[15], VSHR(z[14], FP52_RADIX));
+    z[14] = VAND(z[14], FP52_VEC_MASK);
+    z[16] = VADD(z[16], VSHR(z[15], FP52_RADIX));
+    z[15] = VAND(z[15], FP52_VEC_MASK);
+    z[17] = VADD(z[17], VSHR(z[16], FP52_RADIX));
+    z[16] = VAND(z[16], FP52_VEC_MASK);
+    z[18] = VADD(z[18], VSHR(z[17], FP52_RADIX));
+    z[17] = VAND(z[17], FP52_VEC_MASK);
+    z[18] = VAND(z[18], FP52_VEC_MASK);
+
+    u = VAND(z[6], FP52_VEC_MASK);
+    z[8] = VMACLO(z[8], u, pc0);
+    fp4_h = VMACHI(VZERO, u, pc0);
+    z[9] = VADD(z[9], fp4_h);
+    z[9] = VMACLO(z[9], u, pc1);
+    fp4_h = VMACHI(VZERO, u, pc1);
+    z[10] = VADD(z[10], fp4_h);
+    z[10] = VMACLO(z[10], u, pc2);
+    fp4_h = VMACHI(VZERO, u, pc2);
+    z[11] = VADD(z[11], fp4_h);
+    z[11] = VMACLO(z[11], u, pc3);
+    fp4_h = VMACHI(VZERO, u, pc3);
+    z[12] = VADD(z[12], fp4_h);
+    z[12] = VMACLO(z[12], u, pc4);
+    fp4_h = VMACHI(VZERO, u, pc4);
+    z[13] = VADD(z[13], fp4_h);
+    z[13] = VMACLO(z[13], u, pc5);
+    fp4_h = VMACHI(VZERO, u, pc5);
+    z[14] = VADD(z[14], fp4_h);
+    z[14] = VMACLO(z[14], u, pc6);
+    fp4_h = VMACHI(VZERO, u, pc6);
+    z[15] = VADD(z[15], fp4_h);
+    z[9] = VADD(z[9], VSHR(z[8], FP52_RADIX));
+    z[8] = VAND(z[8], FP52_VEC_MASK);
+    z[10] = VADD(z[10], VSHR(z[9], FP52_RADIX));
+    z[9] = VAND(z[9], FP52_VEC_MASK);
+    z[11] = VADD(z[11], VSHR(z[10], FP52_RADIX));
+    z[10] = VAND(z[10], FP52_VEC_MASK);
+    z[12] = VADD(z[12], VSHR(z[11], FP52_RADIX));
+    z[11] = VAND(z[11], FP52_VEC_MASK);
+    z[13] = VADD(z[13], VSHR(z[12], FP52_RADIX));
+    z[12] = VAND(z[12], FP52_VEC_MASK);
+    z[14] = VADD(z[14], VSHR(z[13], FP52_RADIX));
+    z[13] = VAND(z[13], FP52_VEC_MASK);
+    z[15] = VADD(z[15], VSHR(z[14], FP52_RADIX));
+    z[14] = VAND(z[14], FP52_VEC_MASK);
+    z[16] = VADD(z[16], VSHR(z[15], FP52_RADIX));
+    z[15] = VAND(z[15], FP52_VEC_MASK);
+    z[17] = VADD(z[17], VSHR(z[16], FP52_RADIX));
+    z[16] = VAND(z[16], FP52_VEC_MASK);
+    z[18] = VADD(z[18], VSHR(z[17], FP52_RADIX));
+    z[17] = VAND(z[17], FP52_VEC_MASK);
+    z[18] = VAND(z[18], FP52_VEC_MASK);
+
+    u = VAND(z[7], FP52_VEC_MASK);
+    z[9] = VMACLO(z[9], u, pc0);
+    fp4_h = VMACHI(VZERO, u, pc0);
+    z[10] = VADD(z[10], fp4_h);
+    z[10] = VMACLO(z[10], u, pc1);
+    fp4_h = VMACHI(VZERO, u, pc1);
+    z[11] = VADD(z[11], fp4_h);
+    z[11] = VMACLO(z[11], u, pc2);
+    fp4_h = VMACHI(VZERO, u, pc2);
+    z[12] = VADD(z[12], fp4_h);
+    z[12] = VMACLO(z[12], u, pc3);
+    fp4_h = VMACHI(VZERO, u, pc3);
+    z[13] = VADD(z[13], fp4_h);
+    z[13] = VMACLO(z[13], u, pc4);
+    fp4_h = VMACHI(VZERO, u, pc4);
+    z[14] = VADD(z[14], fp4_h);
+    z[14] = VMACLO(z[14], u, pc5);
+    fp4_h = VMACHI(VZERO, u, pc5);
+    z[15] = VADD(z[15], fp4_h);
+    z[15] = VMACLO(z[15], u, pc6);
+    fp4_h = VMACHI(VZERO, u, pc6);
+    z[16] = VADD(z[16], fp4_h);
+    z[10] = VADD(z[10], VSHR(z[9], FP52_RADIX));
+    z[9] = VAND(z[9], FP52_VEC_MASK);
+    z[11] = VADD(z[11], VSHR(z[10], FP52_RADIX));
+    z[10] = VAND(z[10], FP52_VEC_MASK);
+    z[12] = VADD(z[12], VSHR(z[11], FP52_RADIX));
+    z[11] = VAND(z[11], FP52_VEC_MASK);
+    z[13] = VADD(z[13], VSHR(z[12], FP52_RADIX));
+    z[12] = VAND(z[12], FP52_VEC_MASK);
+    z[14] = VADD(z[14], VSHR(z[13], FP52_RADIX));
+    z[13] = VAND(z[13], FP52_VEC_MASK);
+    z[15] = VADD(z[15], VSHR(z[14], FP52_RADIX));
+    z[14] = VAND(z[14], FP52_VEC_MASK);
+    z[16] = VADD(z[16], VSHR(z[15], FP52_RADIX));
+    z[15] = VAND(z[15], FP52_VEC_MASK);
+    z[17] = VADD(z[17], VSHR(z[16], FP52_RADIX));
+    z[16] = VAND(z[16], FP52_VEC_MASK);
+    z[18] = VADD(z[18], VSHR(z[17], FP52_RADIX));
+    z[17] = VAND(z[17], FP52_VEC_MASK);
+    z[18] = VAND(z[18], FP52_VEC_MASK);
+
+    u = VAND(z[8], FP52_VEC_MASK);
+    z[10] = VMACLO(z[10], u, pc0);
+    fp4_h = VMACHI(VZERO, u, pc0);
+    z[11] = VADD(z[11], fp4_h);
+    z[11] = VMACLO(z[11], u, pc1);
+    fp4_h = VMACHI(VZERO, u, pc1);
+    z[12] = VADD(z[12], fp4_h);
+    z[12] = VMACLO(z[12], u, pc2);
+    fp4_h = VMACHI(VZERO, u, pc2);
+    z[13] = VADD(z[13], fp4_h);
+    z[13] = VMACLO(z[13], u, pc3);
+    fp4_h = VMACHI(VZERO, u, pc3);
+    z[14] = VADD(z[14], fp4_h);
+    z[14] = VMACLO(z[14], u, pc4);
+    fp4_h = VMACHI(VZERO, u, pc4);
+    z[15] = VADD(z[15], fp4_h);
+    z[15] = VMACLO(z[15], u, pc5);
+    fp4_h = VMACHI(VZERO, u, pc5);
+    z[16] = VADD(z[16], fp4_h);
+    z[16] = VMACLO(z[16], u, pc6);
+    fp4_h = VMACHI(VZERO, u, pc6);
+    z[17] = VADD(z[17], fp4_h);
+    z[11] = VADD(z[11], VSHR(z[10], FP52_RADIX));
+    z[10] = VAND(z[10], FP52_VEC_MASK);
+    z[12] = VADD(z[12], VSHR(z[11], FP52_RADIX));
+    z[11] = VAND(z[11], FP52_VEC_MASK);
+    z[13] = VADD(z[13], VSHR(z[12], FP52_RADIX));
+    z[12] = VAND(z[12], FP52_VEC_MASK);
+    z[14] = VADD(z[14], VSHR(z[13], FP52_RADIX));
+    z[13] = VAND(z[13], FP52_VEC_MASK);
+    z[15] = VADD(z[15], VSHR(z[14], FP52_RADIX));
+    z[14] = VAND(z[14], FP52_VEC_MASK);
+    z[16] = VADD(z[16], VSHR(z[15], FP52_RADIX));
+    z[15] = VAND(z[15], FP52_VEC_MASK);
+    z[17] = VADD(z[17], VSHR(z[16], FP52_RADIX));
+    z[16] = VAND(z[16], FP52_VEC_MASK);
+    z[18] = VADD(z[18], VSHR(z[17], FP52_RADIX));
+    z[17] = VAND(z[17], FP52_VEC_MASK);
+    z[18] = VAND(z[18], FP52_VEC_MASK);
+
+    r->zmm[0] = VMBLEND(MASK_HI, z[9], z[14]);
+    r->zmm[1] = VMBLEND(MASK_HI, z[10], z[15]);
+    r->zmm[2] = VMBLEND(MASK_HI, z[11], z[16]);
+    r->zmm[3] = VMBLEND(MASK_HI, z[12], z[17]);
+    r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, z[13]);
     fp4_cond_sub_p(r, r);
 }
 
-// 素数P可以提前计算好放在5个512bit寄存器中
-static inline void fp4_mont_mul_cios(fp4_52 *r, const fp4_52 *a, const fp4_52 *b) {
-    // 设置常数 p in 4x2 的形式 可以作为初始化不在乘法内部做
-    __m512i pvec[5];
-    for (int i = 0; i < 5; i++) {
-        const uint64_t lo = P52[i];
-        const uint64_t hi = (i + 5 < 9) ? P52[i + 5] : 0;
-        pvec[i] = _mm512_setr_epi64(lo, hi, lo, hi, lo, hi, lo, hi);
-    }
-
-    __m512i t[5] = { FP52_ZERO, FP52_ZERO, FP52_ZERO, FP52_ZERO, FP52_ZERO };
-
-    // 9-limb CIOS (operand-scanning): for i=0..8
-    for (int i = 0; i < 9; i++) {
-        __m512i bi = fp4_get_bi_dup(b, i);
-
-        // t = t + a * b_i
-        fp4_os_muladd_9(t, a->zmm, bi);
-
-        // m = t0 * n0' mod beta; here n0'=1 since p0 = 2^52-1 in your params
-        __m512i m = _mm512_maskz_mov_epi64(MASK_LO, t[0]);       // keep digit0 in even lanes
-        m = _mm512_and_si512(m, FP52_VEC_MASK);                  // mod 2^52
-        m = zmm_dup_pair(m);                                     // duplicate to both lanes per pair
-
-        // t = t + m * p
-        fp4_os_muladd_9(t, pvec, m);
-
-        // t = t / beta  (drop digit0, shift down, digit9 := 0)
-        fp4_shift1(t);
-    }
-
-    // pack result: zmm[0..3] keep both lanes; zmm[4] must have odd lanes cleared (since limb9 doesn't exist)
-    r->zmm[0] = t[0];
-    r->zmm[1] = t[1];
-    r->zmm[2] = t[2];
-    r->zmm[3] = t[3];
-    r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, t[4]);
-
-    // final correction (keep same semantics as your fp8/old fp4 code)
-    fp4_cond_sub_p(r, r);
-}
-
-static inline void fp4_mont_mul_fips(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
+static inline void
+fp4_mont_mul(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
 {
-    __m512i z[FP4_PRODUCT_LIMBS];
+    __m512i z[19];
 
     fp4_mul_logical_product(z, a, b);
     fp4_rdc_mont_fips_logical(r, z);
 }
 
-static inline void fp4_mont_sqr_fips(fp4_52 *r, const fp4_52 *a)
+static inline void
+fp4_montgomery_sqr(fp4_52 *r, const fp4_52 *a)
 {
-    __m512i z[FP4_PRODUCT_LIMBS];
+    __m512i z[19];
 
     fp4_sqr_logical_product(z, a);
     fp4_rdc_mont_fips_logical(r, z);
 }
 
-static inline void fp4_mont_mul(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
-{
-#if FP4_MONTGOMERY_MUL_IMPL == FP4_MONTGOMERY_MUL_IMPL_FIPS
-    fp4_mont_mul_fips(r, a, b);
-#else
-    fp4_mont_mul_cios(r, a, b);
-#endif
-}
-
-#undef FP4_CARRY52
-#undef FP4_MACC52
-#undef FP4_REDC_STEP
-#undef FP4_FOLD_P_PLUS_ONE
-#undef FP4_PRODUCT_CARRY_FROM
-#undef FP4_MACC52X2
-#undef FP4_PRODUCT_LIMBS
 /* ============================================================================
  * 4x2 Modular Addition
  * r = a + b mod p
  * ============================================================================ */
 
-// r = a + b  (RADIX-52) 两段时加法 先加偶数lane的低半部分
-static inline void fp4_add_raw(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
+// r = a + b in the 4x2 RADIX-52 layout; caller applies modular correction.
+static inline void
+fp4_add_raw(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
 {
-    __m512i t, carry = FP52_ZERO;
+    const __m512i pair_idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
+    __m512i t, c = VZERO;
 
-    // 防止未初始化 lane 污染
-    for (int i = 0; i < 5; i++) r->zmm[i] = FP52_ZERO;
+    r->zmm[0] = VZERO;  r->zmm[1] = VZERO;  r->zmm[2] = VZERO;
+    r->zmm[3] = VZERO;  r->zmm[4] = VZERO;
 
-    // Phase 1: limbs 0..4 live in even lanes of zmm[0..4]
-    for (int i = 0; i < 5; i++) {
-        t = _mm512_mask_add_epi64(FP52_ZERO, MASK_LO, a->zmm[i], b->zmm[i]);
-        t = _mm512_mask_add_epi64(t,        MASK_LO, t,         carry);
+    // Add limbs 0..4 in even lanes.
+    t = VMADD(VZERO, MASK_LO, a->zmm[0], b->zmm[0]);
+    t = VMADD(t, MASK_LO, t, c);
+    r->zmm[0] = VMAND(r->zmm[0], MASK_LO, t, FP52_VEC_MASK);
+    c = _mm512_maskz_mov_epi64(MASK_LO, VSHR(t, FP52_RADIX));
+    t = VMADD(VZERO, MASK_LO, a->zmm[1], b->zmm[1]);
+    t = VMADD(t, MASK_LO, t, c);
+    r->zmm[1] = VMAND(r->zmm[1], MASK_LO, t, FP52_VEC_MASK);
+    c = _mm512_maskz_mov_epi64(MASK_LO, VSHR(t, FP52_RADIX));
+    t = VMADD(VZERO, MASK_LO, a->zmm[2], b->zmm[2]);
+    t = VMADD(t, MASK_LO, t, c);
+    r->zmm[2] = VMAND(r->zmm[2], MASK_LO, t, FP52_VEC_MASK);
+    c = _mm512_maskz_mov_epi64(MASK_LO, VSHR(t, FP52_RADIX));
+    t = VMADD(VZERO, MASK_LO, a->zmm[3], b->zmm[3]);
+    t = VMADD(t, MASK_LO, t, c);
+    r->zmm[3] = VMAND(r->zmm[3], MASK_LO, t, FP52_VEC_MASK);
+    c = _mm512_maskz_mov_epi64(MASK_LO, VSHR(t, FP52_RADIX));
+    t = VMADD(VZERO, MASK_LO, a->zmm[4], b->zmm[4]);
+    t = VMADD(t, MASK_LO, t, c);
+    r->zmm[4] = VMAND(r->zmm[4], MASK_LO, t, FP52_VEC_MASK);
+    c = _mm512_maskz_mov_epi64(MASK_LO, VSHR(t, FP52_RADIX));
 
-        // store even lanes
-        r->zmm[i] = _mm512_mask_and_epi64(r->zmm[i], MASK_LO, t, FP52_VEC_MASK);
+    // Carry from limb4 to limb5 inside each 4x2 pair.
+    c = VPERMV(pair_idx, c);
 
-        // carry out of 52-bit (only even lanes)
-        carry = _mm512_maskz_mov_epi64(MASK_LO, _mm512_srli_epi64(t, 52));
-    }
+    // Add limbs 5..8 in odd lanes.
+    t = VMADD(r->zmm[0], MASK_HI, a->zmm[0], b->zmm[0]);
+    t = VMADD(t, MASK_HI, t, c);
+    r->zmm[0] = VMAND(r->zmm[0], MASK_HI, t, FP52_VEC_MASK);
+    c = _mm512_maskz_mov_epi64(MASK_HI, VSHR(t, FP52_RADIX));
+    t = VMADD(r->zmm[1], MASK_HI, a->zmm[1], b->zmm[1]);
+    t = VMADD(t, MASK_HI, t, c);
+    r->zmm[1] = VMAND(r->zmm[1], MASK_HI, t, FP52_VEC_MASK);
+    c = _mm512_maskz_mov_epi64(MASK_HI, VSHR(t, FP52_RADIX));
+    t = VMADD(r->zmm[2], MASK_HI, a->zmm[2], b->zmm[2]);
+    t = VMADD(t, MASK_HI, t, c);
+    r->zmm[2] = VMAND(r->zmm[2], MASK_HI, t, FP52_VEC_MASK);
+    c = _mm512_maskz_mov_epi64(MASK_HI, VSHR(t, FP52_RADIX));
+    t = VMADD(r->zmm[3], MASK_HI, a->zmm[3], b->zmm[3]);
+    t = VMADD(t, MASK_HI, t, c);
+    r->zmm[3] = VMAND(r->zmm[3], MASK_HI, t, FP52_VEC_MASK);
+    c = _mm512_maskz_mov_epi64(MASK_HI, VSHR(t, FP52_RADIX));
 
-    // carry from limb4 (even lanes) must go into limb5 (odd lanes)
-    carry = zmm_swap_pairs(carry);  // swap within each (lo,hi) pair
-
-    // Phase 2: limbs 5..8 live in odd lanes of zmm[0..3]
-    for (int i = 0; i < 4; i++) {
-        t = _mm512_mask_add_epi64(r->zmm[i], MASK_HI, a->zmm[i], b->zmm[i]);
-        t = _mm512_mask_add_epi64(t,         MASK_HI, t,         carry);
-
-        r->zmm[i] = _mm512_mask_and_epi64(r->zmm[i], MASK_HI, t, FP52_VEC_MASK);
-
-        carry = _mm512_maskz_mov_epi64(MASK_HI, _mm512_srli_epi64(t, 52));
-    }
-
-    // zmm[4] odd lanes are padding -> keep them 0
     r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[4]);
 }
-// r = a - p if a >= p else a   (constant-time, per-element)
 
 // r = a + b mod p  (assumes a,b in [0,p), so sum < 2p and one conditional subtract suffices)
-static inline void fp4_add_mod(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
+static inline void
+fp4_add_mod(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
 {
     if (r == a || r == b) {
         fp4_52 a_copy = *a;
@@ -1660,85 +2902,145 @@ static inline void fp4_add_mod(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
     }
     fp4_cond_sub_p(r, r);
 }
-// r = a - b (mod 2^(52*9)), returns per-element borrow mask expanded to pairs
-static inline __mmask8 fp4_sub_raw(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
+// r = a - b modulo 2^(52*9); return borrow mask expanded to each 4x2 pair.
+static inline __mmask8
+fp4_sub_raw(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
 {
-    __m512i t, borrow = FP52_ZERO;
-    const __m512i ONE = _mm512_set1_epi64(1);
+    const __m512i one = VSET1(1);
+    const __m512i pair_idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
+    __m512i t, s, c = VZERO;
 
-    for (int i = 0; i < 5; i++) r->zmm[i] = FP52_ZERO;
+    r->zmm[0] = VZERO;  r->zmm[1] = VZERO;  r->zmm[2] = VZERO;
+    r->zmm[3] = VZERO;  r->zmm[4] = VZERO;
 
-    // Phase 1: limbs 0..4 in even lanes
-    for (int i = 0; i < 5; i++) {
-        t = _mm512_mask_sub_epi64(FP52_ZERO, MASK_LO, a->zmm[i], b->zmm[i]);
-        t = _mm512_mask_sub_epi64(t,        MASK_LO, t,         borrow);
+    // Subtract limbs 0..4 in even lanes.
+    t = VMSUB(VZERO, MASK_LO, a->zmm[0], b->zmm[0]);
+    t = VMSUB(t, MASK_LO, t, c);
+    r->zmm[0] = VMAND(r->zmm[0], MASK_LO, t, FP52_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_LO, c);
+    t = VMSUB(VZERO, MASK_LO, a->zmm[1], b->zmm[1]);
+    t = VMSUB(t, MASK_LO, t, c);
+    r->zmm[1] = VMAND(r->zmm[1], MASK_LO, t, FP52_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_LO, c);
+    t = VMSUB(VZERO, MASK_LO, a->zmm[2], b->zmm[2]);
+    t = VMSUB(t, MASK_LO, t, c);
+    r->zmm[2] = VMAND(r->zmm[2], MASK_LO, t, FP52_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_LO, c);
+    t = VMSUB(VZERO, MASK_LO, a->zmm[3], b->zmm[3]);
+    t = VMSUB(t, MASK_LO, t, c);
+    r->zmm[3] = VMAND(r->zmm[3], MASK_LO, t, FP52_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_LO, c);
+    t = VMSUB(VZERO, MASK_LO, a->zmm[4], b->zmm[4]);
+    t = VMSUB(t, MASK_LO, t, c);
+    r->zmm[4] = VMAND(r->zmm[4], MASK_LO, t, FP52_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_LO, c);
 
-        r->zmm[i] = _mm512_mask_and_epi64(r->zmm[i], MASK_LO, t, FP52_VEC_MASK);
+    // Carry the borrow from limb4 to limb5 inside each 4x2 pair.
+    c = VPERMV(pair_idx, c);
 
-        __m512i s = _mm512_srai_epi64(t, 63);
-        borrow = _mm512_and_si512(s, ONE);
-        borrow = _mm512_maskz_mov_epi64(MASK_LO, borrow);
-    }
-
-    // limb4 borrow -> limb5 (odd lanes)
-    borrow = zmm_swap_pairs(borrow);
-
-    // Phase 2: limbs 5..8 in odd lanes of zmm[0..3]
-    for (int i = 0; i < 4; i++) {
-        t = _mm512_mask_sub_epi64(r->zmm[i], MASK_HI, a->zmm[i], b->zmm[i]);
-        t = _mm512_mask_sub_epi64(t,        MASK_HI, t,         borrow);
-
-        r->zmm[i] = _mm512_mask_and_epi64(r->zmm[i], MASK_HI, t, FP52_VEC_MASK);
-
-        __m512i s = _mm512_srai_epi64(t, 63);
-        borrow = _mm512_and_si512(s, ONE);
-        borrow = _mm512_maskz_mov_epi64(MASK_HI, borrow);
-    }
+    // Subtract limbs 5..8 in odd lanes.
+    t = VMSUB(r->zmm[0], MASK_HI, a->zmm[0], b->zmm[0]);
+    t = VMSUB(t, MASK_HI, t, c);
+    r->zmm[0] = VMAND(r->zmm[0], MASK_HI, t, FP52_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_HI, c);
+    t = VMSUB(r->zmm[1], MASK_HI, a->zmm[1], b->zmm[1]);
+    t = VMSUB(t, MASK_HI, t, c);
+    r->zmm[1] = VMAND(r->zmm[1], MASK_HI, t, FP52_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_HI, c);
+    t = VMSUB(r->zmm[2], MASK_HI, a->zmm[2], b->zmm[2]);
+    t = VMSUB(t, MASK_HI, t, c);
+    r->zmm[2] = VMAND(r->zmm[2], MASK_HI, t, FP52_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_HI, c);
+    t = VMSUB(r->zmm[3], MASK_HI, a->zmm[3], b->zmm[3]);
+    t = VMSUB(t, MASK_HI, t, c);
+    r->zmm[3] = VMAND(r->zmm[3], MASK_HI, t, FP52_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_HI, c);
 
     r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[4]);
 
-    // expand odd-lane borrow bits to whole pair
-    __mmask8 m_hi   = _mm512_test_epi64_mask(borrow, ONE);
-    __mmask8 m_pair = (m_hi | (m_hi >> 1));
-    return m_pair;
+    const __mmask8 m_hi = _mm512_test_epi64_mask(c, one);
+    return (m_hi | (m_hi >> 1));
 }
 
 // r += p on lanes selected by add_mask_pair (constant-time)
-static inline void fp4_cond_add_p(fp4_52 *r, __mmask8 add_mask_pair)
+static inline void
+fp4_cond_add_p(fp4_52 *r, __mmask8 add_mask_pair)
 {
     fp4_52 p;
+    const __mmask8 k_lo = add_mask_pair & MASK_LO;
+    const __mmask8 k_hi = add_mask_pair & MASK_HI;
+    const __m512i pair_idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
+    __m512i t, c = VZERO;
+
     fp4_load_scalar(&p, P52);
 
-    __mmask8 k_lo = add_mask_pair & MASK_LO;
-    __mmask8 k_hi = add_mask_pair & MASK_HI;
+    // Add p over limbs 0..4 in even lanes selected by k_lo.
+    t = VMADD(r->zmm[0], k_lo, r->zmm[0], p.zmm[0]);
+    t = VMADD(t, k_lo, t, c);
+    r->zmm[0] = VMAND(r->zmm[0], k_lo, t, FP52_VEC_MASK);
+    c = _mm512_maskz_mov_epi64(k_lo, VSHR(t, FP52_RADIX));
+    t = VMADD(r->zmm[1], k_lo, r->zmm[1], p.zmm[1]);
+    t = VMADD(t, k_lo, t, c);
+    r->zmm[1] = VMAND(r->zmm[1], k_lo, t, FP52_VEC_MASK);
+    c = _mm512_maskz_mov_epi64(k_lo, VSHR(t, FP52_RADIX));
+    t = VMADD(r->zmm[2], k_lo, r->zmm[2], p.zmm[2]);
+    t = VMADD(t, k_lo, t, c);
+    r->zmm[2] = VMAND(r->zmm[2], k_lo, t, FP52_VEC_MASK);
+    c = _mm512_maskz_mov_epi64(k_lo, VSHR(t, FP52_RADIX));
+    t = VMADD(r->zmm[3], k_lo, r->zmm[3], p.zmm[3]);
+    t = VMADD(t, k_lo, t, c);
+    r->zmm[3] = VMAND(r->zmm[3], k_lo, t, FP52_VEC_MASK);
+    c = _mm512_maskz_mov_epi64(k_lo, VSHR(t, FP52_RADIX));
+    t = VMADD(r->zmm[4], k_lo, r->zmm[4], p.zmm[4]);
+    t = VMADD(t, k_lo, t, c);
+    r->zmm[4] = VMAND(r->zmm[4], k_lo, t, FP52_VEC_MASK);
+    c = _mm512_maskz_mov_epi64(k_lo, VSHR(t, FP52_RADIX));
 
-    __m512i t, carry = FP52_ZERO;
+    // Carry from limb4 to limb5 inside each selected 4x2 pair.
+    c = VPERMV(pair_idx, c);
 
-    // add to limbs 0..4 (even lanes)
-    for (int i = 0; i < 5; i++) {
-        t = _mm512_mask_add_epi64(r->zmm[i], k_lo, r->zmm[i], p.zmm[i]);
-        t = _mm512_mask_add_epi64(t,        k_lo, t,         carry);
-
-        r->zmm[i] = _mm512_mask_and_epi64(r->zmm[i], k_lo, t, FP52_VEC_MASK);
-        carry = _mm512_maskz_mov_epi64(k_lo, _mm512_srli_epi64(t, 52));
-    }
-
-    carry = zmm_swap_pairs(carry);
-
-    // add to limbs 5..8 (odd lanes)
-    for (int i = 0; i < 4; i++) {
-        t = _mm512_mask_add_epi64(r->zmm[i], k_hi, r->zmm[i], p.zmm[i]);
-        t = _mm512_mask_add_epi64(t,        k_hi, t,         carry);
-
-        r->zmm[i] = _mm512_mask_and_epi64(r->zmm[i], k_hi, t, FP52_VEC_MASK);
-        carry = _mm512_maskz_mov_epi64(k_hi, _mm512_srli_epi64(t, 52));
-    }
+    // Add p over limbs 5..8 in odd lanes selected by k_hi.
+    t = VMADD(r->zmm[0], k_hi, r->zmm[0], p.zmm[0]);
+    t = VMADD(t, k_hi, t, c);
+    r->zmm[0] = VMAND(r->zmm[0], k_hi, t, FP52_VEC_MASK);
+    c = _mm512_maskz_mov_epi64(k_hi, VSHR(t, FP52_RADIX));
+    t = VMADD(r->zmm[1], k_hi, r->zmm[1], p.zmm[1]);
+    t = VMADD(t, k_hi, t, c);
+    r->zmm[1] = VMAND(r->zmm[1], k_hi, t, FP52_VEC_MASK);
+    c = _mm512_maskz_mov_epi64(k_hi, VSHR(t, FP52_RADIX));
+    t = VMADD(r->zmm[2], k_hi, r->zmm[2], p.zmm[2]);
+    t = VMADD(t, k_hi, t, c);
+    r->zmm[2] = VMAND(r->zmm[2], k_hi, t, FP52_VEC_MASK);
+    c = _mm512_maskz_mov_epi64(k_hi, VSHR(t, FP52_RADIX));
+    t = VMADD(r->zmm[3], k_hi, r->zmm[3], p.zmm[3]);
+    t = VMADD(t, k_hi, t, c);
+    r->zmm[3] = VMAND(r->zmm[3], k_hi, t, FP52_VEC_MASK);
+    c = _mm512_maskz_mov_epi64(k_hi, VSHR(t, FP52_RADIX));
 
     r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[4]);
 }
 
 // r = a - b mod p
-static inline void fp4_sub_mod(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
+static inline void
+fp4_sub_mod(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
 {
     if (r == a || r == b) {
         fp4_52 a_copy = *a;
@@ -1752,23 +3054,20 @@ static inline void fp4_sub_mod(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
     fp4_cond_add_p(r, borrow_pair);               // if a<b, add p
 }
 
-
-// Montgomery square: FIPS uses the square-specialized product above; CIOS falls back to mul.
-static inline void fp4_montgomery_sqr(fp4_52 *r, const fp4_52 *a) {
-#if FP4_MONTGOMERY_MUL_IMPL == FP4_MONTGOMERY_MUL_IMPL_FIPS
-    fp4_mont_sqr_fips(r, a);
-#else
-    fp4_mont_mul(r, a, a);
-#endif
-}
-static void fp4_to_mont(fp4_52 *r, const fp4_52 *a) {
+static void
+fp4_to_mont(fp4_52 *r, const fp4_52 *a)
+{
     fp4_52 r2;
+
     fp4_load_scalar(&r2, R2_52);
     fp4_mont_mul(r, a, &r2);
 }
 
-static inline void fp4_from_mont(fp4_52 *r, const fp4_52 *a) {
+static inline void
+fp4_from_mont(fp4_52 *r, const fp4_52 *a)
+{
     fp4_52 one;
+
     fp4_load_scalar(&one, ONE_52);
     fp4_mont_mul(r, a, &one);
 }
