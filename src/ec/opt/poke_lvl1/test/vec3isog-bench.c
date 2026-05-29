@@ -29,6 +29,15 @@ typedef struct vec3isog_bench_input_t
     ec_point_52t vec_pts[EVAL_POINTS];
 } vec3isog_bench_input_t;
 
+static void
+vec_3isog_strategy_bench(ec_point_52t *R,
+                         ec_point_52t *A24,
+                         ec_point_52t *pts,
+                         uint8_t e)
+{
+    vec_3isog_strategy(R, A24, pts, EVAL_POINTS, e);
+}
+
 static int
 cmp_u64(const void *a, const void *b)
 {
@@ -345,13 +354,13 @@ main(int argc, char **argv)
 
     prepare_input(&input);
     if (!check_vec3isog_correctness(&input, vec_3isog, "vec_3isog") ||
-        !check_vec3isog_correctness(&input, vec_3isog_strategy, "vec_3isog_strategy")) {
+        !check_vec3isog_correctness(&input, vec_3isog_strategy_bench, "vec_3isog_strategy")) {
         return 1;
     }
 
     const uint64_t scalar_checksum = bench_scalar(&input, outer_loops, inner_loops, scalar_runs);
     const uint64_t vec_checksum = bench_vector(&input, vec_3isog, outer_loops, inner_loops, vec_runs);
-    const uint64_t strategy_checksum = bench_vector(&input, vec_3isog_strategy, outer_loops, inner_loops, strategy_runs);
+    const uint64_t strategy_checksum = bench_vector(&input, vec_3isog_strategy_bench, outer_loops, inner_loops, strategy_runs);
 
     const double scalar_median = median_per_call(scalar_runs, outer_loops, inner_loops);
     const double vec_median = median_per_call(vec_runs, outer_loops, inner_loops);

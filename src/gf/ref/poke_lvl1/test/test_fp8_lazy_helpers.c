@@ -1,0 +1,452 @@
+#include "curve.h"
+
+#include <gmp.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+static int
+mpz_to_fp52(fp52_t out, const mpz_t in)
+{
+    mpz_t tmp;
+
+    if (mpz_sgn(in) < 0) {
+        return 0;
+    }
+
+    mpz_init_set(tmp, in);
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        out[i] = mpz_get_ui(tmp) & FP52_MASK;
+        mpz_fdiv_q_2exp(tmp, tmp, FP52_RADIX);
+    }
+
+    int ok = (mpz_sgn(tmp) == 0);
+    mpz_clear(tmp);
+    return ok;
+}
+
+static int
+fp52_to_mpz_checked(mpz_t out, const fp52_t in)
+{
+    mpz_set_ui(out, 0);
+    for (int i = FP52_LIMBS - 1; i >= 0; i--) {
+        if (in[i] > FP52_MASK) {
+            return 0;
+        }
+        mpz_mul_2exp(out, out, FP52_RADIX);
+        mpz_add_ui(out, out, in[i]);
+    }
+    return 1;
+}
+
+static int
+fp52_lt_p_local(const fp52_t a)
+{
+    for (int i = FP52_LIMBS - 1; i >= 0; i--) {
+        if (a[i] < P52[i]) {
+            return 1;
+        }
+        if (a[i] > P52[i]) {
+            return 0;
+        }
+    }
+    return 0;
+}
+
+static void
+fp52_sub_p_once_local(fp52_t a)
+{
+    uint64_t borrow = 0;
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        const uint64_t bi = P52[i] + borrow;
+
+        if (a[i] >= bi) {
+            a[i] -= bi;
+            borrow = 0;
+        } else {
+            a[i] = (a[i] + (1ULL << FP52_RADIX)) - bi;
+            borrow = 1;
+        }
+    }
+}
+
+static void
+fp52_normalize_lazy_local(fp52_t out, const fp52_t in)
+{
+    memcpy(out, in, sizeof(fp52_t));
+    if (!fp52_lt_p_local(out)) {
+        fp52_sub_p_once_local(out);
+    }
+}
+
+static void
+set_p(mpz_t p)
+{
+    mpz_set_ui(p, 0);
+    for (int i = FP52_LIMBS - 1; i >= 0; i--) {
+        mpz_mul_2exp(p, p, FP52_RADIX);
+        mpz_add_ui(p, p, P52[i]);
+    }
+}
+
+static int
+fp_exact_equal(const fp_t *a, const fp_t *b)
+{
+    for (size_t i = 0; i < NWORDS_FIELD; i++) {
+        if ((*a)[i] != (*b)[i]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int
+fp2_exact_equal(const fp2_t *a, const fp2_t *b)
+{
+    return fp_exact_equal(&a->re, &b->re) && fp_exact_equal(&a->im, &b->im);
+}
+
+static void
+set_deterministic_fp(fp_t *x, uint64_t seed)
+{
+    fp_t t0, t1;
+    const uint32_t lo = (uint32_t)(seed & 0xFFFFFFFFu);
+    const uint32_t hi = (uint32_t)((seed >> 32) & 0xFFFFFFFFu);
+
+    fp_set_small(x, lo ^ 0x9e3779b9u);
+    fp_set_small(&t0, hi ^ 0x85ebca6bu);
+    fp_add(x, x, &t0);
+    fp_mul(x, x, x);
+
+    fp_set_small(&t1, (uint32_t)((seed * 0xbf58476d1ce4e5b9ULL) >> 32));
+    fp_add(x, x, &t1);
+    fp_mul(x, x, &t0);
+}
+
+static void
+set_deterministic_fp2(fp2_t *x, uint64_t seed)
+{
+    set_deterministic_fp(&x->re, seed ^ 0x243f6a8885a308d3ULL);
+    set_deterministic_fp(&x->im, seed ^ 0x13198a2e03707344ULL);
+}
+
+static void
+set_factor_p_minus_ui(mpz_t out, const mpz_t p, unsigned long factor, unsigned long delta)
+{
+    mpz_mul_ui(out, p, factor);
+    mpz_sub_ui(out, out, delta);
+}
+
+static void
+set_factor_p_plus_ui(mpz_t out, const mpz_t p, unsigned long factor, unsigned long delta)
+{
+    mpz_mul_ui(out, p, factor);
+    mpz_add_ui(out, out, delta);
+}
+
+static int
+pack_broadcast(fp8_52 *out, const mpz_t value)
+{
+    fp52_t scalar;
+    fp52_t lanes[8];
+
+    if (!mpz_to_fp52(scalar, value)) {
+        return 0;
+    }
+    for (int lane = 0; lane < 8; lane++) {
+        memcpy(lanes[lane], scalar, sizeof(fp52_t));
+    }
+    fp8_pack_8elements(out, lanes);
+    return 1;
+}
+
+static int
+check_all_lanes(const fp8_52 *got, const mpz_t expected, const mpz_t bound, const char *label)
+{
+    fp52_t lane52;
+    mpz_t lane;
+    int failures = 0;
+
+    mpz_init(lane);
+    for (int i = 0; i < 8; i++) {
+        get_channel_8x1w(lane52, got, i);
+        if (!fp52_to_mpz_checked(lane, lane52)) {
+            printf("[FAIL] %s lane %d has a limb above 52 bits\n", label, i);
+            failures++;
+            continue;
+        }
+        if (mpz_cmp(lane, expected) != 0 || mpz_cmp(lane, bound) >= 0) {
+            gmp_printf("[FAIL] %s lane %d got %Zd expected %Zd bound %Zd\n",
+                       label, i, lane, expected, bound);
+            failures++;
+        }
+    }
+    mpz_clear(lane);
+    return failures;
+}
+
+static int
+run_fp8_helper_cases(const mpz_t p)
+{
+    fp8_52 va, vb, vr;
+    mpz_t a, b, expected, bound;
+    int failures = 0;
+
+    mpz_inits(a, b, expected, bound, NULL);
+
+    set_factor_p_minus_ui(a, p, 2, 3);
+    set_factor_p_minus_ui(b, p, 1, 5);
+    mpz_add(expected, a, b);
+    mpz_mul_ui(bound, p, 4);
+    if (!pack_broadcast(&va, a) || !pack_broadcast(&vb, b)) {
+        printf("[FAIL] raw add input does not fit\n");
+        failures++;
+        goto out;
+    }
+    fp8_add_raw_carry(&vr, &va, &vb);
+    failures += check_all_lanes(&vr, expected, bound, "fp8_add_raw_carry");
+
+    mpz_set_ui(a, 5);
+    set_factor_p_minus_ui(b, p, 2, 3);
+    mpz_mul_ui(expected, p, 2);
+    mpz_add(expected, expected, a);
+    mpz_sub(expected, expected, b);
+    mpz_mul_ui(bound, p, 4);
+    pack_broadcast(&va, a);
+    pack_broadcast(&vb, b);
+    fp8_sub_add2p(&vr, &va, &vb);
+    failures += check_all_lanes(&vr, expected, bound, "fp8_sub_add2p");
+
+    set_factor_p_plus_ui(a, p, 3, 1);
+    set_factor_p_minus_ui(b, p, 4, 10);
+    mpz_mul_ui(expected, p, 4);
+    mpz_add(expected, expected, a);
+    mpz_sub(expected, expected, b);
+    mpz_mul_ui(bound, p, 8);
+    pack_broadcast(&va, a);
+    pack_broadcast(&vb, b);
+    fp8_sub_add4p(&vr, &va, &vb);
+    failures += check_all_lanes(&vr, expected, bound, "fp8_sub_add4p");
+
+    set_factor_p_minus_ui(a, p, 3, 7);
+    mpz_sub(expected, a, p);
+    mpz_sub(expected, expected, p);
+    mpz_mul_ui(bound, p, 2);
+    pack_broadcast(&va, a);
+    fp8_cond_sub_2p(&vr, &va);
+    failures += check_all_lanes(&vr, expected, bound, "fp8_cond_sub_2p high");
+
+    set_factor_p_plus_ui(a, p, 1, 9);
+    mpz_set(expected, a);
+    pack_broadcast(&va, a);
+    fp8_cond_sub_2p(&vr, &va);
+    failures += check_all_lanes(&vr, expected, bound, "fp8_cond_sub_2p low");
+
+    set_factor_p_minus_ui(a, p, 7, 11);
+    mpz_sub(expected, a, p);
+    mpz_sub(expected, expected, p);
+    mpz_sub(expected, expected, p);
+    mpz_sub(expected, expected, p);
+    mpz_mul_ui(bound, p, 4);
+    pack_broadcast(&va, a);
+    fp8_cond_sub_4p(&vr, &va);
+    failures += check_all_lanes(&vr, expected, bound, "fp8_cond_sub_4p high");
+
+    set_factor_p_plus_ui(a, p, 3, 1);
+    mpz_set(expected, a);
+    pack_broadcast(&va, a);
+    fp8_cond_sub_4p(&vr, &va);
+    failures += check_all_lanes(&vr, expected, bound, "fp8_cond_sub_4p low");
+
+out:
+    mpz_clears(a, b, expected, bound, NULL);
+    return failures;
+}
+
+static int
+run_fp2_layout_helper_cases(const mpz_t p)
+{
+    vfp2_t a8, b8, r8;
+    fp8_52 a4, b4, r4;
+    mpz_t a, b, expected, bound;
+    int failures = 0;
+
+    mpz_inits(a, b, expected, bound, NULL);
+
+    set_factor_p_minus_ui(a, p, 1, 3);
+    set_factor_p_minus_ui(b, p, 2, 7);
+    mpz_add(expected, a, b);
+    mpz_mul_ui(bound, p, 4);
+    pack_broadcast(&a8.re, a);
+    pack_broadcast(&a8.im, a);
+    pack_broadcast(&b8.re, b);
+    pack_broadcast(&b8.im, b);
+    fp2_add_8x1x1w_raw(&r8, &a8, &b8);
+    failures += check_all_lanes(&r8.re, expected, bound, "fp2_add_8x1x1w_raw re");
+    failures += check_all_lanes(&r8.im, expected, bound, "fp2_add_8x1x1w_raw im");
+
+    mpz_set_ui(a, 17);
+    set_factor_p_minus_ui(b, p, 2, 19);
+    mpz_mul_ui(expected, p, 2);
+    mpz_add(expected, expected, a);
+    mpz_sub(expected, expected, b);
+    mpz_mul_ui(bound, p, 4);
+    pack_broadcast(&a8.re, a);
+    pack_broadcast(&a8.im, a);
+    pack_broadcast(&b8.re, b);
+    pack_broadcast(&b8.im, b);
+    fp2_sub_8x1x1w_add2p(&r8, &a8, &b8);
+    failures += check_all_lanes(&r8.re, expected, bound, "fp2_sub_8x1x1w_add2p re");
+    failures += check_all_lanes(&r8.im, expected, bound, "fp2_sub_8x1x1w_add2p im");
+
+    set_factor_p_plus_ui(a, p, 3, 4);
+    set_factor_p_minus_ui(b, p, 4, 23);
+    mpz_mul_ui(expected, p, 4);
+    mpz_add(expected, expected, a);
+    mpz_sub(expected, expected, b);
+    mpz_mul_ui(bound, p, 8);
+    pack_broadcast(&a4, a);
+    pack_broadcast(&b4, b);
+    fp2_sub_4x2x1w_add4p(&r4, &a4, &b4);
+    failures += check_all_lanes(&r4, expected, bound, "fp2_sub_4x2x1w_add4p");
+
+    set_factor_p_minus_ui(a, p, 203648, 3);
+    set_factor_p_minus_ui(b, p, 203648, 5);
+    mpz_add(expected, a, b);
+    mpz_mul_ui(bound, p, 407297);
+    pack_broadcast(&a8.re, a);
+    pack_broadcast(&a8.im, a);
+    pack_broadcast(&b8.re, b);
+    pack_broadcast(&b8.im, b);
+    fp2_add_8x1x1w_raw(&r8, &a8, &b8);
+    failures += check_all_lanes(&r8.re, expected, bound, "fp2 pre-add REDC bound re");
+    failures += check_all_lanes(&r8.im, expected, bound, "fp2 pre-add REDC bound im");
+
+    mpz_clears(a, b, expected, bound, NULL);
+    return failures;
+}
+
+static void
+pack_vfp2_8(vfp2_t *out, const fp2_52t in[8])
+{
+    fp52_t re[8], im[8];
+
+    for (int i = 0; i < 8; i++) {
+        memcpy(re[i], in[i].re, sizeof(fp52_t));
+        memcpy(im[i], in[i].im, sizeof(fp52_t));
+    }
+    fp8_pack_8elements(&out->re, re);
+    fp8_pack_8elements(&out->im, im);
+}
+
+static void
+unpack_vfp2_8(fp2_t out[8], const vfp2_t *in)
+{
+    fp52_t re[8], im[8], re_norm, im_norm;
+
+    fp8_unpack_8elements(re, &in->re);
+    fp8_unpack_8elements(im, &in->im);
+    for (int i = 0; i < 8; i++) {
+        fp52_normalize_lazy_local(re_norm, re[i]);
+        fp52_normalize_lazy_local(im_norm, im[i]);
+        mp_52to64(&out[i].re, &re_norm);
+        mp_52to64(&out[i].im, &im_norm);
+    }
+}
+
+static int
+run_fp2_8x1x1w_scalar_cases(void)
+{
+    fp2_t a[8], b[8], got[8], want_mul[8], want_sqr[8];
+    fp2_52t a52[8], b52[8];
+    vfp2_t va, vb, vr;
+    int failures = 0;
+
+    for (int lane = 0; lane < 8; lane++) {
+        set_deterministic_fp2(&a[lane], 0x9e3779b97f4a7c15ULL * (uint64_t)(lane + 1));
+        set_deterministic_fp2(&b[lane], 0xbf58476d1ce4e5b9ULL * (uint64_t)(lane + 1));
+        fp2_mul(&want_mul[lane], &a[lane], &b[lane]);
+        fp2_sqr(&want_sqr[lane], &a[lane]);
+        mp_64to52(&a52[lane].re, &a[lane].re);
+        mp_64to52(&a52[lane].im, &a[lane].im);
+        mp_64to52(&b52[lane].re, &b[lane].re);
+        mp_64to52(&b52[lane].im, &b[lane].im);
+    }
+
+    pack_vfp2_8(&va, a52);
+    pack_vfp2_8(&vb, b52);
+
+    fp2_mul_8x1x1w(&vr, &va, &vb);
+    unpack_vfp2_8(got, &vr);
+    for (int lane = 0; lane < 8; lane++) {
+        if (!fp2_exact_equal(&got[lane], &want_mul[lane])) {
+            printf("[FAIL] fp2_mul_8x1x1w lane %d scalar mismatch\n", lane);
+            failures++;
+        }
+    }
+
+    fp2_sqr_8x1x1w(&vr, &va);
+    unpack_vfp2_8(got, &vr);
+    for (int lane = 0; lane < 8; lane++) {
+        if (!fp2_exact_equal(&got[lane], &want_sqr[lane])) {
+            printf("[FAIL] fp2_sqr_8x1x1w lane %d scalar mismatch\n", lane);
+            failures++;
+        }
+    }
+
+    return failures;
+}
+
+static int
+run_vec_boundary_normalize_cases(const mpz_t p)
+{
+    fp52_t in, out;
+    mpz_t value, got, expected;
+    int failures = 0;
+
+    mpz_inits(value, got, expected, NULL);
+
+    mpz_mul_ui(value, p, 16);
+    mpz_add_ui(value, value, 12345);
+    mpz_set_ui(expected, 12345);
+    if (!mpz_to_fp52(in, value)) {
+        printf("[FAIL] boundary normalize input did not fit fp52\n");
+        failures++;
+        goto out;
+    }
+
+    fp52_normalize_lazy_vec_boundary(out, in);
+    if (!fp52_to_mpz_checked(got, out) || mpz_cmp(got, expected) != 0) {
+        gmp_printf("[FAIL] boundary normalize got %Zd expected %Zd\n", got, expected);
+        failures++;
+    }
+
+out:
+    mpz_clears(value, got, expected, NULL);
+    return failures;
+}
+
+int
+main(void)
+{
+    mpz_t p;
+    int failures = 0;
+
+    mpz_init(p);
+    set_p(p);
+
+    failures += run_fp8_helper_cases(p);
+    failures += run_fp2_layout_helper_cases(p);
+    failures += run_fp2_8x1x1w_scalar_cases();
+    failures += run_vec_boundary_normalize_cases(p);
+
+    if (failures != 0) {
+        printf("fp8_lazy_helpers failures: %d\n", failures);
+    } else {
+        printf("fp8_lazy_helpers: all checks passed\n");
+    }
+
+    mpz_clear(p);
+    return failures == 0 ? 0 : 1;
+}

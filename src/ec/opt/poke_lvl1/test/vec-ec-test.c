@@ -303,8 +303,12 @@ static void fp2_64to52(fp2_52t *dst, const fp2_t *src)
  */
 static void fp2_52to64(fp2_t *dst, const fp2_52t *src)
 {
-    mp_52to64(&dst->re, &src->re);
-    mp_52to64(&dst->im, &src->im);
+    fp52_t re, im;
+
+    fp52_normalize_lazy_vec_boundary(re, src->re);
+    fp52_normalize_lazy_vec_boundary(im, src->im);
+    mp_52to64(&dst->re, &re);
+    mp_52to64(&dst->im, &im);
 }
 
 static void pack_vfp2_4(vfp2_4t *v,

@@ -278,19 +278,19 @@ theta_product_point_to_montgomery_4x2x1w(fp8_52 out[HD_THETA_MONT_COORDS],
 {
     fp8_52 t0, t1, t2, t3;
 
-    fp2_mul_4x2x1w(&t0, &A[HD_THETA_COORD_Y], &P[HD_THETA_COORD_X]); // t0 = b*x.
-    fp2_mul_4x2x1w(&t1, &A[HD_THETA_COORD_X], &P[HD_THETA_COORD_Y]); // t1 = a*y.
-    fp2_mul_4x2x1w(&t2, &A[HD_THETA_COORD_T], &P[HD_THETA_COORD_Y]); // t2 = d*y.
-    fp2_mul_4x2x1w(&t3, &A[HD_THETA_COORD_Y], &P[HD_THETA_COORD_T]); // t3 = b*t.
-    fp8_cond_sub_p(&t0, &t0);
-    fp8_cond_sub_p(&t1, &t1);
-    fp8_cond_sub_p(&t2, &t2);
-    fp8_cond_sub_p(&t3, &t3);
+    fp2_mul_4x2x1w(&t0, &A[HD_THETA_COORD_Y], &P[HD_THETA_COORD_X]); // t0 = b*x [2p].
+    fp2_mul_4x2x1w(&t1, &A[HD_THETA_COORD_X], &P[HD_THETA_COORD_Y]); // t1 = a*y [2p].
+    fp2_mul_4x2x1w(&t2, &A[HD_THETA_COORD_T], &P[HD_THETA_COORD_Y]); // t2 = d*y [2p].
+    fp2_mul_4x2x1w(&t3, &A[HD_THETA_COORD_Y], &P[HD_THETA_COORD_T]); // t3 = b*t [2p].
 
-    fp2_add_4x2x1w(&out[HD_THETA_MONT_X1], &t0, &t1); // X1 = b*x + a*y.
-    fp2_sub_4x2x1w(&out[HD_THETA_MONT_Z1], &t1, &t0); // Z1 = a*y - b*x.
-    fp2_add_4x2x1w(&out[HD_THETA_MONT_X2], &t2, &t3); // X2 = d*y + b*t.
-    fp2_sub_4x2x1w(&out[HD_THETA_MONT_Z2], &t3, &t2); // Z2 = b*t - d*y.
+    fp2_add_4x2x1w_raw(&out[HD_THETA_MONT_X1], &t0, &t1); // X1 = b*x + a*y [4p].
+    fp8_cond_sub_2p(&out[HD_THETA_MONT_X1], &out[HD_THETA_MONT_X1]); // X1 [2p].
+    fp2_sub_4x2x1w_add2p(&out[HD_THETA_MONT_Z1], &t1, &t0); // Z1 = a*y - b*x [4p].
+    fp8_cond_sub_2p(&out[HD_THETA_MONT_Z1], &out[HD_THETA_MONT_Z1]); // Z1 [2p].
+    fp2_add_4x2x1w_raw(&out[HD_THETA_MONT_X2], &t2, &t3); // X2 = d*y + b*t [4p].
+    fp8_cond_sub_2p(&out[HD_THETA_MONT_X2], &out[HD_THETA_MONT_X2]); // X2 [2p].
+    fp2_sub_4x2x1w_add2p(&out[HD_THETA_MONT_Z2], &t3, &t2); // Z2 = b*t - d*y [4p].
+    fp8_cond_sub_2p(&out[HD_THETA_MONT_Z2], &out[HD_THETA_MONT_Z2]); // Z2 [2p].
 }
 
 // INPUT  P/A[HD_THETA_COORD_*]: one 8x1x1w register per theta coordinate.
@@ -315,37 +315,40 @@ theta_product_point_to_montgomery_8x(vfp2_t out[HD_THETA_MONT_COORDS],
 
 
 
-static __mmask8
-fp2_zero_mask_8x1x1w(const vfp2_t *A)
-{
-    __m512i acc = VOR(A->re.limb[0], A->im.limb[0]);
-
-    for (int i = 1; i < FP52_LIMBS; i++) {
-        acc = VOR(acc, A->re.limb[i]);
-        acc = VOR(acc, A->im.limb[i]);
-    }
-    return _mm512_cmpeq_epi64_mask(acc, VZERO);
-}
-
 #if defined(__GNUC__) || defined(__clang__)
 #define HD_OPT_MAYBE_UNUSED __attribute__((unused))
 #else
 #define HD_OPT_MAYBE_UNUSED
 #endif
 
-// Lazy-reduction zero test for carry-propagated lanes in [0, 2p).
-// In that range, a field element is zero mod p iff its representation is 0 or p.
+static int
+fp52_is_zero_splitting_boundary(const fp52_t a)
+{
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        if (a[i] != 0) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+// Lazy-reduction zero test for splitting candidates.  This is a selection
+// boundary, so unpack and canonicalize before building the physical zero mask
+// instead of forcing strict reduction inside the producer kernels.
 static HD_OPT_MAYBE_UNUSED __mmask8
 fp8_zero_mod_p_mask_8x1x1w(const fp8_52 *A)
 {
-    __m512i acc_zero = A->limb[0];
-    __mmask8 is_p = _mm512_cmpeq_epi64_mask(A->limb[0], VSET1((long long)P52[0]));
+    fp52_t lane[8], reduced;
+    __mmask8 mask = 0;
 
-    for (int i = 1; i < FP52_LIMBS; i++) {
-        acc_zero = VOR(acc_zero, A->limb[i]);
-        is_p &= _mm512_cmpeq_epi64_mask(A->limb[i], VSET1((long long)P52[i]));
+    fp8_unpack_8elements(lane, A);
+    for (int i = 0; i < 8; i++) {
+        fp52_normalize_lazy_vec_boundary(reduced, lane[i]);
+        if (fp52_is_zero_splitting_boundary(reduced)) {
+            mask |= (__mmask8)(1u << i);
+        }
     }
-    return _mm512_cmpeq_epi64_mask(acc_zero, VZERO) | is_p;
+    return mask;
 }
 
 int
@@ -360,11 +363,10 @@ get_index_splitting_1x(int *out_i, int *out_j, const theta_point_2x52_t *A)
     // Candidate packing is not the reference order. Build a 10-bit scalar mask
     // from the lane-zero masks, then use ctz to match splitting_comput()'s
     // first-zero semantics.
-    // Future lazy-reduction chains with carry-propagated candidates in [0, 2p)
-    // should replace these strict physical-zero masks with
-    // fp8_zero_mod_p_mask_8x1x1w(&C*.re) & fp8_zero_mod_p_mask_8x1x1w(&C*.im).
-    const uint32_t c0 = (uint32_t)fp2_zero_mask_8x1x1w(&C0);
-    const uint32_t c1 = (uint32_t)fp2_zero_mask_8x1x1w(&C1) & 0xc0u;
+    const uint32_t c0 = (uint32_t)(fp8_zero_mod_p_mask_8x1x1w(&C0.re) &
+                                   fp8_zero_mod_p_mask_8x1x1w(&C0.im));
+    const uint32_t c1 = (uint32_t)(fp8_zero_mod_p_mask_8x1x1w(&C1.re) &
+                                   fp8_zero_mod_p_mask_8x1x1w(&C1.im)) & 0xc0u;
     const uint32_t zero_candidates =
         (((c0 >> 7) & 1u) << 0) |  // U00
         (((c0 >> 3) & 1u) << 1) |  // U01

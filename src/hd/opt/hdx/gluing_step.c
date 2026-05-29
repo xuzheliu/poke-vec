@@ -101,49 +101,40 @@ jac_addcomponents_4x2x1w(fp8_52 *U,
 {
     fp8_52 t0, t1, t2, t3, t4, t5, t6;
 
-    fp2_sqr_4x2x1w(&t0, PZ);            // t0 = z1^2
-    fp8_cond_sub_p(&t0, &t0);
-    fp2_sqr_4x2x1w(&t1, QZ);            // t1 = z2^2
-    fp8_cond_sub_p(&t1, &t1);
-    fp2_mul_4x2x1w(&t2, PX, &t1);       // t2 = x1*z2^2
-    fp8_cond_sub_p(&t2, &t2);
-    fp2_mul_4x2x1w(&t3, &t0, QX);       // t3 = z1^2*x2
-    fp8_cond_sub_p(&t3, &t3);
+    fp2_sqr_4x2x1w(&t0, PZ);            // t0 = z1^2 [2p]
+    fp2_sqr_4x2x1w(&t1, QZ);            // t1 = z2^2 [2p]
+    fp2_mul_4x2x1w(&t2, PX, &t1);       // t2 = x1*z2^2 [2p]
+    fp2_mul_4x2x1w(&t3, &t0, QX);       // t3 = z1^2*x2 [2p]
 
-    fp2_mul_4x2x1w(&t4, PY, QZ);        // t4 = y1*z2
-    fp8_cond_sub_p(&t4, &t4);
-    fp2_mul_4x2x1w(&t4, &t4, &t1);      // t4 = y1*z2^3
-    fp8_cond_sub_p(&t4, &t4);
-    fp2_mul_4x2x1w(&t5, PZ, QY);        // t5 = z1*y2
-    fp8_cond_sub_p(&t5, &t5);
-    fp2_mul_4x2x1w(&t5, &t5, &t0);      // t5 = z1^3*y2
-    fp8_cond_sub_p(&t5, &t5);
+    fp2_mul_4x2x1w(&t4, PY, QZ);        // t4 = y1*z2 [2p]
+    fp2_mul_4x2x1w(&t4, &t4, &t1);      // t4 = y1*z2^3 [2p]
+    fp2_mul_4x2x1w(&t5, PZ, QY);        // t5 = z1*y2 [2p]
+    fp2_mul_4x2x1w(&t5, &t5, &t0);      // t5 = z1^3*y2 [2p]
 
-    fp2_mul_4x2x1w(&t0, &t0, &t1);      // t0 = (z1*z2)^2
-    fp8_cond_sub_p(&t0, &t0);
-    fp2_mul_4x2x1w(&t6, &t4, &t5);      // t6 = (z1*z2)^3*y1*y2
-    fp8_cond_sub_p(&t6, &t6);
-    fp2_add_4x2x1w(V, &t6, &t6);        // V  = 2*(z1*z2)^3*y1*y2
+    fp2_mul_4x2x1w(&t0, &t0, &t1);      // t0 = (z1*z2)^2 [2p]
+    fp2_mul_4x2x1w(&t6, &t4, &t5);      // t6 = (z1*z2)^3*y1*y2 [2p]
+    fp2_add_4x2x1w_raw(V, &t6, &t6);    // V  = 2*(z1*z2)^3*y1*y2 [4p]
+    fp8_cond_sub_2p(V, V);              // V [2p]
 
-    fp2_sqr_4x2x1w(&t4, &t4);           // t4 = y1^2*z2^6
-    fp8_cond_sub_p(&t4, &t4);
-    fp2_sqr_4x2x1w(&t5, &t5);           // t5 = z1^6*y2^2
-    fp8_cond_sub_p(&t5, &t5);
-    fp2_add_4x2x1w(&t4, &t4, &t5);      // t4 = z1^6*y2^2 + y1^2*z2^6
-    fp2_add_4x2x1w(&t5, &t2, &t3);      // t5 = x1*z2^2 + z1^2*x2
-    fp2_add_4x2x1w(&t6, &t3, &t3);      // t6 = 2*z1^2*x2
-    fp2_sub_4x2x1w(&t6, &t5, &t6);      // t6 = lambda = x1*z2^2 - z1^2*x2
-    fp2_sqr_4x2x1w(&t6, &t6);           // t6 = lambda^2
-    fp8_cond_sub_p(&t6, &t6);
+    fp2_sqr_4x2x1w(&t4, &t4);           // t4 = y1^2*z2^6 [2p]
+    fp2_sqr_4x2x1w(&t5, &t5);           // t5 = z1^6*y2^2 [2p]
+    fp2_add_4x2x1w_raw(&t4, &t4, &t5);  // t4 = z1^6*y2^2 + y1^2*z2^6 [4p]
+    fp8_cond_sub_2p(&t4, &t4);          // t4 [2p]
+    fp2_add_4x2x1w_raw(&t5, &t2, &t3);  // t5 = x1*z2^2 + z1^2*x2 [4p]
+    fp8_cond_sub_2p(&t5, &t5);          // t5 [2p]
+    fp2_add_4x2x1w_raw(&t6, &t3, &t3);  // t6 = 2*z1^2*x2 [4p]
+    fp8_cond_sub_2p(&t6, &t6);          // t6 [2p]
+    fp2_sub_4x2x1w_add2p(&t6, &t5, &t6); // t6 = lambda = x1*z2^2 - z1^2*x2 [4p]
+    fp8_cond_sub_2p(&t6, &t6);          // t6 [2p]
+    fp2_sqr_4x2x1w(&t6, &t6);           // t6 = lambda^2 [2p]
 
-    fp2_mul_4x2x1w(&t1, A, &t0);        // t1 = A*(z1*z2)^2
-    fp8_cond_sub_p(&t1, &t1);
-    fp2_add_4x2x1w(&t1, &t5, &t1);      // t1 = gamma = A*(z1*z2)^2 + x1*z2^2 + z1^2*x2
-    fp2_mul_4x2x1w(&t1, &t1, &t6);      // t1 = gamma*lambda^2
-    fp8_cond_sub_p(&t1, &t1);
-    fp2_sub_4x2x1w(U, &t4, &t1);        // U  = t4 - gamma*lambda^2
-    fp2_mul_4x2x1w(W, &t6, &t0);        // W  = (z1*z2)^2*lambda^2
-    fp8_cond_sub_p(W, W);
+    fp2_mul_4x2x1w(&t1, A, &t0);        // t1 = A*(z1*z2)^2 [2p]
+    fp2_add_4x2x1w_raw(&t1, &t5, &t1);  // t1 = gamma = A*(z1*z2)^2 + x1*z2^2 + z1^2*x2 [4p]
+    fp8_cond_sub_2p(&t1, &t1);          // t1 [2p]
+    fp2_mul_4x2x1w(&t1, &t1, &t6);      // t1 = gamma*lambda^2 [2p]
+    fp2_sub_4x2x1w_add2p(U, &t4, &t1);  // U  = t4 - gamma*lambda^2 [4p]
+    fp8_cond_sub_2p(U, U);              // U [2p]
+    fp2_mul_4x2x1w(W, &t6, &t0);        // W  = (z1*z2)^2*lambda^2 [2p]
 }
 
 static void

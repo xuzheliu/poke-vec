@@ -81,12 +81,28 @@ fp8_reduce_upto_4p_to_p(fp8_52 *r, const fp8_52 *a)
 }
 
 void fp2_add_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
-    fp8_add_mod(&r->re, &a->re, &b->re);
-    fp8_add_mod(&r->im, &a->im, &b->im);
+    fp8_add_raw_carry(&r->re, &a->re, &b->re);
+    fp8_add_raw_carry(&r->im, &a->im, &b->im);
+    fp8_cond_sub_2p(&r->re, &r->re);
+    fp8_cond_sub_2p(&r->im, &r->im);
 }
 void fp2_sub_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
-    fp8_sub_mod(&r->re, &a->re, &b->re);
-    fp8_sub_mod(&r->im, &a->im, &b->im);
+    fp8_sub_add2p(&r->re, &a->re, &b->re);
+    fp8_sub_add2p(&r->im, &a->im, &b->im);
+    fp8_cond_sub_2p(&r->re, &r->re);
+    fp8_cond_sub_2p(&r->im, &r->im);
+}
+void fp2_add_8x1x1w_raw(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
+    fp8_add_raw_carry(&r->re, &a->re, &b->re);
+    fp8_add_raw_carry(&r->im, &a->im, &b->im);
+}
+void fp2_sub_8x1x1w_add2p(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
+    fp8_sub_add2p(&r->re, &a->re, &b->re);
+    fp8_sub_add2p(&r->im, &a->im, &b->im);
+}
+void fp2_sub_8x1x1w_add4p(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
+    fp8_sub_add4p(&r->re, &a->re, &b->re);
+    fp8_sub_add4p(&r->im, &a->im, &b->im);
 }
 // zmm spill
 void fp2_mul_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
@@ -112,16 +128,19 @@ void fp2_mul_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
     }
 
     /* t0 = (a0 + a1)(b0 + b1), t1 = a0*b0, t2 = a1*b1. */
-    fp8_add_mod(&t0, a_re, a_im);        // t0 = a0 + a1
-    fp8_add_mod(&t1, b_re, b_im);        // t1 = b0 + b1
-    fp8_montgomery_mul(&t0, &t0, &t1);   // t0 = (a0 + a1)(b0 + b1)
-    fp8_montgomery_mul(&t1, a_re, b_re); // t1 = a0*b0
-    fp8_montgomery_mul(&t2, a_im, b_im); // t2 = a1*b1
+    fp8_add_raw_carry(&t0, a_re, a_im);  // t0 = a0 + a1 [4p], inputs [2p]
+    fp8_add_raw_carry(&t1, b_re, b_im);  // t1 = b0 + b1 [4p], inputs [2p]
+    fp8_montgomery_mul(&t0, &t0, &t1);   // t0 = (a0 + a1)(b0 + b1) [2p]
+    fp8_montgomery_mul(&t1, a_re, b_re); // t1 = a0*b0 [2p]
+    fp8_montgomery_mul(&t2, a_im, b_im); // t2 = a1*b1 [2p]
 
     /* r = (t1 - t2) + ((t0 - t1) - t2)i. */
-    fp8_sub_mod(&t0, &t0, &t1);
-    fp8_sub_mod(&r->im, &t0, &t2);       // r1 = t0 - t1 - t2
-    fp8_sub_mod(&r->re, &t1, &t2);       // r0 = t1 - t2
+    fp8_sub_add2p(&r->re, &t1, &t2);     // r0 = t1 - t2 [4p]
+    fp8_cond_sub_2p(&r->re, &r->re);     // r0 [2p]
+    fp8_sub_add2p(&t0, &t0, &t1);        // t0 = t0 - t1 [4p]
+    fp8_cond_sub_2p(&t0, &t0);           // t0 [2p]
+    fp8_sub_add2p(&r->im, &t0, &t2);     // r1 = t0 - t1 - t2 [4p]
+    fp8_cond_sub_2p(&r->im, &r->im);     // r1 [2p]
 }
 void fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a) {
     fp8_52 t0, t1;
@@ -137,11 +156,13 @@ void fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a) {
     }
 
     /* r = (a0 + a1)(a0 - a1) + 2*a0*a1*i. */
-    fp8_add_mod(&t0, a_re, a_im);              // t0 = a0 + a1
-    fp8_sub_mod(&t1, a_re, a_im);              // t1 = a0 - a1
-    fp8_montgomery_mul(&r->im, a_re, a_im);    // r1 = a0*a1
-    fp8_add_mod(&r->im, &r->im, &r->im);       // r1 = 2*a0*a1
-    fp8_montgomery_mul(&r->re, &t0, &t1);      // r0 = (a0 + a1)(a0 - a1)
+    fp8_add_raw_carry(&t0, a_re, a_im);        // t0 = a0 + a1 [4p], inputs [2p]
+    fp8_sub_add2p(&t1, a_re, a_im);            // t1 = a0 - a1 [4p], inputs [2p]
+    fp8_cond_sub_2p(&t1, &t1);                 // t1 [2p]
+    fp8_montgomery_mul(&r->im, a_re, a_im);    // r1 = a0*a1 [2p]
+    fp8_add_raw_carry(&r->im, &r->im, &r->im); // r1 = 2*a0*a1 [4p]
+    fp8_cond_sub_2p(&r->im, &r->im);           // r1 [2p]
+    fp8_montgomery_mul(&r->re, &t0, &t1);      // r0 = (a0 + a1)(a0 - a1) [2p]
 }
 //4x1x2 way fp2 add/sub/mul/sqr
 void fp2_add_4x1x2w(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b) {
@@ -221,99 +242,22 @@ static void fp8_shufhh(fp8_52 *r, const fp8_52 *a)
 // mixed integer addition and subtration r = <a1+b1 | a0-b0>
 static void fp8_mixaddsub_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
-    // 偶 lane (0,2,4,6) 做减法；奇 lane (1,3,5,7) 做加法
-    const __m512i vp0 = _mm512_set1_epi64((long long)P52[0]);
-    const __m512i vp1 = _mm512_set1_epi64((long long)P52[1]);
-    const __m512i vp2 = _mm512_set1_epi64((long long)P52[2]);
-    const __m512i vp3 = _mm512_set1_epi64((long long)P52[3]);
-    const __m512i vp4 = _mm512_set1_epi64((long long)P52[4]);
-    const __m512i vp5 = _mm512_set1_epi64((long long)P52[5]);
-    const __m512i vp6 = _mm512_set1_epi64((long long)P52[6]);
-    const __m512i vp7 = _mm512_set1_epi64((long long)P52[7]);
-    const __m512i vp8 = _mm512_set1_epi64((long long)P52[8]);
+    fp8_52 sum, diff;
 
-    __m512i r0,r1,r2,r3,r4,r5,r6,r7,r8;
-    __m512i t0,t1,t2,t3,t4,t5,t6,t7,t8;
-    __m512i smask;
+    fp8_add_raw_carry(&sum, a, b);    // sum = a + b [4p], inputs [2p]
+    fp8_cond_sub_2p(&sum, &sum);      // sum [2p]
+    fp8_sub_add2p(&diff, a, b);       // diff = a - b [4p], inputs [2p]
+    fp8_cond_sub_2p(&diff, &diff);    // diff [2p]
 
-    // ------------------------------------------------------------
-    // Step 1: r = a1 - 0 | a0 - b0
-    // 实现方法：先 r = a；再在偶 lane 做 r = a - b（奇 lane 保持 a）
-    // ------------------------------------------------------------
-    r0 = _mm512_mask_sub_epi64(a->limb[0], MASK_LO, a->limb[0], b->limb[0]);
-    r1 = _mm512_mask_sub_epi64(a->limb[1], MASK_LO, a->limb[1], b->limb[1]);
-    r2 = _mm512_mask_sub_epi64(a->limb[2], MASK_LO, a->limb[2], b->limb[2]);
-    r3 = _mm512_mask_sub_epi64(a->limb[3], MASK_LO, a->limb[3], b->limb[3]);
-    r4 = _mm512_mask_sub_epi64(a->limb[4], MASK_LO, a->limb[4], b->limb[4]);
-    r5 = _mm512_mask_sub_epi64(a->limb[5], MASK_LO, a->limb[5], b->limb[5]);
-    r6 = _mm512_mask_sub_epi64(a->limb[6], MASK_LO, a->limb[6], b->limb[6]);
-    r7 = _mm512_mask_sub_epi64(a->limb[7], MASK_LO, a->limb[7], b->limb[7]);
-    r8 = _mm512_mask_sub_epi64(a->limb[8], MASK_LO, a->limb[8], b->limb[8]);
-
-    // ------------------------------------------------------------
-    // Step 2: signed carry/borrow propagation (radix 52)
-    // 让偶 lane 的负数借位用算术右移传播；并把 limb 掩码到 52 位
-    // ------------------------------------------------------------
-    r1 = _mm512_add_epi64(r1, _mm512_srai_epi64(r0, FP52_RADIX)); r0 = _mm512_and_si512(r0, FP52_VEC_MASK);
-    r2 = _mm512_add_epi64(r2, _mm512_srai_epi64(r1, FP52_RADIX)); r1 = _mm512_and_si512(r1, FP52_VEC_MASK);
-    r3 = _mm512_add_epi64(r3, _mm512_srai_epi64(r2, FP52_RADIX)); r2 = _mm512_and_si512(r2, FP52_VEC_MASK);
-    r4 = _mm512_add_epi64(r4, _mm512_srai_epi64(r3, FP52_RADIX)); r3 = _mm512_and_si512(r3, FP52_VEC_MASK);
-    r5 = _mm512_add_epi64(r5, _mm512_srai_epi64(r4, FP52_RADIX)); r4 = _mm512_and_si512(r4, FP52_VEC_MASK);
-    r6 = _mm512_add_epi64(r6, _mm512_srai_epi64(r5, FP52_RADIX)); r5 = _mm512_and_si512(r5, FP52_VEC_MASK);
-    r7 = _mm512_add_epi64(r7, _mm512_srai_epi64(r6, FP52_RADIX)); r6 = _mm512_and_si512(r6, FP52_VEC_MASK);
-    r8 = _mm512_add_epi64(r8, _mm512_srai_epi64(r7, FP52_RADIX)); r7 = _mm512_and_si512(r7, FP52_VEC_MASK);
-    // r8 暂不掩码：要用它的符号位判负
-
-    // smask: lane-wise 0 或 -1（偶 lane 若 a0-b0 负则为 -1）
-    smask = _mm512_srai_epi64(r8, 63);
-
-    // ------------------------------------------------------------
-    // Step 3: t = b1 | (p & smask)
-    //  - 奇 lane 取 b（即 b1）
-    //  - 偶 lane 若负则加 p，否则加 0
-    // ------------------------------------------------------------
-    t0 = _mm512_mask_blend_epi64(MASK_HI, _mm512_and_si512(vp0, smask), b->limb[0]);
-    t1 = _mm512_mask_blend_epi64(MASK_HI, _mm512_and_si512(vp1, smask), b->limb[1]);
-    t2 = _mm512_mask_blend_epi64(MASK_HI, _mm512_and_si512(vp2, smask), b->limb[2]);
-    t3 = _mm512_mask_blend_epi64(MASK_HI, _mm512_and_si512(vp3, smask), b->limb[3]);
-    t4 = _mm512_mask_blend_epi64(MASK_HI, _mm512_and_si512(vp4, smask), b->limb[4]);
-    t5 = _mm512_mask_blend_epi64(MASK_HI, _mm512_and_si512(vp5, smask), b->limb[5]);
-    t6 = _mm512_mask_blend_epi64(MASK_HI, _mm512_and_si512(vp6, smask), b->limb[6]);
-    t7 = _mm512_mask_blend_epi64(MASK_HI, _mm512_and_si512(vp7, smask), b->limb[7]);
-    t8 = _mm512_mask_blend_epi64(MASK_HI, _mm512_and_si512(vp8, smask), b->limb[8]);
-
-    // r = r + t  => 奇 lane: a1+b1；偶 lane: (a0-b0)+p(if negative)
-    r0 = _mm512_add_epi64(r0, t0);
-    r1 = _mm512_add_epi64(r1, t1);
-    r2 = _mm512_add_epi64(r2, t2);
-    r3 = _mm512_add_epi64(r3, t3);
-    r4 = _mm512_add_epi64(r4, t4);
-    r5 = _mm512_add_epi64(r5, t5);
-    r6 = _mm512_add_epi64(r6, t6);
-    r7 = _mm512_add_epi64(r7, t7);
-    r8 = _mm512_add_epi64(r8, t8);
-
-    // ------------------------------------------------------------
-    // Step 4: unsigned carry propagation + mask to 52 bits
-    // 否则后续 madd52 只看低 52 位会丢信息
-    // ------------------------------------------------------------
-    r1 = _mm512_add_epi64(r1, _mm512_srli_epi64(r0, FP52_RADIX)); r0 = _mm512_and_si512(r0, FP52_VEC_MASK);
-    r2 = _mm512_add_epi64(r2, _mm512_srli_epi64(r1, FP52_RADIX)); r1 = _mm512_and_si512(r1, FP52_VEC_MASK);
-    r3 = _mm512_add_epi64(r3, _mm512_srli_epi64(r2, FP52_RADIX)); r2 = _mm512_and_si512(r2, FP52_VEC_MASK);
-    r4 = _mm512_add_epi64(r4, _mm512_srli_epi64(r3, FP52_RADIX)); r3 = _mm512_and_si512(r3, FP52_VEC_MASK);
-    r5 = _mm512_add_epi64(r5, _mm512_srli_epi64(r4, FP52_RADIX)); r4 = _mm512_and_si512(r4, FP52_VEC_MASK);
-    r6 = _mm512_add_epi64(r6, _mm512_srli_epi64(r5, FP52_RADIX)); r5 = _mm512_and_si512(r5, FP52_VEC_MASK);
-    r7 = _mm512_add_epi64(r7, _mm512_srli_epi64(r6, FP52_RADIX)); r6 = _mm512_and_si512(r6, FP52_VEC_MASK);
-    r8 = _mm512_add_epi64(r8, _mm512_srli_epi64(r7, FP52_RADIX)); r7 = _mm512_and_si512(r7, FP52_VEC_MASK);
-    r8 = _mm512_and_si512(r8, FP52_VEC_MASK);
-
-    r->limb[0]=r0; r->limb[1]=r1; r->limb[2]=r2; r->limb[3]=r3; r->limb[4]=r4;
-    r->limb[5]=r5; r->limb[6]=r6; r->limb[7]=r7; r->limb[8]=r8;
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        r->limb[i] = VMBLEND(MASK_HI, diff.limb[i], sum.limb[i]);
+    }
 }
 void
 fp2_add_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
-    fp8_add_mod(r, a, b);
+    fp8_add_raw_carry(r, a, b);
+    fp8_cond_sub_2p(r, r);
 }
 
 void
@@ -321,11 +265,31 @@ fp2_sub_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
     if (r == b) {
         fp8_52 b_copy = *b;
-        fp8_sub_mod(r, a, &b_copy);
+        fp8_sub_add2p(r, a, &b_copy);
+        fp8_cond_sub_2p(r, r);
         return;
     }
 
-    fp8_sub_mod(r, a, b);
+    fp8_sub_add2p(r, a, b);
+    fp8_cond_sub_2p(r, r);
+}
+
+void
+fp2_add_4x2x1w_raw(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
+{
+    fp8_add_raw_carry(r, a, b);
+}
+
+void
+fp2_sub_4x2x1w_add2p(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
+{
+    fp8_sub_add2p(r, a, b);
+}
+
+void
+fp2_sub_4x2x1w_add4p(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
+{
+    fp8_sub_add4p(r, a, b);
 }
 
 // a = a1|a0|a3|a2....., b = b1|b0|....
@@ -345,16 +309,18 @@ void fp2_sqr_4x2x1w(fp8_52 *r, const fp8_52 *a) {
     // OUTPUT r  : 2*re*im | re^2-im^2 | ... with re in even lanes and im in odd lanes
     fp8_shufll(&t1, a);                  // t1 = re | re
     fp8_shufhh(&t2, a);                  // t2 = im | im
-    fp8_add_mod(&t3, &t1, &t2);          // t3 = re+im | re+im
-    fp8_sub_mod(&t4, &t1, &t2);          // t4 = re-im | re-im
+    fp8_add_raw_carry(&t3, &t1, &t2);    // t3 = re+im | re+im [4p], inputs [2p]
+    fp8_sub_add2p(&t4, &t1, &t2);        // t4 = re-im | re-im [4p], inputs [2p]
+    fp8_cond_sub_2p(&t4, &t4);           // t4 [2p]
 
     for (int i = 0; i < FP52_LIMBS; i++) {
         t3.limb[i] = VMBLEND(MASK_HI, t3.limb[i], t1.limb[i]); // t3 = re | re+im
         t4.limb[i] = VMBLEND(MASK_HI, t4.limb[i], t2.limb[i]); // t4 = im | re-im
     }
 
-    fp8_montgomery_mul(&t5, &t3, &t4);   // t5 = re*im | (re+im)(re-im)
-    fp8_add_mod(&t6, &t5, &t5);          // t6 = 2*re*im | 2*(re^2-im^2)
+    fp8_montgomery_mul(&t5, &t3, &t4);   // t5 = re*im | (re+im)(re-im) [2p]
+    fp8_add_raw_carry(&t6, &t5, &t5);    // t6 = 2*re*im | 2*(re^2-im^2) [4p]
+    fp8_cond_sub_2p(&t6, &t6);           // t6 [2p]
 
     for (int i = 0; i < FP52_LIMBS; i++) {
         r->limb[i] = VMBLEND(MASK_HI, t5.limb[i], t6.limb[i]);
@@ -410,8 +376,10 @@ fp8_select_im_sum_re_diff_2x4x1w(fp8_52 *r, const fp8_52 *rr_ri, const fp8_52 *i
 {
     fp8_52 diff, sum;
 
-    fp8_sub_mod(&diff, rr_ri, ii_ir);
-    fp8_add_mod(&sum, rr_ri, ii_ir);
+    fp8_sub_add2p(&diff, rr_ri, ii_ir);  // diff = rr - ii [4p], inputs [2p]
+    fp8_cond_sub_2p(&diff, &diff);       // diff [2p]
+    fp8_add_raw_carry(&sum, rr_ri, ii_ir); // sum = ri + ir [4p], inputs [2p]
+    fp8_cond_sub_2p(&sum, &sum);         // sum [2p]
 
     for (int i = 0; i < FP52_LIMBS; i++) {
         r->limb[i] = _mm512_mask_blend_epi64(FP2_2X4X1W_IM_MASK,
@@ -425,8 +393,10 @@ fp8_select_im_double_re_diff_2x4x1w(fp8_52 *r, const fp8_52 *rr_xy, const fp8_52
 {
     fp8_52 diff, dbl;
 
-    fp8_sub_mod(&diff, rr_xy, yy_xy);
-    fp8_add_mod(&dbl, rr_xy, rr_xy);
+    fp8_sub_add2p(&diff, rr_xy, yy_xy);  // diff = rr - yy [4p], inputs [2p]
+    fp8_cond_sub_2p(&diff, &diff);       // diff [2p]
+    fp8_add_raw_carry(&dbl, rr_xy, rr_xy); // dbl = 2xy [4p], inputs [2p]
+    fp8_cond_sub_2p(&dbl, &dbl);         // dbl [2p]
 
     for (int i = 0; i < FP52_LIMBS; i++) {
         r->limb[i] = _mm512_mask_blend_epi64(FP2_2X4X1W_IM_MASK,
@@ -439,7 +409,8 @@ void
 fp2_add_2x4x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
     /* Active 2x4x1 lanes are independent field elements, so fp2 add is packed fp add. */
-    fp8_add_mod(r, a, b);
+    fp8_add_raw_carry(r, a, b);
+    fp8_cond_sub_2p(r, r);
 }
 
 void
@@ -447,11 +418,13 @@ fp2_sub_2x4x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
     if (r == b) {
         fp8_52 b_copy = *b;
-        fp8_sub_mod(r, a, &b_copy);
+        fp8_sub_add2p(r, a, &b_copy);
+        fp8_cond_sub_2p(r, r);
         return;
     }
 
-    fp8_sub_mod(r, a, b);
+    fp8_sub_add2p(r, a, b);
+    fp8_cond_sub_2p(r, r);
 }
 
 // Inputs are lane-packed as lane0=re0, lane2=im0, lane4=re1, lane6=im1.

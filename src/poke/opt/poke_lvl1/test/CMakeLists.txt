@@ -81,6 +81,7 @@ add_executable(poke-encrypt-profile_${SVARIANT_LOWER}
 )
 target_include_directories(poke-encrypt-profile_${SVARIANT_LOWER} PRIVATE
     ${POKE_LVL1_TEST_INCLUDE_DIRS}
+    ${INC_HD_OPT}
     ${INC_KLPT}
 )
 target_compile_definitions(poke-encrypt-profile_${SVARIANT_LOWER} PRIVATE
