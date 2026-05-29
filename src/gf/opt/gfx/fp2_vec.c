@@ -158,7 +158,6 @@ void fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a) {
     /* r = (a0 + a1)(a0 - a1) + 2*a0*a1*i. */
     fp8_add_raw_carry(&t0, a_re, a_im);        // t0 = a0 + a1 [4p], inputs [2p]
     fp8_sub_add2p(&t1, a_re, a_im);            // t1 = a0 - a1 [4p], inputs [2p]
-    fp8_cond_sub_2p(&t1, &t1);                 // t1 [2p]
     fp8_montgomery_mul(&r->im, a_re, a_im);    // r1 = a0*a1 [2p]
     fp8_add_raw_carry(&r->im, &r->im, &r->im); // r1 = 2*a0*a1 [4p]
     fp8_cond_sub_2p(&r->im, &r->im);           // r1 [2p]

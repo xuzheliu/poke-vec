@@ -327,6 +327,126 @@ run_fp2_layout_helper_cases(const mpz_t p)
     return failures;
 }
 
+static int
+run_fp8_mul_product_redc_cases(const mpz_t p)
+{
+    fp8_52 va, vb, got, want;
+    __m512i z[19];
+    mpz_t a, b, two_p, inv_r, r, expected, got_lane, got_mod;
+    fp52_t lane52;
+    int failures = 0;
+
+    mpz_inits(a, b, two_p, inv_r, r, expected, got_lane, got_mod, NULL);
+    mpz_mul_2exp(two_p, p, 1);
+    mpz_ui_pow_ui(r, 2, FP52_RADIX * FP52_LIMBS);
+    if (mpz_invert(inv_r, r, p) == 0) {
+        printf("[FAIL] R is not invertible modulo p\n");
+        failures++;
+        goto out;
+    }
+
+    set_factor_p_minus_ui(a, p, 203648, 17);
+    set_factor_p_minus_ui(b, p, 203648, 29);
+    if (!pack_broadcast(&va, a) || !pack_broadcast(&vb, b)) {
+        printf("[FAIL] fp8_mul_product_redc input does not fit\n");
+        failures++;
+        goto out;
+    }
+
+    fp8_mul_product(z, &va, &vb);
+    fp8_rdc_mont_fips_logical(&got, z);
+    fp8_montgomery_mul(&want, &va, &vb);
+
+    mpz_mul(expected, a, b);
+    mpz_mul(expected, expected, inv_r);
+    mpz_mod(expected, expected, p);
+
+    for (int lane = 0; lane < 8; lane++) {
+        get_channel_8x1w(lane52, &got, lane);
+        if (!fp52_to_mpz_checked(got_lane, lane52)) {
+            printf("[FAIL] fp8_mul_product_redc lane %d has a limb above 52 bits\n", lane);
+            failures++;
+            continue;
+        }
+        mpz_mod(got_mod, got_lane, p);
+        if (mpz_cmp(got_mod, expected) != 0 || mpz_cmp(got_lane, two_p) >= 0) {
+            gmp_printf("[FAIL] fp8_mul_product_redc lane %d got %Zd expected mod %Zd\n",
+                       lane, got_lane, expected);
+            failures++;
+        }
+
+        get_channel_8x1w(lane52, &want, lane);
+        if (!fp52_to_mpz_checked(got_mod, lane52) || mpz_cmp(got_mod, got_lane) != 0) {
+            printf("[FAIL] fp8_mul_product_redc lane %d differs from fp8_montgomery_mul\n", lane);
+            failures++;
+        }
+    }
+
+out:
+    mpz_clears(a, b, two_p, inv_r, r, expected, got_lane, got_mod, NULL);
+    return failures;
+}
+
+static int
+run_fp8_product_diff_redc_cases(const mpz_t p)
+{
+    fp8_52 va, vb, vc, vd, got;
+    __m512i za[19], zb[19], zdiff[19];
+    mpz_t a, b, c, d, two_p, inv_r, r, expected, got_lane, got_mod;
+    fp52_t lane52;
+    int failures = 0;
+
+    mpz_inits(a, b, c, d, two_p, inv_r, r, expected, got_lane, got_mod, NULL);
+    mpz_mul_2exp(two_p, p, 1);
+    mpz_ui_pow_ui(r, 2, FP52_RADIX * FP52_LIMBS);
+    if (mpz_invert(inv_r, r, p) == 0) {
+        printf("[FAIL] R is not invertible modulo p\n");
+        failures++;
+        goto out;
+    }
+
+    mpz_set_ui(a, 17);
+    mpz_set_ui(b, 19);
+    set_factor_p_minus_ui(c, p, 1, 1);
+    set_factor_p_minus_ui(d, p, 1, 2);
+
+    pack_broadcast(&va, a);
+    pack_broadcast(&vb, b);
+    pack_broadcast(&vc, c);
+    pack_broadcast(&vd, d);
+    fp8_mul_product(za, &va, &vb);
+    fp8_mul_product(zb, &vc, &vd);
+    for (int i = 0; i < 19; i++) {
+        zdiff[i] = VSUB(za[i], zb[i]);
+    }
+    fp8_product_normalize_mod_pR(zdiff);
+    fp8_rdc_mont_fips_logical(&got, zdiff);
+
+    mpz_mul(expected, a, b);
+    mpz_submul(expected, c, d);
+    mpz_mul(expected, expected, inv_r);
+    mpz_mod(expected, expected, p);
+
+    for (int lane = 0; lane < 8; lane++) {
+        get_channel_8x1w(lane52, &got, lane);
+        if (!fp52_to_mpz_checked(got_lane, lane52)) {
+            printf("[FAIL] fp8_product_diff_redc lane %d has a limb above 52 bits\n", lane);
+            failures++;
+            continue;
+        }
+        mpz_mod(got_mod, got_lane, p);
+        if (mpz_cmp(got_mod, expected) != 0 || mpz_cmp(got_lane, two_p) >= 0) {
+            gmp_printf("[FAIL] fp8_product_diff_redc lane %d got %Zd expected mod %Zd\n",
+                       lane, got_lane, expected);
+            failures++;
+        }
+    }
+
+out:
+    mpz_clears(a, b, c, d, two_p, inv_r, r, expected, got_lane, got_mod, NULL);
+    return failures;
+}
+
 static void
 pack_vfp2_8(vfp2_t *out, const fp2_52t in[8])
 {
@@ -438,6 +558,8 @@ main(void)
 
     failures += run_fp8_helper_cases(p);
     failures += run_fp2_layout_helper_cases(p);
+    failures += run_fp8_mul_product_redc_cases(p);
+    failures += run_fp8_product_diff_redc_cases(p);
     failures += run_fp2_8x1x1w_scalar_cases();
     failures += run_vec_boundary_normalize_cases(p);
 

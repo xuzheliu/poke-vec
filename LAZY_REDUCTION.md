@@ -16,8 +16,13 @@ The final target is:
   subtracting.
 - Low-level field operations stop forcing strict reduction after every step in
   migrated opt kernels.
-- Multiplication and squaring use the existing `fp` Montgomery REDC boundary to
-  bring legal lazy inputs back to the `< 2p` window.
+- Multiplication and squaring use the existing `fp` Montgomery REDC boundary as
+  the natural reset point.  They should accept any locally proven lazy input
+  whose internal `fp` pre-add/pre-sub values still fit the REDC/IFMA safety
+  window, and return to the `< 2p` window.
+- Linear layers may stay wider than `< 2p` when a nearby multiplication or
+  squaring will reset them.  Do not tighten a value only because it is above
+  `< 2p`; tighten only when the next operation or a real boundary requires it.
 - Kernel exits normalize before crossing ABI or comparison boundaries such as
   scalar conversion, byte encoding, hash input, dlog output, or protocol checks.
 
@@ -48,11 +53,15 @@ conservative component bound for a direct `fp2` lazy input is:
 floor(407297 / 2) = 203648p
 ```
 
-That number is the practical current answer for "how lazy can `fp2` inputs be if
-we rely on multiplication or squaring to reduce back to `< 2p`".  Individual
-kernels should still carry a tighter local bound, because subtraction constants
-and linear layers can make the real safe window smaller than this global REDC
-limit.
+That number is the current safety ceiling for direct `fp2` component inputs when
+we rely on multiplication or squaring to reduce back to `< 2p`.  It is not the
+target working range.  The target working range should be chosen per kernel:
+keep linear values as wide as the local schedule can cheaply support, then let
+the next real multiplication or squaring reset them.  In practice, common
+Hadamard or add/sub layers often reach `< 4p` or `< 8p`; some theta precompute
+layers can conservatively reach `< 16p` before the next square or multiply.  A
+migrated kernel should document the actual maximum it uses instead of imposing a
+global `< 2p` pre-mul/sqr rule.
 
 The protocol-critical opt callers include:
 
@@ -80,14 +89,20 @@ Track each vector field component as an interval `[0, Bp)`.
 - Subtraction: compute `a + C*p - b` with a constant-time selected add.  The
   chosen `C` must cover the local upper bound for `b`; a single `+p` is not
   valid once the input may exceed `p`.
-- Montgomery multiplication and squaring: each `fp` input to REDC must stay
-  inside the established REDC input window.  Current test coverage supports
-  `< 407297p` for `fp8`; direct `fp2` component inputs should stay below
-  `< 203648p` before `fp2` pre-adds.
+- Montgomery multiplication and squaring: do not require inputs to be tightened
+  to `< 2p` or `< p` before the call.  The only required precondition is that
+  every internal `fp` value consumed by REDC stays inside the established REDC
+  input window.  Current test coverage supports `< 407297p` for `fp8`; direct
+  `fp2` component inputs stay safely below `< 203648p` when the largest
+  internal pre-add is a two-term sum.
 - Multiplication and squaring outputs return to `< 2p`.
-- Hadamard and other linear layers can grow by powers of two.  Each such layer
-  needs a documented bound and a planned reset point before the next REDC input
-  limit.
+- Hadamard and other linear layers can grow by powers of two and may stay wider
+  than `< 16p` if the next multiplication or squaring can legally consume the
+  resulting operands.  The useful bound is local: record the widest value that
+  actually appears before the next REDC reset or boundary normalization.
+- Purely linear tails are different.  If a kernel finishes with only linear
+  operations and no following REDC reset, normalize or tighten at the final
+  linear boundary according to the consumer's contract.
 
 Use `[0, 2p)` consistently in code comments and tests.  The user's wording
 `(0, 2p)` should be treated as the non-negative reduced lazy window; zero remains
@@ -101,19 +116,28 @@ Keep three operations separate in the design:
    - This is not a reduction step.  It computes `a + C*p - b` so the result is
      a non-negative representative of `a - b`.
    - Choose `C` from the local bound of `b`, not from a global rule.
-   - If `b < 2p`, use `+2p`; if `b < 4p`, use `+4p`; if `b < 8p`, consider
-     `+8p` only when the following bound still fits the next operation.
+   - If `b < 2p`, use `+2p`; if `b < 4p`, use `+4p`; if `b < 8p`, use `+8p`
+     when the surrounding schedule has a real `< 8p` value.  Larger fixed
+     constants are valid only with a local proof and a range test.
+   - A subtraction is also an opportunity to fold in range tightening.  For
+     example, if a value is represented as `a + 4p - b`, the chosen correction
+     can both make the subtraction non-negative and avoid a separate
+     conditional subtraction before the next multiplication.
    - Do not build a generic "add huge Cp" helper for the theoretical
      `203648p` fp2 limit.  That limit is a REDC safety ceiling, not a useful
      linear-layer correction constant.
 
 2. Linear range tightening.
-   - Use conditional subtraction by powers of two only when a linear value must
-     be tightened before the next step.
+   - Use conditional subtraction by powers of two only when the next operation
+     or boundary contract requires a smaller bound.  Do not tighten merely
+     because a value exceeds `< 2p`.
    - If `x < 4p` and the next contract needs `< 2p`, use `cond_sub_2p`.
    - If `x < 8p` and the next contract needs `< 4p`, use `cond_sub_4p`.
    - If `x < 8p` and the next contract needs `< 2p`, use `cond_sub_4p` followed
      by `cond_sub_2p`, or reduce earlier if that gives a shorter schedule.
+   - If the next operation is multiplication or squaring and its internal
+     pre-add/pre-sub values remain inside the REDC window, skip these
+     tightening steps and let REDC reset the value to `< 2p`.
    - If a boundary needs strict `< p`, first bring the value to `< 2p`, then use
      the existing strict conditional subtraction by `p`.
 
@@ -123,9 +147,11 @@ Keep three operations separate in the design:
    - Do not insert a dummy multiplication by one or a dummy square just to
      reduce a linear value; conditional subtraction is cheaper and clearer.
    - Before each `fp2` multiplication or squaring, check both the component
-     bound and the internal pre-add/pre-sub bound.  Direct component inputs may
-     be much lower than `203648p` in real kernels because pre-subtractions still
-     need cheap fixed constants such as `2p`, `4p`, or `8p`.
+     bound and the internal pre-add/pre-sub bound.  This check is a safety
+     proof, not an instruction to pre-reduce.  Values such as `< 4p`, `< 8p`,
+     `< 16p`, or wider local linear results may enter `fp2_mul_*` or
+     `fp2_sqr_*` directly when the resulting REDC inputs are still inside the
+     tested window and the subtraction correction constant is chosen correctly.
 
 Do not add a parallel lazy multiplication or squaring interface.  In the
 lazy-reduction branch, the existing `fp2_mul_*` and `fp2_sqr_*` interfaces should
@@ -154,9 +180,9 @@ chosen kernel should document the bound and benchmark the instruction sequence.
 For the existing `fp2_sqr_*` under this lazy contract, the pre-subtraction
 `(a0 - a1)` is the limiting step.  If the operands are only known below `Ap`,
 the correction constant must satisfy `C >= A`, and the resulting input to REDC
-must still be below the tested REDC window.  In practice that means keeping local
-`A` small with earlier natural resets, instead of relying on a large generic
-subtraction correction.
+must still be below the tested REDC window.  Do not automatically apply
+`cond_sub_2p` before the final REDC multiplication; if `a0 + a1` and
+`a0 + C*p - a1` are legal REDC inputs, the square should consume them directly.
 
 ## What Can Be Done
 
@@ -168,11 +194,13 @@ The feasible implementation path is:
    comes from the changed `fp8` Montgomery output contract.
 3. Add only the missing layout-specific add/sub correction helpers for
    `8x1x1w` and `4x2x1w`, because the protocol and theta paths use both
-   layouts.
+   layouts.  Add `+8p` or larger fixed-correction variants only when a migrated
+   kernel proves that bound is actually needed.
 4. Migrate one upper kernel at a time with visible correction and normalization
    calls.
-5. Remove explicit `fp8_cond_sub_p` calls only after the local range proof and
-   regression test exist for that kernel.
+5. Remove explicit `fp8_cond_sub_p`, `fp8_cond_sub_2p`, or `fp8_cond_sub_4p`
+   calls when they are only pre-mul/sqr tightening and the local REDC input
+   proof plus regression test show they are unnecessary.
 6. Normalize only at real boundaries: protocol comparisons, conversion to scalar
    representation, byte encoding, hash input, or dlog/Weil-pairing handoff.
 
@@ -212,9 +240,16 @@ New kernel helpers must follow the repo-local AVXSIKE vector-kernel style from
   establishes the value, for example:
 
 ```c
+fp8_add_raw_carry(&t0, &a0, &a1);   // t0 = a0 + a1 [4p], inputs [2p]
 fp8_sub_add2p(&t1, &a0, &a1);       // t1 = a0 - a1 [4p], inputs [2p]
-fp8_cond_sub_2p(&t1, &t1);          // t1 = a0 - a1 [2p]
-fp8_montgomery_mul(&t2, &t0, &t1);  // t2 = (a0+a1)(a0-a1) [2p]
+fp8_montgomery_mul(&t2, &t0, &t1);  // t2 = (a0+a1)(a0-a1) [2p], REDC reset
+```
+
+If a later consumer really needs `< 2p` before multiplication, show the
+tightening explicitly and explain the consumer:
+
+```c
+fp8_cond_sub_2p(&t1, &t1);          // t1 [2p], required by the next linear tail
 ```
 
 - Preserve layout-bearing suffixes such as `8x1x1w`, `4x2x1w`, and `2x4x1w`.
@@ -229,7 +264,8 @@ fp8_montgomery_mul(&t2, &t0, &t1);  // t2 = (a0+a1)(a0-a1) [2p]
 1. Extend GF range tests.
    - Keep the existing Montgomery lazy-range test.
    - Add tests for raw add, `+2p`/`+4p` subtraction correction,
-     `cond_sub_2p`/`cond_sub_4p`, and the `fp2` pre-add bound.
+     `cond_sub_2p`/`cond_sub_4p`, wider fixed-correction cases when introduced,
+     and the `fp2` pre-add/pre-sub bound.
    - Compare canonical bytes or scalar field values, not raw RADIX-52 limbs.
 
 2. Add low-level opt helpers.
@@ -247,6 +283,10 @@ fp8_montgomery_mul(&t2, &t0, &t1);  // t2 = (a0+a1)(a0-a1) [2p]
      `src/hd/opt/hdx/generic_step.c`.
    - These paths are protocol-relevant through keygen and decrypt, and their
      range growth is easier to model than a full ladder.
+   - Before tightening a Hadamard output, check whether the next operation is a
+     square or multiplication.  Typical generic-eval chains can carry `< 4p` or
+     `< 8p` directly into the next REDC reset, and theta precompute can
+     conservatively reach `< 16p` before a reset.
 
 4. Migrate 4x2 `xDBLADD` and `xDBLMUL` schedules.
    - These contain many explicit `fp8_cond_sub_p` calls after `fp2` mul/sqr.
@@ -276,8 +316,12 @@ fp8_montgomery_mul(&t2, &t0, &t1);  // t2 = (a0+a1)(a0-a1) [2p]
   everywhere.
 - Fuse linear layers when a later multiplication or squaring will reset the
   range anyway.
+- Do not make `< 2p` the default precondition for multiplication or squaring.
+  The default precondition is "all internal REDC inputs fit the tested window".
 - Prefer one canonicalization at a kernel boundary over many strict reductions
   inside the kernel body.
+- If a kernel is a pure linear tail, delay normalization to the last linear
+  operation and fold correction into existing subtractions where possible.
 - Keep layout-specific helpers separate.  `8x1x1w`, `4x2x1w`, and `2x4x1w`
   packing have different lane meaning and should not share opaque range comments.
 - Measure before keeping a rewrite.  Removing reductions may expose more
