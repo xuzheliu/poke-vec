@@ -5,6 +5,7 @@ set(POKE_LVL1_TEST_INCLUDE_DIRS
     ${INC_EC_VEC}
     ${INC_GF}
     ${INC_GF_${SVARIANT_UPPER}}
+    ${INC_GF_OPT}
     ${INC_INTBIG}
     ${INC_QUATERNION}
     ${INC_ID2ISO}
@@ -130,12 +131,19 @@ poke_lvl1_set_test_labels(poke-encrypt-comparison.test "poke;poke_lvl1;test-help
 
 set(VEC3ISOG_COMPARE_RENAMES
     "xDBLADD_4x1x1x2w=xDBLADD_4x1x1x2w_ecx_compare"
+    "xDBL_4x2x1x1w=xDBL_4x2x1x1w_ecx_compare"
+    "xADD_4x2x1x1w=xADD_4x2x1x1w_ecx_compare"
     "xMUL_4x1x1x2w=xMUL_4x1x1x2w_ecx_compare"
     "xMUL_4x2x1x1w=xMUL_4x2x1x1w_ecx_compare"
+    "xMULv3_4x2x1x1w=xMULv3_4x2x1x1w_ecx_compare"
     "xDBLADD_4x2x1x1w=xDBLADD_4x2x1x1w_ecx_compare"
+    "xDBLMUL_1x_4x2x1w=xDBLMUL_1x_4x2x1w_ecx_compare"
+    "xDBLMUL_2x_4x2x1w=xDBLMUL_2x_4x2x1w_ecx_compare"
+    "xDBLMUL_4x_4x2x1w=xDBLMUL_4x_4x2x1w_ecx_compare"
     "xADD_8x1x1x1w=xADD_8x1x1x1w_ecx_compare"
     "xDBL_8x1x1x1w=xDBL_8x1x1x1w_ecx_compare"
     "xDBLMUL_8x1x1x1w=xDBLMUL_8x1x1x1w_ecx_compare"
+    "xMUL_8x1x1x1w=xMUL_8x1x1x1w_ecx_compare"
     "vec_biscalar_8x1w=vec_biscalar_8x1w_ecx_compare"
     "cubical_ladder2x_svt_2x4x1x1w=cubical_ladder2x_svt_2x4x1x1w_ecx_compare"
     "cubical_ladder2x_m0_2x4x1x1w=cubical_ladder2x_m0_2x4x1x1w_ecx_compare"
@@ -145,6 +153,14 @@ set(VEC3ISOG_COMPARE_RENAMES
     "vxadd_2x4x1x1w=vxadd_2x4x1x1w_ecx_compare"
     "swap_points_2x4x1x1w=swap_points_2x4x1x1w_ecx_compare"
     "ladder3pt_2x4x1x1w=ladder3pt_2x4x1x1w_ecx_compare"
+    "lift_point_from_y_and_next_4x2x1w=lift_point_from_y_and_next_4x2x1w_ecx_compare"
+    "recover_y_from_p_and_pmQ_2x4x1w=recover_y_from_p_and_pmQ_2x4x1w_ecx_compare"
+    "xDBLMUL_2x4x1x1w_prepare=xDBLMUL_2x4x1x1w_prepare_ecx_compare"
+    "xDBLMUL_1x4x2x1w_package=xDBLMUL_1x4x2x1w_package_ecx_compare"
+    "xDBLMUL_1x4x2x1w_prepare=xDBLMUL_1x4x2x1w_prepare_ecx_compare"
+    "xDBLMUL_1x4x2x1w=xDBLMUL_1x4x2x1w_ecx_compare"
+    "xDBLMUL_2x4x1x1w=xDBLMUL_2x4x1x1w_ecx_compare"
+    "xMUL_2x4x1x1w=xMUL_2x4x1x1w_ecx_compare"
     "get_3_isog_1x2x2x2w=get_3_isog_1x2x2x2w_ecx_compare"
     "get3isog_trace_prefix=get3isog_trace_prefix_ecx_compare"
     "get3isog_trace_tail=get3isog_trace_tail_ecx_compare"

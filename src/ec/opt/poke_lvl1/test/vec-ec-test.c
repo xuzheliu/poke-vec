@@ -1044,7 +1044,7 @@ static int test_3isog(int round)
         strategy_pts[i] = vec_pts[i];
     }
 
-    vec_3isog_strategy(&K_strategy, &A24_strategy, strategy_pts, POWER_OF_3);
+    vec_3isog_strategy(&K_strategy, &A24_strategy, strategy_pts, 6, POWER_OF_3);
     vec_3isog(&K_vec, &A24_vec, vec_pts, POWER_OF_3);
 
     ec_point_t vec_result[6];
@@ -1087,6 +1087,37 @@ static int test_3isog(int round)
         }
     }
     
+    if (pass) {
+        ec_point_t scalar_three_pts[3];
+        ec_point_t strategy_three_result[3];
+        ec_curve_t EB_three_scalar;
+        ec_point_52t K_three_strategy;
+        ec_point_52t A24_three_strategy;
+        ec_point_52t strategy_three_pts[3];
+
+        ec64to52(&K_three_strategy, &isog.ker_plus);
+        ec64to52(&A24_three_strategy, &A24_64);
+        for (int i = 0; i < 3; i++) {
+            copy_ec_point(&scalar_three_pts[i], &pts_template[i]);
+            ec64to52(&strategy_three_pts[i], &pts_template[i]);
+        }
+
+        ec_eval_three(&EB_three_scalar, &isog, scalar_three_pts, 3);
+        vec_3isog_strategy(&K_three_strategy, &A24_three_strategy,
+                           strategy_three_pts, 3, POWER_OF_3);
+
+        for (int i = 0; i < 3; i++) {
+            ec52to64(&strategy_three_result[i], &strategy_three_pts[i]);
+            if (!cmp_point(&scalar_three_pts[i], &strategy_three_result[i])) {
+                printf("FAIL (strategy 3-point point %d mismatch)\n", i);
+                print_point("  scalar", &scalar_three_pts[i]);
+                print_point("  strategy", &strategy_three_result[i]);
+                pass = 0;
+                break;
+            }
+        }
+    }
+
     if (pass) {
         printf("PASS\n");
     }

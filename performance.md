@@ -485,21 +485,21 @@ gain, but the path is still clearly faster than four scalar recoveries.
 Commands:
 
 - Scalar: `taskset -c 8 ./build-ref/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100`
-- Vector/opt: `taskset -c 8 ./build-opt-check/src/poke/opt/poke_lvl1/test/poke-test_poke_lvl1 100`
+- Vector/opt: `taskset -c 8 ./build/src/poke/opt/poke_lvl1/test/poke-test_poke_lvl1 100`
 
-The scalar/ref row is retained from the 2026-05-28 sequential pinned-CPU run.
-The vector/opt row was refreshed on 2026-05-29 after aligning decrypt with the
-`ec_dlog_weil_5_pairing_parallel_52` path and using the default
-`CMAKE_BUILD_TYPE=Release` / `-DNDEBUG` benchmark build.  Do not run the scalar
-and vector commands concurrently on the same pinned CPU; doing so causes the two
-benchmark processes to contend for CPU 8 and inflates the cycle counts.
+The scalar/ref and vector/opt rows were refreshed on 2026-05-29 using the
+arithmetic mean of ten sequential pinned-CPU 100-loop runs. The opt build uses
+the default `CMAKE_BUILD_TYPE=Release` / `-DNDEBUG` benchmark configuration.
+Do not run the scalar and vector commands concurrently on the same pinned CPU;
+doing so causes the two benchmark processes to contend for CPU 8 and inflates
+the cycle counts.
 
 | operation | scalar/ref cycles/op | vector/opt cycles/op | speedup |
 |---|---:|---:|---:|
-| keygen | 167733475.65 | 48166153.41 | 3.48x |
-| encrypt | 39280887.43 | 9667796.28 | 4.06x |
-| decrypt | 56036484.95 | 16110865.62 | 3.48x |
-| keygen+encrypt+decrypt | 263050848.03 | 73944815.31 | 3.56x |
+| keygen | 158717759.89 | 48694562.74 | 3.26x |
+| encrypt | 39166463.23 | 9621003.64 | 4.07x |
+| decrypt | 56929429.01 | 16004814.84 | 3.56x |
+| keygen+encrypt+decrypt | 254813652.13 | 74320381.23 | 3.43x |
 
 The current lvl1 optimized protocol path improves all three measured
 `poke-test.c` stages in this run.  The current optimized keygen and decrypt

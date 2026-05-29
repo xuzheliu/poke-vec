@@ -1355,11 +1355,8 @@ keygen_fixture_eval_three_vec(ec_curve_t *image,
     for (unsigned short i = 0; i < length; i++) {
         ec64to52(&pts_52[i], &points[i]);
     }
-    for (unsigned short i = length; i < 6; i++) {
-        pts_52[i] = (length == 0) ? R_52 : pts_52[i % length];
-    }
 
-    vec_3isog_strategy(&R_52, &A24_52, pts_52, (uint8_t)phi->degree[0]);
+    vec_3isog_strategy(&R_52, &A24_52, pts_52, length, (uint8_t)phi->degree[0]);
 
     for (unsigned short i = 0; i < length; i++) {
         ec52to64(&points[i], &pts_52[i]);
@@ -2014,6 +2011,115 @@ check_theta_chain_full_fixture(const hd_chain_fixture_t *fixture)
            check_theta_chain_full_fixture_strategy(fixture,
                                                   stragey22,
                                                   "theta_chain_compute1x stragey22 full fixture");
+}
+
+static int
+check_theta_chain_precomputed_affine_prepare(const hd_chain_fixture_t *fixture)
+{
+    fp8_52 kernel_X, kernel_Z, A24, C24, A_lift, xP, yP;
+    theta_chain_eval_point_52t eval52[CHAIN_EVAL_POINTS];
+    fp2_52t A52[2], C52[2];
+    ec_point_52t t1m2_52[2];
+    fp2_52t A_aff[2];
+
+    if (!theta_chain_prepare_compute1x_inputs_with_affine_A(&kernel_X,
+                                                            &kernel_Z,
+                                                            &A24,
+                                                            &C24,
+                                                            &A_lift,
+                                                            &xP,
+                                                            &yP,
+                                                            A_aff,
+                                                            eval52,
+                                                            &fixture->E12,
+                                                            &fixture->T1,
+                                                            &fixture->T2,
+                                                            &fixture->T1m2,
+                                                            fixture->eval_input)) {
+        printf("baseline affine-A prepare failed\n");
+        return 0;
+    }
+
+    fp2_64to52(&A52[0], &fixture->E12.E1.A);
+    fp2_64to52(&A52[1], &fixture->E12.E2.A);
+    fp2_64to52(&C52[0], &fixture->E12.E1.C);
+    fp2_64to52(&C52[1], &fixture->E12.E2.C);
+    point_64to52(&t1m2_52[0], &fixture->T1m2.P1);
+    point_64to52(&t1m2_52[1], &fixture->T1m2.P2);
+    memset(&kernel_X, 0, sizeof(kernel_X));
+    memset(&kernel_Z, 0, sizeof(kernel_Z));
+    memset(&A24, 0, sizeof(A24));
+    memset(&C24, 0, sizeof(C24));
+    memset(&A_lift, 0, sizeof(A_lift));
+    memset(&xP, 0, sizeof(xP));
+    memset(&yP, 0, sizeof(yP));
+    if (!theta_chain_prepare_compute1x_inputs_52_with_precomputed_affine_A(
+            &kernel_X,
+            &kernel_Z,
+            &A24,
+            &C24,
+            &A_lift,
+            &xP,
+            &yP,
+            A52,
+            C52,
+            A_aff,
+            fixture->kernel,
+            t1m2_52)) {
+        printf("precomputed affine-A 52-bit prepare failed\n");
+        return 0;
+    }
+    if (memcmp(&kernel_X, &fixture->kernel_X, sizeof(kernel_X)) != 0 ||
+        memcmp(&kernel_Z, &fixture->kernel_Z, sizeof(kernel_Z)) != 0 ||
+        memcmp(&A24, &fixture->A24, sizeof(A24)) != 0 ||
+        memcmp(&C24, &fixture->C24, sizeof(C24)) != 0 ||
+        memcmp(&A_lift, &fixture->A_lift, sizeof(A_lift)) != 0 ||
+        memcmp(&xP, &fixture->xP, sizeof(xP)) != 0 ||
+        memcmp(&yP, &fixture->yP, sizeof(yP)) != 0) {
+        printf("precomputed affine-A 52-bit prepare mismatch\n");
+        return 0;
+    }
+
+    memset(&kernel_X, 0, sizeof(kernel_X));
+    memset(&kernel_Z, 0, sizeof(kernel_Z));
+    memset(&A24, 0, sizeof(A24));
+    memset(&C24, 0, sizeof(C24));
+    memset(&A_lift, 0, sizeof(A_lift));
+    memset(&xP, 0, sizeof(xP));
+    memset(&yP, 0, sizeof(yP));
+    memset(eval52, 0, sizeof(eval52));
+    if (!theta_chain_prepare_compute1x_inputs_with_precomputed_affine_A(
+            &kernel_X,
+            &kernel_Z,
+            &A24,
+            &C24,
+            &A_lift,
+            &xP,
+            &yP,
+            eval52,
+            &fixture->E12,
+            A_aff,
+            &fixture->T1,
+            &fixture->T2,
+            &fixture->T1m2,
+            fixture->eval_input)) {
+        printf("precomputed affine-A prepare failed\n");
+        return 0;
+    }
+
+    if (memcmp(&kernel_X, &fixture->kernel_X, sizeof(kernel_X)) != 0 ||
+        memcmp(&kernel_Z, &fixture->kernel_Z, sizeof(kernel_Z)) != 0 ||
+        memcmp(&A24, &fixture->A24, sizeof(A24)) != 0 ||
+        memcmp(&C24, &fixture->C24, sizeof(C24)) != 0 ||
+        memcmp(&A_lift, &fixture->A_lift, sizeof(A_lift)) != 0 ||
+        memcmp(&xP, &fixture->xP, sizeof(xP)) != 0 ||
+        memcmp(&yP, &fixture->yP, sizeof(yP)) != 0 ||
+        memcmp(eval52, fixture->eval52, sizeof(eval52)) != 0) {
+        printf("precomputed affine-A prepare mismatch\n");
+        return 0;
+    }
+
+    return 1;
 }
 
 static uint64_t
@@ -3514,6 +3620,10 @@ main(int argc, char **argv)
         }
         if (!check_theta_chain_full_fixture(&chain_fixture)) {
             printf("theta_chain full fixture failed case=%d\n", fixture_id);
+            return 1;
+        }
+        if (!check_theta_chain_precomputed_affine_prepare(&chain_fixture)) {
+            printf("theta_chain precomputed affine prepare failed case=%d\n", fixture_id);
             return 1;
         }
     }
