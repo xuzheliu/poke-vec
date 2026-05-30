@@ -363,11 +363,12 @@ tightening point:
   `<8p>` regression, but this theta handoff still needs its own range test and
   benchmark before changing the schedule.
 
-The `fp2postmix_8x1x1w` `< p>` tightening is still a real protocol boundary.
-Removing its final `fp8_cond_sub_p` calls preserved some vector EC tests but
-made `poke-test_poke_lvl1` fail on multi-loop protocol inputs, so this boundary
-must stay strict until the caller representation assumptions are isolated and
-tested separately.
+The `fp2postmix_8x1x1w` final `< p>` tightening has now been removed from
+the `xDBLADD_2x4x1x1w` postmix.  The underlying `fppostmix_8x1w` still returns
+components below `< 2p>`, so the loop-carried state contract for the next
+Hadamard remains unchanged; only the unnecessary strict canonicalization is
+skipped.  This was rechecked with the 2x4 xMUL/ladder tests, `poke-test`,
+`poke-kem-test`, and wrapped xDBLMUL protocol-input coverage.
 
 The 8-way cubical ladder used by the optimized dlog/Weil front-end is a real
 protocol path, unlike `cubical_ladder2x_direct_2x4x1w` which remains
@@ -437,18 +438,19 @@ pre-REDC tightening points:
 | `biextension_vec.c`: private `cubical_cadd_2x4x1w` / `cubical_cdbl_2x4x1w` | Not a protocol path; only the comparison-oriented `cubical_ladder2x_direct_2x4x1w` calls these direct 2x4 helpers. | The optimized dlog `_52` path uses the migrated 8-way cubical helpers plus `cubical_ladder2x_m0_2x4x1x1w` for the final two jobs. Migrating the direct 2x4 comparison ladder can still be done for benchmark symmetry, but it is outside the current production-path target. |
 | `curve.c`: `recover_y_from_p_and_pmQ_2x4x1w` strict `2A` | Test/vector recovery helper; the current nonzero-`A` regression covers the term. | Keeping `2A` raw would make `xQ+xP+2A` reach `< 8p>`, which exceeds the documented `< 4p>` input contract of the current 2x4 `fp2_mul` interface and would require an extra tightening step before the multiply. |
 | `curve.c`: `xDBLMUL_1x4x2x1w` and `xDBLMUL_2x4x1x1w` double-state writebacks | Production path; called from optimized keygen/decrypt. | A complete `<4p>` loop-state schedule passes local xDBLMUL tests and benchmark samples but fails both `poke-test_poke_lvl1 100` and the wrapped `xdbmul-protocol-input.test_poke_lvl1` decrypt path; keep the writeback strict. |
-| `curve.c`: `fp2postmix_8x1x1w` final `cond_sub_p` | Protocol-sensitive cubical postmix boundary. | Removing the `< p>` tightening made `poke-test_poke_lvl1` fail on multi-loop protocol inputs. Keep it strict until the caller representation contract is separated and tested. |
+| `curve.c`: `fp2postmix_8x1x1w` final `cond_sub_p` | Migrated in the 2x4 `xDBLADD_2x4x1x1w` production path. | `fppostmix_8x1w` already tightens the mixed lanes back below `< 2p>`, which is the next-round Hadamard input contract. Removing the final strict `< p>` canonicalization keeps the loop boundary unchanged and passes the protocol-shaped checks listed above. |
 | `curve.c`: `cubical_dbl_postmix_terms_8x1x1w` `dX`/`dZ` writeback | Production-relevant through `cubical_ladder2x_m0_2x4x1x1w` in dlog `_52`. | A `<4p>` postmix schedule with wider cubical Hadamards passes protocol-shaped wrapper coverage but regresses the pinned-core cubical ladder benchmark, so the strict writeback stays. |
 | `dlog_weil_parallel.c`: `fp2_is_one_mask_4x_packed` `cond_sub_p` | Dlog comparison/output helper. | This is a canonical comparison boundary, not a pre-multiply or pre-square tightening point. |
 
-After this scan, there is no remaining strict add/sub or conditional-reduction
-site in the optimized production `ec/opt` path that can be removed solely by
-relying on the existing `< 4p>` `fp2_mul_*`/`fp2_sqr_*` contracts.  The next
-real optimization frontier is no longer an obvious loop writeback in xDBLMUL or
-cubical postmix; both have protocol-shaped coverage and both currently stay
-strict for correctness or performance reasons.  Future work should target a
-different production boundary or a lower-overhead fused Hadamard/postmix
-schedule before revisiting these loop-carried states.
+After this scan and the `fp2postmix_8x1x1w` cleanup, there is no remaining
+strict add/sub or conditional-reduction site in the optimized production
+`ec/opt` path that can be removed solely by relying on the existing `< 4p>`
+`fp2_mul_*`/`fp2_sqr_*` contracts.  The next real optimization frontier is no
+longer an obvious loop writeback in xDBLMUL or cubical postmix; both have
+protocol-shaped coverage and both currently stay strict for correctness or
+performance reasons.  Future work should target a different production boundary
+or a lower-overhead fused Hadamard/postmix schedule before revisiting these
+loop-carried states.
 
 A mechanical rescan using
 

@@ -3288,8 +3288,6 @@ static void fp2postmix_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
 {
   fppostmix_8x1w(&r->re, &a->re, &b->re);
   fppostmix_8x1w(&r->im, &a->im, &b->im);
-  fp8_cond_sub_p(&r->re, &r->re);
-  fp8_cond_sub_p(&r->im, &r->im);
 }
 
 static void fp2_52_set_zero_local(fp2_52t *r)

@@ -482,6 +482,36 @@ gain, but the path is still clearly faster than four scalar recoveries.
 
 ### POKE lvl1 scalar vs vector totals
 
+#### 2026-05-31 current workspace refresh
+
+Correctness tests:
+
+- Ref: `ctest --test-dir build-ref --output-on-failure -R "poke-test_poke_lvl1|poke-kem-test_poke_lvl1"`
+- Opt: `ctest --test-dir build --output-on-failure -R "poke-test_poke_lvl1|poke-kem-test_poke_lvl1|xmul-4way-protocol.test_poke_lvl1|poke-vxadd-xadd.test_poke_lvl1|poke-encrypt-vec-layout.test_poke_lvl1|poke-encrypt-vec-tail.test_poke_lvl1|poke-encrypt-biscalar-tail.test_poke_lvl1|poke-encrypt-full-diff.test_poke_lvl1|poke-encrypt-comparison.test_poke_lvl1|xdbmul-protocol-input.test_poke_lvl1|cubical-postmix-protocol-input.test_poke_lvl1"`
+
+Both builds were refreshed with `cmake --build`. The ref run passed 2/2 tests;
+the opt run passed 11/11 tests.
+
+Benchmark commands:
+
+- Scalar: `taskset -c 8 ./build-ref/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100`
+- Vector/opt: `taskset -c 8 ./build/src/poke/opt/poke_lvl1/test/poke-test_poke_lvl1 100`
+
+Measured on 2026-05-31 with `CMAKE_BUILD_TYPE=Release`. Results are the
+arithmetic mean of five sequential pinned-CPU 100-loop ref/opt pairs.
+
+| operation | scalar/ref cycles/op | vector/opt cycles/op | speedup |
+|---|---:|---:|---:|
+| keygen | 162660109.74 | 43215610.15 | 3.76x |
+| encrypt | 40411725.98 | 8115301.01 | 4.98x |
+| decrypt | 57953561.60 | 14855538.63 | 3.90x |
+| keygen+encrypt+decrypt | 261025397.32 | 66186449.79 | 3.94x |
+
+This current-workspace run shows the lvl1 opt protocol path improving all three
+measured stages against the scalar reference. Compared with the 2026-05-29
+headline run below, the largest movement is the optimized encrypt path, which
+is faster in this sample.
+
 Commands:
 
 - Scalar: `taskset -c 8 ./build-ref/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100`

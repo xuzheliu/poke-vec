@@ -17,11 +17,10 @@ __pycache__/
 *.pyc
 NUL
 NU_
+*:Zone.Identifier
 
 # Local paper downloads
 paper/
 src/ec/opt/*.pdf
-src/ec/opt/*.pdf:Zone.Identifier
 src/hd/*.pdf
-src/hd/*.pdf:Zone.Identifier
 src/hd/dim2_chain_algorithms.tex
