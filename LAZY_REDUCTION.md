@@ -108,7 +108,7 @@ square cases.
 | `fp2_sqr_4x1x2w` | `< 4p` | `< 2p` | The pre-add is tightened from `< 8p` to `< 4p`; the corrected pre-sub is below `< 4p`. |
 | `fp2_sqr_4x2x1w` | `< 8p` for the tested loop-boundary case; `< 4p` is the normal caller contract | `< 2p` | Pre-add and pre-sub values can reach `< 16p`; the pre-sub correction now uses `+8p` so dirty inputs with `im > re + 4p` remain valid. |
 | `fp2_sqr_2x4x1w` | `< 4p` | `< 2p` | Direct component products enter REDC; the selector helper only sees product outputs below `< 2p`. |
-| `fp2_sqr_2x2x2w` | `< 4p` | `< 2p` | The interface accepts `< 4p`, but the implementation currently reduces the packed input to `< p` before the mixed-layout square. A direct `<4p>` REDC experiment using raw `a0+a1` and `+4p`-corrected `a0-a1` passed the low-level dirty `fp2` coverage but failed `vec-ec.test_poke_lvl1` in the production-shaped `vec_3isog` comparison, so this path remains conservative. |
+| `fp2_sqr_2x2x2w` | `< 4p` | `< 2p` | Uses the direct lazy mixed-layout square: raw `a0+a1`, `+4p`-corrected `a0-a1`, then the Montgomery REDC boundary. The production `vec_3isog` path accepts this after the fixed `2x2x2w` add/sub layers use real `2p` correction and the internal get/xTPL doublings reduce with `cond_sub_2p`. |
 
 These contracts are for the optimized vector implementation in
 `src/gf/opt/gfx/fp2_vec.c`.  They do not change the scalar reference field API.
@@ -177,9 +177,8 @@ The `2x2x2w` three-isogeny and tripling kernels no longer apply standalone
 `fp4_cond_sub_p` calls immediately before `fp2_sqr_2x2x2w` or
 `fp2_mul_2x2x2w`.  The relevant values are produced below `< 4p>`, and the
 current multiplication/squaring interfaces accept that range and return `< 2p>`.
-For `fp2_sqr_2x2x2w`, the implementation still performs its own conservative
-input reduction before the mixed-layout square, so a caller-side single
-`cond_sub_p` was redundant rather than a real boundary normalization.
+`fp2_sqr_2x2x2w` now uses this contract directly instead of first reducing the
+packed input to `< p>`.
 
 The `recover_y_from_p_and_pmQ_2x4x1w` numerator path keeps `xQ + xP` as a raw
 `< 4p>` value and forms `xQ + xP + 2A` below `< 6p>` before the next
@@ -205,34 +204,41 @@ differences lazy when they are immediately consumed by a vector square:
 - `theta_precomp_1x8x1x1w` forms `X0 = a | b | c | d | a+b | a-b | c+d | c-d`
   with raw `+` and `+2p` subtraction correction.  The `a±b` and `c±d` lanes are
   below `< 4p>` and feed directly into `fp2_sqr_8x1x1w`.
-- The same function forms `X1 = A+B | A-B | C+D | C-D | ...` from the already
-  normalized `U` coordinates using raw `+` and `+2p` subtraction correction;
-  these lanes are also below `< 4p>` and feed directly into
-  `fp2_sqr_8x1x1w`.
-- `theta_precomp_1x4x2x1w` applies the same rule to the `Ppm` and `Upm`
-  pre-square layers, which feed `fp2_sqr_4x2x1w`.
+- The same function forms `X1 = A+B | A-B | C+D | C-D | ...` from the lazy
+  `< 4p>` `U` coordinates using raw `+` and `+4p` subtraction correction;
+  these lanes are below `< 8p>` and feed directly into `fp2_sqr_8x1x1w`.
+- `theta_precomp_1x4x2x1w` keeps `Ppm` below `< 4p>` from the original theta
+  coordinates, and keeps `Upm` below `< 8p>` from the lazy `< 4p>` `U`; both
+  pre-square layers feed `fp2_sqr_4x2x1w`.
 
-The inner Hadamard layers that construct `U` remain strict for now.  If those
-layers were kept fully lazy, `U` could grow beyond the current documented
-`< 4p>` input contract for the following `fp2_sqr_*` calls.  That larger theta
-schedule needs a separate range proof and regression test before changing it.
+The inner Hadamard layers that construct `U` now use a bounded lazy schedule
+instead of forcing both layers back to `< 2p>`.  The pair layer is kept below
+`< 4p>` with raw add and `+2p` subtraction correction.  The cross-pair layer
+then uses raw add and `+4p` subtraction correction followed by `cond_sub_4p`,
+so `U` itself is below `< 4p>`.  This lets the following `U +/- pair`
+pre-square layer stay below `< 8p>` and feed the current `fp2_sqr_8x1x1w` or
+`fp2_sqr_4x2x1w` REDC boundary.  Do not leave `U` fully below `< 8p>` here: the
+next `U +/- pair` layer would reach `< 16p>`, beyond the current square input
+contract.
 
 The generic theta-evaluation Hadamards now have explicit `lazy_Hadamard`
 variants for call sites whose output is immediately squared or multiplied, or
 whose chain-internal slot output is consumed by the next round's square/multiply
 schedule:
 
-- `theta_lazy_hadamard_2x` keeps the first pairwise layer strict, then
-  leaves the second layer below `< 4p>` for the next `fp2_sqr_8x1x1w` or
-  `fp2_mul_8x1x1w`.
-- `theta_lazy_hadamard_4x` and `theta_lazy_hadamard_8x` apply the same
-  rule to the generic eval layouts.  The first layer remains strict, so the
-  lazy Hadamard output stays inside the normal `< 4p>` caller contract instead of
-  relying on the wider `< 8p>` loop-boundary cases.
-- `theta_lazy_hadamard_high_8x1x1w` applies the same one-layer rule only to the
-  high half of the codomain `H(B) | I` value.  The `I` half is copied unchanged,
-  while the high `H(B)` half stays below `< 4p>` and is consumed by
-  `theta_precomp_1x4x2x1w_3m1s` through its first square layer.
+- `theta_pair_hadamard_8x1x1w` keeps its natural pair-layer output below
+  `< 4p>`.  Strict callers use `theta_pair_hadamard_strict_8x1x1w` to preserve
+  the old `< 2p>` Hadamard contract.
+- `theta_lazy_hadamard_2x` and `theta_lazy_hadamard_4x` now keep both Hadamard
+  layers lazy.  Their final layer uses `+4p` subtraction correction and returns
+  values below `< 8p>` for the next `fp2_sqr_8x1x1w` or `fp2_mul_8x1x1w`.
+- `theta_lazy_hadamard_8x` applies the same `< 8p>` rule to the direct
+  8-point generic eval layout: the first coordinate layer stays below `< 4p>`,
+  and the second layer uses raw add plus `+4p` subtraction correction.
+- `theta_lazy_hadamard_high_8x1x1w` applies the same rule only to the high half
+  of the codomain `H(B) | I` value.  The `I` half is copied unchanged, while the
+  high `H(B)` half stays below `< 8p>` and is consumed by
+  `theta_precomp_1x4x2x1w_3m1s` through its first square/multiply reset.
 - `theta_codomain_8torsion_1x8x1x1w`, `theta_dbl_2x`,
   `theta_generic_eval_2x`, `theta_generic_eval_2x_no_h`,
   `theta_generic_eval_4x`, `theta_generic_eval_4x_no_h`, and
@@ -240,11 +246,6 @@ schedule:
   Hadamard whose output either feeds an immediate REDC reset or remains inside
   the chain-internal slot array for a following square/multiply consumer.  The
   `_no_h` variants still omit the final Hadamard entirely.
-
-This is intentionally a one-layer relaxation.  Making both Hadamard layers raw
-would produce `< 8p>` outputs and is likely correct for the current 8x1
-multiply/square kernels, but it is a wider contract than the normal `< 4p>`
-theta schedule and should be benchmarked separately.
 
 The HD gluing `jac_addcomponents_4x2x1w` path now leaves two local `< 4p>`
 values for their immediate REDC consumers:
@@ -417,6 +418,16 @@ the local pinned-core `cubical-ladder2x-bench_poke_lvl1 10 10` samples:
 `4.80M/4.82M` lazy median cycles.  The writeback therefore remains strict for
 performance, not correctness.
 
+The previous strict `get_3_isog_1x2x2x2w` and `xTPL_1x2x2x2w` internal
+`fp4_add_mod` doublings are now migrated to alias-safe raw add plus
+`cond_sub_2p`: this keeps their outputs below `< 2p>` while allowing
+`fp2_sqr_2x2x2w` to return lazy `< 2p>` values.  The necessary companion change
+is that the fixed `2x2x2w` add/sub helpers now use real `P52_X2` correction,
+not the legacy `vp434x2` alias that represented only `p` in this tree.  Verified
+with `poke_test_gf_poke_lvl1_fp8_lazy_helpers`, `vec-ec.test_poke_lvl1`,
+`vec3isog-protocol-diff.test_poke_lvl1`, `ladder3pt-compare.test_poke_lvl1`,
+`biscalar-8x.test_poke_lvl1`, and `poke-test_poke_lvl1`.
+
 The remaining strict `ec/opt` additions, subtractions, and conditional
 reductions after this audit are intentional boundaries rather than obvious
 pre-REDC tightening points:
@@ -428,8 +439,6 @@ pre-REDC tightening points:
 | `curve.c`: `xDBLMUL_1x4x2x1w` and `xDBLMUL_2x4x1x1w` double-state writebacks | Production path; called from optimized keygen/decrypt. | A complete `<4p>` loop-state schedule passes local xDBLMUL tests and benchmark samples but fails both `poke-test_poke_lvl1 100` and the wrapped `xdbmul-protocol-input.test_poke_lvl1` decrypt path; keep the writeback strict. |
 | `curve.c`: `fp2postmix_8x1x1w` final `cond_sub_p` | Protocol-sensitive cubical postmix boundary. | Removing the `< p>` tightening made `poke-test_poke_lvl1` fail on multi-loop protocol inputs. Keep it strict until the caller representation contract is separated and tested. |
 | `curve.c`: `cubical_dbl_postmix_terms_8x1x1w` `dX`/`dZ` writeback | Production-relevant through `cubical_ladder2x_m0_2x4x1x1w` in dlog `_52`. | A `<4p>` postmix schedule with wider cubical Hadamards passes protocol-shaped wrapper coverage but regresses the pinned-core cubical ladder benchmark, so the strict writeback stays. |
-| `curve.c`: `get_3_isog_1x2x2x2w` internal `fp4_add_mod(&t1, &t1, &t1)` | Production path through `vec_3isog_strategy` in optimized keygen/encrypt. | Replacing this codomain-construction doubling with raw addition makes `vec-ec.test_poke_lvl1` fail in `vec_3isog` for all 10 random rounds. The doubled value is later mixed through fixed-range `2x2x2w` shuffles/addsub layers before the final multiplication, so the following REDC is not an immediate enough reset point. |
-| `curve.c`: `xTPL_1x2x2x2w` internal `fp4_add_mod` doublings/accumulations | Production path through `vec_3isog_strategy` in optimized keygen/encrypt. | Replacing either `fp4_add_mod(&t3, &t3, &t3)` or `fp4_add_mod(&t2, &t2, &t3)` with raw addition makes `vec3isog-protocol-diff.test_poke_lvl1` return `VEC3ISOG_PROTOCOL_DIFF_STATUS=RED`. These values feed later 2x2x2w mix/addsub layers with fixed correction assumptions rather than an immediate REDC reset. |
 | `dlog_weil_parallel.c`: `fp2_is_one_mask_4x_packed` `cond_sub_p` | Dlog comparison/output helper. | This is a canonical comparison boundary, not a pre-multiply or pre-square tightening point. |
 
 After this scan, there is no remaining strict add/sub or conditional-reduction

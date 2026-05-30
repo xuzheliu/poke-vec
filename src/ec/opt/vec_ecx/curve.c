@@ -4034,11 +4034,11 @@ static void mp2_hadamard_2x2x2w(fp4_52 *r, const fp4_52 *a)
   __m512i a0 = a->zmm[0], a1 = a->zmm[1], a2 = a->zmm[2], a3 = a->zmm[3], a4 = a->zmm[4];
   __m512i r0, r1, r2, r3, r4, c;
   __m512i t0, t1, t2, t3, t4;
-  const __m512i vp0 = VSET(vp434x2[5], vp434x2[0], vp434x2[5], vp434x2[0], vp434x2[5], vp434x2[0], vp434x2[5], vp434x2[0]);
-  const __m512i vp1 = VSET(vp434x2[6], vp434x2[1], vp434x2[6], vp434x2[1], vp434x2[6], vp434x2[1], vp434x2[6], vp434x2[1]);
-  const __m512i vp2 = VSET(vp434x2[7], vp434x2[2], vp434x2[7], vp434x2[2], vp434x2[7], vp434x2[2], vp434x2[7], vp434x2[2]);
-  const __m512i vp3 = VSET(vp434x2[8], vp434x2[3], vp434x2[8], vp434x2[3], vp434x2[8], vp434x2[3], vp434x2[8], vp434x2[3]);
-  const __m512i vp4 = VSET(         0, vp434x2[4],          0, vp434x2[4],          0, vp434x2[4],          0, vp434x2[4]);
+  const __m512i vp0 = VSET(P52_X2[5], P52_X2[0], P52_X2[5], P52_X2[0], P52_X2[5], P52_X2[0], P52_X2[5], P52_X2[0]);
+  const __m512i vp1 = VSET(P52_X2[6], P52_X2[1], P52_X2[6], P52_X2[1], P52_X2[6], P52_X2[1], P52_X2[6], P52_X2[1]);
+  const __m512i vp2 = VSET(P52_X2[7], P52_X2[2], P52_X2[7], P52_X2[2], P52_X2[7], P52_X2[2], P52_X2[7], P52_X2[2]);
+  const __m512i vp3 = VSET(P52_X2[8], P52_X2[3], P52_X2[8], P52_X2[3], P52_X2[8], P52_X2[3], P52_X2[8], P52_X2[3]);
+  const __m512i vp4 = VSET(         0, P52_X2[4],          0, P52_X2[4],          0, P52_X2[4],          0, P52_X2[4]);
   const __m512i fp52_mask = VSET1(FP52_MASK); 
 
   // t = <Z1' | Z1 | Z0' | Z0 | X1' | X1 | X0' | X0>
@@ -4134,11 +4134,11 @@ static void fp2addsub_2x2x2w(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
   __m512i b0 = b->zmm[0], b1 = b->zmm[1], b2 = b->zmm[2], b3 = b->zmm[3], b4 = b->zmm[4];
   __m512i r0, r1, r2, r3, r4, c, smask;
   __m512i t0, t1, t2, t3, t4;
-  const __m512i vp0 = VSET(vp434x2[5], vp434x2[0], vp434x2[5], vp434x2[0], vp434x2[5], vp434x2[0], vp434x2[5], vp434x2[0]);
-  const __m512i vp1 = VSET(vp434x2[6], vp434x2[1], vp434x2[6], vp434x2[1], vp434x2[6], vp434x2[1], vp434x2[6], vp434x2[1]);
-  const __m512i vp2 = VSET(vp434x2[7], vp434x2[2], vp434x2[7], vp434x2[2], vp434x2[7], vp434x2[2], vp434x2[7], vp434x2[2]);
-  const __m512i vp3 = VSET(vp434x2[8], vp434x2[3], vp434x2[8], vp434x2[3], vp434x2[8], vp434x2[3], vp434x2[8], vp434x2[3]);
-  const __m512i vp4 = VSET(         0, vp434x2[4],          0, vp434x2[4],          0, vp434x2[4],          0, vp434x2[4]);
+  const __m512i vp0 = VSET(P52_X2[5], P52_X2[0], P52_X2[5], P52_X2[0], P52_X2[5], P52_X2[0], P52_X2[5], P52_X2[0]);
+  const __m512i vp1 = VSET(P52_X2[6], P52_X2[1], P52_X2[6], P52_X2[1], P52_X2[6], P52_X2[1], P52_X2[6], P52_X2[1]);
+  const __m512i vp2 = VSET(P52_X2[7], P52_X2[2], P52_X2[7], P52_X2[2], P52_X2[7], P52_X2[2], P52_X2[7], P52_X2[2]);
+  const __m512i vp3 = VSET(P52_X2[8], P52_X2[3], P52_X2[8], P52_X2[3], P52_X2[8], P52_X2[3], P52_X2[8], P52_X2[3]);
+  const __m512i vp4 = VSET(         0, P52_X2[4],          0, P52_X2[4],          0, P52_X2[4],          0, P52_X2[4]);
   const __m512i fp52_mask = VSET1(FP52_MASK); 
 
   // r = < C1+D1' | C1+D1 | C0+D0' | C0+D0 | A1+0' | A1+0 | A0+0' | A0+0 >
@@ -4312,11 +4312,11 @@ static void mp2_addsub_2x2x2w(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
   __m512i b0 = b->zmm[0], b1 = b->zmm[1], b2 = b->zmm[2], b3 = b->zmm[3], b4 = b->zmm[4];
   __m512i r0, r1, r2, r3, r4, c;
   __m512i t0, t1, t2, t3, t4;
-  const __m512i vp0 = VSET(vp434x2[5], vp434x2[0], vp434x2[5], vp434x2[0], vp434x2[5], vp434x2[0], vp434x2[5], vp434x2[0]);
-  const __m512i vp1 = VSET(vp434x2[6], vp434x2[1], vp434x2[6], vp434x2[1], vp434x2[6], vp434x2[1], vp434x2[6], vp434x2[1]);
-  const __m512i vp2 = VSET(vp434x2[7], vp434x2[2], vp434x2[7], vp434x2[2], vp434x2[7], vp434x2[2], vp434x2[7], vp434x2[2]);
-  const __m512i vp3 = VSET(vp434x2[8], vp434x2[3], vp434x2[8], vp434x2[3], vp434x2[8], vp434x2[3], vp434x2[8], vp434x2[3]);
-  const __m512i vp4 = VSET(         0, vp434x2[4],          0, vp434x2[4],          0, vp434x2[4],          0, vp434x2[4]);
+  const __m512i vp0 = VSET(P52_X2[5], P52_X2[0], P52_X2[5], P52_X2[0], P52_X2[5], P52_X2[0], P52_X2[5], P52_X2[0]);
+  const __m512i vp1 = VSET(P52_X2[6], P52_X2[1], P52_X2[6], P52_X2[1], P52_X2[6], P52_X2[1], P52_X2[6], P52_X2[1]);
+  const __m512i vp2 = VSET(P52_X2[7], P52_X2[2], P52_X2[7], P52_X2[2], P52_X2[7], P52_X2[2], P52_X2[7], P52_X2[2]);
+  const __m512i vp3 = VSET(P52_X2[8], P52_X2[3], P52_X2[8], P52_X2[3], P52_X2[8], P52_X2[3], P52_X2[8], P52_X2[3]);
+  const __m512i vp4 = VSET(         0, P52_X2[4],          0, P52_X2[4],          0, P52_X2[4],          0, P52_X2[4]);
   const __m512i fp52_mask = VSET1(FP52_MASK); 
 
   // t = < D1' | D1 | D0' | D0 | 2p' | 2p | 2p' | 2p >
@@ -4368,11 +4368,11 @@ static void mp_sub_p2_4x2w(__m512i *r, const __m512i *a, const __m512i *b)
   __m512i a0 = a[0], a1 = a[1], a2 = a[2], a3 = a[3], a4 = a[4];
   __m512i b0 = b[0], b1 = b[1], b2 = b[2], b3 = b[3], b4 = b[4];
   __m512i r0, r1, r2, r3, r4, c;
-  const __m512i vp0 = VSET(vp434x2[5], vp434x2[0], vp434x2[5], vp434x2[0], vp434x2[5], vp434x2[0], vp434x2[5], vp434x2[0]);
-  const __m512i vp1 = VSET(vp434x2[6], vp434x2[1], vp434x2[6], vp434x2[1], vp434x2[6], vp434x2[1], vp434x2[6], vp434x2[1]);
-  const __m512i vp2 = VSET(vp434x2[7], vp434x2[2], vp434x2[7], vp434x2[2], vp434x2[7], vp434x2[2], vp434x2[7], vp434x2[2]);
-  const __m512i vp3 = VSET(vp434x2[8], vp434x2[3], vp434x2[8], vp434x2[3], vp434x2[8], vp434x2[3], vp434x2[8], vp434x2[3]);
-  const __m512i vp4 = VSET(         0, vp434x2[4],          0, vp434x2[4],          0, vp434x2[4],          0, vp434x2[4]);
+  const __m512i vp0 = VSET(P52_X2[5], P52_X2[0], P52_X2[5], P52_X2[0], P52_X2[5], P52_X2[0], P52_X2[5], P52_X2[0]);
+  const __m512i vp1 = VSET(P52_X2[6], P52_X2[1], P52_X2[6], P52_X2[1], P52_X2[6], P52_X2[1], P52_X2[6], P52_X2[1]);
+  const __m512i vp2 = VSET(P52_X2[7], P52_X2[2], P52_X2[7], P52_X2[2], P52_X2[7], P52_X2[2], P52_X2[7], P52_X2[2]);
+  const __m512i vp3 = VSET(P52_X2[8], P52_X2[3], P52_X2[8], P52_X2[3], P52_X2[8], P52_X2[3], P52_X2[8], P52_X2[3]);
+  const __m512i vp4 = VSET(         0, P52_X2[4],          0, P52_X2[4],          0, P52_X2[4],          0, P52_X2[4]);
   const __m512i fp52_mask = VSET1(FP52_MASK); 
 
   // r = a + 2p
@@ -4447,6 +4447,41 @@ static void fp2mix8_2x2x2w(fp4_52 *r, fp4_52 *s, const fp4_52 *a, const fp4_52 *
   r->zmm[0] = r0; r->zmm[1] = r1; r->zmm[2] = r2; r->zmm[3] = r3; r->zmm[4] = r4; 
   s->zmm[0] = s0; s->zmm[1] = s1; s->zmm[2] = s2; s->zmm[3] = s3; s->zmm[4] = s4; 
 }
+static void
+fp4_cond_sub_2p_local(fp4_52 *r, const fp4_52 *a)
+{
+  fp4_52 two_p, diff;
+  __mmask8 borrow_pair, sub_mask;
+
+  fp4_load_scalar(&two_p, P52_X2);
+  borrow_pair = fp4_sub_raw(&diff, a, &two_p);
+  sub_mask = (uint8_t)(~borrow_pair);
+  for (int i = 0; i < 5; i++) {
+    r->zmm[i] = VMBLEND(sub_mask, a->zmm[i], diff.zmm[i]);
+  }
+  r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[4]);
+}
+
+static void
+fp4_add_lazy2p_local(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
+{
+  fp4_52 a_copy, b_copy;
+  const fp4_52 *a_ptr = a;
+  const fp4_52 *b_ptr = b;
+
+  if (r == a) {
+    a_copy = *a;
+    a_ptr = &a_copy;
+  }
+  if (r == b) {
+    b_copy = *b;
+    b_ptr = &b_copy;
+  }
+
+  fp4_add_raw(r, a_ptr, b_ptr);      // inputs [2p], raw sum [4p]
+  fp4_cond_sub_2p_local(r, r);       // output [2p]
+}
+
 // INPUT
 // P           : < XP1' | XP1 | XP0' | XP0 |   ZP1' |  ZP1 |  ZP0' |  ZP0 >
 // OUTPUT 
@@ -4467,7 +4502,7 @@ void get_3_isog_1x2x2x2w(const fp4_52 *P, fp4_52 *C24_A24plus, fp4_52 *coeff1_0)
   vec_blend_4x2w(&t3, &t1, P, 0x0F);      //          t3 = 2X                 | Z             [2p]
   fp2_sqr_2x2x2w(&t3, &t3);           //          t3 = 4X^2               | Z^2           [2p]
   vec_blend_4x2w(&t1, &t3, &t1, 0x0F);     //          t1 = 4X^2               | -4XZ          [2p]
-  fp4_add_mod(&t1, &t1, &t1);               //          t1 = 8X^2               | -8XZ          [2p]
+  fp4_add_lazy2p_local(&t1, &t1, &t1);       //          t1 = 8X^2               | -8XZ          [2p]
   vec_alignr4_4x2w(&t3, &t3);             //         !t3 = Z^2                | 4X^2          [2p]
   fp2mix3_2x2x2w(&t1, &t4, &t3, &t1);       //         !t1 = Z^2                | -8XZ          [2p]
                                         //          t4 = Z^2                | 8X^2          [2p]
@@ -4504,7 +4539,7 @@ void get3isog_trace_tail(const fp4_52 *P,
   vec_blend_4x2w(&t3, &t1, P, 0x0F);
   fp2_sqr_2x2x2w(&t3, &t3);
   vec_blend_4x2w(&t1, &t3, &t1, 0x0F);
-  fp4_add_mod(&t1, &t1, &t1);
+  fp4_add_lazy2p_local(&t1, &t1, &t1);
   vec_alignr4_4x2w(&t3, &t3);
   fp2mix3_2x2x2w(&t1, &t4, &t3, &t1);
   fp2addsub_2x2x2w(&t4, &t4, &t1);
@@ -4539,7 +4574,7 @@ void xTPL_1x2x2x2w(const fp4_52 *P, fp4_52 *Q, const fp4_52 *C24_A24plus)
                                           //  t3 = X                  | (X+Z)^2             [2p]
   fp2addsub_2x2x2w(&t1, &t3, &t1);           //  t1 = 2X                 | 4XZ                 [2p]
   vec_blend_4x2w(&t3, &t2, &t1, 0x0F);       //  t3 = (X+Z)^2            | 4XZ                 [2p]
-  fp4_add_mod(&t3, &t3, &t3);                 //  t3 = 2(X+Z)^2           | 8XZ                 [2p]
+  fp4_add_lazy2p_local(&t3, &t3, &t3);         //  t3 = 2(X+Z)^2           | 8XZ                 [2p]
   fp2mix1_2x2x2w(&t4, &t1, &t2);             //  t4 = (X-Z)^2            | 4XZ                 [2p]
   fp2_mul_2x2x2w(&t4, C24_A24plus, &t4);//  t4 = C(X-Z)^2           | 4AXZ                [2p]
   fp2mix4_2x2x2w(&t1, &t2, &t4, &t2, &t1);     //  t1 = C(X-Z)^2           | 2X                  [2p]
@@ -4548,7 +4583,7 @@ void xTPL_1x2x2x2w(const fp4_52 *P, fp4_52 *Q, const fp4_52 *C24_A24plus)
   // Form the two squared factors for tripling.
   fp2_mul_2x2x2w(&t1, &t1, &t2);         // !t1 = C(X^2-Z^2)^2       | 4X^2                [2p]
   vec_blend_4x2w(&t2, &t3, &t1, 0x0F);       //  t2 = 2(X+Z)^2           | 4X^2                [2p]
-  fp4_add_mod(&t2, &t2, &t3);                 //  t2 = 4(X+Z)^2           | 4X^2+8XZ            [2p]
+  fp4_add_lazy2p_local(&t2, &t2, &t3);         //  t2 = 4(X+Z)^2           | 4X^2+8XZ            [2p]
   fp2mix5_2x2x2w(&t3, &t2, &t4, &t2);         //  t3 = C(X-Z)^2           | 4(X+Z)^2            [2p]
                                           //  t2 = 4AXZ               | 4X^2+8XZ            [2p]
   mp2_addsub_2x2x2w(&t4, &t3, &t2);          // !t4 = C(X-Z)^2+4AXZ      | 4Z^2                [4p]
@@ -4593,7 +4628,7 @@ void xtpl_stage1681_trace(const fp4_52 *P,
   fp2addsub_2x2x2w(&t1, &t3, &t1);
   *t1_after_addsub = t1;
   vec_blend_4x2w(&t3, &t2, &t1, 0x0F);
-  fp4_add_mod(&t3, &t3, &t3);
+  fp4_add_lazy2p_local(&t3, &t3, &t3);
   fp2mix1_2x2x2w(&t4, &t1, &t2);
 
   *t4_pre_mul = t4;
@@ -4605,7 +4640,7 @@ void xtpl_stage1681_trace(const fp4_52 *P,
   fp2_mul_2x2x2w(&t1, &t1, &t2);
   *t1_after_mul2 = t1;
   vec_blend_4x2w(&t2, &t3, &t1, 0x0F);
-  fp4_add_mod(&t2, &t2, &t3);
+  fp4_add_lazy2p_local(&t2, &t2, &t3);
   *t2_after_add = t2;
   fp2mix5_2x2x2w(&t3, &t2, &t4, &t2);
   *t3_after_mix5 = t3;

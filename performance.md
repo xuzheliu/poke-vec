@@ -506,6 +506,32 @@ The current lvl1 optimized protocol path improves all three measured
 paths now both show multi-x speedups against the scalar reference in this
 working tree, while `encrypt` remains the largest individual stage win.
 
+#### 2026-05-30 lazy-reduction environment cross-check
+
+Commands were run sequentially, not concurrently, to check whether an apparent
+protocol-total regression was caused by CPU scheduling or by the current
+`lazy-reduction` code. This short cross-check used unpinned `10`-loop
+`poke-test_poke_lvl1` runs and reports the arithmetic mean of three alternating
+rounds in the order `lazy opt -> lazy ref -> main opt -> main ref`.
+
+| tree/build | keygen cycles/op | encrypt cycles/op | decrypt cycles/op | total cycles/op |
+|---|---:|---:|---:|---:|
+| `lazy-reduction` opt | 43841209.37 | 9149250.67 | 15255524.00 | 68245984.03 |
+| `lazy-reduction` ref | 167699649.10 | 40857495.57 | 58740711.83 | 267297856.50 |
+| `main` opt | 47505994.57 | 9934791.30 | 16835388.03 | 74276173.90 |
+| `main` ref | 167476161.97 | 41059391.47 | 60367709.83 | 268903263.27 |
+
+| comparison | keygen speedup | encrypt speedup | decrypt speedup | total speedup |
+|---|---:|---:|---:|---:|
+| `lazy-reduction` ref/opt | 3.83x | 4.47x | 3.85x | 3.92x |
+| `main` ref/opt | 3.53x | 4.13x | 3.59x | 3.62x |
+
+The `lazy-reduction` and `main` ref rows are essentially the same in this
+cross-check, so the earlier slower ref sample is best treated as benchmark
+noise rather than a ref-side code regression. Use the pinned 100-loop table
+above for stable headline numbers; use this table as a sanity check that the
+uncontrolled run-to-run movement can affect both ref and opt measurements.
+
 ### POKE lvl1 production dlog ladder front-end
 
 Commands:

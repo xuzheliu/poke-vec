@@ -214,14 +214,6 @@ fp4_cond_sub_4p_local(fp4_52 *r, const fp4_52 *a)
     r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[4]);
 }
 
-static void
-fp4_reduce_lt4p_to_p_local(fp4_52 *r, const fp4_52 *a)
-{
-    fp4_cond_sub_p(r, a);
-    fp4_cond_sub_p(r, r);
-    fp4_cond_sub_p(r, r);
-}
-
 void fp2_add_4x1x2w(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b) {
     fp4_add_mod(&r->re, &a->re, &b->re);
     fp4_add_mod(&r->im, &a->im, &b->im);
@@ -589,40 +581,35 @@ static void fp4_permzz32(fp4_52 *r ,const fp4_52 *a)
     r->zmm[3] = _mm512_maskz_permutex_epi64(0x33, a->zmm[3] ,0xEE);
     r->zmm[4] = _mm512_maskz_permutex_epi64(0x33, a->zmm[4] ,0xEE);
 }
-// mixed integer addition and subtration r = <a1+b1 | a0-b0>
-static void fp4_mixaddsub_2x2x2w(fp4_52 *r, const fp4_52 *a, const fp4_52 *b){
-    fp4_52 sum, diff;
-    fp4_sub_mod(&diff, a, b);
-    fp4_add_mod(&sum, a, b);
-     const __mmask8 M_SUM = 0xCC; // lanes 2,3,6,7 -> elements 1 and 3
-    r->zmm[0] = _mm512_mask_blend_epi64(M_SUM, diff.zmm[0], sum.zmm[0]);
-    r->zmm[1] = _mm512_mask_blend_epi64(M_SUM, diff.zmm[1], sum.zmm[1]);
-    r->zmm[2] = _mm512_mask_blend_epi64(M_SUM, diff.zmm[2], sum.zmm[2]);
-    r->zmm[3] = _mm512_mask_blend_epi64(M_SUM, diff.zmm[3], sum.zmm[3]);
-    r->zmm[4] = _mm512_mask_blend_epi64(M_SUM, diff.zmm[4], sum.zmm[4]);
-    // keep padding odd lanes of zmm[4] cleared to zero
-    r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[4]);
-}
 // Assume inputs a and b are in the format of <a1 | a0> and <b1 | b0>. 
 void fp2_mul_2x2x2w(fp4_52 *r, const fp4_52 *a, const fp4_52 *b){   
-    fp4_52 t1, t2,t3;
+    fp4_52 t1, t2, t3;
+    __m512i tt1[19], tt2[19];
+    const __mmask8 M_SUM = 0xCC; // lanes 2,3,6,7 -> fp2 imaginary elements 1 and 3
 
-    fp4_perm1010(&t1,a); // t1 = a0 | a0, inputs [4p]
-    fp4_perm3232(&t2,a); // t2 = a1 | a1, inputs [4p]
-    fp4_perm1032(&t3,b); // t3 = b0 | b1, inputs [4p]
-    fp4_mont_mul(&t1, &t1, b);      // t1 = a0*b1 | a0*b0
-    fp4_mont_mul(&t2, &t2, &t3);      // t2 = a1*b0 | a1*b1
-    fp4_mixaddsub_2x2x2w(r, &t1, &t2);         // r = a1*b0 - a0*b1 | a0*b0 + a1*b1
+    fp4_perm1010(&t1, a);             // t1 = a0 | a0, inputs [4p]
+    fp4_perm3232(&t2, a);             // t2 = a1 | a1, inputs [4p]
+    fp4_perm1032(&t3, b);             // t3 = b0 | b1, inputs [4p]
+    fp4_mul_product(tt1, &t1, b);     // tt1 = a0*b1 | a0*b0
+    fp4_mul_product(tt2, &t2, &t3);   // tt2 = a1*b0 | a1*b1
 
+    // tt1 = a0b1 + a1b0 | a0b0 - a1b1, product-domain [4p] expression.
+    for (int i = 0; i < 19; i++) {
+        __m512i r0 = VSUB(tt1[i], tt2[i]);
+        __m512i r1 = VADD(tt1[i], tt2[i]);
+        tt1[i] = VMBLEND(M_SUM, r0, r1);
+    }
+    fp8_product_normalize_mod_pR(tt1);
+    fp4_rdc_mont_fips_logical(r, tt1); // r = r1 | r0 mod 2p
 }
 void fp2_sqr_2x2x2w(fp4_52 *r, const fp4_52 *a){
-    fp4_52 ar;
-    fp4_52 t1, t2;
-    fp4_reduce_lt4p_to_p_local(&ar, a);
-    fp4_perm1010(&t1,&ar); // t1 = a0 | a0
-    fp4_perm1032(&t2,&ar); // t2 = a0 | a1
-    fp4_add_mod(&t1,&t1,&t2);  // t1 = 2a0 | a0 + a1
-    fp4_permzz32(&t2,&ar);  //t2=0 | a1
-    fp4_sub_mod(&t2,&ar,&t2); // t2 = a1 | a0 - a1
-    fp4_mont_mul(r,&t1,&t2); // r1 = a0*a1
+    fp4_52 t0, t1, t2;
+
+    fp4_perm1010(&t1, a);                 // t1 = a0 | a0, inputs [4p]
+    fp4_perm1032(&t2, a);                 // t2 = a0 | a1, inputs [4p]
+    t0 = t1;
+    fp4_add_raw(&t1, &t0, &t2);           // t1 = 2a0 | a0+a1 [8p], fp4 REDC input
+    fp4_permzz32(&t2, a);                 // t2 = 0 | a1, inputs [4p]
+    fp4_sub_add4p_local(&t2, a, &t2);     // t2 = a1 | a0-a1 [4p], fp4 REDC input
+    fp4_mont_mul(r, &t1, &t2);            // r = 2a0*a1 | (a0+a1)(a0-a1) mod 2p
 }

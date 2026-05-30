@@ -196,7 +196,7 @@ static void
 fp52_normalize_lazy_local(fp52_t out, const fp52_t in)
 {
     memcpy(out, in, sizeof(fp52_t));
-    if (!fp52_lt_p_local(out)) {
+    for (int i = 0; i < 8 && !fp52_lt_p_local(out); i++) {
         fp52_sub_p_once_local(out);
     }
 }
