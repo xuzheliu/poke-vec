@@ -239,7 +239,7 @@ fp2_conj_4x2x1w(fp8_52 *r, const fp8_52 *a)
     fp8_52 neg;
 
     memset(&zero, 0, sizeof(zero));
-    fp8_sub_mod(&neg, &zero, a);
+    fp8_sub_add2p(&neg, &zero, a); // neg [4p], consumed by the next dlog multiplication
 
     for (int i = 0; i < FP52_LIMBS; i++) {
         r->limb[i] = VMBLEND(MASK_HI, a->limb[i], neg.limb[i]); // r = re - im*i
@@ -309,20 +309,12 @@ fp2_is_one_mask_4x2x1w(const fp8_52 *a)
 }
 
 static void
-fp2_mul_red_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
-{
-    fp2_mul_4x2x1w(r, a, b); // r = a*b in four packed fp2 lanes
-    fp8_cond_sub_p(r, r);
-}
-
-static void
 fp2_pow3_4x2x1w(fp8_52 *r, const fp8_52 *a)
 {
     fp8_52 t1;
 
-    fp2_sqr_4x2x1w(&t1, a);         // t1 = a^2
-    fp8_cond_sub_p(&t1, &t1);
-    fp2_mul_red_4x2x1w(r, &t1, a);  // r  = a^3
+    fp2_sqr_4x2x1w(&t1, a);         // t1 = a^2 [2p]
+    fp2_mul_4x2x1w(r, &t1, a);      // r  = a^3 [2p]
 }
 
 static void
@@ -330,11 +322,9 @@ fp2_pow5_4x2x1w(fp8_52 *r, const fp8_52 *a)
 {
     fp8_52 t1;
 
-    fp2_sqr_4x2x1w(&t1, a);           // t1 = a^2
-    fp8_cond_sub_p(&t1, &t1);
-    fp2_sqr_4x2x1w(&t1, &t1);         // t1 = a^4
-    fp8_cond_sub_p(&t1, &t1);
-    fp2_mul_red_4x2x1w(r, &t1, a);    // r  = a^5
+    fp2_sqr_4x2x1w(&t1, a);           // t1 = a^2 [2p]
+    fp2_sqr_4x2x1w(&t1, &t1);         // t1 = a^4 [2p]
+    fp2_mul_4x2x1w(r, &t1, a);        // r  = a^5 [2p]
 }
 
 static void
@@ -361,7 +351,7 @@ fp2_power_by_digit_4x2x1w(fp8_52 *r, const fp8_52 *base, const uint8_t digit[4],
 
         fp2_select_4x2x1w(r, r, &pow, mask); // r[lane] = base^digit[lane] when digit == i
         if (i + 1 < radix) {
-            fp2_mul_red_4x2x1w(&next, &pow, base); // next = base^(i+1)
+            fp2_mul_4x2x1w(&next, &pow, base); // next = base^(i+1) [2p]
             pow = next;
         }
     }
@@ -381,20 +371,18 @@ fp2_factor_and_pow_radix_4x2x1w(fp8_52 *factor,
     fp8_52 t1, t2, t3, t4;
 
     fp2_set_one_4x2x1w(factor); // factor = base^0
-    fp2_sqr_4x2x1w(&t1, base);  // t1 = base^2
-    fp8_cond_sub_p(&t1, &t1);
+    fp2_sqr_4x2x1w(&t1, base);  // t1 = base^2 [2p]
     fp2_select_4x2x1w(factor, factor, base, dlog_digit_mask_4x(digit, 1));
     fp2_select_4x2x1w(factor, factor, &t1, dlog_digit_mask_4x(digit, 2));
 
     if (radix == 3) {
-        fp2_mul_red_4x2x1w(next, &t1, base); // next = base^3
+        fp2_mul_4x2x1w(next, &t1, base); // next = base^3 [2p]
         return;
     }
 
-    fp2_mul_red_4x2x1w(&t2, &t1, base); // t2 = base^3
-    fp2_sqr_4x2x1w(&t3, &t1);           // t3 = base^4
-    fp8_cond_sub_p(&t3, &t3);
-    fp2_mul_red_4x2x1w(&t4, &t3, base); // t4 = base^5
+    fp2_mul_4x2x1w(&t2, &t1, base); // t2 = base^3 [2p]
+    fp2_sqr_4x2x1w(&t3, &t1);       // t3 = base^4 [2p]
+    fp2_mul_4x2x1w(&t4, &t3, base); // t4 = base^5 [2p]
 
     fp2_select_4x2x1w(factor, factor, &t2, dlog_digit_mask_4x(digit, 3));
     fp2_select_4x2x1w(factor, factor, &t3, dlog_digit_mask_4x(digit, 4));
@@ -420,7 +408,7 @@ fp2_dlog_pe_rec_4x2x1w(uint8_t digits[][4],
         for (int i = 1; i < radix; i++) {
             unsigned mask;
 
-            fp2_mul_red_4x2x1w(&cur, &cur, &pows_g[stacklen - 1]); // cur = f * g^(-i)
+            fp2_mul_4x2x1w(&cur, &cur, &pows_g[stacklen - 1]); // cur = f * g^(-i) [2p]
             mask = fp2_is_one_mask_4x2x1w(&cur) & ~found;
             for (int lane = 0; lane < 4; lane++) {
                 digit[lane] = dlog_select_u8(digit[lane], (uint8_t)i, (mask >> lane) & 1u);
@@ -433,7 +421,7 @@ fp2_dlog_pe_rec_4x2x1w(uint8_t digits[][4],
             fp8_52 next_g;
 
             fp2_factor_and_pow_radix_4x2x1w(&factor, &next_g, &pows_g[j], digit, radix);
-            fp2_mul_red_4x2x1w(&pows_f[j], &pows_f[j], &factor); // pows_f[j] *= pows_g[j]^digit
+            fp2_mul_4x2x1w(&pows_f[j], &pows_f[j], &factor);   // pows_f[j] *= pows_g[j]^digit [2p]
             pows_g[j] = next_g;                                  // pows_g[j] ^= radix
         }
 
@@ -605,7 +593,7 @@ mp4_add_weighted_3digits_and_pow_4x2x1w(mp4_64_t *acc, fp8_52 *r, const fp2_t *g
         mp4_add(acc, acc, &term);
 
         fp2_power_by_digit_4x2x1w(&factor, &base, digits[i], 3); // factor = base^digits3[i]
-        fp2_mul_red_4x2x1w(r, r, &factor);                      // r *= factor
+        fp2_mul_4x2x1w(r, r, &factor);                          // r *= factor [2p]
 
         if (i + 1 < POWER_OF_3) {
             mp_mul3(weight, weight, NWORDS_ORDER);
@@ -670,7 +658,7 @@ fp2_dlog_35_4x(digit_t *scal[4], const fp2_t f[4], const fp2_t *g)
     mp4_zero(&acc);
     mp4_add_weighted_3digits_and_pow_4x2x1w(&acc, &t, g, digits3); // acc += a3, t = g^a3
     fp2_conj_4x2x1w(&t_inv, &t);                                  // t_inv = g^-a3
-    fp2_mul_red_4x2x1w(&f5, &f4, &t_inv);                         // f5 = f * g^-a3
+    fp2_mul_4x2x1w(&f5, &f4, &t_inv);                             // f5 = f * g^-a3 [2p]
 
     ok5 = fp2_dlog_pe_digits_4x2x1w(digits5, &f5, &g5, POWER_OF_5, 5);
     mp4_add_weighted_digits(&acc, digits5, POWER_OF_5, 5, THREEpF);

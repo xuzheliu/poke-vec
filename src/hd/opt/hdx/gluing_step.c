@@ -51,6 +51,15 @@ gluing_get_logical_channel_8x1x1w(fp2_52t *r, const vfp2_t *a, int logical)
     get_channel_8x1w(r->im, &a->im, ch);
 }
 
+static void
+gluing_vfp2_reduce_lt8p_to_lt2p(vfp2_t *r)
+{
+    fp8_cond_sub_4p(&r->re, &r->re);
+    fp8_cond_sub_2p(&r->re, &r->re);
+    fp8_cond_sub_4p(&r->im, &r->im);
+    fp8_cond_sub_2p(&r->im, &r->im);
+}
+
 // INPUT  a[0..3] : logical channels 3..0.
 // OUTPUT r       : a0 | a1 | a2 | a3, with re in even lanes and im in odd lanes.
 static void
@@ -101,49 +110,38 @@ jac_addcomponents_4x2x1w(fp8_52 *U,
 {
     fp8_52 t0, t1, t2, t3, t4, t5, t6;
 
-    fp2_sqr_4x2x1w(&t0, PZ);            // t0 = z1^2
-    fp8_cond_sub_p(&t0, &t0);
-    fp2_sqr_4x2x1w(&t1, QZ);            // t1 = z2^2
-    fp8_cond_sub_p(&t1, &t1);
-    fp2_mul_4x2x1w(&t2, PX, &t1);       // t2 = x1*z2^2
-    fp8_cond_sub_p(&t2, &t2);
-    fp2_mul_4x2x1w(&t3, &t0, QX);       // t3 = z1^2*x2
-    fp8_cond_sub_p(&t3, &t3);
+    fp2_sqr_4x2x1w(&t0, PZ);            // t0 = z1^2 [2p]
+    fp2_sqr_4x2x1w(&t1, QZ);            // t1 = z2^2 [2p]
+    fp2_mul_4x2x1w(&t2, PX, &t1);       // t2 = x1*z2^2 [2p]
+    fp2_mul_4x2x1w(&t3, &t0, QX);       // t3 = z1^2*x2 [2p]
 
-    fp2_mul_4x2x1w(&t4, PY, QZ);        // t4 = y1*z2
-    fp8_cond_sub_p(&t4, &t4);
-    fp2_mul_4x2x1w(&t4, &t4, &t1);      // t4 = y1*z2^3
-    fp8_cond_sub_p(&t4, &t4);
-    fp2_mul_4x2x1w(&t5, PZ, QY);        // t5 = z1*y2
-    fp8_cond_sub_p(&t5, &t5);
-    fp2_mul_4x2x1w(&t5, &t5, &t0);      // t5 = z1^3*y2
-    fp8_cond_sub_p(&t5, &t5);
+    fp2_mul_4x2x1w(&t4, PY, QZ);        // t4 = y1*z2 [2p]
+    fp2_mul_4x2x1w(&t4, &t4, &t1);      // t4 = y1*z2^3 [2p]
+    fp2_mul_4x2x1w(&t5, PZ, QY);        // t5 = z1*y2 [2p]
+    fp2_mul_4x2x1w(&t5, &t5, &t0);      // t5 = z1^3*y2 [2p]
 
-    fp2_mul_4x2x1w(&t0, &t0, &t1);      // t0 = (z1*z2)^2
-    fp8_cond_sub_p(&t0, &t0);
-    fp2_mul_4x2x1w(&t6, &t4, &t5);      // t6 = (z1*z2)^3*y1*y2
-    fp8_cond_sub_p(&t6, &t6);
-    fp2_add_4x2x1w(V, &t6, &t6);        // V  = 2*(z1*z2)^3*y1*y2
+    fp2_mul_4x2x1w(&t0, &t0, &t1);      // t0 = (z1*z2)^2 [2p]
+    fp2_mul_4x2x1w(&t6, &t4, &t5);      // t6 = (z1*z2)^3*y1*y2 [2p]
+    fp2_add_4x2x1w_raw(V, &t6, &t6);    // V  = 2*(z1*z2)^3*y1*y2 [4p]
+    fp8_cond_sub_2p(V, V);              // V [2p]
 
-    fp2_sqr_4x2x1w(&t4, &t4);           // t4 = y1^2*z2^6
-    fp8_cond_sub_p(&t4, &t4);
-    fp2_sqr_4x2x1w(&t5, &t5);           // t5 = z1^6*y2^2
-    fp8_cond_sub_p(&t5, &t5);
-    fp2_add_4x2x1w(&t4, &t4, &t5);      // t4 = z1^6*y2^2 + y1^2*z2^6
-    fp2_add_4x2x1w(&t5, &t2, &t3);      // t5 = x1*z2^2 + z1^2*x2
-    fp2_add_4x2x1w(&t6, &t3, &t3);      // t6 = 2*z1^2*x2
-    fp2_sub_4x2x1w(&t6, &t5, &t6);      // t6 = lambda = x1*z2^2 - z1^2*x2
-    fp2_sqr_4x2x1w(&t6, &t6);           // t6 = lambda^2
-    fp8_cond_sub_p(&t6, &t6);
+    fp2_sqr_4x2x1w(&t4, &t4);           // t4 = y1^2*z2^6 [2p]
+    fp2_sqr_4x2x1w(&t5, &t5);           // t5 = z1^6*y2^2 [2p]
+    fp2_add_4x2x1w_raw(&t4, &t4, &t5);  // t4 = z1^6*y2^2 + y1^2*z2^6 [4p]
+    fp8_cond_sub_2p(&t4, &t4);          // t4 [2p]
+    fp2_add_4x2x1w_raw(&t5, &t2, &t3);  // t5 = x1*z2^2 + z1^2*x2 [4p]
+    fp8_cond_sub_2p(&t5, &t5);          // t5 [2p]
+    fp2_add_4x2x1w_raw(&t6, &t3, &t3);  // t6 = 2*z1^2*x2 [4p]
+    fp8_cond_sub_2p(&t6, &t6);          // t6 [2p]
+    fp2_sub_4x2x1w_add2p(&t6, &t5, &t6); // t6 = lambda = x1*z2^2 - z1^2*x2 [4p], consumed by sqr
+    fp2_sqr_4x2x1w(&t6, &t6);           // t6 = lambda^2 [2p]
 
-    fp2_mul_4x2x1w(&t1, A, &t0);        // t1 = A*(z1*z2)^2
-    fp8_cond_sub_p(&t1, &t1);
-    fp2_add_4x2x1w(&t1, &t5, &t1);      // t1 = gamma = A*(z1*z2)^2 + x1*z2^2 + z1^2*x2
-    fp2_mul_4x2x1w(&t1, &t1, &t6);      // t1 = gamma*lambda^2
-    fp8_cond_sub_p(&t1, &t1);
-    fp2_sub_4x2x1w(U, &t4, &t1);        // U  = t4 - gamma*lambda^2
-    fp2_mul_4x2x1w(W, &t6, &t0);        // W  = (z1*z2)^2*lambda^2
-    fp8_cond_sub_p(W, W);
+    fp2_mul_4x2x1w(&t1, A, &t0);        // t1 = A*(z1*z2)^2 [2p]
+    fp2_add_4x2x1w_raw(&t1, &t5, &t1);  // t1 = gamma = A*(z1*z2)^2 + x1*z2^2 + z1^2*x2 [4p]
+    fp2_mul_4x2x1w(&t1, &t1, &t6);      // t1 = gamma*lambda^2 [2p]
+    fp2_sub_4x2x1w_add2p(U, &t4, &t1);  // U  = t4 - gamma*lambda^2 [4p]
+    fp8_cond_sub_2p(U, U);              // U [2p]
+    fp2_mul_4x2x1w(W, &t6, &t0);        // W  = (z1*z2)^2*lambda^2 [2p]
 }
 
 static void
@@ -421,10 +419,12 @@ gluing_changeofbasis_1x8x1x1w(vfp2_t out[HD_THETA_MATRIX_4X_ROWS][HD_THETA_MATRI
 
 // INPUT  P : ProductToTheta 2x operands, indexed by HD_THETA_PRODUCT_*.
 // OUTPUT out            : channels 7..0 = x0 | y0 | z0 | t0 | x1 | y1 | z1 | t1.
-void
-gluing_product_to_theta_2x(theta_point_2x52_t *out,
-                           const vfp2_t P[HD_THETA_PRODUCT_2X_WORDS],
-                           const vfp2_t N[HD_THETA_MATRIX_COLUMNS])
+//                         Components are below < 8p>; callers must immediately
+//                         consume them through fp2_mul/sqr or explicitly reduce.
+static void
+gluing_product_to_theta_2x_lazy(theta_point_2x52_t *out,
+                                const vfp2_t P[HD_THETA_PRODUCT_2X_WORDS],
+                                const vfp2_t N[HD_THETA_MATRIX_COLUMNS])
 {
     vfp2_t product, coord, acc, term;
 
@@ -435,15 +435,24 @@ gluing_product_to_theta_2x(theta_point_2x52_t *out,
 
     gluing_broadcast_product_coord_2x(&coord, &product, 1);
     fp2_mul_8x1x1w(&term, &coord, &N[1]);
-    fp2_add_8x1x1w(&acc, &acc, &term);
+    fp2_add_8x1x1w_raw(&acc, &acc, &term);    // acc [4p]
 
     gluing_broadcast_product_coord_2x(&coord, &product, 2);
     fp2_mul_8x1x1w(&term, &coord, &N[2]);
-    fp2_add_8x1x1w(&acc, &acc, &term);
+    fp2_add_8x1x1w_raw(&acc, &acc, &term);    // acc [6p]
 
     gluing_broadcast_product_coord_2x(&coord, &product, 3);
     fp2_mul_8x1x1w(&term, &coord, &N[3]);
-    fp2_add_8x1x1w(&out->c, &acc, &term);
+    fp2_add_8x1x1w_raw(&out->c, &acc, &term); // out [8p]
+}
+
+void
+gluing_product_to_theta_2x(theta_point_2x52_t *out,
+                           const vfp2_t P[HD_THETA_PRODUCT_2X_WORDS],
+                           const vfp2_t N[HD_THETA_MATRIX_COLUMNS])
+{
+    gluing_product_to_theta_2x_lazy(out, P, N);
+    gluing_vfp2_reduce_lt8p_to_lt2p(&out->c); // Public ProductToTheta output [2p]
 }
 
 // INPUT  P              : ProductToTheta 2x operands, indexed by HD_THETA_PRODUCT_*.
@@ -487,8 +496,8 @@ gluing_codomain_lowlat_1x8x1x1w(vfp2_t *out,
         t4.re.limb[i] = VPERMV(cdab, t3.re.limb[i]);
         t4.im.limb[i] = VPERMV(cdab, t3.im.limb[i]);
     }
-    fp2_add_8x1x1w(&t1.c, &t3, &t4);                 // t1 = xy+zw contributions
-    fp2_sub_8x1x1w(&t5, &t3, &t4);                   // t5 = xy-zw contributions
+    fp2_add_8x1x1w_raw(&t1.c, &t3, &t4);             // t1 [4p] = xy+zw contributions, consumed by final mul
+    fp2_sub_8x1x1w_add2p(&t5, &t3, &t4);             // t5 [4p] = xy-zw contributions, consumed by final mul
     for (int i = 0; i < FP52_LIMBS; i++) {
         t4.re.limb[i] = VPERMV(coord_diff_idx, t5.re.limb[i]);
         t4.im.limb[i] = VPERMV(coord_diff_idx, t5.im.limb[i]);
@@ -593,8 +602,8 @@ gluing_eval_components_2x(theta_point_2x52_t *out,
         pair.re.limb[i] = VPERMV(cdab, T.c.re.limb[i]);
         pair.im.limb[i] = VPERMV(cdab, T.c.im.limb[i]);
     }
-    fp2_add_8x1x1w(&sum, &T.c, &pair);
-    fp2_sub_8x1x1w(&diff, &T.c, &pair);
+    fp2_add_8x1x1w_raw(&sum, &T.c, &pair);           // sum [4p], consumed by yyxx mul
+    fp2_sub_8x1x1w_add2p(&diff, &T.c, &pair);        // diff [4p], consumed by yyxx mul
     for (int i = 0; i < FP52_LIMBS; i++) {
         diff_aligned.re.limb[i] = VPERMV(coord_diff_idx, diff.re.limb[i]);
         diff_aligned.im.limb[i] = VPERMV(coord_diff_idx, diff.im.limb[i]);
@@ -670,7 +679,7 @@ gluing_eval_special_2x(theta_point_2x52_t *out,
     const __m512i cdab = VSET(5, 4, 7, 6, 1, 0, 3, 2);
     const __m512i coord_diff_idx = VSET(7, 6, 7, 6, 3, 2, 3, 2);
 
-    gluing_product_to_theta_2x(&t1, P, N);             // t1 = ProductToTheta(P, N)
+    gluing_product_to_theta_2x_lazy(&t1, P, N);        // t1 [8p], consumed by sqr
     fp2_sqr_8x1x1w(&t1.c, &t1.c);                     // t1 = S(t1)
 
     // t2 = H(t1), channels 7..0 stay x0|y0|z0|t0|x1|y1|z1|t1.
@@ -690,8 +699,8 @@ gluing_eval_special_2x(theta_point_2x52_t *out,
         pair.re.limb[i] = VPERMV(cdab, t2.c.re.limb[i]);
         pair.im.limb[i] = VPERMV(cdab, t2.c.im.limb[i]);
     }
-    fp2_add_8x1x1w(&sum, &t2.c, &pair);               // sum  = xy+zt contributions
-    fp2_sub_8x1x1w(&diff, &t2.c, &pair);              // diff = xy-zt contributions
+    fp2_add_8x1x1w_raw(&sum, &t2.c, &pair);           // sum [4p], consumed by frame mul
+    fp2_sub_8x1x1w_add2p(&diff, &t2.c, &pair);        // diff [4p], consumed by frame mul
     for (int i = 0; i < FP52_LIMBS; i++) {
         diff_aligned.re.limb[i] = VPERMV(coord_diff_idx, diff.re.limb[i]);
         diff_aligned.im.limb[i] = VPERMV(coord_diff_idx, diff.im.limb[i]);
@@ -760,25 +769,27 @@ gluing_product_to_theta_4x(vfp2_t out[HD_THETA_POINT_4X_WORDS],
         t1.im.limb[i] = VPERMV(odd_coord, xy.im.limb[i]);
     }
     fp2_mul_8x1x1w(&t4, &t1, &N[HD_THETA_MATRIX_XY][1]);
-    fp2_add_8x1x1w(&t2, &t2, &t4);                   // t2 += y contribution to output x/y
+    fp2_add_8x1x1w_raw(&t2, &t2, &t4);               // t2 [4p]
     fp2_mul_8x1x1w(&t4, &t1, &N[HD_THETA_MATRIX_ZT][1]);
-    fp2_add_8x1x1w(&t3, &t3, &t4);                   // t3 += y contribution to output z/t
+    fp2_add_8x1x1w_raw(&t3, &t3, &t4);               // t3 [4p]
 
     for (int i = 0; i < FP52_LIMBS; i++) {
         t1.re.limb[i] = VPERMV(even_coord, zt.re.limb[i]);
         t1.im.limb[i] = VPERMV(even_coord, zt.im.limb[i]);
     }
     fp2_mul_8x1x1w(&t4, &t1, &N[HD_THETA_MATRIX_XY][2]);
-    fp2_add_8x1x1w(&t2, &t2, &t4);                   // t2 += z contribution to output x/y
+    fp2_add_8x1x1w_raw(&t2, &t2, &t4);               // t2 [6p]
     fp2_mul_8x1x1w(&t4, &t1, &N[HD_THETA_MATRIX_ZT][2]);
-    fp2_add_8x1x1w(&t3, &t3, &t4);                   // t3 += z contribution to output z/t
+    fp2_add_8x1x1w_raw(&t3, &t3, &t4);               // t3 [6p]
 
     for (int i = 0; i < FP52_LIMBS; i++) {
         t1.re.limb[i] = VPERMV(odd_coord, zt.re.limb[i]);
         t1.im.limb[i] = VPERMV(odd_coord, zt.im.limb[i]);
     }
     fp2_mul_8x1x1w(&t4, &t1, &N[HD_THETA_MATRIX_XY][3]);
-    fp2_add_8x1x1w(&out[HD_THETA_4X_XY], &t2, &t4);
+    fp2_add_8x1x1w_raw(&out[HD_THETA_4X_XY], &t2, &t4); // out xy [8p]
+    gluing_vfp2_reduce_lt8p_to_lt2p(&out[HD_THETA_4X_XY]);
     fp2_mul_8x1x1w(&t4, &t1, &N[HD_THETA_MATRIX_ZT][3]);
-    fp2_add_8x1x1w(&out[HD_THETA_4X_ZT], &t3, &t4);
+    fp2_add_8x1x1w_raw(&out[HD_THETA_4X_ZT], &t3, &t4); // out zt [8p]
+    gluing_vfp2_reduce_lt8p_to_lt2p(&out[HD_THETA_4X_ZT]);
 }

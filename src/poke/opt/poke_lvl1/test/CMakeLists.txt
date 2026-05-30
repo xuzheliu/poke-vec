@@ -81,6 +81,7 @@ add_executable(poke-encrypt-profile_${SVARIANT_LOWER}
 )
 target_include_directories(poke-encrypt-profile_${SVARIANT_LOWER} PRIVATE
     ${POKE_LVL1_TEST_INCLUDE_DIRS}
+    ${INC_HD_OPT}
     ${INC_KLPT}
 )
 target_compile_definitions(poke-encrypt-profile_${SVARIANT_LOWER} PRIVATE
@@ -121,6 +122,23 @@ poke_lvl1_set_test_labels(poke-encrypt-vec-tail.test "poke;poke_lvl1;vector;encr
 
 poke_lvl1_add_opt_test(poke-encrypt-biscalar-tail.test poke-encrypt-biscalar-tail-test.c 6)
 poke_lvl1_set_test_labels(poke-encrypt-biscalar-tail.test "poke;poke_lvl1;vector;encrypt-tail;opt")
+
+poke_lvl1_add_opt_test(xdbmul-protocol-input.test xdbmul-protocol-input-test.c 3)
+if(NOT MSVC)
+    target_link_options(xdbmul-protocol-input.test_${SVARIANT_LOWER} PRIVATE
+        -Wl,--wrap=xDBLMUL_1x4x2x1w_package
+        -Wl,--wrap=xDBLMUL_2x4x1x1w
+    )
+endif()
+poke_lvl1_set_test_labels(xdbmul-protocol-input.test "poke;poke_lvl1;vector;ec-protocol-shaped;opt")
+
+poke_lvl1_add_opt_test(cubical-postmix-protocol-input.test cubical-postmix-protocol-input-test.c 2)
+if(NOT MSVC)
+    target_link_options(cubical-postmix-protocol-input.test_${SVARIANT_LOWER} PRIVATE
+        -Wl,--wrap=cubical_ladder2x_m0_2x4x1x1w
+    )
+endif()
+poke_lvl1_set_test_labels(cubical-postmix-protocol-input.test "poke;poke_lvl1;vector;ec-protocol-shaped;opt")
 
 poke_lvl1_add_opt_test(poke-encrypt-full-diff.test poke-encrypt-full-diff.c 1)
 poke_lvl1_set_test_labels(poke-encrypt-full-diff.test "poke;poke_lvl1;vector;full-differential;opt")

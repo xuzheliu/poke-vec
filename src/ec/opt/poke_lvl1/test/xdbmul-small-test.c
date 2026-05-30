@@ -13,7 +13,8 @@
 #include <curve.h>
 
 enum {
-    XDBLMUL_SMALL_BITS = POWER_OF_2
+    XDBLMUL_SMALL_BITS = POWER_OF_2,
+    XDBLMUL_PROTOCOL_BITS = THREE_FIVE_bitlen
 };
 
 static void
@@ -346,14 +347,45 @@ test_random(unsigned loops)
     return 1;
 }
 
+static int
+test_protocol_width(unsigned loops)
+{
+    digit_t k[2][NWORDS_ORDER], l[2][NWORDS_ORDER];
+    unsigned kbits[2] = { XDBLMUL_PROTOCOL_BITS, XDBLMUL_PROTOCOL_BITS };
+
+    for (unsigned round = 0; round < loops; round++) {
+        for (int lane = 0; lane < 2; lane++) {
+            randombytes((unsigned char *)k[lane], sizeof(k[lane]));
+            randombytes((unsigned char *)l[lane], sizeof(l[lane]));
+            mask_scalar_to_bits(k[lane], XDBLMUL_PROTOCOL_BITS);
+            mask_scalar_to_bits(l[lane], XDBLMUL_PROTOCOL_BITS);
+            k[lane][0] |= 2;
+            l[lane][0] |= 2;
+        }
+
+        if (!run_1x4_case("three-five-width", k[0], l[0], XDBLMUL_PROTOCOL_BITS)) {
+            printf("1x4 protocol-width round %u failed\n", round);
+            return 0;
+        }
+        if (!run_2x4_case("three-five-width", k, l, kbits)) {
+            printf("2x4 protocol-width round %u failed\n", round);
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
 int
 main(int argc, char **argv)
 {
     unsigned loops = 20;
+    unsigned protocol_loops;
 
     if (argc > 1) {
         loops = (unsigned)atoi(argv[1]);
     }
+    protocol_loops = (loops < 3) ? loops : 3;
 
     if (!test_kats()) {
         return 1;
@@ -361,7 +393,11 @@ main(int argc, char **argv)
     if (!test_random(loops)) {
         return 1;
     }
+    if (!test_protocol_width(protocol_loops)) {
+        return 1;
+    }
 
-    printf("xDBLMUL_1x_4x2x1w / xDBLMUL_1x4x2x1w / xDBLMUL_2x_4x2x1w / xDBLMUL_2x4x1x1w correctness: PASS (%u random rounds)\n", loops);
+    printf("xDBLMUL_1x_4x2x1w / xDBLMUL_1x4x2x1w / xDBLMUL_2x_4x2x1w / xDBLMUL_2x4x1x1w correctness: PASS (%u random rounds, %u protocol-width rounds)\n",
+           loops, protocol_loops);
     return 0;
 }

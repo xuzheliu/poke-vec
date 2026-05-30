@@ -37,6 +37,47 @@ fp52_lt_p(const fp52_t a)
 }
 
 static int
+fp52_lt_2p(const fp52_t a)
+{
+    for (int i = FP52_LIMBS - 1; i >= 0; i--) {
+        if (a[i] < P52_X2[i]) {
+            return 1;
+        }
+        if (a[i] > P52_X2[i]) {
+            return 0;
+        }
+    }
+    return 0;
+}
+
+static void
+fp52_sub_p_once(fp52_t a)
+{
+    uint64_t borrow = 0;
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        const uint64_t bi = P52[i] + borrow;
+
+        if (a[i] >= bi) {
+            a[i] -= bi;
+            borrow = 0;
+        } else {
+            a[i] = (a[i] + (1ULL << FP52_RADIX)) - bi;
+            borrow = 1;
+        }
+    }
+}
+
+static void
+fp52_normalize_lazy(fp52_t out, const fp52_t in)
+{
+    memcpy(out, in, sizeof(fp52_t));
+    if (!fp52_lt_p(out)) {
+        fp52_sub_p_once(out);
+    }
+}
+
+static int
 fp52_is_zero(const fp52_t a)
 {
     for (int i = 0; i < FP52_LIMBS; i++) {
@@ -125,18 +166,21 @@ unpack_fp2_2x4x1(fp2_t out[2], const fp8_52 *packed, const char *label, const ch
     for (int idx = 0; idx < 2; idx++) {
         const int re_lane = 4 * idx;
         const int im_lane = re_lane + 2;
+        fp52_t re, im;
 
-        if (!fp52_lt_p(lanes[re_lane])) {
-            printf("[FAIL] %s %s lane %d re is not strictly less than p\n", label, op, idx);
+        if (!fp52_lt_2p(lanes[re_lane])) {
+            printf("[FAIL] %s %s lane %d re is not below 2p\n", label, op, idx);
             ok = 0;
         }
-        if (!fp52_lt_p(lanes[im_lane])) {
-            printf("[FAIL] %s %s lane %d im is not strictly less than p\n", label, op, idx);
+        if (!fp52_lt_2p(lanes[im_lane])) {
+            printf("[FAIL] %s %s lane %d im is not below 2p\n", label, op, idx);
             ok = 0;
         }
 
-        mp_52to64(&out[idx].re, &lanes[re_lane]);
-        mp_52to64(&out[idx].im, &lanes[im_lane]);
+        fp52_normalize_lazy(re, lanes[re_lane]);
+        fp52_normalize_lazy(im, lanes[im_lane]);
+        mp_52to64(&out[idx].re, &re);
+        mp_52to64(&out[idx].im, &im);
     }
 
     return ok;
@@ -164,9 +208,9 @@ check_result(const fp2_t expected[2], const fp8_52 *packed, const char *label, c
 static int
 run_case(const fp2_t a64[2], const fp2_t b64[2], const char *label)
 {
-    fp2_t add_ref[2], sub_ref[2], mul_ref[2], sqr_ref[2];
+    fp2_t add_ref[2], sub_ref[2], mul_ref[2], sqr_ref[2], sqr_mul_ref[2];
     fp2_52t a52[2], b52[2];
-    fp8_52 va, vb, vr;
+    fp8_52 va, vb, vr, vs;
     int ok = 1;
 
     for (int idx = 0; idx < 2; idx++) {
@@ -174,6 +218,7 @@ run_case(const fp2_t a64[2], const fp2_t b64[2], const char *label)
         fp2_sub(&sub_ref[idx], &a64[idx], &b64[idx]);
         fp2_mul(&mul_ref[idx], &a64[idx], &b64[idx]);
         fp2_sqr(&sqr_ref[idx], &a64[idx]);
+        fp2_mul(&sqr_mul_ref[idx], &sqr_ref[idx], &sqr_ref[idx]);
         mp_64to52(&a52[idx].re, &a64[idx].re);
         mp_64to52(&a52[idx].im, &a64[idx].im);
         mp_64to52(&b52[idx].re, &b64[idx].re);
@@ -194,6 +239,10 @@ run_case(const fp2_t a64[2], const fp2_t b64[2], const char *label)
 
     fp2_sqr_2x4x1w(&vr, &va);
     ok &= check_result(sqr_ref, &vr, label, "sqr");
+
+    vs = vr;
+    fp2_mul_2x4x1w(&vr, &vs, &vs);
+    ok &= check_result(sqr_mul_ref, &vr, label, "lazy-sqr-mul");
 
     fp2_add_2x4x1w(&va, &va, &vb);
     ok &= check_result(add_ref, &va, label, "alias-add-left");

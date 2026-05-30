@@ -160,13 +160,6 @@ fp2_64to52(fp2_52t *out, const fp2_t *in)
     mp_64to52(&out->im, &in->im);
 }
 
-static void
-fp2_52to64(fp2_t *out, const fp2_52t *in)
-{
-    mp_52to64(&out->re, &in->re);
-    mp_52to64(&out->im, &in->im);
-}
-
 static int
 fp52_lt_p_local(const fp52_t a)
 {
@@ -179,6 +172,44 @@ fp52_lt_p_local(const fp52_t a)
         }
     }
     return 0;
+}
+
+static void
+fp52_sub_p_once_local(fp52_t a)
+{
+    uint64_t borrow = 0;
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        const uint64_t bi = P52[i] + borrow;
+
+        if (a[i] >= bi) {
+            a[i] -= bi;
+            borrow = 0;
+        } else {
+            a[i] = (a[i] + (1ULL << FP52_RADIX)) - bi;
+            borrow = 1;
+        }
+    }
+}
+
+static void
+fp52_normalize_lazy_local(fp52_t out, const fp52_t in)
+{
+    memcpy(out, in, sizeof(fp52_t));
+    for (int i = 0; i < 8 && !fp52_lt_p_local(out); i++) {
+        fp52_sub_p_once_local(out);
+    }
+}
+
+static void
+fp2_52to64(fp2_t *out, const fp2_52t *in)
+{
+    fp52_t re, im;
+
+    fp52_normalize_lazy_local(re, in->re);
+    fp52_normalize_lazy_local(im, in->im);
+    mp_52to64(&out->re, &re);
+    mp_52to64(&out->im, &im);
 }
 
 static int
@@ -200,6 +231,33 @@ check_fp8_52_strict_local(const char *label, const fp8_52 *a)
 {
     if (!fp8_52_is_strict_local(a)) {
         printf("%s is not strictly reduced\n", label);
+        return 0;
+    }
+    return 1;
+}
+
+static int
+fp8_52_is_lt2p_local(const fp8_52 *a)
+{
+    fp52_t lane;
+
+    for (int ch = 0; ch < 8; ch++) {
+        get_channel_8x1w(lane, a, ch);
+        if (!fp52_lt_p_local(lane)) {
+            fp52_sub_p_once_local(lane);
+            if (!fp52_lt_p_local(lane)) {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
+static int
+check_fp8_52_lt2p_local(const char *label, const fp8_52 *a)
+{
+    if (!fp8_52_is_lt2p_local(a)) {
+        printf("%s is not reduced below 2p\n", label);
         return 0;
     }
     return 1;
@@ -3590,8 +3648,8 @@ main(int argc, char **argv)
 
     pack_1x4(&N4, &A[0].null_point);
     theta_precomp_1x4x2x1w(&null4, &dual4, &N4);
-    if (!check_fp8_52_strict_local("theta_precomp_1x4x2x1w null", &null4) ||
-        !check_fp8_52_strict_local("theta_precomp_1x4x2x1w dual", &dual4)) {
+    if (!check_fp8_52_lt2p_local("theta_precomp_1x4x2x1w null", &null4) ||
+        !check_fp8_52_lt2p_local("theta_precomp_1x4x2x1w dual", &dual4)) {
         return 1;
     }
     unpack_1x4(&got_null, &null4);
@@ -3653,7 +3711,7 @@ main(int argc, char **argv)
         pack_4x2x1w(I4d[batch], &I[4 * batch]);
         theta_product_point_to_montgomery_4x2x1w(M4d[batch], P4d[batch], I4d[batch]);
         for (int coord = 0; coord < HD_THETA_MONT_COORDS; coord++) {
-            if (!check_fp8_52_strict_local("theta_product_point_to_montgomery_4x2x1w", &M4d[batch][coord])) {
+            if (!check_fp8_52_lt2p_local("theta_product_point_to_montgomery_4x2x1w", &M4d[batch][coord])) {
                 return 1;
             }
         }
@@ -3672,8 +3730,8 @@ main(int argc, char **argv)
     }
 
     theta_precomp_1x4x2x1w_3m1s(&null4_3m1s, &dual4_3m1s, &N4);
-    if (!check_fp8_52_strict_local("theta_precomp_1x4x2x1w_3m1s null", &null4_3m1s) ||
-        !check_fp8_52_strict_local("theta_precomp_1x4x2x1w_3m1s dual", &dual4_3m1s)) {
+    if (!check_fp8_52_lt2p_local("theta_precomp_1x4x2x1w_3m1s null", &null4_3m1s) ||
+        !check_fp8_52_lt2p_local("theta_precomp_1x4x2x1w_3m1s dual", &dual4_3m1s)) {
         return 1;
     }
     unpack_1x4(&got_null, &null4_3m1s);

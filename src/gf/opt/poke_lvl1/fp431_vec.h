@@ -96,24 +96,35 @@ void fp2_add_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 void fp2_sub_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 void fp2_mul_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 void fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a);
+void fp2_add_8x1x1w_raw(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
+void fp2_sub_8x1x1w_add2p(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
+void fp2_sub_8x1x1w_add4p(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 
 // 4x1x2 way fp2 add/sub/mul/sqr
 void fp2_add_4x1x2w(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b);
 void fp2_sub_4x1x2w(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b);
 void fp2_mul_4x1x2w(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b);
 void fp2_sqr_4x1x2w(vfp2_4t *r, const vfp2_4t *a);
+void fp2_add_4x1x2w_raw(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b);
+void fp2_sub_4x1x2w_add2p(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b);
 
 // 4x2x1 way fp2 add/sub/mul/sqr
 void fp2_add_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
 void fp2_sub_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
 void fp2_mul_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
 void fp2_sqr_4x2x1w(fp8_52 *r, const fp8_52 *a);
+void fp2_add_4x2x1w_raw(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
+void fp2_sub_4x2x1w_add2p(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
+void fp2_sub_4x2x1w_add4p(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
 
 // 2x4x1 way fp2 add/sub/mul/sqr
 void fp2_add_2x4x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
 void fp2_sub_2x4x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
 void fp2_mul_2x4x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
 void fp2_sqr_2x4x1w(fp8_52 *r, const fp8_52 *a);
+void fp2_add_2x4x1w_raw(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
+void fp2_sub_2x4x1w_add2p(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
+void fp2_sub_2x4x1w_add4p(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
 
 // 2x2x2 way fp2 mul/sqr
 void fp2_mul_2x2x2w(fp4_52 *r, const fp4_52 *a, const fp4_52 *b);
@@ -151,6 +162,39 @@ static const uint64_t P52[9] = {
     0x000673c50d17a556ULL,  /* p[6] */
     0x0000f4180690c6124ULL,/* p[7] */
     0x000000000006a0bULL    /* p[8] */
+};
+static const uint64_t P52_X2[9] = {
+    0x000ffffffffffffeULL,
+    0x000fffffffffffffULL,
+    0x000bed28a3ffffffULL,
+    0x00033a07a68d67ccULL,
+    0x000efde7d9fe3261ULL,
+    0x000ff27f5d5b228eULL,
+    0x000ce78a1a2f4aadULL,
+    0x000e8300d218c248ULL,
+    0x00000000000d417ULL
+};
+static const uint64_t P52_X4[9] = {
+    0x000ffffffffffffcULL,
+    0x000fffffffffffffULL,
+    0x0007da5147ffffffULL,
+    0x0006740f4d1acf99ULL,
+    0x000dfbcfb3fc64c2ULL,
+    0x000fe4febab6451dULL,
+    0x0009cf14345e955bULL,
+    0x000d0601a4318491ULL,
+    0x00000000001a82fULL
+};
+static const uint64_t P52_X8[9] = {
+    0x000ffffffffffff8ULL,
+    0x000fffffffffffffULL,
+    0x000fb4a28fffffffULL,
+    0x000ce81e9a359f32ULL,
+    0x000bf79f67f8c984ULL,
+    0x000fc9fd756c8a3bULL,
+    0x00039e2868bd2ab7ULL,
+    0x000a0c0348630923ULL,
+    0x00000000003505fULL
 };
 static const uint64_t ONE_52[9]={0x000000269fdeeb47ULL,
     0x0000000000000000ULL,
@@ -293,6 +337,67 @@ mp8_add(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
     }
 }
 
+static inline void
+fp8_add_raw_carry(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
+{
+    mp8_add(r, a, b);
+}
+
+static inline void
+mp8_add_const(fp8_52 *r, const fp8_52 *a, const uint64_t cst[FP52_LIMBS])
+{
+    __m512i c = VZERO;
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        __m512i t = VADD(a->limb[i], VSET1(cst[i]));
+        t = VADD(t, c);
+        r->limb[i] = VAND(t, FP52_VEC_MASK);
+        c = VSHR(t, FP52_RADIX);
+    }
+}
+
+static inline void
+mp8_sub_noborrow(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
+{
+    __m512i c = VZERO;
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        const __m512i t = VSUB(VSUB(a->limb[i], b->limb[i]), c);
+        c = VSHR(t, 63);
+        r->limb[i] = VAND(t, FP52_VEC_MASK);
+    }
+}
+
+// r = a + 2p - b.  Use when b is known below 2p.
+static inline void
+fp8_sub_add2p(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
+{
+    fp8_52 t;
+
+    mp8_add_const(&t, a, P52_X2);
+    mp8_sub_noborrow(r, &t, b);
+}
+
+// r = a + 4p - b.  Use when b is known below 4p.
+static inline void
+fp8_sub_add4p(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
+{
+    fp8_52 t;
+
+    mp8_add_const(&t, a, P52_X4);
+    mp8_sub_noborrow(r, &t, b);
+}
+
+// r = a + 8p - b.  Use when b is known below 8p.
+static inline void
+fp8_sub_add8p(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
+{
+    fp8_52 t;
+
+    mp8_add_const(&t, a, P52_X8);
+    mp8_sub_noborrow(r, &t, b);
+}
+
 // r = a - p if a >= p, else a; each lane is corrected independently.
 static inline void
 fp8_cond_sub_p(fp8_52 *r, const fp8_52 *a)
@@ -314,11 +419,46 @@ fp8_cond_sub_p(fp8_52 *r, const fp8_52 *a)
     }
 }
 
+static inline void
+fp8_cond_sub_2p(fp8_52 *r, const fp8_52 *a)
+{
+    __m512i c = VZERO;
+    __m512i t[FP52_LIMBS];
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        t[i] = VSUB(VSUB(a->limb[i], VSET1(P52_X2[i])), c);
+        c = VSHR(t[i], 63);
+    }
+
+    const __mmask8 smask = _mm512_cmpeq_epi64_mask(c, VZERO);
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        r->limb[i] = VAND(VMBLEND(smask, a->limb[i], t[i]), FP52_VEC_MASK);
+    }
+}
+
+static inline void
+fp8_cond_sub_4p(fp8_52 *r, const fp8_52 *a)
+{
+    __m512i c = VZERO;
+    __m512i t[FP52_LIMBS];
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        t[i] = VSUB(VSUB(a->limb[i], VSET1(P52_X4[i])), c);
+        c = VSHR(t[i], 63);
+    }
+
+    const __mmask8 smask = _mm512_cmpeq_epi64_mask(c, VZERO);
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        r->limb[i] = VAND(VMBLEND(smask, a->limb[i], t[i]), FP52_VEC_MASK);
+    }
+}
+
 /* a + b mod p */
 static inline void
 fp8_add_mod(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
-    mp8_add(r, a, b);
+    fp8_add_raw_carry(r, a, b);
+    fp8_cond_sub_2p(r, r);
     fp8_cond_sub_p(r, r);
 }
 
@@ -349,11 +489,67 @@ fp8_sub_raw(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 static inline void
 fp8_sub_mod(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
-    fp8_sub_raw(r, a, b);
+    fp8_sub_add2p(r, a, b);
+    fp8_cond_sub_2p(r, r);
     fp8_cond_sub_p(r, r);  
 }
 
-// Montgomery multiplication: r = a * b * R^{-1} mod p 输入的a,b在mont域中 当前的输出在[0,p]
+// INPUT  a,b : 8 independent RADIX-52 field elements.
+// OUTPUT z   : schoolbook wide product a*b as 19 base-2^52 vector limbs.
+static inline void
+fp8_mul_product(__m512i z[19], const fp8_52 *a, const fp8_52 *b)
+{
+    #pragma unroll
+    for (int i = 0; i < 19; i++) {
+        z[i] = VZERO;
+    }
+
+    #pragma unroll
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        #pragma unroll
+        for (int j = 0; j < FP52_LIMBS; j++) {
+            z[i + j] = VMACLO(z[i + j], a->limb[i], b->limb[j]);
+            z[i + j + 1] = VMACHI(z[i + j + 1], a->limb[i], b->limb[j]);
+        }
+    }
+}
+
+// INPUT/OUTPUT z : signed wide product expression modulo p*R.
+// If z is negative after signed carry propagation, add p*R so Montgomery REDC
+// receives a non-negative 19-limb representative.
+static inline void
+fp8_product_normalize_mod_pR(__m512i z[19])
+{
+    __m512i c, smask;
+
+    #pragma unroll
+    for (int i = 0; i < 18; i++) {
+        c = VSRA(z[i], FP52_RADIX);
+        z[i] = VAND(z[i], FP52_VEC_MASK);
+        z[i + 1] = VADD(z[i + 1], c);
+    }
+
+    smask = VSRA(z[18], 63);
+    z[9] = VADD(z[9], VAND(VSET1(P52[0]), smask));
+    z[10] = VADD(z[10], VAND(VSET1(P52[1]), smask));
+    z[11] = VADD(z[11], VAND(VSET1(P52[2]), smask));
+    z[12] = VADD(z[12], VAND(VSET1(P52[3]), smask));
+    z[13] = VADD(z[13], VAND(VSET1(P52[4]), smask));
+    z[14] = VADD(z[14], VAND(VSET1(P52[5]), smask));
+    z[15] = VADD(z[15], VAND(VSET1(P52[6]), smask));
+    z[16] = VADD(z[16], VAND(VSET1(P52[7]), smask));
+    z[17] = VADD(z[17], VAND(VSET1(P52[8]), smask));
+
+    #pragma unroll
+    for (int i = 9; i < 18; i++) {
+        c = VSHR(z[i], FP52_RADIX);
+        z[i] = VAND(z[i], FP52_VEC_MASK);
+        z[i + 1] = VADD(z[i + 1], c);
+    }
+    z[18] = VAND(z[18], FP52_VEC_MASK);
+}
+
+// Montgomery multiplication: r = a * b * R^{-1} mod p, output in [0, 2p).
 
 static void
 fp8_montgomery_mul(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
@@ -965,12 +1161,11 @@ fp8_montgomery_mul(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
     r->limb[6] = z15;
     r->limb[7] = z16;
     r->limb[8] = z17;
-    fp8_cond_sub_p(r, r);
 
 }
 
 static inline void
-fp8_sqr_logical_product(__m512i z[19], const fp8_52 *a)
+fp8_sqr_product(__m512i z[19], const fp8_52 *a)
 {
     __m512i ad[FP52_LIMBS];
     __m512i t0, t1;
@@ -1668,7 +1863,6 @@ fp8_rdc_mont_fips_logical(fp8_52 *r, const __m512i in[19])
     r->limb[6] = z[15];
     r->limb[7] = z[16];
     r->limb[8] = z[17];
-    fp8_cond_sub_p(r, r);
 }
 
 static inline void
@@ -1676,7 +1870,7 @@ fp8_montgomery_sqr(fp8_52 *r, const fp8_52 *a)
 {
     __m512i z[19];
 
-    fp8_sqr_logical_product(z, a);
+    fp8_sqr_product(z, a);
     fp8_rdc_mont_fips_logical(r, z);
 }
 
@@ -1687,6 +1881,7 @@ fp8_from_mont(fp8_52 *r, const fp8_52 *a)
 
     fp8_load_scalar(&one, ONE_52);
     fp8_montgomery_mul(r, a, &one);
+    fp8_cond_sub_p(r, r);
 }
 
 static inline void
@@ -1853,7 +2048,7 @@ fp4_cond_sub_p(fp4_52 *r, const fp4_52 *a)
 }
 
 static inline void
-fp4_mul_logical_product(__m512i z[19], const fp4_52 *a, const fp4_52 *b)
+fp4_mul_product(__m512i z[19], const fp4_52 *a, const fp4_52 *b)
 {
     const __m512i pair_idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
     __m512i a0, a1, a2, a3, a4, a5, a6, a7, a8;
@@ -2091,7 +2286,7 @@ fp4_mul_logical_product(__m512i z[19], const fp4_52 *a, const fp4_52 *b)
 }
 
 static inline void
-fp4_sqr_logical_product(__m512i z[19], const fp4_52 *a)
+fp4_sqr_product(__m512i z[19], const fp4_52 *a)
 {
     const __m512i pair_idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
     __m512i a0, a1, a2, a3, a4, a5, a6, a7, a8;
@@ -2815,7 +3010,7 @@ fp4_mont_mul(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
 {
     __m512i z[19];
 
-    fp4_mul_logical_product(z, a, b);
+    fp4_mul_product(z, a, b);
     fp4_rdc_mont_fips_logical(r, z);
 }
 
@@ -2824,7 +3019,7 @@ fp4_montgomery_sqr(fp4_52 *r, const fp4_52 *a)
 {
     __m512i z[19];
 
-    fp4_sqr_logical_product(z, a);
+    fp4_sqr_product(z, a);
     fp4_rdc_mont_fips_logical(r, z);
 }
 

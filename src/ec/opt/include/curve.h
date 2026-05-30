@@ -2,6 +2,7 @@
 #define CURVE_H
 
 #include <stdint.h>
+#include <string.h>
 
 #include "fp.h"
 #include "fp431_vec.h"
@@ -376,12 +377,57 @@ static void ec64to52(ec_point_52t *P, const ec_point_t *Q)
     mp_64to52(&P->Z.re, &Q->z.re);
     mp_64to52(&P->Z.im, &Q->z.im);
 }
+
+static int fp52_lt_p_vec_boundary(const fp52_t a)
+{
+    for (int i = FP52_LIMBS - 1; i >= 0; i--) {
+        if (a[i] < P52[i]) {
+            return 1;
+        }
+        if (a[i] > P52[i]) {
+            return 0;
+        }
+    }
+    return 0;
+}
+
+static void fp52_sub_p_once_vec_boundary(fp52_t a)
+{
+    uint64_t borrow = 0;
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        const uint64_t bi = P52[i] + borrow;
+
+        if (a[i] >= bi) {
+            a[i] -= bi;
+            borrow = 0;
+        } else {
+            a[i] = (a[i] + (1ULL << FP52_RADIX)) - bi;
+            borrow = 1;
+        }
+    }
+}
+
+static void fp52_normalize_lazy_vec_boundary(fp52_t out, const fp52_t in)
+{
+    memcpy(out, in, sizeof(fp52_t));
+    for (int i = 0; i < 16 && !fp52_lt_p_vec_boundary(out); i++) {
+        fp52_sub_p_once_vec_boundary(out);
+    }
+}
+
 static void ec52to64(ec_point_t *Q, const ec_point_52t *P)
 {
-    mp_52to64(&Q->x.re, &P->X.re);
-    mp_52to64(&Q->x.im, &P->X.im);
-    mp_52to64(&Q->z.re, &P->Z.re);
-    mp_52to64(&Q->z.im, &P->Z.im);
+    fp52_t x_re, x_im, z_re, z_im;
+
+    fp52_normalize_lazy_vec_boundary(x_re, P->X.re);
+    fp52_normalize_lazy_vec_boundary(x_im, P->X.im);
+    fp52_normalize_lazy_vec_boundary(z_re, P->Z.re);
+    fp52_normalize_lazy_vec_boundary(z_im, P->Z.im);
+    mp_52to64(&Q->x.re, &x_re);
+    mp_52to64(&Q->x.im, &x_im);
+    mp_52to64(&Q->z.re, &z_re);
+    mp_52to64(&Q->z.im, &z_im);
 }
 
 
