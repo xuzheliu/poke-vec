@@ -665,7 +665,8 @@ main(int argc, char **argv)
     printf("fp2 interface benchmark\n");
     printf("  loops: outer=%d inner=%d\n", outer_loops, inner_loops);
     printf("  units: %s\n", BENCH_UNITS);
-    printf("  note: 2x4x1 rows use one fp8_52 with active lanes 0/2/4/6 and strict reduction at each API boundary.\n\n");
+    printf("  note: vector fp2 mul/sqr rows accept lazy inputs below 4p and return below 2p.\n");
+    printf("  note: 2x4x1 rows use one fp8_52 with active lanes 0/2/4/6.\n\n");
 
     bench_scalar_add(&a64[0], &b64[0], inner_loops, outer_loops);
     bench_scalar_sub(&a64[0], &b64[0], inner_loops, outer_loops);

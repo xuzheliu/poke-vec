@@ -105,6 +105,8 @@ void fp2_add_4x1x2w(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b);
 void fp2_sub_4x1x2w(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b);
 void fp2_mul_4x1x2w(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b);
 void fp2_sqr_4x1x2w(vfp2_4t *r, const vfp2_4t *a);
+void fp2_add_4x1x2w_raw(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b);
+void fp2_sub_4x1x2w_add2p(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b);
 
 // 4x2x1 way fp2 add/sub/mul/sqr
 void fp2_add_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
@@ -120,6 +122,9 @@ void fp2_add_2x4x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
 void fp2_sub_2x4x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
 void fp2_mul_2x4x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
 void fp2_sqr_2x4x1w(fp8_52 *r, const fp8_52 *a);
+void fp2_add_2x4x1w_raw(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
+void fp2_sub_2x4x1w_add2p(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
+void fp2_sub_2x4x1w_add4p(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
 
 // 2x2x2 way fp2 mul/sqr
 void fp2_mul_2x2x2w(fp4_52 *r, const fp4_52 *a, const fp4_52 *b);
@@ -179,6 +184,17 @@ static const uint64_t P52_X4[9] = {
     0x0009cf14345e955bULL,
     0x000d0601a4318491ULL,
     0x00000000001a82fULL
+};
+static const uint64_t P52_X8[9] = {
+    0x000ffffffffffff8ULL,
+    0x000fffffffffffffULL,
+    0x000fb4a28fffffffULL,
+    0x000ce81e9a359f32ULL,
+    0x000bf79f67f8c984ULL,
+    0x000fc9fd756c8a3bULL,
+    0x00039e2868bd2ab7ULL,
+    0x000a0c0348630923ULL,
+    0x00000000003505fULL
 };
 static const uint64_t ONE_52[9]={0x000000269fdeeb47ULL,
     0x0000000000000000ULL,
@@ -369,6 +385,16 @@ fp8_sub_add4p(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
     fp8_52 t;
 
     mp8_add_const(&t, a, P52_X4);
+    mp8_sub_noborrow(r, &t, b);
+}
+
+// r = a + 8p - b.  Use when b is known below 8p.
+static inline void
+fp8_sub_add8p(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
+{
+    fp8_52 t;
+
+    mp8_add_const(&t, a, P52_X8);
     mp8_sub_noborrow(r, &t, b);
 }
 

@@ -1582,7 +1582,7 @@ static int test_recover_y_from_p_and_pmQ_2x4x1w(int round)
 {
     printf("  Testing recover_y_from_p_and_pmQ_2x4x1w vs scalar affine recovery...\n");
 
-    ec_curve_t curve = CURVE_E0;
+    ec_curve_t curve[2];
     ec_basis_t basis[2];
     fp2_t xP[2], inv_2yP[2], xQ[2], xPmQ[2], A[2], expected_yQ[2];
     fp2_52t xP52[2], inv_2yP52[2], xQ52[2], xPmQ52[2], A52[2];
@@ -1590,8 +1590,14 @@ static int test_recover_y_from_p_and_pmQ_2x4x1w(int round)
     fp8_52 vxP, vinv_2yP, vxQ, vxPmQ, vA, vyQ;
 
     (void)round;
+    curve[0] = CURVE_E0;
     copy_ec_basis(&basis[0], &BASIS_EVEN);
-    copy_ec_basis(&basis[1], &BASIS_THREE);
+
+    ec_curve_init(&curve[1]);
+    fp2_set_small(&curve[1].A, 6);
+    fp2_set_one(&curve[1].C);
+    ec_curve_normalize_A24(&curve[1]);
+    ec_curve_to_basis_2(&basis[1], &curve[1], TORSION_PLUS_EVEN_POWER);
 
     for (int lane = 0; lane < 2; lane++) {
         prepare_basis_recovery_lane(&xP[lane],
@@ -1601,7 +1607,7 @@ static int test_recover_y_from_p_and_pmQ_2x4x1w(int round)
                                     &A[lane],
                                     &expected_yQ[lane],
                                     &basis[lane],
-                                    &curve);
+                                    &curve[lane]);
         fp2_64to52(&xP52[lane], &xP[lane]);
         fp2_64to52(&inv_2yP52[lane], &inv_2yP[lane]);
         fp2_64to52(&xQ52[lane], &xQ[lane]);

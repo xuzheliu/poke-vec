@@ -28,8 +28,8 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x52
         t1.re.limb[i] = VPERMV(x0_r, A->c.re.limb[i]);
         t1.im.limb[i] = VPERMV(x0_r, A->c.im.limb[i]);
     }
-    fp2_add_8x1x1w(&t2, &t0, &t1);       // t2 = a+b | b+a | c+d | d+c | a+b | a+b | c+d | c+d.
-    fp2_sub_8x1x1w(&t3, &t0, &t1);       // t3 = a-b | b-a | c-d | d-c | a-b | a-b | c-d | c-d.
+    fp2_add_8x1x1w_raw(&t2, &t0, &t1);   // t2 = a+b | b+a | c+d | d+c | a+b | a+b | c+d | c+d [4p], consumed by sqr.
+    fp2_sub_8x1x1w_add2p(&t3, &t0, &t1); // t3 = a-b | b-a | c-d | d-c | a-b | a-b | c-d | c-d [4p], consumed by sqr.
     for (int i = 0; i < FP52_LIMBS; i++) {
         t4.re.limb[i] = VMBLEND(0x55, t2.re.limb[i], t3.re.limb[i]);
         t4.im.limb[i] = VMBLEND(0x55, t2.im.limb[i], t3.im.limb[i]);
@@ -69,8 +69,8 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x52
         t1.re.limb[i] = VPERMV(x1_r, A->c.re.limb[i]);
         t1.im.limb[i] = VPERMV(x1_r, A->c.im.limb[i]);
     }
-    fp2_add_8x1x1w(&t2, &t0, &t1);       // t2 = cross-pair sums.
-    fp2_sub_8x1x1w(&t3, &t0, &t1);       // t3 = cross-pair differences.
+    fp2_add_8x1x1w_raw(&t2, &t0, &t1);   // t2 = cross-pair sums [4p], consumed by sqr.
+    fp2_sub_8x1x1w_add2p(&t3, &t0, &t1); // t3 = cross-pair differences [4p], consumed by sqr.
     for (int i = 0; i < FP52_LIMBS; i++) {
         X1.re.limb[i] = VMBLEND(0x55, t2.re.limb[i], t3.re.limb[i]);
         X1.im.limb[i] = VMBLEND(0x55, t2.im.limb[i], t3.im.limb[i]);
