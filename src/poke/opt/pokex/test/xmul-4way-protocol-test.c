@@ -397,7 +397,7 @@ run_scalar_case(const xmul4_boundary_t *boundary, const xmul4_case_t *test_case,
     fp2_52to64_local(&eab_a24_64.x, &boundary->eab_a24_x);
     fp2_52to64_local(&eab_a24_64.z, &boundary->eab_a24_z);
 
-    xMUL_4x1x1x2w(&vec_out52[0],
+    xMUL_4x2x1x1w(&vec_out52[0],
                   &vec_out52[1],
                   &vec_out52[2],
                   &vec_out52[3],

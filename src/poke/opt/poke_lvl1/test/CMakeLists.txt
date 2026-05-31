@@ -148,10 +148,8 @@ poke_lvl1_add_opt_test(poke-encrypt-comparison.test poke-encrypt-comparison.c 1)
 poke_lvl1_set_test_labels(poke-encrypt-comparison.test "poke;poke_lvl1;test-helper;opt")
 
 set(VEC3ISOG_COMPARE_RENAMES
-    "xDBLADD_4x1x1x2w=xDBLADD_4x1x1x2w_ecx_compare"
     "xDBL_4x2x1x1w=xDBL_4x2x1x1w_ecx_compare"
     "xADD_4x2x1x1w=xADD_4x2x1x1w_ecx_compare"
-    "xMUL_4x1x1x2w=xMUL_4x1x1x2w_ecx_compare"
     "xMUL_4x2x1x1w=xMUL_4x2x1x1w_ecx_compare"
     "xMULv3_4x2x1x1w=xMULv3_4x2x1x1w_ecx_compare"
     "xDBLADD_4x2x1x1w=xDBLADD_4x2x1x1w_ecx_compare"
@@ -190,6 +188,7 @@ set(VEC3ISOG_COMPARE_RENAMES
     "eval_3_isog_4x2x1x1w=eval_3_isog_4x2x1x1w_ecx_compare"
     "eval_3_isog_8x1x1x1w=eval_3_isog_8x1x1x1w_ecx_compare"
     "eval3isog_trace=eval3isog_trace_ecx_compare"
+    "vec3isog_lazy_contract_trace=vec3isog_lazy_contract_trace_ecx_compare"
     "vec_3isog=vec_3isog_ecx_compare"
     "vec_3isog_strategy=vec_3isog_strategy_ecx_compare"
 )

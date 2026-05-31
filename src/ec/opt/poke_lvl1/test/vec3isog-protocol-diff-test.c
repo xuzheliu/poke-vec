@@ -83,6 +83,10 @@ void eval3isog_trace_ecx_compare(const vpoint_proj_t *Q,
                      vfp2_t *sum_sq,
                      vfp2_t *diff_sq,
                      vpoint_proj_t *out);
+void vec3isog_lazy_contract_trace_ecx_compare(fp4_52 *add_out,
+                                              fp4_52 *addsub_out,
+                                              fp4_52 *mul_out,
+                                              fp4_52 *sqr_out);
 #endif
 
 static void
@@ -1608,6 +1612,43 @@ print_fp2_52_range_local(const char *curve_label, const char *point_label, const
 {
     printf("curve=%s point=%s %s_re_range=%s\n", curve_label, point_label, name, fp52_range_label_local(value->re));
     printf("curve=%s point=%s %s_im_range=%s\n", curve_label, point_label, name, fp52_range_label_local(value->im));
+}
+
+static int
+fp52_range_lt_2p_local(const fp52_t value)
+{
+    const char *label = fp52_range_label_local(value);
+    return strcmp(label, "<p") == 0 || strcmp(label, "[p,2p)") == 0;
+}
+
+static int
+fp52_range_lt_4p_local(const fp52_t value)
+{
+    return strcmp(fp52_range_label_local(value), ">=4p") != 0;
+}
+
+static int
+fp52_range_ge_2p_lt_4p_local(const fp52_t value)
+{
+    return strcmp(fp52_range_label_local(value), "[2p,4p)") == 0;
+}
+
+static int
+fp2_52_all_lt_2p_local(const fp2_52t *value)
+{
+    return fp52_range_lt_2p_local(value->re) && fp52_range_lt_2p_local(value->im);
+}
+
+static int
+fp2_52_all_lt_4p_local(const fp2_52t *value)
+{
+    return fp52_range_lt_4p_local(value->re) && fp52_range_lt_4p_local(value->im);
+}
+
+static int
+fp2_52_any_ge_2p_lt_4p_local(const fp2_52t *value)
+{
+    return fp52_range_ge_2p_lt_4p_local(value->re) || fp52_range_ge_2p_lt_4p_local(value->im);
 }
 
 static void
@@ -3312,6 +3353,54 @@ run_xtple_compare_mode(int extended, int verbose)
     return all_pass ? 0 : 1;
 }
 
+
+#ifdef VEC3ISOG_TEST_DUAL
+static int
+fp4_pair_all_lt_4p_any_ge_2p_local(const fp4_52 *value)
+{
+    fp2_52t low, high;
+
+    unpack_fp4_low_high_fp2_52_local(&low, &high, value);
+    return fp2_52_all_lt_4p_local(&low) &&
+           fp2_52_all_lt_4p_local(&high) &&
+           (fp2_52_any_ge_2p_lt_4p_local(&low) ||
+            fp2_52_any_ge_2p_lt_4p_local(&high));
+}
+
+static int
+fp4_pair_all_lt_2p_local(const fp4_52 *value)
+{
+    fp2_52t low, high;
+
+    unpack_fp4_low_high_fp2_52_local(&low, &high, value);
+    return fp2_52_all_lt_2p_local(&low) && fp2_52_all_lt_2p_local(&high);
+}
+
+static int
+run_lazy_contract_mode(void)
+{
+    fp4_52 add_out, addsub_out, mul_out, sqr_out;
+    int add_pass;
+    int addsub_pass;
+    int mul_pass;
+    int sqr_pass;
+
+    vec3isog_lazy_contract_trace_ecx_compare(&add_out, &addsub_out, &mul_out, &sqr_out);
+    add_pass = fp4_pair_all_lt_4p_any_ge_2p_local(&add_out);
+    addsub_pass = fp4_pair_all_lt_4p_any_ge_2p_local(&addsub_out);
+    mul_pass = fp4_pair_all_lt_2p_local(&mul_out);
+    sqr_pass = fp4_pair_all_lt_2p_local(&sqr_out);
+
+    printf("lazy_contract_add_lt4p_has_ge2p=%s\n", add_pass ? "PASS" : "FAIL");
+    printf("lazy_contract_addsub_lt4p_has_ge2p=%s\n", addsub_pass ? "PASS" : "FAIL");
+    printf("lazy_contract_mul_lt2p=%s\n", mul_pass ? "PASS" : "FAIL");
+    printf("lazy_contract_sqr_lt2p=%s\n", sqr_pass ? "PASS" : "FAIL");
+    printf("LAZY_CONTRACT_STATUS=%s\n", (add_pass && addsub_pass && mul_pass && sqr_pass) ? "PASS" : "FAIL");
+
+    return (add_pass && addsub_pass && mul_pass && sqr_pass) ? 0 : 1;
+}
+#endif
+
 int
 main(int argc, char *argv[])
 {
@@ -3393,8 +3482,13 @@ main(int argc, char *argv[])
                 continue;
             }
 
+            if (strcmp(argv[i], "--lazy-contract") == 0) {
+                mode = 13;
+                continue;
+            }
+
             fprintf(stderr, "Unknown option: %s\n", argv[i]);
-            fprintf(stderr, "Usage: %s [--fixture-only|--negative-selftest=fixture|--negative-selftest=boundary|--negative-selftest=link|--selfcheck-link|--selfcheck-compare|--negative-selftest=compare|--xtple-compare|--xtple-compare=extended|--xtpl-single-step|--get3isog-single-step|--eval3isog-single-step|--chain-row-debug] [--verbose]\n", argv[0]);
+            fprintf(stderr, "Usage: %s [--fixture-only|--negative-selftest=fixture|--negative-selftest=boundary|--negative-selftest=link|--selfcheck-link|--selfcheck-compare|--negative-selftest=compare|--xtple-compare|--xtple-compare=extended|--xtpl-single-step|--get3isog-single-step|--eval3isog-single-step|--chain-row-debug|--lazy-contract] [--verbose]\n", argv[0]);
             return 2;
         }
 
@@ -3446,7 +3540,11 @@ main(int argc, char *argv[])
             return run_chain_row_debug_mode(verbose);
         }
 
-        fprintf(stderr, "Usage: %s [--fixture-only|--negative-selftest=fixture|--negative-selftest=boundary|--negative-selftest=link|--selfcheck-link|--selfcheck-compare|--negative-selftest=compare|--xtple-compare|--xtple-compare=extended|--xtpl-single-step|--get3isog-single-step|--eval3isog-single-step|--chain-row-debug] [--verbose]\n", argv[0]);
+        if (mode == 13) {
+            return run_lazy_contract_mode();
+        }
+
+        fprintf(stderr, "Usage: %s [--fixture-only|--negative-selftest=fixture|--negative-selftest=boundary|--negative-selftest=link|--selfcheck-link|--selfcheck-compare|--negative-selftest=compare|--xtple-compare|--xtple-compare=extended|--xtpl-single-step|--get3isog-single-step|--eval3isog-single-step|--chain-row-debug|--lazy-contract] [--verbose]\n", argv[0]);
         return 2;
     }
 

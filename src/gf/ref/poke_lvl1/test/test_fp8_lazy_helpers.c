@@ -690,19 +690,6 @@ pack_2x4_same_fp2(fp8_52 *out, const fp52_t re, const fp52_t im)
 }
 
 static void
-pack_4x1x2_same_fp2(vfp2_4t *out, const fp52_t re, const fp52_t im)
-{
-    fp52_t re_lanes[4], im_lanes[4];
-
-    for (int i = 0; i < 4; i++) {
-        memcpy(re_lanes[i], re, sizeof(fp52_t));
-        memcpy(im_lanes[i], im, sizeof(fp52_t));
-    }
-    fp4_pack_4elements(&out->re, re_lanes);
-    fp4_pack_4elements(&out->im, im_lanes);
-}
-
-static void
 pack_2x2_same_fp2(fp4_52 *out, const fp52_t re, const fp52_t im)
 {
     fp52_t lanes[4];
@@ -712,61 +699,6 @@ pack_2x2_same_fp2(fp4_52 *out, const fp52_t re, const fp52_t im)
     memcpy(lanes[2], re, sizeof(fp52_t));
     memcpy(lanes[3], im, sizeof(fp52_t));
     fp4_pack_4elements(out, lanes);
-}
-
-static int
-run_fp2_4x1x2_lazy_add_sub_cases(const mpz_t p)
-{
-    vfp2_4t a, b, r;
-    fp52_t ar52, ai52, br52, bi52;
-    mpz_t ar, ai, br, bi, expected_re, expected_im, four_p;
-    int failures = 0;
-
-    mpz_inits(ar, ai, br, bi, expected_re, expected_im, four_p, NULL);
-    mpz_mul_2exp(four_p, p, 2);
-
-    set_factor_p_minus_ui(ar, p, 2, 7);
-    set_factor_p_plus_ui(ai, p, 1, 11);
-    set_factor_p_plus_ui(br, p, 1, 5);
-    set_factor_p_minus_ui(bi, p, 2, 13);
-    if (!mpz_to_fp52(ar52, ar) || !mpz_to_fp52(ai52, ai) ||
-        !mpz_to_fp52(br52, br) || !mpz_to_fp52(bi52, bi)) {
-        printf("[FAIL] 4x1x2 lazy add/sub input does not fit fp52\n");
-        failures++;
-        goto out;
-    }
-
-    pack_4x1x2_same_fp2(&a, ar52, ai52);
-    pack_4x1x2_same_fp2(&b, br52, bi52);
-    r = a;
-    fp2_add_4x1x2w_raw(&r, &r, &b);
-    mpz_add(expected_re, ar, br);
-    mpz_add(expected_im, ai, bi);
-    mpz_mod(expected_re, expected_re, p);
-    mpz_mod(expected_im, expected_im, p);
-    failures += check_fp4_lanes_mod_bound(&r.re, expected_re, expected_re, expected_re, expected_re,
-                                          p, four_p, "fp2_add_4x1x2w_raw alias re");
-    failures += check_fp4_lanes_mod_bound(&r.im, expected_im, expected_im, expected_im, expected_im,
-                                          p, four_p, "fp2_add_4x1x2w_raw alias im");
-
-    pack_4x1x2_same_fp2(&b, br52, bi52);
-    fp2_sub_4x1x2w_add2p(&b, &a, &b);
-    mpz_mul_ui(expected_re, p, 2);
-    mpz_add(expected_re, expected_re, ar);
-    mpz_sub(expected_re, expected_re, br);
-    mpz_mul_ui(expected_im, p, 2);
-    mpz_add(expected_im, expected_im, ai);
-    mpz_sub(expected_im, expected_im, bi);
-    mpz_mod(expected_re, expected_re, p);
-    mpz_mod(expected_im, expected_im, p);
-    failures += check_fp4_lanes_mod_bound(&b.re, expected_re, expected_re, expected_re, expected_re,
-                                          p, four_p, "fp2_sub_4x1x2w_add2p alias re");
-    failures += check_fp4_lanes_mod_bound(&b.im, expected_im, expected_im, expected_im, expected_im,
-                                          p, four_p, "fp2_sub_4x1x2w_add2p alias im");
-
-out:
-    mpz_clears(ar, ai, br, bi, expected_re, expected_im, four_p, NULL);
-    return failures;
 }
 
 static void
@@ -800,7 +732,6 @@ static int
 run_fp2_dirty_mul_sqr_cases(const mpz_t p)
 {
     vfp2_t a8, b8, r8;
-    vfp2_4t a4x1, b4x1, r4x1;
     fp8_52 a4x2, b4x2, r4x2, a2x4, b2x4, r2x4;
     fp4_52 a2x2, b2x2, r2x2;
     fp52_t ar52, ai52, br52, bi52, re_lanes[8], im_lanes[8];
@@ -854,14 +785,6 @@ run_fp2_dirty_mul_sqr_cases(const mpz_t p)
     pack_2x4_same_fp2(&b2x4, br52, bi52);
     fp2_mul_2x4x1w(&r2x4, &a2x4, &b2x4);
     failures += check_2x4_lanes_mod_bound(&r2x4, expected_re, expected_im, p, two_p, "fp2_mul_2x4x1w dirty");
-
-    pack_4x1x2_same_fp2(&a4x1, ar52, ai52);
-    pack_4x1x2_same_fp2(&b4x1, br52, bi52);
-    fp2_mul_4x1x2w(&r4x1, &a4x1, &b4x1);
-    failures += check_fp4_lanes_mod_bound(&r4x1.re, expected_re, expected_re, expected_re, expected_re,
-                                          p, two_p, "fp2_mul_4x1x2w dirty re");
-    failures += check_fp4_lanes_mod_bound(&r4x1.im, expected_im, expected_im, expected_im, expected_im,
-                                          p, two_p, "fp2_mul_4x1x2w dirty im");
 
     pack_2x2_same_fp2(&a2x2, ar52, ai52);
     pack_2x2_same_fp2(&b2x2, br52, bi52);
@@ -934,13 +857,6 @@ run_fp2_dirty_mul_sqr_cases(const mpz_t p)
     fp2_sqr_2x4x1w(&r2x4, &a2x4);
     failures += check_2x4_lanes_mod_bound(&r2x4, expected_re, expected_im, p, two_p, "fp2_sqr_2x4x1w dirty");
 
-    pack_4x1x2_same_fp2(&a4x1, ar52, ai52);
-    fp2_sqr_4x1x2w(&r4x1, &a4x1);
-    failures += check_fp4_lanes_mod_bound(&r4x1.re, expected_re, expected_re, expected_re, expected_re,
-                                          p, two_p, "fp2_sqr_4x1x2w dirty re");
-    failures += check_fp4_lanes_mod_bound(&r4x1.im, expected_im, expected_im, expected_im, expected_im,
-                                          p, two_p, "fp2_sqr_4x1x2w dirty im");
-
     pack_2x2_same_fp2(&a2x2, ar52, ai52);
     fp2_sqr_2x2x2w(&r2x2, &a2x2);
     failures += check_fp4_lanes_mod_bound(&r2x2, expected_re, expected_im, expected_re, expected_im,
@@ -996,7 +912,7 @@ run_vec_boundary_normalize_cases(const mpz_t p)
 
     mpz_inits(value, got, expected, NULL);
 
-    mpz_mul_ui(value, p, 16);
+    mpz_mul_ui(value, p, 3);
     mpz_add_ui(value, value, 12345);
     mpz_set_ui(expected, 12345);
     if (!mpz_to_fp52(in, value)) {
@@ -1005,7 +921,7 @@ run_vec_boundary_normalize_cases(const mpz_t p)
         goto out;
     }
 
-    fp52_normalize_lazy_vec_boundary(out, in);
+    fp52_normalize_boundary(out, in);
     if (!fp52_to_mpz_checked(got, out) || mpz_cmp(got, expected) != 0) {
         gmp_printf("[FAIL] boundary normalize got %Zd expected %Zd\n", got, expected);
         failures++;
@@ -1030,7 +946,6 @@ main(void)
     failures += run_fp8_mul_product_redc_cases(p);
     failures += run_fp8_product_diff_redc_cases(p);
     failures += run_fp2_8x1x1w_scalar_cases();
-    failures += run_fp2_4x1x2_lazy_add_sub_cases(p);
     failures += run_fp2_dirty_mul_sqr_cases(p);
     failures += run_vec_boundary_normalize_cases(p);
 

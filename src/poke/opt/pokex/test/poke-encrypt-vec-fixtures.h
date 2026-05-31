@@ -56,7 +56,7 @@ typedef struct {
     digit_t omega_inv_scalar[7]; // omega inverse scalar
     digit_t mask_xy_scalar[6][7]; // mask scalars (6 arrays of 7 words)
     
-    // Post-xMUL state (RADIX-52) - expected results after xMUL_4x1x1x2w
+    // Post-xMUL state (RADIX-52) - expected results after xMUL_4x2x1x1w
     ec_point_52t pts[6];     // E0 points after isogeny and xMUL (slots 0-5)
     ec_point_52t pts1[6];    // EA points after isogeny and xMUL (slots 0-5)
     ec_point_52t EB_A24;     // Curve A24 for EB

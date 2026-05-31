@@ -4,7 +4,6 @@
  * 
  * This test compares the following vectorized functions against their scalar counterparts:
  *   - vec_3isog vs ec_eval_three
- *   - xMUL_4x1x1x2w vs xMULv2
  *   - xMUL_2x4x1x1w vs xMULv2
  *   - xMUL_8x1x1x1w vs xMULv2
  *   - xMULv3_4x2x1x1w vs xMULv3
@@ -305,40 +304,65 @@ static void fp2_52to64(fp2_t *dst, const fp2_52t *src)
 {
     fp52_t re, im;
 
-    fp52_normalize_lazy_vec_boundary(re, src->re);
-    fp52_normalize_lazy_vec_boundary(im, src->im);
+    fp52_normalize_boundary(re, src->re);
+    fp52_normalize_boundary(im, src->im);
     mp_52to64(&dst->re, &re);
     mp_52to64(&dst->im, &im);
 }
 
-static void pack_vfp2_4(vfp2_4t *v,
-                        const fp2_52t *a0,
-                        const fp2_52t *a1,
-                        const fp2_52t *a2,
-                        const fp2_52t *a3)
+
+static void
+pack_fp2_4x2x1_local(fp8_52 *packed,
+                     const fp2_52t *a0,
+                     const fp2_52t *a1,
+                     const fp2_52t *a2,
+                     const fp2_52t *a3)
 {
-    fp52_t re[4], im[4];
-    memcpy(re[0], a0->re, sizeof(fp52_t)); memcpy(im[0], a0->im, sizeof(fp52_t));
-    memcpy(re[1], a1->re, sizeof(fp52_t)); memcpy(im[1], a1->im, sizeof(fp52_t));
-    memcpy(re[2], a2->re, sizeof(fp52_t)); memcpy(im[2], a2->im, sizeof(fp52_t));
-    memcpy(re[3], a3->re, sizeof(fp52_t)); memcpy(im[3], a3->im, sizeof(fp52_t));
-    fp4_pack_4elements(&v->re, re);
-    fp4_pack_4elements(&v->im, im);
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        packed->limb[i] = _SET(a0->im[i], a0->re[i],
+                               a1->im[i], a1->re[i],
+                               a2->im[i], a2->re[i],
+                               a3->im[i], a3->re[i]);
+    }
 }
 
-static void unpack_vfp2_4(fp2_52t *a0,
-                          fp2_52t *a1,
-                          fp2_52t *a2,
-                          fp2_52t *a3,
-                          const vfp2_4t *v)
+static void
+unpack_fp2_4x2x1_local(fp2_52t *a0,
+                       fp2_52t *a1,
+                       fp2_52t *a2,
+                       fp2_52t *a3,
+                       const fp8_52 *packed)
 {
-    fp52_t re[4], im[4];
-    fp4_unpack_4elements(re, &v->re);
-    fp4_unpack_4elements(im, &v->im);
-    memcpy(a0->re, re[0], sizeof(fp52_t)); memcpy(a0->im, im[0], sizeof(fp52_t));
-    memcpy(a1->re, re[1], sizeof(fp52_t)); memcpy(a1->im, im[1], sizeof(fp52_t));
-    memcpy(a2->re, re[2], sizeof(fp52_t)); memcpy(a2->im, im[2], sizeof(fp52_t));
-    memcpy(a3->re, re[3], sizeof(fp52_t)); memcpy(a3->im, im[3], sizeof(fp52_t));
+    get_channel_8x1w(a0->re, packed, 6);
+    get_channel_8x1w(a0->im, packed, 7);
+    get_channel_8x1w(a1->re, packed, 4);
+    get_channel_8x1w(a1->im, packed, 5);
+    get_channel_8x1w(a2->re, packed, 2);
+    get_channel_8x1w(a2->im, packed, 3);
+    get_channel_8x1w(a3->re, packed, 0);
+    get_channel_8x1w(a3->im, packed, 1);
+}
+
+static void
+pack_fp2_2x4x1_local(fp8_52 *packed,
+                     const fp2_52t *a0,
+                     const fp2_52t *a1)
+{
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        packed->limb[i] = _SET(0, a1->im[i], 0, a1->re[i],
+                               0, a0->im[i], 0, a0->re[i]);
+    }
+}
+
+static void
+unpack_fp2_2x4x1_local(fp2_52t *a0,
+                       fp2_52t *a1,
+                       const fp8_52 *packed)
+{
+    get_channel_8x1w(a0->re, packed, 0);
+    get_channel_8x1w(a0->im, packed, 2);
+    get_channel_8x1w(a1->re, packed, 4);
+    get_channel_8x1w(a1->im, packed, 6);
 }
 
 // ============================================================================
@@ -434,203 +458,6 @@ static int test_pack_unpack_roundtrip(void)
         printf("PASS\n");
     }
     return pass;
-}
-
-static int test_fp2_4way_sqr_sanity(void)
-{
-    printf("  Testing fp2_sqr_4x1x2w sanity... ");
-
-    fp2_t in64, scalar_out, vec_out64;
-    fp2_copy(&in64, &BASIS_EVEN.P.x);
-    fp2_sqr(&scalar_out, &in64);
-
-    fp2_52t in52;
-    fp2_64to52(&in52, &in64);
-
-    vfp2_4t vin, vout;
-    pack_vfp2_4(&vin, &in52, &in52, &in52, &in52);
-    fp2_sqr_4x1x2w(&vout, &vin);
-
-    fp2_52t out0, out1, out2, out3;
-    unpack_vfp2_4(&out0, &out1, &out2, &out3, &vout);
-    fp2_52to64(&vec_out64, &out0);
-
-    fp2_52t expected52;
-    fp2_64to52(&expected52, &scalar_out);
-
-    int pass52 = 1;
-    int pass = 1;
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        if (expected52.re[i] != out0.re[i] || expected52.im[i] != out0.im[i]) {
-            pass52 = 0;
-        }
-    }
-    for (int i = 0; i < NWORDS_FIELD; i++) {
-        if (scalar_out.re[i] != vec_out64.re[i] || scalar_out.im[i] != vec_out64.im[i]) {
-            pass = 0;
-        }
-    }
-
-    if (!pass) {
-        printf("FAIL\n");
-        printf("    compare in 52-domain: %s\n", pass52 ? "PASS" : "FAIL");
-        printf("    scalar im[0]=0x%016llx, vec im[0]=0x%016llx\n",
-               (unsigned long long)scalar_out.im[0],
-               (unsigned long long)vec_out64.im[0]);
-    } else {
-        printf("PASS\n");
-    }
-    return pass;
-}
-
-static int test_fp2_4way_mul_sanity(void)
-{
-    printf("  Testing fp2_mul_4x1x2w sanity... ");
-
-    fp2_t a64, b64, scalar_out, vec_out64;
-    fp2_copy(&a64, &BASIS_EVEN.P.x);
-    fp2_copy(&b64, &BASIS_C.P.x);
-    fp2_mul(&scalar_out, &a64, &b64);
-
-    fp2_52t a52, b52;
-    fp2_64to52(&a52, &a64);
-    fp2_64to52(&b52, &b64);
-
-    vfp2_4t va, vb, vr;
-    pack_vfp2_4(&va, &a52, &a52, &a52, &a52);
-    pack_vfp2_4(&vb, &b52, &b52, &b52, &b52);
-    fp2_mul_4x1x2w(&vr, &va, &vb);
-
-    fp2_52t out0, out1, out2, out3;
-    unpack_vfp2_4(&out0, &out1, &out2, &out3, &vr);
-    fp2_52to64(&vec_out64, &out0);
-
-    fp2_52t expected52;
-    fp2_64to52(&expected52, &scalar_out);
-
-    int pass52 = 1;
-    int pass = 1;
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        if (expected52.re[i] != out0.re[i] || expected52.im[i] != out0.im[i]) {
-            pass52 = 0;
-        }
-    }
-    for (int i = 0; i < NWORDS_FIELD; i++) {
-        if (scalar_out.re[i] != vec_out64.re[i] || scalar_out.im[i] != vec_out64.im[i]) {
-            pass = 0;
-        }
-    }
-
-    if (!pass) {
-        printf("FAIL\n");
-        printf("    compare in 52-domain: %s\n", pass52 ? "PASS" : "FAIL");
-        printf("    scalar im[0]=0x%016llx, vec im[0]=0x%016llx\n",
-               (unsigned long long)scalar_out.im[0],
-               (unsigned long long)vec_out64.im[0]);
-    } else {
-        printf("PASS\n");
-    }
-    return pass;
-}
-
-static int test_fp2_4way_add_sanity(void)
-{
-    printf("  Testing fp2_add_4x1x2w sanity... ");
-
-    fp2_t a64, b64, scalar_out, vec_out64;
-    fp2_copy(&a64, &BASIS_EVEN.P.x);
-    fp2_copy(&b64, &BASIS_C.P.x);
-    fp2_add(&scalar_out, &a64, &b64);
-
-    fp2_52t a52, b52;
-    fp2_64to52(&a52, &a64);
-    fp2_64to52(&b52, &b64);
-
-    vfp2_4t va, vb, vr;
-    pack_vfp2_4(&va, &a52, &a52, &a52, &a52);
-    pack_vfp2_4(&vb, &b52, &b52, &b52, &b52);
-    fp2_add_4x1x2w(&vr, &va, &vb);
-
-    fp2_52t out0, out1, out2, out3;
-    unpack_vfp2_4(&out0, &out1, &out2, &out3, &vr);
-    fp2_52to64(&vec_out64, &out0);
-
-    fp2_52t expected52;
-    fp2_64to52(&expected52, &scalar_out);
-
-    int pass52 = 1;
-    int pass = 1;
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        if (expected52.re[i] != out0.re[i] || expected52.im[i] != out0.im[i]) {
-            pass52 = 0;
-        }
-    }
-    for (int i = 0; i < NWORDS_FIELD; i++) {
-        if (scalar_out.re[i] != vec_out64.re[i] || scalar_out.im[i] != vec_out64.im[i]) {
-            pass = 0;
-        }
-    }
-
-    if (!pass) {
-        printf("FAIL\n");
-        printf("    compare in 52-domain: %s\n", pass52 ? "PASS" : "FAIL");
-        printf("    scalar im[0]=0x%016llx, vec im[0]=0x%016llx\n",
-               (unsigned long long)scalar_out.im[0],
-               (unsigned long long)vec_out64.im[0]);
-    } else {
-        printf("PASS\n");
-    }
-    return pass;
-}
-
-static void pack_fp2_4x2x1_local(fp8_52 *packed,
-                                 const fp2_52t *a0,
-                                 const fp2_52t *a1,
-                                 const fp2_52t *a2,
-                                 const fp2_52t *a3)
-{
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        packed->limb[i] = _SET(a0->im[i], a0->re[i],
-                               a1->im[i], a1->re[i],
-                               a2->im[i], a2->re[i],
-                               a3->im[i], a3->re[i]);
-    }
-}
-
-static void unpack_fp2_4x2x1_local(fp2_52t *a0,
-                                   fp2_52t *a1,
-                                   fp2_52t *a2,
-                                   fp2_52t *a3,
-                                   const fp8_52 *packed)
-{
-    get_channel_8x1w(a0->re, packed, 6);
-    get_channel_8x1w(a0->im, packed, 7);
-    get_channel_8x1w(a1->re, packed, 4);
-    get_channel_8x1w(a1->im, packed, 5);
-    get_channel_8x1w(a2->re, packed, 2);
-    get_channel_8x1w(a2->im, packed, 3);
-    get_channel_8x1w(a3->re, packed, 0);
-    get_channel_8x1w(a3->im, packed, 1);
-}
-
-static void pack_fp2_2x4x1_local(fp8_52 *packed,
-                                 const fp2_52t *low,
-                                 const fp2_52t *high)
-{
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        packed->limb[i] = _SET(0, high->im[i], 0, high->re[i],
-                               0, low->im[i], 0, low->re[i]);
-    }
-}
-
-static void unpack_fp2_2x4x1_local(fp2_52t *low,
-                                   fp2_52t *high,
-                                   const fp8_52 *packed)
-{
-    get_channel_8x1w(low->re, packed, 0);
-    get_channel_8x1w(low->im, packed, 2);
-    get_channel_8x1w(high->re, packed, 4);
-    get_channel_8x1w(high->im, packed, 6);
 }
 
 static int test_fp2_4x2x1_mul_sanity(void)
@@ -1127,101 +954,6 @@ static int test_3isog(int round)
     }
     return pass;
 }
-    // Test 2: xMUL_4x1x1x2w vs xMULv2
-// Test 2: xMUL_4x1x1x2w vs xMULv2
-static int test_xMUL_4x(int round)
-{
-    printf("  Testing xMUL_4x1x1x2w vs xMULv2...\n");
-
-    uint64_t seed_w = UINT64_C(0x8d2f04f7c6b6a3e1) ^ (uint64_t)(round + 1);
-    uint64_t seed_winv = UINT64_C(0x9ad32f85a1bce497) ^ (uint64_t)(round + 1);
-    digit_t omega_scalar[NWORDS_ORDER] = {0};
-    digit_t omega_inv_scalar[NWORDS_ORDER] = {0};
-    generate_deterministic_scalar_with_actual_bits(omega_scalar, OMEGA_BITS, seed_w);
-    generate_deterministic_scalar_with_actual_bits(omega_inv_scalar, OMEGA_BITS, seed_winv);
-
-    ec_curve_t curve = CURVE_E0;
-
-    ec_point_t A24;
-    AC_to_A24(&A24, &curve);
-
-    ec_point_t pts_template[4];
-    copy_ec_point(&pts_template[0], &BASIS_EVEN.P);
-    copy_ec_point(&pts_template[1], &BASIS_EVEN.Q);
-    copy_ec_point(&pts_template[2], &BASIS_EVEN.P);
-    copy_ec_point(&pts_template[3], &BASIS_EVEN.Q);
-
-    ec_point_t scalar_in[4];
-    ec_point_t vector_in[4];
-    for (int i = 0; i < 4; i++) {
-        copy_ec_point(&scalar_in[i], &pts_template[i]);
-        copy_ec_point(&vector_in[i], &pts_template[i]);
-    }
-
-    ec_point_t scalar_R1, scalar_R2, scalar_R3, scalar_R4;
-    xMULv2(&scalar_R1, &scalar_in[0], omega_scalar, OMEGA_BITS, &A24);
-    xMULv2(&scalar_R2, &scalar_in[1], omega_inv_scalar, OMEGA_BITS, &A24);
-    xMULv2(&scalar_R3, &scalar_in[2], omega_scalar, OMEGA_BITS, &A24);
-    xMULv2(&scalar_R4, &scalar_in[3], omega_inv_scalar, OMEGA_BITS, &A24);
-
-    ec_point_52t vec_P1, vec_P2, vec_P3, vec_P4;
-    ec64to52(&vec_P1, &vector_in[0]);
-    ec64to52(&vec_P2, &vector_in[1]);
-    ec64to52(&vec_P3, &vector_in[2]);
-    ec64to52(&vec_P4, &vector_in[3]);
-
-    fp2_52t A24_52, C24_52;
-    fp2_64to52(&A24_52, &A24.x);
-    fp2_64to52(&C24_52, &A24.z);
-
-    xMUL_4x1x1x2w(&vec_P1, &vec_P2, &vec_P3, &vec_P4,
-                  omega_scalar, omega_inv_scalar, OMEGA_BITS,
-                  &A24_52, &A24_52, &C24_52, &C24_52);
-
-    ec_point_t vec_R1, vec_R2, vec_R3, vec_R4;
-    ec52to64(&vec_R1, &vec_P1);
-    ec52to64(&vec_R2, &vec_P2);
-    ec52to64(&vec_R3, &vec_P3);
-    ec52to64(&vec_R4, &vec_P4);
-    
-    // === Compare all 4 results ===
-    int pass1 = cmp_point(&scalar_R1, &vec_R1);
-    int pass2 = cmp_point(&scalar_R2, &vec_R2);
-    int pass3 = cmp_point(&scalar_R3, &vec_R3);
-    int pass4 = cmp_point(&scalar_R4, &vec_R4);
-    
-    printf("    Slot0 (P1, w1*P1): %s\n", pass1 ? "PASS" : "FAIL");
-    printf("    Slot1 (P2, w2*P2): %s\n", pass2 ? "PASS" : "FAIL");
-    printf("    Slot2 (P3, w1*P3): %s\n", pass3 ? "PASS" : "FAIL");
-    printf("    Slot3 (P4, w2*P4): %s\n", pass4 ? "PASS" : "FAIL");
-    
-    // Print detailed info for any failures
-    if (!pass1) {
-        printf("    --- Slot0 Details ---\n");
-        print_point("    scalar_R1", &scalar_R1);
-        print_point("    vec_R1", &vec_R1);
-    }
-    if (!pass2) {
-        printf("    --- Slot1 Details ---\n");
-        print_point("    scalar_R2", &scalar_R2);
-        print_point("    vec_R2", &vec_R2);
-    }
-    if (!pass3) {
-        printf("    --- Slot2 Details ---\n");
-        print_point("    scalar_R3", &scalar_R3);
-        print_point("    vec_R3", &vec_R3);
-    }
-    if (!pass4) {
-        printf("    --- Slot3 Details ---\n");
-        print_point("    scalar_R4", &scalar_R4);
-        print_point("    vec_R4", &vec_R4);
-    }
-    
-    int pass = pass1 && pass2 && pass3 && pass4;
-    printf("  xMUL_4x overall: %s\n", pass ? "PASS" : "FAIL");
-    return pass;
-}
-
 static int test_xMUL_2x4x1x1w(int round)
 {
     printf("  Testing xMUL_2x4x1x1w vs xMULv2...\n");
@@ -1890,31 +1622,27 @@ int main(int argc, char *argv[])
     printf("--- Preliminary Conversion Tests ---\n");
     int conv_pass = test_conversion_roundtrip();
     int pack_pass = test_pack_unpack_roundtrip();
-    int fp2_add_pass = test_fp2_4way_add_sanity();
-    int fp2_sqr_pass = test_fp2_4way_sqr_sanity();
-    int fp2_mul_pass = test_fp2_4way_mul_sanity();
     int fp2_4x2_mul_pass = test_fp2_4x2x1_mul_sanity();
     int fp2_4x2_sqr_pass = test_fp2_4x2x1_sqr_sanity();
     int strategy_pass = test_3isog_strategy_walker();
     int eval_width_pass = test_3isog_lower_width_eval_kernels();
     printf("\n");
     
-    int all_pass = conv_pass && pack_pass && fp2_add_pass && fp2_sqr_pass && fp2_mul_pass && fp2_4x2_mul_pass && fp2_4x2_sqr_pass && strategy_pass && eval_width_pass;
-    int test_results[10] = {0};  // Count passes for each test
+    int all_pass = conv_pass && pack_pass && fp2_4x2_mul_pass && fp2_4x2_sqr_pass && strategy_pass && eval_width_pass;
+    int test_results[9] = {0};  // Count passes for each test
     
     for (int round = 0; round < loops; round++) {
         printf("--- Round %d/%d ---\n", round + 1, loops);
         
         if (test_vxadd_2x(round)) test_results[0]++;
-        if (test_xMUL_4x(round)) test_results[1]++;
-        if (test_xMUL_2x4x1x1w(round)) test_results[2]++;
-        if (test_xMUL_8x1x1x1w(round)) test_results[3]++;
-        if (test_xMULv3_4x2x1x1w(round)) test_results[4]++;
-        if (test_lift_point_from_y_and_next_4x2x1w(round)) test_results[5]++;
-        if (test_recover_y_from_p_and_pmQ_2x4x1w(round)) test_results[6]++;
-        if (test_ladder3pt_2x(round)) test_results[7]++;
-        if (test_biscalar_8x(round)) test_results[8]++;
-        if (test_3isog(round)) test_results[9]++;
+        if (test_xMUL_2x4x1x1w(round)) test_results[1]++;
+        if (test_xMUL_8x1x1x1w(round)) test_results[2]++;
+        if (test_xMULv3_4x2x1x1w(round)) test_results[3]++;
+        if (test_lift_point_from_y_and_next_4x2x1w(round)) test_results[4]++;
+        if (test_recover_y_from_p_and_pmQ_2x4x1w(round)) test_results[5]++;
+        if (test_ladder3pt_2x(round)) test_results[6]++;
+        if (test_biscalar_8x(round)) test_results[7]++;
+        if (test_3isog(round)) test_results[8]++;
         
         printf("\n");
     }
@@ -1923,18 +1651,17 @@ int main(int argc, char *argv[])
     printf("============================================================\n");
     printf("Test Summary:\n");
     printf("  vxadd_2x4x1x1w:      %d/%d passed\n", test_results[0], loops);
-    printf("  xMUL_4x1x1x2w:       %d/%d passed\n", test_results[1], loops);
-    printf("  xMUL_2x4x1x1w:       %d/%d passed\n", test_results[2], loops);
-    printf("  xMUL_8x1x1x1w:       %d/%d passed\n", test_results[3], loops);
-    printf("  xMULv3_4x2x1x1w:     %d/%d passed\n", test_results[4], loops);
-    printf("  lift_point_from_y_and_next_4x2x1w: %d/%d passed\n", test_results[5], loops);
-    printf("  recover_y_from_p_and_pmQ_2x4x1w: %d/%d passed\n", test_results[6], loops);
-    printf("  ladder3pt_2x4x1x1w:  %d/%d passed\n", test_results[7], loops);
-    printf("  vec_biscalar_8x1w:   %d/%d passed\n", test_results[8], loops);
-    printf("  vec_3isog:           %d/%d passed\n", test_results[9], loops);
+    printf("  xMUL_2x4x1x1w:       %d/%d passed\n", test_results[1], loops);
+    printf("  xMUL_8x1x1x1w:       %d/%d passed\n", test_results[2], loops);
+    printf("  xMULv3_4x2x1x1w:     %d/%d passed\n", test_results[3], loops);
+    printf("  lift_point_from_y_and_next_4x2x1w: %d/%d passed\n", test_results[4], loops);
+    printf("  recover_y_from_p_and_pmQ_2x4x1w: %d/%d passed\n", test_results[5], loops);
+    printf("  ladder3pt_2x4x1x1w:  %d/%d passed\n", test_results[6], loops);
+    printf("  vec_biscalar_8x1w:   %d/%d passed\n", test_results[7], loops);
+    printf("  vec_3isog:           %d/%d passed\n", test_results[8], loops);
     printf("============================================================\n");
     
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0; i < 9; i++) {
         if (test_results[i] != loops) {
             all_pass = 0;
             break;

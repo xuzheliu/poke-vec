@@ -214,55 +214,6 @@ fp4_cond_sub_4p_local(fp4_52 *r, const fp4_52 *a)
     r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[4]);
 }
 
-void fp2_add_4x1x2w(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b) {
-    fp4_add_mod(&r->re, &a->re, &b->re);
-    fp4_add_mod(&r->im, &a->im, &b->im);
-}
-void fp2_sub_4x1x2w(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b) {
-    fp4_sub_mod(&r->re, &a->re, &b->re);
-    fp4_sub_mod(&r->im, &a->im, &b->im);
-}
-void fp2_add_4x1x2w_raw(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b) {
-    if (r == a || r == b) {
-        vfp2_4t a_copy = *a;
-        vfp2_4t b_copy = *b;
-
-        fp4_add_raw(&r->re, &a_copy.re, &b_copy.re);
-        fp4_add_raw(&r->im, &a_copy.im, &b_copy.im);
-        return;
-    }
-    fp4_add_raw(&r->re, &a->re, &b->re);
-    fp4_add_raw(&r->im, &a->im, &b->im);
-}
-void fp2_sub_4x1x2w_add2p(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b) {
-    fp4_sub_add2p_local(&r->re, &a->re, &b->re);
-    fp4_sub_add2p_local(&r->im, &a->im, &b->im);
-}
-void fp2_mul_4x1x2w(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b) {
-    fp4_52 t0, t1, t2;
-
-    fp4_add_raw(&t0, &a->re, &a->im); // t0 = a0 + a1 [8p], inputs [4p]
-    fp4_cond_sub_4p_local(&t0, &t0);   // t0 [4p], fp4 REDC input
-    fp4_add_raw(&t1, &b->re, &b->im); // t1 = b0 + b1 [8p], inputs [4p]
-    fp4_cond_sub_4p_local(&t1, &t1);   // t1 [4p], fp4 REDC input
-    fp4_mont_mul(&t0, &t0, &t1);     // t0 = (a0 + a1)(b0 + b1)
-    fp4_mont_mul(&t1, &a->re, &b->re); // t1 = a0*b0
-    fp4_mont_mul(&t2, &a->im, &b->im); // t2 = a1*b1
-
-    fp4_sub_mod(&t0, &t0, &t1);         // t0 = t0 - t1
-    fp4_sub_mod(&r->im, &t0, &t2);      // r1 = t0 - t1 - t2
-    fp4_sub_mod(&r->re, &t1, &t2);      // r0 = t1 - t2
-}
-void fp2_sqr_4x1x2w(vfp2_4t *r, const vfp2_4t *a) {
-    fp4_52 t0, t1;
-
-    fp4_add_raw(&t0, &a->re, &a->im);      // t0 = a0 + a1 [8p], inputs [4p]
-    fp4_cond_sub_4p_local(&t0, &t0);        // t0 [4p], fp4 REDC input
-    fp4_sub_add4p_local(&t1, &a->re, &a->im); // t1 = a0 - a1 [4p], inputs [4p]
-    fp4_mont_mul(&r->im, &a->re, &a->im); // r1 = a0*a1
-    fp4_add_mod(&r->im, &r->im, &r->im);         // r1 = 2*a0*a1
-    fp4_mont_mul(&r->re, &t0, &t1);       // r0 = (a0 + a1)(a0 - a1)
-}
 // 4x2x1 way fp2 add/sub/mul/sqr
 // |a1|a0|b1|b0|...| 4 elements packed in 2 lanes using fp8_52
 #define VZSHUF(X, Y, Z)       _mm512_maskz_shuffle_epi32(X, Y, Z)
@@ -581,8 +532,8 @@ static void fp4_permzz32(fp4_52 *r ,const fp4_52 *a)
     r->zmm[3] = _mm512_maskz_permutex_epi64(0x33, a->zmm[3] ,0xEE);
     r->zmm[4] = _mm512_maskz_permutex_epi64(0x33, a->zmm[4] ,0xEE);
 }
-// Assume inputs a and b are in the format of <a1 | a0> and <b1 | b0>. 
-void fp2_mul_2x2x2w(fp4_52 *r, const fp4_52 *a, const fp4_52 *b){   
+// Assume inputs a and b are in the format of <a1 | a0> and <b1 | b0>.
+void fp2_mul_2x2x2w(fp4_52 *r, const fp4_52 *a, const fp4_52 *b){
     fp4_52 t1, t2, t3;
     __m512i tt1[19], tt2[19];
     const __mmask8 M_SUM = 0xCC; // lanes 2,3,6,7 -> fp2 imaginary elements 1 and 3
@@ -600,8 +551,9 @@ void fp2_mul_2x2x2w(fp4_52 *r, const fp4_52 *a, const fp4_52 *b){
         tt1[i] = VMBLEND(M_SUM, r0, r1);
     }
     fp8_product_normalize_mod_pR(tt1);
-    fp4_rdc_mont_fips_logical(r, tt1); // r = r1 | r0 mod 2p
+    fp4_rdc_mont_fips_logical(r, tt1); // r = r1 | r0 in the lazy REDC range below 2p
 }
+
 void fp2_sqr_2x2x2w(fp4_52 *r, const fp4_52 *a){
     fp4_52 t0, t1, t2;
 
@@ -611,5 +563,5 @@ void fp2_sqr_2x2x2w(fp4_52 *r, const fp4_52 *a){
     fp4_add_raw(&t1, &t0, &t2);           // t1 = 2a0 | a0+a1 [8p], fp4 REDC input
     fp4_permzz32(&t2, a);                 // t2 = 0 | a1, inputs [4p]
     fp4_sub_add4p_local(&t2, a, &t2);     // t2 = a1 | a0-a1 [4p], fp4 REDC input
-    fp4_mont_mul(r, &t1, &t2);            // r = 2a0*a1 | (a0+a1)(a0-a1) mod 2p
+    fp4_mont_mul(r, &t1, &t2);            // r = 2a0*a1 | (a0+a1)(a0-a1) in the lazy REDC range below 2p
 }

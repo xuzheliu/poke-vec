@@ -275,7 +275,7 @@ build_frozen_tail_fixture(poke_encrypt_vec_fixture_t *fixture,
     copy_ec_point_52t_local(&ea_two_isog[1], &pts1[1]);
     copy_ec_point_52t_local(&ea_two_isog[2], &pts1[2]);
 
-    xMUL_4x1x1x2w(&pts[0],
+    xMUL_4x2x1x1w(&pts[0],
                   &pts[1],
                   &pts1[0],
                   &pts1[1],

@@ -200,20 +200,6 @@ run_xmul_2x(const xmul_vector_input_t *in, ec_point_52t out[8])
 }
 
 static void
-run_xmul_4x1x1x2(const xmul_vector_input_t *in, ec_point_52t out[8])
-{
-    ec_point_52t tmp[4];
-
-    memcpy(tmp, in->vec_in, sizeof(tmp));
-    xMUL_4x1x1x2w(&tmp[0], &tmp[1], &tmp[2], &tmp[3],
-                  in->scalar[0], in->scalar[1],
-                  XMUL_BENCH_BITS,
-                  &in->A24plus[0], &in->A24plus[2],
-                  &in->C24[0], &in->C24[2]);
-    memcpy(out, tmp, sizeof(tmp));
-}
-
-static void
 run_xmul_4x2x1x1(const xmul_vector_input_t *in, ec_point_52t out[8])
 {
     ec_point_52t tmp[4];
@@ -318,7 +304,6 @@ main(int argc, char **argv)
     static const xmul_bench_case_t bench_cases[] = {
         { "scalar_xMULv2_1x", 1, run_scalar_1x },
         { "xMUL_2x4x1x1w", 2, run_xmul_2x },
-        { "xMUL_4x1x1x2w", 4, run_xmul_4x1x1x2 },
         { "xMUL_4x2x1x1w", 4, run_xmul_4x2x1x1 },
         { "xMUL_8x1x1x1w", 8, run_xmul_8x },
         { "xMULv3_4x2x1x1w+succ", 4, run_xmulv3_4x2x1x1 },

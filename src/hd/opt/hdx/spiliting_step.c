@@ -343,7 +343,7 @@ fp8_zero_mod_p_mask_8x1x1w(const fp8_52 *A)
 
     fp8_unpack_8elements(lane, A);
     for (int i = 0; i < 8; i++) {
-        fp52_normalize_lazy_vec_boundary(reduced, lane[i]);
+        fp52_normalize_boundary(reduced, lane[i]);
         if (fp52_is_zero_splitting_boundary(reduced)) {
             mask |= (__mmask8)(1u << i);
         }

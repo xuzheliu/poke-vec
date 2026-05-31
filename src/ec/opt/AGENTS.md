@@ -52,11 +52,9 @@ src/ec/opt/
 | `cubical_ladder2x_direct_2x4x1w` | `biext_ladder` / `weil_odd` | comparison-only direct 2-way cubical ladder over `fp2_*_2x4x1w` |
 | `xDBLMUL_8x1x1x1w` | `xDBLMUL` | 8-way double scalar multiplication |
 | `vec_biscalar_8x1w` | `xDBLMUL` | 8-way wrapper |
-| `xMUL_4x1x1x2w` | `xMUL` / `xMULv2` | 4-way scalar multiplication |
 | `xDBL_8x1x1x1w` | `xDBL` / `xDBL_A24` | Point doubling |
 | `xADD_8x1x1x1w` | `xADD` | Differential point addition |
 | `xADD_2x4x1x1w` | `xADD` | 2-way parallel point addition |
-| `xDBLADD_4x1x1x2w` | `xDBLADD` | Combined double-and-add |
 | `xDBLADD_2x4x1x1w` | `xDBLADD` | 2-way double-and-add |
 | `get_3_isog_1x2x2x2w` | `get_3_isog` | 3-isogeny coefficients |
 | `eval_3_isog_8x1x1x1w` | `eval_3_isog` | 3-isogeny point evaluation |
@@ -154,5 +152,4 @@ ctest -V -R "vec3isog-protocol-diff.test_poke_lvl1"
   coordinates by 4. Raw exact comparisons should use the scalar
   `biext_ladder_qq4_reference`; production scalar ref still uses unscaled
   `cubicalDBL`, and the Weil ratio comparison remains the acceptance gate.
-- `xMUL_4x1x1x2w` callers must keep `kbits <= SCALAR_MAXBITS` (448); the local clamp is a safety guard.
 - Read `src/ec/POKE_LVL1_VECTOR_STATUS.md` before changing `vec_3isog`, vector ladder, or vector field interactions.

@@ -326,7 +326,7 @@ main(void)
     ea_xy.Q = pts1[4];
     ea_xy.PmQ = pts1[5];
 
-    xMUL_4x1x1x2w(&pts[0],
+    xMUL_4x2x1x1w(&pts[0],
                   &pts[1],
                   &pts1[0],
                   &pts1[1],

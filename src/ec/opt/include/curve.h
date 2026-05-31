@@ -34,11 +34,6 @@ typedef struct vpoint_proj_t
     vfp2_t X;
     vfp2_t Z;
 }vpoint_proj_t;
-typedef struct vpoint_proj_4t
-{
-    vfp2_4t X;
-    vfp2_4t Z;
-}vpoint_proj_4t;
 typedef struct ec_basis_52t
 {
     ec_point_52t P;
@@ -52,17 +47,6 @@ typedef struct ec_curve_52t
     ec_point_52t A24; // the point (A+2C:4C)
     bool is_A24_computed_and_normalized;
 }ec_curve_52t;
-// (4x1x1x2)-way curve/isogeny arithmetic.
-// change A24 to A24plus and C24
-void xDBLADD_4x1x1x2w(vpoint_proj_4t *P, vpoint_proj_4t *Q,
-                      const vfp2_4t *XPQ, const vfp2_4t *ZPQ,
-                      const vfp2_4t *A24, const vfp2_4t *C24);
-void xMUL_4x1x1x2w(ec_point_52t *P1, ec_point_52t *P2,
-                   ec_point_52t *P3, ec_point_52t *P4,
-                   const digit_t w1[7], const digit_t w2[7],
-                   unsigned kbits,
-                   const fp2_52t *A24, const fp2_52t *_A24,
-                   const fp2_52t *C24, const fp2_52t *_C24);
 void xMUL_4x2x1x1w(ec_point_52t *P1, ec_point_52t *P2,
                    ec_point_52t *P3, ec_point_52t *P4,
                    const digit_t w1[7], const digit_t w2[7],
@@ -408,10 +392,10 @@ static void fp52_sub_p_once_vec_boundary(fp52_t a)
     }
 }
 
-static void fp52_normalize_lazy_vec_boundary(fp52_t out, const fp52_t in)
+static void fp52_normalize_boundary(fp52_t out, const fp52_t in)
 {
     memcpy(out, in, sizeof(fp52_t));
-    for (int i = 0; i < 16 && !fp52_lt_p_vec_boundary(out); i++) {
+    for (int i = 0; i < 4 && !fp52_lt_p_vec_boundary(out); i++) {
         fp52_sub_p_once_vec_boundary(out);
     }
 }
@@ -420,10 +404,10 @@ static void ec52to64(ec_point_t *Q, const ec_point_52t *P)
 {
     fp52_t x_re, x_im, z_re, z_im;
 
-    fp52_normalize_lazy_vec_boundary(x_re, P->X.re);
-    fp52_normalize_lazy_vec_boundary(x_im, P->X.im);
-    fp52_normalize_lazy_vec_boundary(z_re, P->Z.re);
-    fp52_normalize_lazy_vec_boundary(z_im, P->Z.im);
+    fp52_normalize_boundary(x_re, P->X.re);
+    fp52_normalize_boundary(x_im, P->X.im);
+    fp52_normalize_boundary(z_re, P->Z.re);
+    fp52_normalize_boundary(z_im, P->Z.im);
     mp_52to64(&Q->x.re, &x_re);
     mp_52to64(&Q->x.im, &x_im);
     mp_52to64(&Q->z.re, &z_re);

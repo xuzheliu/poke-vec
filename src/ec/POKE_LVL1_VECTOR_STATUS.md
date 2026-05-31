@@ -8,7 +8,7 @@ This is the maintained status note for the POKE level-1 RADIX-52 / AVX-512 vecto
 
 Pure curve-kernel tests belong under `src/ec/opt/poke_lvl1/test/`:
 
-- `vec-ec.test_poke_lvl1`: scalar/vector differential coverage for `xMUL_4x1x1x2w`, `vxadd_2x4x1x1w`, `ladder3pt_2x4x1x1w`, `vec_biscalar_8x1w`, and `vec_3isog`.
+- `vec-ec.test_poke_lvl1`: scalar/vector differential coverage for `vxadd_2x4x1x1w`, `ladder3pt_2x4x1x1w`, `vec_biscalar_8x1w`, and `vec_3isog`.
 - `ladder3pt-compare.test_poke_lvl1`: focused `ladder3pt_2x4x1x1w` vs `ec_ladder3pt` differential test.
 - `biscalar-8x.test_poke_lvl1`: focused `vec_biscalar_8x1w` vs `xDBLMUL` differential test.
 - `vec3isog-protocol-diff-test.c`: protocol-shaped `vec_3isog` fixture check. The source lives in the EC opt test directory because the routine under test is an EC kernel; CMake registers the executable from `src/poke/opt/poke_lvl1/test/CMakeLists.txt` because it depends on POKE fixtures and the POKE target is created after EC.
@@ -17,7 +17,7 @@ Pure curve-kernel tests belong under `src/ec/opt/poke_lvl1/test/`:
 Protocol-shaped encryption tests stay under `src/poke/opt/pokex/test/` when they depend on `poke_encrypt_fixture.c`, scalar encryption replay, or ciphertext field layout:
 
 - `poke-test_poke_lvl1`: end-to-end protocol smoke test.
-- `xmul-4way-protocol.test_poke_lvl1`: protocol-boundary `xMUL_4x1x1x2w` scalar/vector comparison.
+- `xmul-4way-protocol.test_poke_lvl1`: protocol-boundary `xMUL_4x2x1x1w` scalar/vector comparison.
 - `poke-vxadd-xadd.test_poke_lvl1`: protocol-derived `vxadd_2x4x1x1w` vs scalar `xADD`.
 - `poke-encrypt-vec-layout.test_poke_lvl1`: production tail slot layout check.
 - `poke-encrypt-vec-tail.test_poke_lvl1`: post-xMUL tail and ciphertext mapping check.

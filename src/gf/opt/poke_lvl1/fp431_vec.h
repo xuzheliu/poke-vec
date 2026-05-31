@@ -30,12 +30,6 @@ typedef struct vfp2_t
     fp8_52 re;
     fp8_52 im;
 }vfp2_t;
-// for 4-way parallel fp2 elements 2x2x2 
-typedef struct vfp2_4t
-{
-    fp4_52 re;
-    fp4_52 im;
-}vfp2_4t;
 // AVX-512 header file
 
 // packed 64-bit integer arithmetics (AVX-512IFMA)
@@ -99,14 +93,6 @@ void fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a);
 void fp2_add_8x1x1w_raw(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 void fp2_sub_8x1x1w_add2p(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 void fp2_sub_8x1x1w_add4p(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
-
-// 4x1x2 way fp2 add/sub/mul/sqr
-void fp2_add_4x1x2w(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b);
-void fp2_sub_4x1x2w(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b);
-void fp2_mul_4x1x2w(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b);
-void fp2_sqr_4x1x2w(vfp2_4t *r, const vfp2_4t *a);
-void fp2_add_4x1x2w_raw(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b);
-void fp2_sub_4x1x2w_add2p(vfp2_4t *r, const vfp2_4t *a, const vfp2_4t *b);
 
 // 4x2x1 way fp2 add/sub/mul/sqr
 void fp2_add_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
@@ -3002,7 +2988,6 @@ fp4_rdc_mont_fips_logical(fp4_52 *r, const __m512i in[19])
     r->zmm[2] = VMBLEND(MASK_HI, z[11], z[16]);
     r->zmm[3] = VMBLEND(MASK_HI, z[12], z[17]);
     r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, z[13]);
-    fp4_cond_sub_p(r, r);
 }
 
 static inline void
@@ -3013,7 +2998,6 @@ fp4_mont_mul(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
     fp4_mul_product(z, a, b);
     fp4_rdc_mont_fips_logical(r, z);
 }
-
 static inline void
 fp4_montgomery_sqr(fp4_52 *r, const fp4_52 *a)
 {

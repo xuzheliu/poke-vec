@@ -91,7 +91,6 @@ The `8x1x1w` and `4x2x1w` layouts also have dirty-input coverage for the
 | Interface | Input contract | Output contract | Current implementation note |
 |-----------|----------------|-----------------|-----------------------------|
 | `fp2_mul_8x1x1w` | `< 8p` for the tested loop-boundary case; `< 4p` is the normal caller contract | `< 2p` | Pre-adds reach `< 16p` in the widened test case; REDC resets products, and the final imaginary recombination is tightened with `cond_sub_4p` then `cond_sub_2p`. |
-| `fp2_mul_4x1x2w` | `< 4p` | `< 2p` | Pre-adds reach `< 8p` and are tightened once to `< 4p` before `fp4_mont_mul`. |
 | `fp2_mul_4x2x1w` | `< 8p` for the tested loop-boundary case; `< 4p` is the normal caller contract | `< 2p` | Direct component products enter REDC; the final mixed add/sub only sees product outputs below `< 2p`. |
 | `fp2_mul_2x4x1w` | `< 4p` | `< 2p` | Direct component products enter REDC; the selector helper only sees product outputs below `< 2p`. |
 | `fp2_mul_2x2x2w` | `< 4p` | `< 2p` | Direct component products enter REDC. There is no entry reduction before the multiplication. |
@@ -105,7 +104,6 @@ square cases.
 | Interface | Input contract | Output contract | Current implementation note |
 |-----------|----------------|-----------------|-----------------------------|
 | `fp2_sqr_8x1x1w` | `< 8p` for the tested loop-boundary case; `< 4p` is the normal caller contract | `< 2p` | Pre-add and pre-sub values can reach `< 16p`; the pre-sub correction now uses `+8p` so dirty inputs with `im > re + 4p` remain valid. |
-| `fp2_sqr_4x1x2w` | `< 4p` | `< 2p` | The pre-add is tightened from `< 8p` to `< 4p`; the corrected pre-sub is below `< 4p`. |
 | `fp2_sqr_4x2x1w` | `< 8p` for the tested loop-boundary case; `< 4p` is the normal caller contract | `< 2p` | Pre-add and pre-sub values can reach `< 16p`; the pre-sub correction now uses `+8p` so dirty inputs with `im > re + 4p` remain valid. |
 | `fp2_sqr_2x4x1w` | `< 4p` | `< 2p` | Direct component products enter REDC; the selector helper only sees product outputs below `< 2p`. |
 | `fp2_sqr_2x2x2w` | `< 4p` | `< 2p` | Uses the direct lazy mixed-layout square: raw `a0+a1`, `+4p`-corrected `a0-a1`, then the Montgomery REDC boundary. The production `vec_3isog` path accepts this after the fixed `2x2x2w` add/sub layers use real `2p` correction and the internal get/xTPL doublings reduce with `cond_sub_2p`. |
@@ -132,46 +130,24 @@ reset:
   `fp2_mul_8x1x1w` or square-building layer, both of which accept `< 4p>`.
 
 The loop-boundary double outputs in `xDBLMUL_1x4x2x1w` and
-`xDBLMUL_2x4x1x1w` still use strict `fp2_add/sub` writebacks.  A partial
-writeback-only `< 4p>` experiment fails `xdbmul-small.test_poke_lvl1`
-immediately at `1x4 random round 0`, showing that the next-round Hadamard must
-also move from `+2p` to `+4p` subtraction correction if the stored `M0` state is
-widened.  The complete `< 4p>` loop-state schedule passes
-`xdbmul-small.test_poke_lvl1`, including the new `THREE_FIVE_bitlen` coverage,
-and gives a small pinned-core improvement in `xdbmul-vector-bench_poke_lvl1`,
-but it fails `poke-test_poke_lvl1 100` in the real randomized protocol path.
-Therefore the production writeback remains strict.  The
-`xdbmul-protocol-input.test_poke_lvl1` regression now wraps the production
-`xDBLMUL_1x4x2x1w_package` and `xDBLMUL_2x4x1x1w` symbols while running
-`keygen/encrypt/decrypt`, so it validates actual intermediate-curve inputs
-against the scalar oracle instead of only `E0`/basis inputs.  Replaying the
-complete `< 4p>` loop-state experiment makes that protocol-input test fail in
-the first decrypt round, so the missing invariant is now covered by a focused
-regression.
+`xDBLMUL_2x4x1x1w` now use a complete `< 4p>` loop-state schedule.  The
+first next-round Hadamard after a widened `M0` state uses `+4p` subtraction
+correction, so its sum/difference outputs may be below `< 8p>` and feed the
+`fp2_mul_4x2x1w` or `fp2_mul_8x1x1w` REDC boundary directly.  The double
+writeback leaves `DBL_X_pair` and `F_twice` below `< 4p>`, forms `DBL_Z_pair`
+below `< 6p>`, then tightens only that value back below `< 4p>` before storing
+the next `M0` state.  Both exported interfaces normalize the selected final
+point before returning, which is the missing boundary step from the earlier
+protocol-input experiment.  The focused `xdbmul-protocol-input.test_poke_lvl1`
+regression wraps the production `xDBLMUL_1x4x2x1w_package` and
+`xDBLMUL_2x4x1x1w` symbols while running `keygen/encrypt/decrypt`, so it
+validates actual intermediate-curve inputs against the scalar oracle instead
+of only `E0`/basis inputs.
 
-The `xDBLADD_4x1x1x2w` kernel used by `xMUL_4x1x1x2w` now has the same local
-pre-REDC schedule as the migrated 4x2 ladder kernels:
-
-- `XP+ZP`, `XP-ZP`, `XQ-ZQ`, and `XQ+ZQ` are produced below `< 4p>` and are
-  consumed directly by `fp2_sqr_4x1x2w` or `fp2_mul_4x1x2w`.
-- The middle values `(XP+ZP)^2-(XP-ZP)^2`, `u-v`, `A24*t2+C24*(XP-ZP)^2`,
-  and `u+v` are also left below `< 4p>` for their immediate multiply or square
-  consumers.
-- This required adding alias-safe `fp2_add_4x1x2w_raw` and
-  `fp2_sub_4x1x2w_add2p` helpers.  The raw helper must handle in-place calls
-  such as `Q->X = Q->X + Q->Z`; the subtraction-correction helper must also
-  handle `r == b` because the caller updates packed coordinates in place.
-  Otherwise `xMUL_4x1x1x2w` fails the vector EC and xMUL benchmark correctness
-  checks.
-- The dedicated `fp8_lazy_helpers` regression covers the 4x1x2 in-place raw
-  add and `+2p` subtraction paths using dirty values near `p` and `2p`.  During
-  the migration it caught the `fp2_sub_4x1x2w_add2p(&b, &a, &b)` alias bug.
-  After the fix, a fresh `xmul-vector-bench_poke_lvl1 20 20` sample measured
-  `1258609.20` median total cycles (`314652.30` cycles/point) for
-  `xMUL_4x1x1x2w`, versus the earlier strict-local comparison at `1325213.90`
-  median total cycles (`331303.47` cycles/point).  The local samples still show
-  a direct-path improvement, though the exact margin moves with benchmark
-  noise.
+The retired `4x1x2w` field family and its `xMUL_4x1x1x2w` wrapper have
+been removed from the optimized tree. The protocol-facing 4-way xMUL path
+uses the `4x2x1x1w` layout, so the lazy-reduction audit and tests now track
+that production layout instead of carrying the old comparison-only interface.
 
 The `2x2x2w` three-isogeny and tripling kernels no longer apply standalone
 `fp4_cond_sub_p` calls immediately before `fp2_sqr_2x2x2w` or
