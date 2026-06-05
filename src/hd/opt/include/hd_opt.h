@@ -319,6 +319,11 @@ void theta_codomain_8torsion_1x8x1x1w(theta_point_2x52_t *out,
                                       const vfp2_t *domain_dual_products,
                                       int bool1,
                                       int bool2);
+void theta_codomain_8torsion_1x4x2x1w_3m4(theta_point_2x52_t *out,
+                                          const theta_point_2x52_t *T,
+                                          const vfp2_t *domain_dual_products,
+                                          int bool1,
+                                          int bool2);
 // Compute the ten splitting-index zero-test candidates for one theta-null point.
 // C0 channels 7..0 = U00 | U10 | U20 | U30 | 2U01 | 2U21 | 2U02 | 2U12.
 // C1 channels 7..6 = 2U03 | 2U33; lower lanes are unused.

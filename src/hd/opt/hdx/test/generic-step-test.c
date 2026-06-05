@@ -945,6 +945,19 @@ make_scaled_precomp(theta_point_t *null, theta_point_t *dual, const theta_struct
 }
 
 static void
+make_unscaled_precomp(theta_point_t *null, theta_point_t *dual, const theta_structure_t *A)
+{
+    dual->x = A->YZT0;
+    dual->y = A->XZT0;
+    dual->z = A->XYT0;
+    dual->t = A->XYZ0;
+    null->x = A->yzt0;
+    null->y = A->xzt0;
+    null->z = A->xyt0;
+    null->t = A->xyz0;
+}
+
+static void
 make_domain_dual(theta_point_t *dual, const theta_structure_t *A)
 {
     dual->x = A->YZT0;
@@ -1768,7 +1781,7 @@ check_theta_chain_gluing_handoff(const hd_chain_fixture_t *fixture)
     codomain.null_point = phi.codomain;
     codomain.precomputation = 0;
     theta_precomputation(&codomain);
-    make_scaled_precomp(&want_null, &want_dual, &codomain);
+    make_unscaled_precomp(&want_null, &want_dual, &codomain);
     packed_precomp.c = debug.current_null_products;
     unpack_2x(got_null, &packed_precomp);
     packed_precomp.c = debug.current_dual_products;
@@ -3486,6 +3499,23 @@ bench_codomain_1x8x1x1w(const theta_point_2x52_t *T,
 }
 
 static uint64_t
+bench_codomain_1x4x2x1w_3m4(const theta_point_2x52_t *T,
+                            const vfp2_t *domain_dual_products,
+                            int bool1,
+                            int bool2,
+                            int reps)
+{
+    theta_point_2x52_t out;
+    int64_t start = cpucycles();
+
+    for (int r = 0; r < reps; r++) {
+        theta_codomain_8torsion_1x4x2x1w_3m4(&out, T, domain_dual_products, bool1, bool2);
+        bench_sink ^= ((uint64_t *)&out.c.re.limb[0])[0];
+    }
+    return (uint64_t)(cpucycles() - start);
+}
+
+static uint64_t
 bench_2x(const theta_point_2x52_t P[4], const theta_point_2x52_t I[4], int reps)
 {
     theta_point_2x52_t out[4];
@@ -3736,6 +3766,7 @@ main(int argc, char **argv)
     }
     unpack_1x4(&got_null, &null4_3m1s);
     unpack_1x4(&got_dual, &dual4_3m1s);
+    make_unscaled_precomp(&want_null, &want_dual, &A[0]);
     if (!compare_precomp("theta_precomp_1x4x2x1w_3m1s", &got_null, &got_dual, &want_null, &want_dual)) {
         return 1;
     }
@@ -3752,6 +3783,11 @@ main(int argc, char **argv)
         if (!compare_theta("theta_codomain_8torsion_1x8x1x1w_direct", codomain_got, codomain_ref, 2)) {
             return 1;
         }
+        theta_codomain_8torsion_1x4x2x1w_3m4(&C8, &T8, NULL, direct_frames[i][0], direct_frames[i][1]);
+        unpack_2x(codomain_got, &C8);
+        if (!compare_theta("theta_codomain_8torsion_1x4x2x1w_3m4_direct", codomain_got, codomain_ref, 2)) {
+            return 1;
+        }
     }
     for (int bool2 = 0; bool2 <= 1; bool2++) {
         theta_isogeny_comput(&phi, &A[0], &T[0], &T[1], 0, bool2);
@@ -3760,6 +3796,11 @@ main(int argc, char **argv)
         codomain_ref[0] = phi.codomain.null_point;
         codomain_ref[1] = phi.precomputation;
         if (!compare_theta("theta_codomain_8torsion_1x8x1x1w_cached", codomain_got, codomain_ref, 2)) {
+            return 1;
+        }
+        theta_codomain_8torsion_1x4x2x1w_3m4(&C8, &T8, &D8.c, 0, bool2);
+        unpack_2x(codomain_got, &C8);
+        if (!compare_theta("theta_codomain_8torsion_1x4x2x1w_3m4_cached", codomain_got, codomain_ref, 2)) {
             return 1;
         }
     }
@@ -3852,10 +3893,14 @@ main(int argc, char **argv)
         bench_codomain_scalar(&A_direct, T, 0, 1, codomain_reps);
     uint64_t codomain_1x8_direct_cycles =
         bench_codomain_1x8x1x1w(&T8, NULL, 0, 1, codomain_reps);
+    uint64_t codomain_1x4_3m4_direct_cycles =
+        bench_codomain_1x4x2x1w_3m4(&T8, NULL, 0, 1, codomain_reps);
     uint64_t codomain_scalar_cached_cycles =
         bench_codomain_scalar(&A[0], T, 0, 1, codomain_reps);
     uint64_t codomain_1x8_cached_cycles =
         bench_codomain_1x8x1x1w(&T8, &D8.c, 0, 1, codomain_reps);
+    uint64_t codomain_1x4_3m4_cached_cycles =
+        bench_codomain_1x4x2x1w_3m4(&T8, &D8.c, 0, 1, codomain_reps);
     uint64_t ref_chain_protocol_cycles =
         bench_ref_chain_oracle_eval_breakdown(&chain_fixture, chain_reps, &ref_chain_breakdown);
     uint64_t opt_chain_compute_cycles = bench_opt_theta_chain_compute1x(&chain_fixture, chain_reps);
@@ -4035,14 +4080,20 @@ main(int argc, char **argv)
            (double)splitting_ref_cycles / (double)splitting_1x_cycles,
            splitting_reps,
            bench_sink);
-    printf("hd generic_codomain8 avg %s: ref_direct=%.2f codomain_1x8_direct=%.2f speedup_direct=%.2fx ref_cached=%.2f codomain_1x8_cached=%.2f speedup_cached=%.2fx reps=%d sink=%" PRIu64 "\n",
+    printf("hd generic_codomain8 avg %s: ref_direct=%.2f codomain_1x8_direct=%.2f codomain_1x4_3m4_direct=%.2f speedup_direct_1x8=%.2fx speedup_direct_3m4=%.2fx ref_cached=%.2f codomain_1x8_cached=%.2f codomain_1x4_3m4_cached=%.2f speedup_cached_1x8=%.2fx speedup_cached_3m4=%.2fx ratio_3m4_vs_1x8_direct=%.2fx ratio_3m4_vs_1x8_cached=%.2fx reps=%d sink=%" PRIu64 "\n",
            BENCH_UNITS,
            (double)codomain_scalar_direct_cycles / (double)codomain_reps,
            (double)codomain_1x8_direct_cycles / (double)codomain_reps,
+           (double)codomain_1x4_3m4_direct_cycles / (double)codomain_reps,
            (double)codomain_scalar_direct_cycles / (double)codomain_1x8_direct_cycles,
+           (double)codomain_scalar_direct_cycles / (double)codomain_1x4_3m4_direct_cycles,
            (double)codomain_scalar_cached_cycles / (double)codomain_reps,
            (double)codomain_1x8_cached_cycles / (double)codomain_reps,
+           (double)codomain_1x4_3m4_cached_cycles / (double)codomain_reps,
            (double)codomain_scalar_cached_cycles / (double)codomain_1x8_cached_cycles,
+           (double)codomain_scalar_cached_cycles / (double)codomain_1x4_3m4_cached_cycles,
+           (double)codomain_1x4_3m4_direct_cycles / (double)codomain_1x8_direct_cycles,
+           (double)codomain_1x4_3m4_cached_cycles / (double)codomain_1x8_cached_cycles,
            codomain_reps,
            bench_sink);
     printf("hd chain_compute avg %s: ref_oracle_strategy_plus_6eval=%.2f opt_radix52_chain_plus_writeback=%.2f speedup_vs_ref_oracle=%.2fx chain_reps=%d sink=%" PRIu64 "\n",

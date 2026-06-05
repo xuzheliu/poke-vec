@@ -491,7 +491,7 @@ theta_chain_compute_glued_2x52(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
 
         const int bool1 = 0;
         const int bool2 = (round < n - 2);
-        theta_codomain_8torsion_1x8x1x1w(&BI, &T8, &current_dual_products_work, bool1, bool2);
+        theta_codomain_8torsion_1x4x2x1w_3m4(&BI, &T8, &current_dual_products_work, bool1, bool2);
 
         stack--;
         theta_chain_broadcast_eval_I_2x52(&I2, &BI);

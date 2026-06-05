@@ -18,9 +18,20 @@ __pycache__/
 NUL
 NU_
 *:Zone.Identifier
+AGENTS.md
 
 # Local paper downloads
-paper/
 src/ec/opt/*.pdf
 src/hd/*.pdf
 src/hd/dim2_chain_algorithms.tex
+
+# LaTeX build output
+paper/main.aux
+paper/main.bbl
+paper/main.blg
+paper/main.fdb_latexmk
+paper/main.fls
+paper/main.log
+paper/main.out
+paper/main.pdf
+paper/main.synctex.gz

@@ -287,10 +287,19 @@ test harness uses a high-repetition internal loop for this sub-benchmark.
 
 ### Generic codomain
 
+Command:
+`./build/src/hd/opt/hd-generic-step.test_poke_lvl1 400 10`
+
+Measured on 2026-06-05. The `3m4` helper keeps the cached-domain interface so it
+can be used by the full opt chain; the old `1x8x1x1w` helper remains as the
+comparison baseline.
+
 | operation | scalar cycles | vector cycles | speedup |
 |---|---:|---:|---:|
-| `theta_isogeny_comput` direct codomain vs `theta_codomain_8torsion_1x8x1x1w` | 10798.36 | 2257.60 | 4.78x |
-| cached codomain vs `theta_codomain_8torsion_1x8x1x1w` | 9111.36 | 2990.21 | 3.05x |
+| `theta_isogeny_comput` direct codomain vs `theta_codomain_8torsion_1x8x1x1w` | 10857.90 | 2518.51 | 4.31x |
+| cached codomain vs `theta_codomain_8torsion_1x8x1x1w` | 9411.06 | 3046.92 | 3.09x |
+| `theta_isogeny_comput` direct codomain vs `theta_codomain_8torsion_1x4x2x1w_3m4` | 10857.90 | 2241.47 | 4.84x |
+| cached codomain vs `theta_codomain_8torsion_1x4x2x1w_3m4` | 9411.06 | 2286.55 | 4.12x |
 
 ### Packed `(2,2)` chain compute
 
@@ -459,7 +468,7 @@ gain, but the path is still clearly faster than four scalar recoveries.
 
 ### POKE lvl1 scalar vs vector totals
 
-#### Current workspace refresh (2026-06-01)
+#### Current workspace refresh (2026-06-02)
 
 Correctness tests:
 
@@ -472,26 +481,41 @@ the opt run passed 15/15 tests in the correctness set above.
 Benchmark commands:
 
 - Scalar: `taskset -c 8 ./build-ref/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100`
-- Vector/opt: `taskset -c 8 ./build/src/poke/opt/poke_lvl1/test/poke-test_poke_lvl1 100`
+- Vector/opt: `taskset -c 8 ./build-opt-release-check/src/poke/opt/poke_lvl1/test/poke-test_poke_lvl1 100`
 
-Measured on 2026-06-01 with `CMAKE_BUILD_TYPE=Release`. Results are the median
-of five sequential pinned-CPU 100-loop runs for each build. Use these rows as
-the current headline protocol totals.
+The scalar/ref column is the 2026-06-01 pinned median retained as the latest
+available scalar baseline. The vector/opt column was refreshed on 2026-06-02
+from `build-opt-release-check` with `CMAKE_BUILD_TYPE=Release` and
+`POKE_BUILD_TYPE=opt`; results are the median of five sequential pinned-CPU
+100-loop runs. Use these rows as the current headline protocol totals.
 
 | operation | scalar/ref cycles/op | vector/opt cycles/op | speedup |
 |---|---:|---:|---:|
-| keygen | 159675430.96 | 44370376.14 | 3.60x |
-| encrypt | 39645676.12 | 7838768.87 | 5.06x |
-| decrypt | 57498540.60 | 14965501.91 | 3.84x |
-| keygen+encrypt+decrypt | 256819647.68 | 67174646.92 | 3.82x |
+| keygen | 159675430.96 | 42101483.67 | 3.79x |
+| encrypt | 39645676.12 | 7755697.29 | 5.11x |
+| decrypt | 57498540.60 | 14749660.14 | 3.90x |
+| keygen+encrypt+decrypt | 256819647.68 | 64606841.10 | 3.98x |
 
-This current-workspace run shows the lvl1 opt protocol path improving all three
-measured stages against the scalar reference. Compared with the superseded
-2026-05-29 pinned run, the largest movement is the optimized encrypt path, which
-is faster in this sample.
+The 2026-06-02 opt refresh improves the total vector/opt protocol sample from
+`67174646.92` to `64606841.10` cycles/op against the previous 2026-06-01
+headline row. The largest movement in this refresh is keygen, with encrypt and
+decrypt close to the earlier opt sample.
+
+Raw 2026-06-02 opt runs:
+
+| run | keygen | encrypt | decrypt |
+|---:|---:|---:|---:|
+| 1 | 43765180.55 | 7841914.36 | 14785831.03 |
+| 2 | 41203960.79 | 7842287.35 | 14901687.45 |
+| 3 | 42753648.16 | 7755697.29 | 14749660.14 |
+| 4 | 42101483.67 | 7692060.00 | 14290495.97 |
+| 5 | 41522761.66 | 7647525.51 | 14743409.52 |
 
 Superseded/diagnostic notes:
 
+- 2026-06-01 pinned ref/opt headline row: scalar/ref was
+  `159675430.96 / 39645676.12 / 57498540.60`; vector/opt was
+  `44370376.14 / 7838768.87 / 14965501.91` for keygen/encrypt/decrypt.
 - 2026-05-29 ten-run pinned ref/opt table: same benchmark target as the current
   workspace refresh above, so the full table is not kept here.
 - 2026-05-30 `lazy-reduction` cross-check: unpinned 10-loop diagnostic used to

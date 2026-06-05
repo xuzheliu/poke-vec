@@ -514,11 +514,11 @@ In current packed-kernel terms:
 ```c
 theta_point_2x52_t BI;
 
-theta_codomain_8torsion_1x8x1x1w(&BI,
-                                  &T8,
-                                  current_domain_dual_products,
-                                  bool1,
-                                  bool2);
+theta_codomain_8torsion_1x4x2x1w_3m4(&BI,
+                                      &T8,
+                                      current_domain_dual_products,
+                                      bool1,
+                                      bool2);
 ```
 
 `BI` is a packed package:
@@ -531,8 +531,8 @@ low half  = I, the multiplier consumed by GenericEval
 `current_domain_dual_products` is a packed view of the current
 `ThetaPrecomp(0_A)` dual products.  For the cached scalar-compatible branch it
 needs channels `7..4 = YZT0 | XZT0 | XYT0 | XYZ0`; the low half may be scratch
-because `theta_codomain_8torsion_1x8x1x1w()` duplicates the high half before
-using it.
+because the codomain helper reads the high-half dual-product frame before
+packing the cached `I` half.
 
 The generic evaluator uses only the `I` half.  A chain wrapper should build the
 temporary `I2`, `I4`, or `I8` broadcast layouts from `BI` once per round, then
@@ -644,9 +644,9 @@ C_xdbladd          cost of one xDBLADD_4x2x1x1w during gluing stack growth
 C_theta_dbl2x      cost of one theta_dbl_2x during generic stack growth
 C_glue_fixed       change-of-basis, gluing codomain, and three fixed eval slots
 C_glue_stack_slot  one lift_point_from_y_and_next_4x2x1w + gluing_eval_2x slot
-C_codomain_mid     theta_codomain_8torsion_1x8x1x1w with bool1=0,bool2=1
-C_codomain_late    theta_codomain_8torsion_1x8x1x1w with bool1=0,bool2=0
-C_codomain_last    theta_codomain_8torsion_1x8x1x1w with bool1=1,bool2=0
+C_codomain_mid     theta_codomain_8torsion_1x4x2x1w_3m4 with bool1=0,bool2=1
+C_codomain_late    theta_codomain_8torsion_1x4x2x1w_3m4 with bool1=0,bool2=0
+C_codomain_last    theta_codomain_8torsion_1x4x2x1w_3m4 with bool1=1,bool2=0
 C_precomp          theta_precomp_1x4x2x1w_3m1s plus duplication to 2x precomp
 C_eval2            theta_generic_eval_2x in-place cost
 C_eval4            pack-to-4x + theta_generic_eval_4x + scatter cost

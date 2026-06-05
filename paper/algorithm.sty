@@ -1,0 +1,12 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{algorithm}[2026/05/30 Local algorithm float compatibility]
+
+\RequirePackage{float}
+
+\makeatletter
+\@ifundefined{c@algorithm}{%
+  \floatstyle{ruled}%
+  \newfloat{algorithm}{tbp}{loa}%
+  \floatname{algorithm}{Algorithm}%
+}{}
+\makeatother
