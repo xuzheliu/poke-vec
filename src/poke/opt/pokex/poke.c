@@ -807,14 +807,16 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ibz_invmod(&cofactor, &TORSION_PLUS_23POWER, &TORSION_PLUS_CPOWER);
     ibz_mul(&cofactor, &cofactor, &TORSION_PLUS_23POWER);
     ec_point_52t pk_mul_in[8], pk_mul_out[8];
-    ec_point_t E2_A24;
-    ec_point_52t E2_A24_52;
+    fp2_52t E2_A24_X, E2_A24_Z;
     fp2_52t pk_mul_A24[8], pk_mul_C24[8];
     digit_t pk_mul_k[8][7] = {{0}};
     ibz_t combined_scalar;
     ibz_init(&combined_scalar);
-    AC_to_A24(&E2_A24, &E01.E2);
-    ec64to52(&E2_A24_52, &E2_A24);
+    fp2_52_set_one(&E2_A24_Z);
+    fp2_52_add(&E2_A24_X, &E2_A24_Z, &E2_A24_Z);
+    fp2_52_add(&E2_A24_Z, &E2_A24_X, &E2_A24_X);
+    fp2_52_add(&E2_A24_X, &chain_A_aff[1], &E2_A24_X);
+    fp2_52_normalize(&E2_A24_X);
 
     ibz_mul(&combined_scalar, &cofactor, &delta);
     ibz_mod(&combined_scalar, &combined_scalar, &TORSION_PLUS_3CPOWER);
@@ -829,8 +831,8 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
         if (lane >= 3) {
             pk_mul_in[lane] = pk_mul_in[lane % 3];
         }
-        pk_mul_A24[lane] = E2_A24_52.X;
-        pk_mul_C24[lane] = E2_A24_52.Z;
+        pk_mul_A24[lane] = E2_A24_X;
+        pk_mul_C24[lane] = E2_A24_Z;
     }
     xMUL_8x1x1x1w(pk_mul_out, pk_mul_in, pk_mul_k, THREE_FIVE_bitlen, pk_mul_A24, pk_mul_C24);
     ec52to64(&pk->PQxy.P, &pk_mul_out[0]);
@@ -855,7 +857,6 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
                   &chain_A_aff[1]);
     ec52to64(&pk->PQ2.P, &pq2_out[0]);
     ec52to64(&pk->PQ2.Q, &pq2_out[1]);
-    xADD(&tmp_basis.PmQ, &tmp_basis.P, &tmp_basis.Q, &tmp_basis.PmQ);
     xADD(&pq2_PpQ64, &tmp_basis.P, &tmp_basis.Q, &tmp_basis.PmQ);
     ec64to52(&pq2_PmQ, &tmp_basis.PmQ);
     ec64to52(&pq2_PpQ, &pq2_PpQ64);
@@ -1242,7 +1243,6 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
                   &EBAB_A_aff[1]);
     ec52to64(&T1.P2, &mul_out[0]);
     ec52to64(&T2.P2, &mul_out[1]);
-    xADD(&PQ2_AB.PmQ, &PQ2_AB.P, &PQ2_AB.Q, &PQ2_AB.PmQ);
     xdbmul_1x4x2x1w_package_t PQ2_AB_pack;
     ec_point_t PQ2_AB_PpQ64;
     xADD(&PQ2_AB_PpQ64, &PQ2_AB.P, &PQ2_AB.Q, &PQ2_AB.PmQ);
