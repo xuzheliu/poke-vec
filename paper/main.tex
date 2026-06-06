@@ -42,17 +42,17 @@
 
 \begin{abstract}
 This paper studies the implementation of \POKE, a point-based public-key
-encryption scheme built from one-dimensional and higher-dimensional isogeny
-computations.  We present a level-1 \avx{} implementation strategy centered on
-the two POKE-specific sources of parallelism that are not present in a direct
-SIKE-style port: the higher-dimensional \(\thetac\)-isogeny chain and the
-odd-degree Weil-pairing computation using cubical arithmetic.
+encryption scheme whose cost is distributed across one-dimensional
+isogeny computations, higher-dimensional \(\thetac\)-isogenies, and
+odd-degree Weil pairings.  We present a level-1 \avx{} implementation strategy
+that treats these operations as protocol-level scheduling problems, rather
+than as isolated field-arithmetic kernels.
 
-Our main contribution is a set of parallel schedules for the key subroutines of
-the \(\thetac\)-chain: gluing, generic theta evaluation and codomain
-computation, theta precomputation, and the final splitting step.  We also give
-a two-ladder cubical schedule for odd-Weil pairings and adapt
-protocol-side elliptic-curve kernels for the remaining parallel scalar
+The central contribution is a set of packed schedules for the
+\(\thetac\)-chain boundary used by \POKE{}: gluing, generic theta evaluation
+and codomain computation, theta precomputation, and final splitting.  We also
+derive a fused two-ladder cubical schedule for odd-Weil pairings and a set of
+protocol-shaped elliptic-curve kernels for the remaining parallel scalar
 multiplication, three-point ladder, and 3-isogeny work.  On pinned-core
 measurements, the optimized full \(\thetac\)-chain boundary is \(4.32\times\)
 faster, and the ten-ladder cubical component of the odd-Weil pairing routine is
@@ -67,21 +67,22 @@ Isogeny-based public-key encryption has shifted from SIDH-style two-party
 secret walks to constructions whose security is tied to higher-dimensional
 isogeny problems and auxiliary torsion information.  \POKE{} is one such
 scheme: its public-key encryption interface contains the familiar
-key-generation, encryption, and decryption stages, but the dominant arithmetic
-comes from a mixture of elliptic-curve isogeny chains, odd-Weil-pairing
-discrete logarithms, and \(\thetac\)-isogenies in dimension
-two~\cite{POKE}.
+key-generation, encryption, and decryption stages, but its dominant arithmetic
+combines elliptic-curve isogeny chains, odd-Weil-pairing discrete logarithms,
+and \(\thetac\)-isogenies in dimension two~\cite{POKE}.
 
-This mix makes implementation work different from a direct port of SIKE.  The
-finite-field layer still admits AVX-style packed arithmetic, and several
-one-dimensional elliptic-curve kernels can reuse the programming style of
-AVXSIKE~\cite{AVXSIKE}: explicit temporaries, visible lane schedules, and
-strategy-based isogeny evaluation.  However, the main performance questions in
-\POKE{} sit above the field layer.  The higher-dimensional part of the protocol
-passes through gluing, generic steps, and splitting.  The discrete-log
-part repeatedly evaluates odd-degree Weil pairings, each of which contains a
-pair of cubical ladders.  These structures require parallel schedules at the
-mathematical-subroutine level, not only fast field multiplication.
+This mixture changes the implementation problem.  The finite-field layer still
+benefits from packed \avx{} arithmetic, and one-dimensional Montgomery kernels
+can be scheduled in the same spirit as earlier vectorized isogeny
+implementations~\cite{AVXSIKE}.  In \POKE{}, however, the largest savings come
+from preserving the structure of the protocol subroutines above the field
+layer.  The higher-dimensional chain has a gluing prefix, a sequence of
+strategy-driven theta rounds, and a splitting tail.  The odd-Weil discrete-log
+front end evaluates several pairings whose directed cubical ladders occur in
+mirrored pairs.  Encryption exposes smaller but numerous x-only ladders and
+3-isogeny chains.  Treating these regions separately allows the packed
+representation to follow the mathematical dataflow, instead of forcing every
+operation through a uniform vector field API.
 
 \paragraph{Contributions.}
 This paper makes the following implementation contributions.
@@ -91,16 +92,15 @@ This paper makes the following implementation contributions.
 \setlength{\topsep}{0.2em}
 \setlength{\parsep}{0pt}
 \setlength{\parskip}{0pt}
-\item We design \avx{} schedules for the key subroutines of the
-  higher-dimensional \(\thetac\)-isogeny chain, including gluing, generic
-  theta rounds, precomputation, and splitting.
+\item We design \avx{} schedules for the higher-dimensional
+  \(\thetac\)-isogeny chain, keeping gluing, generic theta rounds, and
+  splitting as separate packed boundaries.
 \item We present a two-ladder cubical schedule for odd-Weil pairings,
   exploiting the mirrored ladder structure exposed by the two pairing
   directions.
-\item We adapt protocol-side elliptic-curve kernels to the remaining parallel
-  work in \POKE{}, including x-only scalar multiplication and
-  three-point ladders in the style of HEY20, together with a strategy-based
-  3-isogeny evaluator in the style of AVXSIKE.
+\item We give protocol-side elliptic-curve schedules for the remaining
+  one-dimensional work in \POKE{}, including x-only scalar multiplication,
+  three-point ladders, and strategy-based 3-isogeny evaluation.
 \item We integrate these components into a level-1 \POKE{} implementation
   covering key generation, encryption, and decryption, and evaluate the
   subroutine and protocol-level speedups.
@@ -110,49 +110,49 @@ This paper makes the following implementation contributions.
 \section{Preliminary}
 \label{sec:poke}
 
-This section records the protocol-level computation that our optimized path
-targets.  We follow the notation of the \POKE{} specification~\cite{POKE}:
+This section fixes the protocol notation and isolates the arithmetic regions
+that will be optimized in later sections.  We follow the notation of the
+\POKE{} specification~\cite{POKE}:
 \(E_0\) is the starting curve, \(E_A\) is the public-key curve, \(E_B\) is the
-ephemeral encryption curve, and \(E_{AB}\) is the shared curve. A secret key stores four integer scalars \((q,\alpha_2,\beta_2,\delta_5)\).  A public key stores \(E_A\) and three bases: a two-power basis \((P_A,Q_A)\), a three-power basis \((R_A,S_A)\), and an auxiliary \(5^c\)-torsion basis \((X_A,Y_A)\).  A ciphertext stores
+ephemeral encryption curve, and \(E_{AB}\) is the shared curve.  A secret key
+stores four integer scalars \((q,\alpha_2,\beta_2,\delta_5)\).  A public key
+stores \(E_A\) and three bases: a two-power basis \((P_A,Q_A)\), a
+three-power basis \((R_A,S_A)\), and an auxiliary \(5^c\)-torsion basis
+\((X_A,Y_A)\).  A ciphertext stores
 \(E_B,E_{AB}\), masked two-power bases on both curves, the masked \(5^c\)-basis
 on \(E_B\), and a 32-byte masked message.
 
 
 \subsection{Optimization Targets}
 
-The protocol exposes four vectorization targets.  Key generation and decryption
-contain the higher-dimensional \(\thetac\)-isogeny chain and odd-Weil
-discrete-log routines.  Encryption is dominated by one-dimensional
-3-isogeny chains, x-only scalar multiplication, and three-point ladder work.
-The optimized implementation therefore combines HD theta subroutine schedules,
-parallel cubical ladders, protocol-side elliptic-curve kernels, and an
-end-to-end keygen/encrypt/decrypt integration layer.
-The higher-dimensional component is a theta-model \((2,2)\)-isogeny chain,
-whose baseline is recalled below before the vectorized implementation.
+The protocol exposes four distinct sources of parallel work.  Key generation
+and decryption contain the higher-dimensional \(\thetac\)-isogeny chain and
+odd-Weil discrete-log routines.  Encryption is dominated by one-dimensional
+3-isogeny chains, x-only scalar multiplication, and three-point ladders.  The
+optimized path therefore has to combine theta-chain schedules, cubical pairing
+schedules, protocol-side elliptic-curve schedules, and an integration boundary
+for key generation, encryption, and decryption.  The next two subsections
+summarize the mathematical structure needed to state these schedules.
 
 \subsection{Theta-Model \texorpdfstring{\((2,2)\)}{(2,2)} Isogeny Chain}
 
-The \((2,2)\)-isogeny chain used by \POKE{} follows the theta-model
-in the SQISign specification and analyzed by
-Dartois, Maino, Pope, and Robert~\cite{SQISign,DMPR}.  At the algorithmic
-level, the chain has three phases.  A gluing isogeny maps a product of
-Montgomery curves to a theta model using a change of basis,
-\(\mathsf{ProductToTheta}\), and a gluing codomain computation.  The generic
-theta rounds then repeat the same pattern: double along the public strategy,
-extract an 8-torsion kernel, compute the next codomain and evaluation
-multiplier, and evaluate every live image.  The final splitting step chooses a
-product frame, applies the selected splitting isomorphism, and converts the
-resulting theta points back to a product of Montgomery curves.  The SQISign
-interfaces \(\mathsf{Isogeny22Chain}\) and \(\mathsf{Isogeny22Eval}\) give
-the high-level chain and evaluation semantics; DMPR gives the subroutine-level
-formulas and operation-count viewpoint used to identify implementation cost.
+The \((2,2)\)-isogeny chain used by \POKE{} is a theta-model chain of the kind
+used in SQISign and analyzed by Dartois, Maino, Pope, and Robert
+~\cite{SQISign,DMPR}.  For implementation purposes, the chain naturally splits
+into three phases.  A gluing isogeny maps a product of Montgomery curves to a
+theta model, using a change of basis and a codomain computation.  The generic
+theta rounds then follow a public strategy: points are doubled to the next
+kernel level, an 8-torsion kernel determines the next codomain and evaluation
+multiplier, and every live image is evaluated on the new model.  The final
+splitting step chooses a product frame and converts the resulting theta points
+back to two Montgomery factors.
 
-Later refinements to theta-coordinate \((2,2)\)-isogenies remove inversions in
-several gluing and splitting routines, use x-only data where possible, and
-study strategy choices for the chain walk~\cite{LWZ24}.  We use these works as
-the scalar and algorithmic baseline.  Section~\ref{sec:theta} starts from this
-three-phase decomposition and discusses only the vectorized schedules and
-measurement boundary.
+This three-phase view is the baseline for our vectorization.  Prior work gives
+the algebraic formulas, inversion-removal refinements, and strategy framework
+for the scalar chain~\cite{SQISign,DMPR,LWZ24}.  Our contribution in
+Section~\ref{sec:theta} is not a new theta isogeny formula; it is a packed
+execution schedule that preserves the gluing, generic, and splitting
+boundaries while reducing conversion and repacking between them.
 
 \subsection{Cubical Arithmetic and Odd-Weil Pairings}
 
@@ -204,16 +204,17 @@ batch for the last pair.
 \section{Finite-Field Arithmetic}
 \label{sec:model}
 
-Following the limb-vector-set presentation used in AVXSIKE-style finite-field
-implementations~\cite{AVXSIKE}, the level-1 optimized layer works over
-\(\Fp\) with a nine-limb \radixfiftytwo{} Montgomery representation.  A scalar
-field element is written as
+The optimized level-1 backend uses a nine-limb \radixfiftytwo{} Montgomery
+representation over \(\Fp\).  We use a limb-vector-set notation, following the
+convention of prior vectorized isogeny implementations~\cite{AVXSIKE}, to make
+the later scheduling diagrams precise.  A scalar field element is written as
 \[
   a = \sum_{i=0}^{8} a_i 2^{52i}, \qquad 0\leq a_i < 2^{52}.
 \]
-The scalar reference uses \radixsixtyfour{} limbs, so the optimized layer is a
-separate arithmetic interface rather than a limb-compatible drop-in
-replacement.
+The scalar reference uses \radixsixtyfour{} limbs.  Consequently the vector
+layer is not a limb-compatible replacement for the reference code; the
+correctness boundary is the mathematical value represented by each field
+element, not the in-memory limb layout.
 
 \paragraph{8-way limb vector set.}
 The basic vector object \vx{fp8_52} stores eight \(\Fp\) elements in structure
@@ -311,23 +312,29 @@ Operation & Interface & Lanes & Call & Per \(\FpTwo\) & Speedup \\
 \section{Parallel \texorpdfstring{\(\thetac\)}{(2,2)} Isogeny Chain}
 \label{sec:theta}
 
-The baseline in Section~\ref{sec:poke} exposes the three regions that matter for
-implementation: gluing, generic theta rounds, and splitting.  This section is
-therefore about vectorizing those regions, not restating the mathematics of the
-chain.  Following the implementation style of AVXSIKE and recent SQISign
-verification work, we describe each kernel by its scalar role, the independent
-\(\FpTwo\) work it exposes, and the packed schedule used by the level-1
-\radixfiftytwo{} AVX-512IFMA backend~\cite{AVXSIKE,OneDimSQISignVerify}.
+The theta-chain schedule is organized around the three regions identified in
+Section~\ref{sec:poke}: gluing, generic theta rounds, and splitting.  Each
+region has a different source of parallelism.  Gluing combines an x-only
+strategy stack with product-to-theta conversion, the generic loop repeatedly
+evaluates a changing set of live theta images, and splitting turns the final
+theta model back into product Montgomery output.  We therefore describe each
+kernel by the mathematical object it consumes, the independent \(\FpTwo\)
+operations it exposes, and the packed boundary used by the level-1
+\radixfiftytwo{} \avx{} backend.
 
 \subsection{Chain Computation}
 
-The optimized chain executes gluing, the generic computation, and the final splitting conversion before returning the three two-point product slots needed by the protocol. 
+The packed chain takes the same protocol inputs as the scalar chain, but keeps
+the intermediate objects in theta-coordinate vector layouts until the final
+product-Montgomery writeback.  Its persistent output consists of the three
+two-point product slots needed by the protocol.
 
-\algrefname{alg:theta-chain-schedule}{ThetaChainCompute1x} gives the complete chain schedule.  The
-notation \(\mathsf{permute}\), \(\mathsf{duplicate}\), \(\mathsf{blend}\), and
-related operations in later algorithms denotes fixed public register movement;
-the kernel subsections below explain only the moves that affect the arithmetic
-schedule.
+\algrefname{alg:theta-chain-schedule}{ThetaChainCompute1x} gives the complete
+chain schedule.  The notation \(\mathsf{permute}\), \(\mathsf{duplicate}\),
+\(\mathsf{blend}\), and related operations in later algorithms denotes fixed
+public register movement.  The subsection text explains why those moves are
+placed at the stated boundaries; the algorithm tables record only the
+arithmetic-relevant dataflow.
 
 \begin{algorithm}[H]
 \algcaptioncall{ThetaChainCompute1x}{(K_X,K_Z,A_{24},C_{24},\mathrm{eval},e,\mathrm{strategy})}
@@ -355,39 +362,35 @@ strategy.
 
 \subsection{Gluing Step}
 
-The gluing step maps the points from two Montgomery curves to the theta model. In the SQISign/DMPR baseline, this phase has four logical roles: choose the product basis, compute the change-of-basis matrix used by \(\mathsf{ProductToTheta}\), recover the theta-null point and inverse package
-for the codomain, and evaluate input product points through the gluing isogeny~\cite{SQISign,DMPR}.  The vectorized schedule keeps these roles visible because they have different parallel structure: the basis change is an 8-denominator inversion island, \(\mathsf{ProductToTheta}\) is a compact
-matrix-product kernel, and the special/general evaluators differ in whether
-their product points are already available or must first be recovered from the
-x-only stack.
+The gluing step is the entry point from the one-dimensional Montgomery world
+to the theta chain.  Algebraically it chooses a product basis, constructs the
+change-of-basis matrix for \(\mathsf{ProductToTheta}\), computes the first
+theta-null point and evaluation multiplier, and evaluates the required product
+points through the gluing isogeny~\cite{SQISign,DMPR}.  These roles are kept as
+separate packed kernels because their parallelism is different: the basis
+change is dominated by an 8-denominator inversion island, product-to-theta is a
+matrix-product dataflow, and the evaluation path depends on whether the product
+points are already present or must be recovered from an x-only stack.
 
-Its input is the top 8-torsion product kernel
-\((T_1'',T_2'')\), produced by the x-only strategy stack, together with the
-packed curve constants.  The x-only stack is part of the gluing design: each
-stack entry stores \(x([s]P)\) and the adjacent \(x([s+1]P)\).  The
-algorithmic operation is the HEY20-style Montgomery xDBLADD ladder~\cite{HEY20},
-while the optimization is a bottom-level \(\FpTwo\) SIMD replacement plus fixed
-\(\mathsf{permute}\), \(\mathsf{duplicate}\), and \(\mathsf{blend}\) moves.
-Keeping the adjacent successor gives the later Okeya--Sakurai recovery enough
-information to enter
-\textsc{GluingEval2x} without a scalar Jacobian stack.
+The gluing input is the top 8-torsion product kernel
+\((T_1'',T_2'')\), together with packed curve constants.  The preceding
+strategy walk stores each live level as \(x([s]P)\) and its adjacent successor
+\(x([s+1]P)\).  This adjacent state is the useful invariant: it lets the
+gluing evaluator recover the product points needed for evaluation without
+materializing a scalar full-point stack.  Thus the packed boundary before
+gluing is an x-only tuple \((X,Z,X^+,Z^+)\), while the boundary after gluing is
+a contiguous array of two-point theta slots.
 
-Before gluing evaluation, the durable stack representation is therefore the
-x-only tuple \((X,Z,X^+,Z^+)\) in packed limb arrays.  After gluing evaluation
-it becomes a contiguous array of two-point theta slots.  The packed schedule
-avoids an intermediate full elliptic-curve point stack, because that would
-reintroduce the radix-conversion and point-normalization work that the fused
-boundary is meant to remove.
-
-We make \textsc{ThetaChangeOfBasis} its own algorithm table because
-that matrix is shared by codomain and both evaluation paths.  General stack
-images then use \textsc{GluingEval2x}: two product points give four elliptic
-\(\mathsf{ADDComponents}\) lanes
-\((P_0.E_1,P_0.E_2,P_1.E_1,P_1.E_2)\), the resulting component triples are
-assembled into \(U+V\) and \(U-V\) product-theta registers, and the same matrix
-\(N\) is applied block-wise.  The six protocol images are already product
-points and use \textsc{GluingEvalSpecial2x}.  In both cases the output is a
-packed theta slot for the generic chain.
+\textsc{ThetaChangeOfBasis} is factored out because the same matrix is consumed
+by codomain computation and both evaluation paths.  The general evaluator
+processes two product points at a time.  This exposes four
+\(\mathsf{ADDComponents}\) lanes, one for each elliptic component of the two
+product points.  The component triples are assembled into \(U+V\) and \(U-V\)
+product-theta registers, and the shared matrix \(N\) is applied block-wise.
+The six fixed protocol images use
+\textsc{GluingEvalSpecial2x} because they are already product points.  Both
+paths end in the same two-point theta-slot representation used by the generic
+chain.
 
 \begin{algorithm}[H]
 \algcaptioncall{ThetaChangeOfBasis1x8}{(K_8,A_{24},C_{24})}
@@ -456,42 +459,35 @@ packed theta slot for the generic chain.
 
 \subsection{Generic Step}
 
-After gluing, every live object is a theta point.  The generic stage uses one
-slot array: the first three slots hold the six fixed protocol images, and the
-remaining slots hold the surviving kernel stack.  The strategy walk is the same
-public walk as the scalar reference, but the unit of storage is a two-point
-theta slot rather than a scalar theta object.  With \(s\) remaining stack slots,
-the active range therefore contains \(6+2s\) theta points.
+After gluing, every live object is a theta point.  The generic stage therefore
+uses a single theta-slot array: the first three slots hold the six fixed
+protocol images, and the remaining slots hold the surviving kernel stack.  The
+public strategy is unchanged, but the storage unit is now a two-point theta
+slot.  With \(s\) remaining stack slots, the active range contains
+\(6+2s\) theta points.
 
-Each generic round has four arithmetic components: doubling along the public
-strategy, codomain computation from the extracted 8-torsion kernel, evaluation
-of all live theta points, and precomputation for the next model.  Once the
-evaluation multiplier \(I\) is known, each live point is mapped by
+Each generic round performs four tasks: double along the public strategy,
+derive the next codomain from the extracted 8-torsion kernel, evaluate all
+live theta images, and precompute products for the next model.  Once the
+evaluation multiplier \(I\) is known, the point-evaluation dataflow is
 \(P\mapsto H_4(I\cdot H_4(S(P)))\), where \(S\) denotes coordinate-wise
-squaring.  \algrefname{alg:generic-eval}{GenericEval2x} gives the persistent
-two-point boundary used by the chain.  Wider temporary views pack adjacent
-two-point slots into four-point or eight-point batches, execute the same
-square, block-Hadamard, multiply, block-Hadamard dataflow, and scatter the
-results back to the slot array.  These wider views are scheduling choices, not
-different theta algorithms.
+squaring.  \algrefname{alg:generic-eval}{GenericEval2x} records the persistent
+two-point boundary.  Adjacent slots may be repacked temporarily into 4x or 8x
+views, but those views execute the same square, block-Hadamard, multiply, and
+block-Hadamard sequence before scattering back to the slot array.
 
-The codomain kernel consumes the current 8-torsion top slot and returns both
-the next theta-null point and \(I\).  \algrefname{alg:generic-codomain}{GenericCodomain8Torsion}
-presents the standard generic-round codomain-frame path.  The implementation
-first forms a packed register \(M=[B_{\mathrm d}\mid I]\), where
-\(B_{\mathrm d}\) is the projective dual-frame codomain point.  For the
-standard codomain-frame path, it then applies \(H_4\) only to the
-\(B_{\mathrm d}\) half: equivalently compute a temporary
-\(H_{4\times2}(M)=[H_4(B_{\mathrm d})\mid H_4(I)]\) and public-mask blend back
-the original \(I\) half.  Thus the \(B\) half is transformed to
-\(B=H_4(B_{\mathrm d})\), while the \(I\) half is an identity lane update.
-\textsc{ThetaPrecomputation1x} computes the null and dual products used by
-repeated theta doublings on the current model.  \textsc{GenericRound} is the
-only place where the vector strategy choice is exposed: it pushes doubled stack
-entries according to the public strategy until the round target level is
-reached, computes the codomain from the top slot, pops that slot, fills as many
-8x evaluation groups as possible, and only then handles the even 4x/2x
-remainder. 
+The codomain schedule consumes the current 8-torsion top slot and returns both
+the next theta-null point and \(I\).
+\algrefname{alg:generic-codomain}{GenericCodomain8Torsion} presents the
+codomain-frame path.  It first forms a packed register
+\(M=[B_{\mathrm d}\mid I]\), where \(B_{\mathrm d}\) is the projective
+dual-frame codomain point.  The standard-frame theta-null point is obtained by
+applying \(H_4\) only to the \(B_{\mathrm d}\) half, while the \(I\) half is
+kept in its evaluation frame.  \textsc{ThetaPrecomputation1x} then computes the
+null and dual products reused by the following theta doublings.  The public
+strategy appears only in \textsc{GenericRound}: it determines how many doubled
+stack entries are pushed before the top slot is consumed and how the remaining
+live images are grouped into 8x, 4x, and 2x evaluation batches.
 
 \begin{algorithm}[H]
 \algcaptioncall{GenericEval2x}{(P,I)}
@@ -590,39 +586,31 @@ registers change.
 \subsection{Splitting Step}
 
 The final theta model must be split back into a product of two Montgomery
-curves.  The scalar baseline first runs
-\(\mathsf{GetIndexSplitting}\) on the final theta-null point, then applies the
-corresponding splitting isomorphism, and finally uses the product-frame null
-point and theta images to recover Montgomery curves and points~\cite{SQISign}.
-DMPR supplies the formulas behind this final product-frame conversion, while
-the inversion-removal direction in later work motivates keeping the tail in
-projective packed form until the protocol writeback boundary~\cite{DMPR,LWZ24}.
-This boundary is smaller than gluing or the generic loop, but it is
-where the packed chain becomes protocol output.  We keep three operations
-distinct.  First, the chain finds the first zero splitting candidate directly
-in registers.  It uses two full 8-lane squaring inputs, forms the ten
-even-index candidates by packed butterflies, and turns lane zero tests into the
-scalar splitting index.  Second, the selected splitting matrix is applied to
-the final null point and to every live theta image that will be written back.
-Third, the product-frame null point determines the two Montgomery curve
-constants, and the first three two-point slots are converted to six product
-Montgomery points.
+curves.  This tail is smaller than gluing or the generic loop, but it is the
+point at which the packed theta chain becomes protocol output.  The scalar
+chain first finds a valid splitting index, applies the corresponding
+isomorphism, and then recovers Montgomery curves and points from the
+product-frame theta data~\cite{SQISign,DMPR}.  The packed schedule keeps the
+same semantic stages while delaying projective normalization and radix
+conversion until the writeback boundary.
 
-The important implementation rule is that zero-index search, matrix
-application, and product conversion are separate kernels.  The zero candidates
-such as \(V_{01}\) and \(V_{33}\) may be scaled because they are used only for
-zero tests.  After the index is selected, however, the matrix application and
-Montgomery conversion operate on the actual product-frame theta coordinates.
-This preserves the scalar splitting semantics while avoiding an early
-\radixfiftytwo{} to \radixsixtyfour{} extraction.
+The tail is separated into three operations.  First, the chain finds the first
+zero splitting candidate directly in registers: two 8-lane squaring inputs
+produce the ten even-index candidates, and public lane zero tests select the
+index.  Second, the selected splitting matrix is applied to the final null
+point and to every live theta image that will be returned.  Third, the
+product-frame null point determines the two Montgomery curve constants, and
+the first three two-point slots are converted to six product Montgomery
+points.
 
-The chain tail uses a uniform dense transform after branchless matrix
-selection: the selected splitting matrix is materialized as packed constants
-and applied to the final null point and the three live two-point slots.  This
-choice keeps the dataflow independent of the splitting index.  The ten
-splitting matrices contain only \(0,\pm1,\pm\sqrt{-1}\), so sparse transforms
-are possible, but any such schedule must preserve the same branchless selection
-boundary.
+This separation matters because the zero candidates may be scaled: they are
+used only for zero tests.  Once the splitting index is selected, the matrix
+application and Montgomery conversion operate on the actual product-frame
+theta coordinates.  The selected matrix is materialized as packed constants
+and applied through a uniform dense transform, keeping the dataflow independent
+of the splitting index.  Sparse transforms are possible because the ten
+splitting matrices contain only \(0,\pm1,\pm\sqrt{-1}\), but they must preserve
+the same branchless selection boundary.
 
 \begin{algorithm}[H]
 \algcaptioncall{SplittingIndex1x}{(B=(a,b,c,d))}
@@ -688,13 +676,14 @@ boundary.
 \end{algorithmic}
 \end{algorithm}
 
-The chain tail does not need a separate batch algorithm.  After
-\algrefname{alg:theta-to-product}{ThetaToProduct1x} obtains the two Montgomery curve
-constants from the final product-frame null point, the implementation calls
-\algrefname{alg:theta-product-to-montgomery}{ThetaProductToMontgomery2x} once for each of the three
-persistent 2x slots \(\mathcal T[0],\mathcal T[1],\mathcal T[2]\).  Larger
-temporary conversion views are useful for microbenchmarks, but the integrated
-chain writes back through these three persistent slots.
+The chain tail does not need a separate batch algorithm.  Once
+\algrefname{alg:theta-to-product}{ThetaToProduct1x} obtains the two Montgomery
+curve constants from the final product-frame null point, each persistent slot
+\(\mathcal T[0],\mathcal T[1],\mathcal T[2]\) is converted by
+\algrefname{alg:theta-product-to-montgomery}{ThetaProductToMontgomery2x}.  This
+matches the protocol boundary, which consumes exactly three two-point slots.
+Larger temporary conversion views are useful for microbenchmarks, but they do
+not change the integrated chain dataflow.
 
 \begin{table}
 \centering
@@ -745,13 +734,13 @@ Optimized prepare, compute, and writeback & 4286783.77 & \(4.32\times\) \\
 \section{Parallel Cubical Ladders for Odd Weil Pairings}
 \label{sec:cladder}
 
-The second core contribution is the vector schedule for the cubical ladders
-introduced in Section~\ref{sec:poke}.  The scalar arithmetic already exposes
-two independent directed ladders per odd-Weil pairing.  The POKE discrete-log
-subroutine evaluates five such pairings at a time, hence ten directed ladders.
-Our implementation maps the first eight ladder jobs to one 8-way cubical ladder
-and the final two jobs to a two-way tail kernel, avoiding a padded wide batch
-for the last pairing.
+The second core contribution is the packed schedule for the cubical ladders
+introduced in Section~\ref{sec:poke}.  One odd-Weil pairing consists of two
+directed ladders with mirrored inputs, and the \POKE{} discrete-log front end
+evaluates five pairings at a time.  The natural protocol batch therefore
+contains ten directed ladders.  We schedule the first eight as one 8-way
+cubical ladder and the final mirrored pair as a two-way tail, avoiding a padded
+wide batch for the last pairing.
 
 \algrefname{alg:cladder2x-schedule}{CLadder2x} shows the two-way tail schedule.  It
 merges the mirrored recurrences
@@ -910,18 +899,18 @@ why some arrows jump directly to the next-bit boundary: those values are not
 consumed again in the current bit step.
 
 The same packed-writeback principle also informs the protocol-side Montgomery
-kernels discussed in Section~\ref{sec:ec}.  We keep those kernels separate from
-the cubical ladder because their addition formulas and normalization contracts
-are different: the cubical ladder preserves biextension-compatible
-representatives for a Weil quotient, whereas ordinary Montgomery ladders only
-need the final \(X/Z\) value.
+kernels discussed in Section~\ref{sec:ec}.  The cubical ladder is nevertheless
+kept as a separate design because its correctness boundary is different:
+biextension-compatible representatives must be preserved until the Weil
+quotient is assembled, whereas ordinary Montgomery ladders only need the final
+\(X/Z\) value.
 
 \paragraph{Pairing computation.}
-The POKE discrete-log subroutine first computes five Weil pairings and then
+The \POKE{} discrete-log subroutine first computes five Weil pairings and then
 applies scalar discrete logarithms to the resulting pairing values.  The
 paired cubical-ladder computation contains ten directed ladders: jobs 0--7 are
 scheduled with one 8-way cubical ladder, and jobs 8--9 use the two-ladder
-kernel.  The implementation normalizes the nine unique cubical input
+schedule.  The preparation boundary normalizes the nine unique cubical input
 points together and assembles pairing ratios projectively, avoiding per-ladder
 affine division.
 The affine Montgomery coefficient passed to the ladder is \(A/C\), not the
@@ -956,30 +945,34 @@ Vector \(M_0\) writeback & 4391647.84 & 2937.56 & 1468.78 & \(4.98\times\) \\
 \section{Protocol-Side Elliptic-Curve Parallelization}
 \label{sec:ec}
 
-The third contribution covers the remaining one-dimensional EC work in the
-protocol.  These kernels are not presented as new standalone Montgomery-curve
-algorithms.  They adapt known vectorization patterns to the concrete work
-exposed by \POKE{}.
+The third contribution covers the remaining one-dimensional elliptic-curve
+work in the protocol.  These operations are mathematically standard
+Montgomery-curve tasks, but their placement in \POKE{} gives them fixed
+parallel shapes: paired scalar multiplications, paired three-point ladders,
+and batches of image evaluations along a 3-isogeny strategy.  We therefore
+optimize the protocol boundaries rather than proposing new curve formulas.
 
 \paragraph{x-only scalar multiplication.}
 The encryption and decryption paths contain several independent x-only scalar
-multiplications.  The 2-way and 4-way interfaces use the same principle as
-HEY20-style xDBLADD scheduling: each ladder step keeps the doubling and
-differential-addition work visible and maps pairs of independent instances onto
-the available \(\FpTwo\) lanes~\cite{HEY20}.  One variant returns both
-\([s]P\) and \([s+1]P\), which provides the adjacent x-only state needed for HD
-gluing-stack recovery.  The parallel double-scalar-multiplication path applies
-the same packed loop-boundary principle to two independent instances, while
-using Montgomery xADD rather than the cubical addition used in
+multiplications.  The packed schedule follows the xDBLADD dataflow used in
+Montgomery-ladder vectorization~\cite{HEY20}: each public bit exposes one
+doubling and one differential addition per instance, and independent instances
+are placed in adjacent \(\FpTwo\) lanes.  For the HD gluing prefix, the ladder
+also returns the adjacent state \([s]P,[s+1]P\), which is exactly the invariant
+needed for later product-point recovery.  The double-scalar-multiplication
+boundary applies the same idea to two independent x-only computations, but
+uses ordinary Montgomery xADD rather than the cubical addition from
 \algrefname{alg:cladder2x-schedule}{CLadder2x}.
 
 \paragraph{Three-point ladders and 3-isogenies.}
-The three-point-ladder kernel applies the same xDBLADD-based design to two
-simultaneous three-point ladders.  The 3-isogeny path follows the
-AVXSIKE-style strategy principle: store kernel points on a stack, evaluate
-image points in the widest profitable batches, and avoid the naive linear
-vector chain that repeatedly repacks live state.  In our measurements, this
-strategy-based evaluator is \(3.41\times\) faster than the scalar
+The three-point-ladder schedule pairs two simultaneous ladders and keeps their
+xDBLADD steps aligned at the public-bit boundary.  The 3-isogeny schedule uses
+a public strategy stack: kernel points are stored at strategy nodes, image
+points are evaluated in the widest profitable batches, and the live state is
+not repacked after every individual isogeny.  This is the same structural
+reason that strategy evaluation is effective in scalar isogeny code, but here
+the batching decision is made at the protocol image boundary.  In our
+measurements, the resulting evaluator is \(3.41\times\) faster than scalar
 3-isogeny-chain evaluation.
 
 \section{End-to-End Parallelization and Performance}
@@ -987,10 +980,12 @@ strategy-based evaluator is \(3.41\times\) faster than the scalar
 
 All measurements in this section use cycle counts from Release builds pinned to
 one core.  The optimized path targets level-1 \POKE{}; non-level-1 variants use
-the reference path.  The tables are interpreted at the named arithmetic
-boundary: field rows measure the arithmetic substrate, theta rows measure
-packed HD kernels, cubical rows measure the odd-Weil-pairing component, and
-protocol rows measure the integrated PKE operations.
+the reference path.  Each table is tied to a named arithmetic boundary: field
+rows measure the arithmetic substrate, theta rows measure packed
+higher-dimensional chain components, cubical rows measure the odd-Weil-pairing
+front end, and protocol rows measure integrated PKE operations.  This boundary
+discipline avoids comparing a low-level kernel speedup with an end-to-end
+protocol effect.
 
 \subsection{Measurement Protocol}
 
@@ -1003,8 +998,7 @@ Correctness is checked at semantic outputs--canonical field elements,
 projective theta points, final Weil quotients, or POKE protocol outputs--rather
 than by comparing raw \radixfiftytwo{} and \radixsixtyfour{} limbs.
 
-The end-to-end design maps the four contribution layers to the protocol as
-follows.
+At the protocol level, the optimized components appear in different phases.
 
 \begin{itemize}
 \item Key generation uses the odd-Weil pairing computation, the HD
@@ -1029,11 +1023,10 @@ larger case.
 \subsection{Protocol Totals}
 
 Table~\ref{tab:protocol} reports the level-1 scalar-vs-vector protocol totals.
-Encryption sees the largest
-end-to-end gain because its dominant work maps well to the protocol-side EC
-parallelization.  Key generation and decryption are also ahead of the scalar
-reference, mainly due to the odd-Weil pairing computation and HD
-\(\thetac\)-chain work.
+Encryption sees the largest end-to-end gain because its dominant operations
+are the protocol-side EC schedules from Section~\ref{sec:ec}.  Key generation
+and decryption also improve substantially, but their gains are spread across
+the odd-Weil pairing front end and the HD \(\thetac\)-chain.
 
 \begin{table}
 \centering
@@ -1055,33 +1048,32 @@ Keygen + encrypt + decrypt & 256819647.68 & 67174646.92 & \(3.82\times\) \\
 \label{sec:discussion}
 
 The measurements show that \POKE{} exposes useful SIMD parallelism at several
-different levels.  The main lesson is not merely that data should remain in a
-packed representation, but that the dominant mathematical subroutines need
-schedules matched to their structure: gluing and splitting for HD theta chains,
-mirrored cubical ladders for odd-Weil pairings, and protocol-shaped EC kernels
-for encryption.
+different levels.  The main lesson is not simply to keep data packed for as
+long as possible.  The useful packed boundaries are determined by the
+mathematics of the dominant subroutines: gluing and splitting for HD theta
+chains, mirrored cubical ladders for odd-Weil pairings, and protocol-shaped EC
+batches for encryption.
 
-There are four engineering directions left open by these measurements.  First,
-the HD splitting matrix application could use a sparse or butterfly-style
-branchless schedule, provided that the matrix selection remains independent of
-the splitting index.  Second, a persistent-Hadamard cubical-ladder invariant is
-worth adopting only if it reduces measured loop-boundary traffic relative to
-the \(M_0\) writeback path.  Third, small double-scalar-multiplication batches
-should use the measured two-way and one-way schedules rather than padding into
-a slower four-way call.  Fourth, the level-1 vector path should remain cleanly
-separated from level-3 and level-5 reference builds until matching field
-kernels exist for those parameter sets.
+Several follow-up directions remain.  The HD splitting matrix application may
+benefit from a sparse or butterfly-style branchless transform, provided that
+matrix selection remains independent of the splitting index.  A
+persistent-Hadamard cubical-ladder invariant is attractive only if it reduces
+measured loop-boundary traffic relative to the \(M_0\) writeback path.  Small
+double-scalar-multiplication batches should be scheduled with measured two-way
+or one-way paths rather than padded into a slower four-way call.  Finally, the
+level-1 vector path should remain separated from level-3 and level-5 reference
+builds until matching field kernels exist for those parameter sets.
 
 \section{Conclusion}
 
 We presented a vectorized level-1 implementation strategy for \POKE{} organized
-around four layers: parallel HD \(\thetac\)-chain subroutines, a two-ladder
-cubical schedule for odd-Weil pairings, protocol-side elliptic-curve kernels,
-and an end-to-end keygen/encrypt/decrypt integration.  The measurements
-show a \(5.25\times\) improvement for the HD chain compute-plus-writeback
-boundary, a \(4.98\times\) reduction in the ten-ladder cubical component of
-the odd-Weil pairing routine, and a \(5.06\times\) encryption speedup in the
-level-1 protocol benchmark.
+around protocol-level arithmetic boundaries: packed HD \(\thetac\)-chain
+subroutines, a fused cubical schedule for odd-Weil pairings, protocol-side
+elliptic-curve schedules, and end-to-end keygen/encrypt/decrypt integration.
+The measurements show a \(5.25\times\) improvement for the HD chain
+compute-plus-writeback boundary, a \(4.98\times\) reduction in the ten-ladder
+cubical component of the odd-Weil pairing routine, and a \(5.06\times\)
+encryption speedup in the level-1 protocol benchmark.
 
 \bibliographystyle{alpha}
 \bibliography{biblio}
