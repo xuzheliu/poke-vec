@@ -274,10 +274,8 @@ register.  For \(z_j=x_j+y_j\iota\), \(0\le j<4\), we write
   W_i=[x_{0,i},y_{0,i},x_{1,i},y_{1,i},x_{2,i},y_{2,i},x_{3,i},y_{3,i}].
 \]
 Thus one register carries four adjacent \(\FpTwo\) limbs rather than eight
-separate real limbs or eight separate imaginary limbs.  This view is used
-throughout the small-batch HD and EC schedules, including theta precomputation,
-theta-to-product conversion, x-only recovery, and 2-way/4-way Montgomery
-ladder work.
+separate real limbs or eight separate imaginary limbs.
+
 
 \paragraph{Fixed register movement.}
 The notation \(\mathsf{permute}\), \(\mathsf{reverse}\), and
