@@ -1,5 +1,7 @@
 # src/id2iso — Ideal-to-Isogeny Translation
 
+**Updated:** 2026-06-06
+
 ## OVERVIEW
 
 Converts a quaternion ideal (from KLPT) into a concrete isogeny over the elliptic curve. The core is `id2isox/id2iso.c`; per-variant dirs only wire CMake includes/libraries.

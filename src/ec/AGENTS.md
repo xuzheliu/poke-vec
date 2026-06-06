@@ -1,8 +1,10 @@
 # src/ec - Elliptic Curves & Isogenies
 
+**Updated:** 2026-06-06
+
 ## OVERVIEW
 
-Montgomery-model elliptic curve arithmetic, isogeny computation, biextension maps, and point basis generation. The scalar/reference implementation lives under `ref/`. The lvl1 RADIX-52/AVX-512 curve kernels and vector EC tests live under `opt/`.
+Montgomery-model elliptic curve arithmetic, isogeny computation, biextension maps, odd-Weil dlog helpers, and point basis generation. The scalar/reference implementation lives under `ref/`. The lvl1 RADIX-52/AVX-512 curve kernels, cubical ladders, parallel odd-Weil dlog front-end, and vector EC tests live under `opt/`.
 
 Use the local AGENTS files for implementation-specific guidance:
 
@@ -20,7 +22,7 @@ src/ec/
 |   `-- <variant>/     # Reference CMake wiring and non-vector tests
 `-- opt/
     |-- include/       # curve.h (lvl1 vector types/prototypes/helpers)
-    |-- vec_ecx/       # curve.c (lvl1 AVX-512 curve kernels)
+    |-- vec_ecx/       # curve.c, biextension_vec.c, dlog_weil_parallel.c
     `-- poke_lvl1/     # Optimized EC CMake wiring + vector EC tests
 ```
 
@@ -37,6 +39,8 @@ src/ec/
 | POKE scalar EC extensions | `ref/poke_ecx/ec.c`, `ref/poke_ecx/basis.c` |
 | Vector curve API | `opt/include/curve.h` |
 | Vector curve kernels | `opt/vec_ecx/curve.c` |
+| Vector cubical ladder8x | `opt/vec_ecx/biextension_vec.c` |
+| Parallel odd-Weil dlog | `opt/vec_ecx/dlog_weil_parallel.c`, `opt/dlog_weil_parallel_design.md` |
 | Vector EC tests | `opt/poke_lvl1/test/` |
 
 ## BUILD BOUNDARIES
@@ -45,6 +49,7 @@ src/ec/
 - `POKE_BUILD_TYPE=opt` wires optimized `poke_lvl1` through `src/ec/opt`, while non-optimized variants keep using `src/ec/ref`.
 - INKE variants use the shared scalar `ref/ecx/` code path only.
 - POKE variants additionally compile `ref/poke_ecx/`.
+- Optimized `poke_lvl1` links scalar POKE EC extensions plus vector EC files from `opt/vec_ecx/`.
 
 ## TEST INDEX
 
@@ -53,6 +58,8 @@ ctest -V -R "biextension.test_<variant>"       # Reference biextension test
 ctest -V -R "vec-ec.test_poke_lvl1"            # Opt vector-vs-scalar EC
 ctest -V -R "ladder3pt-compare.test_poke_lvl1"
 ctest -V -R "biscalar-8x.test_poke_lvl1"
+ctest -V -R "xdbmul-small|xdbmul-4x"
+ctest -V -R "cubical-ladder8x|dlog-weil-parallel"
 ctest -V -R "vec3isog-protocol-diff.test_poke_lvl1"
 ```
 
@@ -61,3 +68,4 @@ ctest -V -R "vec3isog-protocol-diff.test_poke_lvl1"
 - `basis.c` x-coordinate selection rule: point `(0:0)` is always avoided; rely on the `ref/ecx/basis.c` convention.
 - Biextension tests are non-constant-time and testing-only.
 - Do not reintroduce vector curve files into `ref/`; `curve.h`, `curve.c`, and vector EC tests belong under `opt/`.
+- Parallel dlog tests compare against scalar odd-Weil oracles; keep conversions through canonical RADIX-64/RADIX-52 boundaries.

@@ -5,9 +5,8 @@ set(HDX_OPT_DIR ${HD_OPT_DIR}/hdx CACHE INTERNAL "Optimized HD shared source dir
 set(INC_HD ${HD_REF_DIR}/include CACHE INTERNAL "HD public include directory")
 set(INC_HD_OPT ${HD_OPT_DIR}/include CACHE INTERNAL "Optimized HD include directory")
 
-# The HD opt tree is a planning skeleton for future AVX-512IFMA theta kernels.
-# Until optimized HD kernels exist, keep all variants on the reference HD target
-# so POKE_BUILD_TYPE=opt remains buildable.
+# Build reference HD targets for the explicitly enabled variants, then append
+# the POKE lvl1 packed theta-chain sources when that variant is active.
 foreach(SVARIANT ${SVARIANT_S})
     string(TOUPPER ${SVARIANT} SVARIANT_UPPER)
     string(TOLOWER ${SVARIANT} SVARIANT_LOWER)
@@ -16,25 +15,27 @@ foreach(SVARIANT ${SVARIANT_S})
     add_subdirectory(${HD_REF_DIR}/${SVARIANT} ${CMAKE_CURRENT_BINARY_DIR}/${SVARIANT})
 endforeach()
 
-target_sources(${LIB_HD_POKE_LVL1} PRIVATE
-    ${HDX_OPT_DIR}/chain.c
-    ${HDX_OPT_DIR}/generic_step.c
-    ${HDX_OPT_DIR}/gluing_step.c
-    ${HDX_OPT_DIR}/spiliting_step.c
-)
-target_include_directories(${LIB_HD_POKE_LVL1} PRIVATE
-    ${INC_HD_OPT}
-    ${INC_EC_VEC}
-    ${INC_GF_OPT}
-    ${INC_GF_VEC_POKE_LVL1}
-)
-if(NOT MSVC)
-    target_compile_options(${LIB_HD_POKE_LVL1} PRIVATE
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
+if(DEFINED LIB_HD_POKE_LVL1)
+    target_sources(${LIB_HD_POKE_LVL1} PRIVATE
+        ${HDX_OPT_DIR}/chain.c
+        ${HDX_OPT_DIR}/generic_step.c
+        ${HDX_OPT_DIR}/gluing_step.c
+        ${HDX_OPT_DIR}/spiliting_step.c
     )
+    target_include_directories(${LIB_HD_POKE_LVL1} PRIVATE
+        ${INC_HD_OPT}
+        ${INC_EC_VEC}
+        ${INC_GF_OPT}
+        ${INC_GF_VEC_POKE_LVL1}
+    )
+    if(NOT MSVC)
+        target_compile_options(${LIB_HD_POKE_LVL1} PRIVATE
+            -mavx512f -mavx512ifma -mavx512vl -mavx512dq
+        )
+    endif()
 endif()
 
-if(ENABLE_TESTS)
+if(ENABLE_TESTS AND DEFINED LIB_HD_POKE_LVL1)
     add_executable(hd-gluing-step.test_poke_lvl1
         ${HDX_OPT_DIR}/test/gluing-step-test.c
     )

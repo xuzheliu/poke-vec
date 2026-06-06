@@ -23,10 +23,23 @@ if(NOT POKE_LVL1_GF_BACKEND STREQUAL "fiat64" AND NOT POKE_LVL1_GF_BACKEND STREQ
 endif()
 
 if (NOT DEFINED POKE_BUILD_TYPE)
-	SET(POKE_BUILD_TYPE "ref")
+    set(POKE_BUILD_TYPE "ref")
 endif()
 
-SET(SVARIANT_S "poke_lvl1;poke_lvl3;poke_lvl5;inke_lvl1;inke_lvl3;inke_lvl5")
+set(POKE_SUPPORTED_VARIANTS poke_lvl1 poke_lvl3 poke_lvl5 inke_lvl1 inke_lvl3 inke_lvl5)
+set(POKE_ACTIVE_VARIANTS "poke_lvl1" CACHE STRING
+    "Semicolon-separated variants to build; supported: poke_lvl1;poke_lvl3;poke_lvl5;inke_lvl1;inke_lvl3;inke_lvl5")
+if(NOT POKE_ACTIVE_VARIANTS)
+    message(FATAL_ERROR "POKE_ACTIVE_VARIANTS must contain at least one variant")
+endif()
+foreach(SVARIANT ${POKE_ACTIVE_VARIANTS})
+    list(FIND POKE_SUPPORTED_VARIANTS ${SVARIANT} POKE_VARIANT_INDEX)
+    if(POKE_VARIANT_INDEX EQUAL -1)
+        message(FATAL_ERROR "Unsupported variant '${SVARIANT}'. Supported variants: ${POKE_SUPPORTED_VARIANTS}")
+    endif()
+endforeach()
+set(SVARIANT_S ${POKE_ACTIVE_VARIANTS})
+message(STATUS "Active variants: ${SVARIANT_S}")
 
 set(SELECT_POKE_VARIANT ${PROJECT_SOURCE_DIR}/.cmake/poke_variant.cmake)
 set(SELECT_IMPL_TYPE ${PROJECT_SOURCE_DIR}/.cmake/impl_type.cmake)

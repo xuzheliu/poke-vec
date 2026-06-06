@@ -1,5 +1,7 @@
 # src/klpt — KLPT Algorithm
 
+**Updated:** 2026-06-06
+
 ## OVERVIEW
 
 Kani-Laska-Pizer-Tian algorithm: decomposes a quaternion ideal into an isogeny-friendly form. Per-variant `klpt.c` provides variant-specific constants; `klptx/` provides shared tools used by all variants.

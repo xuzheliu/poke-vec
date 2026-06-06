@@ -1,5 +1,7 @@
 # src/quaternion — Quaternion Algebra & Lattice Reduction
 
+**Updated:** 2026-06-06
+
 ## OVERVIEW
 
 Maximal orders, left ideals, LLL lattice reduction, and linear algebra over quaternion algebras. **Variant-independent** — single `generic/` implementation, no per-variant duplication. Used by KLPT and id2iso.

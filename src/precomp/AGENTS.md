@@ -1,8 +1,13 @@
 # src/precomp + scripts/ — Constant Generation
 
+**Updated:** 2026-06-06
+
 ## OVERVIEW
 
 SageMath scripts generate variant-specific C constants from `poke_parameters.txt`. Output is committed to `src/precomp/ref/<variant>/`. Regenerate with `make precomp` after modifying scripts or parameters.
+
+Script-side rules live in `scripts/AGENTS.md`; this file documents generated
+outputs and consumers.
 
 ## SCRIPTS (scripts/)
 

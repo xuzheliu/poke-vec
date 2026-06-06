@@ -1,5 +1,7 @@
 # src/ec/ref - Reference Elliptic Curves
 
+**Updated:** 2026-06-06
+
 ## SCOPE
 
 This directory owns scalar Montgomery-curve arithmetic, scalar isogeny operations, biextension maps, basis generation, and reference CMake wiring for EC targets.

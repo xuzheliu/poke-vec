@@ -1,64 +1,75 @@
-# src/hd/opt - Planned Vectorized HD Theta Isogenies
+# src/hd/opt - Vectorized HD Theta Isogenies
 
-**Updated:** 2026-05-22
+**Updated:** 2026-06-06
 
 ## SCOPE
 
-This directory is the staging area for future AVX-512IFMA acceleration of
-HD theta operations, especially the `(2,2)`-isogeny chain. It is not a compiled
-optimized implementation yet. `POKE_BUILD_TYPE=opt` currently falls back to
-`src/hd/ref` for all HD targets.
+This directory owns the POKE lvl1 AVX-512IFMA packed HD theta-chain kernels,
+their design notes, and scalar-vs-vector tests. `POKE_BUILD_TYPE=opt` still
+creates HD targets through `src/hd/ref`, then adds the opt sources to
+`LIB_HD_POKE_LVL1`. Other variants remain reference-only.
 
-Detailed planning notes live in `DESIGN.md`.
+Detailed design notes live in `chain.md`, `gluing_step.md`, `GENERIC_STEP.md`,
+`spiliting_step.md`, and the older umbrella `DESIGN.md`.
 
 ## STRUCTURE
 
 ```text
 src/hd/opt/
-|-- CMakeLists.txt  # opt-build fallback to src/hd/ref until kernels exist
-|-- DESIGN.md       # AVX-512IFMA TODO and theta coordinate layout plan
-|-- include/        # future optimized HD headers
-|-- hdx/            # future shared optimized theta kernels
-|   `-- test/       # future kernel-local differential tests
-|-- poke_lvl1/      # first intended optimized security level
+|-- CMakeLists.txt  # creates ref HD targets, then appends lvl1 opt sources/tests
+|-- include/
+|   `-- hd_opt.h    # packed theta-chain API and layout constants
+|-- hdx/
+|   |-- chain.c
+|   |-- gluing_step.c
+|   |-- generic_step.c
+|   |-- spiliting_step.c
 |   `-- test/
+|       |-- gluing-step-test.c
+|       `-- generic-step-test.c
+|-- chain.md
+|-- gluing_step.md
+|-- GENERIC_STEP.md
+|-- spiliting_step.md
+|-- DESIGN.md
+|-- debug.md
+|-- poke_lvl1/      # README placeholder; build wiring is in this directory's CMake
 |-- poke_lvl3/      # placeholder only
-|   `-- test/
 `-- poke_lvl5/      # placeholder only
-    `-- test/
 ```
 
 ## BOUNDARIES
 
 - Do not move the scalar HD implementation out of `src/hd/ref/`.
-- Keep the first real optimized implementation scoped to `poke_lvl1` unless
+- Keep the optimized implementation scoped to `poke_lvl1` unless
   lower-level vector field support is added for other levels.
-- Keep detailed algorithm TODOs, candidate lane layouts, and work ordering in
-  `DESIGN.md`. Keep this file limited to local navigation and coding rules.
+- Keep detailed algorithm notes, lane layouts, and work ordering in the local
+  design `.md` files. Keep this file limited to navigation and coding rules.
 - Compare scalar and vector results only through canonical field conversion;
   never compare RADIX-64 and RADIX-52 limbs directly.
-- Add tests under `hdx/test/` for kernel-local checks and under the relevant
-  `poke_lvl*/test/` directory for security-level wiring checks.
+- Add tests under `hdx/test/` for kernel-local checks. The current opt root
+  CMake registers `hd-gluing-step.test_poke_lvl1` and
+  `hd-generic-step.test_poke_lvl1`.
+- Preserve the existing `spiliting_step` spelling unless a deliberate rename
+  updates every source, design note, and citation.
 
-## IMPLEMENTATION ORDER
+## EXTENSION ORDER
 
-1. Audit scalar `src/hd/ref/hdx/theta_isogenies.c` for independent `fp2_mul`
-   and `fp2_sqr` batches in `thetaDBL`, `GenericEval`, and the full `(2,2)`
-   chain.
-2. Confirm the `src/gf/opt` vector field ABI before freezing any HD vector
-   type or function signature.
-3. Add optimized HD declarations under `include/` only after the ABI is stable.
-4. Implement and test the smallest kernels first: `thetaDBL` and `GenericEval`.
-5. Use scalar `src/hd/ref` outputs as the oracle at intermediate checkpoints
-   before wiring protocol-level tests.
+1. Read the matching design note (`chain.md`, `gluing_step.md`,
+   `GENERIC_STEP.md`, or `spiliting_step.md`) before changing a kernel.
+2. Confirm the `src/gf/opt` vector field ABI and lane layout in `hd_opt.h`.
+3. Add or update scalar-vs-vector tests in `hdx/test/` before changing protocol
+   call sites.
+4. Use scalar `src/hd/ref` outputs as the oracle at intermediate checkpoints.
+5. Only then update `src/poke/opt/pokex/poke.c` protocol integration.
 
 ## VECTOR LAYOUT NOTES
 
 - A theta coordinate has four `fp2` components: `(x, y, z, w)`.
-- The planned 2-way layout packs two theta points across real and imaginary
-  `fp8_52` values; see `DESIGN.md` for the exact lane order.
-- The planned 4-way layout is only justified for `GenericEval` and `thetaDBL`
-  unless a broader caller proves useful.
+- The 2-way layout packs two theta points across real and imaginary
+  `fp8_52` values; see `hd_opt.h` and `chain.md` for exact lane order.
+- The 4-way/8-way temporary views are used by gluing, generic eval, theta DBL,
+  and product-to-Montgomery conversion helpers.
 - A 1-way vector wrapper is optional cleanup, not a first milestone.
 
 ## TESTS
@@ -66,6 +77,8 @@ src/hd/opt/
 ```bash
 cd build
 ctest -V -R "hd|theta"
+ctest -V -R "hd-gluing-step.test_poke_lvl1"
+ctest -V -R "hd-generic-step.test_poke_lvl1"
 ctest -V -R "poke-test_poke_lvl1"
 ```
 
