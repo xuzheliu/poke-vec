@@ -7,6 +7,7 @@
 \usepackage{amssymb}
 \usepackage{booktabs}
 \usepackage{tabularx}
+\usepackage{multirow}
 \usepackage{array}
 \usepackage{algorithm}
 \usepackage{algpseudocode}
@@ -721,65 +722,65 @@ scalar/reference row for the same kernel.}
 \label{tab:theta-kernels}
 \begin{tabularx}{\textwidth}{@{}lXlrrr@{}}
 \toprule
-Kernel & Interface & Work/call & Batch cycles & Unit cycles & Speedup \\
+Kernel & Interface & Instance & Total cycles & Cycles/instance & Speedup \\
 \midrule
 \multicolumn{6}{@{}l}{\textbf{Gluing}} \\
 \midrule
-Change of basis & scalar core ref & 1 matrix & 163766.85 & 163766.85 & \(1.00\times\) \\
-Change of basis & packed 1x8x1w change-of-basis & 1 matrix & 107459.98 & 107459.98 & \(1.52\times\) \\
+\multirow{2}{*}{Change of basis} & scalar core ref & 1 & 163766.85 & 163766.85 & \(1.00\times\) \\
+& packed 1x8x1w change-of-basis & 1 & 107459.98 & 107459.98 & \(1.52\times\) \\
 \midrule
-Gluing codomain & scalar base-change/codomain ref & 2 pts & 26817.27 & 13408.64 & \(1.00\times\) \\
-Gluing codomain & low-latency 1x8x1w & 2 pts & 5248.18 & 2624.09 & \(5.11\times\) \\
+\multirow{2}{*}{Gluing codomain} & scalar base-change/codomain ref & 2 & 26817.27 & 13408.64 & \(1.00\times\) \\
+& low-latency 1x8x1w & 2 & 5248.18 & 2624.09 & \(5.11\times\) \\
 \midrule
-Product-to-theta & scalar \(\mathsf{base\_change}\) ref & 4 pts & 42529.79 & 10632.45 & \(1.00\times\) \\
-Product-to-theta & two 2x product-to-theta calls & 4 pts & 7398.08 & 1849.52 & \(5.75\times\) \\
-Product-to-theta & 4x product-to-theta & 4 pts & 7439.55 & 1859.89 & \(5.72\times\) \\
+\multirow{3}{*}{Product-to-theta} & scalar \(\mathsf{base\_change}\) ref & 4 & 42529.79 & 10632.45 & \(1.00\times\) \\
+& two 2x product-to-theta calls & 4 & 7398.08 & 1849.52 & \(5.75\times\) \\
+& 4x product-to-theta & 4 & 7439.55 & 1859.89 & \(5.72\times\) \\
 \midrule
-General gluing eval core & scalar component ref & 2 pts & 53188.10 & 26594.05 & \(1.00\times\) \\
-General gluing eval core & 2x component eval & 2 pts & 9906.01 & 4953.00 & \(5.37\times\) \\
+\multirow{2}{*}{General gluing eval core} & scalar component ref & 2 & 53188.10 & 26594.05 & \(1.00\times\) \\
+& 2x component eval & 2 & 9906.01 & 4953.00 & \(5.37\times\) \\
 \midrule
-General gluing eval & scalar add-components/eval oracle & 2 pts & 83522.11 & 41761.05 & \(1.00\times\) \\
-General gluing eval & 2x general eval & 2 pts & 16091.29 & 8045.64 & \(5.19\times\) \\
+\multirow{2}{*}{General gluing eval} & scalar add-components/eval oracle & 2 & 83522.11 & 41761.05 & \(1.00\times\) \\
+& 2x general eval & 2 & 16091.29 & 8045.64 & \(5.19\times\) \\
 \midrule
-Special gluing eval & scalar special-case ref & 2 pts & 26977.07 & 13488.53 & \(1.00\times\) \\
-Special gluing eval & 2x special eval & 2 pts & 5455.75 & 2727.88 & \(4.94\times\) \\
+\multirow{2}{*}{Special gluing eval} & scalar special-case ref & 2 & 26977.07 & 13488.53 & \(1.00\times\) \\
+& 2x special eval & 2 & 5455.75 & 2727.88 & \(4.94\times\) \\
 \midrule
 \multicolumn{6}{@{}l}{\textbf{Generic theta rounds}} \\
 \midrule
-Generic eval & scalar \(\mathsf{theta\_isogeny\_eval}\) & 1 pt & 3904.54 & 3904.54 & \(1.00\times\) \\
-Generic eval & \vx{theta_generic_eval_2x} & 2 pts & 1492.24 & 746.12 & \(5.23\times\) \\
-Generic eval & \vx{theta_generic_eval_4x} & 4 pts & 2661.90 & 665.48 & \(5.87\times\) \\
-Generic eval & \vx{theta_generic_eval_8x} & 8 pts & 4947.51 & 618.44 & \(6.31\times\) \\
+\multirow{4}{*}{Generic eval} & scalar \(\mathsf{theta\_isogeny\_eval}\) & 1 & 3904.54 & 3904.54 & \(1.00\times\) \\
+& \vx{theta_generic_eval_2x} & 2 & 1492.24 & 746.12 & \(5.23\times\) \\
+& \vx{theta_generic_eval_4x} & 4 & 2661.90 & 665.48 & \(5.87\times\) \\
+& \vx{theta_generic_eval_8x} & 8 & 4947.51 & 618.44 & \(6.31\times\) \\
 \midrule
-Theta doubling & scalar \(\mathsf{double\_point}\) & 1 pt & 7209.19 & 7209.19 & \(1.00\times\) \\
-Theta doubling & \vx{theta_dbl_2x} & 2 pts & 2593.69 & 1296.85 & \(5.56\times\) \\
+\multirow{2}{*}{Theta doubling} & scalar \(\mathsf{double\_point}\) & 1 & 7209.19 & 7209.19 & \(1.00\times\) \\
+& \vx{theta_dbl_2x} & 2 & 2593.69 & 1296.85 & \(5.56\times\) \\
 \midrule
-Theta precomputation & scalar \(\mathsf{theta\_precomputation}\) & 1 struct & 7819.62 & 7819.62 & \(1.00\times\) \\
-Theta precomputation & \vx{theta_precomp_1x8x1x1w} & 1 struct & 2298.50 & 2298.50 & \(3.40\times\) \\
-Theta precomputation & \vx{theta_precomp_1x4x2x1w_2s2m} & 1 struct & 2249.78 & 2249.78 & \(3.48\times\) \\
-Theta precomputation & \vx{theta_precomp_1x4x2x1w_3m1s} & 1 struct & 1991.49 & 1991.49 & \(3.93\times\) \\
+\multirow{4}{*}{Theta precomputation} & scalar \(\mathsf{theta\_precomputation}\) & 1 & 7819.62 & 7819.62 & \(1.00\times\) \\
+& \vx{theta_precomp_1x8x1x1w} & 1 & 2298.50 & 2298.50 & \(3.40\times\) \\
+& \vx{theta_precomp_1x4x2x1w_2s2m} & 1 & 2249.78 & 2249.78 & \(3.48\times\) \\
+& \vx{theta_precomp_1x4x2x1w_3m1s} & 1 & 1991.49 & 1991.49 & \(3.93\times\) \\
 \midrule
-Generic codomain, direct & scalar \(\mathsf{theta\_isogeny\_comput}\) & 1 codomain & 11088.33 & 11088.33 & \(1.00\times\) \\
-Generic codomain, direct & 1x8x1w codomain & 1 codomain & 2364.79 & 2364.79 & \(4.69\times\) \\
-Generic codomain, direct & 1x4x2x1w 3m4 codomain & 1 codomain & 2244.51 & 2244.51 & \(4.94\times\) \\
+\multirow{3}{*}{Generic codomain, direct} & scalar \(\mathsf{theta\_isogeny\_comput}\) & 1 & 11088.33 & 11088.33 & \(1.00\times\) \\
+& 1x8x1w codomain & 1 & 2364.79 & 2364.79 & \(4.69\times\) \\
+& 1x4x2x1w 3m4 codomain & 1 & 2244.51 & 2244.51 & \(4.94\times\) \\
 \midrule
-Generic codomain, cached & scalar cached ref & 1 codomain & 9589.23 & 9589.23 & \(1.00\times\) \\
-Generic codomain, cached & 1x8x1w codomain & 1 codomain & 3134.83 & 3134.83 & \(3.06\times\) \\
-Generic codomain, cached & 1x4x2x1w 3m4 codomain & 1 codomain & 2398.05 & 2398.05 & \(4.00\times\) \\
+\multirow{3}{*}{Generic codomain, cached} & scalar cached ref & 1 & 9589.23 & 9589.23 & \(1.00\times\) \\
+& 1x8x1w codomain & 1 & 3134.83 & 3134.83 & \(3.06\times\) \\
+& 1x4x2x1w 3m4 codomain & 1 & 2398.05 & 2398.05 & \(4.00\times\) \\
 \midrule
 \multicolumn{6}{@{}l}{\textbf{Splitting}} \\
 \midrule
-Splitting index & scalar ten-candidate ref & 1 null & 44395.92 & 44395.92 & \(1.00\times\) \\
-Splitting index & \vx{get_index_splitting_1x} & 1 null & 2175.52 & 2175.52 & \(20.41\times\) \\
+\multirow{2}{*}{Splitting index} & scalar ten-candidate ref & 1 & 44395.92 & 44395.92 & \(1.00\times\) \\
+& \vx{get_index_splitting_1x} & 1 & 2175.52 & 2175.52 & \(20.41\times\) \\
 \midrule
-Theta-to-product & scalar product-structure ref & 1 struct & 5136.64 & 5136.64 & \(1.00\times\) \\
-Theta-to-product & \vx{theta_to_product_1x4x2x1w} & 1 struct & 700.93 & 700.93 & \(7.33\times\) \\
+\multirow{2}{*}{Theta-to-product} & scalar product-structure ref & 1 & 5136.64 & 5136.64 & \(1.00\times\) \\
+& \vx{theta_to_product_1x4x2x1w} & 1 & 700.93 & 700.93 & \(7.33\times\) \\
 \midrule
-Montgomery point conversion & scalar ref & 1 pt & 2184.54 & 2184.54 & \(1.00\times\) \\
-Montgomery point conversion & 2x product-to-Montgomery & 2 pts & 917.94 & 458.97 & \(4.76\times\) \\
-Montgomery point conversion & 4x product-to-Montgomery & 4 pts & 1885.85 & 471.46 & \(4.63\times\) \\
-Montgomery point conversion & 4x2x1w product-to-Montgomery & 4 pts & 1972.70 & 493.17 & \(4.43\times\) \\
-Montgomery point conversion & 8x product-to-Montgomery & 8 pts & 3170.85 & 396.36 & \(5.51\times\) \\
+\multirow{5}{*}{Montgomery point conversion} & scalar ref & 1 & 2184.54 & 2184.54 & \(1.00\times\) \\
+& 2x product-to-Montgomery & 2 & 917.94 & 458.97 & \(4.76\times\) \\
+& 4x product-to-Montgomery & 4 & 1885.85 & 471.46 & \(4.63\times\) \\
+& 4x2x1w product-to-Montgomery & 4 & 1972.70 & 493.17 & \(4.43\times\) \\
+& 8x product-to-Montgomery & 8 & 3170.85 & 396.36 & \(5.51\times\) \\
 \bottomrule
 \end{tabularx}
 \end{table}
