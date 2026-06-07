@@ -9,6 +9,13 @@ keeping the scalar reference implementation in `src/hd/ref` as the oracle.
 This document records the planned layout and work items only; the current opt
 tree still builds the reference HD implementation.
 
+Use SQIsign notation for mathematical objects in newer design notes:
+`ThetaPrecomp`, `ThetaDBL`, `GenericEval`, `GenericCodomain*`,
+`GluingCodomain`, `SplittingIsomorphism`, `0A`/`0B`, `consts`, `I`, and `N`.
+Reference names and vector packing names should be treated as implementation
+aliases unless a local note explicitly marks a correctness-sensitive frame
+choice, as in `spiliting_step.md`.
+
 ## Directory plan
 
 ```text
@@ -31,7 +38,7 @@ interfaces to confirm before HD kernel work:
 
 - `fp2_mul` / `fp2_sqr` in 8-way form.
 - `fp2_mul` / `fp2_sqr` in a `4x2x1w`-style form.
-- Additional variants may be needed after auditing `thetaDBL`, `GenericEval`,
+- Additional variants may be needed after auditing `ThetaDBL`, `GenericEval`,
   and the full `(2,2)` chain.
 
 Do not freeze HD kernel signatures until the `src/gf/opt` vector field ABI is
@@ -80,7 +87,7 @@ imag group 0 = (x0'| y0'| x1'| y1')
 imag group 1 = (x2'| y2'| x3'| y3')
 ```
 
-This layout is intended only for `GenericEval` and `thetaDBL` until a broader
+This layout is intended only for `GenericEval` and `ThetaDBL` until a broader
 use case is proven. The `<z,w>` component pair should use the same register
 grouping when those components are batched through the same kernel.
 
@@ -92,15 +99,15 @@ not urgent. Add it only if it removes real complexity from tests or callers.
 ## Work items
 
 1. Audit `src/hd/ref/hdx/theta_isogenies.c` and mark the batches of independent
-   `fp2_mul` and `fp2_sqr` operations in `thetaDBL`, `GenericEval`, and the
-   full `(2,2)` chain. See `GENERIC_STEP.md` for the `thetaDBL` and
+   `fp2_mul` and `fp2_sqr` operations in `ThetaDBL`, `GenericEval`, and the
+   full `(2,2)` chain. See `GENERIC_STEP.md` for the `ThetaDBL` and
    `GenericEval` boundaries and the differences between the standard formulas
    and the scalar ref frame handling.
 2. Confirm the vector field ABI in `src/gf/opt`: 8-way, `4x2x1w`, and any
    additional required forms.
 3. Add optimized HD vector types/prototypes under `src/hd/opt/include` only
    after the field ABI is stable.
-4. Implement the smallest HD kernels first: `thetaDBL` and `GenericEval`.
+4. Implement the smallest HD kernels first: `ThetaDBL` and `GenericEval`.
 5. Add scalar-vs-vector differential tests under `src/hd/opt/hdx/test/`.
 6. Wire `poke_lvl1` first. Keep `poke_lvl3` and `poke_lvl5` as placeholders
    until their field support exists.

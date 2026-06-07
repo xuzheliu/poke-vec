@@ -45,6 +45,21 @@ src/hd/opt/
   lower-level vector field support is added for other levels.
 - Keep detailed algorithm notes, lane layouts, and work ordering in the local
   design `.md` files. Keep this file limited to navigation and coding rules.
+- In Markdown design notes, use SQIsign specification notation as the primary
+  mathematical notation.  In particular, use `0A`/`0B` for theta-null points,
+  `P`, `Q`, `pts`, `strat_pts`, and `orders` for chain state, `T1''`/`T2''`
+  for 8-torsion lifts, `T1'`/`T2'` for their 4-torsion doubles, `N` for the
+  change-of-basis matrix, `I = (alpha^-1 : beta^-1 : gamma^-1 : delta^-1)`
+  for the inverse dual theta-null multiplier, `J` for the gluing helper, and
+  `consts = ThetaPrecomp(0A)` for doubling constants.
+- Splitting/product-conversion notation is a correctness-sensitive exception:
+  keep the product-frame convention documented in `spiliting_step.md` as the
+  primary convention for that file, and describe SQIsign presentation variants
+  only as frame conversions at wrapper boundaries.
+- Treat scalar-ref names such as `codomain.null_point`, `precomputation`,
+  `T1_8`, `T2_8`, `bool1`, and `bool2` as implementation aliases only.  Do not
+  introduce a separate vector-side mathematical notation just because the
+  packed implementation has a different layout.
 - Compare scalar and vector results only through canonical field conversion;
   never compare RADIX-64 and RADIX-52 limbs directly.
 - Add tests under `hdx/test/` for kernel-local checks. The current opt root

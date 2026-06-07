@@ -10,6 +10,24 @@ The design below is deliberately written as function-interface dataflow first.
 Temporary grouping structs can be introduced later only if they remove real
 implementation complexity.
 
+## Notation Policy
+
+The mathematical notation in this note follows the SQIsign specification first.
+At the chain boundary, the two product-kernel generators are `P, Q`, the points
+to be evaluated are `pts`, the strategy stack is `strat_pts`/`orders`, the
+current theta-null point is `0A`, the next theta-null point is `0B`, and
+`consts = ThetaPrecomp(0A)` are the doubling constants.  Gluing descendants use
+the specification names `T1''`, `T2''` for 8-torsion lifts, `T1'`, `T2'` for
+their doubles, `N` for the change-of-basis matrix, `I` for the inverse dual
+theta-null multiplier, and `J` for the gluing helper.
+
+Names such as `T1`, `T2`, `BI`, `current_null_point`, `precomputation`,
+`bool1`, and `bool2` are implementation aliases or packed ABI names.  They may
+appear in code blocks, but prose should translate them back to the SQIsign
+object being stored.  The final splitting/product-conversion section is the
+exception: it follows the product-frame convention recorded in
+`spiliting_step.md`, because that frame is correctness-sensitive in this repo.
+
 ## Public Chain Boundary
 
 The fused 1x entry owns the x-only strategy stack but receives the entry
@@ -31,23 +49,23 @@ int theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
                           const int *strategy);
 ```
 
-`kernel_X/kernel_Z` are the four initial Kummer-line x-only generators in
-4x2x1w logical order:
+`kernel_X/kernel_Z` store the four elliptic components of the two chain
+generators `P, Q` from `Isogeny22ChainWithTorsion`, in 4x2x1w logical order:
 
 ```text
-logical 0 = T1.P1 on E1
-logical 1 = T1.P2 on E2
-logical 2 = T2.P1 on E1
-logical 3 = T2.P2 on E2
+logical 0 = P.P1 on E1
+logical 1 = P.P2 on E2
+logical 2 = Q.P1 on E1
+logical 3 = Q.P2 on E2
 ```
 
 The caller prepares `A24 = A + 2C`, `C24 = 4C`, affine `A_lift = A/C`, and the
 packed affine seed `xP/yP`.  Any RADIX-64 work needed for `C^-1`, `Z^-1`, and
 affine `x = X/Z` happens before this entry and can share one scalar-side batch
 inversion.  The caller should not recover all four seed `y` coordinates with
-independent square roots.  It should take square roots only for `T1.P1` and
-`T1.P2`, then use `T1m2 = T1 - T2` and Okeya-Sakurai recovery to derive
-`T2.P1.y` and `T2.P2.y`.
+independent square roots.  It should take square roots only for `P.P1` and
+`P.P2`, then use `P - Q` and Okeya-Sakurai recovery to derive
+`Q.P1.y` and `Q.P2.y`.
 
 The order convention is fixed by the caller contract: the kernel generators have
 order `e + 2`, so generic chain steps always use 8-torsion kernels and the entry
@@ -82,43 +100,43 @@ RADIX-64:
   batch invert:
       inv[0] = C1
       inv[1] = C2
-      inv[2] = T1.P1.z
-      inv[3] = T1.P2.z
-      inv[4] = T2.P1.z
-      inv[5] = T2.P2.z
-      inv[6] = T1m2.P1.z
-      inv[7] = T1m2.P2.z
+      inv[2] = P.P1.z
+      inv[3] = P.P2.z
+      inv[4] = Q.P1.z
+      inv[5] = Q.P2.z
+      inv[6] = (P - Q).P1.z
+      inv[7] = (P - Q).P2.z
   A1 = E1.A / E1.C, A2 = E2.A / E2.C
-  xP52[0] = x(T1.P1)
-  xP52[1] = x(T1.P2)
-  xP52[2] = x(T2.P1)
-  xP52[3] = x(T2.P2)
-  xPmQ52[0] = x(T1m2.P1)
-  xPmQ52[1] = x(T1m2.P2)
-  y(T1.P1) = sqrt(x^3 + A1*x^2 + x)
-  y(T1.P2) = sqrt(x^3 + A2*x^2 + x)
-  inv_2yP = 1 / (2*y(T1.P1)), 1 / (2*y(T1.P2))
+  xP52[0] = x(P.P1)
+  xP52[1] = x(P.P2)
+  xP52[2] = x(Q.P1)
+  xP52[3] = x(Q.P2)
+  xPmQ52[0] = x((P - Q).P1)
+  xPmQ52[1] = x((P - Q).P2)
+  y(P.P1) = sqrt(x^3 + A1*x^2 + x)
+  y(P.P2) = sqrt(x^3 + A2*x^2 + x)
+  inv_2yP = 1 / (2*y(P.P1)), 1 / (2*y(P.P2))
 
 RADIX-52:
   recover_y_from_p_and_pmQ_2x4x1w(...)
-      lane 0: P = T1.P1, Q = T2.P1, PmQ = T1m2.P1, A = A1
-      lane 1: P = T1.P2, Q = T2.P2, PmQ = T1m2.P2, A = A2
-      output lane 0 = y(T2.P1)
-      output lane 1 = y(T2.P2)
+      lane 0: P = P.P1, Q = Q.P1, PmQ = (P - Q).P1, A = A1
+      lane 1: P = P.P2, Q = Q.P2, PmQ = (P - Q).P2, A = A2
+      output lane 0 = y(Q.P1)
+      output lane 1 = y(Q.P2)
 
   pack kernel_X/kernel_Z, xP/yP, A24/C24/A_lift in 4x2x1w logical order:
-      logical 0 = T1.P1 on E1, A index = A1
-      logical 1 = T1.P2 on E2, A index = A2
-      logical 2 = T2.P1 on E1, A index = A1
-      logical 3 = T2.P2 on E2, A index = A2
+      logical 0 = P.P1 on E1, A index = A1
+      logical 1 = P.P2 on E2, A index = A2
+      logical 2 = Q.P1 on E1, A index = A1
+      logical 3 = Q.P2 on E2, A index = A2
 
   copy eval[0..5] as theta_chain_eval_point_52t:
-      eval[0] = (P, 0)
-      eval[1] = (Q, 0)
-      eval[2] = (P - Q, 0)
-      eval[3] = (0, R)
-      eval[4] = (0, S)
-      eval[5] = (0, R - S)
+      eval[0] = pts[0]
+      eval[1] = pts[1]
+      eval[2] = pts[2]
+      eval[3] = pts[3]
+      eval[4] = pts[4]
+      eval[5] = pts[5]
 ```
 
 This keeps the chain entry unchanged while reducing entry seed square roots from
@@ -343,36 +361,40 @@ inside the production chain path.
 ## 7. First theta precomputation after gluing
 
 The gluing step does not finish the chain handoff after it has produced the
-first theta-null point.  The reference chain immediately installs that point as
-the current theta structure and runs `theta_precomputation()` before the first
-generic `double_iter()` calls:
+first theta-null point `0A`.  The SQIsign chain immediately computes
+`consts = ThetaPrecomp(0A)` before the first generic `ThetaDBL` calls.  The
+scalar reference implements the same boundary with `theta_precomputation()`:
 
 ```text
-codomain.null_point = first_gluing_codomain
-codomain.precomputation = 0
-theta_precomputation(&codomain)
+0A = first GluingCodomain theta-null output
+consts = ThetaPrecomp(0A)
+
+ref alias:
+    codomain.null_point = 0A
+    codomain.precomputation = 0
+    theta_precomputation(&codomain)
 ```
 
 The optimized chain needs the same boundary.  In packed form, the gluing wrapper
-must extract the first theta-null point `0_A` from the gluing codomain package
+must extract the first theta-null point `0A` from the gluing codomain package
 and compute the packed doubling constants for the generic stage:
 
 ```c
-theta_point_2x52_t A0;              // high half holds 0_A; low half can be scratch
-fp8_52 A0_4x;                       // V(a, b, c, d) in 1x4x2x1w layout
-fp8_52 A0_null, A0_dual;            // V(yzt0, xzt0, xyt0, xyz0) and V(YZT0, XZT0, XYT0, XYZ0)
-vfp2_t A0_dual_products;            // duplicated layout consumed by theta_dbl_2x
-vfp2_t A0_null_products;
+theta_point_2x52_t null0;           // high half holds 0A; low half can be scratch
+fp8_52 null0_4x;                    // V(a, b, c, d) in 1x4x2x1w layout
+fp8_52 consts_null, consts_dual;     // V(bcd, acd, abd, abc) and V(BCD, ACD, ABD, ABC)
+vfp2_t consts_dual_products;         // duplicated layout consumed by theta_dbl_2x
+vfp2_t consts_null_products;
 
-pack_theta_point_high_half_to_1x4x2x1w(&A0_4x, &A0);
-theta_precomp_1x4x2x1w_3m1s(&A0_null, &A0_dual, &A0_4x);
-pack_theta_dbl_precomp_2x_from_1x4x2x1w(&A0_dual_products, &A0_null_products, &A0_null, &A0_dual);
+pack_theta_point_high_half_to_1x4x2x1w(&null0_4x, &null0);
+theta_precomp_1x4x2x1w_3m1s(&consts_null, &consts_dual, &null0_4x);
+pack_theta_dbl_precomp_2x_from_1x4x2x1w(&consts_dual_products, &consts_null_products, &consts_null, &consts_dual);
 ```
 
 `theta_precomp_1x4x2x1w_3m1s()` is the default chain-side replacement for
-scalar `theta_precomputation()`.  The older `theta_precomp_1x8x1x1w()` shape is
-still useful as a direct `vfp2_t` comparison path, but the current pinned-core
-measurement is slower for the same semantic output:
+`ThetaPrecomp(0A)`.  The older `theta_precomp_1x8x1x1w()` shape is still useful
+as a direct `vfp2_t` comparison path, but the current pinned-core measurement is
+slower for the same semantic output:
 
 ```text
 theta_precomp_1x8x1x1w      3065.34 cycles/call
@@ -382,11 +404,11 @@ theta_precomp_1x4x2x1w_3m1s 2261.89 cycles/call
 The semantic output must still be the same data consumed by `theta_dbl_2x()`:
 
 ```text
-A0_dual = V(YZT0, XZT0, XYT0, XYZ0)
-A0_null = V(yzt0, xzt0, xyt0, xyz0)
+consts_dual = V(BCD, ACD, ABD, ABC)
+consts_null = V(bcd, acd, abd, abc)
 
-A0_pre.dual_products = YZT0 | XZT0 | XYT0 | XYZ0 | YZT0 | XZT0 | XYT0 | XYZ0
-A0_pre.null_products = yzt0 | xzt0 | xyt0 | xyz0 | yzt0 | xzt0 | xyt0 | xyz0
+consts.dual_products = BCD | ACD | ABD | ABC | BCD | ACD | ABD | ABC
+consts.null_products = bcd | acd | abd | abc | bcd | acd | abd | abc
 ```
 
 The `pack_theta_dbl_precomp_2x_from_1x4x2x1w()` name above is a chain-wrapper
@@ -394,8 +416,8 @@ layout step, not a scalar conversion or a new arithmetic kernel.  It duplicates
 the one theta-structure precomputation so the two points inside a
 `theta_point_2x52_t` slot see the same current codomain.
 
-This precomputation is not part of gluing evaluation.  It is the state producer
-for the first generic `theta_dbl_2x()` calls on the gluing codomain.
+This precomputation is not part of gluing evaluation.  It is the `consts`
+producer for the first generic `theta_dbl_2x()` calls on the gluing codomain.
 
 ## Generic Persistent Storage
 
@@ -496,17 +518,18 @@ The top slot is removed after the codomain has been computed:
 stack_len--
 ```
 
-## Generic Codomain, Evaluation, And Next Precomp
+## Generic Codomain, Evaluation, And Next ThetaPrecomp
 
 For each middle generic step, the order is:
 
 ```text
-1. Use the top stack slot T8 to compute the next codomain and eval multiplier.
+1. Use the top stack slot T8 to compute the next codomain `0B` and multiplier `I`.
 2. Pop the top stack slot.
 3. Evaluate every active slot in place:
        fixed eval slots plus remaining stack slots.
-4. Extract the new codomain theta-null point 0_B.
-5. Compute ThetaPrecomp(0_B) for the next round of theta_dbl_2x().
+4. Extract the new codomain theta-null point `0B`.
+5. Set `0A <- 0B` and compute `consts = ThetaPrecomp(0A)` for the next
+   round of `theta_dbl_2x()`.
 ```
 
 In current packed-kernel terms:
@@ -521,15 +544,15 @@ theta_codomain_8torsion_1x4x2x1w_3m4(&BI,
                                       bool2);
 ```
 
-`BI` is a packed package:
+`BI` is an implementation package for the SQIsign outputs `0B` and `I`:
 
 ```text
-high half = 0_B or the bool2-selected codomain frame
+high half = 0B, or the public frame variant selected by bool2
 low half  = I, the multiplier consumed by GenericEval
 ```
 
 `current_domain_dual_products` is a packed view of the current
-`ThetaPrecomp(0_A)` dual products.  For the cached scalar-compatible branch it
+`ThetaPrecomp(0A)` dual products.  For the cached scalar-compatible branch it
 needs channels `7..4 = YZT0 | XZT0 | XYT0 | XYZ0`; the low half may be scratch
 because the codomain helper reads the high-half dual-product frame before
 packing the cached `I` half.
@@ -540,9 +563,9 @@ evaluate the active range in place.  The next precomputation uses the codomain
 half of `BI`:
 
 ```text
-BI.high -> current_null_point
+BI.high -> 0B
 pack to 1x4x2x1w
-theta_precomp_1x4x2x1w_3m1s(current_null_point) -> current_precomp for later theta_dbl_2x
+theta_precomp_1x4x2x1w_3m1s(0B) -> consts for later theta_dbl_2x
 ```
 
 This is the same default as the first post-gluing precomputation: use the
@@ -631,7 +654,7 @@ has costs that are invisible to a scalar field-operation model:
 - packed-to-packed transposes and scatters are real costs;
 - the first gluing prefix uses x-only 4x2x1w ladder work, then ordinary gluing
   eval for every stored non-top stack entry;
-- generic codomain, next precomputation, and the late frame flags have fixed
+- generic codomain, next `ThetaPrecomp`, and the late frame flags have fixed
   per-round costs that are not captured by only counting doublings and images.
 
 The model should therefore be cycle-calibrated against the current vector
@@ -647,7 +670,7 @@ C_glue_stack_slot  one lift_point_from_y_and_next_4x2x1w + gluing_eval_2x slot
 C_codomain_mid     theta_codomain_8torsion_1x4x2x1w_3m4 with bool1=0,bool2=1
 C_codomain_late    theta_codomain_8torsion_1x4x2x1w_3m4 with bool1=0,bool2=0
 C_codomain_last    theta_codomain_8torsion_1x4x2x1w_3m4 with bool1=1,bool2=0
-C_precomp          theta_precomp_1x4x2x1w_3m1s plus duplication to 2x precomp
+C_theta_precomp    theta_precomp_1x4x2x1w_3m1s plus duplication to 2x consts
 C_eval2            theta_generic_eval_2x in-place cost
 C_eval4            pack-to-4x + theta_generic_eval_4x + scatter cost
 C_eval8            pack-to-8x + theta_generic_eval_8x + scatter cost
@@ -692,7 +715,7 @@ generic chain:
         active_points = 6 + 2 * stack
         cost += eval_hp_cost(active_points)
         if round + 1 < e - 1:
-            cost += C_precomp
+            cost += C_theta_precomp
 ```
 
 `eval_hp_cost(points)` must match the current `generic_eval_hp` policy exactly.
@@ -731,7 +754,7 @@ max stack depth
 gluing stack entries
 theta_dbl_2x count
 generic eval histogram by points % 8
-codomain/precomp counts
+codomain/ThetaPrecomp counts
 ```
 
 The table should become the default only after a direct benchmark shows it beats
@@ -748,7 +771,7 @@ complete kernel outputs only:
 ```text
 gluing x-only stack entries: fp8_52 X/Z/Xp/Zp
 generic slots:              theta_point_2x52_t
-generic precomputation:     vfp2_t dual_products/null_products packed view
+generic consts:             vfp2_t dual_products/null_products packed view
 ```
 
 Do not store lazy intermediate values such as "after first Hadamard but before
@@ -781,9 +804,9 @@ the chain leaves the generic loop and enters the splitting step.
 At this point the live packed state is:
 
 ```text
-current_null_point  = final theta-null point of the codomain
-slots[0..2]         = six evaluated theta points, still in the final theta frame
-stack_len           = 0
+0A          = final theta-null point of the codomain
+slots[0..2] = six evaluated theta points, still in the final theta frame
+stack_len   = 0
 ```
 
 No further `ThetaPrecomp` is needed for doubling.  The next task is to find the
@@ -793,13 +816,13 @@ and every evaluated point.
 The required splitting order is:
 
 ```text
-1. GetIndexSplitting(current_null_point) -> (i, j)
+1. GetIndexSplitting(0A) -> (i, j)
 2. Select the splitting matrix M for (i, j)
-3. B0 = M * current_null_point
+3. 0A_product = M * 0A
 4. for every evaluated theta point P in slots[0..2]:
        P_product = M * P
-5. ThetaToProduct(B0) -> product Montgomery curves
-6. ThetaProductPointToMontgomery(P_product, B0) -> final product points
+5. ThetaToProduct(0A_product) -> product Montgomery curves
+6. ThetaProductPointToMontgomery(P_product, 0A_product) -> final product points
 ```
 
 This mirrors the scalar reference boundary: `splitting_comput()` selects `M` and
@@ -846,7 +869,7 @@ out.t = M30*x + M31*y + M32*z + M33*t
 It must run on:
 
 ```text
-current_null_point
+0A
 slots[0]
 slots[1]
 slots[2]
@@ -943,11 +966,12 @@ avoid in production:
 
 ## Product Conversion After Matrix Application
 
-After `B0 = M * current_null_point`, use the existing opt product conversion
-convention recorded in `spiliting_step.md`:
+After `0A_product = M * 0A`, use the existing opt product-conversion convention
+recorded in `spiliting_step.md`.  This is the splitting/product-frame exception
+to the otherwise SQIsign-first notation policy:
 
 ```text
-B0 -> theta_to_product_1x4x2x1w() -> product Montgomery curve constants
+0A_product -> theta_to_product_1x4x2x1w() -> product Montgomery curve constants
 P_product slots[0..2] -> theta_product_point_to_montgomery_2x() -> final product points
 ```
 
@@ -955,9 +979,9 @@ The chain tail should default to the 2x Montgomery-point interface because the
 persistent evaluated-point storage is exactly three `theta_point_2x52_t` slots:
 
 ```c
-theta_product_point_to_montgomery_2x(&out01, &slots[0], &B0_slot);
-theta_product_point_to_montgomery_2x(&out23, &slots[1], &B0_slot);
-theta_product_point_to_montgomery_2x(&out45, &slots[2], &B0_slot);
+theta_product_point_to_montgomery_2x(&out01, &slots[0], &product_null_slot);
+theta_product_point_to_montgomery_2x(&out23, &slots[1], &product_null_slot);
+theta_product_point_to_montgomery_2x(&out45, &slots[2], &product_null_slot);
 ```
 
 `theta_product_point_to_montgomery_4x()` and
@@ -986,9 +1010,9 @@ src/hd/ref/hdx/theta_isogenies.c: theta_point_to_montgomery_point
 SQIsign Round 2 spec boundaries:
 
 ```text
-Algorithm 8.42: GetIndexSplitting
-Algorithm 8.43: SplittingIsomorphism
-Algorithm 8.44: RandomizedProduct, only done in signing
-Algorithm 8.45: ThetaToProduct
-Algorithm 8.46: ThetaProductPointToMontgomery
+Algorithm 8.41: GetIndexSplitting
+Algorithm 8.42: SplittingIsomorphism
+Algorithm 8.43: RandomizedProduct, only done in signing
+Algorithm 8.44: ThetaToProduct
+Algorithm 8.45: ThetaProductPointToMontgomery
 ```

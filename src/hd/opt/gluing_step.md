@@ -20,6 +20,18 @@ The scalar reference implementation remains `src/hd/ref/hdx/theta_isogenies.c`.
 The optimized path must preserve the same strategy indices and the same stack
 semantics as `theta_chain_comput_strategy()`.
 
+## Notation Policy
+
+Use the SQIsign gluing names for mathematical objects.  The chain-level kernel
+generators are `P, Q`; the 8-torsion lifts passed to `GluingCodomain` are
+`T1''`, `T2''`; their doubles are `T1'`, `T2'`; `N` is the change-of-basis
+matrix; `D = (alpha : beta : gamma : 0)` is the dual isogeneous theta-null
+point; `I = (alpha^-1 : beta^-1 : gamma^-1 : 0)` is the inverse dual
+theta-null multiplier; `0A` is the gluing codomain theta-null point; and `J` is
+the gluing helper consumed by `GluingEval`.  Local names such as `K1_8`,
+`K2_8`, `codomain`, `precomputation`, and `J'` are implementation aliases or
+projectively equivalent storage choices, not a separate vector-side notation.
+
 ## Source Mapping
 
 Use the following source boundaries when checking or implementing this note:
@@ -57,28 +69,28 @@ P2 = ProductToTheta(T2'', N)
 ```
 
 Writing `H(S(P1)) = (X1, Y1, Z1, 0)` and
-`H(S(P2)) = (X2, Y2, Z2, 0)`, SQIsign Algorithm 8.39 forms:
+`H(S(P2)) = (X2, Y2, Z2, 0)`, SQIsign `GluingCodomain` forms:
 
 ```text
-alpha   = X1 * X2
-beta    = Y1 * X2
-gamma   = X1 * Z2
-alpha_i = Y1 * Z2
-beta_i  = gamma
-gamma_i = beta
+alpha     = X1 * X2
+beta      = Y1 * X2
+gamma     = X1 * Z2
+alpha_inv = Y1 * Z2
+beta_inv  = gamma
+gamma_inv = beta
 
-dual = (alpha, beta, gamma, 0)
-inv  = (alpha_i, beta_i, gamma_i, 0)
-0A   = H(dual)
+D    = (alpha, beta, gamma, 0)
+I    = (alpha_inv, beta_inv, gamma_inv, 0)
+0A   = H(D)
 ```
 
 The scalar reference in `src/hd/ref/hdx/theta_isogenies.c` implements the same
 mathematical boundary, but it keeps older local names.  `base_change()` is the
 reference `ProductToTheta` equivalent, `gluing_comput()` builds the matrix and
-then calls `base_change()` on `K1_8` and `K2_8`, `to_squared_theta()` implements
-`H(S(...))`, and the reference `codomain` plus `precomputation` fields are the
-older storage form of the dual theta-null and inverse/precomputed evaluation
-data.  The optimized design keeps `ThetaChangeOfBasis` and `ProductToTheta2x`
+then calls `base_change()` on `K1_8` and `K2_8` (ref aliases for `T1''` and
+`T2''`), `to_squared_theta()` implements `H(S(...))`, and the reference
+`codomain` plus `precomputation` fields are older storage aliases for `0A` and
+`I`.  The optimized design keeps `ThetaChangeOfBasis` and `ProductToTheta2x`
 as explicit primitive boundaries.  The low-latency codomain kernel calls
 `gluing_product_to_theta_2x()` internally, then immediately consumes its packed
 2x theta output in the codomain suffix.  This keeps the SQIsign conceptual
@@ -97,26 +109,26 @@ It should stay live in a `vfp2_t` register and flow directly into `S8`,
 
 The gluing step is the first step of the `(2,2)` chain.  For the current POKE
 call pattern, `theta_chain_comput_strategy(..., n, ..., strategies[2], 1)` gets
-two independent kernel generators
+two independent chain-level kernel generators
 
 ```text
-T1 = (T1.P1, T1.P2)
-T2 = (T2.P1, T2.P2)
+P = (P.P1, P.P2)
+Q = (Q.P1, Q.P2)
 ```
 
 of order `2^(n+2)`.  The existing strategy first constructs stack entries
 
 ```text
-points1[i] = [2^level_sum_i] T1
-points2[i] = [2^level_sum_i] T2
+strat_pts[i].P = [2^level_sum_i] P
+strat_pts[i].Q = [2^level_sum_i] Q
 ```
 
 where `level_sum_i` is accumulated from the stored strategy.  The last stack
 entry used by gluing has `level_sum = n - 1`, hence
 
 ```text
-T1'' = [2^(n-1)] T1
-T2'' = [2^(n-1)] T2
+T1'' = [2^(n-1)] P
+T2'' = [2^(n-1)] Q
 ```
 
 are 8-torsion points.  The optimized path must produce the same `T1''`, `T2''`,
@@ -151,15 +163,15 @@ the `s + 1` and `s - 1` Okeya-Sakurai recovery variants.  The planned stack uses
 the `s + 1` variant because it is exactly what repeated `xDBLADD(R, Rp, P0)`
 keeps available.  If the implementation instead uses the scalar
 `lift_basis(P, Q, PmQ)` at every stack level, it must also maintain
-`[2^level](T1 - T2)`, which defeats part of the x-only stack benefit.
+`[2^level](P - Q)`, which defeats part of the x-only stack benefit.
 
 The natural 4-way grouping for the initial elliptic work is by curve parameter:
 
 ```text
-lane0 = T1.P1 on E1
-lane1 = T2.P1 on E1
-lane2 = T1.P2 on E2
-lane3 = T2.P2 on E2
+lane0 = P.P1 on E1
+lane1 = Q.P1 on E1
+lane2 = P.P2 on E2
+lane3 = Q.P2 on E2
 ```
 
 This matches a 4x elliptic `xDBLADD` layout where lanes 0 and 1 share `E1`, and
@@ -614,14 +626,14 @@ L  = M8(t4, t5)             // 1 M8
 
 L = [
     alpha,   beta,   gamma,   eta |
-    alpha_i, gamma,  beta,    0
+    alpha_inv, gamma,  beta,    0
 ]
 
 alpha   = X1 * X2
 beta    = Y1 * X2
 gamma   = X1 * Z2
 eta     = Z1 * X2
-alpha_i = Y1 * Z2
+alpha_inv = Y1 * Z2
 ```
 
 Thus the codomain suffix after the `ProductToTheta2x` helper output is:
@@ -638,8 +650,8 @@ repacking boundary.
 The required logical outputs can then be aliases or extracts from `L`:
 
 ```text
-dual = [alpha, beta, gamma, 0]
-inv  = [alpha_i, gamma, beta, 0]
+D    = [alpha, beta, gamma, 0]
+I    = [alpha_inv, gamma, beta, 0]
 J'   = [gamma, gamma, eta, eta]
 ```
 
@@ -667,17 +679,17 @@ gluing_codomain_t:
 This matches SQIsign `GluingCodomain` up to the projective replacement of `J`
 by `J'`.  The general `GluingEval` path consumes `J'` and `N`.  The
 one-zero-coordinate special evaluator consumes `I` and `N`.  The current scalar
-reference stores an older `precomputation` field; in the SQIsign-style design
-that field should be treated as an implementation cache, not as a separate
-mathematical output.
+reference stores `I` in an older `precomputation` field; in the SQIsign-style
+design that field should be treated as an implementation alias, not as a
+separate mathematical output.
 
 Package the wrapper directly from the low-latency `L` register:
 
 ```text
-L lanes = [alpha, beta, gamma, eta | alpha_i, gamma, beta, 0]
+L lanes = [alpha, beta, gamma, eta | alpha_inv, gamma, beta, 0]
 
 D  = [L0, L1, L2, 0]      = [alpha, beta, gamma, 0]
-I  = [L4, L5, L6, L7]     = [alpha_i, gamma, beta, 0]
+I  = [L4, L5, L6, L7]     = [alpha_inv, gamma, beta, 0]
 J' = [L2, L2, L3, L3]     = [gamma, gamma, eta, eta]
 0A = H(D)
 N  = copied or referenced from the change-of-basis object used by ProductToTheta
@@ -716,8 +728,8 @@ ProductToTheta oracle:
 
 ProductToTheta call sites for the first gluing codomain:
     src/hd/ref/hdx/theta_isogenies.c:395-397
-    out->T1_8 = base_change(K1_8, N)
-    out->T2_8 = base_change(K2_8, N)
+    out->T1_8 = base_change(K1_8, N)   // ProductToTheta(T1'', N)
+    out->T2_8 = base_change(K2_8, N)   // ProductToTheta(T2'', N)
 
 H(S(.)) oracle:
     src/hd/ref/hdx/theta_structure.h:55-63
@@ -749,7 +761,7 @@ pre-hadamard scalar codomain:
     C[2 ^ zero_idx] = b / d
     C[3 ^ zero_idx] = 1
 
-scalar precomputation cache:
+scalar alias for I:
     I[0 ^ zero_idx] = 0
     I[1 ^ zero_idx] = c / a
     I[2 ^ zero_idx] = d / b
@@ -759,11 +771,11 @@ scalar theta null:
     out->codomain = H(C)
 ```
 
-`gluing_codomain_1x` should compare its first theta-null output against
+`gluing_codomain_1x` should compare its first theta-null output `0A` against
 `out->codomain`, accounting for the same `zero_idx` permutation and any common
-projective scale.  If the optimized routine exposes an inverse/precompute field,
-compare it against the scalar `precomputation` cache in this convention, not
-against an unpermuted SQIsign presentation.  If it exposes `J'`, derive
+projective scale.  If the optimized routine exposes `I`, compare it against the
+scalar `precomputation` alias in this convention, not against an unpermuted
+SQIsign presentation.  If it exposes `J'`, derive
 `J' = (gamma, gamma, eta, eta)` from the same post-`H(S(.))` trace; the current
 scalar `theta_gluing_t` does not store a separate `J'` field.
 
@@ -894,7 +906,7 @@ the same elliptic component and is not type-consistent.
 This is also the main place where the planned SQIsign-style evaluator differs
 from the current scalar reference internals.  The current C path recovers a
 helper point by adding `phi->xyK1_4 = [2]T1''` and then uses the legacy
-`precomputation` field to fill the missing coordinate.  The optimized
+`precomputation` alias for `I` to fill the missing coordinate.  The optimized
 `ADDComponents` path should use `T1''` as in SQIsign `GluingEval`; use the
 current scalar function as an output oracle, not as the internal schedule to
 clone.
@@ -999,13 +1011,13 @@ It avoids materializing and squaring both `N*U` and `N*V`.
 For two evaluated points, the packed `U+V` product input is:
 
 ```text
-A0 =
+PlusLeft =
 [
   u1^0+v1^0, u1^0+v1^0, w1^0,      w1^0      |
   u1^1+v1^1, u1^1+v1^1, w1^1,      w1^1
 ]
 
-B0 =
+PlusRight =
 [
   u2^0+v2^0, w2^0,      u2^0+v2^0, w2^0      |
   u2^1+v2^1, w2^1,      u2^1+v2^1, w2^1
@@ -1015,13 +1027,13 @@ B0 =
 and the packed `U-V` product input is:
 
 ```text
-A1 =
+MinusLeft =
 [
   u1^0-v1^0, u1^0-v1^0, w1^0,      w1^0      |
   u1^1-v1^1, u1^1-v1^1, w1^1,      w1^1
 ]
 
-B1 =
+MinusRight =
 [
   u2^0-v2^0, w2^0,      u2^0-v2^0, w2^0      |
   u2^1-v2^1, w2^1,      u2^1-v2^1, w2^1
@@ -1083,7 +1095,7 @@ gluing_product_to_theta_2x(...)
 
 gluing_codomain_lowlat_1x(...)
     calls ProductToTheta2x internally, then computes the first gluing codomain,
-    J' data, and eval precomputation with a 1S8+1M8 codomain suffix
+    J' data, and I with a 1S8+1M8 codomain suffix
     packaging wrapper still needed: extract D, I, J', 0A, N, and zero metadata
 
 gluing_lift_or_recover_stack_2x_or_4x(...)
@@ -1124,7 +1136,7 @@ Use the scalar reference as the oracle at each boundary:
    `J' = (gamma, gamma, eta, eta)` storage.
 5. Confirm `ADDComponents` matches `jac_to_xz_add_components()` for each
    elliptic component using normalized affine curve parameters, and that the
-   assembled `U`, `V` vectors match Algorithm 8.40.
+   assembled `U`, `V` vectors match `GluingEval`.
 6. Confirm the final `gluing_eval_2x` output matches `gluing_eval_basis()` for
    stack entries.
 7. Confirm the special evaluator output matches `theta_chain_eval_special_case()`
