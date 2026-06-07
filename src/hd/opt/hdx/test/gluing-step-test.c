@@ -766,16 +766,17 @@ bench_ref_change_of_basis_from8(theta_gluing_t *phi,
 }
 
 static uint64_t
-bench_changeofbasis_1x8x1x1w(const theta_gluing_t *phi,
-                             const theta_couple_point_t *K1_8,
-                             const theta_couple_point_t *K2_8,
-                             int reps)
+bench_changeofbasis_packed_1x8x1x1w(const fp8_52 *K8X,
+                                    const fp8_52 *K8Z,
+                                    const fp8_52 *A24v,
+                                    const fp8_52 *C24v,
+                                    int reps)
 {
     vfp2_t out[HD_THETA_MATRIX_4X_ROWS][HD_THETA_MATRIX_COLUMNS];
     int64_t start = cpucycles();
 
     for (int r = 0; r < reps; r++) {
-        gluing_changeofbasis_1x8x1x1w(out, &phi->domain, K1_8, K2_8);
+        gluing_changeofbasis_packed_1x8x1x1w(out, K8X, K8Z, A24v, C24v);
         bench_sink ^= ((uint64_t *)&out[HD_THETA_MATRIX_XY][0].re.limb[0])[0];
         bench_sink ^= ((uint64_t *)&out[HD_THETA_MATRIX_ZT][3].im.limb[0])[0];
     }
@@ -1613,15 +1614,26 @@ main(int argc, char **argv)
     theta_gluing_t bench_basis_phi = phi;
     double_couple_point(&bench_basis_phi.K1_4, &bench_basis_phi.domain, &bench_K1_8);
     double_couple_point(&bench_basis_phi.K2_4, &bench_basis_phi.domain, &bench_K2_8);
+    fp8_52 bench_basis_K8X, bench_basis_K8Z, bench_basis_A24v, bench_basis_C24v;
+    pack_changeofbasis_xonly_inputs(&bench_basis_K8X,
+                                    &bench_basis_K8Z,
+                                    &bench_basis_A24v,
+                                    &bench_basis_C24v,
+                                    &bench_basis_phi.domain,
+                                    &bench_K1_8,
+                                    &bench_K2_8);
 
     ec_curve_t jac_add_curve;
     jac_point_t jac_add_P[4], jac_add_Q[4];
     make_jac_addcomponents_fixture(&jac_add_curve, jac_add_P, jac_add_Q);
 
     uint64_t scalar_cycles = bench_scalar_base_change_4x(&phi, T, reps);
-    uint64_t ref_basis_cycles = bench_ref_change_of_basis(&bench_basis_phi, reps);
     uint64_t ref_basis_full_cycles = bench_ref_change_of_basis_from8(&bench_basis_phi, &bench_K1_8, &bench_K2_8, reps);
-    uint64_t fused_basis_cycles = bench_changeofbasis_1x8x1x1w(&bench_basis_phi, &bench_K1_8, &bench_K2_8, reps);
+    uint64_t packed_basis_cycles = bench_changeofbasis_packed_1x8x1x1w(&bench_basis_K8X,
+                                                                       &bench_basis_K8Z,
+                                                                       &bench_basis_A24v,
+                                                                       &bench_basis_C24v,
+                                                                       reps);
     uint64_t ref_codomain_cycles = bench_ref_gluing_codomain_2x(&phi, T, reps);
     uint64_t gluing_codomain_cycles = bench_gluing_codomain_2x(packed_T[0], packed_N2, reps);
     uint64_t gluing_2x_cycles = bench_gluing_2x_as_4x(packed_T, packed_N2, reps);
@@ -1685,9 +1697,8 @@ main(int argc, char **argv)
                                                                       legacy_N2,
                                                                       reps);
     double scalar_batch = (double)scalar_cycles / (double)reps;
-    double ref_basis_batch = (double)ref_basis_cycles / (double)reps;
     double ref_basis_full_batch = (double)ref_basis_full_cycles / (double)reps;
-    double fused_basis_batch = (double)fused_basis_cycles / (double)reps;
+    double packed_basis_batch = (double)packed_basis_cycles / (double)reps;
     double ref_codomain_batch = (double)ref_codomain_cycles / (double)reps;
     double gluing_codomain_batch = (double)gluing_codomain_cycles / (double)reps;
     double gluing_2x_batch = (double)gluing_2x_cycles / (double)reps;
@@ -1736,13 +1747,11 @@ main(int argc, char **argv)
            ref_jac_add_batch / vec_jac_add_batch,
            reps,
            bench_sink);
-    printf("hd gluing changeofbasis_1x8x1x1w avg %s: ref_core=%.2f ref_full_from8=%.2f fused=%.2f speedup_vs_core=%.2fx speedup_vs_full=%.2fx reps=%d sink=%" PRIu64 "\n",
+    printf("hd gluing changeofbasis_packed_1x8x1x1w avg %s: ref_full_from8=%.2f packed_production=%.2f speedup=%.2fx reps=%d sink=%" PRIu64 "\n",
            BENCH_UNITS,
-           ref_basis_batch,
            ref_basis_full_batch,
-           fused_basis_batch,
-           ref_basis_batch / fused_basis_batch,
-           ref_basis_full_batch / fused_basis_batch,
+           packed_basis_batch,
+           ref_basis_full_batch / packed_basis_batch,
            reps,
            bench_sink);
     printf("hd gluing_codomain_lowlat_1x8x1x1w avg %s: ref_scalar_2point_batch=%.2f ref_scalar_point=%.2f vector_2x_batch=%.2f vector_point=%.2f speedup=%.2fx reps=%d sink=%" PRIu64 "\n",

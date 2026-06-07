@@ -395,25 +395,27 @@ Input-preparation diagnostics:
 Correctness test and benchmark:
 `taskset -c 8 ./build/src/hd/opt/hd-gluing-step.test_poke_lvl1 200000`
 
-Measured on 2026-06-01. Results are the median of five pinned-core runs. The test compares each candidate path
-against the listed reference path used by the gluing step fixture.
+Unless noted otherwise, results are from 2026-06-01 and are the median of five
+pinned-core runs. The test compares each candidate path against the listed
+reference path used by the gluing step fixture.
 
 | operation | reference path | candidate path | logical points/call | reference batch cycles | candidate batch cycles | reference point cycles | candidate point cycles | speedup vs reference |
 |---|---|---|---:|---:|---:|---:|---:|---:|
 | Jacobian add components | 4x scalar `jac_add_components` | `jac_addcomponents_4x2x1w` | 4 | 30019.83 | 6547.41 | 7504.96 | 1636.85 | 4.59x |
-| gluing change of basis | scalar core fragment | `gluing_changeofbasis_1x8x1x1w` | n/a | 165745.75 | 108930.13 | n/a | n/a | 1.52x |
-| gluing change of basis | scalar full-from-8 fragment | `gluing_changeofbasis_1x8x1x1w` | n/a | 178458.71 | 108930.13 | n/a | n/a | 1.64x |
+| gluing change of basis | scalar full-from-8 fragment | `gluing_changeofbasis_packed_1x8x1x1w` | n/a | 180062.00 | 104853.60 | n/a | n/a | 1.72x |
 | gluing codomain | 2x scalar `base_change` + codomain lanes | `gluing_codomain_lowlat_1x8x1x1w` | 2 | 27014.18 | 5148.28 | 13507.09 | 2574.14 | 5.25x |
 | product-to-theta | 4x scalar `base_change` | 2x `gluing_product_to_theta_2x` calls | 4 | 41989.42 | 7461.87 | 10497.36 | 1865.47 | 5.63x |
 | product-to-theta | 4x scalar `base_change` | `gluing_product_to_theta_4x` | 4 | 41989.42 | 7285.85 | 10497.36 | 1821.46 | 5.76x |
 | product-to-theta | 2x vector calls | `gluing_product_to_theta_4x` | 4 | 7461.87 | 7285.85 | 1865.47 | 1821.46 | 1.02x |
 | special gluing eval | 2x scalar `gluing_eval_point_special_case` | `gluing_eval_special_2x` | 2 | 27377.09 | 5401.99 | 13688.55 | 2700.99 | 5.07x |
 
-The current gluing-step benchmark now covers the new fused change-of-basis,
-low-latency codomain, 4-way product-to-theta, special eval, and Jacobian
-add-component helpers. The 4x product-to-theta path is only slightly faster than
-two 2x calls in this fixture, but both are over 5x faster than four scalar
-`base_change` calls.
+The change-of-basis row was refreshed on 2026-06-06 with five pinned-core runs
+and now compares the scalar full-from-8 fragment against the production packed
+entry used by `theta_chain_compute1x`. The current gluing-step benchmark covers
+the packed change-of-basis path, low-latency codomain, 4-way product-to-theta,
+special eval, and Jacobian add-component helpers. The 4x product-to-theta path
+is only slightly faster than two 2x calls in this fixture, but both are over 5x
+faster than four scalar `base_change` calls.
 
 #### General gluing eval 2x wrapper
 
