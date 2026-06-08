@@ -19,6 +19,7 @@ NUL
 NU_
 *:Zone.Identifier
 AGENTS.md
+agents.md
 
 # Local paper downloads
 src/ec/opt/*.pdf
