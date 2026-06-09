@@ -302,15 +302,15 @@ theta_product_point_to_montgomery_8x(vfp2_t out[HD_THETA_MONT_COORDS],
 {
     vfp2_t t0, t1, t2, t3;
 
-    fp2_mul_8x1x1w(&t0, &A[HD_THETA_COORD_Y], &P[HD_THETA_COORD_X]);
-    fp2_mul_8x1x1w(&t1, &A[HD_THETA_COORD_X], &P[HD_THETA_COORD_Y]);
-    fp2_mul_8x1x1w(&t2, &A[HD_THETA_COORD_T], &P[HD_THETA_COORD_Y]);
-    fp2_mul_8x1x1w(&t3, &A[HD_THETA_COORD_Y], &P[HD_THETA_COORD_T]);
+    fp2_mul_8x1x1w(&t0, &A[HD_THETA_COORD_Y], &P[HD_THETA_COORD_X]); // t0 = b*x [2p].
+    fp2_mul_8x1x1w(&t1, &A[HD_THETA_COORD_X], &P[HD_THETA_COORD_Y]); // t1 = a*y [2p].
+    fp2_mul_8x1x1w(&t2, &A[HD_THETA_COORD_T], &P[HD_THETA_COORD_Y]); // t2 = d*y [2p].
+    fp2_mul_8x1x1w(&t3, &A[HD_THETA_COORD_Y], &P[HD_THETA_COORD_T]); // t3 = b*t [2p].
 
-    fp2_add_8x1x1w(&out[HD_THETA_MONT_X1], &t0, &t1);
-    fp2_sub_8x1x1w(&out[HD_THETA_MONT_Z1], &t1, &t0);
-    fp2_add_8x1x1w(&out[HD_THETA_MONT_X2], &t2, &t3);
-    fp2_sub_8x1x1w(&out[HD_THETA_MONT_Z2], &t3, &t2);
+    fp2_add_8x1x1w(&out[HD_THETA_MONT_X1], &t0, &t1); // X1 = b*x + a*y.
+    fp2_sub_8x1x1w(&out[HD_THETA_MONT_Z1], &t1, &t0); // Z1 = a*y - b*x.
+    fp2_add_8x1x1w(&out[HD_THETA_MONT_X2], &t2, &t3); // X2 = d*y + b*t.
+    fp2_sub_8x1x1w(&out[HD_THETA_MONT_Z2], &t3, &t2); // Z2 = b*t - d*y.
 }
 
 

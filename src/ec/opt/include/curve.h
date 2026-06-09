@@ -301,33 +301,34 @@ static void get_channel_4x2w(fp52_t r, const fp4_52 *a, const int ch)
   }
   r[i] = ((uint64_t *)&a->zmm[i])[ch];
 }
-// RADIX64 <-> RADIX 52
-// b[7] RADIX-64  a[9] RADIX-52
+// RADIX-52 <-> RADIX-64 boundary conversion.
+// a[9] is a RADIX-52 Montgomery value; b[7] is the scalar RADIX-64 form.
 static void mp_52to64(fp_t *b, const fp52_t *a)
 {
     __uint128_t acc = 0;
     unsigned acc_bits = 0;
     unsigned out = 0;
 
-    // 吸入 9 个 52-bit limb
+    // Consume 9 RADIX-52 limbs and stream little-endian 64-bit words.
     for (unsigned i = 0; i < 9; i++) {
         acc |= ((__uint128_t)(*a)[i]) << acc_bits; 
         acc_bits += 52;
 
-        // 吐出尽可能多的 64-bit limb
+        // Emit every complete RADIX-64 limb.
         while (acc_bits >= 64 && out < 7) {
-            (*b)[out++] = (uint64_t)acc;    // 低 64 bit
+            (*b)[out++] = (uint64_t)acc;
             acc >>= 64;
             acc_bits -= 64;
         }
     }
 
-    // out 应该正好是 7；但为了稳健，补齐
+    // The scalar field uses 7 limbs; zero-fill only guards malformed callers.
     while (out < 7) (*b)[out++] = 0;
     fp_mul(b,b,&montRdiv);
 }
-// a[9] RADIX-52 b[7] RADIX-64
-// b[7]->a[9]
+
+// b[7] is a scalar RADIX-64 Montgomery value; a[9] is RADIX-52 output.
+// montRmul/montRdiv account for the different Montgomery radices.
 static void mp_64to52(fp52_t *a, const fp_t *b)
 {
     fp_t tmp;
@@ -347,13 +348,14 @@ static void mp_64to52(fp52_t *a, const fp_t *b)
         }
     }
     
-    // out 应该是 9；不足则补齐（剩余 acc 低位 + 之后都是 0）
+    // Fill all 9 RADIX-52 limbs; any remaining high limbs are zero.
     while (out < 9) {
         (*a)[out++] = (uint64_t)acc & FP52_MASK;
         acc >>= 52;
     }
 }
-// TODO:除了转换表示 还要转换成合法的mont域中的表示 两个域中R的选取不同
+
+// Convert scalar projective coordinates to the RADIX-52 Montgomery domain.
 static void ec64to52(ec_point_52t *P, const ec_point_t *Q)
 {
     mp_64to52(&P->X.re, &Q->x.re);

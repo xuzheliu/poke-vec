@@ -7,6 +7,8 @@ gluing_broadcast_product_coord_2x(vfp2_t *out, const vfp2_t *product, int coord)
 {
     __m512i idx;
 
+    // product lanes 7..0 = x0|y0|z0|t0|x1|y1|z1|t1.
+    // Broadcast the selected coordinate within each 4-lane point group.
     switch (coord) {
     case 0:
         idx = VSET(7, 7, 7, 7, 3, 3, 3, 3);
@@ -196,6 +198,9 @@ gluing_changeofbasis_from_k4k2_1x8x1x1w(vfp2_t out[HD_THETA_MATRIX_4X_ROWS][HD_T
     gluing_unpack4_4x2x1w(u, K2X);
     gluing_unpack4_4x2x1w(w, K2Z);
 
+    // Component records:
+    //   K_i = (x_i:z_i), [2]K_i = (u_i:w_i),
+    //   den_i = z_i, det_i = x_i*w_i - u_i*z_i.
     // p0 = x*w | u*z, channels 7..0 = xw11 | xw12 | xw21 | xw22 | uz11 | uz12 | uz21 | uz22.
     a[0] = x[0]; a[1] = x[1]; a[2] = x[2]; a[3] = x[3];
     a[4] = u[0]; a[5] = u[1]; a[6] = u[2]; a[7] = u[3];
@@ -226,6 +231,7 @@ gluing_changeofbasis_from_k4k2_1x8x1x1w(vfp2_t out[HD_THETA_MATRIX_4X_ROWS][HD_T
     gluing_get_logical_channel_8x1x1w(&den[5], &detv, 1);
     gluing_get_logical_channel_8x1x1w(&den[6], &detv, 2);
     gluing_get_logical_channel_8x1x1w(&den[7], &detv, 3);
+    // Scalar island: invert z_i and det_i together, then return to packed rows.
     fp2_52_batched_inv(den, 8);
 
     // q0 = (x*u)*det^-1 | (u*z)*det^-1.
@@ -255,6 +261,7 @@ gluing_changeofbasis_from_k4k2_1x8x1x1w(vfp2_t out[HD_THETA_MATRIX_4X_ROWS][HD_T
     fp2_sub_8x1x1w(&neg_q0, &zv, &q0);      // low half = M_i00.
     fp2_sub_8x1x1w(&neg_q1, &zv, &q1);      // low half = M_i01.
 
+    // Extract the four 2x2 component matrices M_i before building rows M[0..3].
     for (int i = 0; i < 4; i++) {
         gluing_get_logical_channel_8x1x1w(&M10[i], &diff, i);
         gluing_get_logical_channel_8x1x1w(&M11[i], &q0, 4 + i);
@@ -262,7 +269,8 @@ gluing_changeofbasis_from_k4k2_1x8x1x1w(vfp2_t out[HD_THETA_MATRIX_4X_ROWS][HD_T
         gluing_get_logical_channel_8x1x1w(&M01[i], &neg_q1, 4 + i);
     }
 
-    // t001/t101/t002/t102 = first columns of M11*M21 and M12*M22.
+    // t001/t101/t002/t102 = first columns of M11*M21 and M12*M22,
+    // used to form row 0 of the ProductToTheta change matrix.
     a[0] = M00[0]; a[1] = M01[0]; a[2] = M10[0]; a[3] = M11[0];
     a[4] = M00[1]; a[5] = M01[1]; a[6] = M10[1]; a[7] = M11[1];
     b[0] = M00[2]; b[1] = M10[2]; b[2] = M00[2]; b[3] = M10[2];
@@ -360,6 +368,7 @@ gluing_changeofbasis_from_k4k2_1x8x1x1w(vfp2_t out[HD_THETA_MATRIX_4X_ROWS][HD_T
     gluing_get_logical_channel_8x1x1w(&M[3][2], &term2, 4);
     gluing_get_logical_channel_8x1x1w(&M[3][3], &term2, 6);
 
+    // Pack M[0..3] into XY/ZT rows; each column is repeated for four eval points.
     gluing_pack_change_matrix_4x(out, M);
 }
 
@@ -375,6 +384,7 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[HD_THETA_MATRIX_4X_ROWS][HD_THET
 {
     fp8_52 K4X, K4Z, K2X, K2Z;
 
+    // K8 -> K4 -> K2 with two packed xDBL calls, then derive the ProductToTheta matrix.
     xDBL_4x2x1x1w(&K4X, &K4Z, K8X, K8Z, A24, C24);
     xDBL_4x2x1x1w(&K2X, &K2Z, &K4X, &K4Z, A24, C24);
     gluing_changeofbasis_from_k4k2_1x8x1x1w(out, &K4X, &K4Z, &K2X, &K2Z);
@@ -428,8 +438,9 @@ gluing_product_to_theta_2x_lazy(theta_point_2x52_t *out,
 {
     vfp2_t product, coord, acc, term;
 
-    fp2_mul_8x1x1w(&product, &P[HD_THETA_PRODUCT_LEFT], &P[HD_THETA_PRODUCT_RIGHT]);
+    fp2_mul_8x1x1w(&product, &P[HD_THETA_PRODUCT_LEFT], &P[HD_THETA_PRODUCT_RIGHT]); // product = x|y|z|t [2p]
 
+    // Accumulate coord_j * N[j].  Output stays lazy below 8p for immediate consumers.
     gluing_broadcast_product_coord_2x(&coord, &product, 0);
     fp2_mul_8x1x1w(&acc, &coord, &N[0]);
 

@@ -28,6 +28,7 @@ vpoint_set_zero_8x1x1x1w(vpoint_proj_t *P)
 static void
 vfp2_pack_8x1x1x1w(vfp2_t *r, const fp2_52t a[8])
 {
+    // OUTPUT channels 7..0 = a[7]..a[0].
     for (int i = 0; i < FP52_LIMBS; i++) {
         r->re.limb[i] = _SET(a[7].re[i], a[6].re[i], a[5].re[i], a[4].re[i],
                              a[3].re[i], a[2].re[i], a[1].re[i], a[0].re[i]);
@@ -86,6 +87,7 @@ fp2_set_one_2x4x1w_local(fp2_52t *r)
 static void
 fp2_pack_pair_2x4x1w(fp8_52 *r, const fp2_52t *low, const fp2_52t *high)
 {
+    // Pair layout in fp8_52 lanes 7..0 = < 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re >.
     for (int i = 0; i < FP52_LIMBS; i++) {
         r->limb[i] = _SET(0, high->im[i], 0, high->re[i],
                           0, low->im[i], 0, low->re[i]);
@@ -134,17 +136,17 @@ cubical_cadd_2x4x1w(point2x_2x4x1w_t *R,
 {
     fp8_52 t0, t1, t2, t3;
 
-    fp2_add_2x4x1w(&t0, &P->X, &P->Z);
-    fp2_sub_2x4x1w(&t1, &P->X, &P->Z);
-    fp2_add_2x4x1w(&t2, &Q->X, &Q->Z);
-    fp2_sub_2x4x1w(&t3, &Q->X, &Q->Z);
-    fp2_mul_2x4x1w(&t0, &t0, &t3);
-    fp2_mul_2x4x1w(&t1, &t1, &t2);
-    fp2_add_2x4x1w(&t2, &t0, &t1);
-    fp2_sub_2x4x1w(&t3, &t0, &t1);
-    fp2_sqr_2x4x1w(&R->Z, &t3);
-    fp2_sqr_2x4x1w(&t2, &t2);
-    fp2_mul_2x4x1w(&R->X, ixPQ, &t2);
+    fp2_add_2x4x1w(&t0, &P->X, &P->Z); // t0 = XP+ZP
+    fp2_sub_2x4x1w(&t1, &P->X, &P->Z); // t1 = XP-ZP
+    fp2_add_2x4x1w(&t2, &Q->X, &Q->Z); // t2 = XQ+ZQ
+    fp2_sub_2x4x1w(&t3, &Q->X, &Q->Z); // t3 = XQ-ZQ
+    fp2_mul_2x4x1w(&t0, &t0, &t3);     // t0 = (XP+ZP)(XQ-ZQ)
+    fp2_mul_2x4x1w(&t1, &t1, &t2);     // t1 = (XP-ZP)(XQ+ZQ)
+    fp2_add_2x4x1w(&t2, &t0, &t1);     // t2 = u+v
+    fp2_sub_2x4x1w(&t3, &t0, &t1);     // t3 = u-v
+    fp2_sqr_2x4x1w(&R->Z, &t3);        // Z = (u-v)^2
+    fp2_sqr_2x4x1w(&t2, &t2);          // t2 = (u+v)^2
+    fp2_mul_2x4x1w(&R->X, ixPQ, &t2);  // X = ix(P-Q)*(u+v)^2
 }
 
 static void
@@ -223,6 +225,8 @@ cubical_ladder8x_8x1x1x1w(ec_point_52t QnP[8],
     vfp2_pack_8x1x1x1w(&vixPQ, ixPQ);
     vfp2_pack_8x1x1x1w(&vA24, A24);
 
+    // Direct 8x cubical ladder recurrence:
+    // S0=nP, S1=(n+1)P, T=Q+nP.  Each bit updates T and doubles the selected S.
     for (size_t i = mbitlen; i > 0; i--) {
         const size_t bitpos = i - 1;
         const int bit = (int)((m[bitpos / RADIX] >> (bitpos % RADIX)) & 1);
@@ -271,6 +275,8 @@ cubical_ladder2x_direct_2x4x1w(ec_point_52t *QnP,
     fp2_pack_pair_2x4x1w(&vixPQ, ixPQ, ixPQ);
     fp2_pack_pair_2x4x1w(&vA24, A24, A24);
 
+    // Direct 2x comparison path.  Low half computes (P,Q), high half computes
+    // the reverse direction (Q,P) for the same Weil ratio.
     for (size_t i = mbitlen; i > 0; i--) {
         const size_t bitpos = i - 1;
         const int bit = (int)((m[bitpos / RADIX] >> (bitpos % RADIX)) & 1);

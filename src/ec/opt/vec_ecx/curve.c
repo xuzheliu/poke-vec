@@ -287,6 +287,8 @@ xdbmul4_lane_mask(unsigned mask4)
 {
     unsigned mask8 = 0;
 
+    // Expand one logical bit per fp2 slot into the two physical lanes
+    // holding that slot: slot0 -> lanes 7,6; slot1 -> 5,4; slot2 -> 3,2; slot3 -> 1,0.
     mask8 |= (0u - ((mask4 >> 0) & 1u)) & XDBLMUL4_FP2_LANE0_MASK;
     mask8 |= (0u - ((mask4 >> 1) & 1u)) & XDBLMUL4_FP2_LANE1_MASK;
     mask8 |= (0u - ((mask4 >> 2) & 1u)) & XDBLMUL4_FP2_LANE2_MASK;
@@ -315,6 +317,8 @@ xdbmul4_pack_point(xdbmul4_point_t *R, const ec_point_52t P[XDBLMUL4_LANES])
 static void
 xdbmul4_unpack_point(ec_point_52t P[XDBLMUL4_LANES], const xdbmul4_point_t *R)
 {
+    // Inverse of xdbmul4_pack_point: logical slot i reads physical lanes 6-2i
+    // for re and 7-2i for im.
     for (int lane = 0; lane < XDBLMUL4_LANES; lane++) {
         const int re_lane = 6 - 2 * lane;
         const int im_lane = re_lane + 1;
@@ -329,6 +333,7 @@ xdbmul4_unpack_point(ec_point_52t P[XDBLMUL4_LANES], const xdbmul4_point_t *R)
 static void
 xdbmul4_pack_fp2(fp8_52 *R, const fp2_52t a[XDBLMUL4_LANES])
 {
+    // OUTPUT lanes 7..0 = < a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re >.
     for (int i = 0; i < FP52_LIMBS; i++) {
         R->limb[i] = _SET(a[0].im[i], a[0].re[i],
                           a[1].im[i], a[1].re[i],
@@ -355,6 +360,7 @@ xdbmul4_select_point(xdbmul4_point_t *R,
 {
     const __mmask8 mask8 = xdbmul4_lane_mask(mask4);
 
+    // Per logical slot: mask bit 0 selects A, mask bit 1 selects B.
     for (int i = 0; i < FP52_LIMBS; i++) {
         R->X.limb[i] = VMBLEND(mask8, A->X.limb[i], B->X.limb[i]);
         R->Z.limb[i] = VMBLEND(mask8, A->Z.limb[i], B->Z.limb[i]);
@@ -366,6 +372,7 @@ xdbmul4_swap_points(xdbmul4_point_t *A, xdbmul4_point_t *B, unsigned mask4)
 {
     const __mmask8 mask8 = xdbmul4_lane_mask(mask4);
 
+    // Conditional xor-swap over complete fp2 slots; mask4 is public recoding state.
     for (int i = 0; i < FP52_LIMBS; i++) {
         __m512i c;
 
@@ -464,6 +471,8 @@ xdbmul4_recode(uint8_t r_table[XDBLMUL4_LANES][2 * XDBLMUL4_SCALAR_MAXBITS],
                const digit_t l[XDBLMUL4_LANES][XDBLMUL4_SCALAR_WORDS],
                unsigned kbits)
 {
+    // Per lane, make k/l odd by subtracting one from even inputs, then emit
+    // r_table[2*bit+0/1] and the running sigma pair used by Algorithm 8.8.
     for (int lane = 0; lane < XDBLMUL4_LANES; lane++) {
         digit_t k_t[XDBLMUL4_SCALAR_WORDS];
         digit_t l_t[XDBLMUL4_SCALAR_WORDS];
@@ -859,6 +868,9 @@ xdbmul_step_1x_4x2x1w(ec_point_52t T[3],
                       const fp2_52t *A24plus,
                       const fp2_52t *C24)
 {
+    // One Algorithm 8.8 step for one scalar pair:
+    //   T[0] = xDBL(D), T[1] = xADD(A1,B1,E1), T[2] = xADD(A2,B2,E2).
+    // The schedule packs one xDBL and two xADDs into fp8_52 slots 0..3.
     fp8_52 dbl_sq, uv, add_sq_in, add_sq;
     fp8_52 m1_left, m1_right, m1_out;
     fp8_52 m2_left, m2_right, m2_out;
@@ -915,6 +927,10 @@ xdbmul_step_2x_4x2x1w(ec_point_52t T[2][3],
                       const fp2_52t A24plus[2],
                       const fp2_52t C24[2])
 {
+    // Two independent Algorithm 8.8 steps:
+    //   T[lane][0] = xDBL(D[lane]),
+    //   T[lane][1/2] = xADD(A0/B0/E0) and xADD(A1/B1/E1).
+    // Slots 0,1 carry instance 0; slots 2,3 carry instance 1.
     fp8_52 dbl_sq, m0_left, m0_right, m0_out;
     fp8_52 uv0, sq0_in, sq0;
     fp8_52 uv1, sq1_in, sq1;
@@ -1029,6 +1045,9 @@ xDBLMUL_1x_4x2x1w(ec_point_52t *S,
     }
 
     xdbmul_recode_one(r_table, sigma, &k0, &l0, k, l, kbits);
+    // Initial state after recoding:
+    //   R0 = O, R1/R2 = P,Q ordered by sigma0, DIFF1 = R1-R2,
+    //   DIFF2 alternates between P+Q and P-Q.
     xdbmul_small_set_infty(&R[0]);
     xdbmul_small_select_point(&R[1], P, Q, sigma[0]);
     xdbmul_small_select_point(&R[2], Q, P, sigma[0]);
@@ -1048,6 +1067,7 @@ xDBLMUL_1x_4x2x1w(ec_point_52t *S,
         const uint8_t h = (uint8_t)(r0 + r1);
         ec_point_52t D, A1, B1;
 
+        // h selects the doubled point; r1 selects the adjacent xADD edge.
         xdbmul_small_select_point(&D, &R[0], &R[1], h & 1u);
         xdbmul_small_select_point(&D, &D, &R[2], h >> 1);
         xdbmul_small_select_point(&A1, &R[0], &R[1], r1);
@@ -1063,6 +1083,7 @@ xDBLMUL_1x_4x2x1w(ec_point_52t *S,
     }
 
     *S = R[1];
+    // Undo the even/even and odd/odd endpoint shift introduced by the recoding.
     xdbmul_small_select_point(S, S, &R[0], (unsigned)((k0 ^ 1u) & (l0 ^ 1u)));
     xdbmul_small_select_point(S, S, &R[2], (unsigned)(k0 & l0));
     return 1;
@@ -1123,6 +1144,7 @@ xDBLMUL_2x_4x2x1w(ec_point_52t S[2],
     for (int lane = 0; lane < 2; lane++) {
         xdbmul_recode_one(r_table[lane], sigma[lane], &k0[lane], &l0[lane],
                           k[lane], l[lane], bits);
+        // Per instance: R0 = O; R1/R2 are P,Q ordered by sigma0.
         xdbmul_small_set_infty(&R[lane][0]);
         xdbmul_small_select_point(&R[lane][1], &P[lane], &Q[lane], sigma[lane][0]);
         xdbmul_small_select_point(&R[lane][2], &Q[lane], &P[lane], sigma[lane][0]);
@@ -1151,6 +1173,7 @@ xDBLMUL_2x_4x2x1w(ec_point_52t S[2],
             const uint8_t r1 = r_table[lane][2 * (unsigned)bit_index + 1];
 
             h[lane] = (uint8_t)(r0 + r1);
+            // D is doubled; A0/B0/E0 and A1/B1/E1 feed the two xADDs.
             xdbmul_small_select_point(&D[lane], &R[lane][0], &R[lane][1], h[lane] & 1u);
             xdbmul_small_select_point(&D[lane], &D[lane], &R[lane][2], h[lane] >> 1);
             xdbmul_small_select_point(&A0[lane], &R[lane][0], &R[lane][1], r1);
@@ -1173,6 +1196,7 @@ xDBLMUL_2x_4x2x1w(ec_point_52t S[2],
 
     for (int lane = 0; lane < 2; lane++) {
         S[lane] = R[lane][1];
+        // Undo the even/even and odd/odd endpoint shift introduced by the recoding.
         xdbmul_small_select_point(&S[lane], &S[lane], &R[lane][0],
                                   (unsigned)((k0[lane] ^ 1u) & (l0[lane] ^ 1u)));
         xdbmul_small_select_point(&S[lane], &S[lane], &R[lane][2],
@@ -1222,6 +1246,9 @@ xDBLMUL_4x_4x2x1w(ec_point_52t S[XDBLMUL4_LANES],
     }
 
     xdbmul4_recode(r_table, sigma, k0, l0, k, l, kbits);
+    // Vector state after recoding:
+    //   R0 = O, R1/R2 = P,Q ordered per slot by sigma0.
+    // DIFF1 follows the adjacent R1-R2 edge; DIFF2 alternates P+Q/P-Q.
     xdbmul4_pack_point(&vP, P);
     xdbmul4_pack_point(&vQ, Q);
     xdbmul4_pack_point(&vPmQ, PmQ);
@@ -1254,6 +1281,7 @@ xDBLMUL_4x_4x2x1w(ec_point_52t S[XDBLMUL4_LANES],
             const uint8_t r1 = r_table[lane][2 * (unsigned)bit_index + 1];
             const uint8_t h = (uint8_t)(r0 + r1);
 
+            // h chooses the doubled node; r1 chooses the adjacent xADD edge.
             mask_h_bit0 |= (unsigned)(h & 1u) << lane;
             mask_h_bit1 |= (unsigned)(h >> 1) << lane;
             mask_r_odd |= (unsigned)(r1 & 1u) << lane;
@@ -1286,6 +1314,8 @@ xDBLMUL_4x_4x2x1w(ec_point_52t S[XDBLMUL4_LANES],
             mask_both_odd |= (unsigned)(k0[lane] & l0[lane]) << lane;
         }
 
+        // Default output is R1; parity-correct to R0 or R2 when both scalars
+        // were shifted by the recoding.
         xdbmul4_select_point(&out, &out, &R[0], mask_both_even);
         xdbmul4_select_point(&out, &out, &R[2], mask_both_odd);
         xdbmul4_unpack_point(S, &out);
@@ -1877,6 +1907,9 @@ xDBLMUL_1x4x2x1w_package(xdbmul_1x4x2x1w_package_t *pack,
     }
 
     xdbmul_recode_one(pack->r_table, sigma, &pack->k0, &pack->l0, k, l, kbits);
+    // Package the first M0 boundary for the fused schedule:
+    //   R0 = O, R1/R2 = P,Q ordered by sigma0, R2 is represented by P+Q.
+    // XD1 toggles between the R1/R2 x-differences; XD2 toggles P+Q/P-Q.
     xdbmul_small_set_infty(&R0);
     xdbmul_small_select_point(&R1, P_norm, Q_norm, sigma[0]);
     xdbmul_small_select_point(&B2, Q_norm, P_norm, sigma[0]);
@@ -1953,6 +1986,7 @@ xDBLMUL_1x4x2x1w_prepare(xdbmul_1x4x2x1w_package_t *pack,
 // INPUT  M0_L slots 0..3: < S0.X | S0.Z | S0.X | S0.Z >.
 // INPUT  M0_R slots 0..3: < S1.X | S1.Z | T.X  | T.Z  >.
 // INPUT  pack: recoded bits, affine x-differences XD1/XD2, and affine A/C.
+// OUTPUT S: final parity-corrected xDBLMUL result in RADIX-52 form.
 int
 xDBLMUL_1x4x2x1w(ec_point_52t *S,
                  const xdbmul_1x4x2x1w_package_t *pack)
@@ -1993,6 +2027,7 @@ xDBLMUL_1x4x2x1w(ec_point_52t *S,
         const __mmask8 qmask = (__mmask8)(((uint8_t)0 - (q & 1u)) & slot2_slot3);
         const __mmask8 next_mask = (__mmask8)((uint8_t)0 - (next_b1 & 1u));
 
+        // Public recoding state chooses which affine x-differences feed M1.
         sd1 ^= b1;
         xdbmul_small_select_fp2(&xD1, &pack->XD1[0], &pack->XD1[1], sd1);
         xdbmul_small_select_fp2(&xD2, &pack->XD2[0], &pack->XD2[1], sd2);
@@ -2060,6 +2095,8 @@ xDBLMUL_1x4x2x1w(ec_point_52t *S,
         fp2_mul_4x2x1w(&F, &M1_L, &M1_R);           // F = A1.Z | A2.Z | sigma*eps | A*eps^2 [2p].
         sd2 ^= q;
 
+        // Extract the doubled node and two adjacent additions, then repack the
+        // next raw M0 boundary according to next_b1.
         for (int i = 0; i < FP52_LIMBS; i++) {
             S4_pair.limb[i] = VPERM(S4.limb[i], 0x4e);
         }
@@ -2101,6 +2138,7 @@ xDBLMUL_1x4x2x1w(ec_point_52t *S,
         xdbmul4_unpack_fp2_slot(&R2.Z, &M0_R, 3);
 
         *S = R1;
+        // Default output is R1; parity-correct to R0/R2 for recoded endpoints.
         xdbmul_small_select_point(S, S, &R0, (unsigned)((pack->k0 ^ 1u) & (pack->l0 ^ 1u)));
         xdbmul_small_select_point(S, S, &R2, (unsigned)(pack->k0 & pack->l0));
         ec_point_52_normalize_boundary(S);
@@ -2174,6 +2212,7 @@ xDBLMUL_2x4x1x1w(ec_point_52t S[2],
     for (int lane = 0; lane < 2; lane++) {
         xdbmul_recode_one(r_table[lane], sigma[lane], &k0[lane], &l0[lane],
                           k[lane], l[lane], bits);
+        // Build the per-instance normalized state before packing M0_L/M0_R.
         xdbmul_small_set_infty(&R[lane][0]);
         xdbmul_small_select_point(&R[lane][1], &P_norm[lane], &Q_norm[lane], sigma[lane][0]);
         xdbmul_small_select_point(&B2[lane], &Q_norm[lane], &P_norm[lane], sigma[lane][0]);
@@ -2202,6 +2241,7 @@ xDBLMUL_2x4x1x1w(ec_point_52t S[2],
         m0_r_init[5] = T[0].X;    m0_r_init[4] = T[0].Z;
         m0_r_init[3] = R[1][1].X; m0_r_init[2] = R[1][1].Z;
         m0_r_init[1] = T[1].X;    m0_r_init[0] = T[1].Z;
+        // M0_L/M0_R lanes 7..0 carry the two 4-slot instances.
         vfp2_pack_8x1x1x1w(&M0_L, m0_l_init);
         vfp2_pack_8x1x1x1w(&M0_R, m0_r_init);
     }
@@ -2249,6 +2289,8 @@ xDBLMUL_2x4x1x1w(ec_point_52t S[2],
         next_mask = (__mmask8)((((uint8_t)0 - (next_b1[0] & 1u)) & lane0_next_slots) |
                                (((uint8_t)0 - (next_b1[1] & 1u)) & lane1_next_slots));
 
+        // Each half-lane follows the 1x4 schedule; qmask and next_mask apply
+        // the public recoding choices separately to the upper and lower groups.
         // M0_L_h = S0- | S0+ duplicated; M0_R_h = S1+ | S1- and T+ | T-.
         for (int i = 0; i < FP52_LIMBS; i++) {
             M0_L_pair.re.limb[i] = VPERMV(pair_idx, M0_L.re.limb[i]);
@@ -2335,6 +2377,8 @@ xDBLMUL_2x4x1x1w(ec_point_52t S[2],
             sd2[lane] ^= q[lane];
         }
 
+        // Extract the doubled node and two adjacent additions, then repack the
+        // next M0 boundary independently in each 4-lane group.
         for (int i = 0; i < FP52_LIMBS; i++) {
             S4_pair.re.limb[i] = VPERMV(pair_idx, S4.re.limb[i]);
             S4_pair.im.limb[i] = VPERMV(pair_idx, S4.im.limb[i]);
@@ -2397,6 +2441,7 @@ xDBLMUL_2x4x1x1w(ec_point_52t S[2],
         get_channel_8x1w(R2.Z.im, &M0_R.im, base_lane - 3);
 
         S[lane] = R1;
+        // Default output is R1; parity-correct to R0/R2 for recoded endpoints.
         xdbmul_small_select_point(&S[lane], &S[lane], &R0,
                                   (unsigned)((k0[lane] ^ 1u) & (l0[lane] ^ 1u)));
         xdbmul_small_select_point(&S[lane], &S[lane], &R2,
@@ -2717,7 +2762,8 @@ void vec_biscalar_8x1w(ec_point_52t *S, const ec_point_52t *P, const ec_point_52
     int i;
     vpoint_proj_t R,vP,vQ,vPmQ;
     vfp2_t vA24,vC24;
-    // 输入的P,Q是结构体数组 一共有八个这样的点P,Q
+    // Pack eight RADIX-52 projective points.  _SET arguments map P[7]..P[0]
+    // onto physical channels 7..0.
     for (i=0;i<FP52_LIMBS;i++){
         vP.X.re.limb[i]=_SET(P[7].X.re[i],P[6].X.re[i],P[5].X.re[i],P[4].X.re[i],P[3].X.re[i],P[2].X.re[i],P[1].X.re[i],P[0].X.re[i]);
         vP.X.im.limb[i]=_SET(P[7].X.im[i],P[6].X.im[i],P[5].X.im[i],P[4].X.im[i],P[3].X.im[i],P[2].X.im[i],P[1].X.im[i],P[0].X.im[i]);
@@ -2953,7 +2999,7 @@ static void fppostmix_8x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
   r6 = VMBLEND(0x11, r6, t6); r7 = VMBLEND(0x11, r7, t7); 
   r8 = VMBLEND(0x11, r8, t8);
 
-  // TODO: try to optimze the following part (3 carry propagations)
+  // Normalize the mixed postmix output with three carry-propagation passes.
 
   // r = r - 2p
   r0 = VSUB(r0, vp0); r1 = VSUB(r1, vp1);
@@ -3165,6 +3211,9 @@ static void cubical_pack_m1_l_base_8x1x1w(vfp2_t m1_l_base[2],
                                           const fp2_52t *ixPQ,
                                           const fp2_52t *A)
 {
+  // m1_l_base[0/1] are the public bit=0/1 M1-left templates:
+  // lanes 7..0 = < ixP | ixQ/ixPQ | sigma | A | ixQ | ixP/ixPQ | sigma | A >,
+  // with the sigma lanes filled later by cubical_build_m1_l_8x1x1w.
   for (int i = 0; i < FP52_LIMBS; i++) {
     m1_l_base[0].re.limb[i] = _SET(ixP->re[i], ixQ->re[i], 0, A->re[i],
                                    ixQ->re[i], ixP->re[i], 0, A->re[i]);
@@ -3185,6 +3234,7 @@ static void cubical_build_m1_l_8x1x1w(vfp2_t *m1_l,
   const vfp2_t *base = &m1_l_base[bit];
 
   *m1_l = *base;
+  // Insert sigma/eps into the M1-left template before the final F multiply.
   for (int i = 0; i < FP52_LIMBS; i++) {
     m1_l->re.limb[i] =
         _mm512_mask_mov_epi64(m1_l->re.limb[i], 0x22,
@@ -3197,6 +3247,8 @@ static void cubical_build_m1_l_8x1x1w(vfp2_t *m1_l,
 
 static void cubical_build_m1_r_8x1x1w(vfp2_t *m1_r, const vfp2_t *sq0, const vfp2_t *sq1, const vfp2_t *sigma_eps)
 {
+  // M1-right combines sq0, sq1, and eps so that
+  // F = M1_L * M1_R yields add/double postmix terms in one vector multiply.
   for (int i = 0; i < FP52_LIMBS; i++) {
     m1_r->re.limb[i] = VPERM(sq0->re.limb[i], 0xee); // m1_r = sq0 base
     m1_r->im.limb[i] = VPERM(sq0->im.limb[i], 0xee);
@@ -3220,16 +3272,16 @@ static void cubical_round_core_8x1x1w(vfp2_t *sq1, vfp2_t *F, const vfp2_t *m0_l
 {
   vfp2_t c, prod, sq0_in, sq0, sigma_eps, sq1_in, m1_l, m1_r;
 
-  fp2_mul_8x1x1w(&c, m0_l_h, m0_r_h);
-  cubical_product_hadamard_8x1x1w(&prod, &c);
-  cubical_build_sq0_input_8x1x1w(&sq0_in, &prod, m0_l_h);
-  fp2_sqr_8x1x1w(&sq0, &sq0_in);
-  cubical_sigma_eps_8x1x1w(&sigma_eps, &sq0);
-  cubical_build_sq1_input_8x1x1w(&sq1_in, &prod, &sigma_eps);
-  fp2_sqr_8x1x1w(sq1, &sq1_in);
+  fp2_mul_8x1x1w(&c, m0_l_h, m0_r_h);                 // C = M0_L_h * M0_R_h [2p]
+  cubical_product_hadamard_8x1x1w(&prod, &c);          // prod = product Hadamard(C) [4p]
+  cubical_build_sq0_input_8x1x1w(&sq0_in, &prod, m0_l_h); // sq0_in = prod mixed with M0_L_h
+  fp2_sqr_8x1x1w(&sq0, &sq0_in);                       // sq0 [2p]
+  cubical_sigma_eps_8x1x1w(&sigma_eps, &sq0);           // sigma_eps = sigma | eps [4p]
+  cubical_build_sq1_input_8x1x1w(&sq1_in, &prod, &sigma_eps); // sq1 input = prod/sigma_eps mix
+  fp2_sqr_8x1x1w(sq1, &sq1_in);                         // sq1 [2p], consumed by postmix
   cubical_build_m1_l_8x1x1w(&m1_l, &sigma_eps, m1_l_base, bit);
   cubical_build_m1_r_8x1x1w(&m1_r, &sq0, sq1, &sigma_eps);
-  fp2_mul_8x1x1w(F, &m1_l, &m1_r);
+  fp2_mul_8x1x1w(F, &m1_l, &m1_r);                      // F [2p], consumed by postmix
 }
 
 static void cubical_dbl_postmix_terms_8x1x1w(vfp2_t *dX, vfp2_t *dZ, const vfp2_t *sq1, const vfp2_t *F)
@@ -3341,6 +3393,9 @@ static void cubical_swap_m0_8x1x1w(vfp2_t *m0_l, vfp2_t *m0_r, int swap)
   const __mmask8 all_mask = ((uint8_t)(-swap)) & 0xFF;
   const __mmask8 r_mask = ((uint8_t)(-swap)) & 0xCC;
 
+  // Conditional cubical ladder swap in M0 representation:
+  // m0_l takes selected pieces from old m0_r, while m0_r receives the
+  // corresponding old m0_l slots.  The mask is derived from public scalar bits.
   old_l = *m0_l;
   old_r = *m0_r;
   *m0_l = old_l;
@@ -3370,7 +3425,9 @@ static void cubical_pack_svt_8x1x1w(vfp2_t *S,
                                     const ec_point_52t *S1p,
                                     const ec_point_52t *T1)
 {
-  // _SET arguments map to channels 7..0.
+  // _SET arguments map to channels 7..0:
+  //   S  = < S0.X | S0.Z | S1.X | S1.Z | S0'.X | S0'.Z | S1'.X | S1'.Z >
+  //   vT = < T0.X | T0.Z | T0.X | T0.Z | T1.X  | T1.Z  | T1.X  | T1.Z  >
   for (int i = 0; i < FP52_LIMBS; i++) {
     S->re.limb[i] = _SET(S0->X.re[i], S0->Z.re[i], S1->X.re[i], S1->Z.re[i],
                          S0p->X.re[i], S0p->Z.re[i], S1p->X.re[i], S1p->Z.re[i]);
@@ -3392,7 +3449,9 @@ static void cubical_pack_m0_8x1x1w(vfp2_t *m0_l,
                                    const ec_point_52t *S1p,
                                    const ec_point_52t *T1)
 {
-  // _SET arguments map to channels 7..0.
+  // M0 layout used by the dlog path:
+  //   m0_l = < S0.X | S0.Z | S0.X | S0.Z | S0'.X | S0'.Z | S0'.X | S0'.Z >
+  //   m0_r = < S1.X | S1.Z | T0.X | T0.Z | S1'.X | S1'.Z | T1.X  | T1.Z  >
   for (int i = 0; i < FP52_LIMBS; i++) {
     m0_l->re.limb[i] = _SET(S0->X.re[i], S0->Z.re[i], S0->X.re[i], S0->Z.re[i],
                             S0p->X.re[i], S0p->Z.re[i], S0p->X.re[i], S0p->Z.re[i]);
@@ -3425,6 +3484,8 @@ void cubical_ladder2x_svt_2x4x1x1w(ec_point_52t *QnP,
 
   (void)PQ;
   ec_point_52_set_zero_local(&zero);
+  // SVT entry layout tracks S and T separately.  The loop swaps by scalar bit,
+  // maps S/T to M0_L_h/M0_R_h, runs the cubical round, then postmixes S/T.
   cubical_pack_svt_8x1x1w(&S, &vT, &zero, P, Q, &zero, Q, P);
   cubical_pack_m1_l_base_8x1x1w(m1_l_base, ixP, ixQ, ixPQ, A);
 
@@ -3441,6 +3502,7 @@ void cubical_ladder2x_svt_2x4x1x1w(ec_point_52t *QnP,
 
   cubical_swap_s_8x1x1w(&S, prevbit);
 
+  // Write back Q-nP/nP and P-nQ/nQ from the final S/T lanes.
   get_channel_8x1w(QnP->X.re, &vT.re, 7);
   get_channel_8x1w(QnP->X.im, &vT.im, 7);
   get_channel_8x1w(QnP->Z.re, &vT.re, 6);
@@ -3479,6 +3541,8 @@ void cubical_ladder2x_m0_2x4x1x1w(ec_point_52t *QnP,
 
   (void)PQ;
   ec_point_52_set_zero_local(&zero);
+  // M0 entry layout is the production dlog path: keep the ladder state already
+  // packed as M0_L/M0_R so each bit only needs swap, Hadamard, round, postmix.
   cubical_pack_m0_8x1x1w(&m0_l, &m0_r, &zero, P, Q, &zero, Q, P);
   cubical_pack_m1_l_base_8x1x1w(m1_l_base, ixP, ixQ, ixPQ, A);
 
@@ -3496,6 +3560,7 @@ void cubical_ladder2x_m0_2x4x1x1w(ec_point_52t *QnP,
 
   cubical_swap_m0_8x1x1w(&m0_l, &m0_r, prevbit);
 
+  // Final M0 lanes hold Q-nP/nP and P-nQ/nQ in m0_r/m0_l respectively.
   get_channel_8x1w(QnP->X.re, &m0_r.re, 5);
   get_channel_8x1w(QnP->X.im, &m0_r.im, 5);
   get_channel_8x1w(QnP->Z.re, &m0_r.re, 4);
@@ -3618,7 +3683,7 @@ xMUL_2x4x1x1w(ec_point_52t *Q0, ec_point_52t *Q1,
   get_channel_8x1w(Q1->Z.im, &x3z3x2z2.im, 0);
 }
 
-// 在每个 4-lane 组内做: [0,1,2,3] -> [3,2,2,3]
+// In each 4-lane group, map [0,1,2,3] -> [3,2,2,3] for xADD alignment.
 static void fpalign_xadd_8x1w(fp8_52 *r, const fp8_52 *a)
 {
     const __m512i idx = VSET(4,5,5,4,0,1,1,0); // lanes7..0
@@ -3638,9 +3703,11 @@ static void fp2align_xadd_8x1x1w(vfp2_t *r, const vfp2_t *a)
     fpalign_xadd_8x1w(&r->re, &a->re);
     fpalign_xadd_8x1w(&r->im, &a->im);
 }
-// INPUT/INOUT xQzQxPzP : < XQ1 | ZQ1 | XP1 | ZP1 | XQ0 | ZQ0 | XP0 | ZP0 > register review lane7-0
-// INPUT       zPQxPQ   : < ZPQ1| XPQ1|0    |0    | ZPQ0| XPQ0| 0    |0   > register review lane7-0
-// OUTPUT/INOUT xQzQxPzP :  P1+Q1/P0+Q0 / in lanes7/6 and 3/2 
+// INPUT/INOUT xQzQxPzP lanes 7..0 =
+//   < XQ1 | ZQ1 | XP1 | ZP1 | XQ0 | ZQ0 | XP0 | ZP0 >
+// INPUT zPQxPQ lanes 7..0 =
+//   < ZPQ1 | XPQ1 | 0 | 0 | ZPQ0 | XPQ0 | 0 | 0 >
+// OUTPUT xQzQxPzP lanes 7,6 and 3,2 contain X/Z(P+Q) for the two groups.
 void xADD_2x4x1x1w(vfp2_t *xQzQxPzP, const vfp2_t *zPQxPQ)
 {
     vfp2_t a;
@@ -3656,7 +3723,7 @@ void xADD_2x4x1x1w(vfp2_t *xQzQxPzP, const vfp2_t *zPQxPQ)
     // reuse xQzQxPzP as m
     fp2_mul_8x1x1w(xQzQxPzP, xQzQxPzP, &a);
 
-    // h = [ u+v, u-v, *, * ] 其中 u=(XQ+ZQ)(XP-ZP), v=(XQ-ZQ)(XP+ZP)
+    // h = [ u+v, u-v, *, * ], where u=(XQ+ZQ)(XP-ZP), v=(XQ-ZQ)(XP+ZP).
     // reuse xQzQxPzP as h
     mp2_hadamard_8x1x1w(xQzQxPzP, xQzQxPzP);
 
@@ -3720,18 +3787,21 @@ void swap_points_2x4x1x1w(vfp2_t *x3z3x2z2, vfp2_t *z1x1_A ,int swap)
   }
 }
 
-// x3z3x2z2:xPQzPQx
+// INPUT x3z3x2z2 lanes 7..0 =
+//   < X3 | Z3 | X2 | Z2 | X3' | Z3' | X2' | Z2' >
+// INPUT z1x1_A lanes 7..0 =
+//   < Z1 | X1 | 0 | A | Z1' | X1' | 0 | A' >
 void ladder3pt_2x4x1x1w(ec_point_52t *R, ec_point_52t *_R, const ec_point_52t *P, const ec_point_52t *Q, const ec_point_52t *PQ, 
                                          const ec_point_52t *_P, const ec_point_52t *_Q,const ec_point_52t *_PQ,
                                          fp2_52t *A,fp2_52t *_A,
                         const digit_t *m, size_t mbitlen)
 {
-    // use xDBLADD_2x4x1x1w implementation from HEY20
+    // Two simultaneous Montgomery ladders using the HEY20 xDBLADD layout.
     vfp2_t x3z3x2z2, z1x1_A;
     int i,bit,swap,prevbit=0;
-    // TO DO:Initializing AVX-512 vectors 
-    // x3z3x2z2: < x3 | z3 | x2 | z2 | _x3 | _z3 | _x2 | _z2 >
-    // z1x1_A  : < z1 | x1 | 0  | A  | _z1 | _x1 |  0  | _A  >
+    // Initialize lanes 7..0:
+    //   x3z3x2z2 = < X3 | Z3 | X2 | Z2 | X3' | Z3' | X2' | Z2' >
+    //   z1x1_A   = < Z1 | X1 | 0  | A  | Z1' | X1' | 0   | A'  >
     for (i=0; i<FP52_LIMBS; i++){
         x3z3x2z2.re.limb[i]=_SET(PQ->X.re[i], PQ->Z.re[i], Q->X.re[i], Q->Z.re[i],
                                  _PQ->X.re[i], _PQ->Z.re[i], _Q->X.re[i], _Q->Z.re[i]);
@@ -3751,7 +3821,7 @@ void ladder3pt_2x4x1x1w(ec_point_52t *R, ec_point_52t *_R, const ec_point_52t *P
         xDBLADD_2x4x1x1w(&x3z3x2z2, &z1x1_A);
     }
     swap_points_2x4x1x1w(&x3z3x2z2, &z1x1_A, prevbit);
-    // 最后把结果写回 R 
+    // After the final cleanup swap, R is stored in z1x1_A lanes 6/7 and 2/3.
     get_channel_8x1w(R->X.re, &z1x1_A.re, 6);
     get_channel_8x1w(R->X.im, &z1x1_A.im, 6);
     get_channel_8x1w(R->Z.re, &z1x1_A.re, 7);
@@ -4384,7 +4454,8 @@ void vec3isog_lazy_contract_trace(fp4_52 *add_out,
   fp2_sqr_2x2x2w(sqr_out, &near_2p);
 }
 #endif
-// C24 = 4C A24_PLUS=A+2C 作为射影形式差一个缩放因子 下面注释中使用的C都可以认为是4C  A24_PLUS记作A
+// C24 = 4C and A24plus = A+2C.  The projective scale differs from scalar
+// formulas, so the comments below write C for this stored C24 representative.
 // INPUT
 // P           : < XP1' | XP1 | XP0' | XP0 | ZP1' | ZP1 | ZP0' | ZP0 >
 // C24_A24plus : <  C1' |  C1 |  C0' |  C0 |  A1' |  A1 |  A0' |  A0 >
@@ -4418,14 +4489,14 @@ void xTPL_1x2x2x2w(const fp4_52 *P, fp4_52 *Q, const fp4_52 *C24_A24plus)
                                           //  t2 = 4AXZ               | 4X^2+8XZ            [2p]
   mp2_addsub_2x2x2w(&t4, &t3, &t2);          // !t4 = C(X-Z)^2+4AXZ      | 4Z^2                [4p]
   fp2mix6_2x2x2w(&t5, &t2, &t4, &t1);         //  t5 = C(X-Z)^2+4AXZ      | C(X-Z)^2+4AXZ       [4p]
-                                          // !t2 = 4Z^2               | 4X^2                [4p|２p]
+                                          // !t2 = 4Z^2               | 4X^2                [4p|2p]
   fp2_mul_2x2x2w(&t5, &t5, &t2);         //  t5 = 4Z^2(C(X-Z)^2+4AXZ)| 4X^2(C(X-Z)^2+4AXZ) [2p]
 
   // Subtract, square, and multiply by the original projective point.
   fp2align_2x2x2w(&t3, &t1);                // !t3 = C(X^2-Z^2)^2       | C(X^2-Z^2)^2        [2p]
   mp_sub_p2_4x2w((__m512i *)&t5, (const __m512i *)&t3, (const __m512i *)&t5);             //  t5 = C(X^2-Z^2)^2-4Z^2(C(X-Z)^2+4AXZ) | C(X^2-Z^2)^2-4X^2(C(X-Z)^2+4AXZ)  [4p]
-  fp2_sqr_2x2x2w(&t5, &t5);             // !t5 = (C(X^２-Z^２)^２-４Z^２(C(X-Z)^２+４AXZ))^２ | (C(X^２-Z^２)^２-４X^２(C(X-Z)^２+４AXZ))^２   [２p]
-  fp2_mul_2x2x2w(Q, &t5, P);           //   Q = X(C(X^２-Z^２)^２-４Z^２(C(X-Z)^２+４AXZ))^２| Z(C(X^２-Z^２)^２-４X^２(C(X-Z)^２+４AXZ))^２  [２p]
+  fp2_sqr_2x2x2w(&t5, &t5);             // !t5 = (C(X^2-Z^2)^2-4Z^2(C(X-Z)^2+4AXZ))^2 | (C(X^2-Z^2)^2-4X^2(C(X-Z)^2+4AXZ))^2 [2p]
+  fp2_mul_2x2x2w(Q, &t5, P);           //   Q = X(C(X^2-Z^2)^2-4Z^2(C(X-Z)^2+4AXZ))^2 | Z(C(X^2-Z^2)^2-4X^2(C(X-Z)^2+4AXZ))^2 [2p]
 }
 #ifdef VEC3ISOG_TEST_DUAL
 void xtpl_stage1681_trace(const fp4_52 *P,
@@ -4689,16 +4760,11 @@ void eval3isog_trace(const vpoint_proj_t *Q,
 #endif
 
 // 3e-isogeny computation
-// INPUT:输入大小阶为3^e的核点R,输入的曲线参数为ec_point_52t A24=(A+2C:4C)
-//       待计算像点的点ec_point_52t P1,P2,P3,P4,P5,P6(这里是做成结构体数组还是直接传6个点有没有更好的方式？ ec_point_52t *pts)
-//       链长 int e
-// OUTPUT:输出像点ec_point_52t P1,P2,P3,P4,P5,P6 可以原地操作
-//        输出新的曲线参数ec_point_52t A24plus_new
-// 流程： 1.i=0 to e-1
-//          1.1 计算单步三同源核 点K_i=3^[e-i-1]Ri(R0=R) xTPLe(Ki,R_i,e-i-1)
-//          1.2 计算三同源系数 C24_A24plus=get_3_isog_1x2x2x2w(R_i) 和计算像点需要的coeff1_0 (E_i+1的曲线参数C24_A24plus和E_i的核点信息和计算像点需要的coeff1_0)
-//          1.3 计算像点 把当前的Ri和pts 还有得到的coeff1_0 转化成eval_3_isog_8x1x1x1w(vpoint_proj_t *Q, const vfp2_t *coeff)所需的格式进行运算
-//          (1.3中每一步应该只需要从pts和R_i打包在一起的vpoint_proj_t中拿出对应的R_i作为下一步的R_i+1进行计算 到最后一步在把所有的核点转回pts中)
+// Three-isogeny chain driver:
+//   INPUT R has order 3^e on A24=(A+2C:4C); pts[0..eval_npts-1] are eval points.
+//   Each row computes K_i = 3^(e-i-1)R_i, gets C24_A24plus/coeff1_0,
+//   evaluates stack points plus pts in 8x/4x batches, and carries R_{i+1}.
+//   OUTPUT updates pts in place and returns the final A24plus_new.
 
 #if defined(POWER_OF_3)
 #define VEC_3ISOG_STRATEGY_LEN (POWER_OF_3 - 1)
@@ -5052,7 +5118,7 @@ eval_3isog_parallel_poke_highpar(ec_point_52t *stack,
 #endif
 }
 
-// pacakge ways is MSB to LSB
+// Package strategy rows from MSB to LSB.
 void vec_3isog(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e)
 {
   fp4_52 vR, C24_A24plus, coeff1_0;

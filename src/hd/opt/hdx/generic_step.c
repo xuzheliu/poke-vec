@@ -7,6 +7,8 @@ theta_pair_hadamard_8x1x1w(vfp2_t *r, const vfp2_t *a)
     const __m512i swap = VSET(6, 7, 4, 5, 2, 3, 0, 1);
     const __m512i diff_idx = VSET(7, 7, 5, 5, 3, 3, 1, 1);
 
+    // Pair layer of H4 in each 4-lane point group:
+    // lanes 7..0 = x0|y0|z0|t0|x1|y1|z1|t1 -> x+y|x-y|z+t|z-t per point.
     for (int i = 0; i < FP52_LIMBS; i++) {
         pair.re.limb[i] = VPERMV(swap, a->re.limb[i]);
         pair.im.limb[i] = VPERMV(swap, a->im.limb[i]);
@@ -36,6 +38,7 @@ theta_hadamard_vfp2_2x(vfp2_t *r, const vfp2_t *a)
     const __m512i cdab = VSET(5, 4, 7, 6, 1, 0, 3, 2);
     const __m512i diff_idx = VSET(7, 6, 7, 6, 3, 2, 3, 2);
 
+    // Full H4x2 for two packed theta points; reduce each layer to [2p].
     theta_pair_hadamard_strict_8x1x1w(&h, a);
     for (int i = 0; i < FP52_LIMBS; i++) {
         pair.re.limb[i] = VPERMV(cdab, h.re.limb[i]);
@@ -62,6 +65,7 @@ theta_lazy_hadamard_vfp2_2x(vfp2_t *r, const vfp2_t *a)
     const __m512i cdab = VSET(5, 4, 7, 6, 1, 0, 3, 2);
     const __m512i diff_idx = VSET(7, 6, 7, 6, 3, 2, 3, 2);
 
+    // Full H4x2 without final reduction; callers feed the [8p] lanes into REDC.
     theta_pair_hadamard_8x1x1w(&h, a);
     for (int i = 0; i < FP52_LIMBS; i++) {
         pair.re.limb[i] = VPERMV(cdab, h.re.limb[i]);
@@ -632,10 +636,10 @@ theta_generic_eval_2x(theta_point_2x52_t *out,
 {
     theta_point_2x52_t t;
 
-    fp2_sqr_8x1x1w(&t.c, &P->c);
-    theta_lazy_hadamard_2x(&t, &t);
-    fp2_mul_8x1x1w(&t.c, &t.c, &I->c);
-    theta_lazy_hadamard_2x(out, &t);
+    fp2_sqr_8x1x1w(&t.c, &P->c);        // S(P)
+    theta_lazy_hadamard_2x(&t, &t);      // H(S(P))
+    fp2_mul_8x1x1w(&t.c, &t.c, &I->c);  // H(S(P)) * I
+    theta_lazy_hadamard_2x(out, &t);     // H(H(S(P))*I)
 }
 
 void
@@ -645,9 +649,9 @@ theta_generic_eval_2x_no_h(theta_point_2x52_t *out,
 {
     theta_point_2x52_t t;
 
-    fp2_sqr_8x1x1w(&t.c, &P->c);
-    theta_lazy_hadamard_2x(&t, &t);
-    fp2_mul_8x1x1w(&t.c, &t.c, &I->c);
+    fp2_sqr_8x1x1w(&t.c, &P->c);        // S(P)
+    theta_lazy_hadamard_2x(&t, &t);      // H(S(P))
+    fp2_mul_8x1x1w(&t.c, &t.c, &I->c);  // H(S(P)) * I
     *out = t;
 }
 
@@ -658,12 +662,12 @@ theta_generic_eval_4x(vfp2_t out[HD_THETA_POINT_4X_WORDS],
 {
     vfp2_t t[HD_THETA_POINT_4X_WORDS];
 
-    fp2_sqr_8x1x1w(&t[HD_THETA_4X_XY], &P[HD_THETA_4X_XY]);
-    fp2_sqr_8x1x1w(&t[HD_THETA_4X_ZT], &P[HD_THETA_4X_ZT]);
-    theta_lazy_hadamard_4x(t, t);
+    fp2_sqr_8x1x1w(&t[HD_THETA_4X_XY], &P[HD_THETA_4X_XY]); // S(P.xy)
+    fp2_sqr_8x1x1w(&t[HD_THETA_4X_ZT], &P[HD_THETA_4X_ZT]); // S(P.zt)
+    theta_lazy_hadamard_4x(t, t);                           // H(S(P))
     fp2_mul_8x1x1w(&t[HD_THETA_4X_XY], &t[HD_THETA_4X_XY], &I[HD_THETA_4X_XY]);
     fp2_mul_8x1x1w(&t[HD_THETA_4X_ZT], &t[HD_THETA_4X_ZT], &I[HD_THETA_4X_ZT]);
-    theta_lazy_hadamard_4x(out, t);
+    theta_lazy_hadamard_4x(out, t);                          // H(H(S(P))*I)
 }
 
 void
@@ -671,9 +675,9 @@ theta_generic_eval_4x_no_h(vfp2_t out[HD_THETA_POINT_4X_WORDS],
                            const vfp2_t P[HD_THETA_POINT_4X_WORDS],
                            const vfp2_t I[HD_THETA_POINT_4X_WORDS])
 {
-    fp2_sqr_8x1x1w(&out[HD_THETA_4X_XY], &P[HD_THETA_4X_XY]);
-    fp2_sqr_8x1x1w(&out[HD_THETA_4X_ZT], &P[HD_THETA_4X_ZT]);
-    theta_lazy_hadamard_4x(out, out);
+    fp2_sqr_8x1x1w(&out[HD_THETA_4X_XY], &P[HD_THETA_4X_XY]); // S(P.xy)
+    fp2_sqr_8x1x1w(&out[HD_THETA_4X_ZT], &P[HD_THETA_4X_ZT]); // S(P.zt)
+    theta_lazy_hadamard_4x(out, out);                         // H(S(P))
     fp2_mul_8x1x1w(&out[HD_THETA_4X_XY], &out[HD_THETA_4X_XY], &I[HD_THETA_4X_XY]);
     fp2_mul_8x1x1w(&out[HD_THETA_4X_ZT], &out[HD_THETA_4X_ZT], &I[HD_THETA_4X_ZT]);
 }
@@ -685,16 +689,16 @@ theta_generic_eval_8x(vfp2_t out[HD_THETA_COORDS],
 {
     vfp2_t t[HD_THETA_COORDS];
 
-    fp2_sqr_8x1x1w(&t[HD_THETA_COORD_X], &P[HD_THETA_COORD_X]);
-    fp2_sqr_8x1x1w(&t[HD_THETA_COORD_Y], &P[HD_THETA_COORD_Y]);
-    fp2_sqr_8x1x1w(&t[HD_THETA_COORD_Z], &P[HD_THETA_COORD_Z]);
-    fp2_sqr_8x1x1w(&t[HD_THETA_COORD_T], &P[HD_THETA_COORD_T]);
-    theta_lazy_hadamard_8x(t, t);
+    fp2_sqr_8x1x1w(&t[HD_THETA_COORD_X], &P[HD_THETA_COORD_X]); // S(P.x)
+    fp2_sqr_8x1x1w(&t[HD_THETA_COORD_Y], &P[HD_THETA_COORD_Y]); // S(P.y)
+    fp2_sqr_8x1x1w(&t[HD_THETA_COORD_Z], &P[HD_THETA_COORD_Z]); // S(P.z)
+    fp2_sqr_8x1x1w(&t[HD_THETA_COORD_T], &P[HD_THETA_COORD_T]); // S(P.t)
+    theta_lazy_hadamard_8x(t, t);                               // H(S(P))
     fp2_mul_8x1x1w(&t[HD_THETA_COORD_X], &t[HD_THETA_COORD_X], &I[HD_THETA_COORD_X]);
     fp2_mul_8x1x1w(&t[HD_THETA_COORD_Y], &t[HD_THETA_COORD_Y], &I[HD_THETA_COORD_Y]);
     fp2_mul_8x1x1w(&t[HD_THETA_COORD_Z], &t[HD_THETA_COORD_Z], &I[HD_THETA_COORD_Z]);
     fp2_mul_8x1x1w(&t[HD_THETA_COORD_T], &t[HD_THETA_COORD_T], &I[HD_THETA_COORD_T]);
-    theta_lazy_hadamard_8x(out, t);
+    theta_lazy_hadamard_8x(out, t);                              // H(H(S(P))*I)
 }
 
 void
@@ -739,6 +743,8 @@ generic_eval_hp(theta_point_2x52_t slots[],
     if ((point_count & 1) != 0) {
         const size_t pad_slot = point_count / 2;
 
+        // Odd tail: duplicate the high point of the last 2x slot into both halves
+        // so subsequent 2x/4x/8x kernels can run without scalar special cases.
         for (int i = 0; i < FP52_LIMBS; i++) {
             slots[pad_slot].c.re.limb[i] = VPERMV(high_to_both, slots[pad_slot].c.re.limb[i]);
             slots[pad_slot].c.im.limb[i] = VPERMV(high_to_both, slots[pad_slot].c.im.limb[i]);
@@ -756,6 +762,9 @@ generic_eval_hp(theta_point_2x52_t slots[],
         const theta_point_2x52_t *I2 = I;
         const theta_point_2x52_t *I3 = I;
 
+        // Gather four theta_point_2x52_t slots into an 8x coordinate view:
+        // P8[X/Y/Z/T] lanes 7..0 = point0..point7 for that coordinate.
+        // I is broadcast through the same layout.
         for (int i = 0; i < FP52_LIMBS; i++) {
             __m512i hi0, hi1, lo0, lo1, hi, lo;
 
@@ -881,6 +890,7 @@ generic_eval_hp(theta_point_2x52_t slots[],
         }
 
         theta_generic_eval_8x(O8, P8, I8);
+        // Scatter the 8x coordinate view back into the original four 2x slots.
         for (int i = 0; i < FP52_LIMBS; i++) {
             for (int out_slot = 0; out_slot < 4; out_slot++) {
                 const int ch0 = 7 - 2 * out_slot;
@@ -917,6 +927,7 @@ generic_eval_hp(theta_point_2x52_t slots[],
         const theta_point_2x52_t *P0 = &slots[slot + 0];
         const theta_point_2x52_t *P1 = &slots[slot + 1];
 
+        // Tail of 3..6 points uses two 2x slots as a compact 4x XY/ZT view.
         for (int i = 0; i < FP52_LIMBS; i++) {
             __m512i xy_lo = VPERMV(xy_lo_idx, P0->c.re.limb[i]);
             __m512i xy_hi = VPERMV(xy_hi_idx, P1->c.re.limb[i]);
@@ -946,6 +957,7 @@ generic_eval_hp(theta_point_2x52_t slots[],
             I4[HD_THETA_4X_ZT].im.limb[i] = VMBLEND(0x0f, zt_lo, zt_hi);
         }
         theta_generic_eval_4x(O4, P4, I4);
+        // Scatter the 4x XY/ZT result back into the two tail slots.
         for (int i = 0; i < FP52_LIMBS; i++) {
             __m512i xy_lo = VPERMV(xy_scatter_lo_idx, O4[HD_THETA_4X_XY].re.limb[i]);
             __m512i zt_lo = VPERMV(zt_scatter_lo_idx, O4[HD_THETA_4X_ZT].re.limb[i]);
@@ -965,6 +977,7 @@ generic_eval_hp(theta_point_2x52_t slots[],
     }
 
     if (tail == 1 || tail == 2 || tail == 5 || tail == 6) {
+        // Remaining one 2x slot after the 4x tail path.
         theta_generic_eval_2x(&slots[slot], &slots[slot], I);
     }
 }
@@ -994,6 +1007,7 @@ generic_eval_hp_no_h(theta_point_2x52_t slots[],
     if ((point_count & 1) != 0) {
         const size_t pad_slot = point_count / 2;
 
+        // Odd tail: duplicate the high point of the last 2x slot before packing.
         for (int i = 0; i < FP52_LIMBS; i++) {
             slots[pad_slot].c.re.limb[i] = VPERMV(high_to_both, slots[pad_slot].c.re.limb[i]);
             slots[pad_slot].c.im.limb[i] = VPERMV(high_to_both, slots[pad_slot].c.im.limb[i]);
@@ -1007,6 +1021,7 @@ generic_eval_hp_no_h(theta_point_2x52_t slots[],
         const theta_point_2x52_t *P0 = &slots[slot + 0];
         const theta_point_2x52_t *P1 = &slots[slot + 1];
 
+        // Gather two 2x slots into the 4x XY/ZT view; I is broadcast in the same view.
         for (int i = 0; i < FP52_LIMBS; i++) {
             __m512i xy_lo = VPERMV(xy_lo_idx, P0->c.re.limb[i]);
             __m512i xy_hi = VPERMV(xy_hi_idx, P1->c.re.limb[i]);
@@ -1036,6 +1051,7 @@ generic_eval_hp_no_h(theta_point_2x52_t slots[],
             I4[HD_THETA_4X_ZT].im.limb[i] = VMBLEND(0x0f, zt_lo, zt_hi);
         }
         theta_generic_eval_4x_no_h(O4, P4, I4);
+        // Scatter the 4x no-H result back into the two source slots.
         for (int i = 0; i < FP52_LIMBS; i++) {
             __m512i xy_lo = VPERMV(xy_scatter_lo_idx, O4[HD_THETA_4X_XY].re.limb[i]);
             __m512i zt_lo = VPERMV(zt_scatter_lo_idx, O4[HD_THETA_4X_ZT].re.limb[i]);
@@ -1055,6 +1071,7 @@ generic_eval_hp_no_h(theta_point_2x52_t slots[],
     }
 
     if (slot < slot_count) {
+        // Final single 2x slot, keeping the no-final-H contract.
         theta_generic_eval_2x_no_h(&slots[slot], &slots[slot], I);
     }
 }

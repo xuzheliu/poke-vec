@@ -52,6 +52,9 @@ typedef struct jac_point_52t
 } jac_point_52t;
 
 static const dlog_pairing_job_t dlog_jobs[10] = {
+    // Five Weil ratios are evaluated as ten directed cubical ladder jobs:
+    //   (P,Q), (P,P1), (P1,Q), (P,P2), (P2,Q),
+    // with both directions present so each ratio gets numerator and denominator.
     { DLOG_POINT_P, DLOG_POINT_Q, DLOG_POINT_PMQ },
     { DLOG_POINT_Q, DLOG_POINT_P, DLOG_POINT_PMQ },
     { DLOG_POINT_P, DLOG_POINT_P1, DLOG_POINT_PMP1 },
@@ -1053,6 +1056,8 @@ prepare_pairing_input_52(dlog_pairing_input_t *in,
 
     lift_two_bases_52(&xyP, &xyQ, &xyP1, &xyP2, PQ, basis, curve, &in->A52, &in->A2452);
 
+    // Build the nine x-only points consumed by dlog_jobs:
+    // P,Q,P1,P2, P-Q, P-P1, P1-Q, P-P2, P2-Q.
     jac_neg_52(&temp, &xyP1);
     ADD_52(&temp, &temp, &xyP, &in->A52);
     jac_to_xz_52(&in->point52[DLOG_POINT_PMP1], &temp);
@@ -1072,6 +1077,7 @@ prepare_pairing_input_52(dlog_pairing_input_t *in,
     in->point52[DLOG_POINT_P2] = basis->Q;
     in->point52[DLOG_POINT_PMQ] = PQ->PmQ;
 
+    // Normalize all x-only inputs and store ix = Z/X for cubical_ladder*_m0.
     normalize_points_i_52(in->point52, in->ix52, DLOG_POINT_COUNT);
 }
 
@@ -1101,6 +1107,8 @@ prepare_pairing_input(dlog_pairing_input_t *in,
 
     lift_two_bases(&xyP, &xyQ, &xyP1, &xyP2, PQ, basis, curve);
 
+    // Build the nine x-only points consumed by dlog_jobs:
+    // P,Q,P1,P2, P-Q, P-P1, P1-Q, P-P2, P2-Q.
     jac_neg(&temp, &xyP1);
     ADD(&temp, &temp, &xyP, curve);
     jac_to_xz(&in->PmP1, &temp);
@@ -1126,6 +1134,7 @@ prepare_pairing_input(dlog_pairing_input_t *in,
 
     normalize_points_i(in->point, ix, DLOG_POINT_COUNT);
 
+    // Convert normalized scalar RADIX-64 points and ix values to RADIX-52.
     for (int i = 0; i < DLOG_POINT_COUNT; i++) {
         ec64to52(&in->point52[i], in->point[i]);
         fp2_64to52_local(&in->ix52[i], &ix[i]);
@@ -1151,6 +1160,8 @@ run_vector_ladders(ec_point_52t QnP[5],
     fp2_52t ixPQ8[8];
     fp2_52t A248[8];
 
+    // Jobs 0..7 fill the 8x cubical ladder; each adjacent pair in the output
+    // corresponds to one Weil ratio numerator/denominator direction.
     for (int i = 0; i < 8; i++) {
         P8[i] = in->point52[dlog_jobs[i].p];
         Q8[i] = in->point52[dlog_jobs[i].q];
@@ -1170,6 +1181,7 @@ run_vector_ladders(ec_point_52t QnP[5],
         nQ[i] = nP8[2 * i + 1];
     }
 
+    // Jobs 8 and 9 form the fifth ratio and run through the production 2x M0 path.
     cubical_ladder2x_m0_2x4x1x1w(&QnP[4],
                                   &nP[4],
                                   &PnQ[4],
@@ -1211,10 +1223,11 @@ assemble_pairings(fp2_t w[5],
 
         fp2_mul(&den0, &nP.x, &in->point[dlog_pair_q[i]]->z);
         fp2_mul(&den1, &nQ.x, &in->point[dlog_pair_p[i]]->z);
-        fp2_mul(&num[i], &QnP.z, &den1);
-        fp2_mul(&den[i], &den0, &PnQ.z);
+        fp2_mul(&num[i], &QnP.z, &den1); // N = num0 * den1
+        fp2_mul(&den[i], &den0, &PnQ.z); // D = den0 * num1
     }
 
+    // One batch inversion completes the five Weil ratios w[i] = N_i / D_i.
     fp2_batched_inv(den, 5);
     for (int i = 0; i < 5; i++) {
         fp2_mul(&w[i], &num[i], &den[i]);
@@ -1238,10 +1251,11 @@ assemble_pairings_52(fp2_t w[5],
 
         fp2_52_mul(&den0, &nP[i].X, &in->point52[dlog_pair_q[i]].Z);
         fp2_52_mul(&den1, &nQ[i].X, &in->point52[dlog_pair_p[i]].Z);
-        fp2_52_mul(&num[i], &QnP[i].Z, &den1);
-        fp2_52_mul(&den[i], &den0, &PnQ[i].Z);
+        fp2_52_mul(&num[i], &QnP[i].Z, &den1); // N = num0 * den1
+        fp2_52_mul(&den[i], &den0, &PnQ[i].Z); // D = den0 * num1
     }
 
+    // One batch inversion completes the five Weil ratios w[i] = N_i / D_i.
     fp2_52_batched_inv(den, 5);
     for (int i = 0; i < 5; i++) {
         fp2_52t value;

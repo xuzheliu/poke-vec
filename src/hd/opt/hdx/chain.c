@@ -22,6 +22,7 @@ theta_chain_fp2_set_one_52(fp2_52t *out)
 static void
 theta_chain_pack8_8x1x1w(vfp2_t *out, const fp2_52t in[8])
 {
+    // OUTPUT channels 7..0 = in[0] | in[1] | ... | in[7].
     for (int i = 0; i < FP52_LIMBS; i++) {
         out->re.limb[i] = VSET(in[0].re[i], in[1].re[i], in[2].re[i], in[3].re[i],
                                in[4].re[i], in[5].re[i], in[6].re[i], in[7].re[i]);
@@ -49,6 +50,7 @@ theta_chain_fp2_64to52(fp2_52t *out, const fp2_t *in)
 static void
 theta_chain_pack4_fp8_52(fp8_52 *out, const fp2_52t in[4])
 {
+    // OUTPUT fp8_52 lanes 7..0 = < in0.im | in0.re | ... | in3.im | in3.re >.
     for (int i = 0; i < FP52_LIMBS; i++) {
         out->limb[i] = VSET(in[0].im[i], in[0].re[i],
                             in[1].im[i], in[1].re[i],
@@ -60,6 +62,7 @@ theta_chain_pack4_fp8_52(fp8_52 *out, const fp2_52t in[4])
 static void
 theta_chain_pack2_fp8_52(fp8_52 *out, const fp2_52t in[2])
 {
+    // OUTPUT pair layout lanes 7..0 = < 0 | in1.im | 0 | in1.re | 0 | in0.im | 0 | in0.re >.
     for (int i = 0; i < FP52_LIMBS; i++) {
         out->limb[i] = VSET(0, in[1].im[i], 0, in[1].re[i],
                             0, in[0].im[i], 0, in[0].re[i]);
@@ -81,6 +84,8 @@ theta_chain_change_matrix_2x_from_4x(vfp2_t out[HD_THETA_MATRIX_COLUMNS],
 {
     const __m512i xy_idx = VSET(7, 6, 7, 6, 7, 6, 7, 6);
 
+    // Collapse the 4x change matrix into the 2x ProductToTheta layout:
+    // N[col] lanes 7..0 = M0j|M1j|M2j|M3j repeated for both points.
     for (int col = 0; col < 4; col++) {
         for (int i = 0; i < FP52_LIMBS; i++) {
             const __m512i xy_re = VPERMV(xy_idx, in[HD_THETA_MATRIX_XY][col].re.limb[i]);
@@ -104,6 +109,9 @@ theta_chain_product_point_from_4x2x1w(vfp2_t out[HD_THETA_PRODUCT_2X_WORDS],
     const __m512i x2_re = VSET(4, 4, 4, 4, 0, 0, 0, 0);
     const __m512i x2_im = VSET(5, 5, 5, 5, 1, 1, 1, 1);
 
+    // Convert four 4x2x1w Montgomery product coordinates into the 2x
+    // ProductToTheta input layout:
+    // LEFT = x1|x1|z1|z1 per point, RIGHT = x2|z2|x2|z2 per point.
     for (int i = 0; i < FP52_LIMBS; i++) {
         const __m512i left_x_re = VPERMV(x1_re, X->limb[i]);
         const __m512i left_x_im = VPERMV(x1_im, X->limb[i]);
@@ -130,6 +138,8 @@ theta_chain_hadamard_2x52(theta_point_2x52_t *out, const theta_point_2x52_t *in)
     const __m512i cdab = VSET(5, 4, 7, 6, 1, 0, 3, 2);
     const __m512i coord_diff_idx = VSET(7, 6, 7, 6, 3, 2, 3, 2);
 
+    // H4x2 over two packed theta points.  The high half is the live null point
+    // for the first gluing state; low lanes may be scratch.
     for (int i = 0; i < FP52_LIMBS; i++) {
         pair.re.limb[i] = VPERMV(swap, in->c.re.limb[i]);
         pair.im.limb[i] = VPERMV(swap, in->c.im.limb[i]);
@@ -347,6 +357,9 @@ theta_chain_first_gluing_state_2x52(theta_point_2x52_t *current_null,
     theta_chain_get_logical_channel_8x1x1w(&alpha, L, 0);
     theta_chain_get_logical_channel_8x1x1w(&beta, L, 1);
     theta_chain_get_logical_channel_8x1x1w(&gamma, L, 2);
+    // L = alpha | beta | gamma | eta | alpha_i | gamma | beta | 0.
+    // The first 0A uses H(1, beta/alpha, gamma/alpha, 0);
+    // the gluing frame uses I=(1, alpha/beta, alpha/gamma, 0).
     inv[0] = alpha;
     inv[1] = beta;
     inv[2] = gamma;
@@ -454,6 +467,7 @@ theta_chain_compute_glued_2x52(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
         return 0;
     }
 
+    // Continue from the gluing handoff through n-1 generic 8-torsion rounds.
     for (int round = 0; round < n - 1; round++) {
         int len_count = 0;
         for (size_t i = 0; i < stack; i++) {
@@ -461,6 +475,7 @@ theta_chain_compute_glued_2x52(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
         }
 
         const int target = n - round - 2;
+        // Push along the strategy until the top stack point has the target level.
         while (len_count != target) {
             if (strategy == 0 || stack >= HD_OPT_CHAIN_MAX_STACK) {
                 return 0;
@@ -491,11 +506,13 @@ theta_chain_compute_glued_2x52(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
 
         const int bool1 = 0;
         const int bool2 = (round < n - 2);
+        // Compute the next codomain B and frame I; final round skips the trailing H.
         theta_codomain_8torsion_1x4x2x1w_3m4(&BI, &T8, &current_dual_products_work, bool1, bool2);
 
         stack--;
         theta_chain_broadcast_eval_I_2x52(&I2, &BI);
         const size_t active_slots = HD_OPT_CHAIN_FIXED_SLOTS + stack;
+        // Evaluate fixed slots plus remaining stack slots under the new frame.
         if (bool2) {
             generic_eval_hp(slots, 2 * active_slots, &I2);
         } else {
@@ -504,12 +521,14 @@ theta_chain_compute_glued_2x52(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
 
         theta_chain_keep_high_half_2x52(&current_null_work, &BI);
         if (round + 1 < n - 1) {
+            // Refresh null/dual products from the new high-half null point.
             theta_chain_precomp_from_high_null_2x52(&current_dual_products_work,
                                                     &current_null_products_work,
                                                     &current_null_work);
         }
     }
 
+    // Convert final theta coordinates back to product Montgomery coordinates.
     return theta_chain_apply_final_splitting_2x52(out, out_curve, slots, &current_null_work);
 }
 
@@ -579,6 +598,7 @@ theta_chain_prepare_compute1x_inputs_52_core(fp8_52 *kernel_X,
     inv[inv_offset + 4] = t1m2[0].Z;
     inv[inv_offset + 5] = t1m2[1].Z;
     inv_len = inv_offset + 6;
+    // Batch inversion covers optional C values, all four kernel Zs, and both T1m2.Z values.
     for (int i = 0; i < inv_len; i++) {
         if (fp2_52_is_zero(&inv[i])) {
             return 0;
@@ -596,6 +616,7 @@ theta_chain_prepare_compute1x_inputs_52_core(fp8_52 *kernel_X,
         A_aff_out[0] = A_aff[0];
         A_aff_out[1] = A_aff[1];
     }
+    // Normalize kernel x-coordinates; lanes 0/1 are P seeds and 2/3 are Q seeds.
     for (int lane = 0; lane < 4; lane++) {
         fp2_52_mul(&xP52[lane], &kernel[lane].X, &inv[inv_offset + lane]);
         fp2_52_normalize(&xP52[lane]);
@@ -605,6 +626,8 @@ theta_chain_prepare_compute1x_inputs_52_core(fp8_52 *kernel_X,
     fp2_52_normalize(&xPmQ52[0]);
     fp2_52_normalize(&xPmQ52[1]);
 
+    // Recover y(P) by sqrt for the two seed points, then recover y(Q) from
+    // x(P), y(P), x(Q), and x(P-Q) using the Okeya-Sakurai-style helper.
     for (int lane = 0; lane < 2; lane++) {
         fp2_52_sqr(&t52, &xP52[lane]);
         fp2_52_mul(&yP52[lane], &t52, &A_aff[lane]);
@@ -639,12 +662,14 @@ theta_chain_prepare_compute1x_inputs_52_core(fp8_52 *kernel_X,
         kernel_Z52[lane] = kernel[lane].Z;
         A_lift52[lane] = A_aff[lane & 1];
     }
+    // Pack kernel_X/Z, affine A_lift, and recovered xP/yP into 4x2x1w lanes.
     theta_chain_pack4_fp8_52(kernel_X, kernel_X52);
     theta_chain_pack4_fp8_52(kernel_Z, kernel_Z52);
     theta_chain_pack4_fp8_52(A_lift, A_lift52);
     theta_chain_pack4_fp8_52(xP, xP52);
     theta_chain_pack4_fp8_52(yP, yP52);
 
+    // Pack A24=A+2C and C24=4C as E1|E2|E1|E2 for the curve-side kernels.
     fp2_52_add(&c2, &C[0], &C[0]);
     fp2_52_add(&a24[0], &A[0], &c2);
     fp2_52_add(&c24[0], &c2, &c2);
@@ -931,6 +956,8 @@ theta_chain_prepare_gluing_handoff(theta_chain_gluing_debug_t *debug,
     stack_Z[0] = *kernel_Z;
     xDBL_4x2x1x1w(&stack_Xp[0], &stack_Zp[0], kernel_X, kernel_Z, A24, C24);
     level_work[0] = 0;
+    // Build the x-only strategy stack in packed 4x2x1w form.  Each entry also
+    // keeps its adjacent successor stack_Xp/Zp for later y-lifting.
     while (len_count != e - 1) {
         if (strategy_index >= e + 10 || gluing_stack_len >= HD_OPT_CHAIN_MAX_STACK) {
             return 0;
@@ -964,6 +991,8 @@ theta_chain_prepare_gluing_handoff(theta_chain_gluing_debug_t *debug,
     }
     const size_t generic_stack_len = gluing_stack_len - 1;
 
+    // Top 8-torsion point: build N, ProductToTheta input, lowlat L, then the
+    // first theta null point 0A and the special eval frame I.
     gluing_changeofbasis_packed_1x8x1x1w(N4,
                                           &stack_X[gluing_stack_len - 1],
                                           &stack_Z[gluing_stack_len - 1],
@@ -980,6 +1009,7 @@ theta_chain_prepare_gluing_handoff(theta_chain_gluing_debug_t *debug,
                                         &gluing_I,
                                         &L);
 
+    // Fixed six eval points enter through gluing_eval_special_2x in three 2x batches.
     for (int batch = 0; batch < HD_OPT_CHAIN_FIXED_SLOTS; batch++) {
         fp2_52t X1[2], Z1[2], X2[2], Z2[2];
 
@@ -1030,6 +1060,7 @@ theta_chain_prepare_gluing_handoff(theta_chain_gluing_debug_t *debug,
         gluing_eval_special_2x(&slots[slot], fixed_eval[slot], &gluing_I, N);
     }
 
+    // Lift the top stack entry once; it is the second argument for ordinary gluing eval.
     lift_point_from_y_and_next_4x2x1w(&K8JX, &K8JY, &K8JZ,
                                       xP,
                                       yP,
@@ -1060,6 +1091,7 @@ theta_chain_prepare_gluing_handoff(theta_chain_gluing_debug_t *debug,
     for (size_t slot = 0; slot < generic_stack_len; slot++) {
         fp8_52 PX, PY, PZ;
 
+        // Lift each remaining x-only stack point and evaluate it through ordinary gluing.
         lift_point_from_y_and_next_4x2x1w(&PX, &PY, &PZ,
                                           xP,
                                           yP,
@@ -1080,6 +1112,7 @@ theta_chain_prepare_gluing_handoff(theta_chain_gluing_debug_t *debug,
                        N);
     }
 
+    // Store the complete handoff so compute_glued can continue the generic chain.
     debug->current_null = current_null;
     debug->current_dual_products = current_dual_products;
     debug->current_null_products = current_null_products;
