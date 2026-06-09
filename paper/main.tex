@@ -687,14 +687,15 @@ gives scaled \(ac,bd,ad,bc\).  Register butterflies produce all candidates.
 The scaled cross candidates are used only for zero tests.
 
 The zero search OR-reduces real and imaginary limbs into an AVX-512 lane mask,
-then remaps it to the 10-bit candidate order.  The SQIsign/DMPR presentation
-expects a unique zero index pair for a valid product structure.  The current
-\POKE{} reference returns the first zero candidate, so the wrapper uses
-\(\mathsf{ctz}(\mathsf{mask})\); adding a public
+then remaps it to the 10-bit even-index order used by SQIsign/DMPR.  The
+mathematical boundary returns an index pair \((i,j)\) for a zero candidate
+\(U_{ij}\).  Valid product-structure inputs should give a unique zero pair; the
+current \POKE{} reference resolves a multi-bit mask by taking the first zero
+candidate, and the optimized wrapper follows that convention.  Adding a public
 \(\mathsf{popcount}(\mathsf{mask})=1\) check would recover the stricter
 specification behavior.
 
-After selecting the index, a uniform dense transform moves live theta images
+After selecting the index pair, a uniform dense transform moves live theta images
 and \(0A\) to the product theta structure, denoted
 \(0A_{\mathrm{prod}}\).  The conversion formulas below use the component
 ordering used by the \POKE{} implementation for product theta structures;
@@ -702,30 +703,33 @@ mathematically this is a fixed ordering of the two elliptic factors for
 \(\mathsf{ThetaProductPointToMontgomery}\).
 
 \begin{algorithm}[H]
-\algcaptioncall{SplittingIndex1x}{(0A=(a,b,c,d))}
+\algcaptioncall{GetIndexSplitting1x}{(0A=(a,b,c,d))}
 \label{alg:splitting-index}
 \begin{algorithmic}[1]
 \Require Final theta-null point \(0A=(a,b,c,d)\).
-\Ensure First zero splitting index \(r\) under current \POKE{} reference semantics.
+\Ensure Splitting index pair \((i,j)\) for a zero candidate \(U_{ij}\), or failure.
 \State \(X_0\gets(a,b,c,d,a+b,a-b,c+d,c-d)\)
 \State \(X_1\gets(a+c,a-c,b+d,b-d,a+d,a-d,b+c,b-c)\)
 \State \(Y_0\gets\mathsf{Sqr8}(X_0)\), \(Y_1\gets\mathsf{Sqr8}(X_1)\)
-\State \(C\gets(U_{00},U_{10},U_{20},U_{30},V_{01},V_{21},V_{02},V_{12},V_{03},V_{33})\) from register butterflies on \(Y_0,Y_1\)
+\State \(\mathcal I\gets((0,0),(0,1),(0,2),(0,3),(1,0),(1,2),(2,0),(2,1),(3,0),(3,3))\)
+\State Form \(C_j\) for \(j=0,\ldots,9\), where \(C_j=U_{\mathcal I_j}\) up to a nonzero public scale for cross terms, from register butterflies on \(Y_0,Y_1\).
 \For{\(j=0\) to \(9\)}
 \State \(z_j\gets 1\) if \(C_j=0\), and \(z_j\gets0\) otherwise, using a constant-time \(\FpTwo\) zero test.
 \EndFor
 \State \(m\gets z_0+2z_1+4z_2+8z_3+16z_4+32z_5+64z_6+128z_7+256z_8+512z_9\)
-\State \Return the index of the least significant set bit of \(m\).
+\State If \(m=0\), return failure.
+\State \(t\gets\mathsf{ctz}(m)\)
+\State \Return \(\mathcal I_t=(i,j)\).
 \end{algorithmic}
 \end{algorithm}
 
 \begin{algorithm}[H]
-\algcaptioncall{SplittingMatrixApply2x}{(\mathcal T,0A,r)}
+\algcaptioncall{SplittingMatrixApply2x}{(\mathcal T,0A,(i,j))}
 \label{alg:splitting-matrix-apply}
 \begin{algorithmic}[1]
-\Require Packed theta slots \(\mathcal T\), final theta-null point \(0A\), and splitting index \(r\).
+\Require Packed theta slots \(\mathcal T\), final theta-null point \(0A\), and splitting index pair \((i,j)\).
 \Ensure Theta slots and theta-null point \(0A_{\mathrm{prod}}\) in product structure.
-\State \(M=(m_{ab})\gets\mathsf{ctselect}_{0\le s<10}(r=s,M^{(s)})\)
+\State \(M=(m_{ab})\gets\mathsf{ctselect}_{(u,v)\in\mathcal I}((i,j)=(u,v),M^{(u,v)})\)
 \For{each live two-point slot \(P=[x_0,y_0,z_0,t_0\mid x_1,y_1,z_1,t_1]\) in \(\mathcal T\)}
 \For{\(\ell\in\{0,1\}\)}
 \State \(R_{01}\gets[x_\ell,y_\ell,z_\ell,t_\ell\mid x_\ell,y_\ell,z_\ell,t_\ell]\)
@@ -808,11 +812,11 @@ strategy.
 \For{each public generic round}
 \State update \((0A,I,\mathsf{consts},\mathcal T)\) by \algrefname{alg:generic-round}{GenericRound} using \(\mathsf{orders}\) and the public strategy state.
 \EndFor
-\State \(r\gets\algrefname{alg:splitting-index}{SplittingIndex1x}(0A)\)
-\State \((\mathcal T,0A_{\mathrm{prod}})\gets\algrefname{alg:splitting-matrix-apply}{SplittingMatrixApply2x}(\mathcal T,0A,r)\)
+\State \((i,j)\gets\algrefname{alg:splitting-index}{GetIndexSplitting1x}(0A)\)
+\State \((\mathcal T,0A_{\mathrm{prod}})\gets\algrefname{alg:splitting-matrix-apply}{SplittingMatrixApply2x}(\mathcal T,0A,(i,j))\)
 \State \((A_1:C_1),(A_2:C_2)\gets\algrefname{alg:theta-to-product}{ThetaToProduct1x}(0A_{\mathrm{prod}})\)
-\State \Return \((A_1:C_1),(A_2:C_2)\) and
-\(\algrefname{alg:theta-product-to-montgomery}{ThetaProductToMontgomery2x}(\mathcal T[j],0A_{\mathrm{prod}})\) for \(j=0,1,2\).
+\State \(M_j\gets\algrefname{alg:theta-product-to-montgomery}{ThetaProductToMontgomery2x}(\mathcal T[j],0A_{\mathrm{prod}})\) for \(j=0,1,2\).
+\State \Return \((A_1:C_1),(A_2:C_2)\) and \(M_0,M_1,M_2\).
 \end{algorithmic}
 \end{algorithm}
 

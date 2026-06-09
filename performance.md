@@ -228,13 +228,15 @@ These choices are specific to the double-scalar `xDBLMUL` ABI. Do not reuse the
 plain-`xMUL` partial-batch rule above for `xDBLMUL`; the measured `xDBLMUL_4x`
 padding behavior is different.
 
-## Layer 2.5: HD theta opt microkernels
+## Layer 2.5: HD theta opt kernels and packed chain boundary
 
-Current `src/hd/opt` still routes the full HD chain through the ref HD target for
-buildability, but the lvl1 opt build compiles the `generic_step.c`, `gluing_step.c`, and
-`spiliting_step.c` vector microkernels into `poke_hd_poke_lvl1`. The rows below are
-kernel-local scalar-vs-vector measurements, not a full protocol-level HD chain
-replacement.
+The lvl1 opt build compiles the `generic_step.c`, `gluing_step.c`, and
+`spiliting_step.c` vector kernels into `poke_hd_poke_lvl1` and exposes the
+packed chain boundary through `theta_chain_compute1x()`. The early rows below
+are kernel-local scalar-vs-vector measurements. The "Packed `(2,2)` chain
+compute" subsection is a protocol-shaped chain-boundary benchmark, and the
+lvl1 optimized protocol calls the same prepare, compute, and writeback boundary
+from `src/poke/opt/pokex/poke.c`.
 
 Correctness check:
 `ctest --test-dir build --output-on-failure -R "hd-generic-step|hd-gluing-step"`
