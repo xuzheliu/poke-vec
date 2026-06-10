@@ -461,7 +461,7 @@ theta_chain_compute_glued_2x52(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
     vfp2_t current_dual_products_work = *current_dual_products;
     vfp2_t current_null_products_work = *current_null_products;
     size_t stack = stack_len;
-    int idx = strategy_index;
+    int strategy_pos = strategy_index;
 
     if (adjusting != 0 || n < 2 || stack == 0 || stack > HD_OPT_CHAIN_MAX_STACK) {
         return 0;
@@ -469,19 +469,19 @@ theta_chain_compute_glued_2x52(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
 
     // Continue from the gluing handoff through n-1 generic 8-torsion rounds.
     for (int round = 0; round < n - 1; round++) {
-        int len_count = 0;
+        int level_sum = 0;
         for (size_t i = 0; i < stack; i++) {
-            len_count += level[i];
+            level_sum += level[i];
         }
 
         const int target = n - round - 2;
         // Push along the strategy until the top stack point has the target level.
-        while (len_count != target) {
+        while (level_sum != target) {
             if (strategy == 0 || stack >= HD_OPT_CHAIN_MAX_STACK) {
                 return 0;
             }
-            const int d = strategy[idx];
-            if (d <= 0 || len_count + d > target) {
+            const int d = strategy[strategy_pos];
+            if (d <= 0 || level_sum + d > target) {
                 return 0;
             }
 
@@ -493,8 +493,8 @@ theta_chain_compute_glued_2x52(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
                              &current_null_products_work);
             }
             level[stack] = (uint16_t)d;
-            len_count += d;
-            idx++;
+            level_sum += d;
+            strategy_pos++;
             stack++;
         }
         if (stack == 0) {
@@ -504,16 +504,20 @@ theta_chain_compute_glued_2x52(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
         theta_point_2x52_t T8 = slots[HD_OPT_CHAIN_FIXED_SLOTS + stack - 1];
         theta_point_2x52_t BI, I2;
 
-        const int bool1 = 0;
-        const int bool2 = (round < n - 2);
+        const int input_is_dual_frame = 0;
+        const int output_has_hadamard = (round < n - 2);
         // Compute the next codomain B and frame I; final round skips the trailing H.
-        theta_codomain_8torsion_1x4x2x1w_3m4(&BI, &T8, &current_dual_products_work, bool1, bool2);
+        theta_codomain_8torsion_1x4x2x1w_3m4(&BI,
+                                             &T8,
+                                             &current_dual_products_work,
+                                             input_is_dual_frame,
+                                             output_has_hadamard);
 
         stack--;
         theta_chain_broadcast_eval_I_2x52(&I2, &BI);
         const size_t active_slots = HD_OPT_CHAIN_FIXED_SLOTS + stack;
         // Evaluate fixed slots plus remaining stack slots under the new frame.
-        if (bool2) {
+        if (output_has_hadamard) {
             generic_eval_hp(slots, 2 * active_slots, &I2);
         } else {
             generic_eval_hp_no_h(slots, 2 * active_slots, &I2);
@@ -941,7 +945,7 @@ theta_chain_prepare_gluing_handoff(theta_chain_gluing_debug_t *debug,
     vfp2_t L;
     vfp2_t yyxx;
     size_t gluing_stack_len = 1;
-    int len_count = 0;
+    int level_sum = 0;
     int strategy_index = 0;
 
     if (debug == 0 || kernel_X == 0 || kernel_Z == 0 ||
@@ -958,12 +962,12 @@ theta_chain_prepare_gluing_handoff(theta_chain_gluing_debug_t *debug,
     level_work[0] = 0;
     // Build the x-only strategy stack in packed 4x2x1w form.  Each entry also
     // keeps its adjacent successor stack_Xp/Zp for later y-lifting.
-    while (len_count != e - 1) {
+    while (level_sum != e - 1) {
         if (strategy_index >= e + 10 || gluing_stack_len >= HD_OPT_CHAIN_MAX_STACK) {
             return 0;
         }
         const int d = strategy[strategy_index];
-        if (d <= 0 || len_count + d > e - 1) {
+        if (d <= 0 || level_sum + d > e - 1) {
             return 0;
         }
 
@@ -982,7 +986,7 @@ theta_chain_prepare_gluing_handoff(theta_chain_gluing_debug_t *debug,
                               C24);
         }
         level_work[gluing_stack_len] = (uint16_t)d;
-        len_count += d;
+        level_sum += d;
         strategy_index++;
         gluing_stack_len++;
     }

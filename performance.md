@@ -100,28 +100,32 @@ Correctness test:
 `ctest -V -R cubical-ladder2x-weil.test_poke_lvl1`
 
 Command:
-`taskset -c 8 ./build/src/ec/opt/poke_lvl1/test/cubical-ladder2x-bench_poke_lvl1 30 50`
+`taskset -c 8 ./build-opt/src/ec/opt/poke_lvl1/test/cubical-ladder2x-bench_poke_lvl1 30 50`
 
-Measured on 2026-06-01. Results are the median of five pinned-core runs. Scalar
+Measured on 2026-06-10. Results are the median of five pinned-core runs. Scalar
 and vector rows use the same production-shaped `ec_dlog_weil_35` fixture; the
-comparison is at the cubical-ladder batch boundary, before final scalar dlog.
+comparison is at the cubical-ladder batch boundary, before final scalar dlog or
+Weil-ratio assembly.
 
 One measured batch contains 5 production `ec_dlog_weil_35` Weil pairs, i.e. 10
 logical `THREE_FIVE_pF` cubical ladders, with `THREE_FIVE_bitlen=299`.
 `per_2x_bit` is one two-ladder Weil pair per scalar bit; `per_ladder_bit` is one
 logical ladder per scalar bit.
 
-Reference cladder: `ref_biext_2x`, scalar ref `biext_ladder` twice per Weil
-pair. `cladder2x_direct` is the comparison-only direct `biextension_vec.c` loop
-over `fp2_*_2x4x1w` and `A24.x`; `svt`/`m0` use the internally reordered
-`curve.c` paths and `curve.A`.
+Reference cladder rows use scalar `biext_ladder` over the same directed jobs.
+`cladder2x_direct` is the comparison-only direct `biextension_vec.c` loop over
+`fp2_*_2x4x1w` and `A24.x`; `svt`/`m0` use the internally reordered `curve.c`
+paths and `curve.A`. The 8x rows measure the production 8x front-end boundary
+used for the first four Weil pairs inside `ec_dlog_weil_*_pairing_parallel`.
 
-| cladder path | batch median | per-2x bit | per-ladder bit | speedup vs refcladder | cycle reduction vs refcladder |
-|---|---:|---:|---:|---:|---:|
-| `ref_biext_2x` | 21872555.32 | 14630.47 | 7315.24 | 1.000x | 0.00% |
-| `cladder2x_svt` | 4380918.66 | 2930.38 | 1465.19 | 4.993x | 79.97% |
-| `cladder2x_m0` | 4391647.84 | 2937.56 | 1468.78 | 4.980x | 79.92% |
-| `cladder2x_direct` | 6963525.84 | 4657.88 | 2328.94 | 3.141x | 68.16% |
+| cladder path | batch shape | batch median | per-2x bit | per-ladder bit | speedup vs matching ref | cycle reduction vs matching ref |
+|---|---|---:|---:|---:|---:|---:|
+| `ref_biext_2x` | 5 Weil pairs / 10 ladders | 21546247.28 | 14412.21 | 7206.10 | 1.000x | 0.00% |
+| `cladder2x_svt` | 5 Weil pairs / 10 ladders | 4371225.12 | 2923.90 | 1461.95 | 4.929x | 79.71% |
+| `cladder2x_m0` | 5 Weil pairs / 10 ladders | 4365547.92 | 2920.10 | 1460.05 | 4.936x | 79.74% |
+| `cladder2x_direct` | 5 Weil pairs / 10 ladders | 6903988.48 | 4618.05 | 2309.03 | 3.121x | 67.96% |
+| `ref_biext_8x` | 4 Weil pairs / 8 ladders | 17470198.02 | n/a | 7303.59 | 1.000x | 0.00% |
+| `cladder8x` | 4 Weil pairs / 8 ladders | 2785120.32 | n/a | 1164.35 | 6.273x | 84.06% |
 
 ### `curve.c` 3-isogeny chain evaluation
 
@@ -530,29 +534,40 @@ Superseded/diagnostic notes:
 ### POKE lvl1 dlog Weil routines
 
 Command:
-`taskset -c 8 ./build/src/ec/opt/poke_lvl1/test/dlog-weil-parallel-bench_poke_lvl1 20 30`
+`taskset -c 8 ./build-opt/src/ec/opt/poke_lvl1/test/dlog-weil-parallel-bench_poke_lvl1 20 30`
 
-Measured on 2026-06-01. Results are the median of five pinned-core runs. The
-benchmark constructs fixed `ec_dlog_weil_5` and `ec_dlog_weil_35` fixtures, runs
-the scalar reference and the pairing-parallel implementation on the same inputs,
-and checks that all four output scalars match. These full-routine rows include
-both the pairing front-end and the final `fp2_dlog_*` tail.
+Measured on 2026-06-10 after refreshing the benchmark fixture. Results are the
+median of five pinned-core runs. The benchmark constructs fixed
+`ec_dlog_weil_5` and `ec_dlog_weil_35` fixtures with high nonzero dlog outputs
+using deterministic `order - {7,17,103,409}` scalar offsets, runs the scalar
+reference and pairing-parallel implementation on the same inputs, and checks
+that all four output scalars match. These full-routine rows include both the
+pairing front-end and the final `fp2_dlog_*` tail.
 
 | routine | scalar ref cycles/op | pairing-parallel cycles/op | speedup |
 |---|---:|---:|---:|
-| `ec_dlog_weil_5` | 7413412.40 | 2364058.53 | 3.14x |
-| `ec_dlog_weil_35` | 28510978.63 | 7676466.90 | 3.71x |
+| `ec_dlog_weil_5` | 8332587.57 | 2420516.40 | 3.44x |
+| `ec_dlog_weil_35` | 28865184.60 | 7713066.43 | 3.74x |
+
+Tail split from the same refreshed fixture:
+
+| routine | full opt cycles/op | measured tail | tail cycles/op | front-end estimate | tail share |
+|---|---:|---|---:|---:|---:|
+| `ec_dlog_weil_5_pairing_parallel` | 2420516.40 | `fp2_dlog_5e_4x` | 184191.07 | 2236325.33 | 7.61% |
+| `ec_dlog_weil_35_pairing_parallel` | 7713066.43 | `fp2_dlog_35_4x` | 2324630.00 | 5388436.43 | 30.14% |
 
 Opt front-end profile, before the final `fp2_dlog_*` tail:
 
 | routine | front-end total | prepare | ladder batches | assemble | ladder share |
 |---|---:|---:|---:|---:|---:|
-| `ec_dlog_weil_5_pairing_parallel` | 2165747.93 | 1521642.87 | 514910.13 | 130426.13 | 23.8% |
-| `ec_dlog_weil_35_pairing_parallel` | 5328911.00 | 1526267.50 | 3675778.00 | 133718.20 | 69.0% |
+| `ec_dlog_weil_5_pairing_parallel` | 2144994.87 | 1499221.60 | 515565.00 | 130208.27 | 24.0% |
+| `ec_dlog_weil_35_pairing_parallel` | 5482816.07 | 1560581.47 | 3789538.60 | 132696.00 | 69.1% |
 
-Older temporary instrumentation that wrapped only the 10 scalar/vector cubical
-ladder calls is superseded by the current dlog benchmark above and by the
-standalone `cubical-ladder2x-bench` table, which has a clearer fixture boundary.
+The previous 2026-06-01 row used a lower-digit fixture and is superseded by the
+2026-06-10 refresh above. Older temporary instrumentation that wrapped only the
+10 scalar/vector cubical ladder calls is superseded by the current dlog
+benchmark above and by the standalone `cubical-ladder2x-bench` table, which has
+a clearer fixture boundary.
 
 ### POKE lvl1 ref dlog tail and theta detail
 

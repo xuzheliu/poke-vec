@@ -26,9 +26,9 @@ enum {
 
 typedef struct dlog_pairing_job_t
 {
-    int p;
-    int q;
-    int pq;
+    int p_idx;
+    int q_idx;
+    int pmq_idx;
 } dlog_pairing_job_t;
 
 typedef struct dlog_pairing_input_t
@@ -576,15 +576,18 @@ mp4_write_radix_digits(digit_t *out[4], uint8_t digits[][4], int len, int radix)
 }
 
 static void
-mp4_add_weighted_3digits_and_pow_4x2x1w(mp4_64_t *acc, fp8_52 *r, const fp2_t *g, uint8_t digits[][4])
+mp4_accumulate_base3_digits_and_pow_4x2x1w(mp4_64_t *acc,
+                                           fp8_52 *pow_out,
+                                           const fp2_t *base_g,
+                                           uint8_t base3_digits[][4])
 {
     static const digit_t one[NWORDS_ORDER] = { 1 };
     digit_t weight[NWORDS_ORDER];
     fp8_52 base;
 
     memcpy(weight, one, NWORDS_ORDER * sizeof(digit_t));
-    fp2_set_one_4x2x1w(r);
-    fp2_broadcast_4x2x1w(&base, g);
+    fp2_set_one_4x2x1w(pow_out);
+    fp2_broadcast_4x2x1w(&base, base_g);
 
     for (int i = 0; i < POWER_OF_3; i++) {
         digit_t multiples[5][NWORDS_ORDER];
@@ -592,11 +595,11 @@ mp4_add_weighted_3digits_and_pow_4x2x1w(mp4_64_t *acc, fp8_52 *r, const fp2_t *g
         fp8_52 factor;
 
         mp_multiples_for_weight(multiples, weight, 3);
-        mp4_term_from_digit_multiples(&term, multiples, digits[i], 3);
+        mp4_term_from_digit_multiples(&term, multiples, base3_digits[i], 3);
         mp4_add(acc, acc, &term);
 
-        fp2_power_by_digit_4x2x1w(&factor, &base, digits[i], 3); // factor = base^digits3[i]
-        fp2_mul_4x2x1w(r, r, &factor);                          // r *= factor [2p]
+        fp2_power_by_digit_4x2x1w(&factor, &base, base3_digits[i], 3); // factor = base^base3_digits[i]
+        fp2_mul_4x2x1w(pow_out, pow_out, &factor);                     // pow_out *= factor [2p]
 
         if (i + 1 < POWER_OF_3) {
             mp_mul3(weight, weight, NWORDS_ORDER);
@@ -631,10 +634,10 @@ fp2_dlog_35_4x(digit_t *scal[4], const fp2_t f[4], const fp2_t *g)
     fp8_52 g3;
     fp8_52 f5;
     fp8_52 g5;
-    fp8_52 t;
-    fp8_52 t_inv;
-    uint8_t digits3[POWER_OF_3][4];
-    uint8_t digits5[POWER_OF_5][4];
+    fp8_52 g_to_a3;
+    fp8_52 g_to_minus_a3;
+    uint8_t base3_digits[POWER_OF_3][4];
+    uint8_t base5_digits[POWER_OF_5][4];
     mp4_64_t acc;
     bool ok3;
     bool ok5;
@@ -657,14 +660,14 @@ fp2_dlog_35_4x(digit_t *scal[4], const fp2_t f[4], const fp2_t *g)
         fp2_pow3_4x2x1w(&g5, &g5); // g5 = g^(3^POWER_OF_3)
     }
 
-    ok3 = fp2_dlog_pe_digits_4x2x1w(digits3, &f3, &g3, POWER_OF_3, 3);
+    ok3 = fp2_dlog_pe_digits_4x2x1w(base3_digits, &f3, &g3, POWER_OF_3, 3);
     mp4_zero(&acc);
-    mp4_add_weighted_3digits_and_pow_4x2x1w(&acc, &t, g, digits3); // acc += a3, t = g^a3
-    fp2_conj_4x2x1w(&t_inv, &t);                                  // t_inv = g^-a3
-    fp2_mul_4x2x1w(&f5, &f4, &t_inv);                             // f5 = f * g^-a3 [2p]
+    mp4_accumulate_base3_digits_and_pow_4x2x1w(&acc, &g_to_a3, g, base3_digits); // acc += a3, g_to_a3 = g^a3
+    fp2_conj_4x2x1w(&g_to_minus_a3, &g_to_a3);                                  // g_to_minus_a3 = g^-a3
+    fp2_mul_4x2x1w(&f5, &f4, &g_to_minus_a3);                                    // f5 = f * g^-a3 [2p]
 
-    ok5 = fp2_dlog_pe_digits_4x2x1w(digits5, &f5, &g5, POWER_OF_5, 5);
-    mp4_add_weighted_digits(&acc, digits5, POWER_OF_5, 5, THREEpF);
+    ok5 = fp2_dlog_pe_digits_4x2x1w(base5_digits, &f5, &g5, POWER_OF_5, 5);
+    mp4_add_weighted_digits(&acc, base5_digits, POWER_OF_5, 5, THREEpF);
     mp4_store(scal, &acc);
 
     return ok3 & ok5;
@@ -1163,12 +1166,12 @@ run_vector_ladders(ec_point_52t QnP[5],
     // Jobs 0..7 fill the 8x cubical ladder; each adjacent pair in the output
     // corresponds to one Weil ratio numerator/denominator direction.
     for (int i = 0; i < 8; i++) {
-        P8[i] = in->point52[dlog_jobs[i].p];
-        Q8[i] = in->point52[dlog_jobs[i].q];
-        PQ8[i] = in->point52[dlog_jobs[i].pq];
-        ixP8[i] = in->ix52[dlog_jobs[i].p];
-        ixQ8[i] = in->ix52[dlog_jobs[i].q];
-        ixPQ8[i] = in->ix52[dlog_jobs[i].pq];
+        P8[i] = in->point52[dlog_jobs[i].p_idx];
+        Q8[i] = in->point52[dlog_jobs[i].q_idx];
+        PQ8[i] = in->point52[dlog_jobs[i].pmq_idx];
+        ixP8[i] = in->ix52[dlog_jobs[i].p_idx];
+        ixQ8[i] = in->ix52[dlog_jobs[i].q_idx];
+        ixPQ8[i] = in->ix52[dlog_jobs[i].pmq_idx];
         A248[i] = in->A2452;
     }
 
@@ -1186,12 +1189,12 @@ run_vector_ladders(ec_point_52t QnP[5],
                                   &nP[4],
                                   &PnQ[4],
                                   &nQ[4],
-                                  &in->point52[dlog_jobs[8].p],
-                                  &in->point52[dlog_jobs[8].q],
-                                  &in->point52[dlog_jobs[8].pq],
-                                  &in->ix52[dlog_jobs[8].p],
-                                  &in->ix52[dlog_jobs[8].q],
-                                  &in->ix52[dlog_jobs[8].pq],
+                                  &in->point52[dlog_jobs[8].p_idx],
+                                  &in->point52[dlog_jobs[8].q_idx],
+                                  &in->point52[dlog_jobs[8].pmq_idx],
+                                  &in->ix52[dlog_jobs[8].p_idx],
+                                  &in->ix52[dlog_jobs[8].q_idx],
+                                  &in->ix52[dlog_jobs[8].pmq_idx],
                                   &in->A52,
                                   n,
                                   n_bitlen);

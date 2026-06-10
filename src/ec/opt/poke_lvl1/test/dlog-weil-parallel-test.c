@@ -4,6 +4,7 @@
 #include <ec.h>
 #include <ec_params.h>
 #include <endomorphism_action.h>
+#include <mp.h>
 #include <torsion_constants.h>
 
 #include <stdbool.h>
@@ -47,6 +48,33 @@ set_small_scalar(digit_t *scalar, digit_t value)
 {
     memset(scalar, 0, NWORDS_ORDER * sizeof(digit_t));
     scalar[0] = value;
+}
+
+static void
+set_order_minus_small(digit_t *scalar, const digit_t *order, digit_t value)
+{
+    digit_t small[NWORDS_ORDER];
+
+    set_small_scalar(small, value);
+    mp_sub(scalar, order, small, NWORDS_ORDER);
+}
+
+static void
+scalar_mod_sub(digit_t *out, const digit_t *a, const digit_t *b, const digit_t *order)
+{
+    digit_t a_tmp[NWORDS_ORDER];
+    digit_t b_tmp[NWORDS_ORDER];
+    digit_t tmp[NWORDS_ORDER];
+
+    memcpy(a_tmp, a, sizeof(a_tmp));
+    memcpy(b_tmp, b, sizeof(b_tmp));
+    if (mp_compare(a_tmp, b_tmp, NWORDS_ORDER) >= 0) {
+        mp_sub(out, a, b, NWORDS_ORDER);
+        return;
+    }
+
+    mp_add(tmp, a, order, NWORDS_ORDER);
+    mp_sub(out, tmp, b, NWORDS_ORDER);
 }
 
 static int
@@ -302,7 +330,7 @@ run_root_inverse_case(void)
 static int
 run_direct_5e_4x_case(void)
 {
-    static const digit_t exponents[4] = { 0, 1, 7, 42 };
+    static const digit_t offsets[4] = { 7, 17, 103, 409 };
     fp2_t g;
     fp2_t f[4];
     digit_t expected[4][NWORDS_ORDER] = { 0 };
@@ -314,7 +342,7 @@ run_direct_5e_4x_case(void)
     for (int i = 0; i < 4; i++) {
         digit_t exp[NWORDS_ORDER] = { 0 };
 
-        exp[0] = exponents[i];
+        set_order_minus_small(exp, FIVEpF, offsets[i]);
         fp2_pow_vartime(&f[i], &g, exp, NWORDS_ORDER);
         if (!fp2_dlog_5e(expected[i], &f[i], &g, POWER_OF_5)) {
             printf("scalar fp2_dlog_5e result=FAIL\n");
@@ -343,7 +371,7 @@ run_direct_5e_4x_case(void)
 static int
 run_direct_35_4x_case(void)
 {
-    static const digit_t exponents[4] = { 0, 1, 0, 1 };
+    static const digit_t offsets[4] = { 7, 17, 103, 409 };
     fp2_t g;
     fp2_t f[4];
     digit_t expected[4][NWORDS_ORDER] = { 0 };
@@ -358,7 +386,7 @@ run_direct_35_4x_case(void)
         fp2_t g3;
         digit_t a3[NWORDS_ORDER] = { 0 };
 
-        exp[0] = exponents[i];
+        set_order_minus_small(exp, THREE_FIVE_pF, offsets[i]);
         fp2_pow_vartime(&f[i], &g, exp, NWORDS_ORDER);
         fp2_copy(&f3, &f[i]);
         fp2_copy(&g3, &g);
@@ -395,7 +423,7 @@ run_direct_35_4x_case(void)
 }
 
 static void
-make_dlog_input(ec_basis_t *PQ, ec_basis_t *basis, ec_curve_t *curve, const ec_basis_t *source)
+make_dlog_input(ec_basis_t *PQ, ec_basis_t *basis, ec_curve_t *curve, const ec_basis_t *source, const digit_t *order)
 {
     digit_t p1[NWORDS_ORDER];
     digit_t q1[NWORDS_ORDER];
@@ -407,12 +435,12 @@ make_dlog_input(ec_basis_t *PQ, ec_basis_t *basis, ec_curve_t *curve, const ec_b
     *curve = CURVE_E0;
     *PQ = *source;
 
-    set_small_scalar(p1, 2);
-    set_small_scalar(q1, 1);
-    set_small_scalar(p2, 1);
-    set_small_scalar(q2, 1);
-    set_small_scalar(pmq_p, 1);
-    set_small_scalar(pmq_q, 0);
+    set_order_minus_small(p1, order, 7);
+    set_order_minus_small(q1, order, 17);
+    set_order_minus_small(p2, order, 103);
+    set_order_minus_small(q2, order, 409);
+    scalar_mod_sub(pmq_p, p1, p2, order);
+    scalar_mod_sub(pmq_q, q1, q2, order);
 
     ec_biscalar_mul(&basis->P, curve, p1, q1, PQ);
     ec_biscalar_mul(&basis->Q, curve, p2, q2, PQ);
@@ -437,7 +465,11 @@ run_case(const char *label, const ec_basis_t *source, dlog_fn_t scalar_fn, dlog_
     ec_basis_t parallel_basis;
     ec_curve_t parallel_curve;
 
-    make_dlog_input(&scalar_pq, &scalar_basis, &scalar_curve, source);
+    make_dlog_input(&scalar_pq,
+                    &scalar_basis,
+                    &scalar_curve,
+                    source,
+                    source == &BASIS_C ? FIVEpF : THREE_FIVE_pF);
     parallel_pq = scalar_pq;
     parallel_basis = scalar_basis;
     parallel_curve = scalar_curve;
@@ -531,7 +563,11 @@ run_pairing_52_case(const char *label,
     ec_basis_52t basis52;
     ec_point_52t curve52;
 
-    make_dlog_input(&pq, &basis, &curve, source);
+    make_dlog_input(&pq,
+                    &basis,
+                    &curve,
+                    source,
+                    source == &BASIS_C ? FIVEpF : THREE_FIVE_pF);
     baseline_pq = pq;
     baseline_basis = basis;
     baseline_curve = curve;

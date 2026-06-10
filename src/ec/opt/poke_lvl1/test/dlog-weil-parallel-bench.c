@@ -4,6 +4,7 @@
 #include <biextension.h>
 #include <ec_params.h>
 #include <endomorphism_action.h>
+#include <mp.h>
 #include <torsion_constants.h>
 
 #include <stdint.h>
@@ -79,6 +80,33 @@ set_small_scalar(digit_t *scalar, digit_t value)
     scalar[0] = value;
 }
 
+static void
+set_order_minus_small(digit_t *scalar, const digit_t *order, digit_t value)
+{
+    digit_t small[NWORDS_ORDER];
+
+    set_small_scalar(small, value);
+    mp_sub(scalar, order, small, NWORDS_ORDER);
+}
+
+static void
+scalar_mod_sub(digit_t *out, const digit_t *a, const digit_t *b, const digit_t *order)
+{
+    digit_t a_tmp[NWORDS_ORDER];
+    digit_t b_tmp[NWORDS_ORDER];
+    digit_t tmp[NWORDS_ORDER];
+
+    memcpy(a_tmp, a, sizeof(a_tmp));
+    memcpy(b_tmp, b, sizeof(b_tmp));
+    if (mp_compare(a_tmp, b_tmp, NWORDS_ORDER) >= 0) {
+        mp_sub(out, a, b, NWORDS_ORDER);
+        return;
+    }
+
+    mp_add(tmp, a, order, NWORDS_ORDER);
+    mp_sub(out, tmp, b, NWORDS_ORDER);
+}
+
 static int
 scalars_equal(const digit_t *a, const digit_t *b)
 {
@@ -125,7 +153,7 @@ checksum_fp2s(const fp2_t w[5])
 }
 
 static void
-make_dlog_input(dlog_bench_fixture_t *in, const ec_basis_t *source)
+make_dlog_input(dlog_bench_fixture_t *in, const ec_basis_t *source, const digit_t *order)
 {
     digit_t p1[NWORDS_ORDER];
     digit_t q1[NWORDS_ORDER];
@@ -137,12 +165,12 @@ make_dlog_input(dlog_bench_fixture_t *in, const ec_basis_t *source)
     in->curve = CURVE_E0;
     in->PQ = *source;
 
-    set_small_scalar(p1, 2);
-    set_small_scalar(q1, 1);
-    set_small_scalar(p2, 1);
-    set_small_scalar(q2, 1);
-    set_small_scalar(pmq_p, 1);
-    set_small_scalar(pmq_q, 0);
+    set_order_minus_small(p1, order, 7);
+    set_order_minus_small(q1, order, 17);
+    set_order_minus_small(p2, order, 103);
+    set_order_minus_small(q2, order, 409);
+    scalar_mod_sub(pmq_p, p1, p2, order);
+    scalar_mod_sub(pmq_q, q1, q2, order);
 
     ec_biscalar_mul(&in->basis.P, &in->curve, p1, q1, &in->PQ);
     ec_biscalar_mul(&in->basis.Q, &in->curve, p2, q2, &in->PQ);
@@ -177,13 +205,12 @@ make_composite_35_generator(fp2_t *g)
 static void
 make_power_dlog_outputs_5(fp2_t w[5])
 {
-    static const digit_t exponents[4] = { 0, 1, 7, 42 };
-
     make_weil_generator(&w[0], &BASIS_C, FIVEpF, FIVEpF_bitlen);
     for (int i = 0; i < 4; i++) {
         digit_t exp[NWORDS_ORDER] = { 0 };
+        static const digit_t offsets[4] = { 7, 17, 103, 409 };
 
-        exp[0] = exponents[i];
+        set_order_minus_small(exp, FIVEpF, offsets[i]);
         fp2_pow_vartime(&w[i + 1], &w[0], exp, NWORDS_ORDER);
     }
 }
@@ -191,13 +218,12 @@ make_power_dlog_outputs_5(fp2_t w[5])
 static void
 make_power_dlog_outputs_35(fp2_t w[5])
 {
-    static const digit_t exponents[4] = { 0, 1, 0, 1 };
-
     make_composite_35_generator(&w[0]);
     for (int i = 0; i < 4; i++) {
         digit_t exp[NWORDS_ORDER] = { 0 };
+        static const digit_t offsets[4] = { 7, 17, 103, 409 };
 
-        exp[0] = exponents[i];
+        set_order_minus_small(exp, THREE_FIVE_pF, offsets[i]);
         fp2_pow_vartime(&w[i + 1], &w[0], exp, NWORDS_ORDER);
     }
 }
@@ -748,8 +774,8 @@ main(int argc, char **argv)
         return 2;
     }
 
-    make_dlog_input(&fixture5, &BASIS_C);
-    make_dlog_input(&fixture35, &BASIS_CHALLENGE);
+    make_dlog_input(&fixture5, &BASIS_C, FIVEpF);
+    make_dlog_input(&fixture35, &BASIS_CHALLENGE, THREE_FIVE_pF);
     make_power_dlog_outputs_5(w5);
     make_power_dlog_outputs_35(w35);
 
