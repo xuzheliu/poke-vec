@@ -107,6 +107,39 @@ else()
     target_compile_options(poke-encrypt-profile_${SVARIANT_LOWER} PRIVATE /arch:AVX512)
 endif()
 
+# Diagnostic-only executable: prints scalar/vector/HD/dlog keygen+decrypt ratios.
+add_executable(poke-opt-profile_${SVARIANT_LOWER}
+    ${POKEX_REF_DIR}/test/poke-test.c
+    ${POKEX_DIR}/poke.c
+)
+target_include_directories(poke-opt-profile_${SVARIANT_LOWER} PRIVATE
+    ${POKE_LVL1_TEST_INCLUDE_DIRS}
+    ${INC_HD_OPT}
+    ${INC_KLPT}
+)
+target_compile_definitions(poke-opt-profile_${SVARIANT_LOWER} PRIVATE
+    POKE_OPT_PROFILE=1
+)
+target_link_libraries(poke-opt-profile_${SVARIANT_LOWER}
+    ${LIB_EC_${SVARIANT_UPPER}}
+    ${LIB_GF_${SVARIANT_UPPER}}
+    ${LIB_ID2ISO_${SVARIANT_UPPER}}
+    ${LIB_HD_${SVARIANT_UPPER}}
+    ${LIB_INTBIG}
+    ${LIB_KLPT_${SVARIANT_UPPER}}
+    ${LIB_QUATERNION}
+    ${GMP}
+    poke_common_sys
+    ${GMP}
+)
+if(NOT MSVC)
+    target_compile_options(poke-opt-profile_${SVARIANT_LOWER} PRIVATE
+        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
+    )
+else()
+    target_compile_options(poke-opt-profile_${SVARIANT_LOWER} PRIVATE /arch:AVX512)
+endif()
+
 # Protocol-shaped vector regression tests with scalar oracles.
 poke_lvl1_add_opt_test(xmul-4way-protocol.test xmul-4way-protocol-test.c 1)
 poke_lvl1_set_test_labels(xmul-4way-protocol.test "poke;poke_lvl1;vector;ec-protocol-shaped;opt")

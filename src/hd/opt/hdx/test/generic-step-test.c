@@ -2529,6 +2529,68 @@ bench_opt_theta_chain_prepare52_compute1x(const hd_chain_fixture_t *fixture, int
 }
 
 static uint64_t
+bench_opt_theta_chain_kernel_normalized_compute1x_writeback(const hd_chain_fixture_t *fixture,
+                                                            int reps)
+{
+    fp2_52t A52[2], C52[2], A_aff[2];
+    ec_point_52t kernel52[4], t1m2_52[2];
+    int64_t start;
+
+    copy_chain_fixed_inputs_52(A52, C52, kernel52, t1m2_52, fixture);
+    if (!theta_chain_prepare_affine_A_52(A_aff, A52, C52)) {
+        return 0;
+    }
+
+    start = cpucycles();
+    for (int r = 0; r < reps; r++) {
+        vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS];
+        ec_point_52t out_curve52[2], out_point1_52[CHAIN_EVAL_POINTS], out_point2_52[CHAIN_EVAL_POINTS];
+        fp8_52 kernel_X, kernel_Z, A24, C24, A_lift, xP, yP, out_curve;
+        int ok;
+
+        ok = theta_chain_prepare_compute1x_inputs_52_with_precomputed_affine_A(
+            &kernel_X,
+            &kernel_Z,
+            &A24,
+            &C24,
+            &A_lift,
+            &xP,
+            &yP,
+            A52,
+            C52,
+            A_aff,
+            kernel52,
+            t1m2_52);
+        if (ok) {
+            ok = theta_chain_compute1x(out,
+                                       &out_curve,
+                                       &kernel_X,
+                                       &kernel_Z,
+                                       &A24,
+                                       &C24,
+                                       &A_lift,
+                                       &xP,
+                                       &yP,
+                                       fixture->eval52,
+                                       POWER_OF_2 - 2,
+                                       strategies[2]);
+        }
+        if (ok) {
+            theta_chain_writeback_ec_point_52(out_curve52,
+                                              out_point1_52,
+                                              out_point2_52,
+                                              &out_curve,
+                                              out);
+            bench_sink ^= out_curve52[0].X.re[0];
+            bench_sink ^= out_point1_52[0].X.re[0];
+            bench_sink ^= out_point2_52[CHAIN_EVAL_POINTS - 1].X.re[0];
+        }
+        bench_sink ^= (uint64_t)ok;
+    }
+    return (uint64_t)(cpucycles() - start);
+}
+
+static uint64_t
 bench_opt_theta_chain_prepare_compute1x_writeback(const hd_chain_fixture_t *fixture, int reps)
 {
     hd_chain_fixture_t work = *fixture;
@@ -3977,6 +4039,8 @@ main(int argc, char **argv)
         bench_opt_theta_chain_prepare_compute1x_inputs(&chain_fixture, chain_reps);
     uint64_t opt_chain_prepare52_compute_cycles =
         bench_opt_theta_chain_prepare52_compute1x(&chain_fixture, chain_reps);
+    uint64_t opt_chain_kernel_normalized_cycles =
+        bench_opt_theta_chain_kernel_normalized_compute1x_writeback(&chain_fixture, chain_reps);
     uint64_t opt_chain_prepare_cycles =
         bench_opt_theta_chain_prepare_compute1x_writeback(&chain_fixture, chain_reps);
     double ref_chain_protocol_avg = (double)ref_chain_protocol_cycles / (double)chain_reps;
@@ -4000,6 +4064,8 @@ main(int argc, char **argv)
     double opt_chain_prepare_input_avg = (double)opt_chain_prepare_input_cycles / (double)chain_reps;
     double opt_chain_prepare52_compute_avg =
         (double)opt_chain_prepare52_compute_cycles / (double)chain_reps;
+    double opt_chain_kernel_normalized_avg =
+        (double)opt_chain_kernel_normalized_cycles / (double)chain_reps;
     double opt_chain_prepare_avg = (double)opt_chain_prepare_cycles / (double)chain_reps;
     double opt_chain_stage_sum_avg =
         opt_chain_prepare_input_avg + opt_chain_compute_avg + opt_chain_writeback_avg;
@@ -4174,6 +4240,14 @@ main(int argc, char **argv)
            ref_chain_protocol_avg,
            opt_chain_prepare52_compute_avg,
            ref_chain_protocol_avg / opt_chain_prepare52_compute_avg,
+           chain_reps,
+           bench_sink);
+    printf("hd chain_compute_kernel_normalized avg %s: ref_oracle_strategy_plus_6eval=%.2f opt_kernel_normalize_plus_radix52_chain_plus_writeback=%.2f opt_kernel_normalize_over_chain_only=%.2f speedup_vs_ref_oracle=%.2fx chain_reps=%d sink=%" PRIu64 "\n",
+           BENCH_UNITS,
+           ref_chain_protocol_avg,
+           opt_chain_kernel_normalized_avg,
+           opt_chain_kernel_normalized_avg - opt_chain_avg,
+           ref_chain_protocol_avg / opt_chain_kernel_normalized_avg,
            chain_reps,
            bench_sink);
     printf("hd chain_strategy22_compare avg %s: strategies2_compute=%.2f stragey22_compute=%.2f speedup_compute=%.4fx strategies2_compute_plus_writeback=%.2f stragey22_compute_plus_writeback=%.2f speedup_compute_plus_writeback=%.4fx chain_reps=%d sink=%" PRIu64 "\n",
