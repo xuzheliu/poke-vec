@@ -247,7 +247,8 @@ Correctness check:
 
 Commands:
 
-- Generic step and packed chain: `taskset -c 8 ./build/src/hd/opt/hd-generic-step.test_poke_lvl1 400 30`
+- Generic step kernel-local rows: `taskset -c 8 ./build/src/hd/opt/hd-generic-step.test_poke_lvl1 400 30`
+- Packed chain: see the refreshed subsection command below.
 - Gluing step: `taskset -c 8 ./build/src/hd/opt/hd-gluing-step.test_poke_lvl1 200000`
 
 ### Generic theta evaluation
@@ -310,12 +311,14 @@ comparison baseline.
 ### Packed `(2,2)` chain compute
 
 Command:
-`taskset -c 8 ./build/src/hd/opt/hd-generic-step.test_poke_lvl1 400 30`
+`taskset -c 8 ./build-opt/src/hd/opt/hd-generic-step.test_poke_lvl1 400 100`
 
-Measured on 2026-06-01. Results are the median of five pinned-core runs. The test verifies
-`theta_chain_compute1x()` against the protocol-shaped ref point-evaluation
-path, then times the ref and opt boundaries separately. The stage rows are
-separate microbenchmarks; the measured rows are timed end-to-end in one loop.
+Measured on 2026-06-12. Results below are the arithmetic mean of three
+pinned-core runs; each run reports averages over `chain_reps=100`. The test
+verifies `theta_chain_compute1x()` against the protocol-shaped ref
+point-evaluation path, then times the ref and opt boundaries separately. The
+stage rows are separate microbenchmarks; the measured rows are timed end-to-end
+in one loop.
 
 The ref comparison row is now aligned to the oracle boundary after the six
 special-eval inputs have already been constructed. It measures
@@ -333,20 +336,30 @@ without benchmark-only affine-A self-checks.
 
 | path | cycles/op | speedup vs ref oracle |
 |---|---:|---:|
-| ref `strategy + 6 eval`, cached eval inputs | 18516978.20 | 1.00x |
-| opt `theta_chain_compute1x` + writeback, packed inputs | 3526716.67 | 5.25x |
-| opt prepare inputs + `theta_chain_compute1x` + writeback | 4286783.77 | 4.32x |
+| ref `strategy + 6 eval`, cached eval inputs | 18114293.25 | 1.00x |
+| opt `theta_chain_compute1x` + writeback, packed inputs | 3336850.28 | 5.43x |
+| opt prepare inputs + `theta_chain_compute1x` + writeback | 4210302.71 | 4.30x |
 
 Opt stage split:
 
-| opt stage | cycles/op |
-|---|---:|
-| prepare inputs feeding `theta_chain_compute1x` | 859837.40 |
-| `theta_chain_compute1x` only | 3473916.93 |
-| `theta_chain_writeback_ec_point_52` only | 240.67 |
-| separately timed staged total | 4333995.00 |
-| measured compute + writeback | 3526716.67 |
-| measured prepare + compute + writeback | 4286783.77 |
+The share column is normalized to the measured opt prepare+compute+writeback
+row. Since the stage rows are separate microbenchmarks, they are useful for
+cost attribution but are not expected to sum exactly to the end-to-end measured
+row.
+
+| opt stage | cycles/op | share of measured opt full path |
+|---|---:|---:|
+| prepare inputs feeding `theta_chain_compute1x` | 890361.68 | 21.15% |
+| `theta_chain_compute1x` only | 3312449.43 | 78.67% |
+| `theta_chain_writeback_ec_point_52` only | 213.81 | 0.01% |
+| separately timed staged total | 4203024.92 | 99.83% |
+| measured compute + writeback | 3336850.28 | 79.25% |
+| measured prepare + compute + writeback | 4210302.71 | 100.00% |
+
+The HD/opt cost before entering `theta_chain_compute1x()` is the prepare-input
+stage: 890361.68 cycles/op, or 21.15% of the measured full opt path. As a
+measured end-to-end delta, fullprep over compute+writeback is 873452.43
+cycles/op, or 20.75%.
 
 Vectorized `(2,2)` strategy comparison:
 
@@ -357,44 +370,49 @@ with a different initial gluing prefix (`56, 34, 22, 13` instead of
 `49, 34, 21, 13, 8`).  The measured compute-only timing is noisy at this
 granularity; the end-to-end compute+writeback row is more stable.
 
-| strategy | avg `theta_chain_compute1x` | median `theta_chain_compute1x` | avg compute + writeback | median compute + writeback |
-|---|---:|---:|---:|---:|
-| ref `strategies[2]` | n/a | 3473916.93 | n/a | 3526716.67 |
-| vector `stragey22` | n/a | 3460912.07 | n/a | 3407946.40 |
-| speedup, old/new | n/a | 1.0038x | n/a | 1.0349x |
+| strategy | avg `theta_chain_compute1x` | avg compute + writeback |
+|---|---:|---:|
+| ref `strategies[2]` | 3312449.43 | 3336850.28 |
+| vector `stragey22` | 3293940.91 | 3381784.71 |
+| speedup, old/new | 1.0056x | 0.9867x |
 
-The five pinned-core samples used for this summary are not repeated here; the
-summary table above is the result to compare against future strategy changes.
+The same three `chain_reps=100` runs as the headline packed-chain table above
+were used for this summary.
 
 Ref oracle split:
 
 | ref stage | cycles/op | share |
 |---|---:|---:|
-| `theta_chain_comput_strategy` | 15312885.33 | 82.70% |
-| six `theta_chain_eval_special_case` calls | 3168140.10 | 17.11% |
-| benchmark loop/copy overhead | 1054.20 | 0.01% |
+| `theta_chain_comput_strategy` | 15037193.31 | 83.01% |
+| six `theta_chain_eval_special_case` calls | 3029916.64 | 16.73% |
+| separately timed split total | 18067109.95 | 99.74% |
+| measured `strategy + 6 eval` | 18114293.25 | 100.00% |
 
-The five pinned-core samples used for the headline medians are not repeated
-here. Re-run the command above before treating a small delta as meaningful.
+The split total is 0.25% below the measured end-to-end ref oracle in the same
+three-run refresh, so treat the split as cost attribution rather than a
+replacement for the measured `strategy + 6 eval` row.
 
 Input-preparation diagnostics:
 
+These rows are refreshed from the same three pinned-core command runs; this
+sub-benchmark uses the command's first argument, `reps=400`.
+
 | prepare sub-benchmark | cycles/op |
 |---|---:|
-| full prepare | 881740.79 |
-| kernel/eval RADIX-64 to RADIX-52 conversion | 8665.24 |
-| precomputed point preparation after kernel/eval already RADIX-52 | 917329.06 |
-| 6-way RADIX-64 batch inversion | 113646.51 |
-| 8-way RADIX-64 batch inversion | 115390.42 |
-| 6-way RADIX-52 batch inversion | 82029.65 |
-| RADIX-64 batch inversion plus affine curve coefficients | 112495.20 |
-| x/y recovery in RADIX-64 fixture path | 2010412.07 |
-| x/y RHS without sqrt | 7627.07 |
-| four RADIX-64 square roots, old path | 2004748.48 |
-| two RADIX-64 square roots | 977886.02 |
-| two `1/(2yP)` inversions | 98599.55 |
-| 2-way RADIX-52 y recovery from `P` and `PmQ` | 1473.64 |
-| final RADIX-52 output packing | 4077.49 |
+| full prepare | 886472.86 |
+| kernel/eval RADIX-64 to RADIX-52 conversion | 8717.20 |
+| precomputed point preparation after kernel/eval already RADIX-52 | 879863.67 |
+| 6-way RADIX-64 batch inversion | 107737.38 |
+| 8-way RADIX-64 batch inversion | 109617.43 |
+| 6-way RADIX-52 batch inversion | 79900.29 |
+| RADIX-64 batch inversion plus affine curve coefficients | 107772.53 |
+| x/y recovery in RADIX-64 fixture path | 1985560.29 |
+| x/y RHS without sqrt | 8161.92 |
+| four RADIX-64 square roots, old path | 1981624.35 |
+| two RADIX-64 square roots | 1001304.40 |
+| two `1/(2yP)` inversions | 104413.30 |
+| 2-way RADIX-52 y recovery from `P` and `PmQ` | 1839.58 |
+| final RADIX-52 output packing | 4112.65 |
 
 ### Gluing step interface comparisons
 
@@ -509,21 +527,10 @@ The 2026-06-02 opt refresh improves the total vector/opt protocol sample from
 headline row. The largest movement in this refresh is keygen, with encrypt and
 decrypt close to the earlier opt sample.
 
-Raw 2026-06-02 opt runs:
-
-| run | keygen | encrypt | decrypt |
-|---:|---:|---:|---:|
-| 1 | 43765180.55 | 7841914.36 | 14785831.03 |
-| 2 | 41203960.79 | 7842287.35 | 14901687.45 |
-| 3 | 42753648.16 | 7755697.29 | 14749660.14 |
-| 4 | 42101483.67 | 7692060.00 | 14290495.97 |
-| 5 | 41522761.66 | 7647525.51 | 14743409.52 |
-
 Superseded/diagnostic notes:
 
-- 2026-06-01 pinned ref/opt headline row: scalar/ref was
-  `159675430.96 / 39645676.12 / 57498540.60`; vector/opt was
-  `44370376.14 / 7838768.87 / 14965501.91` for keygen/encrypt/decrypt.
+- 2026-06-01 pinned ref/opt headline row is superseded by the current table
+  above; its vector/opt total was `67174646.92` cycles/op.
 - 2026-05-29 ten-run pinned ref/opt table: same benchmark target as the current
   workspace refresh above, so the full table is not kept here.
 - 2026-05-30 `lazy-reduction` cross-check: unpinned 10-loop diagnostic used to
@@ -556,53 +563,18 @@ Tail split from the same refreshed fixture:
 | `ec_dlog_weil_5_pairing_parallel` | 2420516.40 | `fp2_dlog_5e_4x` | 184191.07 | 2236325.33 | 7.61% |
 | `ec_dlog_weil_35_pairing_parallel` | 7713066.43 | `fp2_dlog_35_4x` | 2324630.00 | 5388436.43 | 30.14% |
 
-Opt front-end profile, before the final `fp2_dlog_*` tail:
-
-| routine | front-end total | prepare | ladder batches | assemble | ladder share |
-|---|---:|---:|---:|---:|---:|
-| `ec_dlog_weil_5_pairing_parallel` | 2144994.87 | 1499221.60 | 515565.00 | 130208.27 | 24.0% |
-| `ec_dlog_weil_35_pairing_parallel` | 5482816.07 | 1560581.47 | 3789538.60 | 132696.00 | 69.1% |
-
 The previous 2026-06-01 row used a lower-digit fixture and is superseded by the
 2026-06-10 refresh above. Older temporary instrumentation that wrapped only the
 10 scalar/vector cubical ladder calls is superseded by the current dlog
 benchmark above and by the standalone `cubical-ladder2x-bench` table, which has
 a clearer fixture boundary.
 
-### POKE lvl1 ref dlog tail and theta detail
-
-Command:
-`taskset -c 8 ./build-codex-ref-detail-profile/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100`, run twice
-
-Build flags: `POKE_BUILD_TYPE=ref`, `POKE_REF_PROFILE=ON`, temporary
-`DLOG_TAIL_PROFILE=1`, and temporary `THETA_STEP_PROFILE=1`.
-
-#### dlog tail: four `fp2_dlog_*` calls
-
-| operation | full dlog stage | full dlog cycles/op | measured tail | tail cycles/op | tail share |
-|---|---|---:|---|---:|---:|
-| keygen | `ec_dlog_weil_35` | 40002088.37 | 4x `fp2_dlog_35` | 13518435.91 | 33.79% |
-| decrypt | `ec_dlog_weil_5` | 8737501.66 | 4x `fp2_dlog_5e` | 1349790.98 | 15.45% |
-
-#### theta strategy and eval aggregate
-
-| operation | op total | `theta_chain_strategy` | 6x `theta_chain_eval_special_case` | strategy+eval | strategy+eval share |
-|---|---:|---:|---:|---:|---:|
-| keygen | 174511881.34 | 17118155.88 | 3304799.71 | 20422955.58 | 11.70% |
-| decrypt | 59871378.55 | 17262461.22 | 3254615.58 | 20517076.79 | 34.27% |
-
-#### theta eval step split
-
-| operation | `eval_P` | `eval_Q` | `eval_PmQ` | `eval_R` | `eval_S` | `eval_RS` | total 6 eval |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| keygen | 576617.78 | 539031.42 | 538459.51 | 566222.24 | 536214.65 | 547031.15 | 3303576.74 |
-| decrypt | 561291.77 | 529630.37 | 530418.64 | 549607.11 | 540868.67 | 542392.32 | 3254208.88 |
-
 ### Ref profiling benchmark: three-stage totals
 
 `poke_lvl1` was refreshed on 2026-05-06 with the detailed profiling build;
 `poke_lvl3` and `poke_lvl5` rows are retained from the previous ref profiling
-run.
+run. These rows are profiling-only ref stage totals; use the POKE lvl1
+scalar-vs-vector table above for current headline protocol totals.
 
 | variant | loops/runs | keygen | enc | dec |
 |---|---|---:|---:|---:|

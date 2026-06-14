@@ -1,5 +1,6 @@
 #include "curve.h"
 #include "curve_extras.h"
+#include "fp431_vec_impl.h"
 #include "fp2_52.h"
 
 #include <assert.h>
@@ -1304,114 +1305,6 @@ dlog_pairing_parallel_52(fp2_t w[5],
     prepare_pairing_input_52(&input, PQ, basis, curve);
     run_vector_ladders(QnP, nP, PnQ, nQ, &input, n, n_bitlen);
     assemble_pairings_52(w, QnP, nP, PnQ, nQ, &input);
-}
-
-void
-dlog_pairing_parallel_profile(fp2_t w[5],
-                              ec_basis_t *PQ,
-                              ec_basis_t *basis,
-                              ec_curve_t *curve,
-                              const digit_t *n,
-                              int n_bitlen,
-                              uint64_t cycles[3])
-{
-    dlog_pairing_input_t input;
-    ec_point_52t QnP[5];
-    ec_point_52t nP[5];
-    ec_point_52t PnQ[5];
-    ec_point_52t nQ[5];
-    uint64_t t0;
-    uint64_t t1;
-    uint64_t t2;
-    uint64_t t3;
-
-    t0 = (uint64_t)cpucycles();
-    prepare_pairing_input(&input, PQ, basis, curve);
-    t1 = (uint64_t)cpucycles();
-    run_vector_ladders(QnP, nP, PnQ, nQ, &input, n, n_bitlen);
-    t2 = (uint64_t)cpucycles();
-    assemble_pairings(w, QnP, nP, PnQ, nQ, &input);
-    t3 = (uint64_t)cpucycles();
-
-    cycles[0] = t1 - t0;
-    cycles[1] = t2 - t1;
-    cycles[2] = t3 - t2;
-}
-
-void
-dlog_prepare_pairing_input_profile(ec_basis_t *PQ,
-                                   ec_basis_t *basis,
-                                   ec_curve_t *curve,
-                                   uint64_t cycles[5])
-{
-    dlog_pairing_input_t in;
-    fp2_t ix[DLOG_POINT_COUNT];
-    fp2_t A;
-    ec_point_t AC;
-    ec_point_t A24;
-    jac_point_t xyP;
-    jac_point_t xyQ;
-    jac_point_t xyP1;
-    jac_point_t xyP2;
-    jac_point_t temp;
-    uint64_t t0;
-    uint64_t t1;
-    uint64_t t2;
-    uint64_t t3;
-    uint64_t t4;
-    uint64_t t5;
-
-    t0 = (uint64_t)cpucycles();
-    normalize_curve_A(&A, curve);
-    fp2_64to52_local(&in.A52, &A);
-
-    fp2_copy(&AC.x, &curve->A);
-    fp2_copy(&AC.z, &curve->C);
-    A24_from_AC(&A24, &AC);
-    fp2_64to52_local(&in.A2452, &A24.x);
-    t1 = (uint64_t)cpucycles();
-
-    lift_two_bases(&xyP, &xyQ, &xyP1, &xyP2, PQ, basis, curve);
-    t2 = (uint64_t)cpucycles();
-
-    jac_neg(&temp, &xyP1);
-    ADD(&temp, &temp, &xyP, curve);
-    jac_to_xz(&in.PmP1, &temp);
-    jac_neg(&temp, &xyP2);
-    ADD(&temp, &temp, &xyP, curve);
-    jac_to_xz(&in.PmP2, &temp);
-    jac_neg(&temp, &xyQ);
-    ADD(&temp, &temp, &xyP1, curve);
-    jac_to_xz(&in.P1mQ, &temp);
-    jac_neg(&temp, &xyQ);
-    ADD(&temp, &temp, &xyP2, curve);
-    jac_to_xz(&in.P2mQ, &temp);
-
-    in.point[DLOG_POINT_P] = &PQ->P;
-    in.point[DLOG_POINT_Q] = &PQ->Q;
-    in.point[DLOG_POINT_P1] = &basis->P;
-    in.point[DLOG_POINT_P2] = &basis->Q;
-    in.point[DLOG_POINT_PMQ] = &PQ->PmQ;
-    in.point[DLOG_POINT_PMP1] = &in.PmP1;
-    in.point[DLOG_POINT_P1MQ] = &in.P1mQ;
-    in.point[DLOG_POINT_PMP2] = &in.PmP2;
-    in.point[DLOG_POINT_P2MQ] = &in.P2mQ;
-    t3 = (uint64_t)cpucycles();
-
-    normalize_points_i(in.point, ix, DLOG_POINT_COUNT);
-    t4 = (uint64_t)cpucycles();
-
-    for (int i = 0; i < DLOG_POINT_COUNT; i++) {
-        ec64to52(&in.point52[i], in.point[i]);
-        fp2_64to52_local(&in.ix52[i], &ix[i]);
-    }
-    t5 = (uint64_t)cpucycles();
-
-    cycles[0] = t1 - t0;
-    cycles[1] = t2 - t1;
-    cycles[2] = t3 - t2;
-    cycles[3] = t4 - t3;
-    cycles[4] = t5 - t4;
 }
 
 void

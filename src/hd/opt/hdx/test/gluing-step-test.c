@@ -1,5 +1,6 @@
 #include <bench.h>
 #include <curve.h>
+#include <fp431_vec_impl.h>
 #include <hd.h>
 #include <hd_opt.h>
 #include <theta_isogenies.h>

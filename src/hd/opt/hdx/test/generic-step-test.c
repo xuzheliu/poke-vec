@@ -1,5 +1,6 @@
 #include <bench.h>
 #include <curve.h>
+#include <fp431_vec_impl.h>
 #include <ec_params.h>
 #include <hd.h>
 #include <hd_opt.h>
@@ -56,14 +57,6 @@ typedef struct hd_chain_fixture_t {
     fp8_52 xP;
     fp8_52 yP;
 } hd_chain_fixture_t;
-
-typedef struct ref_chain_breakdown_t {
-    uint64_t strategy;
-    uint64_t lift_basis;
-    uint64_t jacobian_add;
-    uint64_t jac_to_xz;
-    uint64_t theta_eval;
-} ref_chain_breakdown_t;
 
 static fp2_t *
 theta_coord(theta_point_t *P, int idx)
@@ -1248,9 +1241,8 @@ check_theta_chain_writeback_ec_point_52(const theta_point_t P[EVAL_POINTS],
 }
 
 static void
-make_protocol_eval_inputs_profile(theta_couple_point_t eval_input[CHAIN_EVAL_POINTS],
-                                  const theta_couple_curve_t *E12,
-                                  ref_chain_breakdown_t *profile)
+make_protocol_eval_inputs(theta_couple_point_t eval_input[CHAIN_EVAL_POINTS],
+                          const theta_couple_curve_t *E12)
 {
     ec_curve_t curve = E12->E1;
     jac_point_t P, Q, R, S, X, Y, T;
@@ -1259,7 +1251,6 @@ make_protocol_eval_inputs_profile(theta_couple_point_t eval_input[CHAIN_EVAL_POI
     ec_basis_t tmp_basis;
     ec_basis_t eval_points, imPQ23x;
     ec_basis_t RS;
-    int64_t start = 0;
 
     copy_point(&E0_two.P, &BASIS_EVEN.P);
     copy_point(&E0_two.Q, &BASIS_EVEN.Q);
@@ -1280,25 +1271,13 @@ make_protocol_eval_inputs_profile(theta_couple_point_t eval_input[CHAIN_EVAL_POI
     (void)Q;
     (void)tmp_basis;
     (void)imPQ23x;
-    if (profile != NULL) {
-        start = cpucycles();
-    }
     lift_basis(&R, &S, &E0_three, &curve);
     lift_basis(&X, &Y, &E0_five, &curve);
-    if (profile != NULL) {
-        profile->lift_basis += (uint64_t)(cpucycles() - start);
-    }
 
-    if (profile != NULL) {
-        start = cpucycles();
-    }
     ADD(&P23x, &R, &X, &curve);
     ADD(&Q23x, &S, &Y, &curve);
     jac_neg(&T, &Q23x);
     ADD(&PmQ23x, &P23x, &T, &curve);
-    if (profile != NULL) {
-        profile->jacobian_add += (uint64_t)(cpucycles() - start);
-    }
 
     jac_to_xz(&eval_points.P, &P23x);
     jac_to_xz(&eval_points.Q, &Q23x);
@@ -1319,91 +1298,6 @@ make_protocol_eval_inputs_profile(theta_couple_point_t eval_input[CHAIN_EVAL_POI
     copy_point(&eval_input[4].P2, &RS.Q);
     ec_set_zero(&eval_input[5].P1);
     copy_point(&eval_input[5].P2, &RS.PmQ);
-}
-
-static void
-make_protocol_eval_inputs_bench_profile(theta_couple_point_t eval_input[CHAIN_EVAL_POINTS],
-                                        const theta_couple_curve_t *E12,
-                                        const theta_couple_point_t cached_eval_input[CHAIN_EVAL_POINTS],
-                                        ref_chain_breakdown_t *profile)
-{
-    ec_curve_t curve = E12->E1;
-    jac_point_t P, Q, R, S, X, Y, T;
-    jac_point_t P23x, Q23x, PmQ23x;
-    ec_basis_t E0_two, E0_three, E0_five;
-    ec_basis_t tmp_basis;
-    ec_basis_t eval_points, imPQ23x;
-    int64_t start = 0;
-
-    copy_point(&E0_two.P, &BASIS_EVEN.P);
-    copy_point(&E0_two.Q, &BASIS_EVEN.Q);
-    copy_point(&E0_two.PmQ, &BASIS_EVEN.PmQ);
-    copy_point(&tmp_basis.P, &E0_two.P);
-    copy_point(&tmp_basis.Q, &E0_two.Q);
-    copy_point(&tmp_basis.PmQ, &E0_two.PmQ);
-
-    copy_point(&E0_three.P, &BASIS_THREE.P);
-    copy_point(&E0_three.Q, &BASIS_THREE.Q);
-    copy_point(&E0_three.PmQ, &BASIS_THREE.PmQ);
-    copy_point(&E0_five.P, &BASIS_C.P);
-    copy_point(&E0_five.Q, &BASIS_C.Q);
-    copy_point(&E0_five.PmQ, &BASIS_C.PmQ);
-
-    // lift_basis(&P, &Q, &E0_two, curve);
-    (void)P;
-    (void)Q;
-    (void)tmp_basis;
-    (void)imPQ23x;
-    if (profile != NULL) {
-        start = cpucycles();
-    }
-    lift_basis(&R, &S, &E0_three, &curve);
-    lift_basis(&X, &Y, &E0_five, &curve);
-    if (profile != NULL) {
-        profile->lift_basis += (uint64_t)(cpucycles() - start);
-    }
-
-    if (profile != NULL) {
-        start = cpucycles();
-    }
-    ADD(&P23x, &R, &X, &curve);
-    ADD(&Q23x, &S, &Y, &curve);
-    jac_neg(&T, &Q23x);
-    ADD(&PmQ23x, &P23x, &T, &curve);
-    if (profile != NULL) {
-        profile->jacobian_add += (uint64_t)(cpucycles() - start);
-    }
-
-    if (profile != NULL) {
-        start = cpucycles();
-    }
-    jac_to_xz(&eval_points.P, &P23x);
-    jac_to_xz(&eval_points.Q, &Q23x);
-    jac_to_xz(&eval_points.PmQ, &PmQ23x);
-    if (profile != NULL) {
-        profile->jac_to_xz += (uint64_t)(cpucycles() - start);
-    }
-
-    copy_point(&eval_input[0].P1, &eval_points.P);
-    ec_set_zero(&eval_input[0].P2);
-    copy_point(&eval_input[1].P1, &eval_points.Q);
-    ec_set_zero(&eval_input[1].P2);
-    copy_point(&eval_input[2].P1, &eval_points.PmQ);
-    ec_set_zero(&eval_input[2].P2);
-
-    ec_set_zero(&eval_input[3].P1);
-    copy_point(&eval_input[3].P2, &cached_eval_input[3].P2);
-    ec_set_zero(&eval_input[4].P1);
-    copy_point(&eval_input[4].P2, &cached_eval_input[4].P2);
-    ec_set_zero(&eval_input[5].P1);
-    copy_point(&eval_input[5].P2, &cached_eval_input[5].P2);
-}
-
-static void
-make_protocol_eval_inputs(theta_couple_point_t eval_input[CHAIN_EVAL_POINTS],
-                          const theta_couple_curve_t *E12)
-{
-    make_protocol_eval_inputs_profile(eval_input, E12, NULL);
 }
 
 static int
@@ -2234,101 +2128,24 @@ bench_ref_chain_six_eval(const hd_chain_fixture_t *fixture, int reps)
 }
 
 static uint64_t
-bench_ref_chain_protocol_eval(const hd_chain_fixture_t *fixture, int reps)
+bench_ref_chain_strategy_six_eval(const hd_chain_fixture_t *fixture, int reps)
 {
     int64_t start = cpucycles();
 
     for (int r = 0; r < reps; r++) {
         theta_chain_t chain;
-        theta_couple_curve_t E12 = fixture->E12;
-        theta_couple_point_t eval_input[CHAIN_EVAL_POINTS];
         theta_couple_point_t out[CHAIN_EVAL_POINTS];
 
         if (!run_ref_chain(&chain, fixture)) {
             bench_sink ^= 1;
             continue;
         }
-        make_protocol_eval_inputs(eval_input, &E12);
-        for (int point = 0; point < CHAIN_EVAL_POINTS; point++) {
-            theta_couple_point_t input = eval_input[point];
-            theta_chain_eval_special_case(&out[point], &chain, &input, &E12);
-        }
+        eval_ref_chain(out, &chain, fixture);
         bench_sink ^= out[0].P1.x.re[0];
         bench_sink ^= out[CHAIN_EVAL_POINTS - 1].P1.x.re[0];
         free_theta_chain(&chain);
     }
     return (uint64_t)(cpucycles() - start);
-}
-
-static uint64_t
-bench_ref_chain_protocol_eval_breakdown(const hd_chain_fixture_t *fixture,
-                                        int reps,
-                                        ref_chain_breakdown_t *profile)
-{
-    int64_t total_start;
-
-    memset(profile, 0, sizeof(*profile));
-    total_start = cpucycles();
-    for (int r = 0; r < reps; r++) {
-        theta_chain_t chain;
-        theta_couple_curve_t E12 = fixture->E12;
-        theta_couple_point_t eval_input[CHAIN_EVAL_POINTS];
-        theta_couple_point_t out[CHAIN_EVAL_POINTS];
-        int64_t start;
-
-        start = cpucycles();
-        if (!run_ref_chain(&chain, fixture)) {
-            bench_sink ^= 1;
-            continue;
-        }
-        profile->strategy += (uint64_t)(cpucycles() - start);
-
-        make_protocol_eval_inputs_bench_profile(eval_input, &E12, fixture->eval_input, profile);
-
-        start = cpucycles();
-        for (int point = 0; point < CHAIN_EVAL_POINTS; point++) {
-            theta_couple_point_t input = eval_input[point];
-            theta_chain_eval_special_case(&out[point], &chain, &input, &E12);
-        }
-        profile->theta_eval += (uint64_t)(cpucycles() - start);
-
-        bench_sink ^= out[0].P1.x.re[0];
-        bench_sink ^= out[CHAIN_EVAL_POINTS - 1].P1.x.re[0];
-        free_theta_chain(&chain);
-    }
-    return (uint64_t)(cpucycles() - total_start);
-}
-
-static uint64_t
-bench_ref_chain_oracle_eval_breakdown(const hd_chain_fixture_t *fixture,
-                                      int reps,
-                                      ref_chain_breakdown_t *profile)
-{
-    int64_t total_start;
-
-    memset(profile, 0, sizeof(*profile));
-    total_start = cpucycles();
-    for (int r = 0; r < reps; r++) {
-        theta_chain_t chain;
-        theta_couple_point_t out[CHAIN_EVAL_POINTS];
-        int64_t start;
-
-        start = cpucycles();
-        if (!run_ref_chain(&chain, fixture)) {
-            bench_sink ^= 1;
-            continue;
-        }
-        profile->strategy += (uint64_t)(cpucycles() - start);
-
-        start = cpucycles();
-        eval_ref_chain(out, &chain, fixture);
-        profile->theta_eval += (uint64_t)(cpucycles() - start);
-
-        bench_sink ^= out[0].P1.x.re[0];
-        bench_sink ^= out[CHAIN_EVAL_POINTS - 1].P1.x.re[0];
-        free_theta_chain(&chain);
-    }
-    return (uint64_t)(cpucycles() - total_start);
 }
 
 static uint64_t
@@ -3739,7 +3556,6 @@ main(int argc, char **argv)
     theta_point_t dbl_ref[4];
     theta_structure_t A[4];
     hd_chain_fixture_t chain_fixture;
-    ref_chain_breakdown_t ref_chain_breakdown;
     theta_point_2x52_t P2[4], I2[4], O2[4], O2_4wrap[4], O2_8wrap[4];
     vfp2_t M2[4];
     vfp2_t A2_dual[2], A2_null[2];
@@ -4025,8 +3841,12 @@ main(int argc, char **argv)
         bench_codomain_1x8x1x1w(&T8, &D8.c, 0, 1, codomain_reps);
     uint64_t codomain_1x4_3m4_cached_cycles =
         bench_codomain_1x4x2x1w_3m4(&T8, &D8.c, 0, 1, codomain_reps);
-    uint64_t ref_chain_protocol_cycles =
-        bench_ref_chain_oracle_eval_breakdown(&chain_fixture, chain_reps, &ref_chain_breakdown);
+    uint64_t ref_chain_strategy_cycles =
+        bench_ref_chain_strategy(&chain_fixture, chain_reps);
+    uint64_t ref_chain_six_eval_cycles =
+        bench_ref_chain_six_eval(&chain_fixture, chain_reps);
+    uint64_t ref_chain_strategy_six_eval_cycles =
+        bench_ref_chain_strategy_six_eval(&chain_fixture, chain_reps);
     uint64_t opt_chain_compute_cycles = bench_opt_theta_chain_compute1x(&chain_fixture, chain_reps);
     uint64_t opt_chain_stragey22_compute_cycles =
         bench_opt_theta_chain_compute1x_strategy(&chain_fixture, chain_reps, stragey22);
@@ -4043,18 +3863,9 @@ main(int argc, char **argv)
         bench_opt_theta_chain_kernel_normalized_compute1x_writeback(&chain_fixture, chain_reps);
     uint64_t opt_chain_prepare_cycles =
         bench_opt_theta_chain_prepare_compute1x_writeback(&chain_fixture, chain_reps);
-    double ref_chain_protocol_avg = (double)ref_chain_protocol_cycles / (double)chain_reps;
-    double ref_chain_strategy_avg = (double)ref_chain_breakdown.strategy / (double)chain_reps;
-    double ref_chain_lift_basis_avg = (double)ref_chain_breakdown.lift_basis / (double)chain_reps;
-    double ref_chain_jacobian_add_avg = (double)ref_chain_breakdown.jacobian_add / (double)chain_reps;
-    double ref_chain_jac_to_xz_avg = (double)ref_chain_breakdown.jac_to_xz / (double)chain_reps;
-    double ref_chain_theta_eval_avg = (double)ref_chain_breakdown.theta_eval / (double)chain_reps;
-    double ref_chain_other_avg = ref_chain_protocol_avg
-                                 - ref_chain_strategy_avg
-                                 - ref_chain_lift_basis_avg
-                                 - ref_chain_jacobian_add_avg
-                                 - ref_chain_jac_to_xz_avg
-                                 - ref_chain_theta_eval_avg;
+    double ref_chain_strategy_avg = (double)ref_chain_strategy_cycles / (double)chain_reps;
+    double ref_chain_six_eval_avg = (double)ref_chain_six_eval_cycles / (double)chain_reps;
+    double ref_chain_strategy_six_eval_avg = (double)ref_chain_strategy_six_eval_cycles / (double)chain_reps;
     double opt_chain_compute_avg = (double)opt_chain_compute_cycles / (double)chain_reps;
     double opt_chain_stragey22_compute_avg =
         (double)opt_chain_stragey22_compute_cycles / (double)chain_reps;
@@ -4069,6 +3880,8 @@ main(int argc, char **argv)
     double opt_chain_prepare_avg = (double)opt_chain_prepare_cycles / (double)chain_reps;
     double opt_chain_stage_sum_avg =
         opt_chain_prepare_input_avg + opt_chain_compute_avg + opt_chain_writeback_avg;
+    double opt_chain_stage_vs_measured_delta_pct =
+        100.0 * (opt_chain_stage_sum_avg - opt_chain_prepare_avg) / opt_chain_prepare_avg;
     const int prepare_breakdown_reps = reps;
     uint64_t prep_full_cycles =
         bench_opt_theta_chain_prepare_compute1x_inputs(&chain_fixture, prepare_breakdown_reps);
@@ -4228,26 +4041,38 @@ main(int argc, char **argv)
            (double)codomain_1x4_3m4_cached_cycles / (double)codomain_1x8_cached_cycles,
            codomain_reps,
            bench_sink);
-    printf("hd chain_compute avg %s: ref_oracle_strategy_plus_6eval=%.2f opt_radix52_chain_plus_writeback=%.2f speedup_vs_ref_oracle=%.2fx chain_reps=%d sink=%" PRIu64 "\n",
+    printf("hd chain_compute avg %s: ref_strategy_6eval=%.2f opt_radix52_chain_plus_writeback=%.2f speedup_vs_ref_strategy_6eval=%.2fx chain_reps=%d sink=%" PRIu64 "\n",
            BENCH_UNITS,
-           ref_chain_protocol_avg,
+           ref_chain_strategy_six_eval_avg,
            opt_chain_avg,
-           ref_chain_protocol_avg / opt_chain_avg,
+           ref_chain_strategy_six_eval_avg / opt_chain_avg,
            chain_reps,
            bench_sink);
-    printf("hd chain_compute_fixed52 avg %s: ref_oracle_strategy_plus_6eval=%.2f opt_prepare52_plus_theta_chain_compute1x=%.2f speedup_vs_ref_oracle=%.2fx chain_reps=%d sink=%" PRIu64 "\n",
+    printf("hd chain_ref_split avg %s: theta_chain_comput_strategy=%.2f six_theta_chain_eval_special_case=%.2f split_total=%.2f measured_strategy_6eval=%.2f split_vs_measured_delta_pct=%.2f strategy_share_vs_measured=%.2f six_eval_share_vs_measured=%.2f chain_reps=%d sink=%" PRIu64 "\n",
            BENCH_UNITS,
-           ref_chain_protocol_avg,
+           ref_chain_strategy_avg,
+           ref_chain_six_eval_avg,
+           ref_chain_strategy_avg + ref_chain_six_eval_avg,
+           ref_chain_strategy_six_eval_avg,
+           100.0 * (ref_chain_strategy_avg + ref_chain_six_eval_avg - ref_chain_strategy_six_eval_avg) /
+               ref_chain_strategy_six_eval_avg,
+           100.0 * ref_chain_strategy_avg / ref_chain_strategy_six_eval_avg,
+           100.0 * ref_chain_six_eval_avg / ref_chain_strategy_six_eval_avg,
+           chain_reps,
+           bench_sink);
+    printf("hd chain_compute_fixed52 avg %s: ref_strategy_6eval=%.2f opt_prepare52_plus_theta_chain_compute1x=%.2f speedup_vs_ref_strategy_6eval=%.2fx chain_reps=%d sink=%" PRIu64 "\n",
+           BENCH_UNITS,
+           ref_chain_strategy_six_eval_avg,
            opt_chain_prepare52_compute_avg,
-           ref_chain_protocol_avg / opt_chain_prepare52_compute_avg,
+           ref_chain_strategy_six_eval_avg / opt_chain_prepare52_compute_avg,
            chain_reps,
            bench_sink);
-    printf("hd chain_compute_kernel_normalized avg %s: ref_oracle_strategy_plus_6eval=%.2f opt_kernel_normalize_plus_radix52_chain_plus_writeback=%.2f opt_kernel_normalize_over_chain_only=%.2f speedup_vs_ref_oracle=%.2fx chain_reps=%d sink=%" PRIu64 "\n",
+    printf("hd chain_compute_kernel_normalized avg %s: ref_strategy_6eval=%.2f opt_kernel_normalize_plus_radix52_chain_plus_writeback=%.2f opt_kernel_normalize_over_chain_only=%.2f speedup_vs_ref_strategy_6eval=%.2fx chain_reps=%d sink=%" PRIu64 "\n",
            BENCH_UNITS,
-           ref_chain_protocol_avg,
+           ref_chain_strategy_six_eval_avg,
            opt_chain_kernel_normalized_avg,
            opt_chain_kernel_normalized_avg - opt_chain_avg,
-           ref_chain_protocol_avg / opt_chain_kernel_normalized_avg,
+           ref_chain_strategy_six_eval_avg / opt_chain_kernel_normalized_avg,
            chain_reps,
            bench_sink);
     printf("hd chain_strategy22_compare avg %s: strategies2_compute=%.2f stragey22_compute=%.2f speedup_compute=%.4fx strategies2_compute_plus_writeback=%.2f stragey22_compute_plus_writeback=%.2f speedup_compute_plus_writeback=%.4fx chain_reps=%d sink=%" PRIu64 "\n",
@@ -4260,7 +4085,7 @@ main(int argc, char **argv)
            opt_chain_avg / opt_chain_stragey22_avg,
            chain_reps,
            bench_sink);
-    printf("hd chain_compute_stages avg %s: prepare64_full_inputs=%.2f prepare52_inputs=%.2f theta_chain_compute1x=%.2f writeback=%.2f fullprep_staged_total=%.2f measured_prepare52_plus_compute1x=%.2f measured_compute_plus_writeback=%.2f measured_fullprep_plus_compute_plus_writeback=%.2f speedup_prepare52_compute_vs_ref_oracle=%.2fx speedup_fullprep_staged_vs_ref_oracle=%.2fx speedup_measured_fullprep_vs_ref_oracle=%.2fx chain_reps=%d sink=%" PRIu64 "\n",
+    printf("hd chain_compute_stages avg %s: prepare64_full_inputs=%.2f prepare52_inputs=%.2f theta_chain_compute1x=%.2f writeback=%.2f fullprep_staged_estimate=%.2f measured_prepare52_plus_compute1x=%.2f measured_compute_plus_writeback=%.2f measured_fullprep_plus_compute_plus_writeback=%.2f staged_vs_measured_delta_pct=%.2f speedup_prepare52_compute_vs_ref_strategy_6eval=%.2fx speedup_fullprep_staged_vs_ref_strategy_6eval=%.2fx speedup_measured_fullprep_vs_ref_strategy_6eval=%.2fx chain_reps=%d sink=%" PRIu64 "\n",
            BENCH_UNITS,
            opt_chain_prepare_input_avg,
            prep_precomputed_points_avg,
@@ -4270,35 +4095,19 @@ main(int argc, char **argv)
            opt_chain_prepare52_compute_avg,
            opt_chain_avg,
            opt_chain_prepare_avg,
-           ref_chain_protocol_avg / opt_chain_prepare52_compute_avg,
-           ref_chain_protocol_avg / opt_chain_stage_sum_avg,
-           ref_chain_protocol_avg / opt_chain_prepare_avg,
+           opt_chain_stage_vs_measured_delta_pct,
+           ref_chain_strategy_six_eval_avg / opt_chain_prepare52_compute_avg,
+           ref_chain_strategy_six_eval_avg / opt_chain_stage_sum_avg,
+           ref_chain_strategy_six_eval_avg / opt_chain_prepare_avg,
            chain_reps,
            bench_sink);
-    printf("hd ref_chain_breakdown avg %s: total=%.2f strategy=%.2f strategy_pct=%.2f lift_basis=%.2f lift_basis_pct=%.2f jacobian_add=%.2f jacobian_add_pct=%.2f jac_to_xz=%.2f jac_to_xz_pct=%.2f theta_eval=%.2f theta_eval_pct=%.2f other_setup=%.2f other_setup_pct=%.2f chain_reps=%d sink=%" PRIu64 "\n",
+    printf("hd chain_compute_fullprep avg %s: ref_strategy_6eval=%.2f opt_prepare_inputs=%.2f opt_prepare_pack_plus_radix52_chain_plus_writeback=%.2f opt_fullprep_over_chain_only=%.2f speedup_vs_ref_strategy_6eval=%.2fx chain_reps=%d sink=%" PRIu64 "\n",
            BENCH_UNITS,
-           ref_chain_protocol_avg,
-           ref_chain_strategy_avg,
-           100.0 * ref_chain_strategy_avg / ref_chain_protocol_avg,
-           ref_chain_lift_basis_avg,
-           100.0 * ref_chain_lift_basis_avg / ref_chain_protocol_avg,
-           ref_chain_jacobian_add_avg,
-           100.0 * ref_chain_jacobian_add_avg / ref_chain_protocol_avg,
-           ref_chain_jac_to_xz_avg,
-           100.0 * ref_chain_jac_to_xz_avg / ref_chain_protocol_avg,
-           ref_chain_theta_eval_avg,
-           100.0 * ref_chain_theta_eval_avg / ref_chain_protocol_avg,
-           ref_chain_other_avg,
-           100.0 * ref_chain_other_avg / ref_chain_protocol_avg,
-           chain_reps,
-           bench_sink);
-    printf("hd chain_compute_fullprep avg %s: ref_oracle_strategy_plus_6eval=%.2f opt_prepare_inputs=%.2f opt_prepare_pack_plus_radix52_chain_plus_writeback=%.2f opt_fullprep_over_chain_only=%.2f speedup_vs_ref_oracle=%.2fx chain_reps=%d sink=%" PRIu64 "\n",
-           BENCH_UNITS,
-           ref_chain_protocol_avg,
+           ref_chain_strategy_six_eval_avg,
            opt_chain_prepare_input_avg,
            opt_chain_prepare_avg,
            opt_chain_prepare_avg - opt_chain_avg,
-           ref_chain_protocol_avg / opt_chain_prepare_avg,
+           ref_chain_strategy_six_eval_avg / opt_chain_prepare_avg,
            chain_reps,
            bench_sink);
     printf("hd chain_prepare_breakdown avg %s: full_prepare=%.2f kernel_eval_64to52=%.2f precomputed_points_prepare=%.2f batch_inv64_only=%.2f batch_inv8_64_only=%.2f batch_inv52_only=%.2f batch_inv_affine64=%.2f xy_recover64=%.2f xy_rhs64_no_sqrt=%.2f sqrt4_64_old=%.2f sqrt2_64=%.2f inv2yp64=%.2f recover2_52=%.2f output52_pack=%.2f saved_if_kernel_eval_already_52=%.2f remaining_if_kernel_eval_already_52=%.2f inv52_minus_inv64=%.2f reps=%d sink=%" PRIu64 "\n",

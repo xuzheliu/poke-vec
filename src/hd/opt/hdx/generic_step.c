@@ -1,4 +1,5 @@
 #include "hd_opt.h"
+#include "fp431_vec_impl.h"
 
 static void
 theta_pair_hadamard_8x1x1w(vfp2_t *r, const vfp2_t *a)

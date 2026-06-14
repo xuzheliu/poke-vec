@@ -38,7 +38,6 @@ src/poke/opt/
 - `POKE_BUILD_TYPE=opt` wires this path for `poke_lvl1`.
 - Opt tests add AVX-512 flags and include scalar plus vector EC/GF/HD headers.
 - `poke-test_poke_lvl1` and `poke-kem-test_poke_lvl1` reuse reference test sources but link the optimized POKE implementation.
-- `poke-encrypt-profile_poke_lvl1` is a diagnostic executable built with `POKE_ENCRYPT_PROFILE=1`; it is not registered as a default ctest.
 - `pokex/poke.c` calls `theta_chain_compute1x()` / `theta_chain_writeback_ec_point_52()` for packed HD chain work and `ec_dlog_weil_*_pairing_parallel_52()` for odd-Weil dlog in the lvl1 opt path.
 
 ## REGRESSION TESTS

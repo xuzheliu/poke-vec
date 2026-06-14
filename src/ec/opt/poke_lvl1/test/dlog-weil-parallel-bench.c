@@ -1,4 +1,5 @@
 #include "curve.h"
+#include "fp431_vec_impl.h"
 
 #include <bench.h>
 #include <biextension.h>
@@ -18,17 +19,6 @@
 
 bool fp2_dlog_5e_4x(digit_t *scal[4], const fp2_t f[4], const fp2_t *g, int e);
 bool fp2_dlog_35_4x(digit_t *scal[4], const fp2_t f[4], const fp2_t *g);
-void dlog_pairing_parallel_profile(fp2_t w[5],
-                                   ec_basis_t *PQ,
-                                   ec_basis_t *basis,
-                                   ec_curve_t *curve,
-                                   const digit_t *n,
-                                   int n_bitlen,
-                                   uint64_t cycles[3]);
-void dlog_prepare_pairing_input_profile(ec_basis_t *PQ,
-                                        ec_basis_t *basis,
-                                        ec_curve_t *curve,
-                                        uint64_t cycles[5]);
 void weil_odd(fp2_t *r,
               const digit_t *n,
               const int n_bitlen,
@@ -307,89 +297,6 @@ bench_fp2_dlog_35_4x_only(const fp2_t w[5], int outer_loops, int inner_loops, ui
 
         runs[i] = (uint64_t)cpucycles() - start;
         checksum = mix_u64(checksum, checksum_scalars(p1, q1, p2, q2));
-    }
-
-    return checksum;
-}
-
-static uint64_t
-bench_pairing_front_profile(const dlog_bench_fixture_t *fixture,
-                            const digit_t *n,
-                            int n_bitlen,
-                            int outer_loops,
-                            int inner_loops,
-                            uint64_t *prepare_runs,
-                            uint64_t *ladder_runs,
-                            uint64_t *assemble_runs)
-{
-    uint64_t checksum = 0;
-
-    for (int i = 0; i < outer_loops; i++) {
-        uint64_t prepare = 0;
-        uint64_t ladder = 0;
-        uint64_t assemble = 0;
-        fp2_t w[5];
-
-        for (int j = 0; j < inner_loops; j++) {
-            ec_basis_t PQ = fixture->PQ;
-            ec_basis_t basis = fixture->basis;
-            ec_curve_t curve = fixture->curve;
-            uint64_t cycles[3];
-
-            dlog_pairing_parallel_profile(w, &PQ, &basis, &curve, n, n_bitlen, cycles);
-            prepare += cycles[0];
-            ladder += cycles[1];
-            assemble += cycles[2];
-        }
-
-        prepare_runs[i] = prepare;
-        ladder_runs[i] = ladder;
-        assemble_runs[i] = assemble;
-        checksum = mix_u64(checksum, checksum_fp2s(w));
-    }
-
-    return checksum;
-}
-
-static uint64_t
-bench_prepare_profile(const dlog_bench_fixture_t *fixture,
-                      int outer_loops,
-                      int inner_loops,
-                      uint64_t *curve_runs,
-                      uint64_t *lift_runs,
-                      uint64_t *diff_runs,
-                      uint64_t *normalize_runs,
-                      uint64_t *pack_runs)
-{
-    uint64_t checksum = 0;
-
-    for (int i = 0; i < outer_loops; i++) {
-        uint64_t curve_cycles = 0;
-        uint64_t lift_cycles = 0;
-        uint64_t diff_cycles = 0;
-        uint64_t normalize_cycles = 0;
-        uint64_t pack_cycles = 0;
-
-        for (int j = 0; j < inner_loops; j++) {
-            ec_basis_t PQ = fixture->PQ;
-            ec_basis_t basis = fixture->basis;
-            ec_curve_t curve = fixture->curve;
-            uint64_t cycles[5];
-
-            dlog_prepare_pairing_input_profile(&PQ, &basis, &curve, cycles);
-            curve_cycles += cycles[0];
-            lift_cycles += cycles[1];
-            diff_cycles += cycles[2];
-            normalize_cycles += cycles[3];
-            pack_cycles += cycles[4];
-        }
-
-        curve_runs[i] = curve_cycles;
-        lift_runs[i] = lift_cycles;
-        diff_runs[i] = diff_cycles;
-        normalize_runs[i] = normalize_cycles;
-        pack_runs[i] = pack_cycles;
-        checksum = mix_u64(checksum, curve_cycles ^ lift_cycles ^ diff_cycles ^ normalize_cycles ^ pack_cycles);
     }
 
     return checksum;
@@ -687,53 +594,6 @@ print_split_row(const char *name, double total, double dlog)
            100.0 * dlog / total);
 }
 
-static void
-print_front_profile_row(const char *name, double prepare, double ladder, double assemble, uint64_t checksum)
-{
-    const double total = prepare + ladder + assemble;
-
-    printf("  %-34s total=%12.2f checksum=%016llx\n",
-           name,
-           total,
-           (unsigned long long)checksum);
-    printf("    prepare=%12.2f (%5.1f%%) ladder=%12.2f (%5.1f%%) assemble=%12.2f (%5.1f%%)\n",
-           prepare,
-           100.0 * prepare / total,
-           ladder,
-           100.0 * ladder / total,
-           assemble,
-           100.0 * assemble / total);
-}
-
-static void
-print_prepare_profile_row(const char *name,
-                          double curve,
-                          double lift,
-                          double diff,
-                          double normalize,
-                          double pack,
-                          uint64_t checksum)
-{
-    const double total = curve + lift + diff + normalize + pack;
-
-    printf("  %-34s total=%12.2f checksum=%016llx\n",
-           name,
-           total,
-           (unsigned long long)checksum);
-    printf("    curve=%12.2f (%5.1f%%) lift=%12.2f (%5.1f%%) diff=%12.2f (%5.1f%%)\n",
-           curve,
-           100.0 * curve / total,
-           lift,
-           100.0 * lift / total,
-           diff,
-           100.0 * diff / total);
-    printf("    normalize=%8.2f (%5.1f%%) pack=%12.2f (%5.1f%%)\n",
-           normalize,
-           100.0 * normalize / total,
-           pack,
-           100.0 * pack / total);
-}
-
 int
 main(int argc, char **argv)
 {
@@ -751,17 +611,6 @@ main(int argc, char **argv)
     uint64_t dlog35_runs[MAX_OUTER_LOOPS];
     uint64_t mp5_runs[MAX_OUTER_LOOPS];
     uint64_t mp35_runs[MAX_OUTER_LOOPS];
-    uint64_t prep5_runs[MAX_OUTER_LOOPS];
-    uint64_t ladder5_runs[MAX_OUTER_LOOPS];
-    uint64_t assemble5_runs[MAX_OUTER_LOOPS];
-    uint64_t prep35_runs[MAX_OUTER_LOOPS];
-    uint64_t ladder35_runs[MAX_OUTER_LOOPS];
-    uint64_t assemble35_runs[MAX_OUTER_LOOPS];
-    uint64_t prep_curve_runs[MAX_OUTER_LOOPS];
-    uint64_t prep_lift_runs[MAX_OUTER_LOOPS];
-    uint64_t prep_diff_runs[MAX_OUTER_LOOPS];
-    uint64_t prep_normalize_runs[MAX_OUTER_LOOPS];
-    uint64_t prep_pack_runs[MAX_OUTER_LOOPS];
 
     if (argc > 1) {
         outer_loops = atoi(argv[1]);
@@ -796,33 +645,6 @@ main(int argc, char **argv)
         bench_fp2_dlog_5e_4x_only(w5, outer_loops, inner_loops, dlog5_runs);
     const uint64_t dlog35_checksum =
         bench_fp2_dlog_35_4x_only(w35, outer_loops, inner_loops, dlog35_runs);
-    const uint64_t front5_checksum =
-        bench_pairing_front_profile(&fixture5,
-                                    FIVEpF,
-                                    FIVEpF_bitlen,
-                                    outer_loops,
-                                    inner_loops,
-                                    prep5_runs,
-                                    ladder5_runs,
-                                    assemble5_runs);
-    const uint64_t front35_checksum =
-        bench_pairing_front_profile(&fixture35,
-                                    THREE_FIVE_pF,
-                                    THREE_FIVE_bitlen,
-                                    outer_loops,
-                                    inner_loops,
-                                    prep35_runs,
-                                    ladder35_runs,
-                                    assemble35_runs);
-    const uint64_t prepare_checksum =
-        bench_prepare_profile(&fixture5,
-                              outer_loops,
-                              inner_loops,
-                              prep_curve_runs,
-                              prep_lift_runs,
-                              prep_diff_runs,
-                              prep_normalize_runs,
-                              prep_pack_runs);
 
     const int mp_inner_loops = inner_loops < 1000 ? inner_loops * 1000 : inner_loops;
     const uint64_t mp5_checksum =
@@ -836,17 +658,6 @@ main(int argc, char **argv)
     const double opt35_median = median_per_call(opt35_runs, outer_loops, inner_loops);
     const double dlog5_median = median_per_call(dlog5_runs, outer_loops, inner_loops);
     const double dlog35_median = median_per_call(dlog35_runs, outer_loops, inner_loops);
-    const double prep5_median = median_per_call(prep5_runs, outer_loops, inner_loops);
-    const double ladder5_median = median_per_call(ladder5_runs, outer_loops, inner_loops);
-    const double assemble5_median = median_per_call(assemble5_runs, outer_loops, inner_loops);
-    const double prep35_median = median_per_call(prep35_runs, outer_loops, inner_loops);
-    const double ladder35_median = median_per_call(ladder35_runs, outer_loops, inner_loops);
-    const double assemble35_median = median_per_call(assemble35_runs, outer_loops, inner_loops);
-    const double prep_curve_median = median_per_call(prep_curve_runs, outer_loops, inner_loops);
-    const double prep_lift_median = median_per_call(prep_lift_runs, outer_loops, inner_loops);
-    const double prep_diff_median = median_per_call(prep_diff_runs, outer_loops, inner_loops);
-    const double prep_normalize_median = median_per_call(prep_normalize_runs, outer_loops, inner_loops);
-    const double prep_pack_median = median_per_call(prep_pack_runs, outer_loops, inner_loops);
     const double mp5_median = median_per_call(mp5_runs, outer_loops, mp_inner_loops);
     const double mp35_median = median_per_call(mp35_runs, outer_loops, mp_inner_loops);
 
@@ -892,26 +703,6 @@ main(int argc, char **argv)
               dlog35_checksum,
               1);
     print_split_row("opt_ec_dlog_weil_35", opt35_median, dlog35_median);
-
-    printf("front-end profile: prepare includes input normalization/batch-inv; assemble includes final batch-inv\n");
-    print_front_profile_row("front_ec_dlog_weil_5",
-                            prep5_median,
-                            ladder5_median,
-                            assemble5_median,
-                            front5_checksum);
-    print_front_profile_row("front_ec_dlog_weil_35",
-                            prep35_median,
-                            ladder35_median,
-                            assemble35_median,
-                            front35_checksum);
-    printf("prepare profile: curve/A24, lift_two_bases, four difference ADDs, 9-point normalize, radix pack\n");
-    print_prepare_profile_row("prepare_pairing_input",
-                              prep_curve_median,
-                              prep_lift_median,
-                              prep_diff_median,
-                              prep_normalize_median,
-                              prep_pack_median,
-                              prepare_checksum);
 
     printf("mp4 reconstruction microbench: inner=%d units=%s\n", mp_inner_loops, BENCH_UNITS);
     print_row("mp4_reconstruct_5_digits",

@@ -2,7 +2,7 @@
 #define FP2_52_H
 
 #include "fp.h"
-#include "fp431_vec.h"
+#include "../poke_lvl1/fp431_vec_params.h"
 
 #include <stdint.h>
 

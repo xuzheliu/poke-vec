@@ -1,4 +1,5 @@
 #include "curve.h"
+#include "fp431_vec_impl.h"
 
 #include <gmp.h>
 #include <stdint.h>

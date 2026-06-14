@@ -1,138 +1,13 @@
 #include "curve.h"
 #include "curve_extras.h"
 #include "fp.h"
-#include "fp431_vec.h"
+#include "fp431_vec_impl.h"
 #include <immintrin.h>
 #include <assert.h>
 #include <stdio.h>
 #include "fp2.h"
 #include "fp2_52.h"
 
-#ifndef VEC3ISOG_PROFILE
-#define VEC3ISOG_PROFILE 0
-#endif
-
-#if VEC3ISOG_PROFILE
-#include <bench.h>
-#include <inttypes.h>
-#include <stdlib.h>
-
-typedef enum {
-    VEC3ISOG_PROF_SETUP = 0,
-    VEC3ISOG_PROF_ROW_PACK_KERNEL,
-    VEC3ISOG_PROF_XTPLE,
-    VEC3ISOG_PROF_GET3ISOG,
-    VEC3ISOG_PROF_COEFF_BROADCAST,
-    VEC3ISOG_PROF_EVAL_IMAGE,
-    VEC3ISOG_PROF_ROW_EXTRACT_R,
-    VEC3ISOG_PROF_FINAL_EXTRACT,
-    VEC3ISOG_PROF_COUNT
-} vec3isog_profile_stage_t;
-
-static const char *const vec3isog_profile_names[VEC3ISOG_PROF_COUNT] = {
-    "setup_pack",
-    "row_pack_kernel",
-    "xTPLe_total",
-    "get_3_isog_codomain",
-    "coeff_extract_broadcast",
-    "eval_image_points",
-    "row_extract_R",
-    "final_extract"
-};
-
-static uint64_t vec3isog_profile_totals[VEC3ISOG_PROF_COUNT];
-static uint64_t vec3isog_profile_calls;
-static uint64_t vec3isog_profile_chain_length;
-static uint64_t vec3isog_profile_rows;
-static uint64_t vec3isog_profile_xtple_calls;
-static uint64_t vec3isog_profile_xtpl_iterations;
-static uint64_t vec3isog_profile_xtple_tripling;
-static uint64_t vec3isog_profile_xtple_extract;
-static uint64_t vec3isog_profile_eval_targets;
-static uint64_t vec3isog_profile_eval_batch8;
-static uint64_t vec3isog_profile_eval_batch4;
-static uint64_t vec3isog_profile_eval_batch2;
-static uint64_t vec3isog_profile_eval_batch1;
-static uint64_t vec3isog_profile_coeff_layout8;
-static uint64_t vec3isog_profile_coeff_layout4;
-static uint64_t vec3isog_profile_coeff_layout2;
-static uint64_t vec3isog_profile_coeff_layout1;
-static int vec3isog_profile_registered;
-
-static void
-vec3isog_profile_report(void)
-{
-    if (vec3isog_profile_calls == 0) {
-        return;
-    }
-
-    uint64_t total = 0;
-    for (int i = 0; i < VEC3ISOG_PROF_COUNT; i++) {
-        total += vec3isog_profile_totals[i];
-    }
-
-    const double calls = (double)vec3isog_profile_calls;
-    printf("vec3isog_profile calls: %" PRIu64 "\n", vec3isog_profile_calls);
-    printf("  avg chain length %24.2f\n", (double)vec3isog_profile_chain_length / calls);
-    printf("  avg rows/call %27.2f\n", (double)vec3isog_profile_rows / calls);
-    printf("  avg xTPLe calls/call %20.2f\n", (double)vec3isog_profile_xtple_calls / calls);
-    printf("  avg xTPL iterations/call %15.2f\n", (double)vec3isog_profile_xtpl_iterations / calls);
-    if (vec3isog_profile_rows != 0) {
-        const double rows = (double)vec3isog_profile_rows;
-        printf("  avg eval targets/row %18.2f\n", (double)vec3isog_profile_eval_targets / rows);
-        printf("  eval batches/row 8/4/2/1 %10.2f %8.2f %8.2f %8.2f\n",
-               (double)vec3isog_profile_eval_batch8 / rows,
-               (double)vec3isog_profile_eval_batch4 / rows,
-               (double)vec3isog_profile_eval_batch2 / rows,
-               (double)vec3isog_profile_eval_batch1 / rows);
-        printf("  coeff layouts/row 8/4/2/1 %9.2f %8.2f %8.2f %8.2f\n",
-               (double)vec3isog_profile_coeff_layout8 / rows,
-               (double)vec3isog_profile_coeff_layout4 / rows,
-               (double)vec3isog_profile_coeff_layout2 / rows,
-               (double)vec3isog_profile_coeff_layout1 / rows);
-    }
-    printf("  total/call %29.2f %s\n", (double)total / calls, BENCH_UNITS);
-    printf("  total/encrypt_2calls %17.2f %s\n", 2.0 * (double)total / calls, BENCH_UNITS);
-    for (int i = 0; i < VEC3ISOG_PROF_COUNT; i++) {
-        const double avg = (double)vec3isog_profile_totals[i] / calls;
-        const double pct = (total == 0) ? 0.0 :
-                           ((double)vec3isog_profile_totals[i] * 100.0 / (double)total);
-        printf("  %-24s %14.2f %s %6.2f%%\n",
-               vec3isog_profile_names[i],
-               avg,
-               BENCH_UNITS,
-               pct);
-    }
-    printf("  xTPLe tripling loop/call %13.2f %s\n",
-           (double)vec3isog_profile_xtple_tripling / calls,
-           BENCH_UNITS);
-    printf("  xTPLe extract/call %20.2f %s\n",
-           (double)vec3isog_profile_xtple_extract / calls,
-           BENCH_UNITS);
-}
-
-static void
-vec3isog_profile_register_once(void)
-{
-    if (!vec3isog_profile_registered) {
-        atexit(vec3isog_profile_report);
-        vec3isog_profile_registered = 1;
-    }
-}
-
-#define VEC3ISOG_PROFILE_BEGIN(name) \
-    uint64_t name = (uint64_t)cpucycles()
-
-#define VEC3ISOG_PROFILE_MARK(stage, name) \
-    do { \
-        uint64_t vec3isog_profile_now = (uint64_t)cpucycles(); \
-        vec3isog_profile_totals[(stage)] += vec3isog_profile_now - (name); \
-        (name) = vec3isog_profile_now; \
-    } while (0)
-#else
-#define VEC3ISOG_PROFILE_BEGIN(name) do { } while (0)
-#define VEC3ISOG_PROFILE_MARK(stage, name) do { } while (0)
-#endif
 #ifdef VEC3_ISOG_TRACE
 static int
 is_all_zero_fp52(const fp52_t a)
@@ -4562,31 +4437,15 @@ void xtpl_stage1681_trace(const fp4_52 *P,
 void xTPLe(fp4_52 *vP, ec_point_52t *Q, const fp4_52 *C24_A24plus, const int e)
 {
   int i;
-#if VEC3ISOG_PROFILE
-  vec3isog_profile_register_once();
-  vec3isog_profile_xtple_calls++;
-  vec3isog_profile_xtpl_iterations += (uint64_t)e;
-  VEC3ISOG_PROFILE_BEGIN(vec3isog_xtple_last);
-#endif
 
   for (i = 0; i < e; i++) {
     xTPL_1x2x2x2w(vP, vP, C24_A24plus);
   }
-#if VEC3ISOG_PROFILE
-  {
-    uint64_t vec3isog_profile_now = (uint64_t)cpucycles();
-    vec3isog_profile_xtple_tripling += vec3isog_profile_now - vec3isog_xtple_last;
-    vec3isog_xtple_last = vec3isog_profile_now;
-  }
-#endif
 
   get_channel_4x2w(Q->X.re, vP, 4);
   get_channel_4x2w(Q->X.im, vP, 6);
   get_channel_4x2w(Q->Z.re, vP, 0);
   get_channel_4x2w(Q->Z.im, vP, 2);
-#if VEC3ISOG_PROFILE
-  vec3isog_profile_xtple_extract += (uint64_t)cpucycles() - vec3isog_xtple_last;
-#endif
 }
 
 typedef struct eval_3isog_coeff_words_t {
@@ -4970,11 +4829,6 @@ eval_3isog_parallel_poke(ec_point_52t *stack,
   int remaining;
   int total = 0;
   int offset = 0;
-#if VEC3ISOG_PROFILE
-  uint64_t coeff_start;
-  uint64_t eval_start;
-  uint64_t eval_end;
-#endif
 
   assert(nstack >= 0);
 
@@ -4999,9 +4853,6 @@ eval_3isog_parallel_poke(ec_point_52t *stack,
   use1 = remaining == 1;
   use4_coeff = use4 || use2 || use1;
 
-#if VEC3ISOG_PROFILE
-  coeff_start = (uint64_t)cpucycles();
-#endif
 
   // Broadcast coefficients once in each layout needed by the selected batches.
   eval_3isog_unpack_coeff_words_poke(&coeff_words, coeff1_0);
@@ -5011,17 +4862,6 @@ eval_3isog_parallel_poke(ec_point_52t *stack,
   if (use4_coeff) {
     eval_3isog_pack_coeff4_poke(&coeff4, &coeff_words);
   }
-#if VEC3ISOG_PROFILE
-  eval_start = (uint64_t)cpucycles();
-  vec3isog_profile_totals[VEC3ISOG_PROF_COEFF_BROADCAST] += eval_start - coeff_start;
-  vec3isog_profile_eval_targets += (uint64_t)total;
-  vec3isog_profile_eval_batch8 += (uint64_t)batch8_count;
-  vec3isog_profile_eval_batch4 += (uint64_t)use4;
-  vec3isog_profile_eval_batch2 += (uint64_t)use2;
-  vec3isog_profile_eval_batch1 += (uint64_t)use1;
-  vec3isog_profile_coeff_layout8 += (uint64_t)(batch8_count > 0);
-  vec3isog_profile_coeff_layout4 += (uint64_t)use4_coeff;
-#endif
 
   // Consume targets in descending vector width: 8, then 4, then 2, then 1.
   for (int i = 0; i < batch8_count; i++) {
@@ -5039,10 +4879,6 @@ eval_3isog_parallel_poke(ec_point_52t *stack,
   if (use1) {
     eval_3isog_batch1_poke(targets[offset], &coeff4);
   }
-#if VEC3ISOG_PROFILE
-  eval_end = (uint64_t)cpucycles();
-  vec3isog_profile_totals[VEC3ISOG_PROF_EVAL_IMAGE] += eval_end - eval_start;
-#endif
 }
 
 static void
@@ -5061,11 +4897,6 @@ eval_3isog_parallel_poke_highpar(ec_point_52t *stack,
   int remaining;
   int total = 0;
   int offset = 0;
-#if VEC3ISOG_PROFILE
-  uint64_t coeff_start;
-  uint64_t eval_start;
-  uint64_t eval_end;
-#endif
 
   assert(nstack >= 0);
   assert(eval_npts <= 6);
@@ -5082,9 +4913,6 @@ eval_3isog_parallel_poke_highpar(ec_point_52t *stack,
   use8_tail = remaining > 4;
   use4_tail = remaining > 0 && remaining <= 4;
 
-#if VEC3ISOG_PROFILE
-  coeff_start = (uint64_t)cpucycles();
-#endif
 
   eval_3isog_unpack_coeff_words_poke(&coeff_words, coeff1_0);
   if (batch8_count > 0 || use8_tail) {
@@ -5093,15 +4921,6 @@ eval_3isog_parallel_poke_highpar(ec_point_52t *stack,
   if (use4_tail) {
     eval_3isog_pack_coeff4_poke(&coeff4, &coeff_words);
   }
-#if VEC3ISOG_PROFILE
-  eval_start = (uint64_t)cpucycles();
-  vec3isog_profile_totals[VEC3ISOG_PROF_COEFF_BROADCAST] += eval_start - coeff_start;
-  vec3isog_profile_eval_targets += (uint64_t)total;
-  vec3isog_profile_eval_batch8 += (uint64_t)(batch8_count + use8_tail);
-  vec3isog_profile_eval_batch4 += (uint64_t)use4_tail;
-  vec3isog_profile_coeff_layout8 += (uint64_t)(batch8_count > 0 || use8_tail);
-  vec3isog_profile_coeff_layout4 += (uint64_t)use4_tail;
-#endif
 
   for (int i = 0; i < batch8_count; i++) {
     eval_3isog_batch8_poke(&targets[offset], coeff8);
@@ -5112,10 +4931,6 @@ eval_3isog_parallel_poke_highpar(ec_point_52t *stack,
   } else if (use4_tail) {
     eval_3isog_batch4_padded_poke(&targets[offset], remaining, &coeff4);
   }
-#if VEC3ISOG_PROFILE
-  eval_end = (uint64_t)cpucycles();
-  vec3isog_profile_totals[VEC3ISOG_PROF_EVAL_IMAGE] += eval_end - eval_start;
-#endif
 }
 
 // Package strategy rows from MSB to LSB.
@@ -5127,13 +4942,6 @@ void vec_3isog(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e)
   vfp2_t coeff[2];
   vpoint_proj_t P;
   fp52_t cf00, cf01, cf10, cf11;
-#if VEC3ISOG_PROFILE
-  vec3isog_profile_register_once();
-  vec3isog_profile_calls++;
-  vec3isog_profile_chain_length += (uint64_t)e;
-  vec3isog_profile_rows += (uint64_t)e;
-  VEC3ISOG_PROFILE_BEGIN(vec3isog_last);
-#endif
 
   // Pack A24 = (A24plus : C24) into the 1x2x2x2 field layout.
   for (i = 0; i < 5; i++) {
@@ -5163,7 +4971,6 @@ void vec_3isog(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e)
                           pts[4].Z.im[i], pts[5].Z.im[i],
                           R->Z.im[i], 0);
   }
-  VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_SETUP, vec3isog_last);
 
   for (int row = 0; row < e; row++) {
     // Repack the current kernel point in the layout expected by xTPLe/get_3_isog.
@@ -5174,13 +4981,10 @@ void vec_3isog(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e)
         (i + 5 < FP52_LIMBS ? R->Z.im[i + 5] : 0), R->Z.im[i],
         (i + 5 < FP52_LIMBS ? R->Z.re[i + 5] : 0), R->Z.re[i]);
     }
-    VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_ROW_PACK_KERNEL, vec3isog_last);
 
     // Move to the row kernel, then derive the 3-isogeny coefficients.
     xTPLe(&vR, &R_tmp, &C24_A24plus, e - row - 1);
-    VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_XTPLE, vec3isog_last);
     get_3_isog_1x2x2x2w(&vR, &C24_A24plus, &coeff1_0);
-    VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_GET3ISOG, vec3isog_last);
 
     // Broadcast coeff0/coeff1 into the 8x1x1x1 evaluation layout.
     get_channel_4x2w(cf00, &coeff1_0, 0);
@@ -5194,11 +4998,9 @@ void vec_3isog(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e)
       coeff[1].re.limb[i] = VSET1(cf10[i]);
       coeff[1].im.limb[i] = VSET1(cf11[i]);
     }
-    VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_COEFF_BROADCAST, vec3isog_last);
 
     // Evaluate all packed image points and the live R point.
     eval_3_isog_8x1x1x1w(&P, coeff);
-    VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_EVAL_IMAGE, vec3isog_last);
 
     // Lane 1 holds the image of the live R point for the next row.
     get_channel_8x1w(R->X.re, &P.X.re, 1);
@@ -5206,7 +5008,6 @@ void vec_3isog(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e)
     get_channel_8x1w(R->Z.re, &P.Z.re, 1);
     get_channel_8x1w(R->Z.im, &P.Z.im, 1);
     ec_point_52_normalize_boundary(R);
-    VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_ROW_EXTRACT_R, vec3isog_last);
   }
 
   // Unpack the six final image points from lanes 7..2.
@@ -5240,7 +5041,6 @@ void vec_3isog(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e)
   get_channel_4x2w(A24->X.im, &C24_A24plus, 2);
   get_channel_4x2w(A24->Z.re, &C24_A24plus, 4);
   get_channel_4x2w(A24->Z.im, &C24_A24plus, 6);
-  VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_FINAL_EXTRACT, vec3isog_last);
 }
 
 void vec_3isog_strategy(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, unsigned short eval_npts, uint8_t e)
@@ -5259,13 +5059,6 @@ void vec_3isog_strategy(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, u
 
   ec_point_52t stack[VEC_3ISOG_STRATEGY_STACK_BOUND];
   int stack_index[VEC_3ISOG_STRATEGY_STACK_BOUND];
-#if VEC3ISOG_PROFILE
-  vec3isog_profile_register_once();
-  vec3isog_profile_calls++;
-  vec3isog_profile_chain_length += (uint64_t)e;
-  vec3isog_profile_rows += (uint64_t)e;
-  VEC3ISOG_PROFILE_BEGIN(vec3isog_last);
-#endif
 
   // Pack the starting codomain once; get_3_isog updates it in place each row.
   for (int i = 0; i < 5; i++) {
@@ -5275,7 +5068,6 @@ void vec_3isog_strategy(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, u
       (i + 5 < FP52_LIMBS ? A24->X.im[i + 5] : 0), A24->X.im[i],
       (i + 5 < FP52_LIMBS ? A24->X.re[i + 5] : 0), A24->X.re[i]);
   }
-  VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_SETUP, vec3isog_last);
 
   for (int row = 1; row < e; row++) {
     const int target = e - row;
@@ -5288,7 +5080,6 @@ void vec_3isog_strategy(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, u
         (i + 5 < FP52_LIMBS ? R->Z.im[i + 5] : 0), R->Z.im[i],
         (i + 5 < FP52_LIMBS ? R->Z.re[i + 5] : 0), R->Z.re[i]);
     }
-    VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_ROW_PACK_KERNEL, vec3isog_last);
 
     // Strategy walk: push intermediate R values, then advance by m triplings.
     while (index < target) {
@@ -5303,24 +5094,18 @@ void vec_3isog_strategy(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, u
       xTPLe(&vR, R, &C24_A24plus, m);
       index += (int)m;
     }
-    VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_XTPLE, vec3isog_last);
 
     assert(npts > 0);
     get_3_isog_1x2x2x2w(&vR, &C24_A24plus, &coeff1_0);
-    VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_GET3ISOG, vec3isog_last);
 
     // Evaluate stacked kernel points and image points with the new isogeny.
     eval_3isog_parallel_poke_highpar(stack, npts, pts, eval_npts, &coeff1_0);
-#if VEC3ISOG_PROFILE
-    vec3isog_last = (uint64_t)cpucycles();
-#endif
 
     // Pop the previous R for the next row.
     *R = stack[npts - 1];
     ec_point_52_normalize_boundary(R);
     index = stack_index[npts - 1];
     npts--;
-    VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_ROW_EXTRACT_R, vec3isog_last);
   }
 
   for (int i = 0; i < 5; i++) {
@@ -5330,22 +5115,16 @@ void vec_3isog_strategy(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, u
       (i + 5 < FP52_LIMBS ? R->Z.im[i + 5] : 0), R->Z.im[i],
       (i + 5 < FP52_LIMBS ? R->Z.re[i + 5] : 0), R->Z.re[i]);
   }
-  VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_ROW_PACK_KERNEL, vec3isog_last);
 
   get_3_isog_1x2x2x2w(&vR, &C24_A24plus, &coeff1_0);
-  VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_GET3ISOG, vec3isog_last);
 
   // Final row: only the public image points remain.
   eval_3isog_parallel_poke_highpar(NULL, 0, pts, eval_npts, &coeff1_0);
-#if VEC3ISOG_PROFILE
-  vec3isog_last = (uint64_t)cpucycles();
-#endif
 
   get_channel_4x2w(A24->X.re, &C24_A24plus, 0);
   get_channel_4x2w(A24->X.im, &C24_A24plus, 2);
   get_channel_4x2w(A24->Z.re, &C24_A24plus, 4);
   get_channel_4x2w(A24->Z.im, &C24_A24plus, 6);
-  VEC3ISOG_PROFILE_MARK(VEC3ISOG_PROF_FINAL_EXTRACT, vec3isog_last);
 
 #else
   assert(eval_npts == 6);

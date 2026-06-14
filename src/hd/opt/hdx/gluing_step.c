@@ -1,4 +1,5 @@
 #include "hd_opt.h"
+#include "fp431_vec_impl.h"
 #include <curve.h>
 #include <string.h>
 

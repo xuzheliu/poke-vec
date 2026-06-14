@@ -375,11 +375,8 @@ linear layers lazy:
   measured `opt_ec_dlog_weil_5_pairing_parallel` at `2404399.33` median cycles
   and `opt_ec_dlog_weil_35_pairing_parallel` at `7954869.33` median cycles.
   The restored lazy version measured `2312629.33` and `7614288.00` median
-  cycles respectively in the fresh sample.  The front-end profile attributes
-  the main movement to the ladder slice: `535990.00 -> 506109.33` cycles for
-  the 5-power case and `3852136.00 -> 3622996.00` cycles for the 35 case.  The
-  result is a local benchmark improvement, with the exact margin still subject
-  to cycle-counter noise.
+  cycles respectively in the fresh sample.  The result is a local benchmark
+  improvement, with the exact margin still subject to cycle-counter noise.
 
 The `cubical_ladder2x_m0_2x4x1x1w` postmix still keeps its `dX` and `dZ`
 writeback strict.  These values are loop-carried into the next
@@ -689,8 +686,8 @@ fp8_cond_sub_2p(&t1, &t1);          // t1 [2p], required by the next linear tail
    - Migrate only after the helper contracts and first kernel test are stable.
 
 6. Add protocol-level smoke tests and benchmarks.
-   - Run field, vector EC, encrypt/decrypt, KEM, and profile tests after each
-     protocol-critical migration.
+   - Run field, vector EC, encrypt/decrypt, KEM, and protocol-shaped regression
+     tests after each protocol-critical migration.
    - Keep only rewrites that are correctness-neutral and benchmark-neutral or
      faster.
 
@@ -739,8 +736,7 @@ Add new tests with each migrated helper or kernel:
 - Protocol-shaped tests for every migrated upper kernel.
 
 Benchmarks should include the directly touched helper and the nearest protocol
-profile.  For protocol-level changes, include `poke-encrypt-profile_poke_lvl1`
-when the touched path affects encryption.
+smoke or vector regression test when the touched path affects encryption.
 
 ## Open Risks
 

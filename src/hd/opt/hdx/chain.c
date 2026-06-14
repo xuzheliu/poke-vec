@@ -1,5 +1,6 @@
 #include <curve.h>
 #include "hd_opt.h"
+#include "fp431_vec_impl.h"
 
 static void
 theta_chain_fp2_set_zero_52(fp2_52t *out)

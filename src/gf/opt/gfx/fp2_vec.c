@@ -1,6 +1,6 @@
 #include "fp.h"
 #include "fp2.h" 
-#include "fp431_vec.h"
+#include "fp431_vec_impl.h"
 #include <immintrin.h>
 #include <stdint.h>
 #include <string.h>
@@ -551,7 +551,7 @@ void fp2_mul_2x2x2w(fp4_52 *r, const fp4_52 *a, const fp4_52 *b){
         tt1[i] = VMBLEND(M_SUM, r0, r1);
     }
     fp8_product_normalize_mod_pR(tt1);
-    fp4_rdc_mont_fips_logical(r, tt1); // r = r1 | r0 in the lazy REDC range below 2p
+    fp4_rdc(r, tt1); // r = r1 | r0 in the lazy REDC range below 2p
 }
 
 void fp2_sqr_2x2x2w(fp4_52 *r, const fp4_52 *a){

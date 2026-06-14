@@ -15,343 +15,11 @@
 #include <stdio.h>
 #include <string.h>
 #include "curve.h"
-#include "fp431_vec.h"
+#include "fp431_vec_impl.h"
 #include "fp2_52.h"
 
 #ifndef POKE_PRE_XMUL_C24_TRACE
 #define POKE_PRE_XMUL_C24_TRACE 0
-#endif
-
-#ifndef POKE_ENCRYPT_PROFILE
-#define POKE_ENCRYPT_PROFILE 0
-#endif
-
-#ifndef POKE_OPT_PROFILE
-#define POKE_OPT_PROFILE 0
-#endif
-
-#if POKE_ENCRYPT_PROFILE
-#include <bench.h>
-#include <inttypes.h>
-#include <stdlib.h>
-
-typedef enum {
-    POKE_ENC_PROF_PRE_VECTOR_SETUP = 0,
-    POKE_ENC_PROF_VEC_CONVERT_INPUTS,
-    POKE_ENC_PROF_LADDER3PT,
-    POKE_ENC_PROF_VEC3ISOG_EB,
-    POKE_ENC_PROF_VEC3ISOG_EAB,
-    POKE_ENC_PROF_XMUL4_MASK,
-    POKE_ENC_PROF_VXADD,
-    POKE_ENC_PROF_VEC_BISCALAR,
-    POKE_ENC_PROF_TO_SCALAR_CT,
-    POKE_ENC_PROF_HASH_XOR,
-    POKE_ENC_PROF_FINALIZE,
-    POKE_ENC_PROF_COUNT
-} poke_encrypt_profile_stage_t;
-
-static const char *const poke_encrypt_profile_names[POKE_ENC_PROF_COUNT] = {
-    "pre_vector_setup",
-    "vec_convert_inputs",
-    "ladder3pt_2x4",
-    "vec_3isog_strategy_EB",
-    "vec_3isog_strategy_EAB",
-    "xMUL_4x2x1x1w",
-    "vxadd_2x4",
-    "vec_biscalar_8x",
-    "to_scalar_ct",
-    "hash_xor",
-    "finalize"
-};
-
-static uint64_t poke_encrypt_profile_totals[POKE_ENC_PROF_COUNT];
-static uint64_t poke_encrypt_profile_count;
-static int poke_encrypt_profile_registered;
-
-static void
-poke_encrypt_profile_report(void)
-{
-    if (poke_encrypt_profile_count == 0) {
-        return;
-    }
-
-    uint64_t total = 0;
-    for (int i = 0; i < POKE_ENC_PROF_COUNT; i++) {
-        total += poke_encrypt_profile_totals[i];
-    }
-
-    printf("poke_encrypt_profile loops: %" PRIu64 "\n", poke_encrypt_profile_count);
-    printf("  total %28.2f %s\n",
-           (double)total / (double)poke_encrypt_profile_count,
-           BENCH_UNITS);
-    for (int i = 0; i < POKE_ENC_PROF_COUNT; i++) {
-        const double avg = (double)poke_encrypt_profile_totals[i] /
-                           (double)poke_encrypt_profile_count;
-        const double pct = (total == 0) ? 0.0 :
-                           ((double)poke_encrypt_profile_totals[i] * 100.0 / (double)total);
-        printf("  %-20s %14.2f %s %6.2f%%\n",
-               poke_encrypt_profile_names[i],
-               avg,
-               BENCH_UNITS,
-               pct);
-    }
-}
-
-static void
-poke_encrypt_profile_register_once(void)
-{
-    if (!poke_encrypt_profile_registered) {
-        atexit(poke_encrypt_profile_report);
-        poke_encrypt_profile_registered = 1;
-    }
-}
-
-#define POKE_PROFILE_BEGIN() \
-    poke_encrypt_profile_register_once(); \
-    uint64_t poke_profile_last = (uint64_t)cpucycles()
-
-#define POKE_PROFILE_MARK(stage) \
-    do { \
-        uint64_t poke_profile_now = (uint64_t)cpucycles(); \
-        poke_encrypt_profile_totals[(stage)] += poke_profile_now - poke_profile_last; \
-        poke_profile_last = poke_profile_now; \
-    } while (0)
-
-#define POKE_PROFILE_END() \
-    do { \
-        uint64_t poke_profile_now = (uint64_t)cpucycles(); \
-        poke_encrypt_profile_totals[POKE_ENC_PROF_FINALIZE] += poke_profile_now - poke_profile_last; \
-        poke_encrypt_profile_count++; \
-    } while (0)
-#else
-#define POKE_PROFILE_BEGIN() do { } while (0)
-#define POKE_PROFILE_MARK(stage) do { } while (0)
-#define POKE_PROFILE_END() do { } while (0)
-#endif
-
-#if POKE_OPT_PROFILE
-#include <bench.h>
-#include <inttypes.h>
-#include <stdlib.h>
-
-typedef enum {
-    POKE_OPT_PROF_OP_NONE = -1,
-    POKE_OPT_PROF_OP_KEYGEN = 0,
-    POKE_OPT_PROF_OP_DECRYPT,
-    POKE_OPT_PROF_OP_COUNT
-} poke_opt_profile_op_t;
-
-typedef enum {
-    POKE_OPT_PROF_SCALAR_SETUP_IBZ = 0,
-    POKE_OPT_PROF_SCALAR_REPRESENT_INTEGER,
-    POKE_OPT_PROF_SCALAR_ENDOMORPHISM_SETUP,
-    POKE_OPT_PROF_SCALAR_BOUNDARY_CONVERT,
-    POKE_OPT_PROF_SCALAR_LIFT_ADD,
-    POKE_OPT_PROF_SCALAR_DLOG_REDUCE,
-    POKE_OPT_PROF_SCALAR_PUBKEY_SETUP,
-    POKE_OPT_PROF_SCALAR_FINAL_HASH,
-    POKE_OPT_PROF_VEC_ENDOMORPHISM,
-    POKE_OPT_PROF_VEC_KERNEL_TEST,
-    POKE_OPT_PROF_VEC_THREE_ISOG,
-    POKE_OPT_PROF_VEC_XMUL_SETUP,
-    POKE_OPT_PROF_VEC_DLOG_BISCALAR,
-    POKE_OPT_PROF_VEC_PUBKEY_PROJECTION,
-    POKE_OPT_PROF_VEC_2TORSION,
-    POKE_OPT_PROF_VEC_DELTA_PROJECTION,
-    POKE_OPT_PROF_HD_PREPARE,
-    POKE_OPT_PROF_HD_COMPUTE,
-    POKE_OPT_PROF_HD_WRITEBACK,
-    POKE_OPT_PROF_DLOG_PARALLEL,
-    POKE_OPT_PROF_FINALIZE,
-    POKE_OPT_PROF_STAGE_COUNT
-} poke_opt_profile_stage_t;
-
-typedef enum {
-    POKE_OPT_PROF_CLASS_SCALAR = 0,
-    POKE_OPT_PROF_CLASS_VECTOR,
-    POKE_OPT_PROF_CLASS_HD,
-    POKE_OPT_PROF_CLASS_DLOG
-} poke_opt_profile_class_t;
-
-static const char *const poke_opt_profile_op_names[POKE_OPT_PROF_OP_COUNT] = {
-    "keygen",
-    "decrypt"
-};
-
-static const char *const poke_opt_profile_stage_names[POKE_OPT_PROF_STAGE_COUNT] = {
-    "scalar_setup_ibz",
-    "scalar_represent_integer",
-    "scalar_endomorphism_setup",
-    "scalar_boundary_convert",
-    "scalar_lift_add",
-    "scalar_dlog_reduce",
-    "scalar_pubkey_setup",
-    "scalar_final_hash",
-    "vec_endomorphism",
-    "vec_kernel_test",
-    "vec_3isog",
-    "vec_xmul_setup",
-    "vec_dlog_biscalar",
-    "vec_pubkey_projection",
-    "vec_2torsion",
-    "vec_delta_projection",
-    "hd_prepare",
-    "hd_compute",
-    "hd_writeback",
-    "dlog_parallel",
-    "finalize"
-};
-
-static const poke_opt_profile_class_t poke_opt_profile_stage_classes[POKE_OPT_PROF_STAGE_COUNT] = {
-    POKE_OPT_PROF_CLASS_SCALAR,
-    POKE_OPT_PROF_CLASS_SCALAR,
-    POKE_OPT_PROF_CLASS_SCALAR,
-    POKE_OPT_PROF_CLASS_SCALAR,
-    POKE_OPT_PROF_CLASS_SCALAR,
-    POKE_OPT_PROF_CLASS_SCALAR,
-    POKE_OPT_PROF_CLASS_SCALAR,
-    POKE_OPT_PROF_CLASS_SCALAR,
-    POKE_OPT_PROF_CLASS_VECTOR,
-    POKE_OPT_PROF_CLASS_VECTOR,
-    POKE_OPT_PROF_CLASS_VECTOR,
-    POKE_OPT_PROF_CLASS_VECTOR,
-    POKE_OPT_PROF_CLASS_VECTOR,
-    POKE_OPT_PROF_CLASS_VECTOR,
-    POKE_OPT_PROF_CLASS_VECTOR,
-    POKE_OPT_PROF_CLASS_VECTOR,
-    POKE_OPT_PROF_CLASS_HD,
-    POKE_OPT_PROF_CLASS_HD,
-    POKE_OPT_PROF_CLASS_HD,
-    POKE_OPT_PROF_CLASS_DLOG,
-    POKE_OPT_PROF_CLASS_SCALAR
-};
-
-static uint64_t poke_opt_profile_totals[POKE_OPT_PROF_OP_COUNT][POKE_OPT_PROF_STAGE_COUNT];
-static uint64_t poke_opt_profile_op_totals[POKE_OPT_PROF_OP_COUNT];
-static uint64_t poke_opt_profile_counts[POKE_OPT_PROF_OP_COUNT];
-static poke_opt_profile_op_t poke_opt_profile_active_op = POKE_OPT_PROF_OP_NONE;
-static uint64_t poke_opt_profile_op_start;
-static uint64_t poke_opt_profile_last;
-static int poke_opt_profile_registered;
-
-static void
-poke_opt_profile_print_line(const char *name, uint64_t total, uint64_t op_total, uint64_t count)
-{
-    const double avg = (double)total / (double)count;
-    const double pct = (op_total == 0) ? 0.0 : (double)total * 100.0 / (double)op_total;
-
-    printf("  %-27s %14.2f %s %6.2f%%\n", name, avg, BENCH_UNITS, pct);
-}
-
-static void
-poke_opt_profile_report_one(poke_opt_profile_op_t op)
-{
-    const uint64_t count = poke_opt_profile_counts[op];
-    const uint64_t op_total = poke_opt_profile_op_totals[op];
-    uint64_t measured_total = 0;
-    uint64_t class_totals[4] = { 0 };
-
-    if (count == 0) {
-        return;
-    }
-
-    for (int i = 0; i < POKE_OPT_PROF_STAGE_COUNT; i++) {
-        const uint64_t stage_total = poke_opt_profile_totals[op][i];
-        measured_total += stage_total;
-        class_totals[poke_opt_profile_stage_classes[i]] += stage_total;
-    }
-
-    printf("poke_opt_profile %s loops: %" PRIu64 "\n", poke_opt_profile_op_names[op], count);
-    printf("  %-27s %14.2f %s %6.2f%%\n",
-           "total",
-           (double)op_total / (double)count,
-           BENCH_UNITS,
-           100.0);
-    poke_opt_profile_print_line("scalar_total",
-                                class_totals[POKE_OPT_PROF_CLASS_SCALAR],
-                                op_total,
-                                count);
-    poke_opt_profile_print_line("vector_total",
-                                class_totals[POKE_OPT_PROF_CLASS_VECTOR],
-                                op_total,
-                                count);
-    poke_opt_profile_print_line("hd_total",
-                                class_totals[POKE_OPT_PROF_CLASS_HD],
-                                op_total,
-                                count);
-    poke_opt_profile_print_line("dlog_total",
-                                class_totals[POKE_OPT_PROF_CLASS_DLOG],
-                                op_total,
-                                count);
-
-    for (int i = 0; i < POKE_OPT_PROF_STAGE_COUNT; i++) {
-        const uint64_t stage_total = poke_opt_profile_totals[op][i];
-        if (stage_total == 0) {
-            continue;
-        }
-        poke_opt_profile_print_line(poke_opt_profile_stage_names[i], stage_total, op_total, count);
-    }
-
-    if (op_total > measured_total) {
-        poke_opt_profile_print_line("other_uninstrumented", op_total - measured_total, op_total, count);
-    }
-}
-
-static void
-poke_opt_profile_report(void)
-{
-    poke_opt_profile_report_one(POKE_OPT_PROF_OP_KEYGEN);
-    poke_opt_profile_report_one(POKE_OPT_PROF_OP_DECRYPT);
-}
-
-static void
-poke_opt_profile_register_once(void)
-{
-    if (!poke_opt_profile_registered) {
-        atexit(poke_opt_profile_report);
-        poke_opt_profile_registered = 1;
-    }
-}
-
-#define POKE_OPT_PROFILE_BEGIN(op) \
-    do { \
-        poke_opt_profile_register_once(); \
-        poke_opt_profile_active_op = (op); \
-        poke_opt_profile_op_start = (uint64_t)cpucycles(); \
-        poke_opt_profile_last = poke_opt_profile_op_start; \
-    } while (0)
-
-#define POKE_OPT_PROFILE_MARK(stage) \
-    do { \
-        if (poke_opt_profile_active_op != POKE_OPT_PROF_OP_NONE) { \
-            uint64_t poke_opt_profile_now = (uint64_t)cpucycles(); \
-            poke_opt_profile_totals[poke_opt_profile_active_op][(stage)] += \
-                poke_opt_profile_now - poke_opt_profile_last; \
-            poke_opt_profile_last = poke_opt_profile_now; \
-        } \
-    } while (0)
-
-#define POKE_OPT_PROFILE_END(op) \
-    do { \
-        if (poke_opt_profile_active_op != POKE_OPT_PROF_OP_NONE) { \
-            uint64_t poke_opt_profile_now = (uint64_t)cpucycles(); \
-            poke_opt_profile_totals[(op)][POKE_OPT_PROF_FINALIZE] += \
-                poke_opt_profile_now - poke_opt_profile_last; \
-            poke_opt_profile_op_totals[(op)] += poke_opt_profile_now - poke_opt_profile_op_start; \
-            poke_opt_profile_counts[(op)]++; \
-            poke_opt_profile_active_op = POKE_OPT_PROF_OP_NONE; \
-        } \
-    } while (0)
-
-#define POKE_OPT_PROFILE_CANCEL() \
-    do { \
-        poke_opt_profile_active_op = POKE_OPT_PROF_OP_NONE; \
-    } while (0)
-#else
-#define POKE_OPT_PROFILE_BEGIN(op) do { } while (0)
-#define POKE_OPT_PROFILE_MARK(stage) do { } while (0)
-#define POKE_OPT_PROFILE_END(op) do { } while (0)
-#define POKE_OPT_PROFILE_CANCEL() do { } while (0)
 #endif
 
 static void
@@ -384,7 +52,7 @@ poke_eval_three_vec(ec_curve_t *image,
 }
 
 static void
-opt_endomorphism_action_matrix(ibz_mat_2x2_t *mat, quat_alg_elem_t *theta)
+endomorphism_matrix(ibz_mat_2x2_t *mat, quat_alg_elem_t *theta)
 {
     ibz_t tmp, content;
     ibz_vec_4_t coeffs;
@@ -420,10 +88,10 @@ opt_endomorphism_action_matrix(ibz_mat_2x2_t *mat, quat_alg_elem_t *theta)
 }
 
 static void
-opt_matrix_application_scalars(digit_t k[3][NWORDS_ORDER],
-                               digit_t l[3][NWORDS_ORDER],
-                               const ibz_mat_2x2_t *mat,
-                               const ibz_t *modulus)
+matrix_application(digit_t k[3][NWORDS_ORDER],
+                   digit_t l[3][NWORDS_ORDER],
+                   const ibz_mat_2x2_t *mat,
+                   const ibz_t *modulus)
 {
     ibz_t m00, m01, m10, m11, tmp;
 
@@ -458,7 +126,7 @@ opt_matrix_application_scalars(digit_t k[3][NWORDS_ORDER],
 }
 
 static void
-opt_normalize_point_52(ec_point_52t *P, const fp2_52t *inv_z)
+normalize_point52(ec_point_52t *P, const fp2_52t *inv_z)
 {
     fp2_52_mul(&P->X, &P->X, inv_z);
     fp2_52_set_one(&P->Z);
@@ -466,10 +134,10 @@ opt_normalize_point_52(ec_point_52t *P, const fp2_52t *inv_z)
 }
 
 static int
-opt_normalize_xdbmul_basis_inputs_if_needed(ec_point_52t *P_norm,
-                                            ec_point_52t *Q_norm,
-                                            ec_point_52t *PpQ_norm,
-                                            ec_point_52t *PmQ_norm)
+normalize_basis_inputs(ec_point_52t *P_norm,
+                       ec_point_52t *Q_norm,
+                       ec_point_52t *PpQ_norm,
+                       ec_point_52t *PmQ_norm)
 {
     ec_point_52t *points[4] = { P_norm, Q_norm, PpQ_norm, PmQ_norm };
     ec_point_52t *need_inv[4];
@@ -495,17 +163,17 @@ opt_normalize_xdbmul_basis_inputs_if_needed(ec_point_52t *P_norm,
 
     fp2_52_batched_inv(inv, inv_len);
     for (int i = 0; i < inv_len; i++) {
-        opt_normalize_point_52(need_inv[i], &inv[i]);
+        normalize_point52(need_inv[i], &inv[i]);
     }
     return 1;
 }
 
 static int
-opt_basis_to_xdbmul_inputs_52(ec_point_52t *P_norm,
-                              ec_point_52t *Q_norm,
-                              ec_point_52t *PpQ_norm,
-                              ec_point_52t *PmQ_norm,
-                              const ec_basis_t *basis)
+basis_xdbmul_inputs(ec_point_52t *P_norm,
+                    ec_point_52t *Q_norm,
+                    ec_point_52t *PpQ_norm,
+                    ec_point_52t *PmQ_norm,
+                    const ec_basis_t *basis)
 {
     ec_point_t PpQ;
 
@@ -514,21 +182,20 @@ opt_basis_to_xdbmul_inputs_52(ec_point_52t *P_norm,
     ec64to52(Q_norm, &basis->Q);
     ec64to52(PpQ_norm, &PpQ);
     ec64to52(PmQ_norm, &basis->PmQ);
-    return opt_normalize_xdbmul_basis_inputs_if_needed(P_norm, Q_norm,
-                                                       PpQ_norm, PmQ_norm);
+    return normalize_basis_inputs(P_norm, Q_norm, PpQ_norm, PmQ_norm);
 }
 
 static int
-opt_repeated_basis_to_xdbmul_inputs(ec_point_52t P_norm[2],
-                                    ec_point_52t Q_norm[2],
-                                    ec_point_52t PpQ_norm[2],
-                                    ec_point_52t PmQ_norm[2],
-                                    fp2_52t A_affine[2],
-                                    const ec_basis_t *basis,
-                                    const fp2_52t *curve_A_affine)
+repeat_xdbmul_inputs(ec_point_52t P_norm[2],
+                     ec_point_52t Q_norm[2],
+                     ec_point_52t PpQ_norm[2],
+                     ec_point_52t PmQ_norm[2],
+                     fp2_52t A_affine[2],
+                     const ec_basis_t *basis,
+                     const fp2_52t *curve_A_affine)
 {
-    if (!opt_basis_to_xdbmul_inputs_52(&P_norm[0], &Q_norm[0],
-                                       &PpQ_norm[0], &PmQ_norm[0], basis)) {
+    if (!basis_xdbmul_inputs(&P_norm[0], &Q_norm[0],
+                             &PpQ_norm[0], &PmQ_norm[0], basis)) {
         return 0;
     }
 
@@ -542,10 +209,10 @@ opt_repeated_basis_to_xdbmul_inputs(ec_point_52t P_norm[2],
 }
 
 static int
-opt_normalize_xdbmul_inputs_if_needed(ec_point_52t P_norm[2],
-                                      ec_point_52t Q_norm[2],
-                                      ec_point_52t PpQ_norm[2],
-                                      ec_point_52t PmQ_norm[2])
+normalize_pair_inputs(ec_point_52t P_norm[2],
+                      ec_point_52t Q_norm[2],
+                      ec_point_52t PpQ_norm[2],
+                      ec_point_52t PmQ_norm[2])
 {
     ec_point_52t *points[8] = {
         &P_norm[0], &Q_norm[0], &PpQ_norm[0], &PmQ_norm[0],
@@ -574,20 +241,20 @@ opt_normalize_xdbmul_inputs_if_needed(ec_point_52t P_norm[2],
 
     fp2_52_batched_inv(inv, inv_len);
     for (int i = 0; i < inv_len; i++) {
-        opt_normalize_point_52(need_inv[i], &inv[i]);
+        normalize_point52(need_inv[i], &inv[i]);
     }
     return 1;
 }
 
 static void
-opt_basis_pair_to_xdbmul_inputs(ec_point_52t P_norm[2],
-                                ec_point_52t Q_norm[2],
-                                ec_point_52t PpQ_norm[2],
-                                ec_point_52t PmQ_norm[2],
-                                fp2_52t A_affine[2],
-                                const ec_basis_t *three_basis,
-                                const ec_basis_t *even_basis,
-                                const ec_curve_t *curve)
+basis_pair_inputs(ec_point_52t P_norm[2],
+                  ec_point_52t Q_norm[2],
+                  ec_point_52t PpQ_norm[2],
+                  ec_point_52t PmQ_norm[2],
+                  fp2_52t A_affine[2],
+                  const ec_basis_t *three_basis,
+                  const ec_basis_t *even_basis,
+                  const ec_curve_t *curve)
 {
     const ec_basis_t *basis[2] = { three_basis, even_basis };
 
@@ -606,10 +273,10 @@ opt_basis_pair_to_xdbmul_inputs(ec_point_52t P_norm[2],
 }
 
 static int
-opt_endomorphism_application_three_even_basis(ec_basis_t *three_basis,
-                                              ec_basis_t *even_basis,
-                                              const ec_curve_t *curve,
-                                              quat_alg_elem_t *theta)
+endomorphism_apply_basis(ec_basis_t *three_basis,
+                         ec_basis_t *even_basis,
+                         const ec_curve_t *curve,
+                         quat_alg_elem_t *theta)
 {
     ibz_mat_2x2_t mat;
     ibz_t pow_three, pow_two;
@@ -637,19 +304,18 @@ opt_endomorphism_application_three_even_basis(ec_basis_t *three_basis,
     copy_point(&in_even.Q, &even_basis->Q);
     copy_point(&in_even.PmQ, &even_basis->PmQ);
 
-    opt_endomorphism_action_matrix(&mat, theta);
+    endomorphism_matrix(&mat, theta);
     ibz_pow(&pow_three, &ibz_const_three, POWER_OF_3);
     ibz_pow(&pow_two, &ibz_const_two, POWER_OF_2);
-    opt_matrix_application_scalars(three_k, three_l, &mat, &pow_three);
-    opt_matrix_application_scalars(even_k, even_l, &mat, &pow_two);
+    matrix_application(three_k, three_l, &mat, &pow_three);
+    matrix_application(even_k, even_l, &mat, &pow_two);
 
-    opt_basis_pair_to_xdbmul_inputs(P_norm, Q_norm, PpQ_norm, PmQ_norm, A_affine,
-                                    &in_three, &in_even, curve);
-    if (!opt_normalize_xdbmul_inputs_if_needed(P_norm, Q_norm, PpQ_norm, PmQ_norm)) {
+    basis_pair_inputs(P_norm, Q_norm, PpQ_norm, PmQ_norm, A_affine,
+                      &in_three, &in_even, curve);
+    if (!normalize_pair_inputs(P_norm, Q_norm, PpQ_norm, PmQ_norm)) {
         ok = 0;
         goto cleanup;
     }
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_ENDOMORPHISM_SETUP);
 
     for (int i = 0; i < 3; i++) {
         digit_t k[2][NWORDS_ORDER] = {{ 0 }};
@@ -665,10 +331,8 @@ opt_endomorphism_application_three_even_basis(ec_basis_t *three_basis,
             ok = 0;
             goto cleanup;
         }
-        POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_VEC_ENDOMORPHISM);
         ec52to64(three_out[i], &out[0]);
         ec52to64(even_out[i], &out[1]);
-        POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_BOUNDARY_CONVERT);
     }
 
 cleanup:
@@ -730,8 +394,6 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ibz_t A, q_bound;
     ec_point_t pointT;
 
-    POKE_OPT_PROFILE_BEGIN(POKE_OPT_PROF_OP_KEYGEN);
-
     ibz_init(&q); ibz_init(&alpha); ibz_init(&beta);
     ibz_init(&gamma); ibz_init(&delta); ibz_init(&rhs); ibz_init(&deg);
     ibz_init(&A); ibz_init(&q_bound);
@@ -762,7 +424,6 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ibz_to_digits(sk->alpha, &alpha);
     ibz_to_digits(sk->beta, &beta);
     ibz_to_digits(sk->delta, &delta);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_SETUP_IBZ);
 
     ec_curve_t curve = CURVE_E0;
 
@@ -770,10 +431,8 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     quat_alg_elem_init(&tau);
     if(represent_integer(&tau, &rhs, &QUATALG_PINFTY) == 0) {
         printf("Failed to represent integer in non-diagonal form\n");
-        POKE_OPT_PROFILE_CANCEL();
         return 1;
     }
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_REPRESENT_INTEGER);
     ec_basis_t E0_two, E0_three, E0_five;
     copy_point(&E0_two.P, &BASIS_EVEN.P);
     copy_point(&E0_two.Q, &BASIS_EVEN.Q);
@@ -782,9 +441,8 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     copy_point(&E0_three.Q, &BASIS_THREE.Q);
     copy_point(&E0_three.PmQ, &BASIS_THREE.PmQ);
 
-    if (!opt_endomorphism_application_three_even_basis(&E0_three, &E0_two, &curve, &tau)) {
+    if (!endomorphism_apply_basis(&E0_three, &E0_two, &curve, &tau)) {
         quat_alg_elem_finalize(&tau);
-        POKE_OPT_PROFILE_CANCEL();
         return 0;
     }
     quat_alg_elem_finalize(&tau);
@@ -802,7 +460,6 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ec64to52(&test_input[0], &E0_three.P);
     ec64to52(&test_input[1], &E0_three.Q);
     fp2_52_set_zero(&E0_affine_A);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_BOUNDARY_CONVERT);
     xMUL_2x4x1x1w(&test_output[0],
                   &test_output[1],
                   &test_input[0],
@@ -812,14 +469,12 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
                   THREEpF_bitlen,
                   &E0_affine_A,
                   &E0_affine_A);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_VEC_KERNEL_TEST);
     if (fp2_52_is_zero(&test_output[0].Z) != 0xffffffffu) {
         isog_kernel_52 = test_input[0];
     } else if (fp2_52_is_zero(&test_output[1].Z) != 0xffffffffu) {
         isog_kernel_52 = test_input[1];
     } else {
         printf("invalid 3^b-torsion points\n");
-        POKE_OPT_PROFILE_CANCEL();
         return 1;
     }
 
@@ -834,13 +489,10 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     fp2_52_add(&curve_A24_52.X, &curve_A24_52.X, &curve_A24_52.X);
     fp2_52_add(&curve_A24_52.Z, &curve_A24_52.X, &curve_A24_52.X);
     E1_A24_52 = curve_A24_52;
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_BOUNDARY_CONVERT);
     vec_3isog_strategy(&isog_kernel_52, &E1_A24_52, E0_two_52, 3, POWER_OF_3);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_VEC_THREE_ISOG);
     ec52to64(&E1_A24, &E1_A24_52);
     A24_to_AC(&E1, &E1_A24);
     E1.is_A24_computed_and_normalized = false;
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_BOUNDARY_CONVERT);
 
     // Evaluating the theta-based 2-dim isogeny
     theta_couple_curve_t E01;
@@ -881,9 +533,7 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
             pre_mul_C24[lane] = E1_A24_52.Z;
         }
     }
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_BOUNDARY_CONVERT);
     xMUL_8x1x1x1w(pre_mul_out, pre_mul_in, pre_mul_k, POWER_OF_2, pre_mul_A24, pre_mul_C24);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_VEC_XMUL_SETUP);
     ec52to64(&T1.P1, &pre_mul_out[0]);
     ec52to64(&T2.P1, &pre_mul_out[1]);
     ec52to64(&T1m2.P1, &pre_mul_out[2]);
@@ -894,7 +544,6 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     T1.P2 = E0_two.P;
     T2.P2 = E0_two.Q;
     T1m2.P2 = E0_two.PmQ;
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_BOUNDARY_CONVERT);
 
 
     // Point evaluation via vectorized 2-dim isogeny chain.
@@ -926,7 +575,6 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     jac_to_xz(&eval_points.Q, &Q23x);
     jac_to_xz(&eval_points.PmQ, &PmQ23x);
     ec_curve_to_basis_35(&RS, &E01.E2);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_LIFT_ADD);
 
     theta_couple_point_t chain_eval_input[6];
     theta_chain_eval_point_52t eval52[6];
@@ -960,10 +608,8 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
                                                             &T2,
                                                             &T1m2,
                                                             chain_eval_input)) {
-        POKE_OPT_PROFILE_CANCEL();
         return 0;
     }
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_HD_PREPARE);
     if (!theta_chain_compute1x(chain_out,
                                &product_curve52,
                                &kernel_X8,
@@ -976,16 +622,13 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
                                eval52,
                                POWER_OF_2 - 2,
                                strategies[2])) {
-        POKE_OPT_PROFILE_CANCEL();
         return 0;
     }
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_HD_COMPUTE);
     theta_chain_writeback_ec_point_52(out_curve52,
                                       out_point1_52,
                                       out_point2_52,
                                       &product_curve52,
                                       chain_out);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_HD_WRITEBACK);
 
     ec_basis_52t imPQ_basis52, imRS_basis52;
     imPQ_basis52.P = out_point1_52[0];
@@ -1002,7 +645,6 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     const int nwords = (THREE_FIVE_bitlen + RADIX) / RADIX;
 
     ec_dlog_weil_35_pairing_parallel_52(x1, x2, x3, x4, &imRS_basis52, &imPQ_basis52, &out_curve52[0]);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_DLOG_PARALLEL);
     mp_add(x5, x1, THREE_FIVE_pF, nwords);
     mp_sub(t, x5, x3, nwords);
     if (mp_compare(t, THREE_FIVE_pF, nwords) != -1) {
@@ -1018,7 +660,6 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     } else {
         memcpy(x6, t, NWORDS_ORDER * RADIX / 8);
     }
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_DLOG_REDUCE);
 
     ec_point_52t imPQ23x52[3];
     ec_point_52t db_P_norm[2], db_Q_norm[2], db_PpQ_norm[2], db_PmQ_norm[2];
@@ -1028,42 +669,34 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     const unsigned db_kbits[2] = { THREE_FIVE_bitlen, THREE_FIVE_bitlen };
     xdbmul_1x4x2x1w_package_t db_pack;
 
-    if (!opt_repeated_basis_to_xdbmul_inputs(db_P_norm, db_Q_norm,
-                                             db_PpQ_norm, db_PmQ_norm,
-                                             db_A_affine, &RS,
-                                             &chain_A_aff[1])) {
-        POKE_OPT_PROFILE_CANCEL();
+    if (!repeat_xdbmul_inputs(db_P_norm, db_Q_norm,
+                              db_PpQ_norm, db_PmQ_norm,
+                              db_A_affine, &RS,
+                              &chain_A_aff[1])) {
         return 0;
     }
     memcpy(db_k[0], x1, sizeof(x1));
     memcpy(db_l[0], x2, sizeof(x2));
     memcpy(db_k[1], x3, sizeof(x3));
     memcpy(db_l[1], x4, sizeof(x4));
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_BOUNDARY_CONVERT);
 
     if (!xDBLMUL_2x4x1x1w(imPQ23x52, db_P_norm, db_k, db_Q_norm, db_l,
                            db_PpQ_norm, db_PmQ_norm, db_kbits,
                            db_A_affine)) {
-        POKE_OPT_PROFILE_CANCEL();
         return 0;
     }
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_VEC_DLOG_BISCALAR);
     if (!xDBLMUL_1x4x2x1w_package(&db_pack, &db_P_norm[0], x5,
                                   &db_Q_norm[0], x6, &db_PpQ_norm[0],
                                   &db_PmQ_norm[0], THREE_FIVE_bitlen,
                                   &db_A_affine[0])) {
-        POKE_OPT_PROFILE_CANCEL();
         return 0;
     }
     if (!xDBLMUL_1x4x2x1w(&imPQ23x52[2], &db_pack)) {
-        POKE_OPT_PROFILE_CANCEL();
         return 0;
     }
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_VEC_DLOG_BISCALAR);
     ec52to64(&imPQ23x.P, &imPQ23x52[0]);
     ec52to64(&imPQ23x.Q, &imPQ23x52[1]);
     ec52to64(&imPQ23x.PmQ, &imPQ23x52[2]);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_BOUNDARY_CONVERT);
     // Compute X_A, Y_B
     ibz_t cofactor;
     ibz_init(&cofactor);
@@ -1097,14 +730,11 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
         pk_mul_A24[lane] = E2_A24_X;
         pk_mul_C24[lane] = E2_A24_Z;
     }
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_PUBKEY_SETUP);
     xMUL_8x1x1x1w(pk_mul_out, pk_mul_in, pk_mul_k, THREE_FIVE_bitlen, pk_mul_A24, pk_mul_C24);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_VEC_PUBKEY_PROJECTION);
     ec52to64(&pk->PQxy.P, &pk_mul_out[0]);
     ec52to64(&pk->PQxy.Q, &pk_mul_out[1]);
     ec52to64(&pk->PQxy.PmQ, &pk_mul_out[2]);
     ibz_finalize(&combined_scalar);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_BOUNDARY_CONVERT);
 
     // Compute P2, Q2
     ec_point_52t pq2_P, pq2_Q, pq2_PmQ, pq2_PpQ, pq2_out[2];
@@ -1112,7 +742,6 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     xdbmul_1x4x2x1w_package_t pq2_pack;
     ec64to52(&pq2_P, &tmp_basis.P);
     ec64to52(&pq2_Q, &tmp_basis.Q);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_BOUNDARY_CONVERT);
     xMUL_2x4x1x1w(&pq2_out[0],
                   &pq2_out[1],
                   &pq2_P,
@@ -1122,20 +751,17 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
                   POWER_OF_2,
                   &chain_A_aff[1],
                   &chain_A_aff[1]);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_VEC_2TORSION);
     ec52to64(&pk->PQ2.P, &pq2_out[0]);
     ec52to64(&pk->PQ2.Q, &pq2_out[1]);
     xADD(&pq2_PpQ64, &tmp_basis.P, &tmp_basis.Q, &tmp_basis.PmQ);
     ec64to52(&pq2_PmQ, &tmp_basis.PmQ);
     ec64to52(&pq2_PpQ, &pq2_PpQ64);
-    if (!opt_normalize_xdbmul_basis_inputs_if_needed(&pq2_P,
-                                                     &pq2_Q,
-                                                     &pq2_PpQ,
-                                                     &pq2_PmQ)) {
-        POKE_OPT_PROFILE_CANCEL();
+    if (!normalize_basis_inputs(&pq2_P,
+                                &pq2_Q,
+                                &pq2_PpQ,
+                                &pq2_PmQ)) {
         return 0;
     }
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_BOUNDARY_CONVERT);
     if (!xDBLMUL_1x4x2x1w_package(&pq2_pack,
                                   &pq2_P,
                                   sk->alpha,
@@ -1145,16 +771,12 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
                                   &pq2_PmQ,
                                   POWER_OF_2,
                                   &chain_A_aff[1])) {
-        POKE_OPT_PROFILE_CANCEL();
         return 0;
     }
     if (!xDBLMUL_1x4x2x1w(&pq2_out[0], &pq2_pack)) {
-        POKE_OPT_PROFILE_CANCEL();
         return 0;
     }
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_VEC_2TORSION);
     ec52to64(&pk->PQ2.PmQ, &pq2_out[0]);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_BOUNDARY_CONVERT);
 
     // Compute P3, Q3
     ibz_invmod(&cofactor, &TORSION_PLUS_2CPOWER, &TORSION_PLUS_3POWER);
@@ -1167,9 +789,7 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     for (int lane = 1; lane < 3; lane++) {
         memcpy(pk_mul_k[lane], pk_mul_k[0], sizeof(pk_mul_k[lane]));
     }
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_PUBKEY_SETUP);
     xMUL_8x1x1x1w(pk_mul_out, pk_mul_in, pk_mul_k, THREE_FIVE_bitlen, pk_mul_A24, pk_mul_C24);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_VEC_PUBKEY_PROJECTION);
     ec52to64(&pk->PQ3.P, &pk_mul_out[0]);
     ec52to64(&pk->PQ3.Q, &pk_mul_out[1]);
     ec52to64(&pk->PQ3.PmQ, &pk_mul_out[2]);
@@ -1183,7 +803,6 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     AC_to_A24(&pk->EA.A24, &pk->EA);
     ec_normalize_point(&pk->EA.A24);
     pk->EA.is_A24_computed_and_normalized = true;
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_FINAL_HASH);
 
     ibz_finalize(&three_m1_order);
     ibz_finalize(&cofactor);
@@ -1198,7 +817,6 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ibz_finalize(&deg);
     ibz_finalize(&A);
     ibz_finalize(&q_bound);
-    POKE_OPT_PROFILE_END(POKE_OPT_PROF_OP_KEYGEN);
     return 1;
 }
 
@@ -1209,8 +827,6 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
 
     digit_t beta_scalar[NWORDS_ORDER] = {0}, omega_scalar[NWORDS_ORDER] = {0}, omega_inv_scalar[NWORDS_ORDER] = {0}, one_scalar[NWORDS_ORDER] = {1};
     digit_t mask_xy_scalar[6][NWORDS_ORDER] = {0};
-
-    POKE_PROFILE_BEGIN();
 
     ibz_init(&beta);
     ibz_init(&omega);
@@ -1246,7 +862,6 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     ibz_sub(&TT, &mask_xy[0][1], &mask_xy[1][1]);
     ibz_mod(&TT, &TT, &TORSION_PLUS_CPOWER);
     ibz_to_digits(mask_xy_scalar[5], &TT);
-    POKE_PROFILE_MARK(POKE_ENC_PROF_PRE_VECTOR_SETUP);
 //--------------------------------------------------------------------------------------------------------------------------
 // init paramas for parallel computation
     ec_basis_52t E0_two, E0_xy, E0_three, EA_two, EA_xy, EA_three;
@@ -1284,7 +899,6 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     ec64to52(&EA_three.P, &pk->PQ3.P);
     ec64to52(&EA_three.Q, &pk->PQ3.Q);
     ec64to52(&EA_three.PmQ, &pk->PQ3.PmQ);
-    POKE_PROFILE_MARK(POKE_ENC_PROF_VEC_CONVERT_INPUTS);
 
 
 //--------------------------------------------------------------------------------------------------------------------------
@@ -1292,7 +906,6 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     ec_point_52t K1,K2;
     // compute K1=P0+beta*Q0 and K2=PA+beta*QA beta scalar uses the 3^POWER_OF_3 bit length
     ladder3pt_2x4x1x1w(&K1,&K2,&E0_three.P,&E0_three.Q,&E0_three.PmQ,&EA_three.P,&EA_three.Q,&EA_three.PmQ,&E0.A,&EA.A,beta_scalar,THREEpF_bitlen);
-    POKE_PROFILE_MARK(POKE_ENC_PROF_LADDER3PT);
 
     // Compute the isogeny E0 -> EB
     ec_point_52t pts[6];
@@ -1304,9 +917,7 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     ec_point_52t EB_A24,EAB_A24;
     EB_A24=E0.A24;EAB_A24=EA.A24;
     vec_3isog_strategy(&K1,&EB_A24, pts, 6, POWER_OF_3);
-    POKE_PROFILE_MARK(POKE_ENC_PROF_VEC3ISOG_EB);
     vec_3isog_strategy(&K2,&EAB_A24, pts1, 6, POWER_OF_3);
-    POKE_PROFILE_MARK(POKE_ENC_PROF_VEC3ISOG_EAB);
     // the following points actually on EB and EAB
     E0_two.P=pts[0];E0_two.Q=pts[1];E0_two.PmQ=pts[2];
     E0_xy.P=pts[3];E0_xy.Q=pts[4];E0_xy.PmQ=pts[5];
@@ -1348,11 +959,9 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
 #endif
     //换成两个2x4x1x1的xmuls，是否可以节省一些时间
     xMUL_4x2x1x1w(&pts[0],&pts[1],&pts1[0],&pts1[1],omega_scalar,omega_inv_scalar,POWER_OF_2 - 2,&EB_A24.X,&EAB_A24.X,&EB_A24.Z,&EAB_A24.Z);
-    POKE_PROFILE_MARK(POKE_ENC_PROF_XMUL4_MASK);
     // 取相反的差分点
     ec_point_52t PaQ1,PaQ2;
     vxadd_2x4x1x1w(&PaQ1,&PaQ2,&E0_two.P,&E0_two.Q,&E0_two.PmQ,&EA_two.P,&EA_two.Q,&EA_two.PmQ);
-    POKE_PROFILE_MARK(POKE_ENC_PROF_VXADD);
     // 5-torsion mask.
     ec_point_52t R[8],X[8],Y[8],XmY[8];
     X[0]=E0_two.P;Y[0]=E0_two.Q;XmY[0]=PaQ1;
@@ -1377,7 +986,6 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
         memcpy(l[5 + i], mask_xy_scalar[2 * i + 1], sizeof(l[5 + i]));
     }
     vec_biscalar_8x1w(R,X,Y,XmY,(const uint64_t*)k,(const uint64_t*)l,&EB_A24.X,&EB_A24.Z,POWER_OF_2 - 2,&EAB_A24.X,&EAB_A24.Z);
-    POKE_PROFILE_MARK(POKE_ENC_PROF_VEC_BISCALAR);
 //--------------------------------------------------------------------------------------------------------------------------
 // 将点转回RADIX-64
     ec_basis_t EAB_xy;
@@ -1398,7 +1006,6 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     ec52to64(&ct->EAB.A24,&EAB_A24);
     A24_to_AC(&ct->EAB,&ct->EAB.A24);
     ct->EAB.is_A24_computed_and_normalized = false;
-    POKE_PROFILE_MARK(POKE_ENC_PROF_TO_SCALAR_CT);
     // TODO : ct <- SHA256(EAB_xy.P || EAB_xy.Q) xor m
     unsigned char hash_input[4 * NWORDS_FIELD * RADIX / 8] = {0};
     unsigned char hash_output[32] = {0};
@@ -1423,7 +1030,6 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
             ct->ct[i] = m[i] ^ hash_output[i];
         }
     }
-    POKE_PROFILE_MARK(POKE_ENC_PROF_HASH_XOR);
 
     ibz_mat_2x2_finalize(&mask_xy);
     ibz_finalize(&TT);
@@ -1431,7 +1037,6 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     ibz_finalize(&beta);
     ibz_finalize(&omega);
     ibz_finalize(&omega_inv);
-    POKE_PROFILE_END();
     return 1;
 }
 
@@ -1445,8 +1050,6 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
     ec_basis_t eval_points, PQ2_AB;
     ibz_t alpha_inv, beta_inv, deg;
     ec_point_t pointT;
-
-    POKE_OPT_PROFILE_BEGIN(POKE_OPT_PROF_OP_DECRYPT);
 
     ibz_init(&alpha_inv);
     ibz_init(&beta_inv);
@@ -1479,17 +1082,14 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
     mp_64to52(&EBAB_C52[1].re, &EBAB.E2.C.re);
     mp_64to52(&EBAB_C52[1].im, &EBAB.E2.C.im);
     if (!theta_chain_prepare_affine_A_52(EBAB_A_aff, EBAB_A52, EBAB_C52)) {
-        POKE_OPT_PROFILE_CANCEL();
         return 0;
     }
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_SETUP_IBZ);
 
     ec_point_52t PQ2_B_P, PQ2_B_Q, PQ2_B_PmQ;
     ec_point_52t PQ2_AB_P, PQ2_AB_Q, PQ2_AB_PmQ, PQ2_AB_PpQ;
     ec_point_52t mul_out[2];
     ec64to52(&PQ2_B_P, &ct->PQ2_B.P);
     ec64to52(&PQ2_B_Q, &ct->PQ2_B.Q);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_BOUNDARY_CONVERT);
     xMUL_2x4x1x1w(&mul_out[0],
                   &mul_out[1],
                   &PQ2_B_P,
@@ -1499,11 +1099,9 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
                   POWER_OF_2,
                   &EBAB_A_aff[0],
                   &EBAB_A_aff[0]);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_VEC_XMUL_SETUP);
     ec52to64(&T1.P1, &mul_out[0]);
     ec52to64(&T2.P1, &mul_out[1]);
     ec64to52(&PQ2_B_PmQ, &ct->PQ2_B.PmQ);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_BOUNDARY_CONVERT);
     xMUL_2x4x1x1w(&mul_out[0],
                   &mul_out[1],
                   &PQ2_B_PmQ,
@@ -1513,12 +1111,10 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
                   POWER_OF_2,
                   &EBAB_A_aff[0],
                   &EBAB_A_aff[0]);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_VEC_XMUL_SETUP);
     ec52to64(&T1m2.P1, &mul_out[0]);
 
     ec64to52(&PQ2_AB_P, &ct->PQ2_AB.P);
     ec64to52(&PQ2_AB_Q, &ct->PQ2_AB.Q);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_BOUNDARY_CONVERT);
     xMUL_2x4x1x1w(&mul_out[0],
                   &mul_out[1],
                   &PQ2_AB_P,
@@ -1528,7 +1124,6 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
                   POWER_OF_2,
                   &EBAB_A_aff[1],
                   &EBAB_A_aff[1]);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_VEC_XMUL_SETUP);
     ec52to64(&T1.P2, &mul_out[0]);
     ec52to64(&T2.P2, &mul_out[1]);
     xdbmul_1x4x2x1w_package_t PQ2_AB_pack;
@@ -1536,14 +1131,12 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
     xADD(&PQ2_AB_PpQ64, &PQ2_AB.P, &PQ2_AB.Q, &PQ2_AB.PmQ);
     ec64to52(&PQ2_AB_PmQ, &PQ2_AB.PmQ);
     ec64to52(&PQ2_AB_PpQ, &PQ2_AB_PpQ64);
-    if (!opt_normalize_xdbmul_basis_inputs_if_needed(&PQ2_AB_P,
-                                                     &PQ2_AB_Q,
-                                                     &PQ2_AB_PpQ,
-                                                     &PQ2_AB_PmQ)) {
-        POKE_OPT_PROFILE_CANCEL();
+    if (!normalize_basis_inputs(&PQ2_AB_P,
+                                &PQ2_AB_Q,
+                                &PQ2_AB_PpQ,
+                                &PQ2_AB_PmQ)) {
         return 0;
     }
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_BOUNDARY_CONVERT);
     if (!xDBLMUL_1x4x2x1w_package(&PQ2_AB_pack,
                                   &PQ2_AB_P,
                                   T1_scalar,
@@ -1553,14 +1146,11 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
                                   &PQ2_AB_PmQ,
                                   POWER_OF_2,
                                   &EBAB_A_aff[1])) {
-        POKE_OPT_PROFILE_CANCEL();
         return 0;
     }
     if (!xDBLMUL_1x4x2x1w(&mul_out[0], &PQ2_AB_pack)) {
-        POKE_OPT_PROFILE_CANCEL();
         return 0;
     }
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_VEC_XMUL_SETUP);
     ec52to64(&T1m2.P2, &mul_out[0]);
     eval_points.P = ct->PQxy_B.P;
     eval_points.Q = ct->PQxy_B.Q;
@@ -1594,7 +1184,6 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
         ec64to52(&eval52[point].P1, &chain_eval_input[point].P1);
         ec64to52(&eval52[point].P2, &chain_eval_input[point].P2);
     }
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_BOUNDARY_CONVERT);
 
     if (!theta_chain_prepare_compute1x_inputs_52_with_precomputed_affine_A(
             &kernel_X8,
@@ -1609,10 +1198,8 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
             EBAB_A_aff,
             kernel52,
             t1m2_52)) {
-        POKE_OPT_PROFILE_CANCEL();
         return 0;
     }
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_HD_PREPARE);
     if (!theta_chain_compute1x(chain_out,
                                &product_curve52,
                                &kernel_X8,
@@ -1625,16 +1212,13 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
                                eval52,
                                POWER_OF_2 - 2,
                                strategies[2])) {
-        POKE_OPT_PROFILE_CANCEL();
         return 0;
     }
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_HD_COMPUTE);
     theta_chain_writeback_ec_point_52(out_curve52,
                                       out_point1_52,
                                       out_point2_52,
                                       &product_curve52,
                                       chain_out);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_HD_WRITEBACK);
 
     ec_basis_52t imPQ_basis52, imRS_basis52;
     imPQ_basis52.P = out_point1_52[0];
@@ -1651,7 +1235,6 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
     const int nwords = (FIVEpF_bitlen + RADIX) / RADIX;
 
     ec_dlog_weil_5_pairing_parallel_52(x1, x2, x3, x4, &imRS_basis52, &imPQ_basis52, &out_curve52[0]);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_DLOG_PARALLEL);
 
     mp_add(x5, x1, FIVEpF, nwords);
     mp_sub(t, x5, x3, nwords);
@@ -1668,7 +1251,6 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
     } else {
         memcpy(x6, t, NWORDS_ORDER * RADIX / 8);
     }
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_DLOG_REDUCE);
 
     ec_point_52t eval52_dec[3];
     ec_point_52t db_dec_P_norm[2], db_dec_Q_norm[2];
@@ -1679,21 +1261,19 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
     const unsigned db_dec_kbits[2] = { FIVEpF_bitlen, FIVEpF_bitlen };
     xdbmul_1x4x2x1w_package_t db_dec_pack;
 
-    if (!opt_repeated_basis_to_xdbmul_inputs(db_dec_P_norm,
-                                             db_dec_Q_norm,
-                                             db_dec_PpQ_norm,
-                                             db_dec_PmQ_norm,
-                                             db_dec_A_affine,
-                                             &RS,
-                                             &EBAB_A_aff[1])) {
-        POKE_OPT_PROFILE_CANCEL();
+    if (!repeat_xdbmul_inputs(db_dec_P_norm,
+                              db_dec_Q_norm,
+                              db_dec_PpQ_norm,
+                              db_dec_PmQ_norm,
+                              db_dec_A_affine,
+                              &RS,
+                              &EBAB_A_aff[1])) {
         return 0;
     }
     memcpy(db_dec_k[0], x1, sizeof(x1));
     memcpy(db_dec_l[0], x2, sizeof(x2));
     memcpy(db_dec_k[1], x3, sizeof(x3));
     memcpy(db_dec_l[1], x4, sizeof(x4));
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_SCALAR_BOUNDARY_CONVERT);
     if (!xDBLMUL_2x4x1x1w(eval52_dec,
                            db_dec_P_norm,
                            db_dec_k,
@@ -1703,23 +1283,18 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
                            db_dec_PmQ_norm,
                            db_dec_kbits,
                            db_dec_A_affine)) {
-        POKE_OPT_PROFILE_CANCEL();
         return 0;
     }
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_VEC_DLOG_BISCALAR);
     if (!xDBLMUL_1x4x2x1w_package(&db_dec_pack, &db_dec_P_norm[0], x5,
                                   &db_dec_Q_norm[0], x6,
                                   &db_dec_PpQ_norm[0],
                                   &db_dec_PmQ_norm[0], FIVEpF_bitlen,
                                   &db_dec_A_affine[0])) {
-        POKE_OPT_PROFILE_CANCEL();
         return 0;
     }
     if (!xDBLMUL_1x4x2x1w(&eval52_dec[2], &db_dec_pack)) {
-        POKE_OPT_PROFILE_CANCEL();
         return 0;
     }
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_VEC_DLOG_BISCALAR);
 
     ec_point_52t delta_out[2];
     xMUL_2x4x1x1w(&delta_out[0],
@@ -1731,7 +1306,6 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
                   FIVEpF_bitlen,
                   &EBAB_A_aff[1],
                   &EBAB_A_aff[1]);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_VEC_DELTA_PROJECTION);
     eval52_dec[0] = delta_out[0];
     eval52_dec[1] = delta_out[1];
     xMUL_2x4x1x1w(&delta_out[0],
@@ -1743,7 +1317,6 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
                   FIVEpF_bitlen,
                   &EBAB_A_aff[1],
                   &EBAB_A_aff[1]);
-    POKE_OPT_PROFILE_MARK(POKE_OPT_PROF_VEC_DELTA_PROJECTION);
     eval52_dec[2] = delta_out[0];
     ec52to64(&eval_points.P, &eval52_dec[0]);
     ec52to64(&eval_points.Q, &eval52_dec[1]);
@@ -1769,7 +1342,6 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
     ibz_finalize(&alpha_inv);
     ibz_finalize(&beta_inv);
     ibz_finalize(&deg);
-    POKE_OPT_PROFILE_END(POKE_OPT_PROF_OP_DECRYPT);
     return 1;
 }
 

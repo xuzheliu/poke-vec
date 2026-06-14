@@ -5,7 +5,7 @@
 #include <string.h>
 
 #include "fp.h"
-#include "fp431_vec.h"
+#include "fp431_vec_params.h"
 #include "ec.h"
 typedef struct ec_point_52t
 {

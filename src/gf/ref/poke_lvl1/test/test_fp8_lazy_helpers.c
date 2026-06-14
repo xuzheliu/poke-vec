@@ -1,4 +1,5 @@
 #include "curve.h"
+#include "fp431_vec_impl.h"
 
 #include <gmp.h>
 #include <stdint.h>
@@ -509,7 +510,7 @@ run_fp8_mul_product_redc_cases(const mpz_t p)
     }
 
     fp8_mul_product(z, &va, &vb);
-    fp8_rdc_mont_fips_logical(&got, z);
+    fp8_rdc(&got, z);
     fp8_montgomery_mul(&want, &va, &vb);
 
     mpz_mul(expected, a, b);
@@ -575,7 +576,7 @@ run_fp8_product_diff_redc_cases(const mpz_t p)
         zdiff[i] = VSUB(za[i], zb[i]);
     }
     fp8_product_normalize_mod_pR(zdiff);
-    fp8_rdc_mont_fips_logical(&got, zdiff);
+    fp8_rdc(&got, zdiff);
 
     mpz_mul(expected, a, b);
     mpz_submul(expected, c, d);

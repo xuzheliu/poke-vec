@@ -32,8 +32,8 @@
 #include <endomorphism_action.h>
 
 // Vectorized implementation (RADIX-52)
-// curve.h already includes fp431_vec.h which defines all vector types
 #include <curve.h>
+#include <fp431_vec_impl.h>
 
 // ============================================================================
 // Test Configuration

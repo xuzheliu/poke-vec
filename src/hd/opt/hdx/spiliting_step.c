@@ -1,4 +1,5 @@
 #include "hd_opt.h"
+#include "fp431_vec_impl.h"
 
 // INPUT  A  : channels 7..0 = a | b | c | d | scratch | scratch | scratch | scratch.
 // OUTPUT C0 : channels 7..0 = U00 | U10 | U20 | U30 | 2U01 | 2U21 | 2U02 | 2U12.
