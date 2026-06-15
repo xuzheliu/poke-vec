@@ -236,7 +236,7 @@ fp8_sub_mod(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 
 // INPUT  a,b : 8 independent RADIX-52 field elements.
 // OUTPUT z   : schoolbook wide product a*b as 19 base-2^52 vector limbs.
-static inline void
+static void
 fp8_mul_product(__m512i z[19], const fp8_52 *a, const fp8_52 *b)
 {
     #pragma unroll
@@ -257,7 +257,7 @@ fp8_mul_product(__m512i z[19], const fp8_52 *a, const fp8_52 *b)
 // INPUT/OUTPUT z : signed wide product expression modulo p*R.
 // If z is negative after signed carry propagation, add p*R so Montgomery REDC
 // receives a non-negative 19-limb representative.
-static inline void
+static void
 fp8_product_normalize_mod_pR(__m512i z[19])
 {
     __m512i c, smask;
@@ -641,7 +641,7 @@ fp8_montgomery_mul(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
     r->limb[6] = z15;  r->limb[7] = z16;  r->limb[8] = z17;
 }
 
-static inline void
+static void
 fp8_sqr_product(__m512i z[19], const fp8_52 *a)
 {
     __m512i ad[FP52_LIMBS];
@@ -761,7 +761,7 @@ fp8_sqr_product(__m512i z[19], const fp8_52 *a)
     z[16] = VMACLO(z[16], ad[8], ad[8]);  z[17] = VMACHI(z[17], ad[8], ad[8]);
 }
 
-static inline void
+static void
 fp8_rdc(fp8_52 *r, const __m512i in[19])
 {
     __m512i z[19];
@@ -1010,30 +1010,13 @@ fp8_rdc(fp8_52 *r, const __m512i in[19])
     r->limb[6] = z[15];  r->limb[7] = z[16];  r->limb[8] = z[17];
 }
 
-static inline void
+static void
 fp8_montgomery_sqr(fp8_52 *r, const fp8_52 *a)
 {
     __m512i z[19];
 
     fp8_sqr_product(z, a);
     fp8_rdc(r, z);
-}
-
-static inline void
-fp8_from_mont(fp8_52 *r, const fp8_52 *a)
-{
-    fp8_52 one;
-
-    fp8_load_scalar(&one, ONE_52);
-    fp8_montgomery_mul(r, a, &one);
-    fp8_cond_sub_p(r, r);
-}
-
-static inline void
-fp8_to_mont(fp8_52 *r, const fp8_52 *a)
-{
-    fp8_load_scalar(r, R2_52);
-    fp8_montgomery_mul(r, a, r);
 }
 
 /* 4x2 AVX-512 layout:
@@ -1056,7 +1039,7 @@ fp4_load_scalar(fp4_52 *vec, const uint64_t scalar[9])
     vec->zmm[4] = VSET(0, scalar[4], 0, scalar[4], 0, scalar[4], 0, scalar[4]);
 }
 
-static inline void
+static void
 fp4_pack_4elements(fp4_52 *r, const fp52_t arr[4])
 {
     r->zmm[0] = VSET(arr[3][5] & FP52_MASK, arr[3][0] & FP52_MASK,
@@ -1079,7 +1062,7 @@ fp4_pack_4elements(fp4_52 *r, const fp52_t arr[4])
                      0, arr[1][4] & FP52_MASK, 0, arr[0][4] & FP52_MASK);
 }
 
-static inline void
+static void
 fp4_unpack_4elements(fp52_t arr[4], const fp4_52 *a)
 {
     arr[0][0] = a->zmm[0][0];  arr[0][5] = a->zmm[0][1];
@@ -1192,7 +1175,7 @@ fp4_cond_sub_p(fp4_52 *r, const fp4_52 *a)
     r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[4]);
 }
 
-static inline void
+static void
 fp4_mul_product(__m512i z[19], const fp4_52 *a, const fp4_52 *b)
 {
     const __m512i pair_idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
@@ -1341,7 +1324,7 @@ fp4_mul_product(__m512i z[19], const fp4_52 *a, const fp4_52 *b)
     z[16] = VADD(z[16], h15); z[17] = VADD(z[17], h16);
 }
 
-static inline void
+static void
 fp4_sqr_product(__m512i z[19], const fp4_52 *a)
 {
     const __m512i pair_idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
@@ -1472,7 +1455,7 @@ fp4_sqr_product(__m512i z[19], const fp4_52 *a)
     z[16] = VADD(z[16], h15); z[17] = VADD(z[17], h16);
 }
 
-static inline void
+static void
 fp4_rdc(fp4_52 *r, const __m512i in[19])
 {
     __m512i z[19];
@@ -1717,7 +1700,7 @@ fp4_rdc(fp4_52 *r, const __m512i in[19])
     r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, z[13]);
 }
 
-static inline void
+static void
 fp4_mont_mul(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
 {
     __m512i z[19];
@@ -1726,7 +1709,7 @@ fp4_mont_mul(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
     fp4_rdc(r, z);
 }
 
-static inline void
+static void
 fp4_montgomery_sqr(fp4_52 *r, const fp4_52 *a)
 {
     __m512i z[19];
@@ -1961,21 +1944,4 @@ fp4_sub_mod(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
     fp4_cond_add_p(r, borrow_pair);               // if a<b, add p
 }
 
-static void
-fp4_to_mont(fp4_52 *r, const fp4_52 *a)
-{
-    fp4_52 r2;
-
-    fp4_load_scalar(&r2, R2_52);
-    fp4_mont_mul(r, a, &r2);
-}
-
-static inline void
-fp4_from_mont(fp4_52 *r, const fp4_52 *a)
-{
-    fp4_52 one;
-
-    fp4_load_scalar(&one, ONE_52);
-    fp4_mont_mul(r, a, &one);
-}
 #endif // FP431_VEC_IMPL_H
