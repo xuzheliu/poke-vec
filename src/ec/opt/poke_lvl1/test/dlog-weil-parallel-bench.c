@@ -1,5 +1,5 @@
 #include "curve.h"
-#include "fp431_vec_impl.h"
+#include "fp431_vec.h"
 
 #include <bench.h>
 #include <biextension.h>

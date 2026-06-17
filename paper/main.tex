@@ -6,1112 +6,1213 @@
 \usepackage{amsmath}
 \usepackage{amssymb}
 \usepackage{booktabs}
-\usepackage{tabularx}
 \usepackage{multirow}
-\usepackage{array}
 \usepackage{float}
 
 \makeatletter
 \@ifundefined{c@algorithm}{%
-  \floatstyle{ruled}%
-  \newfloat{algorithm}{tbp}{loa}%
-  \floatname{algorithm}{Algorithm}%
+	\floatstyle{ruled}%
+	\newfloat{algorithm}{tbp}{loa}%
+	\floatname{algorithm}{Algorithm}%
 }{}
 
 \newcounter{ALG@line}
-\newcounter{ALG@indent}
 \newenvironment{algorithmic}[1][]{%
-  \setcounter{ALG@line}{0}%
-  \setcounter{ALG@indent}{0}%
-  \begin{list}{}{\leftmargin=2.2em\labelwidth=1.6em\labelsep=0.35em
-  \itemsep=0.08em\parsep=0pt\topsep=0.2em}%
-}{\end{list}}
-\newcommand{\ALG@indentation}{\ifcase\value{ALG@indent}\or\hspace*{1.5em}\or\hspace*{3em}\or\hspace*{4.5em}\else\hspace*{6em}\fi}
-\newcommand{\ALG@step}{\stepcounter{ALG@line}\item[\footnotesize\arabic{ALG@line}:]\ALG@indentation}
+	\setcounter{ALG@line}{0}%
+	\begin{list}{}{\leftmargin=2.2em\labelwidth=1.6em\labelsep=0.35em
+			\itemsep=0.08em\parsep=0pt\topsep=0.2em}%
+	}{\end{list}}
+\newcommand{\ALG@step}{\stepcounter{ALG@line}\item[\footnotesize\arabic{ALG@line}:]}
 \newcommand{\Require}{\item[\textbf{Require:}]}
 \newcommand{\Ensure}{\item[\textbf{Ensure:}]}
 \newcommand{\State}{\ALG@step}
-\newcommand{\For}[1]{\ALG@step \textbf{for} #1 \textbf{do}\addtocounter{ALG@indent}{1}}
-\newcommand{\EndFor}{\addtocounter{ALG@indent}{-1}\ALG@step \textbf{end for}}
 \newcommand{\Return}{\textbf{return} }
 \newcommand{\Comment}[1]{\hfill\(\triangleright\)~#1}
 \makeatother
 
-\newcommand{\POKE}{POKE}
-\newcommand{\INKE}{INKE}
-\newcommand{\Fp}{\mathbb{F}_p}
-\newcommand{\FpTwo}{\mathbb{F}_{p^2}}
-\newcommand{\Fptwo}{\mathbb{F}_{p^2}}
-\newcommand{\radixfiftytwo}{RADIX-52}
-\newcommand{\radixsixtyfour}{RADIX-64}
-\newcommand{\avx}{AVX-512IFMA}
-\newcommand{\thetac}{(2,2)}
-\newcommand{\vx}[1]{\texttt{\detokenize{#1}}}
-\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
-\newcolumntype{R}{>{\raggedleft\arraybackslash}p{0.16\linewidth}}
-
 \newcommand{\algcaptioncall}[2]{%
-  \caption{\textsc{#1}$#2$}%
+	\caption{\textsc{#1}$#2$}%
 }
-\newcommand{\sidealgcaptioncall}[2]{%
-  \refstepcounter{algorithm}%
-  \hrule height 0.6pt\relax
-  \vspace{0.35ex}%
-  \noindent{\scriptsize\raggedright\textbf{Algorithm~\thealgorithm:} \textsc{#1}$#2$\par}%
-  \vspace{0.35ex}%
-  \hrule height 0.4pt\relax
-  \vspace{0.5ex}%
-}
-\newcommand{\sidealgbottom}{\vspace{0.4ex}\hrule height 0.6pt\relax}
 \newcommand{\algrefname}[2]{\hyperref[#1]{\textsc{#2}}}
 \setlength{\intextsep}{0.75\baselineskip}
 \setlength{\textfloatsep}{0.75\baselineskip}
 \setlength{\floatsep}{0.75\baselineskip}
 
+%% used for cite
+\usepackage{xcolor}
+
+\newif\ifshownotes
+\shownotestrue
+% \shownotesfalse
+
+\newcommand{\xznote}[1]{%
+	\ifshownotes
+	\textcolor{red}{\textbf{[XZ:} #1\textbf{]}}%
+	\fi
+}
+
+\newcommand{\reviewnote}[1]{%
+	\ifshownotes
+	\textcolor{purple}{\textbf{[Review:} #1\textbf{]}}%
+	\fi
+}
+
 \title[Vectorizing POKE]{Vectorizing POKE with Low Latency Theta and Cubical Schedules}
 
 \begin{document}
-\raggedbottom
-
-\maketitle
-
-\keywords{isogeny-based cryptography \and POKE \and AVX-512IFMA \and theta isogenies \and vectorization}
-
-\begin{abstract}
-This paper studies a level-1 \avx{} implementation of \POKE, whose running
-time is dominated by higher-dimensional \(\thetac\)-isogeny chains,
-discrete logarithms computed from odd-degree Weil pairings, and the
-elliptic-curve work that connects them to key generation, encryption, and
-decryption.  The useful speedups come from shortening the latency of these
-protocol subroutines, not only from keeping field elements packed.
-
-We make three implementation contributions.  First, we give low latency
-\avx{} schedules for the \(\thetac\)-chain, especially codomain, evaluation,
-and splitting subroutines.  Second, we give the schedule for the cubical
-ladders used in the odd-degree Weil pairing computation, including the fused
-schedule for the final two ladders and the batch with eight lanes.  Third, we integrate
-vectorized x-only scalar multiplication, 3-isogeny evaluation, and recovery
-routines into complete level-1 \POKE{} key generation, encryption, and
-decryption operations.  On
-measurements pinned to one CPU core, the full
-\(\thetac\)-chain is \(4.16\times\) faster, the cubical component with ten ladders
-is \(4.98\times\) faster, encryption improves by \(5.11\times\), and the
-keygen--encrypt--decrypt total improves by \(3.98\times\).
-\end{abstract}
-
-\section{Introduction}
-
-Isogeny-based public-key encryption has moved beyond SIDH-style two-party
-secret walks toward constructions based on higher-dimensional isogenies and
-auxiliary torsion information.  \POKE{} is such a scheme: its PKE interface is
-key generation, encryption, and decryption, but its dominant arithmetic
-combines elliptic-curve isogeny chains, discrete logarithms computed from
-odd-degree Weil pairings, and two-dimensional \(\thetac\)-isogeny
-chains~\cite{POKE}.
-
-This mix changes the implementation problem.  Packed \avx{} field arithmetic
-is useful, as in earlier vectorized isogeny implementations~\cite{AVXSIKE},
-but most of the gain comes from scheduling protocol subroutines above the
-field layer.  The two-dimensional theta chain starts with a gluing step,
-continues through strategy-driven generic \(\thetac\)-isogenies, and ends with
-a splitting change of coordinates and product conversion; the odd-degree Weil
-pairing computation contains mirrored cubical ladders; and encryption contains
-many x-only ladders and 3-isogeny evaluations.  These regions expose shorter
-multiplication and squaring critical paths when treated as protocol
-subroutines.
-
-\paragraph{Contributions.}
-This paper makes the following implementation contributions.
-
-\begin{itemize}
-\setlength{\itemsep}{0.15em}
-\setlength{\topsep}{0.2em}
-\setlength{\parsep}{0pt}
-\setlength{\parskip}{0pt}
-\item We design low latency \avx{} schedules for the two-dimensional
-  \(\thetac\)-isogeny chain in the theta model.  The main focus is on the
-  subroutines where the dependency graph matters: gluing codomain and
-  evaluation, the generic 8-torsion codomain, and the final splitting change
-  of coordinates and product conversion.
-\item We design the cubical ladder schedules used in the odd-degree Weil
-  pairing computation.
-  The schedule fuses the two mirrored remaining ladders and uses the same cubical
-  pairing formulas as the batch with eight lanes.
-\item We integrate these schedules into a vectorized level-1 \POKE{} implementation,
-  including x-only scalar multiplication, three-point ladders,
-  3-isogeny evaluation, recovery routines, and complete
-  keygen/encrypt/decrypt measurements.
-\end{itemize}
-
-
-\section{Preliminary}
-\label{sec:poke}
-
-This section recalls the \POKE{} PKE flow and the mathematical objects used by
-the theta and cubical subroutines optimized later.
-
-\subsection{POKE Key Generation, Encryption, and Decryption}
-
-The level-1 public parameters include a supersingular curve \(E_0/\FpTwo\),
-public bases \(P_0,Q_0\in E_0[2^a]\), \(R_0,S_0\in E_0[3^b]\), and
-\(X_0,Y_0\in E_0[5^c]\), for a prime
-\(p=2^a3^b5^c f-1\).  Our implementation follows the PKE algorithms of
-Basso and Maino~\cite[Algs.~1, 4, 5]{POKE}; the optimized code changes how the
-dominant subroutines are evaluated, not the protocol interface.
-
-Key generation samples a secret degree parameter \(q\) such that
-\(q(2^a-q)\) is coprime to \(2\), \(3\), and \(5\), then constructs an
-isogeny
-\[
-  \varphi:E_0\longrightarrow E_A
-\]
-of degree \(q(2^a-q)\).  It also samples secret scaling factors
-\(\alpha_2,\beta_2\in(\mathbb{Z}/2^a\mathbb{Z})^\times\) and
-\(\delta_5\in(\mathbb{Z}/5^c\mathbb{Z})^\times\), and a public-key randomizer
-\(\gamma_3\in(\mathbb{Z}/3^b\mathbb{Z})^\times\).  The public key contains
-\[
-  E_A,\quad
-  P_A=[\alpha_2]\varphi(P_0),\quad Q_A=[\beta_2]\varphi(Q_0),
-\]
-together with \(R_A=[\gamma_3]\varphi(S_0)\),
-\(S_A=[\gamma_3]\varphi(R_0)\), and
-\(X_A,Y_A=[\delta_5]\varphi(X_0),[\delta_5]\varphi(Y_0)\).  The secret key
-keeps \(q,\alpha_2,\beta_2,\delta_5\).
-
-Encryption samples \(r_3\in\mathbb{Z}/3^b\mathbb{Z}\) and computes two
-parallel 3-power isogenies:
-\[
-  \psi:E_0\to E_B,\qquad
-  \psi':E_A\to E_{AB},
-\]
-with kernels generated by \(R_0+[r_3]S_0\) and \(R_A+[r_3]S_A\).  It then
-scales the 2-power images with a random
-\(\omega_2\in(\mathbb{Z}/2^a\mathbb{Z})^\times\), applies a matrix with
-determinant one over \(\mathbb{Z}/5^c\mathbb{Z}\) to the 5-power images, and
-derives the mask from the resulting shared points \(X_{AB},Y_{AB}\).  The
-ciphertext contains the public curve data on \(E_B\) and \(E_{AB}\), the
-scaled torsion images needed for decryption, and
-\(m\oplus\mathsf{KDF}(X_{AB},Y_{AB})\).
-
-Decryption first removes the secret \(\alpha_2,\beta_2\) scaling from the
-ciphertext points on \(E_{AB}\).  Using \(q\), it constructs the
-two-dimensional isogeny whose kernel is generated by the two product points
-\[
-  ([-q]P_B,P'_{AB}),\qquad ([-q]Q_B,Q'_{AB}).
-\]
-It evaluates the ciphertext's 5-power points and a basis of \(E_{AB}[5^c]\)
-through this isogeny, solves the corresponding discrete logarithms over
-\(\mathbb{Z}/5^c\mathbb{Z}\), reconstructs \(X_{AB},Y_{AB}\) using
-\(\delta_5\), and unmasks the message.
-
-The rest of the paper is organized around the subroutines that dominate these
-three algorithms: the two-dimensional \(\thetac\)-isogeny chain in key
-generation and decryption, the cubical ladders used by the odd-degree Weil
-pairing computations, and the x-only scalar multiplication, recovery, and
-3-isogeny routines that connect the protocol data.
-
-\subsection{Theta Model \texorpdfstring{\((2,2)\)}{(2,2)} Isogeny Chain}
-
-The two-dimensional isogenies used here are isogenies between principally
-polarized abelian surfaces (PPASs), such as a product \(E_1\times E_2\) of
-elliptic curves or the Jacobian of a genus-2 curve.  As in the elliptic-curve
-case, an isogeny \(\Phi:A\to B\) has a finite kernel
-\[
-  \ker(\Phi)=\{P\in A:\Phi(P)=0_B\},
-\]
-and the kernel determines \(\Phi\) up to post-composition with an
-isomorphism.  An \((N,N)\)-isogeny has kernel
-\[
-  \ker(\Phi)=\langle P\rangle\oplus\langle Q\rangle
-  \simeq \mathbb{Z}/N\mathbb{Z}\times\mathbb{Z}/N\mathbb{Z}
-\]
-for two linearly independent \(N\)-torsion points.  The subgroup must be
-isotropic for the relevant Weil pairing; equivalently in the notation used by
-the specifications, \(e_N(P,Q)=1\).  A \(\thetac\)-isogeny is the case
-\(N=2\), so each step kills a rank-two subgroup of \(A[2]\).
-
-In \POKE{} the large two-power isogeny has type \((2^a,2^a)\) and starts and
-ends on products of Montgomery curves,
-\[
-  \Phi:E_1\times E_2 \longrightarrow E_3\times E_4 .
-\]
-It is computed as a chain
-\[
-  \Phi=\Phi_a\circ\cdots\circ\Phi_1
-\]
-of \(\thetac\)-isogenies.  The first step is a gluing isogeny from a product
-surface to a theta coordinate model of a PPAS; the intermediate steps are
-generic \(\thetac\)-isogenies inside the theta model; and the final codomain is
-converted back to a product theta structure before recovering the two
-Montgomery factors.  This is the gluing/generic/splitting organization used
-by SQIsign, DMPR, and the \POKE{} implementation.
-
-The theta model uses level-2 theta coordinates for points on the current
-PPAS.  A theta-null point \(0A=(a:b:c:d)\) represents the zero point of the
-surface \(A\) in the current theta structure and supplies the constants used
-by \(\mathsf{ThetaDBL}\).  We follow the SQIsign/DMPR notation for these
-\(\thetac\)-isogeny computations~\cite{SQISign,DMPR}: theta-null points are
-written \(0A,0B\), doubling constants are
-\(\mathsf{consts}=\mathsf{ThetaPrecomp}(0A)\), compatible 8-torsion lifts are
-\(T_1'',T_2''\), the change of basis matrix from product coordinates to theta
-coordinates is \(N\), and the multiplier used in theta evaluation is \(I\).
-The gluing step also carries a helper \(J\) derived from the dual theta-null
-data.  The basic routines used below have the following roles.
-\(\mathsf{ThetaDBL}\) doubles a theta point using
-\(\mathsf{ThetaPrecomp}(0A)\).  \(\mathsf{GenericCodomainWith8Torsion}\) takes
-compatible 8-torsion lifts \(T_1'',T_2''\) and computes the theta-null point
-\(0B\) of the image surface for the isogeny with
-\(\ker(\Phi)=\langle[4]T_1''\rangle\oplus\langle[4]T_2''\rangle\), together
-with the inverse dual theta-null multiplier \(I\).  Once \(I\) is known,
-\(\mathsf{GenericEval}\) evaluates theta points through \(\Phi\).  The gluing
-variants add the change of basis from product coordinates to theta coordinates
-\(N\) and handle product
-points as inputs; the splitting variants select an isomorphism to a product
-theta structure, recover \((A_3:C_3),(A_4:C_4)\), and convert evaluated theta
-points back to Montgomery \(x\)-coordinates on both factors.
-
-Section~\ref{sec:theta} keeps this mathematical decomposition and only
-reorders independent field operations inside the corresponding routines.
-
-\subsection{Cubical Arithmetic and Odd-Degree Weil Pairings}
-
-The odd-degree Weil pairing routines use cubical arithmetic on the Kummer
-line~\cite{CubicalPairings}.  A cubical point is still an x-only projective pair
-\((X:Z)\), but the representatives also carry the biextension factors used to
-assemble the pairing ratio.  Thus cubical \(\mathsf{cDBL}\) and
-\(\mathsf{cADD}\) may differ by factors that cancel in the final Weil quotient,
-but cannot be treated as ordinary Montgomery xDBL/xADD outputs.
-
-For one directed ladder, the input is a public scalar \(n\), normalized cubical
-points \(P,Q,P-Q\), and precomputed inverse x-coordinates
-\(i_P,i_Q,i_{P-Q}\).  The ladder state is
-\[
-  S_0=[m]P,\qquad S_1=[m+1]P,\qquad T=[m]P+Q .
-\]
-Initially \(S_0=0\), \(S_1=P\), and \(T=Q\).  Each bit first forms
-\(R=\mathsf{cADD}(S_0,S_1;i_P)=[2m+1]P\), then updates either
-\((T,S_0,S_1)\) with \(S_0\) doubled if \(n_i=0\), or with \(S_1\) doubled if
-\(n_i=1\).  Thus each bit costs one \(\mathsf{cDBL}\) and two
-\(\mathsf{cADD}\) operations.
-
-One Weil pairing computation evaluates two cubical ladders,
-\[
-\begin{aligned}
-\mathsf{cLADDER}(n;P,Q,P-Q) &\rightarrow (Q+nP,nP),\\
-\mathsf{cLADDER}(n;Q,P,Q-P) &\rightarrow (P+nQ,nQ).
-\end{aligned}
-\]
-The directed ratios
-\(R_0=(Q+nP).Z /(nP.X\cdot Q.Z)\) and
-\(R_1=(P+nQ).Z /(nQ.X\cdot P.Z)\) form the odd-degree Weil pairing
-\(R_0/R_1\).  The optimized implementation keeps numerator/denominator pairs until the
-two directions are combined, so five \POKE{} pairings share one batched
-inversion.  This gives ten directed cubical ladders: a batch with eight lanes
-and two remaining ladders.
-
-
-\section{Finite Field Arithmetic}
-\label{sec:model}
-
-The vector routines use the level-1 \radixfiftytwo{} Montgomery representation.  A
-field element is stored as
-\[
-  a=\sum_{i=0}^{8} a_i 2^{52i}, \qquad 0\le a_i<2^{52},
-\]
-and eight field elements are held in structure-of-arrays form.  Correctness is
-checked after converting scalar \radixsixtyfour{} and vector \radixfiftytwo{}
-outputs to the same mathematical object.
-
-The \(\Fp\) multiplication routine uses AVX-512IFMA \texttt{madd52}
-accumulation followed by Montgomery reduction; squaring uses the corresponding
-symmetric product.  Over \(\FpTwo=\Fp[\iota]\), multiplication uses the
-three-product formula and squaring uses \((x+y)(x-y)\) and \(2xy\).  The theta
-and cubical sections therefore schedule packed \(\FpTwo\) calls rather than
-introducing new field algorithms.
-
-We use two logical \(\FpTwo\) layouts.  The \vx{8x1x1w} layout stores eight
-independent values with separate real and imaginary vectors:
-\[
-  \langle x_0+y_0\iota,\ldots,x_7+y_7\iota\rangle .
-\]
-The \vx{4x2x1w} layout stores four values by interleaving real and imaginary
-parts in each limb register:
-\[
-  [x_{0,i},y_{0,i},x_{1,i},y_{1,i},x_{2,i},y_{2,i},x_{3,i},y_{3,i}].
-\]
-The notation \(M8\), \(S8\), \(M4\), \(S4\), and \(H_{4\times2}\) denotes
-packed multiplication, packed squaring, and public Hadamard/register movement.
-These symbols describe the schedule used by the \avx{} implementation; they do not
-define a new mathematical representation.  Permutes, reverses, blends, masks,
-and indices are public.
-
-Table~\ref{tab:field} gives the \(\FpTwo\) multiplication and squaring costs
-used to interpret the later schedules.  The main optimizations below come from
-reducing dependent packed multiplication or squaring rounds in the POKE computation.
-
-\begin{table}
-\centering
-\caption{Level-1 \(\FpTwo\) interface speedups.  Values are median cycles from
-the benchmark harness described in Section~\ref{sec:performance}.}
-\label{tab:field}
-\begin{tabular}{llrrrr}
-\toprule
-Operation & Interface & Lanes & Call & Per \(\FpTwo\) & Speedup \\
-\midrule
-\(\FpTwo\) mul & \vx{fp2_mul} & 1 & 497.16 & 497.16 & \(1.00\times\) \\
-\(\FpTwo\) mul & \vx{fp2_mul_8x1x1w} & 8 & 705.95 & 88.24 & \(5.63\times\) \\
-\(\FpTwo\) mul & \vx{fp2_mul_4x2x1w} & 4 & 453.64 & 113.41 & \(4.38\times\) \\
-\(\FpTwo\) mul & \vx{fp2_mul_2x4x1w} & 2 & 267.09 & 133.54 & \(3.72\times\) \\
-\(\FpTwo\) mul & \vx{fp2_mul_2x2x2w} & 2 & 358.67 & 179.34 & \(2.77\times\) \\
-\midrule
-\(\FpTwo\) sqr & \vx{fp2_sqr} & 1 & 332.12 & 332.12 & \(1.00\times\) \\
-\(\FpTwo\) sqr & \vx{fp2_sqr_8x1x1w} & 8 & 433.12 & 54.14 & \(6.13\times\) \\
-\(\FpTwo\) sqr & \vx{fp2_sqr_4x2x1w} & 4 & 273.30 & 68.33 & \(4.86\times\) \\
-\(\FpTwo\) sqr & \vx{fp2_sqr_2x4x1w} & 2 & 273.86 & 136.93 & \(2.43\times\) \\
-\(\FpTwo\) sqr & \vx{fp2_sqr_2x2x2w} & 2 & 334.51 & 167.25 & \(1.99\times\) \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\section{Parallel \texorpdfstring{\(\thetac\)}{(2,2)} Isogeny Chain}
-\label{sec:theta}
-
-The first contribution is a set of low latency schedules for the
-two-dimensional theta model chain.  The chain follows the SQIsign/DMPR
-decomposition: a gluing step, a sequence of generic \(\thetac\)-isogenies, and
-a final splitting change of coordinates followed by product conversion.  We
-describe the corresponding routines first because the optimization is local to
-their dependency graphs; the complete chain schedule is then given in
-\algrefname{alg:theta-chain-schedule}{ThetaChainCompute1x}.
-
-\subsection{Low Latency Theta Subroutines}
-
-The gluing step computes the first isogeny
-\(\Phi_1:E_1\times E_2\to A_1\) from compatible 8-torsion lifts
-\(T_1'',T_2''\) satisfying
-\(\ker(\Phi_1)=\langle[4]T_1''\rangle\oplus\langle[4]T_2''\rangle\).  It first
-constructs the change of basis matrix \(N\) from product theta coordinates to
-the theta structure used on \(A_1\), then computes the codomain theta-null
-point and the inverse dual theta-null data, and finally transports evaluation
-points through the gluing isogeny~\cite{SQISign,DMPR}.  These roles remain
-separate because their parallelism differs: change of basis is limited by a
-scalar inversion, conversion from product coordinates to theta coordinates is
-a dense matrix computation,
-and evaluation depends on whether product points are given directly or
-recovered from an x-only strategy stack.
-
-The input pair \((T_1'',T_2'')\) is the compatible 8-torsion pair at the top of
-the strategy stack.  The preceding x-only walk also provides \(x([s]P)\) and
-\(x([s+1]P)\), enough for recovery of the elliptic component lanes used by the
-gluing formulas.
-
-\textsc{ThetaChangeOfBasis} is shared by codomain computation and both
-evaluation paths.  Its numerator/denominator DAG has 76 useful \(\FpTwo\)
-products outside the inverse, but still contains an eight-denominator scalar
-inversion subcomputation; the measured speedup is therefore limited by the
-inversion cost.
-
-\(\mathsf{ProductToTheta2x}\) is the shared conversion from product
-coordinates to theta coordinates:
-codomain conversion, special evaluation, and general evaluation all reuse the
-same dense matrix multiplication.
-
-The main gluing-evaluation rewrite starts after \(\mathsf{ADDComponents}\).
-For one product point, the two elliptic components return
-\((u_1,v_1,w_1)\) and \((u_2,v_2,w_2)\); the \(P\pm T_1''\) x-only components
-have numerators \(u_i\mp v_i\) over \(w_i\).  The scalar middle block forms two
-product theta inputs \(U,V\), applies \(N\), and computes
-\[
-  D = S(NU)-S(NV).
-\]
-The packed schedule replaces the two square paths by
-\[
-  S(NU)-S(NV) = N(U+V)\cdot N(U-V),
-\]
-coordinate-wise.  Thus \(\algrefname{alg:gluing-eval}{GluingEval2x}\)
-assembles \(U+V\) and \(U-V\) lanes and uses one packed multiplication after two
-matrix applications.
-
-The six fixed protocol images use \textsc{GluingEvalSpecial2x}.  Their inputs
-are already product points, so the evaluator skips \(\mathsf{ADDComponents}\)
-and y-recovery and runs the conversion to theta coordinates, square, Hadamard, multiply by \(I\),
-and Hadamard.
-
-\begin{algorithm}[H]
-\algcaptioncall{GluingCodomain1x}{(T_1'',T_2'')}
-\label{alg:gluing-subroutines}
-\begin{algorithmic}[1]
-\Require Packed 8-torsion product lifts \(T_1'',T_2''\).
-\Ensure Theta-null point \(0A\), multiplier \(I\), reduced helper \(J'\), and matrix \(N\).
-\State \(T_1'\gets[2]T_1''\), \(T_2'\gets[2]T_2''\)
-\State \(N\gets\mathsf{ThetaChangeOfBasis}(T_1',T_2')\)
-\State \((P_1,P_2)\gets\mathsf{ProductToTheta2x}((T_1'',T_2''),N)\)
-\State \((X_1,Y_1,Z_1,0\mid X_2,Y_2,Z_2,0)\gets H_{4\times2}(\mathsf{Sqr8}(P_1\mid P_2))\)
-\State \(L\gets\mathsf{Mul8}((X_1,Y_1,X_1,Z_1\mid Y_1,X_1,Y_1,0),(X_2,X_2,Z_2,X_2\mid Z_2,Z_2,X_2,0))\)
-\State \((\alpha,\beta,\gamma,\eta\mid\alpha_{\mathrm{inv}},\gamma,\beta,0)\gets L\)
-\State \(D\gets(\alpha,\beta,\gamma,0)\), \(0A\gets H_4(D)\)
-\State \(I\gets(\alpha_{\mathrm{inv}},\gamma,\beta,0)\), \(J'\gets(\gamma,\gamma,\eta,\eta)\)
-\State \Return \((0A,I,J',N)\)
-\end{algorithmic}
-\end{algorithm}
-
-\begin{algorithm}[H]
-\algcaptioncall{GluingEval2x}{(P_0,P_1,T_1'',N,J')}
-\label{alg:gluing-eval}
-\begin{algorithmic}[1]
-\Require Two product points \(P_0,P_1\), fixed helper \(T_1''\), matrix \(N\), and \(J'=(\gamma,\gamma,\eta,\eta)\).
-\Ensure Two evaluated theta points in packed 2x layout.
-\State \((u_i^j,v_i^j,w_i^j)\gets\mathsf{ADDComponents4x}(P_0.E_1,P_0.E_2,P_1.E_1,P_1.E_2,T_1'')\)
-\State \(P_+^L\gets[u_1^0+v_1^0,u_1^0+v_1^0,w_1^0,w_1^0\mid u_1^1+v_1^1,u_1^1+v_1^1,w_1^1,w_1^1]\)
-\State \(P_+^R\gets[u_2^0+v_2^0,w_2^0,u_2^0+v_2^0,w_2^0\mid u_2^1+v_2^1,w_2^1,u_2^1+v_2^1,w_2^1]\)
-\State \(P_-^L\gets[u_1^0-v_1^0,u_1^0-v_1^0,w_1^0,w_1^0\mid u_1^1-v_1^1,u_1^1-v_1^1,w_1^1,w_1^1]\)
-\State \(P_-^R\gets[u_2^0-v_2^0,w_2^0,u_2^0-v_2^0,w_2^0\mid u_2^1-v_2^1,w_2^1,u_2^1-v_2^1,w_2^1]\)
-\State \(U^+\gets N\cdot(P_+^L,P_+^R)\), \(U^-\gets N\cdot(P_-^L,P_-^R)\)
-\State \(D\gets\mathsf{Mul8}(U^+,U^-)\)
-\State \(H\gets H_{4\times2}(D)\)
-\State \(H\gets\mathsf{Mul8}(H,[\eta,\eta,\gamma,\gamma\mid\eta,\eta,\gamma,\gamma])\)
-\State \Return \(H_{4\times2}(H)\)
-\end{algorithmic}
-\end{algorithm}
-
-\paragraph{Generic codomain and local theta routines.}
-
-After gluing, every live object is a theta point on the current PPAS.  A
-generic \(\thetac\)-isogeny
-\(\Phi_i:A_{i-1}\to A_i\) is represented by compatible 8-torsion lifts
-\(T_1'',T_2''\) above its kernel
-\(\langle[4]T_1''\rangle\oplus\langle[4]T_2''\rangle\).  A generic round
-doubles along the public strategy until such a pair is available, derives the
-codomain theta-null point \(0B\) and multiplier \(I\), evaluates live theta
-images, and precomputes constants for the new theta structure.  In the
-representation used by the optimized chain, evaluation is
-\(P\mapsto H_4(I\cdot H_4(S(P)))\); other cases add only public
-Hadamards.  The 2x, 4x, and 8x variants differ in packing, broadcast, and
-scatter, not in arithmetic.  Theta coordinates are projective, so multiplying
-\(I\) and the evaluated theta point by a common nonzero scalar does not change
-the represented point.  We use this equivalence only inside this evaluation
-formula; comparisons with the scalar reference normalize the output or keep the
-same multiplier convention.
-
-\paragraph{8-torsion codomain.}
-The codomain schedule consumes the compatible 8-torsion pair for the current
-generic isogeny and returns \(0B\) and \(I\).
-\algrefname{alg:generic-codomain}{GenericCodomain8Torsion} forms
-\([D\mid I]\), applies \(H_4\) only to the codomain half \(D\), and leaves
-\(I\) in the representation used by \textsc{GenericEval}.  The
-\(\vx{8x1x1w}\) variant computes the direct product with two \(M8\) calls; the
-optimized chain uses a \(\vx{4x2x1w}\) \(3M4\) helper to match the scalar
-reference's representation.
-
-\begin{algorithm}[H]
-\algcaptioncall{GenericCodomain8Torsion}{(T_1'',T_2'')}
-\label{alg:generic-codomain}
-\begin{algorithmic}[1]
-\Require Two packed 8-torsion theta points \(T_1'',T_2''\) in the current theta coordinate representation.
-\Ensure Theta-null point \(0B\) and evaluation multiplier \(I\).
-\State \(V\gets H_{4\times2}(\mathsf{Sqr8}(T_1''\mid T_2''))\)
-\State \(\phantom{V}=[x\alpha,x\beta,y\gamma,y\delta\mid z\alpha,w\beta,z\gamma,w\delta]\)
-\State \(A\gets[x\alpha,x\beta,x\alpha,x\beta\mid z\gamma,w\delta,x\beta,x\alpha]\)
-\State \(B\gets[w\beta,z\alpha,w\beta,z\alpha\mid w\delta,z\gamma,z\alpha,w\beta]\)
-\State \(K\gets[z\alpha,w\beta,z\gamma,w\delta\mid x\beta,x\alpha,w\delta,z\gamma]\)
-\State \(L\gets\mathsf{Mul8}(A,B)=[u_1,u_2,u_1,u_2\mid u_3,u_3,u_2,u_1]\)
-\State \(\phantom{L}\)where \(u_1=(x\alpha)(w\beta)\), \(u_2=(x\beta)(z\alpha)\), \(u_3=(z\gamma)(w\delta)\).
-\State \(M\gets\mathsf{Mul8}(L,K)=[\alpha,\beta,\gamma,\delta\mid\alpha_{\mathrm{inv}},\beta_{\mathrm{inv}},\gamma_{\mathrm{inv}},\delta_{\mathrm{inv}}]\)
-\State \(D\gets(\alpha,\beta,\gamma,\delta)\), \(I\gets(\alpha_{\mathrm{inv}},\beta_{\mathrm{inv}},\gamma_{\mathrm{inv}},\delta_{\mathrm{inv}})\)
-\State \(0B\gets H_4(D)\) \Comment{leave \(I\) in the evaluation representation}
-\State \Return \((0B,I)\)
-\end{algorithmic}
-\end{algorithm}
-
-\paragraph{Theta evaluation.}
-The special evaluator is used when the inputs are product points: it applies
-the product-to-theta matrix \(N\) before the usual square, Hadamard, multiplier,
-and Hadamard sequence.  Once points are already in theta coordinates,
-\algrefname{alg:generic-eval}{GenericEval} uses the same sequence without the
-initial change of coordinates.
-
-\begin{algorithm}[H]
-\algcaptioncall{GluingEvalSpecial}{(P,N,I)}
-\label{alg:gluing-special-eval}
-\begin{algorithmic}[1]
-\Require Product points \(P\), matrix \(N\), multiplier \(I\).
-\Ensure Evaluated theta points.
-\State \(Q\gets\mathsf{ProductToTheta}(P,N)\)
-\State \(U\gets H(\mathsf{Sqr}(Q))\)
-\State \(V\gets\mathsf{Mul}(U,I)\)
-\State \Return \(H(V)\)
-\end{algorithmic}
-\end{algorithm}
-
-\algrefname{alg:gluing-special-eval}{GluingEvalSpecial} and
-\algrefname{alg:generic-eval}{GenericEval} are separated only by their input
-representation.  Their packed variants use 2x, 4x, or 8x views of the same
-arithmetic, depending on how many live images remain in the current round.
-
-\begin{algorithm}[H]
-\algcaptioncall{GenericEval}{(P,I)}
-\label{alg:generic-eval}
-\begin{algorithmic}[1]
-\Require Theta points \(P\), multiplier \(I\).
-\Ensure Evaluated theta points.
-\State \(U\gets H(\mathsf{Sqr}(P))\)
-\State \(V\gets\mathsf{Mul}(U,I)\)
-\State \Return \(H(V)\)
-\end{algorithmic}
-\end{algorithm}
-
-\paragraph{Theta doubling.}
-\algrefname{alg:theta-dbl}{ThetaDBL} shows the doubling sequence once the
-current theta structure has produced \(\mathsf{consts}=(N_c,D_c)\).
-
-\begin{algorithm}[H]
-\algcaptioncall{ThetaDBL}{(P,\mathsf{consts})}
-\label{alg:theta-dbl}
-\begin{algorithmic}[1]
-\Require Theta points \(P\), constants \(\mathsf{consts}=(N_c,D_c)\).
-\Ensure Doubled theta points.
-\State \(U\gets H(\mathsf{Sqr}(P))\)
-\State \(V\gets\mathsf{Sqr}(U)\)
-\State \(W\gets\mathsf{Mul}(V,D_c)\)
-\State \(X\gets H(W)\)
-\State \Return \(\mathsf{Mul}(X,N_c)\)
-\end{algorithmic}
-\end{algorithm}
-
-\paragraph{Theta precomputation.}
-\algrefname{alg:theta-dbl}{ThetaDBL} consumes the two product groups
-\((N_c,D_c)\) returned by \algrefname{alg:theta-precomp}{ThetaPrecomp}.  In
-SQISign notation, \(D_c=(BCD,ACD,ABD,ABC)\) is attached to the dual
-theta-null coordinates \((A,B,C,D)=H(S(0A))\), and
-\(N_c=(bcd,acd,abd,abc)\) is attached to \(0A=(a:b:c:d)\).  The optimized
-precomputation schedule is the unscaled \(\vx{4x2x1w}\) direct product
-\(3m1s\) schedule: it forms the products by packed pair products rather than
-by listing the eight triple products one by one.  Other variants in
-Table~\ref{tab:theta-kernels} compute projectively equivalent constants, but
-the chain uses this unscaled schedule because these constants are passed
-directly to the next \textsc{ThetaDBL} and \textsc{GenericEval} calls.
-
-\begin{algorithm}[H]
-\algcaptioncall{ThetaPrecomp}{(0A=(a:b:c:d))}
-\label{alg:theta-precomp}
-\begin{algorithmic}[1]
-\Require Theta null point \(0A=(a:b:c:d)\).
-\Ensure Constants \(\mathsf{consts}=(N_c,D_c)\) used by \textsc{ThetaDBL}.
-\State \(Q\gets S(a,b,c,d)=(a^2,b^2,c^2,d^2)\)
-\State \((A,B,C,D)\gets H_4(Q)\)
-\State \(\mathsf{seed}\gets\mathsf{Mul4}((c,a,C,A),(d,b,D,B))=(cd,ab,CD,AB)\)
-\State \(N_c\gets\mathsf{Mul4}((cd,cd,ab,ab),(b,a,d,c))=(bcd,acd,abd,abc)\)
-\State \(D_c\gets\mathsf{Mul4}((CD,CD,AB,AB),(B,A,D,C))=(BCD,ACD,ABD,ABC)\)
-\State \(\mathsf{consts}\gets(N_c,D_c)\)
-\State \Return \(\mathsf{consts}\)
-\end{algorithmic}
-\end{algorithm}
-
-\paragraph{Strategy scheduler.}
-The public strategy controls \textsc{GenericRound}: it determines the number
-of \textsc{ThetaDBL} steps before the next 8-torsion codomain computation and
-the number of live images to evaluate.  The scheduler packs 8x groups first,
-then uses 4x and 2x groups and broadcasts the corresponding \(I\) as needed.
-
-\begin{algorithm}[H]
-\algcaptioncall{GenericRound}{(\mathcal T,L,\mathsf{consts},\mathrm{strategy},i,\lambda)}
-\label{alg:generic-round}
-\begin{algorithmic}[1]
-\Require Slots \(\mathcal T=[F_0,F_1,F_2,S_0,\ldots,S_{s-1}]\), stack levels \(L\), precomputation \(\mathsf{consts}\), public strategy index \(i\), target level \(\lambda\).
-\Ensure Updated slots, next theta-null point, next multiplier, next precomputation, and updated strategy state.
-\State \(h\gets\sum_{j<s}L_j\)
-\State \textbf{while} \(h\ne\lambda\) \textbf{do}
-\State \quad \(d\gets\mathrm{strategy}[i]\)
-\State \quad \(\mathcal T[3+s]\gets\mathsf{ThetaDBL}^{d}(\mathcal T[3+s-1],\mathsf{consts})\)
-\State \quad \(L_s\gets d\), \(h\gets h+d\), \(s\gets s+1\), \(i\gets i+1\)
-\State \textbf{end while}
-\State \(K=(T_1'',T_2'')\gets\mathcal T[3+s-1]\); \((0B,I)\gets\algrefname{alg:generic-codomain}{GenericCodomain8Torsion}(T_1'',T_2'')\)
-\State \(s\gets s-1\) \Comment{pop the consumed 8-torsion slot}
-\State \(n\gets2(3+s)\), \(q\gets\lfloor n/8\rfloor\), \(r\gets n\bmod 8\)
-\For{\(j=0\) to \(q-1\)}
-\State pack \(\mathcal T[4j..4j+3]\) and \(I\) to a temporary 8x view; apply the GenericEval sequence; scatter back.
-\EndFor
-\State \textbf{if} \(r=6\) \textbf{then} evaluate the next two slots through the temporary 4x view, then apply \(\mathsf{GenericEval}\) to the final slot.
-\State \textbf{else if} \(r=4\) \textbf{then} evaluate the next two slots through the temporary 4x view.
-\State \textbf{else if} \(r=2\) \textbf{then} apply \(\mathsf{GenericEval}\) to the final slot.
-\State \(\mathsf{consts}\gets\mathsf{ThetaPrecomp}(0B)\)
-\State \Return \((0B,I,\mathsf{consts},\mathcal T,L,s,i)\)
-\end{algorithmic}
-\end{algorithm}
-
-The 4x and 8x branches in \algrefname{alg:generic-round}{GenericRound} are
-batch views rather than standalone algorithm tables.  Their arithmetic is the
-same square, block Hadamard, multiply by \(I\), block Hadamard sequence shown
-in \algrefname{alg:generic-eval}{GenericEval}; only the
-\(\mathsf{permute}\), \(\mathsf{broadcast}\), and \(\mathsf{blend}\) layers
-used to fill and scatter registers change.
-
-\paragraph{Splitting change of coordinates and product conversion.}
-
-After the last generic codomain computation, the codomain surface is known to
-be isomorphic to a product of elliptic curves, but its points are still written
-in the current theta structure.  The splitting step therefore computes the
-isomorphism to the product theta structure, applies it to the final theta-null
-point and live images, and then recovers the two Montgomery factors and the
-evaluated product points~\cite{SQISign,DMPR}.  The vector schedule focuses on
-zero candidate generation for the splitting index, selected matrix
-application, and conversion from product theta coordinates to Montgomery
-coordinates.
-
-The ten splitting candidates for the final theta-null point
-\(0A=(a,b,c,d)\) are
-\[
-\begin{aligned}
-U_{00}&=a^2+b^2+c^2+d^2,&
-U_{01}&=2(ab+cd),\\
-U_{02}&=2(ac+bd),&
-U_{03}&=2(ad+bc),\\
-U_{10}&=a^2-b^2+c^2-d^2,&
-U_{12}&=2(ac-bd),\\
-U_{20}&=a^2+b^2-c^2-d^2,&
-U_{21}&=2(ab-cd),\\
-U_{30}&=a^2-b^2-c^2+d^2,&
-U_{33}&=2(ad-bc).
-\end{aligned}
-\]
-A direct implementation needs four squares and six cross products.  The vector
-schedule uses two fully occupied \(S8\) calls:
-\[
-\begin{aligned}
-X_0&=(a,b,c,d,a+b,a-b,c+d,c-d),\\
-X_1&=(a+c,a-c,b+d,b-d,a+d,a-d,b+c,b-c).
-\end{aligned}
-\]
-The first vector gives \(a^2,b^2,c^2,d^2\) and scaled \(ab,cd\); the second
-gives scaled \(ac,bd,ad,bc\).  Register butterflies produce all candidates.
-The scaled cross candidates are used only for zero tests.
-
-The zero search OR-reduces real and imaginary limbs into an AVX-512 lane mask,
-then remaps it to the 10-bit even-index order used by SQIsign/DMPR.  The
-mathematical boundary returns an index pair \((i,j)\) for a zero candidate
-\(U_{ij}\).  Valid product-structure inputs should give a unique zero pair; the
-current \POKE{} reference resolves a multi-bit mask by taking the first zero
-candidate, and the optimized wrapper follows that convention.  Adding a public
-\(\mathsf{popcount}(\mathsf{mask})=1\) check would recover the stricter
-specification behavior.
-
-After selecting the index pair, a uniform dense transform moves live theta images
-and \(0A\) to the product theta structure, denoted
-\(0A_{\mathrm{prod}}\).  The conversion formulas below use the component
-ordering used by the \POKE{} implementation for product theta structures;
-mathematically this is a fixed ordering of the two elliptic factors for
-\(\mathsf{ThetaProductPointToMontgomery}\).
-
-\begin{algorithm}[H]
-\algcaptioncall{GetIndexSplitting1x}{(0A=(a,b,c,d))}
-\label{alg:splitting-index}
-\begin{algorithmic}[1]
-\Require Final theta-null point \(0A=(a,b,c,d)\).
-\Ensure Splitting index pair \((i,j)\) for a zero candidate \(U_{ij}\), or failure.
-\State \(X_0\gets(a,b,c,d,a+b,a-b,c+d,c-d)\)
-\State \(X_1\gets(a+c,a-c,b+d,b-d,a+d,a-d,b+c,b-c)\)
-\State \(Y_0\gets\mathsf{Sqr8}(X_0)\), \(Y_1\gets\mathsf{Sqr8}(X_1)\)
-\State \(\mathcal I\gets((0,0),(0,1),(0,2),(0,3),(1,0),(1,2),(2,0),(2,1),(3,0),(3,3))\)
-\State Form \(C_j\) for \(j=0,\ldots,9\), where \(C_j=U_{\mathcal I_j}\) up to a nonzero public scale for cross terms, from register butterflies on \(Y_0,Y_1\).
-\For{\(j=0\) to \(9\)}
-\State \(z_j\gets 1\) if \(C_j=0\), and \(z_j\gets0\) otherwise, using a constant-time \(\FpTwo\) zero test.
-\EndFor
-\State \(m\gets z_0+2z_1+4z_2+8z_3+16z_4+32z_5+64z_6+128z_7+256z_8+512z_9\)
-\State If \(m=0\), return failure.
-\State \(t\gets\mathsf{ctz}(m)\)
-\State \Return \(\mathcal I_t=(i,j)\).
-\end{algorithmic}
-\end{algorithm}
-
-\begin{algorithm}[H]
-\algcaptioncall{SplittingMatrixApply2x}{(\mathcal T,0A,(i,j))}
-\label{alg:splitting-matrix-apply}
-\begin{algorithmic}[1]
-\Require Packed theta slots \(\mathcal T\), final theta-null point \(0A\), and splitting index pair \((i,j)\).
-\Ensure Theta slots and theta-null point \(0A_{\mathrm{prod}}\) in product structure.
-\State \(M=(m_{ab})\gets\mathsf{ctselect}_{(u,v)\in\mathcal I}((i,j)=(u,v),M^{(u,v)})\)
-\For{each live two-point slot \(P=[x_0,y_0,z_0,t_0\mid x_1,y_1,z_1,t_1]\) in \(\mathcal T\)}
-\For{\(\ell\in\{0,1\}\)}
-\State \(R_{01}\gets[x_\ell,y_\ell,z_\ell,t_\ell\mid x_\ell,y_\ell,z_\ell,t_\ell]\)
-\State \(L_{01}\gets[m_{00},m_{01},m_{02},m_{03}\mid m_{10},m_{11},m_{12},m_{13}]\)
-\State \(U_{01}\gets\mathsf{Mul8}(L_{01},R_{01})\)
-\State \(q_{0,\ell}\gets\mathsf{sum}_4(U_{01}[0..3])\), \(q_{1,\ell}\gets\mathsf{sum}_4(U_{01}[4..7])\)
-\State \(R_{23}\gets R_{01}\)
-\State \(L_{23}\gets[m_{20},m_{21},m_{22},m_{23}\mid m_{30},m_{31},m_{32},m_{33}]\)
-\State \(U_{23}\gets\mathsf{Mul8}(L_{23},R_{23})\)
-\State \(q_{2,\ell}\gets\mathsf{sum}_4(U_{23}[0..3])\), \(q_{3,\ell}\gets\mathsf{sum}_4(U_{23}[4..7])\)
-\EndFor
-\State write \([q_{0,0},q_{1,0},q_{2,0},q_{3,0}\mid q_{0,1},q_{1,1},q_{2,1},q_{3,1}]\) back to the slot.
-\EndFor
-\State \(0A_{\mathrm{prod}}\gets M\cdot 0A\) using the same dense transform.
-\State \Return \((\mathcal T,0A_{\mathrm{prod}})\)
-\end{algorithmic}
-\end{algorithm}
-
-\begin{algorithm}[H]
-\algcaptioncall{ThetaToProduct1x}{(0A_{\mathrm{prod}}=(x,y,z,t))}
-\label{alg:theta-to-product}
-\begin{algorithmic}[1]
-\Require Theta-null point \(0A_{\mathrm{prod}}=(x,y,z,t)\) in product structure.
-\Ensure Montgomery constants \((A_1:C_1)\) and \((A_2:C_2)\).
-\State \((x^2,y^2,z^2,t^2)\gets\mathsf{Sqr4}(x,y,z,t)\)
-\State \((x^4,y^4,z^4,t^4)\gets\mathsf{Sqr4}(x^2,y^2,z^2,t^2)\)
-\State \(C_1\gets x^4-y^4\), \(A_1\gets-2(x^4+y^4)\)
-\State \(C_2\gets y^4-t^4\), \(A_2\gets-2(y^4+t^4)\)
-\State \Return \((A_1:C_1),(A_2:C_2)\)
-\end{algorithmic}
-\end{algorithm}
-
-\begin{algorithm}[H]
-\algcaptioncall{ThetaProductToMontgomery2x}{(P,0A_{\mathrm{prod}})}
-\label{alg:theta-product-to-montgomery}
-\begin{algorithmic}[1]
-\Require Two product theta points \(P=[x_0,y_0,z_0,t_0\mid x_1,y_1,z_1,t_1]\) and product theta-null point \(0A_{\mathrm{prod}}=B=[a_0,b_0,c_0,d_0\mid a_1,b_1,c_1,d_1]\).
-\Ensure Two product Montgomery points \((X_1:Z_1),(X_2:Z_2)\) per input point.
-\State \(L\gets\mathsf{permute}(B)=[b_0,a_0,d_0,b_0\mid b_1,a_1,d_1,b_1]\)
-\State \(R\gets\mathsf{permute}(P)=[x_0,y_0,y_0,t_0\mid x_1,y_1,y_1,t_1]\)
-\State \(M\gets\mathsf{Mul8}(L,R)=[b_0x_0,a_0y_0,d_0y_0,b_0t_0\mid b_1x_1,a_1y_1,d_1y_1,b_1t_1]\)
-\State \(M^r\gets\mathsf{reverse\_pairs}(M)=[a_0y_0,b_0x_0,b_0t_0,d_0y_0\mid a_1y_1,b_1x_1,b_1t_1,d_1y_1]\)
-\State \(S\gets M+M^r\), \(D\gets M^r-M\)
-\State \(D^{XZ}\gets\mathsf{permute}(D)=[D_0,D_0,D_2,D_2\mid D_4,D_4,D_6,D_6]\)
-\State \Return \(\mathsf{blend}_{XZ}(S,D^{XZ})=[S_0,D_0,S_2,D_2\mid S_4,D_4,S_6,D_6]\).
-\State \(\phantom{\Return}\quad=[X_{1,0},Z_{1,0},X_{2,0},Z_{2,0}\mid X_{1,1},Z_{1,1},X_{2,1},Z_{2,1}]\).
-\end{algorithmic}
-\end{algorithm}
-
-The conversion routines are compact.  \algrefname{alg:theta-to-product}{ThetaToProduct1x}
-uses two square rounds for the fourth powers of \((x,y,z,t)\), then additions
-and subtractions for the Montgomery constants.
-\algrefname{alg:theta-product-to-montgomery}{ThetaProductToMontgomery2x}
-forms paired cross products with the theta-null point in product structure and extracts the
-two Montgomery factors by fixed permutations, sums, differences, and blends.
-
-\subsection{Fused Chain Computation}
-
-\algrefname{alg:theta-chain-schedule}{ThetaChainCompute1x} composes the
-subroutines using SQIsign/DMPR boundary notation: product generators \(P,Q\),
-evaluation points \(\mathrm{pts}\), theta-null point \(0A\), and
-\(\mathsf{consts}=\mathsf{ThetaPrecomp}(0A)\).  Implementation ABI names are
-kept out of the algorithm.
-
-\begin{algorithm}[H]
-\algcaptioncall{ThetaChainCompute1x}{(P,Q,\mathrm{pts},e,\mathrm{strategy})}
-\label{alg:theta-chain-schedule}
-\begin{algorithmic}[1]
-\Require Product generators \(P,Q\) with two extra 2-torsion layers,
-six product evaluation points \(\mathrm{pts}\), chain length \(e\), and public
-strategy.
-\Ensure Two Montgomery product factors and three evaluated product point slots.
-\State \((\mathsf{strat\_pts},\mathsf{orders})\gets
-       \mathsf{XOnlyStrategyStack}(P,Q,e,\mathrm{strategy})\)
-\State \((T_1'',T_2'')\gets\mathsf{Top8Torsion}(\mathsf{strat\_pts},\mathsf{orders})\)
-\State \((0A,I,J',N)\gets\algrefname{alg:gluing-subroutines}{GluingCodomain1x}(T_1'',T_2'')\)
-\State \(F[0..2]\gets\mathsf{GluingEvalSpecial}(\mathsf{Pack2}(\mathrm{pts}[0..5]),N,I)\)
-\State \(G\gets\algrefname{alg:gluing-eval}{GluingEval2x}(\mathsf{strat\_pts},T_1'',N,J')\)
-\State \(\mathcal T\gets\mathsf{Concat}(F,G)\), \(\mathsf{consts}\gets\mathsf{ThetaPrecomp}(0A)\)
-\For{each public generic round}
-\State update \((0A,I,\mathsf{consts},\mathcal T)\) by \algrefname{alg:generic-round}{GenericRound} using \(\mathsf{orders}\) and the public strategy state.
-\EndFor
-\State \((i,j)\gets\algrefname{alg:splitting-index}{GetIndexSplitting1x}(0A)\)
-\State \((\mathcal T,0A_{\mathrm{prod}})\gets\algrefname{alg:splitting-matrix-apply}{SplittingMatrixApply2x}(\mathcal T,0A,(i,j))\)
-\State \((A_1:C_1),(A_2:C_2)\gets\algrefname{alg:theta-to-product}{ThetaToProduct1x}(0A_{\mathrm{prod}})\)
-\State \(M_j\gets\algrefname{alg:theta-product-to-montgomery}{ThetaProductToMontgomery2x}(\mathcal T[j],0A_{\mathrm{prod}})\) for \(j=0,1,2\).
-\State \Return \((A_1:C_1),(A_2:C_2)\) and \(M_0,M_1,M_2\).
-\end{algorithmic}
-\end{algorithm}
-
-\begin{table}[p]
-\centering
-\scriptsize
-\setlength{\tabcolsep}{4pt}
-\renewcommand{\arraystretch}{0.96}
-\caption{Packed \(\thetac\)-subroutine measurements.  Interface names are the
-algorithmic schedules used in the text; cycles are per logical instance.}
-\label{tab:theta-kernels}
-\begin{tabularx}{\textwidth}{@{}lXrrr@{}}
-\toprule
-Routine & Packed schedule & Scalar cycles & Packed cycles & Speedup \\
-\midrule
-Change of basis & Shared \(\mathsf{ThetaChangeOfBasis}\) with 8x product groups & 163766.85 & 107459.98 & \(1.52\times\) \\
-Gluing codomain & \(\mathsf{GluingCodomain}\) codomain suffix after \(\mathsf{ProductToTheta}\) & 13408.64 & 2624.09 & \(5.11\times\) \\
-\(\mathsf{ProductToTheta}\) & Matrix application for two points & 10632.45 & 1849.52 & \(5.75\times\) \\
-\(\mathsf{GluingEval}\) & 2x difference of squares evaluation & 41761.05 & 8045.64 & \(5.19\times\) \\
-\(\mathsf{GluingEvalSpecial}\) & Direct product point evaluation & 13488.53 & 2727.88 & \(4.94\times\) \\
-\midrule
-\(\mathsf{GenericEval}\) & 2x / 4x / 8x point batches & 3904.54 & 746.12 / 665.48 / 618.44 & up to \(6.31\times\) \\
-\(\mathsf{ThetaDBL}\) & 2x doubling with precomputed \(\mathsf{consts}\) & 7209.19 & 1296.85 & \(5.56\times\) \\
-\(\mathsf{ThetaPrecomp}\) & 4x2 direct product constants & 7819.62 & 1991.49 & \(3.93\times\) \\
-\(\mathsf{GenericCodomainWith8Torsion}\) & Direct codomain representation & 11088.33 & 2244.51 & \(4.94\times\) \\
-\(\mathsf{GenericCodomainWith8Torsion}\) & Reference representation & 9589.23 & 2398.05 & \(4.00\times\) \\
-\midrule
-\(\mathsf{GetIndexSplitting}\) & Two \(S8\) candidate search & 44395.92 & 2175.52 & \(20.41\times\) \\
-\(\mathsf{ThetaToProduct}\) & Product structure recovery & 5136.64 & 700.93 & \(7.33\times\) \\
-\(\mathsf{ThetaProductToMontgomery}\) & 8x point conversion & 2184.54 & 396.36 & \(5.51\times\) \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-The integrated chain measurement covers gluing, generic \(\thetac\)-isogenies,
-the final splitting change of coordinates, and product conversion.
-Table~\ref{tab:chain} separates
-preparation from the core chain.
-
-\begin{table}
-\centering
-\caption{Integrated \(\thetac\)-chain measurement.}
-\label{tab:chain}
-\begin{tabular}{lrr}
-\toprule
-Variant & Cycles/op & Speedup \\
-\midrule
-Reference, strategy plus six evals & 19069313.27 & \(1.00\times\) \\
-Optimized, compute and convert & 3294484.73 & \(5.79\times\) \\
-Optimized, prepare, compute, convert & 4587306.37 & \(4.16\times\) \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\section{Parallel Cubical Ladders for Odd-Degree Weil Pairings}
-\label{sec:cladder}
-
-The second contribution is the cubical ladder schedule used for odd-degree Weil
-pairings.  One pairing has two mirrored directed ladders, and the \POKE{}
-discrete logarithm computation evaluates five pairings at a time.  Thus each
-protocol batch has ten directed ladders: eight scheduled as one SIMD
-recurrence and the final mirrored pair scheduled together.
-
-\paragraph{Eight-lane pairing batch.}
-The schedule for jobs 0--7 uses eight lanes.  Each public bit
-performs adjacent \(\mathsf{cADD8}\), translated \(\mathsf{cADD8}\), and
-selected \(\mathsf{cDBL8}\) steps over eight directed ladders; mirrored Weil
-pairs occupy adjacent lane pairs.  This is a direct packed-\(\FpTwo\) version
-of the cubical recurrence, so its effect is reported in Table~\ref{tab:cladder}.
-
-\algrefname{alg:cladder2x-schedule}{CLadder2x} shows the more structured
-two-ladder schedule:
-\[
-  \mathsf{cLADDER}(n;P,Q,P-Q)
-  \quad\text{and}\quad
-  \mathsf{cLADDER}(n;Q,P,Q-P).
-\]
-Instead of issuing two independent bit steps, it packs the four
-\(\mathsf{cADD}\) numerator products into one multiplication, shares the
-\(\mathsf{cADD}\) and \(\mathsf{cDBL}\) squares across two square rounds, and
-uses a final multiplication for inverse multipliers and the affine coefficient
-\(A\).  The doubled output is a common projective \(4\times\) multiple of the
-scalar cubical double.  This is valid for the Weil quotient, where the factor
-cancels between directed ratios, but it is not an ordinary Montgomery ladder
-output.
-\algrefname{alg:cubical-bit-step}{CADD2DBL2x} gives the fused round core.
-
-\begin{algorithm}[H]
-\algcaptioncall{CADD2DBL2x}{(S_0,S_1,T,S'_0,S'_1,T',n_i)}
-\label{alg:cubical-bit-step}
-\begin{algorithmic}[1]
-\Require States \((S_0,S_1,T)\), \((S'_0,S'_1,T')\), public bit \(b=n_i\), precomputed inverses \(i_P,i_Q,i_{P-Q}\), affine Montgomery coefficient \(A\).
-\Ensure Updated states for both directed ladders.
-\State Select \(D\gets S_b\), \(D'\gets S'_b\).
-\State Select \(i_T\gets i_Q\) if \(b=0\), and \(i_T\gets i_{P-Q}\) otherwise.
-\State Select \(i'_T\gets i_P\) if \(b=0\), and \(i'_T\gets i_{P-Q}\) otherwise.
-\State Let \(A_0=S_{1-b}\), \(A_1=S'_{1-b}\), and write \(U^\pm=U.X\pm U.Z\).  Form
-\[
-\begin{aligned}
-M_0^L&=\langle D^-,D^+,D^-,D^+ \mid D'^-,D'^+,D'^-,D'^+\rangle,\\
-M_0^R&=\langle A_0^+,A_0^-,T^+,T^- \mid A_1^+,A_1^-,T'^+,T'^-\rangle .
-\end{aligned}
-\]
-\State \(C\gets M_0^L\cdot M_0^R=\langle r_{00},r_{01},u_{00},u_{01}\mid r_{10},r_{11},u_{10},u_{11}\rangle\).
-\State Apply pairwise butterflies: \(r_{\pm j}=r_{j0}\pm r_{j1}\), \(u_{\pm j}=u_{j0}\pm u_{j1}\), for \(j=0,1\).
-\State First square round:
-\[
-Q_0\gets\mathsf{Sqr8}\langle r_{+0},u_{+0},D^+,D^- \mid r_{+1},u_{+1},D'^+,D'^-\rangle .
-\]
-\State Let \(\alpha_j=(D_j^+)^2\), \(\beta_j=(D_j^-)^2\), \(\sigma_j=\alpha_j+\beta_j\), and \(\epsilon_j=\alpha_j-\beta_j\).
-\State Second square round:
-\[
-Q_1\gets\mathsf{Sqr8}\langle r_{-0},u_{-0},\sigma_0,\epsilon_0 \mid r_{-1},u_{-1},\sigma_1,\epsilon_1\rangle .
-\]
-\State Final multiply:
-\[
-F\gets
-\langle i_P,i_T,\sigma_0,A \mid i_Q,i'_T,\sigma_1,A\rangle
-\cdot
-\langle r_{+0}^2,u_{+0}^2,\epsilon_0,\epsilon_0^2
-\mid r_{+1}^2,u_{+1}^2,\epsilon_1,\epsilon_1^2\rangle .
-\]
-\State Read \(R=(F_0,Q_{1,0})\), \(T^+=(F_1,Q_{1,1})\), \(R'=(F_4,Q_{1,4})\), \(T'^{+}=(F_5,Q_{1,5})\).
-\State Read scaled doubles
-\[
-\widetilde{\Delta}_j=(\sigma_j^2-\epsilon_j^2,\;2\sigma_j\epsilon_j+A\epsilon_j^2)=4\,\mathsf{cDBL}(D_j).
-\]
-\State \Return \((\widetilde{\Delta}_0,R,T^+),(\widetilde{\Delta}_1,R',T'^{+})\) if \(b=0\).
-\State \Return \((R,\widetilde{\Delta}_0,T^+),(R',\widetilde{\Delta}_1,T'^{+})\) if \(b=1\).
-\end{algorithmic}
-\end{algorithm}
-
-\begin{algorithm}[H]
-\algcaptioncall{CLadder2x}{(n;P,Q,P{-}Q,A)}
-\label{alg:cladder2x-schedule}
-\begin{algorithmic}[1]
-\Require Normalized cubical points, precomputed inverses \(i_P,i_Q,i_{P-Q}\), affine Montgomery coefficient \(A\), public scalar \(n\).
-\Ensure Two directed ladder outputs \((Q+nP,nP)\) and \((P+nQ,nQ)\).
-\State Initialize \((S_0,S_1,T)\gets(0,P,Q)\).
-\State Initialize the mirrored state \((S'_0,S'_1,T')\gets(0,Q,P)\).
-\For{bits \(n_i\) from most significant to least significant}
-\State \((S_0,S_1,T),(S'_0,S'_1,T')\gets\algrefname{alg:cubical-bit-step}{CADD2DBL2x}(S_0,S_1,T,S'_0,S'_1,T',n_i)\).
-\EndFor
-\State \Return \((T,S_0)\) and \((T',S'_0)\).
-\end{algorithmic}
-\end{algorithm}
-
-Table~\ref{tab:cladder} reports two loop-invariant variants of the same fused
-bit step.  The first variant keeps the ladder state; the \(M_0\) variant keeps
-operands for the first packed multiplication of the next bit.  Both implement
-the same cubical pairing formula.
-
-This schedule is separate from the ordinary Montgomery routines in
-Section~\ref{sec:ec} because cubical representatives must preserve
-biextension factors until the Weil quotient is assembled.
-
-\paragraph{Pairing computation.}
-The \POKE{} discrete logarithm subroutine computes five Weil pairings and then
-scalar discrete logarithms.  Jobs 0--7 use one cubical ladder with eight lanes,
-jobs 8--9 use the schedule for two ladders, and the nine unique cubical inputs
-are normalized in a batch.  Pairing assembly keeps each directed ratio as a
-numerator/denominator pair until the two directions are combined, avoiding one
-affine division per directed ladder.
-
-\begin{table}
-\centering
-\caption{Cubical ladder speedups for the component with five pairings in the
-discrete logarithm routine.  One measured batch contains five Weil pairs, i.e., ten
-logical cubical ladders.}
-\label{tab:cladder}
-\scriptsize
-\begin{tabular}{lrrrr}
-\toprule
-Variant & Batch cycles & Per paired bit & Per ladder bit & Speedup \\
-\midrule
-Reference, two scalar ladders & 21872555.32 & 14630.47 & 7315.24 & \(1.00\times\) \\
-Vector, \(S/T_v\) output & 4380918.66 & 2930.38 & 1465.19 & \(4.99\times\) \\
-Vector, \(M_0\) output & 4391647.84 & 2937.56 & 1468.78 & \(4.98\times\) \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\section{Vectorized \POKE{} Integration}
-\label{sec:ec}
-
-The third contribution is the integrated vectorized \POKE{} implementation.  The
-remaining one-dimensional elliptic-curve work is standard, but it connects the
-theta chain and cubical routines to complete keygen, encrypt, and decrypt
-operations.  These integration routines keep data in the \radixfiftytwo{} \avx{}
-representation across x-only scalar multiplication, recovery, and
-3-isogeny evaluation.
-
-\paragraph{x-only scalar multiplication.}
-Key generation and decryption use x-only stacks for the gluing entry, while
-encryption uses several independent x-only scalar multiplications.  The packed
-schedule follows the usual xDBLADD formulas~\cite{HEY20}: each public bit has
-one doubling and one differential addition per instance, with independent
-instances placed in adjacent \(\FpTwo\) lanes.  Entry points such as
-\vx{xMULv3_4x2x1x1w}, \vx{xDBL_4x2x1x1w}, and
-\vx{recover_y_from_p_and_pmQ_2x4x1w} replace the scalar code's temporary
-representation using full curve points with
-packed x-only arithmetic.
-
-\paragraph{Three-point ladders and 3-isogenies.}
-The three-point ladder schedule pairs two ladders and aligns their xDBLADD
-steps at each public bit.  Encryption's 3-isogeny schedule follows the scalar
-public strategy stack, storing kernel points at strategy nodes and evaluating
-image points in the widest useful batches.  This direct SIMD replacement makes
-the evaluator \(3.41\times\) faster in our measurements.
-
-\section{End to End Parallelization and Performance}
-\label{sec:performance}
-
-All measurements use level-1 Release builds.  The scalar baseline is the
-\radixsixtyfour{} reference implementation; the optimized implementation is the
-\radixfiftytwo{} \avx{} level-1 \POKE{} implementation.  The tables therefore
-report implementation speedups for the same semantic operation and parameter
-set.
-
-\subsection{Measurement Protocol}
-
-All tables report cycle counts for the named operation.  Measurements were
-taken on an AMD Ryzen 7 9700X with the benchmark pinned to CPU 8 by
-\texttt{taskset}; turbo and SMT were left under the default OS policy.  Builds
-use Ubuntu Clang 18.1.3, \texttt{CMAKE\_BUILD\_TYPE=Release}, and
-\texttt{POKE\_BUILD\_TYPE=opt}; \avx{} files are compiled with the local
-AVX-512 target flags.
-
-The benchmark artifact records the exact command and iteration count.  Unless
-stated otherwise, headline rows are medians of five runs pinned to one CPU
-core, and per call rows divide a measured batch median by the logical instance
-count.  The harness uses inline \texttt{rdtsc}, so small deltas should be
-rerun under the same artifact.
-
-Each row compares semantic equivalents.  Field benchmarks convert fixed inputs
-to each layout; curve and theta microbenchmarks use matching mathematical
-fixtures; protocol totals run complete keygen/encrypt/decrypt iterations.
-Correctness is checked at semantic outputs rather than by direct limb comparison.
-
-At the protocol level, key generation uses odd-degree Weil pairing, the
-two-dimensional \(\thetac\)-chain, and x-only stack/recovery routines;
-encryption uses paired three-point ladders, 3-isogeny evaluation, and x-only
-scalar multiplication; and decryption uses the two-dimensional theta chain plus
-smaller odd-degree Weil pairing and scalar multiplication work.
-
-The standalone cubical ladder benchmark isolates the ten ladder jobs used for
-five pairings.  The \(M_0\) schedule reduces this region from 21872555.32 to
-4391647.84 cycles (\(4.98\times\)).  Complete discrete logarithm routines, which include
-pairing preparation and the remaining scalar work, improve by \(3.14\times\) and
-\(3.71\times\) in the smaller and larger cases.
-
-\subsection{Protocol Totals}
-
-Table~\ref{tab:protocol} reports level-1 protocol totals.  Encryption benefits
-most from the integration routines; key generation and decryption split their
-gains across odd-degree Weil pairing and the two-dimensional \(\thetac\)-chain.
-
-\begin{table}
-\centering
-\caption{Level-1 \POKE{} protocol totals.}
-\label{tab:protocol}
-\begin{tabular}{lrrr}
-\toprule
-Operation & Scalar/ref cycles & Vector/opt cycles & Speedup \\
-\midrule
-Key generation & 159675430.96 & 42101483.67 & \(3.79\times\) \\
-Encryption & 39645676.12 & 7755697.29 & \(5.11\times\) \\
-Decryption & 57498540.60 & 14749660.14 & \(3.90\times\) \\
-Keygen + encrypt + decrypt & 256819647.68 & 64606841.10 & \(3.98\times\) \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\section{Discussion and Next Steps}
-\label{sec:discussion}
-
-\POKE{} exposes SIMD parallelism at several levels, but the useful schedules
-come from subroutine structure: matrix/Hadamard patterns in theta chains,
-mirrored cubical ladders for odd-degree Weil pairings, and xDBLADD/recovery/strategy
-batches for the protocol implementation.
-
-The remaining work is mostly local: sparse branchless splitting transforms,
-measured alternatives to the \(M_0\) cubical invariant, better small
-double scalar multiplication batches, and level-3/level-5 vector implementations.
-
-\section{Conclusion}
-
-We presented a vectorized level-1 \POKE{} implementation built around
-low latency \(\thetac\)-chain schedules, cubical ladders for odd-degree Weil
-pairing computation, and a vectorized protocol implementation.  The measurements show
-\(4.16\times\) for the full two-dimensional theta chain including
-preparation, \(4.98\times\) for the cubical component with ten ladders, and
-\(5.11\times\) for encryption.
-
-\bibliographystyle{alpha}
-\bibliography{biblio}
+	\raggedbottom
+
+	\maketitle
+
+	\keywords{isogeny-based cryptography \and POKE \and AVX-512IFMA \and theta isogenies \and vectorization}
+
+	\begin{abstract}
+		POKE is a compact public-key encryption scheme from higher-dimensional
+		isogenies.  At level 1, POKE still lacks a high-performance implementation
+		of the complete public-key encryption pipeline.  Its dominant costs include
+		a theta-model \((2,2)\)-isogeny chain and Weil-pairing computations on
+		odd-degree torsion, while one-dimensional elliptic-curve routines connect
+		these components to key generation, encryption, and decryption.  We study
+		this implementation problem on AVX-512IFMA.
+
+		We present low-latency SIMD schedules for the POKE \((2,2)\)-chain, including
+		gluing, generic codomain and evaluation, and splitting/product-conversion
+		subroutines.  We also schedule the cubical ladders used by the
+		odd-degree torsion pairings, including the fused final-ladder schedule and the
+		eight-lane batch, and integrate these routines with the x-only scalar
+		multiplication, 3-isogeny evaluation, and recovery code needed by the PKE
+		interface.  On an AMD Ryzen 7
+		9700X, with benchmarks pinned to one CPU core, the full \((2,2)\)-chain is
+		\(4.16\times\) faster than the RADIX-64 scalar reference and the ten-ladder
+		cubical component is \(4.98\times\) faster.  At the protocol boundary,
+		encryption improves by \(5.11\times\), and the keygen--encrypt--decrypt total
+		improves by \(3.98\times\).
+	\end{abstract}
+
+	\section{Introduction}
+
+	Isogeny-based public-key encryption now includes constructions whose main
+	operations are no longer ordinary elliptic-curve walks.  POKE is a compact
+	PKE scheme from higher-dimensional isogenies: externally, it has the usual
+	key-generation, encryption, and decryption interface, while internally it
+	combines two-dimensional \((2,2)\)-isogeny chains, discrete logarithms derived
+	from Weil-pairing computations on odd-degree torsion, and elliptic-curve
+	subroutines that connect these objects to protocol data~\cite{POKE}.
+
+	This composition creates an implementation problem at a different level from
+	standalone finite-field arithmetic.  Earlier AVX-512IFMA work shows that
+	packed field arithmetic can be effective for isogeny-based code~\cite{AVXSIKE},
+	but POKE only benefits from those instructions when the surrounding protocol
+	routines keep enough independent field operations in flight.  The main
+	scheduling targets are the theta-model \((2,2)\)-chain, with its gluing,
+	generic-isogeny, splitting, and product-conversion phases, and the
+	Weil-pairing computations whose odd-degree torsion pairings are expressed
+	through mirrored cubical ladders.  The one-dimensional Montgomery routines
+	use established x-only ladder and isogeny techniques; in our implementation
+	they form the integration boundary around the higher-dimensional and cubical
+	subroutines.  In each region, the useful SIMD parallelism is governed by data
+	dependencies across the mathematical subroutine, not just by the number of
+	field operations it contains.
+
+	The algorithms we target come from the theta-model and cubical-arithmetic
+	descriptions used in recent isogeny work~\cite{SQISign,DMPR,LWZ24,CubicalPairings}.
+	Our implementation contribution is to turn those descriptions into
+	low-latency AVX-512IFMA schedules at the boundaries needed by POKE.  We keep
+	the optimization scope deliberately concrete: each schedule has the same
+	mathematical input and output boundary as the scalar routine, and the
+	end-to-end measurements compare complete level-1 POKE operations against the
+	RADIX-64 reference implementation.
+
+	\paragraph{Contributions.}
+	We make the following contributions.
+
+	\begin{itemize}
+		\setlength{\itemsep}{0.15em}
+		\setlength{\topsep}{0.2em}
+		\setlength{\parsep}{0pt}
+		\setlength{\parskip}{0pt}
+		\item We design low-latency AVX-512IFMA schedules for the theta-model
+		\((2,2)\)-isogeny chain used by POKE.  The schedules cover the gluing
+		codomain and evaluation routines, the generic 8-torsion codomain and
+		evaluation routines, and the final splitting and product-conversion steps.
+		\item We design the cubical ladder schedules used in Weil-pairing
+		computations on odd-degree torsion.  The implementation includes the
+		two-ladder fused schedule for the final mirrored ladders and the eight-lane
+		batch used by the five-pairing discrete-logarithm component.
+		\item We integrate these schedules into a vectorized level-1 POKE implementation,
+		including x-only scalar multiplication, three-point ladders, 3-isogeny
+		evaluation, recovery routines, and complete key-generation, encryption, and
+		decryption measurements.
+	\end{itemize}
+
+	Our measurements use level-1 Release builds on an AMD Ryzen 7 9700X, with
+	benchmarks pinned to one CPU core.  The integrated \((2,2)\)-chain runs in
+	4587306.37 cycles including preparation and conversion, a \(4.16\times\)
+	speedup over the scalar reference; the core compute-and-convert boundary
+	reaches \(5.79\times\).  The cubical component for five pairings, i.e., ten
+	logical ladders, improves by \(4.98\times\).  At the protocol level,
+	encryption improves by \(5.11\times\), key generation by \(3.79\times\), and
+	decryption by \(3.90\times\); together, the keygen--encrypt--decrypt sequence
+	improves by \(3.98\times\).
+
+	The rest of the paper is organized as follows.  Section~\ref{sec:poke}
+	recalls the POKE flow and the mathematical objects used by the implementation.
+	Section~\ref{sec:model} describes the packed finite-field representation.
+	Sections~\ref{sec:theta} and~\ref{sec:cladder} present the theta-chain and
+	cubical-ladder schedules.  Section~\ref{sec:ec} explains the protocol
+	integration, Section~\ref{sec:performance} gives the benchmark methodology and
+	results, and Section~\ref{sec:discussion} discusses remaining limitations.
+
+
+	\section{Preliminaries}
+	\label{sec:poke}
+
+	This section recalls the POKE PKE flow and the mathematical objects used by
+	the theta, cubical, and one-dimensional subroutines optimized later.
+
+	\subsection{POKE Key Generation, Encryption, and Decryption}
+
+	POKE has the interface of an ordinary public-key encryption scheme, but its
+	cost is distributed across several torsion components and across both
+	one-dimensional and two-dimensional isogeny computations.  We fix the protocol
+	notation first; later sections use it for the optimized
+	protocol-level schedules.  The public
+	parameters include a supersingular curve \(E_0/\mathbb{F}_{p^2}\),
+	public bases \(P_0,Q_0\in E_0[2^a]\), \(R_0,S_0\in E_0[3^b]\), and
+	\(X_0,Y_0\in E_0[5^c]\), for a prime
+	\(p=2^a3^b5^c f-1\).  Our implementation follows the PKE algorithms of
+	Basso and Maino~\cite[Algs.~1, 4, 5]{POKE}; the optimized routines target the
+	subroutines that dominate the running time.
+
+	Key generation samples a secret degree parameter \(q\) such that
+	\(q(2^a-q)\) is coprime to \(2\), \(3\), and \(5\), then constructs an
+	isogeny \( \varphi:E_0\longrightarrow E_A \)
+	of degree \(q(2^a-q)\).  It also samples secret scaling factors
+	\(\alpha_2,\beta_2\in(\mathbb{Z}/2^a\mathbb{Z})^\times\) and
+	\(\delta_5\in(\mathbb{Z}/5^c\mathbb{Z})^\times\), and a public-key randomizer
+	\(\gamma_3\in(\mathbb{Z}/3^b\mathbb{Z})^\times\).  The public key contains \( E_A, P_A=[\alpha_2]\varphi(P_0), Q_A=[\beta_2]\varphi(Q_0), \)
+	together with \(R_A=[\gamma_3]\varphi(S_0)\),
+	\(S_A=[\gamma_3]\varphi(R_0)\), and
+	\(X_A,Y_A=[\delta_5]\varphi(X_0),[\delta_5]\varphi(Y_0)\).  The secret key
+	keeps \(q,\alpha_2,\beta_2,\delta_5\).
+
+	Encryption samples \(r_3\in\mathbb{Z}/3^b\mathbb{Z}\) and computes two
+	parallel 3-power isogenies:
+	\[
+	\psi:E_0\to E_B,\qquad
+	\psi':E_A\to E_{AB},
+	\]
+	with kernels generated by \(R_0+[r_3]S_0\) and \(R_A+[r_3]S_A\).  It then
+	scales the 2-power images with a random
+	\(\omega_2\in(\mathbb{Z}/2^a\mathbb{Z})^\times\), applies a matrix with
+	determinant one over \(\mathbb{Z}/5^c\mathbb{Z}\) to the 5-power images, and
+	derives the mask from the resulting shared points \(X_{AB},Y_{AB}\).  The
+	ciphertext contains the public curve data on \(E_B\) and \(E_{AB}\), the
+	scaled torsion images needed for decryption, and
+	\(m\oplus\mathsf{KDF}(X_{AB},Y_{AB})\).
+
+	Decryption first removes the secret \(\alpha_2,\beta_2\) scaling from the
+	ciphertext points on \(E_{AB}\).  Using \(q\), it constructs the
+	two-dimensional isogeny whose kernel is generated by the two product points \(([-q]P_B,P'_{AB}), ([-q]Q_B,Q'_{AB}).\)
+	It evaluates the ciphertext's 5-power points and a basis of \(E_{AB}[5^c]\)
+	through this isogeny, solves the corresponding discrete logarithms over
+	\(\mathbb{Z}/5^c\mathbb{Z}\), reconstructs \(X_{AB},Y_{AB}\) using
+	\(\delta_5\), and unmasks the message.
+
+	The rest of the paper is organized around the subroutines that dominate these
+	three algorithms: the two-dimensional \((2,2)\)-isogeny chain in key
+	generation and decryption, the cubical ladders used by Weil-pairing
+	computations on odd-degree torsion, and the x-only scalar multiplication and 3-isogeny
+	routines that connect the protocol data.
+
+	\subsection{Montgomery Curves and \texorpdfstring{\((X:Z)\)}{(X:Z)}-Only Arithmetic}
+
+	We work with Montgomery curves over \(\mathbb F_{p^2}\).  For
+	\(A,B\in \mathbb F_{p^2}\) with \(B(A^2-4)\ne 0\), we write
+	\[
+	E_{A,B}: \quad B y^2 = x^3 + A x^2 + x .
+	\]
+	In the implementation, curve coefficients are stored projectively as
+	\(E_{A:C}\), representing the affine coefficient \(A/C\).  Points used by
+	the \(x\)-only routines are represented on the Kummer line by projective
+	pairs \((X:Z)\), corresponding to \(x=X/Z\).  Thus \(P\) and \(-P\) have
+	the same \((X:Z)\)-representation, and the \(y\)-coordinate is omitted
+	throughout the Kummer-line computation~\cite{Montgomery1987,CostelloSmith2018}.
+
+	The basic \(x\)-only primitives are \(\mathsf{xDBL}\), \(\mathsf{xADD}\),
+	and \(\mathsf{xDBLADD}\).  The routine \(\mathsf{xDBL}\) computes
+	\(x([2]P)\) from \(x(P)\) and the curve coefficient.  The routine
+	\(\mathsf{xADD}\) is differential addition: given \(x(P)\), \(x(Q)\), and
+	\(x(P-Q)\), it computes \(x(P+Q)\).  The routine \(\mathsf{xDBLADD}\)
+	combines one doubling and one differential addition step, and is the
+	basic operation in Montgomery-ladder style scalar multiplication.
+
+	These primitives are used through higher-level differential scalar
+	multiplication algorithms.  The ordinary Montgomery ladder computes
+	\(x([m]P)\) by maintaining adjacent multiples of \(P\), for example
+	\((x([r]P),x([r+1]P))\), and updating them with a fixed difference
+	\(x(P)\).  The \(\mathsf{ladder3pt}\)\xznote{there should be a cite in there the three-point ladder (a common variant of the Montgomery ladder [DJP14, Alg. 1]}, computes \(x(P+[m]Q)\)
+	from \(x(P)\), \(x(Q)\), and \(x(P-Q)\), and is used to obtain kernel generators of the form \(P+[m]Q\).
+	We also use differential addition chains for two-dimensional scalar multiplication, where values of the form \(x([m]P+[n]Q)\) are computed
+	from \(x(P)\), \(x(Q)\), and \(x(P-Q)\).
+
+	The 3-isogenies used on Montgomery curves are evaluated in the same \(x\)-only coordinates.\cite{CostelloHisil2017}.  When a full Montgomery point is required after an \(x\)-only computation, we recover the missing coordinate using
+	the Okeya--Sakurai method~\cite{OkeyaSakurai}.
+	\subsection{Theta Coordinates and \texorpdfstring{\((2,2)\)}{(2,2)}-Isogenies}
+	The \((2,2)\)-isogeny chain has three representation phases.  A gluing isogeny first moves the input
+	product of elliptic curves to a principally polarized abelian surface with a
+	chosen level-two theta structure. One then iterates
+	generic \((2,2)\)-isogenies in theta coordinates, Once the final codomain is again isomorphic to a product of
+	elliptic curves, a splitting isomorphism changes to the product theta structure and the points is converted back to Montgomery coordinates.
+
+	\xznote{its not proper use "we use" here}We use Mumford's theta-coordinate terminology~\cite{Mumford1966} together
+	with the theta-model \((2,2)\)-isogeny formulas of~\cite{DMPR,LWZ24}.  For
+	an abelian surface \(A\), a theta point is a projective coordinate tuple
+	\(\theta_A(P)=(x:y:z:w)\).  The theta null point is the theta
+	representation of the identity and is written \(0_A=(a:b:c:d)\).
+	The two elementary operators used throughout the theta model are the
+	coordinate-wise squaring \(S(x:y:z:w)=(x^2:y^2:z^2:w^2)\)
+	and the Hadamard transform \(H(x:y:z:w)=
+	(x+y+z+w:\;x-y+z-w:\;x+y-z-w:\;x-y-z+w).\)
+	The basic identities behind the arithmetic are the duplication formulae.  Let
+	\(f:A\to B\) be a \((2,2)\)-isogeny whose kernel is compatible with the
+	chosen theta structure, and let \(\widetilde{\theta}_B\) denote the dual
+	theta coordinates obtained through the Hadamard transform.  For theta points
+	\(P,Q\in A\), the duplication formula gives relations of
+	the form
+	\[
+	\theta_A(P+Q)\star \theta_A(P-Q)
+	=
+	H\!\left(
+	\widetilde{\theta}_B(f(P))
+	\star
+	\widetilde{\theta}_B(f(Q))
+	\right).
+	\]
+	\subsection{Cubical Arithmetic for Weil Pairings}
+	We compute pairings using the cubical arithmetic of
+	Pope, Reijnders~\cite{CiC:PRRSS25}.
+	A cubical point P is represented by a chosen pair
+	\((X_P,Z_P)\) whose projective class is the usual Kummer-line coordinate of
+	\(P\).  Unlike ordinary Montgomery \(x\)-only arithmetic, cubical arithmetic
+	keeps track of the projective scalings produced by differential additions \(\mathsf{cADD}\) and
+	doublings \(\mathsf{cDBL}\).  In the pairing computation, ratios of these scalings, obtained from the cubical ladder outputs, determine the Tate pairing value.
+
+	For one cubical ladder, the input is a public scalar \(n\), normalized cubical
+	points \(P,Q,P-Q\), and precomputed inverse x-coordinates
+	\(i_P,i_Q,i_{P-Q}\).  The ladder state is
+	\[
+	S_0=[m]P,\qquad S_1=[m+1]P,\qquad T=[m]P+Q .
+	\]
+	Initially \(S_0=0\), \(S_1=P\), and \(T=Q\).  Each bit first forms
+	\(R=\mathsf{cADD}(S_0,S_1;i_P)=[2m+1]P\), then updates either
+	\((T,S_0,S_1)\) with \(S_0\) doubled if \(n_i=0\), or with \(S_1\) doubled if
+	\(n_i=1\).  Thus each bit costs one \(\mathsf{cDBL}\) and two
+	\(\mathsf{cADD}\) operations.
+
+	One Weil pairing computation evaluates two cubical ladders,
+	\[
+	\begin{aligned}
+		\mathsf{cLADDER}(n;P,Q,P-Q) &\rightarrow (Q+nP,nP),\\
+		\mathsf{cLADDER}(n;Q,P,Q-P) &\rightarrow (P+nQ,nQ).
+	\end{aligned}
+	\]
+	The directed ratios
+	\(R_0=(Q+nP).Z /(nP.X\cdot Q.Z)\) and
+	\(R_1=(P+nQ).Z /(nQ.X\cdot P.Z)\) form the Weil-pairing quotient
+	\(R_0/R_1\) on odd-degree torsion.
+
+
+	\section{Finite Field Arithmetic}
+	\label{sec:model}
+
+	The vector routines use the level-1 RADIX-52 Montgomery-domain representation
+	for field elements.  A field element is stored as
+	\[
+	a=\sum_{i=0}^{8} a_i 2^{52i}, \qquad 0\le a_i<2^{52},
+	\]
+	and eight field elements are held in structure-of-arrays form.
+
+	The \(\mathbb{F}_p\) multiplication routine uses AVX-512IFMA \texttt{madd52}
+	accumulation followed by Montgomery reduction; squaring uses the corresponding
+	symmetric product.  Over \(\mathbb{F}_{p^2}=\mathbb{F}_p[\iota]\), multiplication uses the
+	three-product formula and squaring uses \((x+y)(x-y)\) and \(2xy\).  The theta
+	and cubical sections therefore build their schedules on these packed
+	\(\mathbb{F}_{p^2}\) calls.
+
+	We use two logical \(\mathbb{F}_{p^2}\) layouts.  The \texttt{8x1x1w} layout stores eight
+	independent values with separate real and imaginary vectors:
+	\[
+	\langle x_0+y_0\iota,\ldots,x_7+y_7\iota\rangle .
+	\]
+	The \texttt{4x2x1w} layout stores four values by interleaving real and imaginary
+	parts in each limb register:
+	\[
+	[x_{0,i},y_{0,i},x_{1,i},y_{1,i},x_{2,i},y_{2,i},x_{3,i},y_{3,i}].
+	\]
+	The notation \(M8,S8,M4,S4\) denotes packed multiplication and squaring in
+	these layouts.  The notation \(H_4\) denotes the public four-coordinate
+	Hadamard transform, and \(H_{4\times2}\) denotes the packed two-lane version.
+	These symbols describe the AVX-512IFMA schedule: field operations, public
+	additions and subtractions, register movement, and public lane selections.Permutes, reverses, blends, masks, and indices are public.
+
+	Table~\ref{tab:field} gives the \(\mathbb{F}_{p^2}\) multiplication and squaring costs
+	used to interpret the later schedules.  The main optimizations below come from
+	reducing dependent packed multiplication or squaring rounds in the POKE computation.
+
+	\begin{table}
+		\centering
+		\scriptsize
+		\setlength{\tabcolsep}{4pt}
+		\renewcommand{\arraystretch}{1.05}
+		\caption{Level-1 \(\mathbb{F}_{p^2}\) operation speedups.  Values are median cycles from
+			the benchmark harness described in Section~\ref{sec:performance}.}
+		\label{tab:field}
+		\begin{tabular}{@{}llccrrrr@{}}
+			\toprule
+			Operation & Instance & Impl. & Vectorization & \#Inst. & Cycles & Cyc./inst. & Speed-up \\
+			\midrule
+			\multirow{5}{*}{\(\mathbb{F}_{p^2}\) mul} & \texttt{fp2\_mul} & ref & 1-way & 1 & 497.16 & 497.16 & \(1.00\times\) \\
+			 & \texttt{fp2\_mul\_8x1x1w} & AVX-512 & \((8\times1\times1)\)-way & 8 & 705.95 & 88.24 & \(5.63\times\) \\
+			 & \texttt{fp2\_mul\_4x2x1w} & AVX-512 & \((4\times2\times1)\)-way & 4 & 453.64 & 113.41 & \(4.38\times\) \\
+			 & \texttt{fp2\_mul\_2x4x1w} & AVX-512 & \((2\times4\times1)\)-way & 2 & 267.09 & 133.54 & \(3.72\times\) \\
+			 & \texttt{fp2\_mul\_2x2x2w} & AVX-512 & \((2\times2\times2)\)-way & 2 & 358.67 & 179.34 & \(2.77\times\) \\
+			\midrule
+			\multirow{5}{*}{\(\mathbb{F}_{p^2}\) sqr} & \texttt{fp2\_sqr} & ref & 1-way & 1 & 332.12 & 332.12 & \(1.00\times\) \\
+			 & \texttt{fp2\_sqr\_8x1x1w} & AVX-512 & \((8\times1\times1)\)-way & 8 & 433.12 & 54.14 & \(6.13\times\) \\
+			 & \texttt{fp2\_sqr\_4x2x1w} & AVX-512 & \((4\times2\times1)\)-way & 4 & 273.30 & 68.33 & \(4.86\times\) \\
+			 & \texttt{fp2\_sqr\_2x4x1w} & AVX-512 & \((2\times4\times1)\)-way & 2 & 273.86 & 136.93 & \(2.43\times\) \\
+			 & \texttt{fp2\_sqr\_2x2x2w} & AVX-512 & \((2\times2\times2)\)-way & 2 & 334.51 & 167.25 & \(1.99\times\) \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+
+	\section{Vectorized Theta-Model \texorpdfstring{\((2,2)\)}{(2,2)}-Isogeny Chain}
+	\label{sec:theta}
+
+	Our first contribution is a set of low-latency AVX-512IFMA schedules for the
+	theta-model chain of \((2,2)\)-isogenies.  The scheduling target is not a new
+	\((2,2)\)-isogeny formula, but the representation changes that appear in the
+	POKE chain: the computation starts from Montgomery coordinates on a product of
+	curves, enters a theta structure through gluing, follows a public
+	generic-isogeny strategy, and finally returns to Montgomery coordinates on a
+	product of curves.  The schedule keeps field elements packed across these phases
+	and shortens the critical paths of the codomain, evaluation, and splitting
+	subroutines.  The complete chain schedule is given in
+	\algrefname{alg:theta-chain-schedule}{ThetaChainCompute1x}.
+	We organize the presentation by the chain phases used by the theta-model
+	algorithms: gluing isogeny, generic \((2,2)\)-isogenies, and splitting with
+	product conversion.
+
+	\subsection{Gluing Isogeny}
+
+	The gluing step computes the first isogeny
+	\(\Phi_1:A_0=E_1\times E_2\to A_1\) from compatible 8-torsion lifts \(T_1'',T_2''\).
+	These lifts are not themselves the kernel generators: \(T_i'=[2]T_i''\)
+	supplies the product 4-torsion data for the change of basis, while
+	\([4]T_1''\) and \([4]T_2''\) generate
+	\(\ker(\Phi_1)=\langle[4]T_1''\rangle\oplus\langle[4]T_2''\rangle\).
+	The gluing step first constructs the change of basis matrix \(N\) from product
+	theta coordinates to the theta structure used on \(A_1\), then computes the
+	codomain theta null point, the inverse of the dual isogeneous theta null point,
+	and the gluing helper \(J\), and finally transports evaluation points through
+	the gluing isogeny.
+
+	\paragraph{Strategy-driven gluing prefix.}
+	The chain uses the same public strategy schedule in the gluing prefix and in
+	the later generic isogenies.  A strategy entry \(d\) records how many doublings
+	are taken before a new stack element is pushed.  The top stack element supplies
+	the compatible 8-torsion pair for the next codomain computation, while earlier
+	entries are live points that must be transported through the isogeny.
+
+	The gluing prefix is the only part of this strategy walk that starts from
+	Montgomery coordinates on a product of curves rather than theta coordinates.
+	We therefore build the initial stack with an x-only walk on each product-generator
+	component.  Starting from a component \(P_0\), the walk keeps both
+	\(x([s]P_0)\) and the adjacent value \(x([s+1]P_0)\) at the public strategy
+	levels.  The adjacent value provides the information needed for Montgomery
+	y-coordinate recovery~\cite{MontgomeryCurves}; the recovered product point is
+	then passed to the theta-coordinate gluing step used in~\cite{LWZ24}.  The
+	top entry gives the lifts \(T_1'',T_2''\).  For a non-top stack entry, recovery
+	is performed only when the point must pass through
+	\(\mathsf{GluingEval2x}\).  This keeps the gluing prefix compatible with the
+	later strategy stack without materializing every stack entry as a full affine
+	or Jacobian point.
+
+	\paragraph{Change of basis and product-to-theta conversion.}
+	The same change-of-basis computation supplies both the gluing codomain and
+	gluing evaluation schedules.  It constructs the matrix \(N\) from the four
+	elliptic-curve components of the product 4-torsion pair
+	\(T_1',T_2' \in (E_1 \times E_2)[4]\), obtained by doubling the compatible
+	8-torsion lifts \(T_1'',T_2''\).  Excluding the batch
+	inversion of the eight denominator values, its vectorized schedule contains 76
+	useful \(\mathbb{F}_{p^2}\) multiplications.  The remaining scalar batch
+	inversion explains why this routine has a smaller speedup than the fully
+	packed codomain and evaluation kernels in Table~\ref{tab:theta-kernels}.
+
+	Once \(N\) is known, \(\mathsf{ProductToTheta2x}\) converts two points on the
+	elliptic product \(P^{(0)},P^{(1)}\in E_1\times E_2\).  For each
+	\(P^{(j)}=(P_1^{(j)},P_2^{(j)})\), write the one-dimensional theta coordinates
+	of the two components as
+	\(P_i^{(j)}=(\theta_{0,i}^{(j)}:\theta_{1,i}^{(j)})\) for \(i=1,2\).
+	Following the product theta ordering
+	\((\theta_{00}:\theta_{10}:\theta_{01}:\theta_{11})\) of~\cite{DMPR}, it first forms
+	\[
+	X^{(j)}=\bigl(
+	\theta_{0,1}^{(j)}\theta_{0,2}^{(j)},
+	\theta_{1,1}^{(j)}\theta_{0,2}^{(j)},
+	\theta_{0,1}^{(j)}\theta_{1,2}^{(j)},
+	\theta_{1,1}^{(j)}\theta_{1,2}^{(j)}
+	\bigr)
+	\]
+	and then outputs \(Y^{(j)}=NX^{(j)}\), packed as \(Y^{(0)}\mid Y^{(1)}\).
+	The parallel schedule first computes the eight bilinear products defining
+	\(X^{(0)}\) and \(X^{(1)}\) in one independent multiplication layer.  It then
+	applies \(N\) to the two vectors column by column, broadcasting the corresponding
+	entries \(X_k^{(0)}\) and \(X_k^{(1)}\) and accumulating the two column
+	contributions in the same vector schedule.
+
+	\paragraph{Gluing evaluation.}
+	For evaluation points that are not already fixed product images, the scalar
+	gluing evaluator first runs \(\mathsf{ADDComponents}\) on the two
+	elliptic components with the fixed lift \(T_1''\) selected by the gluing
+	evaluation formula.  For one product point \(P=(P_1,P_2)\), this step
+	returns
+	\((u_1,v_1,z_1)\) and \((u_2,v_2,z_2)\), where the x-only coordinates of
+	\(P_i+T_i\) and \(P_i-T_i\) are represented as
+	\( P_i+T_i=(u_i-v_i:z_i),P_i-T_i=(u_i+v_i:z_i).\)
+	The scalar middle block then forms
+	\[
+	\begin{aligned}
+	U&=(u_1u_2+v_1v_2,\;u_1z_2,\;z_1u_2,\;z_1z_2),\\
+	V&=(v_1u_2+u_1v_2,\;v_1z_2,\;z_1v_2,\;0),
+	\end{aligned}
+	\]
+	applies the change-of-basis matrix, and computes
+	\(S(NU)-S(NV).\)
+	Materializing \(U\) and \(V\) in this form costs nine cross-curve
+	\(\mathbb{F}_{p^2}\) products before the two matrix applications.  Instead, we form
+	the two product-coordinate inputs corresponding to \(U+V\) and \(U-V\):
+	\[
+	\begin{aligned}
+	U+V&=((u_1+v_1)(u_2+v_2),\;(u_1+v_1)z_2,\;z_1(u_2+v_2),\;z_1z_2),\\
+	U-V&=((u_1-v_1)(u_2-v_2),\;(u_1-v_1)z_2,\;z_1(u_2-v_2),\;z_1z_2).
+	\end{aligned}
+	\]
+	For one evaluated product point, across these two vectors there are only
+	seven distinct products, since the last coordinate \(z_1z_2\) is shared.
+	Thus their construction fits in one \(M8\) call with one duplicated product,
+	whereas the direct construction of \(U\) and \(V\) uses nine products.  By
+	linearity of \(N\),
+	\[
+	S(NU)-S(NV) = (NU+NV)(NU-NV)=N(U+V)\cdot N(U-V),
+	\]
+	coordinate-wise.  The resulting evaluator therefore replaces the two
+	squaring paths by two applications of \(N\) to the sum and difference inputs,
+	followed by one packed coordinate-wise multiplication.  In
+	\algrefname{alg:gluing-eval}{GluingEval2x}, the notation \(X_0\mid X_1\)
+	denotes the logical 2x packing of two four-coordinate vectors into one \(M8\)
+	operand.
+
+	The six fixed protocol images use \textsc{GluingEvalSpecial2x}.  Their inputs
+	are already product points, so the evaluator skips \(\mathsf{ADDComponents}\)
+	and y-recovery and runs the conversion to theta coordinates, square, Hadamard, multiply by \(I\),
+	and Hadamard.
+
+	\begin{algorithm}[H]
+		\algcaptioncall{GluingCodomain1x}{(T_1'',T_2'')}
+		\label{alg:gluing-subroutines}
+		\begin{algorithmic}[1]
+			\Require Packed 8-torsion product lifts \(T_1'',T_2''\).
+			\Ensure Theta null point \(0_A\), inverse of the dual isogeneous theta null point \(I\), gluing helper \(J\), and matrix \(N\).
+			\State \(T_1'\gets[2]T_1''\), \(T_2'\gets[2]T_2''\)
+			\State \(N\gets\mathsf{ThetaChangeOfBasis1x}(T_1',T_2')\)
+			\State \((P_1,P_2)\gets\mathsf{ProductToTheta2x}((T_1'',T_2''),N)\)
+			\State \((X_1,Y_1,Z_1,0\mid X_2,Y_2,Z_2,0)\gets H_{4\times2}(\mathsf{Sqr8}(P_1\mid P_2))\)
+			\State \(L\gets\mathsf{Mul8}((X_1,Y_1,X_1,Z_1\mid Y_1,X_1,Y_1,0),(X_2,X_2,Z_2,X_2\mid Z_2,Z_2,X_2,0))\)
+			\State \((\alpha,\beta,\gamma,\eta\mid\alpha_{\mathrm{inv}},\gamma,\beta,0)\gets L\)
+			\State \(D\gets(\alpha,\beta,\gamma,0)\), \(0_A\gets H_4(D)\)
+			\State \(I\gets(\alpha_{\mathrm{inv}},\gamma,\beta,0)\), \(J\gets(\gamma,\gamma,\eta,\eta)\)
+			\State \Return \((0_A,I,J,N)\)
+		\end{algorithmic}
+	\end{algorithm}
+
+	\begin{algorithm}[H]
+		\algcaptioncall{GluingEval2x}{(P_0,P_1,T_1'',N,J)}
+		\label{alg:gluing-eval}
+		\begin{algorithmic}[1]
+			\Require Two product points \(P_0,P_1\), fixed lift \(T_1''\), matrix \(N\), and gluing helper \(J=(\gamma,\gamma,\eta,\eta)\).
+			\Ensure Two evaluated theta points in packed 2x layout.
+			\State \((u_i^j,v_i^j,z_i^j)\gets\mathsf{ADDComponents4x}(P_0.E_1,P_0.E_2,P_1.E_1,P_1.E_2,T_1'')\)
+			\State \textbf{for} \(j=0,1\) \textbf{do}
+			\State \quad \(s_i^{j,+}\gets u_i^j+v_i^j\), \(s_i^{j,-}\gets u_i^j-v_i^j\) for \(i=1,2\)
+			\State \quad \(W_j^\pm\gets (s_1^{j,\pm}s_2^{j,\pm},s_1^{j,\pm}z_2^j,z_1^js_2^{j,\pm},z_1^jz_2^j)\)
+			\State \textbf{end for}
+			\State \(A^+\gets\mathsf{ProductToTheta2x}((W_0^+,W_1^+),N)\)
+			\State \(A^-\gets\mathsf{ProductToTheta2x}((W_0^-,W_1^-),N)\)
+			\State \(D\gets\mathsf{Mul8}(A^+,A^-)\)
+			\State \(H\gets H_{4\times2}(D)\)
+			\State \(H\gets\mathsf{Mul8}(H,[\eta,\eta,\gamma,\gamma\mid\eta,\eta,\gamma,\gamma])\)
+			\State \Return \(H_{4\times2}(H)\)
+		\end{algorithmic}
+	\end{algorithm}
+
+	\subsection{Generic \texorpdfstring{\((2,2)\)}{(2,2)} Isogenies}
+
+	Once the gluing step has moved the computation into theta coordinates, the
+	chain becomes an iterated sequence of structurally similar \((2,2)\)-steps.
+	The scheduling problem is then to keep the live evaluated theta points packed
+	while the public strategy determines when a new kernel is available.  A generic
+	\((2,2)\)-isogeny \(\Phi_i:A_{i-1}\to A_i\) is represented by compatible
+	8-torsion lifts
+	\(T_1'',T_2''\) above its kernel
+	\(\langle[4]T_1''\rangle\oplus\langle[4]T_2''\rangle\).  A generic isogeny step
+	doubles along the public strategy until such a pair is available, derives the
+	codomain theta null point \(0_B\) and the inverse of the dual isogeneous theta
+	null point \(I\), evaluates live theta points, and precomputes constants for
+	the new theta structure.  In the
+	representation used by the optimized chain, evaluation is
+	\(P\mapsto H_4(I\cdot H_4(S(P)))\), with public Hadamards inserted where the
+	entry representation requires them.  The 2x, 4x, and 8x schedules share this
+	arithmetic core and differ in packing, broadcast, and scatter.
+
+	\paragraph{Generic codomain.}
+	The codomain computation is the point where the current 8-torsion pair is
+	turned into the constants needed by all subsequent evaluations in the step.
+	It consumes the compatible 8-torsion pair for the current generic isogeny and
+	returns \(0_B\) and \(I\).
+	\algrefname{alg:generic-codomain}{GenericCodomain8Torsion} forms
+	\([D\mid I]\), applies \(H_4\) only to the codomain half \(D\), and leaves
+	\(I\) in the representation used by \textsc{GenericEval2x}.  The
+	\(\texttt{8x1x1w}\) schedule computes the direct representation with two \(M8\) calls; the
+	optimized chain uses a \(\texttt{4x2x1w}\) \(3M4\) schedule to match the scalar
+	reference's representation.
+
+	\begin{algorithm}[H]
+		\algcaptioncall{GenericCodomain8Torsion}{(T_1'',T_2'')}
+		\label{alg:generic-codomain}
+		\begin{algorithmic}[1]
+			\Require Two packed 8-torsion theta points \(T_1'',T_2''\) in the current theta coordinate representation.
+			\Ensure Theta null point \(0_B\) and the inverse of the dual isogeneous theta null point \(I\).
+			\State \(V\gets H_{4\times2}(\mathsf{Sqr8}(T_1''\mid T_2''))\)
+			\State \(\phantom{V}=[x\alpha,x\beta,y\gamma,y\delta\mid z\alpha,w\beta,z\gamma,w\delta]\)
+			\State \(A\gets[x\alpha,x\beta,x\alpha,x\beta\mid z\gamma,w\delta,x\beta,x\alpha]\)
+			\State \(B\gets[w\beta,z\alpha,w\beta,z\alpha\mid w\delta,z\gamma,z\alpha,w\beta]\)
+			\State \(K\gets[z\alpha,w\beta,z\gamma,w\delta\mid x\beta,x\alpha,w\delta,z\gamma]\)
+			\State \(L\gets\mathsf{Mul8}(A,B)=[u_1,u_2,u_1,u_2\mid u_3,u_3,u_2,u_1]\)
+			\State \(\phantom{L}\)where \(u_1=(x\alpha)(w\beta)\), \(u_2=(x\beta)(z\alpha)\), \(u_3=(z\gamma)(w\delta)\).
+			\State \(M\gets\mathsf{Mul8}(L,K)=[\alpha,\beta,\gamma,\delta\mid\alpha_{\mathrm{inv}},\beta_{\mathrm{inv}},\gamma_{\mathrm{inv}},\delta_{\mathrm{inv}}]\)
+			\State \(D\gets(\alpha,\beta,\gamma,\delta)\), \(I\gets(\alpha_{\mathrm{inv}},\beta_{\mathrm{inv}},\gamma_{\mathrm{inv}},\delta_{\mathrm{inv}})\)
+			\State \(0_B\gets H_4(D)\) \Comment{leave \(I\) in the evaluation representation}
+			\State \Return \((0_B,I)\)
+		\end{algorithmic}
+	\end{algorithm}
+
+	\paragraph{Theta evaluation.}
+	Evaluation is the repeated operation in each generic isogeny, so the
+	schedule distinguishes the input representations that reach the same
+	evaluation formula.
+	The special evaluator is used when the inputs are product points: it
+	applies the product-to-theta matrix \(N\) before the usual square, Hadamard,
+	multiplication by \(I\), and Hadamard sequence.  Once points are already in
+	theta coordinates,
+	\algrefname{alg:generic-eval}{GenericEval2x} starts directly at the square,
+	Hadamard, multiplication by \(I\), and Hadamard sequence.  The algorithms below write the shared formula as
+	logical 2x kernels.  A packed theta point has layout
+	\[
+		P=P_0\mid P_1=[x_0,y_0,z_0,t_0\mid x_1,y_1,z_1,t_1],
+	\]
+	and \(H_{4\times2}\), \(\mathsf{Sqr8}\), and \(\mathsf{Mul8}\) act on the
+	two four-coordinate lanes without cross-lane arithmetic.  Constants such as
+	\(I\), \(D_c\), and \(N_c\) are broadcast as \(C^{(2)}=C\mid C\).
+
+	\begin{algorithm}[H]
+		\algcaptioncall{GluingEvalSpecial2x}{(P_0\mid P_1,N,I)}
+		\label{alg:gluing-special-eval}
+		\begin{algorithmic}[1]
+			\Require Two product points \(P_0,P_1\), matrix \(N\), and the inverse of the dual isogeneous theta null point \(I\).
+			\Ensure Two evaluated theta points in packed 2x layout.
+			\State \(Q\gets\mathsf{ProductToTheta2x}(P_0\mid P_1,N)=[x_0,y_0,z_0,t_0\mid x_1,y_1,z_1,t_1]\)
+			\State \(U\gets H_{4\times2}(\mathsf{Sqr8}(Q))\)
+			\State \(V\gets\mathsf{Mul8}(U,I^{(2)})\)
+			\State \Return \(H_{4\times2}(V)\)
+		\end{algorithmic}
+	\end{algorithm}
+
+	\algrefname{alg:gluing-special-eval}{GluingEvalSpecial2x} and
+	\algrefname{alg:generic-eval}{GenericEval2x} share the arithmetic core but
+	enter it from different input representations.  Wider packed variants batch
+	this core according to the number of live evaluated theta points remaining in
+	the current generic step.
+
+	\begin{algorithm}[H]
+		\algcaptioncall{GenericEval2x}{(P,I)}
+		\label{alg:generic-eval}
+		\begin{algorithmic}[1]
+			\Require Packed theta points \(P=P_0\mid P_1\) and the inverse of the dual isogeneous theta null point \(I\).
+			\Ensure Two evaluated theta points in packed 2x layout.
+			\State \(U\gets H_{4\times2}(\mathsf{Sqr8}(P))\)
+			\State \(V\gets\mathsf{Mul8}(U,I^{(2)})\)
+			\State \Return \(H_{4\times2}(V)\)
+		\end{algorithmic}
+	\end{algorithm}
+
+	\paragraph{Theta doubling.}
+	The public strategy reaches each kernel by repeated theta doubling.  After the
+	current theta structure has produced
+	\(\mathsf{consts}=(N_c,D_c)\), the doubling path is fixed and contains two
+	square rounds followed by two constant multiplications.
+	\algrefname{alg:theta-dbl}{ThetaDBL2x} gives this sequence.
+
+	\begin{algorithm}[H]
+		\algcaptioncall{ThetaDBL2x}{(P,\mathsf{consts})}
+		\label{alg:theta-dbl}
+		\begin{algorithmic}[1]
+			\Require Packed theta points \(P=P_0\mid P_1\), constants \(\mathsf{consts}=(N_c,D_c)\).
+			\Ensure Two doubled theta points in packed 2x layout.
+			\State \(U\gets H_{4\times2}(\mathsf{Sqr8}(P))\)
+			\State \(V\gets\mathsf{Sqr8}(U)\)
+			\State \(W\gets\mathsf{Mul8}(V,D_c^{(2)})\)
+			\State \(X\gets H_{4\times2}(W)\)
+			\State \Return \(\mathsf{Mul8}(X,N_c^{(2)})\)
+		\end{algorithmic}
+	\end{algorithm}
+
+	\paragraph{Theta precomputation.}
+	The doubling kernel is fast only if the constants for the current theta null
+	point are prepared once and reused across the strategy walk.  These constants
+	are
+	\(\mathsf{consts}=(N_c,D_c)\), returned by \textsc{ThetaPrecomp}.  In the
+	notation fixed in Section~\ref{sec:poke},
+	\[
+		D_c=(BCD,ACD,ABD,ABC),\qquad N_c=(bcd,acd,abd,abc),
+	\]
+	where \(D_c\) is attached to the dual theta null coordinates
+	\((A,B,C,D)=H_4(S(0_A))\), and \(N_c\) is attached to
+	\(0_A=(a:b:c:d)\).  The optimized
+	precomputation schedule is the unscaled \(\texttt{4x2x1w}\) direct product
+	\(3m1s\) schedule: it forms the products by packed pair products rather than
+	by listing the eight triple products one by one.  Other schedules in
+	Table~\ref{tab:theta-kernels} compute projectively equivalent constants, but
+	the chain uses this unscaled schedule because these constants are passed
+	directly to the next \textsc{ThetaDBL2x} and \textsc{GenericEval2x} calls.
+
+	\begin{algorithm}[H]
+		\algcaptioncall{ThetaPrecomp}{(0_A=(a:b:c:d))}
+		\label{alg:theta-precomp}
+		\begin{algorithmic}[1]
+			\Require Theta null point \(0_A=(a:b:c:d)\).
+			\Ensure Constants \(\mathsf{consts}=(N_c,D_c)\) used by \textsc{ThetaDBL2x}.
+			\State \(Q\gets S(a,b,c,d)=(a^2,b^2,c^2,d^2)\)
+			\State \((A,B,C,D)\gets H_4(Q)\)
+			\State \(\mathsf{seed}\gets\mathsf{Mul4}((c,a,C,A),(d,b,D,B))=(cd,ab,CD,AB)\)
+			\State \(N_c\gets\mathsf{Mul4}((cd,cd,ab,ab),(b,a,d,c))=(bcd,acd,abd,abc)\)
+			\State \(D_c\gets\mathsf{Mul4}((CD,CD,AB,AB),(B,A,D,C))=(BCD,ACD,ABD,ABC)\)
+			\State \(\mathsf{consts}\gets(N_c,D_c)\)
+			\State \Return \(\mathsf{consts}\)
+		\end{algorithmic}
+	\end{algorithm}
+
+	\paragraph{Strategy schedule.}
+	The public strategy determines both the depth of the next walk segment and
+	the number of live evaluated theta points that must cross the next isogeny.
+	The dependency graph alternates between theta doublings that create the next
+	kernel and evaluations of the remaining live points, so the implementation first fills
+	the widest packed groups available at each step.  In
+	\textsc{GenericIsogenyStep}, it therefore controls the number of
+	\textsc{ThetaDBL2x} steps before the next 8-torsion codomain computation and
+	the number of live evaluated theta points to evaluate.  The schedule packs 8x
+	groups first, then uses 4x and 2x groups and broadcasts the corresponding
+	\(I\) as needed.
+
+	\begin{algorithm}[H]
+		\algcaptioncall{GenericIsogenyStep}{(\mathcal T,L,\mathsf{consts},\mathrm{strategy},i,\lambda)}
+		\label{alg:generic-isogeny-step}
+		\begin{algorithmic}[1]
+			\Require Slots \(\mathcal T=[F_0,F_1,F_2,S_0,\ldots,S_{s-1}]\), stack levels \(L\), precomputation \(\mathsf{consts}\), public strategy index \(i\), target level \(\lambda\).
+			\Ensure Updated slots, next theta null point, next inverse of the dual isogeneous theta null point, next precomputation, and updated strategy state.
+			\State \(h\gets\sum_{j<s}L_j\)
+			\State \textbf{while} \(h\ne\lambda\) \textbf{do}
+			\State \quad \(d\gets\mathrm{strategy}[i]\)
+			\State \quad \(\mathcal T[3+s]\gets\mathsf{ThetaDBL2x}^{d}(\mathcal T[3+s-1],\mathsf{consts})\)
+			\State \quad \(L_s\gets d\), \(h\gets h+d\), \(s\gets s+1\), \(i\gets i+1\)
+			\State \textbf{end while}
+			\State \(K=(T_1'',T_2'')\gets\mathcal T[3+s-1]\); \((0_B,I)\gets\algrefname{alg:generic-codomain}{GenericCodomain8Torsion}(T_1'',T_2'')\)
+			\State \(s\gets s-1\) \Comment{pop the consumed 8-torsion slot}
+			\State \(n\gets2(3+s)\), \(q\gets\lfloor n/8\rfloor\), \(r\gets n\bmod 8\)
+			\State \textbf{for} \(j=0\) to \(q-1\) \textbf{do}
+			\State \quad pack \(\mathcal T[4j..4j+3]\) and \(I\) to a temporary 8x view; apply the \textsc{GenericEval2x} lane sequence; scatter back.
+			\State \textbf{end for}
+			\State \textbf{if} \(r=6\) \textbf{then} evaluate the next two slots through the temporary 4x view, then apply \(\mathsf{GenericEval2x}\) to the final slot.
+			\State \textbf{else if} \(r=4\) \textbf{then} evaluate the next two slots through the temporary 4x view.
+			\State \textbf{else if} \(r=2\) \textbf{then} apply \(\mathsf{GenericEval2x}\) to the final slot.
+			\State \(\mathsf{consts}\gets\mathsf{ThetaPrecomp}(0_B)\)
+			\State \Return \((0_B,I,\mathsf{consts},\mathcal T,L,s,i)\)
+		\end{algorithmic}
+	\end{algorithm}
+
+	The 4x and 8x branches in
+	\algrefname{alg:generic-isogeny-step}{GenericIsogenyStep} reuse
+	\algrefname{alg:generic-eval}{GenericEval2x} as the arithmetic kernel and add
+	the \(\mathsf{permute}\), \(\mathsf{broadcast}\), and \(\mathsf{blend}\)
+	layers needed to fill and scatter wider registers.
+
+	\subsection{Splitting and Product Conversion}
+
+	The final splitting step has a different goal from the generic isogenies: the
+	computation must leave the theta model and return to two Montgomery factors.
+	After the last generic codomain computation, the codomain surface is known to be
+	isomorphic to a product of elliptic curves, but its points are still written
+	in the current theta structure.  The splitting step therefore computes the
+	isomorphism to the product theta structure, applies it to the final theta null
+	point and live evaluated theta points, and then recovers the two Montgomery
+	factors and the evaluated product points.  The vector schedule focuses on
+	zero candidate generation for the splitting index, selected matrix
+	application, and conversion from product theta coordinates to Montgomery
+	coordinates.
+
+	The ten splitting candidates for the final theta null point
+	\(0_A=(a,b,c,d)\) are
+	\[
+	\begin{aligned}
+		U_{00}&=a^2+b^2+c^2+d^2,&
+		U_{01}&=2(ab+cd),\\
+		U_{02}&=2(ac+bd),&
+		U_{03}&=2(ad+bc),\\
+		U_{10}&=a^2-b^2+c^2-d^2,&
+		U_{12}&=2(ac-bd),\\
+		U_{20}&=a^2+b^2-c^2-d^2,&
+		U_{21}&=2(ab-cd),\\
+		U_{30}&=a^2-b^2-c^2+d^2,&
+		U_{33}&=2(ad-bc).
+	\end{aligned}
+	\]
+	A direct implementation needs four squares and six cross products.  The vector
+	schedule uses two fully occupied \(S8\) calls:
+	\[
+	\begin{aligned}
+		X_0&=(a,b,c,d,a+b,a-b,c+d,c-d),\\
+		X_1&=(a+c,a-c,b+d,b-d,a+d,a-d,b+c,b-c).
+	\end{aligned}
+	\]
+	The first vector gives \(a^2,b^2,c^2,d^2\) and scaled \(ab,cd\); the second
+	gives scaled \(ac,bd,ad,bc\).  Register butterflies produce all candidates.
+	The scaled cross candidates are used only for zero tests.
+
+	The zero search OR-reduces real and imaginary limbs into an AVX-512 lane mask,
+	then remaps it to the 10-bit even-index order fixed by the notation in
+	Section~\ref{sec:poke}.  The
+	mathematical routine returns an index pair \((i,j)\) for a zero candidate
+	\(U_{ij}\).  Valid product-structure inputs should give a unique zero pair; the
+	reference convention resolves a multi-bit mask by taking the first zero
+	candidate, and this implementation follows that convention.  Adding a public
+	\(\mathsf{popcount}(\mathsf{mask})=1\) check would recover the stricter
+	specification behavior.
+
+	After selecting the index pair, a uniform dense transform moves live theta images
+	and the theta null point \(0_A\) to product theta structure.  The conversion formulas below use the component
+	ordering used by the POKE implementation for product theta structures;
+	mathematically this is a fixed ordering of the two elliptic factors for
+	\(\mathsf{ThetaProductPointToMontgomery}\).
+
+	\begin{algorithm}[H]
+		\algcaptioncall{GetIndexSplitting1x}{(0_A=(a,b,c,d))}
+		\label{alg:splitting-index}
+		\begin{algorithmic}[1]
+			\Require Final theta null point \(0_A=(a,b,c,d)\).
+			\Ensure Splitting index pair \((i,j)\) for a zero candidate \(U_{ij}\), or failure.
+			\State \(X_0\gets(a,b,c,d,a+b,a-b,c+d,c-d)\)
+			\State \(X_1\gets(a+c,a-c,b+d,b-d,a+d,a-d,b+c,b-c)\)
+			\State \(Y_0\gets\mathsf{Sqr8}(X_0)\), \(Y_1\gets\mathsf{Sqr8}(X_1)\)
+			\State \(\mathcal I\gets((0,0),(0,1),(0,2),(0,3),(1,0),(1,2),(2,0),(2,1),(3,0),(3,3))\)
+			\State Form \(C_j\) for \(j=0,\ldots,9\), where \(C_j=U_{\mathcal I_j}\) up to a nonzero public scale for cross terms, from register butterflies on \(Y_0,Y_1\).
+			\State \textbf{for} \(j=0\) to \(9\) \textbf{do}
+			\State \quad \(z_j\gets 1\) if \(C_j=0\), and \(z_j\gets0\) otherwise, using a constant-time \(\mathbb{F}_{p^2}\) zero test.
+			\State \textbf{end for}
+			\State \(m\gets z_0+2z_1+4z_2+8z_3+16z_4+32z_5+64z_6+128z_7+256z_8+512z_9\)
+			\State If \(m=0\), return failure.
+			\State \(t\gets\mathsf{ctz}(m)\)
+			\State \Return \(\mathcal I_t=(i,j)\).
+		\end{algorithmic}
+	\end{algorithm}
+
+	\begin{algorithm}[H]
+		\algcaptioncall{SplittingMatrixApply2x}{(\mathcal T,0_A,(i,j))}
+		\label{alg:splitting-matrix-apply}
+		\begin{algorithmic}[1]
+			\Require Packed theta slots \(\mathcal T\), final theta null point \(0_A\), and splitting index pair \((i,j)\).
+			\Ensure Theta slots and \(0_A\), all expressed in product theta structure.
+			\State \(M=(m_{ab})\gets\mathsf{ctselect}_{(u,v)\in\mathcal I}((i,j)=(u,v),M^{(u,v)})\)
+			\State \textbf{for} each live two-point slot \(P=[x_0,y_0,z_0,t_0\mid x_1,y_1,z_1,t_1]\) in \(\mathcal T\) \textbf{do}
+			\State \quad \textbf{for} \(\ell\in\{0,1\}\) \textbf{do}
+			\State \quad\quad \(R_{01}\gets[x_\ell,y_\ell,z_\ell,t_\ell\mid x_\ell,y_\ell,z_\ell,t_\ell]\)
+			\State \quad\quad \(L_{01}\gets[m_{00},m_{01},m_{02},m_{03}\mid m_{10},m_{11},m_{12},m_{13}]\)
+			\State \quad\quad \(U_{01}\gets\mathsf{Mul8}(L_{01},R_{01})\)
+			\State \quad\quad \(q_{0,\ell}\gets\mathsf{sum}_4(U_{01}[0..3])\), \(q_{1,\ell}\gets\mathsf{sum}_4(U_{01}[4..7])\)
+			\State \quad\quad \(R_{23}\gets R_{01}\)
+			\State \quad\quad \(L_{23}\gets[m_{20},m_{21},m_{22},m_{23}\mid m_{30},m_{31},m_{32},m_{33}]\)
+			\State \quad\quad \(U_{23}\gets\mathsf{Mul8}(L_{23},R_{23})\)
+			\State \quad\quad \(q_{2,\ell}\gets\mathsf{sum}_4(U_{23}[0..3])\), \(q_{3,\ell}\gets\mathsf{sum}_4(U_{23}[4..7])\)
+			\State \quad \textbf{end for}
+			\State \quad write \([q_{0,0},q_{1,0},q_{2,0},q_{3,0}\mid q_{0,1},q_{1,1},q_{2,1},q_{3,1}]\) back to the slot.
+			\State \textbf{end for}
+			\State \(0_A\gets M\cdot 0_A\) using the same dense transform.
+			\State \Return \((\mathcal T,0_A)\)
+		\end{algorithmic}
+	\end{algorithm}
+
+	\begin{algorithm}[H]
+		\algcaptioncall{ThetaToProduct1x}{(0_A=(x,y,z,t))}
+		\label{alg:theta-to-product}
+		\begin{algorithmic}[1]
+			\Require Theta null point \(0_A=(x,y,z,t)\) in product theta structure.
+			\Ensure Montgomery constants \((A_1:C_1)\) and \((A_2:C_2)\).
+			\State \((x^2,y^2,z^2,t^2)\gets\mathsf{Sqr4}(x,y,z,t)\)
+			\State \((x^4,y^4,z^4,t^4)\gets\mathsf{Sqr4}(x^2,y^2,z^2,t^2)\)
+			\State \(C_1\gets x^4-y^4\), \(A_1\gets-2(x^4+y^4)\)
+			\State \(C_2\gets y^4-t^4\), \(A_2\gets-2(y^4+t^4)\)
+			\State \Return \((A_1:C_1),(A_2:C_2)\)
+		\end{algorithmic}
+	\end{algorithm}
+
+	\begin{algorithm}[H]
+		\algcaptioncall{ThetaProductToMontgomery2x}{(P,0_A)}
+		\label{alg:theta-product-to-montgomery}
+		\begin{algorithmic}[1]
+			\Require Two product theta points \(P=[x_0,y_0,z_0,t_0\mid x_1,y_1,z_1,t_1]\) and product theta null point \(0_A=[a_0,b_0,c_0,d_0\mid a_1,b_1,c_1,d_1]\).
+			\Ensure Two product Montgomery points \((X_1:Z_1),(X_2:Z_2)\) per input point.
+			\State \(L\gets\mathsf{permute}(0_A)=[b_0,a_0,d_0,b_0\mid b_1,a_1,d_1,b_1]\)
+			\State \(R\gets\mathsf{permute}(P)=[x_0,y_0,y_0,t_0\mid x_1,y_1,y_1,t_1]\)
+			\State \(M\gets\mathsf{Mul8}(L,R)=[b_0x_0,a_0y_0,d_0y_0,b_0t_0\mid b_1x_1,a_1y_1,d_1y_1,b_1t_1]\)
+			\State \(M^r\gets\mathsf{reverse\_pairs}(M)=[a_0y_0,b_0x_0,b_0t_0,d_0y_0\mid a_1y_1,b_1x_1,b_1t_1,d_1y_1]\)
+			\State \(S\gets M+M^r\), \(D\gets M^r-M\)
+			\State \(D^{XZ}\gets\mathsf{permute}(D)=[D_0,D_0,D_2,D_2\mid D_4,D_4,D_6,D_6]\)
+			\State \Return \(\mathsf{blend}_{XZ}(S,D^{XZ})=[S_0,D_0,S_2,D_2\mid S_4,D_4,S_6,D_6]\).
+			\State \(\phantom{\Return}\quad=[X_{1,0},Z_{1,0},X_{2,0},Z_{2,0}\mid X_{1,1},Z_{1,1},X_{2,1},Z_{2,1}]\).
+		\end{algorithmic}
+	\end{algorithm}
+
+	The conversion routines are compact.  \algrefname{alg:theta-to-product}{ThetaToProduct1x}
+	uses two square rounds for the fourth powers of \((x,y,z,t)\), then additions
+	and subtractions for the Montgomery constants.
+	\algrefname{alg:theta-product-to-montgomery}{ThetaProductToMontgomery2x}
+	forms paired cross products with the theta null point in product structure and
+	extracts the two Montgomery factors by fixed permutations, sums, differences,
+	and blends.
+
+	\subsection{Full Chain Schedule}
+
+	The full chain combines routines with different vector widths and different
+	data representations, so the top-level schedule composes the phase-specific
+	algorithms while preserving the notation fixed in Section~\ref{sec:poke}:
+	product generators \(P,Q\),
+	evaluation points \(\mathrm{pts}\), theta null point \(0_A\), and
+	\(\mathsf{consts}=\mathsf{ThetaPrecomp}(0_A)\).
+
+	\begin{algorithm}[H]
+		\algcaptioncall{ThetaChainCompute1x}{(P,Q,\mathrm{pts},e,\mathrm{strategy})}
+		\label{alg:theta-chain-schedule}
+		\begin{algorithmic}[1]
+			\Require Product generators \(P,Q\) with two extra 2-torsion layers,
+			six product evaluation points \(\mathrm{pts}\), chain length \(e\), and public
+			strategy.
+			\Ensure Two Montgomery product factors and three evaluated product point slots.
+			\State \((\mathsf{strat\_pts},\mathsf{orders})\gets
+			\mathsf{XOnlyStrategyStack}(P,Q,e,\mathrm{strategy})\)
+			\State \((T_1'',T_2'')\gets\mathsf{Top8Torsion}(\mathsf{strat\_pts},\mathsf{orders})\)
+			\State \((0_A,I,J,N)\gets\algrefname{alg:gluing-subroutines}{GluingCodomain1x}(T_1'',T_2'')\)
+			\State \(F[0..2]\gets\mathsf{GluingEvalSpecial2x}(\mathsf{Pack2}(\mathrm{pts}[0..5]),N,I)\)
+			\State \(G\gets\algrefname{alg:gluing-eval}{GluingEval2x}(\mathsf{strat\_pts},T_1'',N,J)\)
+			\State \(\mathcal T\gets\mathsf{Concat}(F,G)\), \(\mathsf{consts}\gets\mathsf{ThetaPrecomp}(0_A)\)
+			\State \textbf{for} each public generic isogeny step \textbf{do}
+			\State \quad update \((0_A,I,\mathsf{consts},\mathcal T)\) by \algrefname{alg:generic-isogeny-step}{GenericIsogenyStep} using \(\mathsf{orders}\) and the public strategy state.
+			\State \textbf{end for}
+			\State \((i,j)\gets\algrefname{alg:splitting-index}{GetIndexSplitting1x}(0_A)\)
+			\State \((\mathcal T,0_A)\gets\algrefname{alg:splitting-matrix-apply}{SplittingMatrixApply2x}(\mathcal T,0_A,(i,j))\)
+			\State \((A_1:C_1),(A_2:C_2)\gets\algrefname{alg:theta-to-product}{ThetaToProduct1x}(0_A)\)
+			\State \(M_j\gets\algrefname{alg:theta-product-to-montgomery}{ThetaProductToMontgomery2x}(\mathcal T[j],0_A)\) for \(j=0,1,2\).
+			\State \Return \((A_1:C_1),(A_2:C_2)\) and \(M_0,M_1,M_2\).
+		\end{algorithmic}
+	\end{algorithm}
+	The integrated chain measurement covers gluing, generic \((2,2)\)-isogenies,
+	the final splitting change of coordinates, and product conversion.
+	Table~\ref{tab:chain} separates
+	preparation from the core chain.
+
+	\begin{table}
+		\centering
+		\scriptsize
+		\setlength{\tabcolsep}{4pt}
+		\renewcommand{\arraystretch}{1.05}
+		\caption{Integrated \((2,2)\)-chain measurement.}
+		\label{tab:chain}
+		\begin{tabular}{@{}llcrr@{}}
+			\toprule
+			Algorithm & Instance & Impl. & Cycles/op & Speed-up \\
+			\midrule
+			\multirow{3}{*}{\shortstack[l]{\((2,2)\)\\chain}} & ref & ref & 19069313.27 & \(1.00\times\) \\
+			 & 1x, compute+convert & AVX-512 & 3294484.73 & \(5.79\times\) \\
+			 & 1x, prepare+compute+convert & AVX-512 & 4587306.37 & \(4.16\times\) \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+
+	\section{Parallel Cubical Ladders for Weil Pairings on Odd-Degree Torsion}
+	\label{sec:cladder}
+
+	The second contribution is the cubical ladder schedule used for Weil-pairing
+	computations on odd-degree torsion.  One pairing has two mirrored directed ladders, and the POKE
+	discrete logarithm computation evaluates five pairings at a time.  Thus each
+	protocol batch has ten directed ladders: eight scheduled as one SIMD
+	recurrence and the final mirrored pair scheduled together.
+
+	\paragraph{Eight-way pairing batch.}
+	The natural batch size in the pairing computation is larger than one SIMD
+	vector, because five Weil pairings give ten directed ladders.  We assign jobs
+	0--7 to one eight-lane recurrence.  Each public bit performs adjacent
+	\(\mathsf{cADD8}\), translated \(\mathsf{cADD8}\), and
+	selected \(\mathsf{cDBL8}\) steps over eight directed ladders; mirrored Weil
+	pairs occupy adjacent lane pairs.  The schedule maps the cubical recurrence
+	onto packed \(\mathbb{F}_{p^2}\) lanes, and its effect is reported in
+	Table~\ref{tab:cladder}.
+
+	\algrefname{alg:cladder2x-schedule}{CLadder2x} shows the more structured
+	two-ladder schedule:
+	\[
+	\mathsf{cLADDER}(n;P,Q,P-Q)
+	\quad\text{and}\quad
+	\mathsf{cLADDER}(n;Q,P,Q-P).
+	\]
+	Instead of issuing two independent bit steps, it packs the four
+	\(\mathsf{cADD}\) numerator products into one multiplication, shares the
+	\(\mathsf{cADD}\) and \(\mathsf{cDBL}\) squares across two square rounds, and
+	uses a final multiplication for inverse multipliers and the affine coefficient
+	\(A\).  The doubled output is a common projective \(4\times\) multiple of the
+	scalar cubical double.  This is valid for the Weil quotient, where the factor
+	cancels between directed ratios, but it is not an ordinary Montgomery ladder
+	output.
+	\algrefname{alg:cubical-bit-step}{CADD2DBL2x} gives the fused round core.
+
+	\begin{algorithm}[H]
+		\algcaptioncall{CADD2DBL2x}{(S_0,S_1,T,S'_0,S'_1,T',n_i)}
+		\label{alg:cubical-bit-step}
+		\begin{algorithmic}[1]
+			\Require States \((S_0,S_1,T)\), \((S'_0,S'_1,T')\), public bit \(b=n_i\), precomputed inverses \(i_P,i_Q,i_{P-Q}\), affine Montgomery coefficient \(A\).
+			\Ensure Updated states for both directed ladders.
+			\State Select \(D\gets S_b\), \(D'\gets S'_b\).
+			\State Select \(i_T\gets i_Q\) if \(b=0\), and \(i_T\gets i_{P-Q}\) otherwise.
+			\State Select \(i'_T\gets i_P\) if \(b=0\), and \(i'_T\gets i_{P-Q}\) otherwise.
+			\State Let \(A_0=S_{1-b}\), \(A_1=S'_{1-b}\), and write \(U^\pm=U.X\pm U.Z\).  Form
+			\[
+			\begin{aligned}
+				M_0^L&=\langle D^-,D^+,D^-,D^+ \mid D'^-,D'^+,D'^-,D'^+\rangle,\\
+				M_0^R&=\langle A_0^+,A_0^-,T^+,T^- \mid A_1^+,A_1^-,T'^+,T'^-\rangle .
+			\end{aligned}
+			\]
+			\State \(C\gets M_0^L\cdot M_0^R=\langle r_{00},r_{01},u_{00},u_{01}\mid r_{10},r_{11},u_{10},u_{11}\rangle\).
+			\State Apply pairwise butterflies: \(r_{\pm j}=r_{j0}\pm r_{j1}\), \(u_{\pm j}=u_{j0}\pm u_{j1}\), for \(j=0,1\).
+			\State First square round:
+			\[
+			Q_0\gets\mathsf{Sqr8}\langle r_{+0},u_{+0},D^+,D^- \mid r_{+1},u_{+1},D'^+,D'^-\rangle .
+			\]
+			\State Let \(\alpha_j=(D_j^+)^2\), \(\beta_j=(D_j^-)^2\), \(\sigma_j=\alpha_j+\beta_j\), and \(\epsilon_j=\alpha_j-\beta_j\).
+			\State Second square round:
+			\[
+			Q_1\gets\mathsf{Sqr8}\langle r_{-0},u_{-0},\sigma_0,\epsilon_0 \mid r_{-1},u_{-1},\sigma_1,\epsilon_1\rangle .
+			\]
+			\State Final multiply:
+			\[
+			F\gets
+			\langle i_P,i_T,\sigma_0,A \mid i_Q,i'_T,\sigma_1,A\rangle
+			\cdot
+			\langle r_{+0}^2,u_{+0}^2,\epsilon_0,\epsilon_0^2
+			\mid r_{+1}^2,u_{+1}^2,\epsilon_1,\epsilon_1^2\rangle .
+			\]
+			\State Read \(R=(F_0,Q_{1,0})\), \(T^+=(F_1,Q_{1,1})\), \(R'=(F_4,Q_{1,4})\), \(T'^{+}=(F_5,Q_{1,5})\).
+			\State Read scaled doubles
+			\[
+			\widetilde{\Delta}_j=(\sigma_j^2-\epsilon_j^2,\;2\sigma_j\epsilon_j+A\epsilon_j^2)=4\,\mathsf{cDBL}(D_j).
+			\]
+			\State \Return \((\widetilde{\Delta}_0,R,T^+),(\widetilde{\Delta}_1,R',T'^{+})\) if \(b=0\).
+			\State \Return \((R,\widetilde{\Delta}_0,T^+),(R',\widetilde{\Delta}_1,T'^{+})\) if \(b=1\).
+		\end{algorithmic}
+	\end{algorithm}
+
+	\begin{algorithm}[H]
+		\algcaptioncall{CLadder2x}{(n;P,Q,P{-}Q,A)}
+		\label{alg:cladder2x-schedule}
+		\begin{algorithmic}[1]
+			\Require Normalized cubical points, precomputed inverses \(i_P,i_Q,i_{P-Q}\), affine Montgomery coefficient \(A\), public scalar \(n\).
+			\Ensure Two directed ladder outputs \((Q+nP,nP)\) and \((P+nQ,nQ)\).
+			\State Initialize \((S_0,S_1,T)\gets(0,P,Q)\).
+			\State Initialize the mirrored state \((S'_0,S'_1,T')\gets(0,Q,P)\).
+			\State \textbf{for} bits \(n_i\) from most significant to least significant \textbf{do}
+			\State \quad \((S_0,S_1,T),(S'_0,S'_1,T')\gets\algrefname{alg:cubical-bit-step}{CADD2DBL2x}(S_0,S_1,T,S'_0,S'_1,T',n_i)\).
+			\State \textbf{end for}
+			\State \Return \((T,S_0)\) and \((T',S'_0)\).
+		\end{algorithmic}
+	\end{algorithm}
+
+	The implementation uses the \(M_0\) loop invariant for the fused bit step: it
+	keeps operands for the first packed multiplication of the next bit while
+	preserving the cubical pairing recurrence.
+
+	This schedule is separate from the ordinary Montgomery routines in
+	Section~\ref{sec:ec} because cubical representatives must preserve
+	biextension factors until the Weil quotient is assembled.
+
+	\paragraph{Pairing computation.}
+	The complete pairing block must combine the eight-lane recurrence with the
+	remaining mirrored pair while preserving the quotient representation used by
+	the discrete logarithm routine.  The POKE discrete logarithm subroutine
+	computes five Weil pairings and then scalar discrete logarithms.  Jobs 0--7
+	use one cubical ladder with eight lanes,
+	jobs 8--9 use the schedule for two ladders, and the nine unique cubical inputs
+	are normalized in a batch.  Pairing assembly keeps each directed ratio as a
+	numerator/denominator pair until the two directions are combined, avoiding one
+	affine division per directed ladder.
+
+	\begin{table}
+		\centering
+		\caption{Cubical ladder speedups for the component with five pairings in the
+			discrete logarithm routine.  One measured batch contains five Weil pairs, i.e., ten
+			logical cubical ladders; speedup is relative to the scalar reference.}
+		\label{tab:cladder}
+		\scriptsize
+		\setlength{\tabcolsep}{4pt}
+		\renewcommand{\arraystretch}{1.05}
+		\begin{tabular}{@{}llcrr@{}}
+			\toprule
+			Algorithm & Instance & Impl. & Cycles/op & Speed-up \\
+			\midrule
+			\multirow{3}{*}{\shortstack[l]{\(\mathsf{Cubical}\)\\\(\mathsf{Ladder}\)}} & ref & ref & 21872555.32 & \(1.00\times\) \\
+			 & 2x & AVX-512 & 4380918.66 & \(4.99\times\) \\
+			 & 8x, \(M_0\) & AVX-512 & 4391647.84 & \(4.98\times\) \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+
+	\section{Vectorized POKE Integration}
+	\label{sec:ec}
+
+	The third contribution is the integrated vectorized POKE implementation.  The
+	one-dimensional elliptic-curve routines connect the theta chain and cubical
+	routines to complete keygen, encrypt, and decrypt operations.  These
+	integration routines keep data in the RADIX-52 AVX-512IFMA representation
+	across x-only scalar multiplication and one-dimensional isogeny evaluation.
+
+	\paragraph{x-only scalar multiplication.}
+	The one-dimensional routines connect the protocol flow to the
+	two-dimensional and cubical kernels, and therefore affect the end-to-end
+	latency.  Key generation and decryption use x-only stacks for the gluing
+	entry, while encryption uses several independent x-only scalar
+	multiplications.  The packed
+	schedule follows the usual xDBLADD formulas~\cite{HEY20}: each public bit has
+	one doubling and one differential addition per instance, with independent
+	instances placed in adjacent \(\mathbb{F}_{p^2}\) lanes.  Entry points such as
+	\texttt{xMULv3\_4x2x1x1w}, \texttt{xDBL\_4x2x1x1w}, and
+	\texttt{recover\_y\_from\_p\_and\_pmQ\_2x4x1w} replace the scalar code's temporary
+	representation using full curve points with
+	packed x-only arithmetic.
+
+	\paragraph{Three-point ladders and 3-isogenies.}
+	Encryption contains enough independent 3-torsion work to benefit from
+	batching, but the public strategy still fixes the order in which kernels are
+	stored and consumed.  The three-point ladder schedule pairs two ladders and
+	aligns their xDBLADD steps at each public bit.  Encryption's 3-isogeny
+	schedule follows the scalar public strategy stack, storing kernel points at
+	strategy nodes and evaluating
+	image points in the widest useful batches.  This SIMD schedule makes the
+	evaluator \(3.41\times\) faster in our measurements.
+
+	\section{End to End Parallelization and Performance}
+	\label{sec:performance}
+
+	All measurements use level-1 Release builds.  The scalar baseline is the
+	RADIX-64 reference implementation; the optimized implementation is the
+	RADIX-52 AVX-512IFMA level-1 POKE implementation.  The tables report
+	implementation speedups at matching protocol and subroutine boundaries.
+
+	\subsection{Measurement Protocol}
+
+	The measurements are organized by named operations rather than raw kernel call
+	counts.  All tables report cycle counts for the named operation.
+	Measurements were taken on an AMD Ryzen 7 9700X with the benchmark pinned to
+	CPU 8 by \texttt{taskset}; turbo and SMT were left under the default OS policy.  Builds
+	use Ubuntu Clang 18.1.3, \texttt{CMAKE\_BUILD\_TYPE=Release}, and
+	\texttt{POKE\_BUILD\_TYPE=opt}; AVX-512IFMA files are compiled with the local
+	AVX-512 target flags.
+
+	The benchmark artifact records the exact command and iteration count.  Unless
+	stated otherwise, headline rows are medians of five runs pinned to one CPU
+	core, and per call rows divide a measured batch median by the logical instance
+	count.  The harness uses inline \texttt{rdtsc}, so small deltas should be
+	rerun under the same artifact.
+
+	For each row, both implementations are driven to the same output boundary.
+	Field benchmarks convert fixed inputs to each layout; curve and theta
+	microbenchmarks use matching mathematical fixtures; protocol totals run
+	complete keygen/encrypt/decrypt iterations.  Correctness is checked at these
+	outputs rather than by direct limb comparison.
+
+	At the protocol level, key generation uses Weil-pairing computations on
+	odd-degree torsion, the
+	two-dimensional \((2,2)\)-chain, and x-only stack/recovery routines;
+	encryption uses paired three-point ladders, 3-isogeny evaluation, and x-only
+	scalar multiplication; and decryption uses the two-dimensional theta chain plus
+	smaller Weil-pairing computations on odd-degree torsion and scalar multiplication work.
+
+	The standalone cubical ladder benchmark isolates the ten ladder jobs used for
+	five pairings.  The \(M_0\) schedule reduces this region from 21872555.32 to
+	4391647.84 cycles (\(4.98\times\)).  Complete discrete logarithm routines, which include
+	pairing preparation and the remaining scalar work, improve by \(3.14\times\) and
+	\(3.71\times\) in the smaller and larger cases.
+
+	\subsection{Protocol Totals}
+
+	The protocol totals show how the component-level schedules translate into the
+	three PKE operations.  Table~\ref{tab:protocol} reports level-1 protocol totals.  Encryption benefits
+	most from the integration routines; key generation and decryption split their
+	gains across Weil-pairing computations on odd-degree torsion and the two-dimensional \((2,2)\)-chain.
+
+	\begin{table}
+		\centering
+		\caption{Level-1 POKE protocol totals.}
+		\label{tab:protocol}
+		\begin{tabular}{lrrr}
+			\toprule
+			Operation & Scalar/ref cycles & Vector/opt cycles & Speedup \\
+			\midrule
+			Key generation & 159675430.96 & 42101483.67 & \(3.79\times\) \\
+			Encryption & 39645676.12 & 7755697.29 & \(5.11\times\) \\
+			Decryption & 57498540.60 & 14749660.14 & \(3.90\times\) \\
+			Keygen + encrypt + decrypt & 256819647.68 & 64606841.10 & \(3.98\times\) \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+
+	\section{Discussion and Next Steps}
+	\label{sec:discussion}
+
+	POKE exposes SIMD parallelism at several levels, but the useful schedules
+	come from subroutine structure: matrix/Hadamard patterns in theta chains,
+	mirrored cubical ladders for Weil-pairing computations on odd-degree torsion, and xDBLADD/recovery/strategy
+	batches for the protocol implementation.
+
+	The remaining work is mostly local: sparse branchless splitting transforms,
+	measured alternatives to the \(M_0\) cubical invariant, better small
+	double scalar multiplication batches, and level-3/level-5 vector implementations.
+
+	\section{Conclusion}
+
+	We presented a vectorized level-1 POKE implementation built around
+	low latency \((2,2)\)-chain schedules, cubical ladders for Weil-pairing
+	computations on odd-degree torsion, and a vectorized protocol implementation.  The measurements show
+	\(4.16\times\) for the full two-dimensional theta chain including
+	preparation, \(4.98\times\) for the cubical component with ten ladders, and
+	\(5.11\times\) for encryption.
+
+	\bibliographystyle{alpha}
+	\bibliography{biblio}
 
 \end{document}

@@ -15,7 +15,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "curve.h"
-#include "fp431_vec_impl.h"
+#include "fp431_vec.h"
 #include "fp2_52.h"
 
 #ifndef POKE_PRE_XMUL_C24_TRACE

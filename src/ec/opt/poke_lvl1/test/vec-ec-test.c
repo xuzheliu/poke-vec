@@ -33,7 +33,7 @@
 
 // Vectorized implementation (RADIX-52)
 #include <curve.h>
-#include <fp431_vec_impl.h>
+#include <fp431_vec.h>
 
 // ============================================================================
 // Test Configuration

@@ -13,7 +13,7 @@
 #include <quaternion.h>
 #include <rng.h>
 #include <torsion_constants.h>
-#include <fp431_vec_impl.h>
+#include <fp431_vec.h>
 
 
 static const digit_t FIXTURE_BETA[NWORDS_ORDER] = { 0x15, 0, 0, 0, 0, 0, 0 };

@@ -1,7 +1,7 @@
 #include <bench.h>
 #include <curve.h>
 #include <curve_extras.h>
-#include <fp431_vec_impl.h>
+#include <fp431_vec.h>
 #include <ec_params.h>
 #include <endomorphism_action.h>
 

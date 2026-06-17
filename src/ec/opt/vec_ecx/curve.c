@@ -1,7 +1,7 @@
 #include "curve.h"
 #include "curve_extras.h"
 #include "fp.h"
-#include "fp431_vec_impl.h"
+#include "fp431_vec.h"
 #include <immintrin.h>
 #include <assert.h>
 #include <stdio.h>

@@ -1,6 +1,6 @@
 #include <bench.h>
 #include <curve.h>
-#include <fp431_vec_impl.h>
+#include <fp431_vec.h>
 #include <ec_params.h>
 #include <hd.h>
 #include <hd_opt.h>

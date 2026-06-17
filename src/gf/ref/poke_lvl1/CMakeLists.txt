@@ -10,6 +10,7 @@ set(SOURCE_FILES_GF_${SVARIANT_UPPER}_REF
     ${GFX_DIR}/fp2.c
     ${GFX_DIR}/mp.c
     ${POKE_LVL1_GF_SOURCE}
+    ${PROJECT_SOURCE_DIR}/src/gf/opt/poke_lvl1/fp431_vec.c
     ${GFX_OPT_DIR}/fp2_52.c
     ${GFX_OPT_DIR}/fp2_vec.c
 )
@@ -25,6 +26,7 @@ target_compile_definitions(${LIB_GF_${SVARIANT_UPPER}} PRIVATE ${POKE_LVL1_GF_CO
 
 # Add AVX-512 flags for vectorized source files
 if(NOT MSVC)
+    set_source_files_properties(${PROJECT_SOURCE_DIR}/src/gf/opt/poke_lvl1/fp431_vec.c PROPERTIES COMPILE_FLAGS "-mavx512f -mavx512ifma")
     set_source_files_properties(${GFX_OPT_DIR}/fp2_52.c PROPERTIES COMPILE_FLAGS "-mavx512f -mavx512ifma -mavx512vl -mavx512dq")
     set_source_files_properties(${GFX_OPT_DIR}/fp2_vec.c PROPERTIES COMPILE_FLAGS "-mavx512f -mavx512ifma")
 endif()
