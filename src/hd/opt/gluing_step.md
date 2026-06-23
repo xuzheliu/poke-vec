@@ -386,12 +386,11 @@ Only the first output-row group leaves four multiplication lanes unused.  The
 batch-inversion itself has eight real denominators, so it introduces no dummy
 inverse lane.
 
-Current limitation / TODO: the current implementation keeps the matrix
-composition vectorized, but the first output row is not yet the tight schedule
-recorded above.  It uses three `M8` product groups for clarity while the design
-target is two `M8` groups with four product-free lanes.  After correctness is
-stable, compress this first-row schedule before looking for smaller
-instruction-level cleanups.
+Implementation note: the current implementation keeps the matrix composition
+vectorized and uses the tight first-row schedule recorded above.  The first row
+uses two `M8` product groups: the first computes the four `t001/t101/t002/t102`
+products, and the second computes the two remaining four-product groups with
+pairwise lane sums compacted back to the output row lanes.
 
 Current benchmark limitation / TODO: the current microbenchmark enters from ref
 scalar `fp2_t`, converts to RADIX-52, extracts/stores denominator lanes at the
@@ -493,7 +492,7 @@ standalone helper at that outer boundary.
 A 4x `ProductToTheta` interface should not force the implementation onto the
 `fp2_*_4x2x1w` field family.  Four output theta points contain sixteen `fp2`
 coordinates, so the natural `vfp2_t` implementation is two 8-lane register
-groups matching the raw `vfp2_t out[HD_THETA_POINT_4X_WORDS]` view:
+groups matching the raw `vfp2_t out[THETA_POINT_4X_WORDS]` view:
 
 ```text
 xy = x0 | y0 | x1 | y1 | x2 | y2 | x3 | y3

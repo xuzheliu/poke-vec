@@ -467,7 +467,7 @@ unpack_precomp_1x8(theta_point_t *null, theta_point_t *dual, const vfp2_t *in)
 }
 
 static void
-pack_4x(vfp2_t out[HD_THETA_POINT_4X_WORDS], const theta_point_t P[4])
+pack_4x(vfp2_t out[THETA_POINT_4X_WORDS], const theta_point_t P[4])
 {
     fp2_52t p[4][4];
 
@@ -477,19 +477,19 @@ pack_4x(vfp2_t out[HD_THETA_POINT_4X_WORDS], const theta_point_t P[4])
         }
     }
     for (int i = 0; i < FP52_LIMBS; i++) {
-        out[HD_THETA_4X_XY].re.limb[i] = _SET(p[0][0].re[i], p[0][1].re[i],
+        out[THETA_4X_XY].re.limb[i] = _SET(p[0][0].re[i], p[0][1].re[i],
                                               p[1][0].re[i], p[1][1].re[i],
                                               p[2][0].re[i], p[2][1].re[i],
                                               p[3][0].re[i], p[3][1].re[i]);
-        out[HD_THETA_4X_XY].im.limb[i] = _SET(p[0][0].im[i], p[0][1].im[i],
+        out[THETA_4X_XY].im.limb[i] = _SET(p[0][0].im[i], p[0][1].im[i],
                                               p[1][0].im[i], p[1][1].im[i],
                                               p[2][0].im[i], p[2][1].im[i],
                                               p[3][0].im[i], p[3][1].im[i]);
-        out[HD_THETA_4X_ZT].re.limb[i] = _SET(p[0][2].re[i], p[0][3].re[i],
+        out[THETA_4X_ZT].re.limb[i] = _SET(p[0][2].re[i], p[0][3].re[i],
                                               p[1][2].re[i], p[1][3].re[i],
                                               p[2][2].re[i], p[2][3].re[i],
                                               p[3][2].re[i], p[3][3].re[i]);
-        out[HD_THETA_4X_ZT].im.limb[i] = _SET(p[0][2].im[i], p[0][3].im[i],
+        out[THETA_4X_ZT].im.limb[i] = _SET(p[0][2].im[i], p[0][3].im[i],
                                               p[1][2].im[i], p[1][3].im[i],
                                               p[2][2].im[i], p[2][3].im[i],
                                               p[3][2].im[i], p[3][3].im[i]);
@@ -498,7 +498,7 @@ pack_4x(vfp2_t out[HD_THETA_POINT_4X_WORDS], const theta_point_t P[4])
 
 
 static void
-pack_4x2x1w(fp8_52 out[HD_THETA_COORDS], const theta_point_t P[4])
+pack_4x2x1w(fp8_52 out[THETA_COORDS], const theta_point_t P[4])
 {
     fp2_52t p[4][4];
 
@@ -508,19 +508,19 @@ pack_4x2x1w(fp8_52 out[HD_THETA_COORDS], const theta_point_t P[4])
         }
     }
     for (int i = 0; i < FP52_LIMBS; i++) {
-        out[HD_THETA_COORD_X].limb[i] = _SET(p[0][0].im[i], p[0][0].re[i],
+        out[THETA_COORD_X].limb[i] = _SET(p[0][0].im[i], p[0][0].re[i],
                                              p[1][0].im[i], p[1][0].re[i],
                                              p[2][0].im[i], p[2][0].re[i],
                                              p[3][0].im[i], p[3][0].re[i]);
-        out[HD_THETA_COORD_Y].limb[i] = _SET(p[0][1].im[i], p[0][1].re[i],
+        out[THETA_COORD_Y].limb[i] = _SET(p[0][1].im[i], p[0][1].re[i],
                                              p[1][1].im[i], p[1][1].re[i],
                                              p[2][1].im[i], p[2][1].re[i],
                                              p[3][1].im[i], p[3][1].re[i]);
-        out[HD_THETA_COORD_Z].limb[i] = _SET(p[0][2].im[i], p[0][2].re[i],
+        out[THETA_COORD_Z].limb[i] = _SET(p[0][2].im[i], p[0][2].re[i],
                                              p[1][2].im[i], p[1][2].re[i],
                                              p[2][2].im[i], p[2][2].re[i],
                                              p[3][2].im[i], p[3][2].re[i]);
-        out[HD_THETA_COORD_T].limb[i] = _SET(p[0][3].im[i], p[0][3].re[i],
+        out[THETA_COORD_T].limb[i] = _SET(p[0][3].im[i], p[0][3].re[i],
                                              p[1][3].im[i], p[1][3].re[i],
                                              p[2][3].im[i], p[2][3].re[i],
                                              p[3][3].im[i], p[3][3].re[i]);
@@ -528,7 +528,7 @@ pack_4x2x1w(fp8_52 out[HD_THETA_COORDS], const theta_point_t P[4])
 }
 
 static void
-pack_8x(vfp2_t out[HD_THETA_COORDS], const theta_point_t P[EVAL_POINTS])
+pack_8x(vfp2_t out[THETA_COORDS], const theta_point_t P[EVAL_POINTS])
 {
     fp2_52t p[EVAL_POINTS][4];
 
@@ -538,21 +538,21 @@ pack_8x(vfp2_t out[HD_THETA_COORDS], const theta_point_t P[EVAL_POINTS])
         }
     }
     for (int i = 0; i < FP52_LIMBS; i++) {
-        out[HD_THETA_COORD_X].re.limb[i] = _SET(p[0][0].re[i], p[1][0].re[i], p[2][0].re[i], p[3][0].re[i],
+        out[THETA_COORD_X].re.limb[i] = _SET(p[0][0].re[i], p[1][0].re[i], p[2][0].re[i], p[3][0].re[i],
                                                 p[4][0].re[i], p[5][0].re[i], p[6][0].re[i], p[7][0].re[i]);
-        out[HD_THETA_COORD_X].im.limb[i] = _SET(p[0][0].im[i], p[1][0].im[i], p[2][0].im[i], p[3][0].im[i],
+        out[THETA_COORD_X].im.limb[i] = _SET(p[0][0].im[i], p[1][0].im[i], p[2][0].im[i], p[3][0].im[i],
                                                 p[4][0].im[i], p[5][0].im[i], p[6][0].im[i], p[7][0].im[i]);
-        out[HD_THETA_COORD_Y].re.limb[i] = _SET(p[0][1].re[i], p[1][1].re[i], p[2][1].re[i], p[3][1].re[i],
+        out[THETA_COORD_Y].re.limb[i] = _SET(p[0][1].re[i], p[1][1].re[i], p[2][1].re[i], p[3][1].re[i],
                                                 p[4][1].re[i], p[5][1].re[i], p[6][1].re[i], p[7][1].re[i]);
-        out[HD_THETA_COORD_Y].im.limb[i] = _SET(p[0][1].im[i], p[1][1].im[i], p[2][1].im[i], p[3][1].im[i],
+        out[THETA_COORD_Y].im.limb[i] = _SET(p[0][1].im[i], p[1][1].im[i], p[2][1].im[i], p[3][1].im[i],
                                                 p[4][1].im[i], p[5][1].im[i], p[6][1].im[i], p[7][1].im[i]);
-        out[HD_THETA_COORD_Z].re.limb[i] = _SET(p[0][2].re[i], p[1][2].re[i], p[2][2].re[i], p[3][2].re[i],
+        out[THETA_COORD_Z].re.limb[i] = _SET(p[0][2].re[i], p[1][2].re[i], p[2][2].re[i], p[3][2].re[i],
                                                 p[4][2].re[i], p[5][2].re[i], p[6][2].re[i], p[7][2].re[i]);
-        out[HD_THETA_COORD_Z].im.limb[i] = _SET(p[0][2].im[i], p[1][2].im[i], p[2][2].im[i], p[3][2].im[i],
+        out[THETA_COORD_Z].im.limb[i] = _SET(p[0][2].im[i], p[1][2].im[i], p[2][2].im[i], p[3][2].im[i],
                                                 p[4][2].im[i], p[5][2].im[i], p[6][2].im[i], p[7][2].im[i]);
-        out[HD_THETA_COORD_T].re.limb[i] = _SET(p[0][3].re[i], p[1][3].re[i], p[2][3].re[i], p[3][3].re[i],
+        out[THETA_COORD_T].re.limb[i] = _SET(p[0][3].re[i], p[1][3].re[i], p[2][3].re[i], p[3][3].re[i],
                                                 p[4][3].re[i], p[5][3].re[i], p[6][3].re[i], p[7][3].re[i]);
-        out[HD_THETA_COORD_T].im.limb[i] = _SET(p[0][3].im[i], p[1][3].im[i], p[2][3].im[i], p[3][3].im[i],
+        out[THETA_COORD_T].im.limb[i] = _SET(p[0][3].im[i], p[1][3].im[i], p[2][3].im[i], p[3][3].im[i],
                                                 p[4][3].im[i], p[5][3].im[i], p[6][3].im[i], p[7][3].im[i]);
     }
 }
@@ -572,20 +572,20 @@ unpack_1x4(theta_point_t *P, const fp8_52 *in)
 }
 
 static void
-unpack_4x(theta_point_t P[4], const vfp2_t in[HD_THETA_POINT_4X_WORDS])
+unpack_4x(theta_point_t P[4], const vfp2_t in[THETA_POINT_4X_WORDS])
 {
     const int ch[4][2] = { { 7, 6 }, { 5, 4 }, { 3, 2 }, { 1, 0 } };
     fp2_52t p[4][4];
 
     for (int i = 0; i < 4; i++) {
-        get_channel_8x1w(p[i][0].re, &in[HD_THETA_4X_XY].re, ch[i][0]);
-        get_channel_8x1w(p[i][0].im, &in[HD_THETA_4X_XY].im, ch[i][0]);
-        get_channel_8x1w(p[i][1].re, &in[HD_THETA_4X_XY].re, ch[i][1]);
-        get_channel_8x1w(p[i][1].im, &in[HD_THETA_4X_XY].im, ch[i][1]);
-        get_channel_8x1w(p[i][2].re, &in[HD_THETA_4X_ZT].re, ch[i][0]);
-        get_channel_8x1w(p[i][2].im, &in[HD_THETA_4X_ZT].im, ch[i][0]);
-        get_channel_8x1w(p[i][3].re, &in[HD_THETA_4X_ZT].re, ch[i][1]);
-        get_channel_8x1w(p[i][3].im, &in[HD_THETA_4X_ZT].im, ch[i][1]);
+        get_channel_8x1w(p[i][0].re, &in[THETA_4X_XY].re, ch[i][0]);
+        get_channel_8x1w(p[i][0].im, &in[THETA_4X_XY].im, ch[i][0]);
+        get_channel_8x1w(p[i][1].re, &in[THETA_4X_XY].re, ch[i][1]);
+        get_channel_8x1w(p[i][1].im, &in[THETA_4X_XY].im, ch[i][1]);
+        get_channel_8x1w(p[i][2].re, &in[THETA_4X_ZT].re, ch[i][0]);
+        get_channel_8x1w(p[i][2].im, &in[THETA_4X_ZT].im, ch[i][0]);
+        get_channel_8x1w(p[i][3].re, &in[THETA_4X_ZT].re, ch[i][1]);
+        get_channel_8x1w(p[i][3].im, &in[THETA_4X_ZT].im, ch[i][1]);
         for (int c = 0; c < 4; c++) {
             fp2_52to64(theta_coord(&P[i], c), &p[i][c]);
         }
@@ -594,21 +594,21 @@ unpack_4x(theta_point_t P[4], const vfp2_t in[HD_THETA_POINT_4X_WORDS])
 
 
 static void
-unpack_8x(theta_point_t P[EVAL_POINTS], const vfp2_t in[HD_THETA_COORDS])
+unpack_8x(theta_point_t P[EVAL_POINTS], const vfp2_t in[THETA_COORDS])
 {
     fp2_52t p[EVAL_POINTS][4];
 
     for (int point = 0; point < EVAL_POINTS; point++) {
         int channel = 7 - point;
 
-        get_channel_8x1w(p[point][0].re, &in[HD_THETA_COORD_X].re, channel);
-        get_channel_8x1w(p[point][0].im, &in[HD_THETA_COORD_X].im, channel);
-        get_channel_8x1w(p[point][1].re, &in[HD_THETA_COORD_Y].re, channel);
-        get_channel_8x1w(p[point][1].im, &in[HD_THETA_COORD_Y].im, channel);
-        get_channel_8x1w(p[point][2].re, &in[HD_THETA_COORD_Z].re, channel);
-        get_channel_8x1w(p[point][2].im, &in[HD_THETA_COORD_Z].im, channel);
-        get_channel_8x1w(p[point][3].re, &in[HD_THETA_COORD_T].re, channel);
-        get_channel_8x1w(p[point][3].im, &in[HD_THETA_COORD_T].im, channel);
+        get_channel_8x1w(p[point][0].re, &in[THETA_COORD_X].re, channel);
+        get_channel_8x1w(p[point][0].im, &in[THETA_COORD_X].im, channel);
+        get_channel_8x1w(p[point][1].re, &in[THETA_COORD_Y].re, channel);
+        get_channel_8x1w(p[point][1].im, &in[THETA_COORD_Y].im, channel);
+        get_channel_8x1w(p[point][2].re, &in[THETA_COORD_Z].re, channel);
+        get_channel_8x1w(p[point][2].im, &in[THETA_COORD_Z].im, channel);
+        get_channel_8x1w(p[point][3].re, &in[THETA_COORD_T].re, channel);
+        get_channel_8x1w(p[point][3].im, &in[THETA_COORD_T].im, channel);
         for (int coord = 0; coord < 4; coord++) {
             fp2_52to64(theta_coord(&P[point], coord), &p[point][coord]);
         }
@@ -635,10 +635,10 @@ pack_4x_from_2x_fp8(fp8_52 *out_xy, fp8_52 *out_zt, const fp8_52 *lo, const fp8_
 }
 
 static void
-pack_4x_from_2x_slots(vfp2_t out[HD_THETA_POINT_4X_WORDS], const theta_point_2x52_t in[2])
+pack_4x_from_2x_slots(vfp2_t out[THETA_POINT_4X_WORDS], const theta_point_2x52_t in[2])
 {
-    pack_4x_from_2x_fp8(&out[HD_THETA_4X_XY].re, &out[HD_THETA_4X_ZT].re, &in[0].c.re, &in[1].c.re);
-    pack_4x_from_2x_fp8(&out[HD_THETA_4X_XY].im, &out[HD_THETA_4X_ZT].im, &in[0].c.im, &in[1].c.im);
+    pack_4x_from_2x_fp8(&out[THETA_4X_XY].re, &out[THETA_4X_ZT].re, &in[0].c.re, &in[1].c.re);
+    pack_4x_from_2x_fp8(&out[THETA_4X_XY].im, &out[THETA_4X_ZT].im, &in[0].c.im, &in[1].c.im);
 }
 
 static void
@@ -661,10 +661,10 @@ scatter_4x_to_2x_fp8(fp8_52 *lo, fp8_52 *hi, const fp8_52 *in_xy, const fp8_52 *
 }
 
 static void
-scatter_4x_to_2x_slots(theta_point_2x52_t out[2], const vfp2_t in[HD_THETA_POINT_4X_WORDS])
+scatter_4x_to_2x_slots(theta_point_2x52_t out[2], const vfp2_t in[THETA_POINT_4X_WORDS])
 {
-    scatter_4x_to_2x_fp8(&out[0].c.re, &out[1].c.re, &in[HD_THETA_4X_XY].re, &in[HD_THETA_4X_ZT].re);
-    scatter_4x_to_2x_fp8(&out[0].c.im, &out[1].c.im, &in[HD_THETA_4X_XY].im, &in[HD_THETA_4X_ZT].im);
+    scatter_4x_to_2x_fp8(&out[0].c.re, &out[1].c.re, &in[THETA_4X_XY].re, &in[THETA_4X_ZT].re);
+    scatter_4x_to_2x_fp8(&out[0].c.im, &out[1].c.im, &in[THETA_4X_XY].im, &in[THETA_4X_ZT].im);
 }
 
 static void
@@ -694,16 +694,16 @@ pack_8x_coord_from_2x_fp8(fp8_52 *out,
 }
 
 static void
-pack_8x_from_2x_slots(vfp2_t out[HD_THETA_COORDS], const theta_point_2x52_t in[4])
+pack_8x_from_2x_slots(vfp2_t out[THETA_COORDS], const theta_point_2x52_t in[4])
 {
-    pack_8x_coord_from_2x_fp8(&out[HD_THETA_COORD_X].re, &in[0].c.re, &in[1].c.re, &in[2].c.re, &in[3].c.re, 7, 3);
-    pack_8x_coord_from_2x_fp8(&out[HD_THETA_COORD_X].im, &in[0].c.im, &in[1].c.im, &in[2].c.im, &in[3].c.im, 7, 3);
-    pack_8x_coord_from_2x_fp8(&out[HD_THETA_COORD_Y].re, &in[0].c.re, &in[1].c.re, &in[2].c.re, &in[3].c.re, 6, 2);
-    pack_8x_coord_from_2x_fp8(&out[HD_THETA_COORD_Y].im, &in[0].c.im, &in[1].c.im, &in[2].c.im, &in[3].c.im, 6, 2);
-    pack_8x_coord_from_2x_fp8(&out[HD_THETA_COORD_Z].re, &in[0].c.re, &in[1].c.re, &in[2].c.re, &in[3].c.re, 5, 1);
-    pack_8x_coord_from_2x_fp8(&out[HD_THETA_COORD_Z].im, &in[0].c.im, &in[1].c.im, &in[2].c.im, &in[3].c.im, 5, 1);
-    pack_8x_coord_from_2x_fp8(&out[HD_THETA_COORD_T].re, &in[0].c.re, &in[1].c.re, &in[2].c.re, &in[3].c.re, 4, 0);
-    pack_8x_coord_from_2x_fp8(&out[HD_THETA_COORD_T].im, &in[0].c.im, &in[1].c.im, &in[2].c.im, &in[3].c.im, 4, 0);
+    pack_8x_coord_from_2x_fp8(&out[THETA_COORD_X].re, &in[0].c.re, &in[1].c.re, &in[2].c.re, &in[3].c.re, 7, 3);
+    pack_8x_coord_from_2x_fp8(&out[THETA_COORD_X].im, &in[0].c.im, &in[1].c.im, &in[2].c.im, &in[3].c.im, 7, 3);
+    pack_8x_coord_from_2x_fp8(&out[THETA_COORD_Y].re, &in[0].c.re, &in[1].c.re, &in[2].c.re, &in[3].c.re, 6, 2);
+    pack_8x_coord_from_2x_fp8(&out[THETA_COORD_Y].im, &in[0].c.im, &in[1].c.im, &in[2].c.im, &in[3].c.im, 6, 2);
+    pack_8x_coord_from_2x_fp8(&out[THETA_COORD_Z].re, &in[0].c.re, &in[1].c.re, &in[2].c.re, &in[3].c.re, 5, 1);
+    pack_8x_coord_from_2x_fp8(&out[THETA_COORD_Z].im, &in[0].c.im, &in[1].c.im, &in[2].c.im, &in[3].c.im, 5, 1);
+    pack_8x_coord_from_2x_fp8(&out[THETA_COORD_T].re, &in[0].c.re, &in[1].c.re, &in[2].c.re, &in[3].c.re, 4, 0);
+    pack_8x_coord_from_2x_fp8(&out[THETA_COORD_T].im, &in[0].c.im, &in[1].c.im, &in[2].c.im, &in[3].c.im, 4, 0);
 }
 
 static void
@@ -734,24 +734,24 @@ scatter_8x_slot_to_2x_fp8(fp8_52 *out,
 }
 
 static void
-scatter_8x_to_2x_slots(theta_point_2x52_t out[4], const vfp2_t in[HD_THETA_COORDS])
+scatter_8x_to_2x_slots(theta_point_2x52_t out[4], const vfp2_t in[THETA_COORDS])
 {
     for (int slot = 0; slot < 4; slot++) {
         const int ch0 = 7 - 2 * slot;
         const int ch1 = ch0 - 1;
 
         scatter_8x_slot_to_2x_fp8(&out[slot].c.re,
-                                   &in[HD_THETA_COORD_X].re,
-                                   &in[HD_THETA_COORD_Y].re,
-                                   &in[HD_THETA_COORD_Z].re,
-                                   &in[HD_THETA_COORD_T].re,
+                                   &in[THETA_COORD_X].re,
+                                   &in[THETA_COORD_Y].re,
+                                   &in[THETA_COORD_Z].re,
+                                   &in[THETA_COORD_T].re,
                                    ch0,
                                    ch1);
         scatter_8x_slot_to_2x_fp8(&out[slot].c.im,
-                                   &in[HD_THETA_COORD_X].im,
-                                   &in[HD_THETA_COORD_Y].im,
-                                   &in[HD_THETA_COORD_Z].im,
-                                   &in[HD_THETA_COORD_T].im,
+                                   &in[THETA_COORD_X].im,
+                                   &in[THETA_COORD_Y].im,
+                                   &in[THETA_COORD_Z].im,
+                                   &in[THETA_COORD_T].im,
                                    ch0,
                                    ch1);
     }
@@ -762,9 +762,9 @@ theta_generic_eval_4x_from_2x_slots(theta_point_2x52_t out[2],
                                     const theta_point_2x52_t P[2],
                                     const theta_point_2x52_t I[2])
 {
-    vfp2_t P4[HD_THETA_POINT_4X_WORDS];
-    vfp2_t I4[HD_THETA_POINT_4X_WORDS];
-    vfp2_t O4[HD_THETA_POINT_4X_WORDS];
+    vfp2_t P4[THETA_POINT_4X_WORDS];
+    vfp2_t I4[THETA_POINT_4X_WORDS];
+    vfp2_t O4[THETA_POINT_4X_WORDS];
 
     pack_4x_from_2x_slots(P4, P);
     pack_4x_from_2x_slots(I4, I);
@@ -777,9 +777,9 @@ theta_generic_eval_8x_from_2x_slots(theta_point_2x52_t out[4],
                                     const theta_point_2x52_t P[4],
                                     const theta_point_2x52_t I[4])
 {
-    vfp2_t P8[HD_THETA_COORDS];
-    vfp2_t I8[HD_THETA_COORDS];
-    vfp2_t O8[HD_THETA_COORDS];
+    vfp2_t P8[THETA_COORDS];
+    vfp2_t I8[THETA_COORDS];
+    vfp2_t O8[THETA_COORDS];
 
     pack_8x_from_2x_slots(P8, P);
     pack_8x_from_2x_slots(I8, I);
@@ -849,20 +849,20 @@ unpack_montgomery_2x(theta_couple_point_t P[2], const vfp2_t *in)
 }
 
 static void
-unpack_montgomery_4x(theta_couple_point_t P[4], const vfp2_t in[HD_THETA_MONT_4X_WORDS])
+unpack_montgomery_4x(theta_couple_point_t P[4], const vfp2_t in[THETA_MONT_4X_WORDS])
 {
     const int ch[4][2] = { { 7, 6 }, { 5, 4 }, { 3, 2 }, { 1, 0 } };
     fp2_52t x1[4], z1[4], x2[4], z2[4];
 
     for (int point = 0; point < 4; point++) {
-        get_channel_8x1w(x1[point].re, &in[HD_THETA_MONT_P1_XZ].re, ch[point][0]);
-        get_channel_8x1w(x1[point].im, &in[HD_THETA_MONT_P1_XZ].im, ch[point][0]);
-        get_channel_8x1w(z1[point].re, &in[HD_THETA_MONT_P1_XZ].re, ch[point][1]);
-        get_channel_8x1w(z1[point].im, &in[HD_THETA_MONT_P1_XZ].im, ch[point][1]);
-        get_channel_8x1w(x2[point].re, &in[HD_THETA_MONT_P2_XZ].re, ch[point][0]);
-        get_channel_8x1w(x2[point].im, &in[HD_THETA_MONT_P2_XZ].im, ch[point][0]);
-        get_channel_8x1w(z2[point].re, &in[HD_THETA_MONT_P2_XZ].re, ch[point][1]);
-        get_channel_8x1w(z2[point].im, &in[HD_THETA_MONT_P2_XZ].im, ch[point][1]);
+        get_channel_8x1w(x1[point].re, &in[THETA_MONT_P1_XZ].re, ch[point][0]);
+        get_channel_8x1w(x1[point].im, &in[THETA_MONT_P1_XZ].im, ch[point][0]);
+        get_channel_8x1w(z1[point].re, &in[THETA_MONT_P1_XZ].re, ch[point][1]);
+        get_channel_8x1w(z1[point].im, &in[THETA_MONT_P1_XZ].im, ch[point][1]);
+        get_channel_8x1w(x2[point].re, &in[THETA_MONT_P2_XZ].re, ch[point][0]);
+        get_channel_8x1w(x2[point].im, &in[THETA_MONT_P2_XZ].im, ch[point][0]);
+        get_channel_8x1w(z2[point].re, &in[THETA_MONT_P2_XZ].re, ch[point][1]);
+        get_channel_8x1w(z2[point].im, &in[THETA_MONT_P2_XZ].im, ch[point][1]);
         fp2_52to64(&P[point].P1.x, &x1[point]);
         fp2_52to64(&P[point].P1.z, &z1[point]);
         fp2_52to64(&P[point].P2.x, &x2[point]);
@@ -872,21 +872,21 @@ unpack_montgomery_4x(theta_couple_point_t P[4], const vfp2_t in[HD_THETA_MONT_4X
 
 static void
 unpack_montgomery_4x2x1w(theta_couple_point_t P[4],
-                         const fp8_52 in[HD_THETA_MONT_COORDS])
+                         const fp8_52 in[THETA_MONT_COORDS])
 {
     const int re_ch[4] = { 6, 4, 2, 0 };
     const int im_ch[4] = { 7, 5, 3, 1 };
     fp2_52t x1[4], z1[4], x2[4], z2[4];
 
     for (int point = 0; point < 4; point++) {
-        get_channel_8x1w(x1[point].re, &in[HD_THETA_MONT_X1], re_ch[point]);
-        get_channel_8x1w(x1[point].im, &in[HD_THETA_MONT_X1], im_ch[point]);
-        get_channel_8x1w(z1[point].re, &in[HD_THETA_MONT_Z1], re_ch[point]);
-        get_channel_8x1w(z1[point].im, &in[HD_THETA_MONT_Z1], im_ch[point]);
-        get_channel_8x1w(x2[point].re, &in[HD_THETA_MONT_X2], re_ch[point]);
-        get_channel_8x1w(x2[point].im, &in[HD_THETA_MONT_X2], im_ch[point]);
-        get_channel_8x1w(z2[point].re, &in[HD_THETA_MONT_Z2], re_ch[point]);
-        get_channel_8x1w(z2[point].im, &in[HD_THETA_MONT_Z2], im_ch[point]);
+        get_channel_8x1w(x1[point].re, &in[THETA_MONT_X1], re_ch[point]);
+        get_channel_8x1w(x1[point].im, &in[THETA_MONT_X1], im_ch[point]);
+        get_channel_8x1w(z1[point].re, &in[THETA_MONT_Z1], re_ch[point]);
+        get_channel_8x1w(z1[point].im, &in[THETA_MONT_Z1], im_ch[point]);
+        get_channel_8x1w(x2[point].re, &in[THETA_MONT_X2], re_ch[point]);
+        get_channel_8x1w(x2[point].im, &in[THETA_MONT_X2], im_ch[point]);
+        get_channel_8x1w(z2[point].re, &in[THETA_MONT_Z2], re_ch[point]);
+        get_channel_8x1w(z2[point].im, &in[THETA_MONT_Z2], im_ch[point]);
         fp2_52to64(&P[point].P1.x, &x1[point]);
         fp2_52to64(&P[point].P1.z, &z1[point]);
         fp2_52to64(&P[point].P2.x, &x2[point]);
@@ -895,21 +895,21 @@ unpack_montgomery_4x2x1w(theta_couple_point_t P[4],
 }
 
 static void
-unpack_montgomery_8x(theta_couple_point_t P[EVAL_POINTS], const vfp2_t in[HD_THETA_MONT_COORDS])
+unpack_montgomery_8x(theta_couple_point_t P[EVAL_POINTS], const vfp2_t in[THETA_MONT_COORDS])
 {
     fp2_52t x1[EVAL_POINTS], z1[EVAL_POINTS], x2[EVAL_POINTS], z2[EVAL_POINTS];
 
     for (int point = 0; point < EVAL_POINTS; point++) {
         int channel = 7 - point;
 
-        get_channel_8x1w(x1[point].re, &in[HD_THETA_MONT_X1].re, channel);
-        get_channel_8x1w(x1[point].im, &in[HD_THETA_MONT_X1].im, channel);
-        get_channel_8x1w(z1[point].re, &in[HD_THETA_MONT_Z1].re, channel);
-        get_channel_8x1w(z1[point].im, &in[HD_THETA_MONT_Z1].im, channel);
-        get_channel_8x1w(x2[point].re, &in[HD_THETA_MONT_X2].re, channel);
-        get_channel_8x1w(x2[point].im, &in[HD_THETA_MONT_X2].im, channel);
-        get_channel_8x1w(z2[point].re, &in[HD_THETA_MONT_Z2].re, channel);
-        get_channel_8x1w(z2[point].im, &in[HD_THETA_MONT_Z2].im, channel);
+        get_channel_8x1w(x1[point].re, &in[THETA_MONT_X1].re, channel);
+        get_channel_8x1w(x1[point].im, &in[THETA_MONT_X1].im, channel);
+        get_channel_8x1w(z1[point].re, &in[THETA_MONT_Z1].re, channel);
+        get_channel_8x1w(z1[point].im, &in[THETA_MONT_Z1].im, channel);
+        get_channel_8x1w(x2[point].re, &in[THETA_MONT_X2].re, channel);
+        get_channel_8x1w(x2[point].im, &in[THETA_MONT_X2].im, channel);
+        get_channel_8x1w(z2[point].re, &in[THETA_MONT_Z2].re, channel);
+        get_channel_8x1w(z2[point].im, &in[THETA_MONT_Z2].im, channel);
         fp2_52to64(&P[point].P1.x, &x1[point]);
         fp2_52to64(&P[point].P1.z, &z1[point]);
         fp2_52to64(&P[point].P2.x, &x2[point]);
@@ -3260,50 +3260,50 @@ bench_theta_point_to_montgomery_2x(const theta_point_2x52_t P[4],
 }
 
 static uint64_t
-bench_theta_point_to_montgomery_4x(const vfp2_t P[2][HD_THETA_POINT_4X_WORDS],
-                                   const vfp2_t A[2][HD_THETA_POINT_4X_WORDS],
+bench_theta_point_to_montgomery_4x(const vfp2_t P[2][THETA_POINT_4X_WORDS],
+                                   const vfp2_t A[2][THETA_POINT_4X_WORDS],
                                    int reps)
 {
-    vfp2_t out[2][HD_THETA_MONT_4X_WORDS];
+    vfp2_t out[2][THETA_MONT_4X_WORDS];
     int64_t start = cpucycles();
 
     for (int r = 0; r < reps; r++) {
         for (int batch = 0; batch < 2; batch++) {
             theta_product_point_to_montgomery_4x(out[batch], P[batch], A[batch]);
-            bench_sink ^= ((uint64_t *)&out[batch][HD_THETA_MONT_P1_XZ].re.limb[0])[0];
+            bench_sink ^= ((uint64_t *)&out[batch][THETA_MONT_P1_XZ].re.limb[0])[0];
         }
     }
     return (uint64_t)(cpucycles() - start);
 }
 
 static uint64_t
-bench_theta_point_to_montgomery_4x2x1w(const fp8_52 P[2][HD_THETA_COORDS],
-                                       const fp8_52 A[2][HD_THETA_COORDS],
+bench_theta_point_to_montgomery_4x2x1w(const fp8_52 P[2][THETA_COORDS],
+                                       const fp8_52 A[2][THETA_COORDS],
                                        int reps)
 {
-    fp8_52 out[2][HD_THETA_MONT_COORDS];
+    fp8_52 out[2][THETA_MONT_COORDS];
     int64_t start = cpucycles();
 
     for (int r = 0; r < reps; r++) {
         for (int batch = 0; batch < 2; batch++) {
             theta_product_point_to_montgomery_4x2x1w(out[batch], P[batch], A[batch]);
-            bench_sink ^= ((uint64_t *)&out[batch][HD_THETA_MONT_X1].limb[0])[0];
+            bench_sink ^= ((uint64_t *)&out[batch][THETA_MONT_X1].limb[0])[0];
         }
     }
     return (uint64_t)(cpucycles() - start);
 }
 
 static uint64_t
-bench_theta_point_to_montgomery_8x(const vfp2_t P[HD_THETA_COORDS],
-                                   const vfp2_t A[HD_THETA_COORDS],
+bench_theta_point_to_montgomery_8x(const vfp2_t P[THETA_COORDS],
+                                   const vfp2_t A[THETA_COORDS],
                                    int reps)
 {
-    vfp2_t out[HD_THETA_MONT_COORDS];
+    vfp2_t out[THETA_MONT_COORDS];
     int64_t start = cpucycles();
 
     for (int r = 0; r < reps; r++) {
         theta_product_point_to_montgomery_8x(out, P, A);
-        bench_sink ^= ((uint64_t *)&out[HD_THETA_MONT_X1].re.limb[0])[0];
+        bench_sink ^= ((uint64_t *)&out[THETA_MONT_X1].re.limb[0])[0];
     }
     return (uint64_t)(cpucycles() - start);
 }
@@ -3489,31 +3489,31 @@ bench_dbl_2x(const theta_point_2x52_t P[2],
 }
 
 static uint64_t
-bench_4x(const vfp2_t P[2][HD_THETA_POINT_4X_WORDS],
-         const vfp2_t I[2][HD_THETA_POINT_4X_WORDS],
+bench_4x(const vfp2_t P[2][THETA_POINT_4X_WORDS],
+         const vfp2_t I[2][THETA_POINT_4X_WORDS],
          int reps)
 {
-    vfp2_t out[2][HD_THETA_POINT_4X_WORDS];
+    vfp2_t out[2][THETA_POINT_4X_WORDS];
     int64_t start = cpucycles();
 
     for (int r = 0; r < reps; r++) {
         for (int batch = 0; batch < 2; batch++) {
             theta_generic_eval_4x(out[batch], P[batch], I[batch]);
-            bench_sink ^= ((uint64_t *)&out[batch][HD_THETA_4X_XY].re.limb[0])[0];
+            bench_sink ^= ((uint64_t *)&out[batch][THETA_4X_XY].re.limb[0])[0];
         }
     }
     return (uint64_t)(cpucycles() - start);
 }
 
 static uint64_t
-bench_8x(const vfp2_t P[HD_THETA_COORDS], const vfp2_t I[HD_THETA_COORDS], int reps)
+bench_8x(const vfp2_t P[THETA_COORDS], const vfp2_t I[THETA_COORDS], int reps)
 {
-    vfp2_t out[HD_THETA_COORDS];
+    vfp2_t out[THETA_COORDS];
     int64_t start = cpucycles();
 
     for (int r = 0; r < reps; r++) {
         theta_generic_eval_8x(out, P, I);
-        bench_sink ^= ((uint64_t *)&out[HD_THETA_COORD_X].re.limb[0])[0];
+        bench_sink ^= ((uint64_t *)&out[THETA_COORD_X].re.limb[0])[0];
     }
     return (uint64_t)(cpucycles() - start);
 }
@@ -3559,12 +3559,12 @@ main(int argc, char **argv)
     theta_point_2x52_t P2[4], I2[4], O2[4], O2_4wrap[4], O2_8wrap[4];
     vfp2_t M2[4];
     vfp2_t A2_dual[2], A2_null[2];
-    vfp2_t P4[2][HD_THETA_POINT_4X_WORDS], I4[2][HD_THETA_POINT_4X_WORDS], O4[2][HD_THETA_POINT_4X_WORDS];
-    vfp2_t M4[2][HD_THETA_MONT_4X_WORDS];
-    fp8_52 P4d[2][HD_THETA_COORDS], I4d[2][HD_THETA_COORDS];
-    fp8_52 M4d[2][HD_THETA_MONT_COORDS];
-    vfp2_t P8[HD_THETA_COORDS], I8[HD_THETA_COORDS], O8[HD_THETA_COORDS];
-    vfp2_t M8[HD_THETA_MONT_COORDS];
+    vfp2_t P4[2][THETA_POINT_4X_WORDS], I4[2][THETA_POINT_4X_WORDS], O4[2][THETA_POINT_4X_WORDS];
+    vfp2_t M4[2][THETA_MONT_4X_WORDS];
+    fp8_52 P4d[2][THETA_COORDS], I4d[2][THETA_COORDS];
+    fp8_52 M4d[2][THETA_MONT_COORDS];
+    vfp2_t P8[THETA_COORDS], I8[THETA_COORDS], O8[THETA_COORDS];
+    vfp2_t M8[THETA_MONT_COORDS];
     theta_point_2x52_t N1;
     theta_point_2x52_t T8, D8, C8;
     vfp2_t pre8;
@@ -3680,7 +3680,7 @@ main(int argc, char **argv)
         pack_4x2x1w(P4d[batch], &P[4 * batch]);
         pack_4x2x1w(I4d[batch], &I[4 * batch]);
         theta_product_point_to_montgomery_4x2x1w(M4d[batch], P4d[batch], I4d[batch]);
-        for (int coord = 0; coord < HD_THETA_MONT_COORDS; coord++) {
+        for (int coord = 0; coord < THETA_MONT_COORDS; coord++) {
             if (!check_fp8_52_lt2p_local("theta_product_point_to_montgomery_4x2x1w", &M4d[batch][coord])) {
                 return 1;
             }

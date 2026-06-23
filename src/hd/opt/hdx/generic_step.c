@@ -25,41 +25,6 @@ theta_pair_hadamard_8x1x1w(vfp2_t *r, const vfp2_t *a)
 }
 
 static void
-theta_pair_hadamard_strict_8x1x1w(vfp2_t *r, const vfp2_t *a)
-{
-    theta_pair_hadamard_8x1x1w(r, a);
-    fp8_cond_sub_2p(&r->re, &r->re);
-    fp8_cond_sub_2p(&r->im, &r->im);
-}
-
-static void
-theta_hadamard_vfp2_2x(vfp2_t *r, const vfp2_t *a)
-{
-    vfp2_t h, pair, sum, diff, diff_aligned;
-    const __m512i cdab = VSET(5, 4, 7, 6, 1, 0, 3, 2);
-    const __m512i diff_idx = VSET(7, 6, 7, 6, 3, 2, 3, 2);
-
-    // Full H4x2 for two packed theta points; reduce each layer to [2p].
-    theta_pair_hadamard_strict_8x1x1w(&h, a);
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        pair.re.limb[i] = VPERMV(cdab, h.re.limb[i]);
-        pair.im.limb[i] = VPERMV(cdab, h.im.limb[i]);
-    }
-    fp2_add_8x1x1w_raw(&sum, &h, &pair);       // sum = h + pair [4p], inputs [2p]
-    fp8_cond_sub_2p(&sum.re, &sum.re);         // sum.re [2p]
-    fp8_cond_sub_2p(&sum.im, &sum.im);         // sum.im [2p]
-    fp2_sub_8x1x1w_add2p(&diff, &h, &pair);    // diff = h - pair [4p], inputs [2p]
-    fp8_cond_sub_2p(&diff.re, &diff.re);       // diff.re [2p]
-    fp8_cond_sub_2p(&diff.im, &diff.im);       // diff.im [2p]
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        diff_aligned.re.limb[i] = VPERMV(diff_idx, diff.re.limb[i]);
-        diff_aligned.im.limb[i] = VPERMV(diff_idx, diff.im.limb[i]);
-        r->re.limb[i] = VMBLEND(0x33, sum.re.limb[i], diff_aligned.re.limb[i]);
-        r->im.limb[i] = VMBLEND(0x33, sum.im.limb[i], diff_aligned.im.limb[i]);
-    }
-}
-
-static void
 theta_lazy_hadamard_vfp2_2x(vfp2_t *r, const vfp2_t *a)
 {
     vfp2_t h, pair, sum, diff, diff_aligned;
@@ -83,91 +48,37 @@ theta_lazy_hadamard_vfp2_2x(vfp2_t *r, const vfp2_t *a)
 }
 
 static void
-theta_hadamard_2x(theta_point_2x52_t *r, const theta_point_2x52_t *a)
-{
-    theta_hadamard_vfp2_2x(&r->c, &a->c);
-}
-
-static void
 theta_lazy_hadamard_2x(theta_point_2x52_t *r, const theta_point_2x52_t *a)
 {
     theta_lazy_hadamard_vfp2_2x(&r->c, &a->c);
 }
 
 static void
-theta_hadamard_4x(vfp2_t r[HD_THETA_POINT_4X_WORDS],
-                  const vfp2_t a[HD_THETA_POINT_4X_WORDS])
+theta_lazy_hadamard_4x(vfp2_t r[THETA_POINT_4X_WORDS],
+                       const vfp2_t a[THETA_POINT_4X_WORDS])
 {
     vfp2_t xy, zt;
 
-    theta_pair_hadamard_strict_8x1x1w(&xy, &a[HD_THETA_4X_XY]);
-    theta_pair_hadamard_strict_8x1x1w(&zt, &a[HD_THETA_4X_ZT]);
-    fp2_add_8x1x1w_raw(&r[HD_THETA_4X_XY], &xy, &zt);       // xy+zt [4p], inputs [2p]
-    fp8_cond_sub_2p(&r[HD_THETA_4X_XY].re, &r[HD_THETA_4X_XY].re);
-    fp8_cond_sub_2p(&r[HD_THETA_4X_XY].im, &r[HD_THETA_4X_XY].im);
-    fp2_sub_8x1x1w_add2p(&r[HD_THETA_4X_ZT], &xy, &zt);     // xy-zt [4p], inputs [2p]
-    fp8_cond_sub_2p(&r[HD_THETA_4X_ZT].re, &r[HD_THETA_4X_ZT].re);
-    fp8_cond_sub_2p(&r[HD_THETA_4X_ZT].im, &r[HD_THETA_4X_ZT].im);
+    theta_pair_hadamard_8x1x1w(&xy, &a[THETA_4X_XY]);
+    theta_pair_hadamard_8x1x1w(&zt, &a[THETA_4X_ZT]);
+    fp2_add_8x1x1w_raw(&r[THETA_4X_XY], &xy, &zt);       // [8p], consumed by REDC
+    fp2_sub_8x1x1w_add4p(&r[THETA_4X_ZT], &xy, &zt);     // [8p], consumed by REDC
 }
 
 static void
-theta_lazy_hadamard_4x(vfp2_t r[HD_THETA_POINT_4X_WORDS],
-                       const vfp2_t a[HD_THETA_POINT_4X_WORDS])
-{
-    vfp2_t xy, zt;
-
-    theta_pair_hadamard_8x1x1w(&xy, &a[HD_THETA_4X_XY]);
-    theta_pair_hadamard_8x1x1w(&zt, &a[HD_THETA_4X_ZT]);
-    fp2_add_8x1x1w_raw(&r[HD_THETA_4X_XY], &xy, &zt);       // [8p], consumed by REDC
-    fp2_sub_8x1x1w_add4p(&r[HD_THETA_4X_ZT], &xy, &zt);     // [8p], consumed by REDC
-}
-
-static void
-theta_hadamard_8x(vfp2_t r[HD_THETA_COORDS], const vfp2_t a[HD_THETA_COORDS])
+theta_lazy_hadamard_8x(vfp2_t r[THETA_COORDS], const vfp2_t a[THETA_COORDS])
 {
     vfp2_t xy_sum, xy_diff, zt_sum, zt_diff;
 
-    fp2_add_8x1x1w_raw(&xy_sum, &a[HD_THETA_COORD_X], &a[HD_THETA_COORD_Y]);       // x+y [4p]
-    fp8_cond_sub_2p(&xy_sum.re, &xy_sum.re);
-    fp8_cond_sub_2p(&xy_sum.im, &xy_sum.im);
-    fp2_sub_8x1x1w_add2p(&xy_diff, &a[HD_THETA_COORD_X], &a[HD_THETA_COORD_Y]);    // x-y [4p]
-    fp8_cond_sub_2p(&xy_diff.re, &xy_diff.re);
-    fp8_cond_sub_2p(&xy_diff.im, &xy_diff.im);
-    fp2_add_8x1x1w_raw(&zt_sum, &a[HD_THETA_COORD_Z], &a[HD_THETA_COORD_T]);       // z+t [4p]
-    fp8_cond_sub_2p(&zt_sum.re, &zt_sum.re);
-    fp8_cond_sub_2p(&zt_sum.im, &zt_sum.im);
-    fp2_sub_8x1x1w_add2p(&zt_diff, &a[HD_THETA_COORD_Z], &a[HD_THETA_COORD_T]);    // z-t [4p]
-    fp8_cond_sub_2p(&zt_diff.re, &zt_diff.re);
-    fp8_cond_sub_2p(&zt_diff.im, &zt_diff.im);
+    fp2_add_8x1x1w_raw(&xy_sum, &a[THETA_COORD_X], &a[THETA_COORD_Y]);
+    fp2_sub_8x1x1w_add2p(&xy_diff, &a[THETA_COORD_X], &a[THETA_COORD_Y]);
+    fp2_add_8x1x1w_raw(&zt_sum, &a[THETA_COORD_Z], &a[THETA_COORD_T]);
+    fp2_sub_8x1x1w_add2p(&zt_diff, &a[THETA_COORD_Z], &a[THETA_COORD_T]);
 
-    fp2_add_8x1x1w_raw(&r[HD_THETA_COORD_X], &xy_sum, &zt_sum);       // (x+y)+(z+t) [4p]
-    fp8_cond_sub_2p(&r[HD_THETA_COORD_X].re, &r[HD_THETA_COORD_X].re);
-    fp8_cond_sub_2p(&r[HD_THETA_COORD_X].im, &r[HD_THETA_COORD_X].im);
-    fp2_add_8x1x1w_raw(&r[HD_THETA_COORD_Y], &xy_diff, &zt_diff);     // (x-y)+(z-t) [4p]
-    fp8_cond_sub_2p(&r[HD_THETA_COORD_Y].re, &r[HD_THETA_COORD_Y].re);
-    fp8_cond_sub_2p(&r[HD_THETA_COORD_Y].im, &r[HD_THETA_COORD_Y].im);
-    fp2_sub_8x1x1w_add2p(&r[HD_THETA_COORD_Z], &xy_sum, &zt_sum);     // (x+y)-(z+t) [4p]
-    fp8_cond_sub_2p(&r[HD_THETA_COORD_Z].re, &r[HD_THETA_COORD_Z].re);
-    fp8_cond_sub_2p(&r[HD_THETA_COORD_Z].im, &r[HD_THETA_COORD_Z].im);
-    fp2_sub_8x1x1w_add2p(&r[HD_THETA_COORD_T], &xy_diff, &zt_diff);   // (x-y)-(z-t) [4p]
-    fp8_cond_sub_2p(&r[HD_THETA_COORD_T].re, &r[HD_THETA_COORD_T].re);
-    fp8_cond_sub_2p(&r[HD_THETA_COORD_T].im, &r[HD_THETA_COORD_T].im);
-}
-
-static void
-theta_lazy_hadamard_8x(vfp2_t r[HD_THETA_COORDS], const vfp2_t a[HD_THETA_COORDS])
-{
-    vfp2_t xy_sum, xy_diff, zt_sum, zt_diff;
-
-    fp2_add_8x1x1w_raw(&xy_sum, &a[HD_THETA_COORD_X], &a[HD_THETA_COORD_Y]);
-    fp2_sub_8x1x1w_add2p(&xy_diff, &a[HD_THETA_COORD_X], &a[HD_THETA_COORD_Y]);
-    fp2_add_8x1x1w_raw(&zt_sum, &a[HD_THETA_COORD_Z], &a[HD_THETA_COORD_T]);
-    fp2_sub_8x1x1w_add2p(&zt_diff, &a[HD_THETA_COORD_Z], &a[HD_THETA_COORD_T]);
-
-    fp2_add_8x1x1w_raw(&r[HD_THETA_COORD_X], &xy_sum, &zt_sum);
-    fp2_add_8x1x1w_raw(&r[HD_THETA_COORD_Y], &xy_diff, &zt_diff);
-    fp2_sub_8x1x1w_add4p(&r[HD_THETA_COORD_Z], &xy_sum, &zt_sum);
-    fp2_sub_8x1x1w_add4p(&r[HD_THETA_COORD_T], &xy_diff, &zt_diff);
+    fp2_add_8x1x1w_raw(&r[THETA_COORD_X], &xy_sum, &zt_sum);
+    fp2_add_8x1x1w_raw(&r[THETA_COORD_Y], &xy_diff, &zt_diff);
+    fp2_sub_8x1x1w_add4p(&r[THETA_COORD_Z], &xy_sum, &zt_sum);
+    fp2_sub_8x1x1w_add4p(&r[THETA_COORD_T], &xy_diff, &zt_diff);
 }
 
 static void
@@ -657,48 +568,48 @@ theta_generic_eval_2x_no_h(theta_point_2x52_t *out,
 }
 
 void
-theta_generic_eval_4x(vfp2_t out[HD_THETA_POINT_4X_WORDS],
-                      const vfp2_t P[HD_THETA_POINT_4X_WORDS],
-                      const vfp2_t I[HD_THETA_POINT_4X_WORDS])
+theta_generic_eval_4x(vfp2_t out[THETA_POINT_4X_WORDS],
+                      const vfp2_t P[THETA_POINT_4X_WORDS],
+                      const vfp2_t I[THETA_POINT_4X_WORDS])
 {
-    vfp2_t t[HD_THETA_POINT_4X_WORDS];
+    vfp2_t t[THETA_POINT_4X_WORDS];
 
-    fp2_sqr_8x1x1w(&t[HD_THETA_4X_XY], &P[HD_THETA_4X_XY]); // S(P.xy)
-    fp2_sqr_8x1x1w(&t[HD_THETA_4X_ZT], &P[HD_THETA_4X_ZT]); // S(P.zt)
+    fp2_sqr_8x1x1w(&t[THETA_4X_XY], &P[THETA_4X_XY]); // S(P.xy)
+    fp2_sqr_8x1x1w(&t[THETA_4X_ZT], &P[THETA_4X_ZT]); // S(P.zt)
     theta_lazy_hadamard_4x(t, t);                           // H(S(P))
-    fp2_mul_8x1x1w(&t[HD_THETA_4X_XY], &t[HD_THETA_4X_XY], &I[HD_THETA_4X_XY]);
-    fp2_mul_8x1x1w(&t[HD_THETA_4X_ZT], &t[HD_THETA_4X_ZT], &I[HD_THETA_4X_ZT]);
+    fp2_mul_8x1x1w(&t[THETA_4X_XY], &t[THETA_4X_XY], &I[THETA_4X_XY]);
+    fp2_mul_8x1x1w(&t[THETA_4X_ZT], &t[THETA_4X_ZT], &I[THETA_4X_ZT]);
     theta_lazy_hadamard_4x(out, t);                          // H(H(S(P))*I)
 }
 
 void
-theta_generic_eval_4x_no_h(vfp2_t out[HD_THETA_POINT_4X_WORDS],
-                           const vfp2_t P[HD_THETA_POINT_4X_WORDS],
-                           const vfp2_t I[HD_THETA_POINT_4X_WORDS])
+theta_generic_eval_4x_no_h(vfp2_t out[THETA_POINT_4X_WORDS],
+                           const vfp2_t P[THETA_POINT_4X_WORDS],
+                           const vfp2_t I[THETA_POINT_4X_WORDS])
 {
-    fp2_sqr_8x1x1w(&out[HD_THETA_4X_XY], &P[HD_THETA_4X_XY]); // S(P.xy)
-    fp2_sqr_8x1x1w(&out[HD_THETA_4X_ZT], &P[HD_THETA_4X_ZT]); // S(P.zt)
+    fp2_sqr_8x1x1w(&out[THETA_4X_XY], &P[THETA_4X_XY]); // S(P.xy)
+    fp2_sqr_8x1x1w(&out[THETA_4X_ZT], &P[THETA_4X_ZT]); // S(P.zt)
     theta_lazy_hadamard_4x(out, out);                         // H(S(P))
-    fp2_mul_8x1x1w(&out[HD_THETA_4X_XY], &out[HD_THETA_4X_XY], &I[HD_THETA_4X_XY]);
-    fp2_mul_8x1x1w(&out[HD_THETA_4X_ZT], &out[HD_THETA_4X_ZT], &I[HD_THETA_4X_ZT]);
+    fp2_mul_8x1x1w(&out[THETA_4X_XY], &out[THETA_4X_XY], &I[THETA_4X_XY]);
+    fp2_mul_8x1x1w(&out[THETA_4X_ZT], &out[THETA_4X_ZT], &I[THETA_4X_ZT]);
 }
 
 void
-theta_generic_eval_8x(vfp2_t out[HD_THETA_COORDS],
-                      const vfp2_t P[HD_THETA_COORDS],
-                      const vfp2_t I[HD_THETA_COORDS])
+theta_generic_eval_8x(vfp2_t out[THETA_COORDS],
+                      const vfp2_t P[THETA_COORDS],
+                      const vfp2_t I[THETA_COORDS])
 {
-    vfp2_t t[HD_THETA_COORDS];
+    vfp2_t t[THETA_COORDS];
 
-    fp2_sqr_8x1x1w(&t[HD_THETA_COORD_X], &P[HD_THETA_COORD_X]); // S(P.x)
-    fp2_sqr_8x1x1w(&t[HD_THETA_COORD_Y], &P[HD_THETA_COORD_Y]); // S(P.y)
-    fp2_sqr_8x1x1w(&t[HD_THETA_COORD_Z], &P[HD_THETA_COORD_Z]); // S(P.z)
-    fp2_sqr_8x1x1w(&t[HD_THETA_COORD_T], &P[HD_THETA_COORD_T]); // S(P.t)
+    fp2_sqr_8x1x1w(&t[THETA_COORD_X], &P[THETA_COORD_X]); // S(P.x)
+    fp2_sqr_8x1x1w(&t[THETA_COORD_Y], &P[THETA_COORD_Y]); // S(P.y)
+    fp2_sqr_8x1x1w(&t[THETA_COORD_Z], &P[THETA_COORD_Z]); // S(P.z)
+    fp2_sqr_8x1x1w(&t[THETA_COORD_T], &P[THETA_COORD_T]); // S(P.t)
     theta_lazy_hadamard_8x(t, t);                               // H(S(P))
-    fp2_mul_8x1x1w(&t[HD_THETA_COORD_X], &t[HD_THETA_COORD_X], &I[HD_THETA_COORD_X]);
-    fp2_mul_8x1x1w(&t[HD_THETA_COORD_Y], &t[HD_THETA_COORD_Y], &I[HD_THETA_COORD_Y]);
-    fp2_mul_8x1x1w(&t[HD_THETA_COORD_Z], &t[HD_THETA_COORD_Z], &I[HD_THETA_COORD_Z]);
-    fp2_mul_8x1x1w(&t[HD_THETA_COORD_T], &t[HD_THETA_COORD_T], &I[HD_THETA_COORD_T]);
+    fp2_mul_8x1x1w(&t[THETA_COORD_X], &t[THETA_COORD_X], &I[THETA_COORD_X]);
+    fp2_mul_8x1x1w(&t[THETA_COORD_Y], &t[THETA_COORD_Y], &I[THETA_COORD_Y]);
+    fp2_mul_8x1x1w(&t[THETA_COORD_Z], &t[THETA_COORD_Z], &I[THETA_COORD_Z]);
+    fp2_mul_8x1x1w(&t[THETA_COORD_T], &t[THETA_COORD_T], &I[THETA_COORD_T]);
     theta_lazy_hadamard_8x(out, t);                              // H(H(S(P))*I)
 }
 
@@ -753,7 +664,7 @@ generic_eval_hp(theta_point_2x52_t slots[],
     }
 
     for (size_t batch = 0; batch < eight_batches; batch++) {
-        vfp2_t P8[HD_THETA_COORDS], I8[HD_THETA_COORDS], O8[HD_THETA_COORDS];
+        vfp2_t P8[THETA_COORDS], I8[THETA_COORDS], O8[THETA_COORDS];
         const theta_point_2x52_t *P0 = &slots[slot + 0];
         const theta_point_2x52_t *P1 = &slots[slot + 1];
         const theta_point_2x52_t *P2 = &slots[slot + 2];
@@ -775,14 +686,14 @@ generic_eval_hp(theta_point_2x52_t slots[],
             lo1 = VPERMV(x3_idx, P3->c.re.limb[i]);
             hi = VMBLEND(0x30, hi0, hi1);
             lo = VMBLEND(0x03, lo0, lo1);
-            P8[HD_THETA_COORD_X].re.limb[i] = VMBLEND(0x0f, hi, lo);
+            P8[THETA_COORD_X].re.limb[i] = VMBLEND(0x0f, hi, lo);
             hi0 = VPERMV(x0_idx, I0->c.re.limb[i]);
             hi1 = VPERMV(x1_idx, I1->c.re.limb[i]);
             lo0 = VPERMV(x2_idx, I2->c.re.limb[i]);
             lo1 = VPERMV(x3_idx, I3->c.re.limb[i]);
             hi = VMBLEND(0x30, hi0, hi1);
             lo = VMBLEND(0x03, lo0, lo1);
-            I8[HD_THETA_COORD_X].re.limb[i] = VMBLEND(0x0f, hi, lo);
+            I8[THETA_COORD_X].re.limb[i] = VMBLEND(0x0f, hi, lo);
 
             hi0 = VPERMV(x0_idx, P0->c.im.limb[i]);
             hi1 = VPERMV(x1_idx, P1->c.im.limb[i]);
@@ -790,14 +701,14 @@ generic_eval_hp(theta_point_2x52_t slots[],
             lo1 = VPERMV(x3_idx, P3->c.im.limb[i]);
             hi = VMBLEND(0x30, hi0, hi1);
             lo = VMBLEND(0x03, lo0, lo1);
-            P8[HD_THETA_COORD_X].im.limb[i] = VMBLEND(0x0f, hi, lo);
+            P8[THETA_COORD_X].im.limb[i] = VMBLEND(0x0f, hi, lo);
             hi0 = VPERMV(x0_idx, I0->c.im.limb[i]);
             hi1 = VPERMV(x1_idx, I1->c.im.limb[i]);
             lo0 = VPERMV(x2_idx, I2->c.im.limb[i]);
             lo1 = VPERMV(x3_idx, I3->c.im.limb[i]);
             hi = VMBLEND(0x30, hi0, hi1);
             lo = VMBLEND(0x03, lo0, lo1);
-            I8[HD_THETA_COORD_X].im.limb[i] = VMBLEND(0x0f, hi, lo);
+            I8[THETA_COORD_X].im.limb[i] = VMBLEND(0x0f, hi, lo);
 
             hi0 = VPERMV(y0_idx, P0->c.re.limb[i]);
             hi1 = VPERMV(y1_idx, P1->c.re.limb[i]);
@@ -805,14 +716,14 @@ generic_eval_hp(theta_point_2x52_t slots[],
             lo1 = VPERMV(y3_idx, P3->c.re.limb[i]);
             hi = VMBLEND(0x30, hi0, hi1);
             lo = VMBLEND(0x03, lo0, lo1);
-            P8[HD_THETA_COORD_Y].re.limb[i] = VMBLEND(0x0f, hi, lo);
+            P8[THETA_COORD_Y].re.limb[i] = VMBLEND(0x0f, hi, lo);
             hi0 = VPERMV(y0_idx, I0->c.re.limb[i]);
             hi1 = VPERMV(y1_idx, I1->c.re.limb[i]);
             lo0 = VPERMV(y2_idx, I2->c.re.limb[i]);
             lo1 = VPERMV(y3_idx, I3->c.re.limb[i]);
             hi = VMBLEND(0x30, hi0, hi1);
             lo = VMBLEND(0x03, lo0, lo1);
-            I8[HD_THETA_COORD_Y].re.limb[i] = VMBLEND(0x0f, hi, lo);
+            I8[THETA_COORD_Y].re.limb[i] = VMBLEND(0x0f, hi, lo);
 
             hi0 = VPERMV(y0_idx, P0->c.im.limb[i]);
             hi1 = VPERMV(y1_idx, P1->c.im.limb[i]);
@@ -820,14 +731,14 @@ generic_eval_hp(theta_point_2x52_t slots[],
             lo1 = VPERMV(y3_idx, P3->c.im.limb[i]);
             hi = VMBLEND(0x30, hi0, hi1);
             lo = VMBLEND(0x03, lo0, lo1);
-            P8[HD_THETA_COORD_Y].im.limb[i] = VMBLEND(0x0f, hi, lo);
+            P8[THETA_COORD_Y].im.limb[i] = VMBLEND(0x0f, hi, lo);
             hi0 = VPERMV(y0_idx, I0->c.im.limb[i]);
             hi1 = VPERMV(y1_idx, I1->c.im.limb[i]);
             lo0 = VPERMV(y2_idx, I2->c.im.limb[i]);
             lo1 = VPERMV(y3_idx, I3->c.im.limb[i]);
             hi = VMBLEND(0x30, hi0, hi1);
             lo = VMBLEND(0x03, lo0, lo1);
-            I8[HD_THETA_COORD_Y].im.limb[i] = VMBLEND(0x0f, hi, lo);
+            I8[THETA_COORD_Y].im.limb[i] = VMBLEND(0x0f, hi, lo);
 
             hi0 = VPERMV(z0_idx, P0->c.re.limb[i]);
             hi1 = VPERMV(z1_idx, P1->c.re.limb[i]);
@@ -835,14 +746,14 @@ generic_eval_hp(theta_point_2x52_t slots[],
             lo1 = VPERMV(z3_idx, P3->c.re.limb[i]);
             hi = VMBLEND(0x30, hi0, hi1);
             lo = VMBLEND(0x03, lo0, lo1);
-            P8[HD_THETA_COORD_Z].re.limb[i] = VMBLEND(0x0f, hi, lo);
+            P8[THETA_COORD_Z].re.limb[i] = VMBLEND(0x0f, hi, lo);
             hi0 = VPERMV(z0_idx, I0->c.re.limb[i]);
             hi1 = VPERMV(z1_idx, I1->c.re.limb[i]);
             lo0 = VPERMV(z2_idx, I2->c.re.limb[i]);
             lo1 = VPERMV(z3_idx, I3->c.re.limb[i]);
             hi = VMBLEND(0x30, hi0, hi1);
             lo = VMBLEND(0x03, lo0, lo1);
-            I8[HD_THETA_COORD_Z].re.limb[i] = VMBLEND(0x0f, hi, lo);
+            I8[THETA_COORD_Z].re.limb[i] = VMBLEND(0x0f, hi, lo);
 
             hi0 = VPERMV(z0_idx, P0->c.im.limb[i]);
             hi1 = VPERMV(z1_idx, P1->c.im.limb[i]);
@@ -850,14 +761,14 @@ generic_eval_hp(theta_point_2x52_t slots[],
             lo1 = VPERMV(z3_idx, P3->c.im.limb[i]);
             hi = VMBLEND(0x30, hi0, hi1);
             lo = VMBLEND(0x03, lo0, lo1);
-            P8[HD_THETA_COORD_Z].im.limb[i] = VMBLEND(0x0f, hi, lo);
+            P8[THETA_COORD_Z].im.limb[i] = VMBLEND(0x0f, hi, lo);
             hi0 = VPERMV(z0_idx, I0->c.im.limb[i]);
             hi1 = VPERMV(z1_idx, I1->c.im.limb[i]);
             lo0 = VPERMV(z2_idx, I2->c.im.limb[i]);
             lo1 = VPERMV(z3_idx, I3->c.im.limb[i]);
             hi = VMBLEND(0x30, hi0, hi1);
             lo = VMBLEND(0x03, lo0, lo1);
-            I8[HD_THETA_COORD_Z].im.limb[i] = VMBLEND(0x0f, hi, lo);
+            I8[THETA_COORD_Z].im.limb[i] = VMBLEND(0x0f, hi, lo);
 
             hi0 = VPERMV(t0_idx, P0->c.re.limb[i]);
             hi1 = VPERMV(t1_idx, P1->c.re.limb[i]);
@@ -865,14 +776,14 @@ generic_eval_hp(theta_point_2x52_t slots[],
             lo1 = VPERMV(t3_idx, P3->c.re.limb[i]);
             hi = VMBLEND(0x30, hi0, hi1);
             lo = VMBLEND(0x03, lo0, lo1);
-            P8[HD_THETA_COORD_T].re.limb[i] = VMBLEND(0x0f, hi, lo);
+            P8[THETA_COORD_T].re.limb[i] = VMBLEND(0x0f, hi, lo);
             hi0 = VPERMV(t0_idx, I0->c.re.limb[i]);
             hi1 = VPERMV(t1_idx, I1->c.re.limb[i]);
             lo0 = VPERMV(t2_idx, I2->c.re.limb[i]);
             lo1 = VPERMV(t3_idx, I3->c.re.limb[i]);
             hi = VMBLEND(0x30, hi0, hi1);
             lo = VMBLEND(0x03, lo0, lo1);
-            I8[HD_THETA_COORD_T].re.limb[i] = VMBLEND(0x0f, hi, lo);
+            I8[THETA_COORD_T].re.limb[i] = VMBLEND(0x0f, hi, lo);
 
             hi0 = VPERMV(t0_idx, P0->c.im.limb[i]);
             hi1 = VPERMV(t1_idx, P1->c.im.limb[i]);
@@ -880,14 +791,14 @@ generic_eval_hp(theta_point_2x52_t slots[],
             lo1 = VPERMV(t3_idx, P3->c.im.limb[i]);
             hi = VMBLEND(0x30, hi0, hi1);
             lo = VMBLEND(0x03, lo0, lo1);
-            P8[HD_THETA_COORD_T].im.limb[i] = VMBLEND(0x0f, hi, lo);
+            P8[THETA_COORD_T].im.limb[i] = VMBLEND(0x0f, hi, lo);
             hi0 = VPERMV(t0_idx, I0->c.im.limb[i]);
             hi1 = VPERMV(t1_idx, I1->c.im.limb[i]);
             lo0 = VPERMV(t2_idx, I2->c.im.limb[i]);
             lo1 = VPERMV(t3_idx, I3->c.im.limb[i]);
             hi = VMBLEND(0x30, hi0, hi1);
             lo = VMBLEND(0x03, lo0, lo1);
-            I8[HD_THETA_COORD_T].im.limb[i] = VMBLEND(0x0f, hi, lo);
+            I8[THETA_COORD_T].im.limb[i] = VMBLEND(0x0f, hi, lo);
         }
 
         theta_generic_eval_8x(O8, P8, I8);
@@ -900,20 +811,20 @@ generic_eval_hp(theta_point_2x52_t slots[],
                 const __m512i y_idx = VSET(0, ch0, 0, 0, 0, ch1, 0, 0);
                 const __m512i z_idx = VSET(0, 0, ch0, 0, 0, 0, ch1, 0);
                 const __m512i t_idx = VSET(0, 0, 0, ch0, 0, 0, 0, ch1);
-                __m512i v = VPERMV(x_idx, O8[HD_THETA_COORD_X].re.limb[i]);
-                __m512i vy = VPERMV(y_idx, O8[HD_THETA_COORD_Y].re.limb[i]);
-                __m512i vz = VPERMV(z_idx, O8[HD_THETA_COORD_Z].re.limb[i]);
-                __m512i vt = VPERMV(t_idx, O8[HD_THETA_COORD_T].re.limb[i]);
+                __m512i v = VPERMV(x_idx, O8[THETA_COORD_X].re.limb[i]);
+                __m512i vy = VPERMV(y_idx, O8[THETA_COORD_Y].re.limb[i]);
+                __m512i vz = VPERMV(z_idx, O8[THETA_COORD_Z].re.limb[i]);
+                __m512i vt = VPERMV(t_idx, O8[THETA_COORD_T].re.limb[i]);
 
                 v = VMBLEND(0x44, v, vy);
                 v = VMBLEND(0x22, v, vz);
                 v = VMBLEND(0x11, v, vt);
                 slots[slot + out_slot].c.re.limb[i] = v;
 
-                v = VPERMV(x_idx, O8[HD_THETA_COORD_X].im.limb[i]);
-                vy = VPERMV(y_idx, O8[HD_THETA_COORD_Y].im.limb[i]);
-                vz = VPERMV(z_idx, O8[HD_THETA_COORD_Z].im.limb[i]);
-                vt = VPERMV(t_idx, O8[HD_THETA_COORD_T].im.limb[i]);
+                v = VPERMV(x_idx, O8[THETA_COORD_X].im.limb[i]);
+                vy = VPERMV(y_idx, O8[THETA_COORD_Y].im.limb[i]);
+                vz = VPERMV(z_idx, O8[THETA_COORD_Z].im.limb[i]);
+                vt = VPERMV(t_idx, O8[THETA_COORD_T].im.limb[i]);
                 v = VMBLEND(0x44, v, vy);
                 v = VMBLEND(0x22, v, vz);
                 v = VMBLEND(0x11, v, vt);
@@ -924,7 +835,7 @@ generic_eval_hp(theta_point_2x52_t slots[],
     }
 
     if (tail >= 3 && tail <= 6) {
-        vfp2_t P4[HD_THETA_POINT_4X_WORDS], I4[HD_THETA_POINT_4X_WORDS], O4[HD_THETA_POINT_4X_WORDS];
+        vfp2_t P4[THETA_POINT_4X_WORDS], I4[THETA_POINT_4X_WORDS], O4[THETA_POINT_4X_WORDS];
         const theta_point_2x52_t *P0 = &slots[slot + 0];
         const theta_point_2x52_t *P1 = &slots[slot + 1];
 
@@ -935,42 +846,42 @@ generic_eval_hp(theta_point_2x52_t slots[],
             __m512i zt_lo = VPERMV(zt_lo_idx, P0->c.re.limb[i]);
             __m512i zt_hi = VPERMV(zt_hi_idx, P1->c.re.limb[i]);
 
-            P4[HD_THETA_4X_XY].re.limb[i] = VMBLEND(0x0f, xy_lo, xy_hi);
-            P4[HD_THETA_4X_ZT].re.limb[i] = VMBLEND(0x0f, zt_lo, zt_hi);
+            P4[THETA_4X_XY].re.limb[i] = VMBLEND(0x0f, xy_lo, xy_hi);
+            P4[THETA_4X_ZT].re.limb[i] = VMBLEND(0x0f, zt_lo, zt_hi);
             xy_lo = VPERMV(xy_lo_idx, P0->c.im.limb[i]);
             xy_hi = VPERMV(xy_hi_idx, P1->c.im.limb[i]);
             zt_lo = VPERMV(zt_lo_idx, P0->c.im.limb[i]);
             zt_hi = VPERMV(zt_hi_idx, P1->c.im.limb[i]);
-            P4[HD_THETA_4X_XY].im.limb[i] = VMBLEND(0x0f, xy_lo, xy_hi);
-            P4[HD_THETA_4X_ZT].im.limb[i] = VMBLEND(0x0f, zt_lo, zt_hi);
+            P4[THETA_4X_XY].im.limb[i] = VMBLEND(0x0f, xy_lo, xy_hi);
+            P4[THETA_4X_ZT].im.limb[i] = VMBLEND(0x0f, zt_lo, zt_hi);
 
             xy_lo = VPERMV(xy_lo_idx, I->c.re.limb[i]);
             xy_hi = VPERMV(xy_hi_idx, I->c.re.limb[i]);
             zt_lo = VPERMV(zt_lo_idx, I->c.re.limb[i]);
             zt_hi = VPERMV(zt_hi_idx, I->c.re.limb[i]);
-            I4[HD_THETA_4X_XY].re.limb[i] = VMBLEND(0x0f, xy_lo, xy_hi);
-            I4[HD_THETA_4X_ZT].re.limb[i] = VMBLEND(0x0f, zt_lo, zt_hi);
+            I4[THETA_4X_XY].re.limb[i] = VMBLEND(0x0f, xy_lo, xy_hi);
+            I4[THETA_4X_ZT].re.limb[i] = VMBLEND(0x0f, zt_lo, zt_hi);
             xy_lo = VPERMV(xy_lo_idx, I->c.im.limb[i]);
             xy_hi = VPERMV(xy_hi_idx, I->c.im.limb[i]);
             zt_lo = VPERMV(zt_lo_idx, I->c.im.limb[i]);
             zt_hi = VPERMV(zt_hi_idx, I->c.im.limb[i]);
-            I4[HD_THETA_4X_XY].im.limb[i] = VMBLEND(0x0f, xy_lo, xy_hi);
-            I4[HD_THETA_4X_ZT].im.limb[i] = VMBLEND(0x0f, zt_lo, zt_hi);
+            I4[THETA_4X_XY].im.limb[i] = VMBLEND(0x0f, xy_lo, xy_hi);
+            I4[THETA_4X_ZT].im.limb[i] = VMBLEND(0x0f, zt_lo, zt_hi);
         }
         theta_generic_eval_4x(O4, P4, I4);
         // Scatter the 4x XY/ZT result back into the two tail slots.
         for (int i = 0; i < FP52_LIMBS; i++) {
-            __m512i xy_lo = VPERMV(xy_scatter_lo_idx, O4[HD_THETA_4X_XY].re.limb[i]);
-            __m512i zt_lo = VPERMV(zt_scatter_lo_idx, O4[HD_THETA_4X_ZT].re.limb[i]);
-            __m512i xy_hi = VPERMV(xy_scatter_hi_idx, O4[HD_THETA_4X_XY].re.limb[i]);
-            __m512i zt_hi = VPERMV(zt_scatter_hi_idx, O4[HD_THETA_4X_ZT].re.limb[i]);
+            __m512i xy_lo = VPERMV(xy_scatter_lo_idx, O4[THETA_4X_XY].re.limb[i]);
+            __m512i zt_lo = VPERMV(zt_scatter_lo_idx, O4[THETA_4X_ZT].re.limb[i]);
+            __m512i xy_hi = VPERMV(xy_scatter_hi_idx, O4[THETA_4X_XY].re.limb[i]);
+            __m512i zt_hi = VPERMV(zt_scatter_hi_idx, O4[THETA_4X_ZT].re.limb[i]);
 
             slots[slot + 0].c.re.limb[i] = VMBLEND(0x33, xy_lo, zt_lo);
             slots[slot + 1].c.re.limb[i] = VMBLEND(0x33, xy_hi, zt_hi);
-            xy_lo = VPERMV(xy_scatter_lo_idx, O4[HD_THETA_4X_XY].im.limb[i]);
-            zt_lo = VPERMV(zt_scatter_lo_idx, O4[HD_THETA_4X_ZT].im.limb[i]);
-            xy_hi = VPERMV(xy_scatter_hi_idx, O4[HD_THETA_4X_XY].im.limb[i]);
-            zt_hi = VPERMV(zt_scatter_hi_idx, O4[HD_THETA_4X_ZT].im.limb[i]);
+            xy_lo = VPERMV(xy_scatter_lo_idx, O4[THETA_4X_XY].im.limb[i]);
+            zt_lo = VPERMV(zt_scatter_lo_idx, O4[THETA_4X_ZT].im.limb[i]);
+            xy_hi = VPERMV(xy_scatter_hi_idx, O4[THETA_4X_XY].im.limb[i]);
+            zt_hi = VPERMV(zt_scatter_hi_idx, O4[THETA_4X_ZT].im.limb[i]);
             slots[slot + 0].c.im.limb[i] = VMBLEND(0x33, xy_lo, zt_lo);
             slots[slot + 1].c.im.limb[i] = VMBLEND(0x33, xy_hi, zt_hi);
         }
@@ -1018,7 +929,7 @@ generic_eval_hp_no_h(theta_point_2x52_t slots[],
     slot_count = point_count / 2;
 
     while (slot + 1 < slot_count) {
-        vfp2_t P4[HD_THETA_POINT_4X_WORDS], I4[HD_THETA_POINT_4X_WORDS], O4[HD_THETA_POINT_4X_WORDS];
+        vfp2_t P4[THETA_POINT_4X_WORDS], I4[THETA_POINT_4X_WORDS], O4[THETA_POINT_4X_WORDS];
         const theta_point_2x52_t *P0 = &slots[slot + 0];
         const theta_point_2x52_t *P1 = &slots[slot + 1];
 
@@ -1029,42 +940,42 @@ generic_eval_hp_no_h(theta_point_2x52_t slots[],
             __m512i zt_lo = VPERMV(zt_lo_idx, P0->c.re.limb[i]);
             __m512i zt_hi = VPERMV(zt_hi_idx, P1->c.re.limb[i]);
 
-            P4[HD_THETA_4X_XY].re.limb[i] = VMBLEND(0x0f, xy_lo, xy_hi);
-            P4[HD_THETA_4X_ZT].re.limb[i] = VMBLEND(0x0f, zt_lo, zt_hi);
+            P4[THETA_4X_XY].re.limb[i] = VMBLEND(0x0f, xy_lo, xy_hi);
+            P4[THETA_4X_ZT].re.limb[i] = VMBLEND(0x0f, zt_lo, zt_hi);
             xy_lo = VPERMV(xy_lo_idx, P0->c.im.limb[i]);
             xy_hi = VPERMV(xy_hi_idx, P1->c.im.limb[i]);
             zt_lo = VPERMV(zt_lo_idx, P0->c.im.limb[i]);
             zt_hi = VPERMV(zt_hi_idx, P1->c.im.limb[i]);
-            P4[HD_THETA_4X_XY].im.limb[i] = VMBLEND(0x0f, xy_lo, xy_hi);
-            P4[HD_THETA_4X_ZT].im.limb[i] = VMBLEND(0x0f, zt_lo, zt_hi);
+            P4[THETA_4X_XY].im.limb[i] = VMBLEND(0x0f, xy_lo, xy_hi);
+            P4[THETA_4X_ZT].im.limb[i] = VMBLEND(0x0f, zt_lo, zt_hi);
 
             xy_lo = VPERMV(xy_lo_idx, I->c.re.limb[i]);
             xy_hi = VPERMV(xy_hi_idx, I->c.re.limb[i]);
             zt_lo = VPERMV(zt_lo_idx, I->c.re.limb[i]);
             zt_hi = VPERMV(zt_hi_idx, I->c.re.limb[i]);
-            I4[HD_THETA_4X_XY].re.limb[i] = VMBLEND(0x0f, xy_lo, xy_hi);
-            I4[HD_THETA_4X_ZT].re.limb[i] = VMBLEND(0x0f, zt_lo, zt_hi);
+            I4[THETA_4X_XY].re.limb[i] = VMBLEND(0x0f, xy_lo, xy_hi);
+            I4[THETA_4X_ZT].re.limb[i] = VMBLEND(0x0f, zt_lo, zt_hi);
             xy_lo = VPERMV(xy_lo_idx, I->c.im.limb[i]);
             xy_hi = VPERMV(xy_hi_idx, I->c.im.limb[i]);
             zt_lo = VPERMV(zt_lo_idx, I->c.im.limb[i]);
             zt_hi = VPERMV(zt_hi_idx, I->c.im.limb[i]);
-            I4[HD_THETA_4X_XY].im.limb[i] = VMBLEND(0x0f, xy_lo, xy_hi);
-            I4[HD_THETA_4X_ZT].im.limb[i] = VMBLEND(0x0f, zt_lo, zt_hi);
+            I4[THETA_4X_XY].im.limb[i] = VMBLEND(0x0f, xy_lo, xy_hi);
+            I4[THETA_4X_ZT].im.limb[i] = VMBLEND(0x0f, zt_lo, zt_hi);
         }
         theta_generic_eval_4x_no_h(O4, P4, I4);
         // Scatter the 4x no-H result back into the two source slots.
         for (int i = 0; i < FP52_LIMBS; i++) {
-            __m512i xy_lo = VPERMV(xy_scatter_lo_idx, O4[HD_THETA_4X_XY].re.limb[i]);
-            __m512i zt_lo = VPERMV(zt_scatter_lo_idx, O4[HD_THETA_4X_ZT].re.limb[i]);
-            __m512i xy_hi = VPERMV(xy_scatter_hi_idx, O4[HD_THETA_4X_XY].re.limb[i]);
-            __m512i zt_hi = VPERMV(zt_scatter_hi_idx, O4[HD_THETA_4X_ZT].re.limb[i]);
+            __m512i xy_lo = VPERMV(xy_scatter_lo_idx, O4[THETA_4X_XY].re.limb[i]);
+            __m512i zt_lo = VPERMV(zt_scatter_lo_idx, O4[THETA_4X_ZT].re.limb[i]);
+            __m512i xy_hi = VPERMV(xy_scatter_hi_idx, O4[THETA_4X_XY].re.limb[i]);
+            __m512i zt_hi = VPERMV(zt_scatter_hi_idx, O4[THETA_4X_ZT].re.limb[i]);
 
             slots[slot + 0].c.re.limb[i] = VMBLEND(0x33, xy_lo, zt_lo);
             slots[slot + 1].c.re.limb[i] = VMBLEND(0x33, xy_hi, zt_hi);
-            xy_lo = VPERMV(xy_scatter_lo_idx, O4[HD_THETA_4X_XY].im.limb[i]);
-            zt_lo = VPERMV(zt_scatter_lo_idx, O4[HD_THETA_4X_ZT].im.limb[i]);
-            xy_hi = VPERMV(xy_scatter_hi_idx, O4[HD_THETA_4X_XY].im.limb[i]);
-            zt_hi = VPERMV(zt_scatter_hi_idx, O4[HD_THETA_4X_ZT].im.limb[i]);
+            xy_lo = VPERMV(xy_scatter_lo_idx, O4[THETA_4X_XY].im.limb[i]);
+            zt_lo = VPERMV(zt_scatter_lo_idx, O4[THETA_4X_ZT].im.limb[i]);
+            xy_hi = VPERMV(xy_scatter_hi_idx, O4[THETA_4X_XY].im.limb[i]);
+            zt_hi = VPERMV(zt_scatter_hi_idx, O4[THETA_4X_ZT].im.limb[i]);
             slots[slot + 0].c.im.limb[i] = VMBLEND(0x33, xy_lo, zt_lo);
             slots[slot + 1].c.im.limb[i] = VMBLEND(0x33, xy_hi, zt_hi);
         }

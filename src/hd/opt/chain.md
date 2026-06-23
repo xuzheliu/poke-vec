@@ -293,20 +293,20 @@ The actual interface is:
 
 ```c
 void gluing_eval_special_2x(theta_point_2x52_t *out,
-                            const vfp2_t P[HD_THETA_PRODUCT_2X_WORDS],
+                            const vfp2_t P[THETA_PRODUCT_2X_WORDS],
                             const theta_point_2x52_t *I,
-                            const vfp2_t N[HD_THETA_MATRIX_COLUMNS]);
+                            const vfp2_t N[THETA_MATRIX_COLUMNS]);
 ```
 
 The point argument is named `P` and has the packed ProductToTheta layout:
 
 ```c
-vfp2_t P[HD_THETA_PRODUCT_2X_WORDS];
-P[HD_THETA_PRODUCT_LEFT];
-P[HD_THETA_PRODUCT_RIGHT];
+vfp2_t P[THETA_PRODUCT_2X_WORDS];
+P[THETA_PRODUCT_LEFT];
+P[THETA_PRODUCT_RIGHT];
 ```
 
-`P[HD_THETA_PRODUCT_LEFT]` and `P[HD_THETA_PRODUCT_RIGHT]` carry the two
+`P[THETA_PRODUCT_LEFT]` and `P[THETA_PRODUCT_RIGHT]` carry the two
 product-point operands for the two batched special evaluations.  In `hd_opt.h`,
 their channels are documented as:
 
@@ -316,7 +316,7 @@ right = p0.x2, p0.z2, p0.x2, p0.z2, p1.x2, p1.z2, p1.x2, p1.z2
 ```
 
 So the chain wrapper may start from x-only evaluation coordinates, but it must
-pack them into `vfp2_t P[HD_THETA_PRODUCT_2X_WORDS]` before calling
+pack them into `vfp2_t P[THETA_PRODUCT_2X_WORDS]` before calling
 `gluing_eval_special_2x`.  The inverse theta products and change-of-basis data
 are passed as the existing `I` and `N` arguments.
 
@@ -324,7 +324,7 @@ The special-case flow is:
 
 ```text
 packed x-only product coordinates
-    -> build vfp2_t P[HD_THETA_PRODUCT_2X_WORDS]
+    -> build vfp2_t P[THETA_PRODUCT_2X_WORDS]
     -> gluing_eval_special_2x(out, P, I, N)
     -> packed theta output for later theta-chain evaluation
 ```
@@ -591,8 +591,8 @@ Persistent storage stays in `theta_point_2x52_t slots[]`.  The helper
 scatters results back into the same 2x slots:
 
 ```text
-4 slots -> pack to vfp2_t[HD_THETA_COORDS] -> theta_generic_eval_8x -> scatter back
-2 slots -> pack to vfp2_t[HD_THETA_POINT_4X_WORDS] -> theta_generic_eval_4x -> scatter back
+4 slots -> pack to vfp2_t[THETA_COORDS] -> theta_generic_eval_8x -> scatter back
+2 slots -> pack to vfp2_t[THETA_POINT_4X_WORDS] -> theta_generic_eval_4x -> scatter back
 1 slot  -> theta_generic_eval_2x in place
 ```
 
@@ -782,7 +782,7 @@ The expected repack costs are:
 
 ```text
 allowed:
-    theta_point_2x52_t slots[] -> temporary vfp2_t[HD_THETA_COORDS] or vfp2_t[HD_THETA_POINT_4X_WORDS] batch
+    theta_point_2x52_t slots[] -> temporary vfp2_t[THETA_COORDS] or vfp2_t[THETA_POINT_4X_WORDS] batch
     BI low half -> I2/I4/I8 broadcast once per round
 
 avoid in production chain:

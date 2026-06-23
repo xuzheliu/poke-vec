@@ -1,4 +1,5 @@
 #include "curve.h"
+#include "vec_layout.h"
 #include "fp431_vec.h"
 
 #include <string.h>
@@ -25,44 +26,6 @@ vpoint_set_zero_8x1x1x1w(vpoint_proj_t *P)
     vfp2_set_zero_8x1x1x1w(&P->Z);
 }
 
-static void
-vfp2_pack_8x1x1x1w(vfp2_t *r, const fp2_52t a[8])
-{
-    // OUTPUT channels 7..0 = a[7]..a[0].
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        r->re.limb[i] = _SET(a[7].re[i], a[6].re[i], a[5].re[i], a[4].re[i],
-                             a[3].re[i], a[2].re[i], a[1].re[i], a[0].re[i]);
-        r->im.limb[i] = _SET(a[7].im[i], a[6].im[i], a[5].im[i], a[4].im[i],
-                             a[3].im[i], a[2].im[i], a[1].im[i], a[0].im[i]);
-    }
-}
-
-static void
-vpoint_pack_8x1x1x1w(vpoint_proj_t *r, const ec_point_52t P[8])
-{
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        r->X.re.limb[i] = _SET(P[7].X.re[i], P[6].X.re[i], P[5].X.re[i], P[4].X.re[i],
-                               P[3].X.re[i], P[2].X.re[i], P[1].X.re[i], P[0].X.re[i]);
-        r->X.im.limb[i] = _SET(P[7].X.im[i], P[6].X.im[i], P[5].X.im[i], P[4].X.im[i],
-                               P[3].X.im[i], P[2].X.im[i], P[1].X.im[i], P[0].X.im[i]);
-        r->Z.re.limb[i] = _SET(P[7].Z.re[i], P[6].Z.re[i], P[5].Z.re[i], P[4].Z.re[i],
-                               P[3].Z.re[i], P[2].Z.re[i], P[1].Z.re[i], P[0].Z.re[i]);
-        r->Z.im.limb[i] = _SET(P[7].Z.im[i], P[6].Z.im[i], P[5].Z.im[i], P[4].Z.im[i],
-                               P[3].Z.im[i], P[2].Z.im[i], P[1].Z.im[i], P[0].Z.im[i]);
-    }
-}
-
-static void
-vpoint_unpack_8x1x1x1w(ec_point_52t P[8], const vpoint_proj_t *vP)
-{
-    for (int i = 0; i < 8; i++) {
-        get_channel_8x1w(P[i].X.re, &vP->X.re, i);
-        get_channel_8x1w(P[i].X.im, &vP->X.im, i);
-        get_channel_8x1w(P[i].Z.re, &vP->Z.re, i);
-        get_channel_8x1w(P[i].Z.im, &vP->Z.im, i);
-    }
-}
-
 typedef struct point2x_2x4x1w_t
 {
     fp8_52 X;
@@ -70,51 +33,17 @@ typedef struct point2x_2x4x1w_t
 } point2x_2x4x1w_t;
 
 static void
-fp2_set_zero_2x4x1w_local(fp2_52t *r)
-{
-    memset(r, 0, sizeof(*r));
-}
-
-static void
-fp2_set_one_2x4x1w_local(fp2_52t *r)
-{
-    memset(r, 0, sizeof(*r));
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        r->re[i] = R52[i];
-    }
-}
-
-static void
-fp2_pack_pair_2x4x1w(fp8_52 *r, const fp2_52t *low, const fp2_52t *high)
-{
-    // Pair layout in fp8_52 lanes 7..0 = < 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re >.
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        r->limb[i] = _SET(0, high->im[i], 0, high->re[i],
-                          0, low->im[i], 0, low->re[i]);
-    }
-}
-
-static void
-fp2_unpack_pair_2x4x1w(fp2_52t *low, fp2_52t *high, const fp8_52 *packed)
-{
-    get_channel_8x1w(low->re, packed, 0);
-    get_channel_8x1w(low->im, packed, 2);
-    get_channel_8x1w(high->re, packed, 4);
-    get_channel_8x1w(high->im, packed, 6);
-}
-
-static void
 point_pack_2x4x1w(point2x_2x4x1w_t *r, const ec_point_52t *low, const ec_point_52t *high)
 {
-    fp2_pack_pair_2x4x1w(&r->X, &low->X, &high->X);
-    fp2_pack_pair_2x4x1w(&r->Z, &low->Z, &high->Z);
+    fp8_pack_fp2_pair_2x4x1w(&r->X, &low->X, &high->X);
+    fp8_pack_fp2_pair_2x4x1w(&r->Z, &low->Z, &high->Z);
 }
 
 static void
 point_unpack_2x4x1w(ec_point_52t *low, ec_point_52t *high, const point2x_2x4x1w_t *packed)
 {
-    fp2_unpack_pair_2x4x1w(&low->X, &high->X, &packed->X);
-    fp2_unpack_pair_2x4x1w(&low->Z, &high->Z, &packed->Z);
+    fp8_unpack_fp2_pair_2x4x1w(&low->X, &high->X, &packed->X);
+    fp8_unpack_fp2_pair_2x4x1w(&low->Z, &high->Z, &packed->Z);
 }
 
 static void
@@ -122,10 +51,10 @@ point_set_zero_2x4x1w(point2x_2x4x1w_t *P)
 {
     fp2_52t one, zero;
 
-    fp2_set_one_2x4x1w_local(&one);
-    fp2_set_zero_2x4x1w_local(&zero);
-    fp2_pack_pair_2x4x1w(&P->X, &one, &one);
-    fp2_pack_pair_2x4x1w(&P->Z, &zero, &zero);
+    fp2_52_set_one(&one);
+    fp2_52_set_zero(&zero);
+    fp8_pack_fp2_pair_2x4x1w(&P->X, &one, &one);
+    fp8_pack_fp2_pair_2x4x1w(&P->Z, &zero, &zero);
 }
 
 static void
@@ -218,12 +147,12 @@ cubical_ladder8x_8x1x1x1w(ec_point_52t QnP[8],
     (void)PQ;
 
     vpoint_set_zero_8x1x1x1w(&S0);
-    vpoint_pack_8x1x1x1w(&S1, P);
-    vpoint_pack_8x1x1x1w(&T, Q);
-    vfp2_pack_8x1x1x1w(&vixP, ixP);
-    vfp2_pack_8x1x1x1w(&vixQ, ixQ);
-    vfp2_pack_8x1x1x1w(&vixPQ, ixPQ);
-    vfp2_pack_8x1x1x1w(&vA24, A24);
+    vpoint_pack_physical_8x1x1x1w(&S1, P);
+    vpoint_pack_physical_8x1x1x1w(&T, Q);
+    vfp2_pack_physical_8x1x1x1w(&vixP, ixP);
+    vfp2_pack_physical_8x1x1x1w(&vixQ, ixQ);
+    vfp2_pack_physical_8x1x1x1w(&vixPQ, ixPQ);
+    vfp2_pack_physical_8x1x1x1w(&vA24, A24);
 
     // Direct 8x cubical ladder recurrence:
     // S0=nP, S1=(n+1)P, T=Q+nP.  Each bit updates T and doubles the selected S.
@@ -243,8 +172,8 @@ cubical_ladder8x_8x1x1x1w(ec_point_52t QnP[8],
         }
     }
 
-    vpoint_unpack_8x1x1x1w(QnP, &T);
-    vpoint_unpack_8x1x1x1w(nP, &S0);
+    vpoint_unpack_physical_8x1x1x1w(QnP, &T);
+    vpoint_unpack_physical_8x1x1x1w(nP, &S0);
 }
 
 void
@@ -270,10 +199,10 @@ cubical_ladder2x_direct_2x4x1w(ec_point_52t *QnP,
     point_set_zero_2x4x1w(&S0);
     point_pack_2x4x1w(&S1, P, Q);
     point_pack_2x4x1w(&T, Q, P);
-    fp2_pack_pair_2x4x1w(&vixP, ixP, ixQ);
-    fp2_pack_pair_2x4x1w(&vixQ, ixQ, ixP);
-    fp2_pack_pair_2x4x1w(&vixPQ, ixPQ, ixPQ);
-    fp2_pack_pair_2x4x1w(&vA24, A24, A24);
+    fp8_pack_fp2_pair_2x4x1w(&vixP, ixP, ixQ);
+    fp8_pack_fp2_pair_2x4x1w(&vixQ, ixQ, ixP);
+    fp8_pack_fp2_pair_2x4x1w(&vixPQ, ixPQ, ixPQ);
+    fp8_pack_fp2_pair_2x4x1w(&vA24, A24, A24);
 
     // Direct 2x comparison path.  Low half computes (P,Q), high half computes
     // the reverse direction (Q,P) for the same Weil ratio.
