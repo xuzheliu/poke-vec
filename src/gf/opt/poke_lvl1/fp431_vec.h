@@ -33,6 +33,8 @@ fp8_sqr_product(__m512i z[19], const fp8_52 *a);
 void
 fp8_rdc(fp8_52 *r, const __m512i in[19]);
 void
+fp8_rdc_signed(fp8_52 *r, const __m512i in[19]);
+void
 fp8_montgomery_sqr(fp8_52 *r, const fp8_52 *a);
 void
 fp4_pack_4elements(fp4_52 *r, const fp52_t arr[4]);

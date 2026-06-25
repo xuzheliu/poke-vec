@@ -153,6 +153,54 @@ endif()
 add_test(poke_test_gf_${SVARIANT_LOWER}_fp8_lazy_helpers
     poke_test_gf_${SVARIANT_LOWER}_fp8_lazy_helpers)
 
+add_executable(poke_test_gf_${SVARIANT_LOWER}_fp2_8x1x1w_mul_2rdc test_fp2_8x1x1w_mul_2rdc.c)
+target_link_libraries(poke_test_gf_${SVARIANT_LOWER}_fp2_8x1x1w_mul_2rdc ${LIB_GF_${SVARIANT_UPPER}})
+target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp2_8x1x1w_mul_2rdc PRIVATE
+    ${INC_GF}
+    ${INC_GF_${SVARIANT_UPPER}}
+    ${INC_GF_VEC_POKE_LVL1}
+    ${PROJECT_SOURCE_DIR}/src/ec/opt/include
+    ${PROJECT_SOURCE_DIR}/src/ec/ref/include
+    ${INC_COMMON}
+    ${INC_PRECOMP_${SVARIANT_UPPER}}
+    ${INC_PUBLIC}
+)
+
+if(NOT MSVC)
+    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp2_8x1x1w_mul_2rdc PRIVATE
+        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
+    )
+else()
+    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp2_8x1x1w_mul_2rdc PRIVATE /arch:AVX512)
+endif()
+
+add_test(poke_test_gf_${SVARIANT_LOWER}_fp2_8x1x1w_mul_2rdc
+    poke_test_gf_${SVARIANT_LOWER}_fp2_8x1x1w_mul_2rdc 32)
+
+add_executable(poke_test_gf_${SVARIANT_LOWER}_fp2_4x2x1w_mul_1rdc test_fp2_4x2x1w_mul_1rdc.c)
+target_link_libraries(poke_test_gf_${SVARIANT_LOWER}_fp2_4x2x1w_mul_1rdc ${LIB_GF_${SVARIANT_UPPER}})
+target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp2_4x2x1w_mul_1rdc PRIVATE
+    ${INC_GF}
+    ${INC_GF_${SVARIANT_UPPER}}
+    ${INC_GF_VEC_POKE_LVL1}
+    ${PROJECT_SOURCE_DIR}/src/ec/opt/include
+    ${PROJECT_SOURCE_DIR}/src/ec/ref/include
+    ${INC_COMMON}
+    ${INC_PRECOMP_${SVARIANT_UPPER}}
+    ${INC_PUBLIC}
+)
+
+if(NOT MSVC)
+    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp2_4x2x1w_mul_1rdc PRIVATE
+        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
+    )
+else()
+    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp2_4x2x1w_mul_1rdc PRIVATE /arch:AVX512)
+endif()
+
+add_test(poke_test_gf_${SVARIANT_LOWER}_fp2_4x2x1w_mul_1rdc
+    poke_test_gf_${SVARIANT_LOWER}_fp2_4x2x1w_mul_1rdc 32)
+
 add_executable(poke_test_gf_${SVARIANT_LOWER}_fp2_52_scalar test_fp2_52_scalar.c)
 target_link_libraries(poke_test_gf_${SVARIANT_LOWER}_fp2_52_scalar ${LIB_GF_${SVARIANT_UPPER}})
 target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp2_52_scalar PRIVATE

@@ -183,6 +183,9 @@ void gluing_eval_2x(theta_point_2x52_t *out,
 void gluing_product_to_theta_4x(vfp2_t out[THETA_POINT_4X_WORDS],
                                 const vfp2_t P[THETA_PRODUCT_4X_WORDS],
                                 const vfp2_t N[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS]);
+void gluing_product_to_theta_4x_lazy(vfp2_t out[THETA_POINT_4X_WORDS],
+                                     const vfp2_t P[THETA_PRODUCT_4X_WORDS],
+                                     const vfp2_t N[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS]);
 void gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS],
                                           const fp8_52 *K8X,
                                           const fp8_52 *K8Z,
@@ -226,6 +229,9 @@ void theta_product_point_to_montgomery_4x(vfp2_t out[THETA_MONT_4X_WORDS],
 void theta_product_point_to_montgomery_4x2x1w(fp8_52 out[THETA_MONT_COORDS],
                                               const fp8_52 P[THETA_COORDS],
                                               const fp8_52 A[THETA_COORDS]);
+void theta_product_point_to_montgomery_4x2x1w_lazy(fp8_52 out[THETA_MONT_COORDS],
+                                                   const fp8_52 P[THETA_COORDS],
+                                                   const fp8_52 A[THETA_COORDS]);
 void theta_product_point_to_montgomery_8x(vfp2_t out[THETA_MONT_COORDS],
                                           const vfp2_t P[THETA_COORDS],
                                           const vfp2_t A[THETA_COORDS]);

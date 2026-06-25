@@ -273,9 +273,9 @@ theta_product_point_to_montgomery_4x(vfp2_t out[THETA_MONT_4X_WORDS],
 // Each fp8_52 stores < p0.im | p0.re | ... | p3.im | p3.re >.
 // OUTPUT out[THETA_MONT_X1/Z1/X2/Z2]: direct 4x2x1w product coordinates.
 void
-theta_product_point_to_montgomery_4x2x1w(fp8_52 out[THETA_MONT_COORDS],
-                                          const fp8_52 P[THETA_COORDS],
-                                          const fp8_52 A[THETA_COORDS])
+theta_product_point_to_montgomery_4x2x1w_lazy(fp8_52 out[THETA_MONT_COORDS],
+                                               const fp8_52 P[THETA_COORDS],
+                                               const fp8_52 A[THETA_COORDS])
 {
     fp8_52 t0, t1, t2, t3;
 
@@ -285,12 +285,20 @@ theta_product_point_to_montgomery_4x2x1w(fp8_52 out[THETA_MONT_COORDS],
     fp2_mul_4x2x1w(&t3, &A[THETA_COORD_Y], &P[THETA_COORD_T]); // t3 = b*t [2p].
 
     fp2_add_4x2x1w_raw(&out[THETA_MONT_X1], &t0, &t1); // X1 = b*x + a*y [4p].
-    fp8_cond_sub_2p(&out[THETA_MONT_X1], &out[THETA_MONT_X1]); // X1 [2p].
     fp2_sub_4x2x1w_add2p(&out[THETA_MONT_Z1], &t1, &t0); // Z1 = a*y - b*x [4p].
-    fp8_cond_sub_2p(&out[THETA_MONT_Z1], &out[THETA_MONT_Z1]); // Z1 [2p].
     fp2_add_4x2x1w_raw(&out[THETA_MONT_X2], &t2, &t3); // X2 = d*y + b*t [4p].
-    fp8_cond_sub_2p(&out[THETA_MONT_X2], &out[THETA_MONT_X2]); // X2 [2p].
     fp2_sub_4x2x1w_add2p(&out[THETA_MONT_Z2], &t3, &t2); // Z2 = b*t - d*y [4p].
+}
+
+void
+theta_product_point_to_montgomery_4x2x1w(fp8_52 out[THETA_MONT_COORDS],
+                                          const fp8_52 P[THETA_COORDS],
+                                          const fp8_52 A[THETA_COORDS])
+{
+    theta_product_point_to_montgomery_4x2x1w_lazy(out, P, A);
+    fp8_cond_sub_2p(&out[THETA_MONT_X1], &out[THETA_MONT_X1]); // X1 [2p].
+    fp8_cond_sub_2p(&out[THETA_MONT_Z1], &out[THETA_MONT_Z1]); // Z1 [2p].
+    fp8_cond_sub_2p(&out[THETA_MONT_X2], &out[THETA_MONT_X2]); // X2 [2p].
     fp8_cond_sub_2p(&out[THETA_MONT_Z2], &out[THETA_MONT_Z2]); // Z2 [2p].
 }
 

@@ -494,43 +494,47 @@ gain, but the path is still clearly faster than four scalar recoveries.
 
 ### POKE lvl1 scalar vs vector totals
 
-#### Current workspace refresh (2026-06-02)
+#### Current workspace refresh (2026-06-24)
 
-Correctness tests:
+Validation for this refresh:
 
-- Ref: `ctest --test-dir build-ref --output-on-failure -R "poke-test_poke_lvl1|poke-kem-test_poke_lvl1"`
-- Opt: `ctest --test-dir build --output-on-failure -R "poke-test_poke_lvl1|poke-kem-test_poke_lvl1|xmul-4way-protocol.test_poke_lvl1|poke-vxadd-xadd.test_poke_lvl1|poke-encrypt-vec-layout.test_poke_lvl1|poke-encrypt-vec-tail.test_poke_lvl1|poke-encrypt-biscalar-tail.test_poke_lvl1|poke-encrypt-full-diff.test_poke_lvl1|poke-encrypt-comparison.test_poke_lvl1|xdbmul-protocol-input.test_poke_lvl1|cubical-postmix-protocol-input.test_poke_lvl1"`
+- Ref: `cmake --build build --target poke-test_poke_lvl1`
+- Opt: `cmake --build build-opt --target poke-test_poke_lvl1`
 
-Both builds were refreshed with `cmake --build`. The ref run passed 2/2 tests;
-the opt run passed 15/15 tests in the correctness set above.
+Both benchmark binaries were refreshed with `cmake --build`. The benchmark
+runs below completed successfully; `poke-test.c` checks ciphertext encoding and
+decrypt correctness inside every measured loop.
 
 Benchmark commands:
 
-- Scalar: `taskset -c 8 ./build-ref/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100`
-- Vector/opt: `taskset -c 8 ./build-opt-release-check/src/poke/opt/poke_lvl1/test/poke-test_poke_lvl1 100`
+- Scalar: `taskset -c 0 ./build/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 1000`
+- Vector/opt: `taskset -c 0 ./build-opt/src/poke/opt/poke_lvl1/test/poke-test_poke_lvl1 1000`
 
-The scalar/ref column is the 2026-06-01 pinned median retained as the latest
-available scalar baseline. The vector/opt column was refreshed on 2026-06-02
-from `build-opt-release-check` with `CMAKE_BUILD_TYPE=Release` and
-`POKE_BUILD_TYPE=opt`; results are the median of five sequential pinned-CPU
-100-loop runs. Use these rows as the current headline protocol totals.
+The table records the per-stage medians printed by the current `poke-test.c`.
+The total row uses the benchmark's `total median`, computed per loop as
+`keygen_i + encrypt_i + decrypt_i` before taking the median. Use these rows as
+the current headline protocol totals for this workspace.
 
 | operation | scalar/ref cycles/op | vector/opt cycles/op | speedup |
 |---|---:|---:|---:|
-| keygen | 159675430.96 | 42101483.67 | 3.79x |
-| encrypt | 39645676.12 | 7755697.29 | 5.11x |
-| decrypt | 57498540.60 | 14749660.14 | 3.90x |
-| keygen+encrypt+decrypt | 256819647.68 | 64606841.10 | 3.98x |
+| keygen | 164191559.00 | 41290344.00 | 3.98x |
+| encrypt | 39160900.00 | 7725343.00 | 5.07x |
+| decrypt | 57076513.00 | 13890539.00 | 4.11x |
+| keygen+encrypt+decrypt | 261438157.00 | 63957249.00 | 4.09x |
 
-The 2026-06-02 opt refresh improves the total vector/opt protocol sample from
-`67174646.92` to `64606841.10` cycles/op against the previous 2026-06-01
-headline row. The largest movement in this refresh is keygen, with encrypt and
-decrypt close to the earlier opt sample.
+The 2026-06-24 refresh uses a slower REF-side implementation aligned with the
+upstream reference behavior, so the scalar/ref numbers are not directly
+comparable to the earlier retained scalar baseline. The vector/opt total median
+is `63957249.00` cycles/op, with a current total speedup of `4.09x` against this
+REF baseline.
 
 Superseded/diagnostic notes:
 
-- 2026-06-01 pinned ref/opt headline row is superseded by the current table
-  above; its vector/opt total was `67174646.92` cycles/op.
+- 2026-06-02 pinned ref/opt headline row is superseded by the current table
+  above; its scalar/ref total was `256819647.68` cycles/op and its vector/opt
+  total was `64606841.10` cycles/op.
+- 2026-06-01 pinned ref/opt headline row is superseded by the current table; its
+  vector/opt total was `67174646.92` cycles/op.
 - 2026-05-29 ten-run pinned ref/opt table: same benchmark target as the current
   workspace refresh above, so the full table is not kept here.
 - 2026-05-30 `lazy-reduction` cross-check: unpinned 10-loop diagnostic used to

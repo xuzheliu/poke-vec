@@ -91,13 +91,6 @@ fp2_64to52_local(fp2_52t *dst, const fp2_t *src)
     mp_64to52(&dst->im, &src->im);
 }
 
-static void
-fp2_52to64_local(fp2_t *dst, const fp2_52t *src)
-{
-    mp_52to64(&dst->re, &src->re);
-    mp_52to64(&dst->im, &src->im);
-}
-
 typedef struct mp4_64_t
 {
     __m512i limb[NWORDS_ORDER];
@@ -198,41 +191,32 @@ fp2_set_one_4x2x1w(fp8_52 *r)
 }
 
 static void
-fp2_pack_4x2x1w(fp8_52 *r, const fp2_t a[4])
+fp2_pack_4x2x1w_52(fp8_52 *r, const fp2_52t a[4])
 {
-    fp2_52t a52[4];
-
-    for (int i = 0; i < 4; i++) {
-        fp2_64to52_local(&a52[i], &a[i]);
-    }
-
     for (int i = 0; i < FP52_LIMBS; i++) {
-        r->limb[i] = _SET(a52[0].im[i],
-                          a52[0].re[i],
-                          a52[1].im[i],
-                          a52[1].re[i],
-                          a52[2].im[i],
-                          a52[2].re[i],
-                          a52[3].im[i],
-                          a52[3].re[i]); // r = im0|re0|im1|re1|im2|re2|im3|re3
+        r->limb[i] = _SET(a[0].im[i],
+                          a[0].re[i],
+                          a[1].im[i],
+                          a[1].re[i],
+                          a[2].im[i],
+                          a[2].re[i],
+                          a[3].im[i],
+                          a[3].re[i]); // r = im0|re0|im1|re1|im2|re2|im3|re3
     }
 }
 
 static void
-fp2_broadcast_4x2x1w(fp8_52 *r, const fp2_t *a)
+fp2_broadcast_4x2x1w_52(fp8_52 *r, const fp2_52t *a)
 {
-    fp2_52t a52;
-
-    fp2_64to52_local(&a52, a);
     for (int i = 0; i < FP52_LIMBS; i++) {
-        r->limb[i] = _SET(a52.im[i],
-                          a52.re[i],
-                          a52.im[i],
-                          a52.re[i],
-                          a52.im[i],
-                          a52.re[i],
-                          a52.im[i],
-                          a52.re[i]); // r = a|a|a|a in 4x2x1w fp2 layout
+        r->limb[i] = _SET(a->im[i],
+                          a->re[i],
+                          a->im[i],
+                          a->re[i],
+                          a->im[i],
+                          a->re[i],
+                          a->im[i],
+                          a->re[i]); // r = a|a|a|a in 4x2x1w fp2 layout
     }
 }
 
@@ -579,7 +563,7 @@ mp4_write_radix_digits(digit_t *out[4], uint8_t digits[][4], int len, int radix)
 static void
 mp4_accumulate_base3_digits_and_pow_4x2x1w(mp4_64_t *acc,
                                            fp8_52 *pow_out,
-                                           const fp2_t *base_g,
+                                           const fp8_52 *base_g,
                                            uint8_t base3_digits[][4])
 {
     static const digit_t one[NWORDS_ORDER] = { 1 };
@@ -588,7 +572,7 @@ mp4_accumulate_base3_digits_and_pow_4x2x1w(mp4_64_t *acc,
 
     memcpy(weight, one, NWORDS_ORDER * sizeof(digit_t));
     fp2_set_one_4x2x1w(pow_out);
-    fp2_broadcast_4x2x1w(&base, base_g);
+    base = *base_g;
 
     for (int i = 0; i < POWER_OF_3; i++) {
         digit_t multiples[5][NWORDS_ORDER];
@@ -610,7 +594,7 @@ mp4_accumulate_base3_digits_and_pow_4x2x1w(mp4_64_t *acc,
 }
 
 bool
-fp2_dlog_5e_4x(digit_t *scal[4], const fp2_t f[4], const fp2_t *g, int e)
+fp2_dlog_5e_4x52(digit_t *scal[4], const fp2_52t f[4], const fp2_52t *g, int e)
 {
     fp8_52 f4;
     fp8_52 g4;
@@ -618,8 +602,8 @@ fp2_dlog_5e_4x(digit_t *scal[4], const fp2_t f[4], const fp2_t *g, int e)
     bool ok;
 
     assert(e <= POWER_OF_5);
-    fp2_pack_4x2x1w(&f4, f);     // f4 = f0|f1|f2|f3
-    fp2_broadcast_4x2x1w(&g4, g); // g4 = g|g|g|g
+    fp2_pack_4x2x1w_52(&f4, f);     // f4 = f0|f1|f2|f3
+    fp2_broadcast_4x2x1w_52(&g4, g); // g4 = g|g|g|g
 
     ok = fp2_dlog_pe_digits_4x2x1w(digits, &f4, &g4, e, 5); // digits[lane] in base 5
     mp4_write_radix_digits(scal, digits, e, 5);
@@ -627,7 +611,20 @@ fp2_dlog_5e_4x(digit_t *scal[4], const fp2_t f[4], const fp2_t *g, int e)
 }
 
 bool
-fp2_dlog_35_4x(digit_t *scal[4], const fp2_t f[4], const fp2_t *g)
+fp2_dlog_5e_4x(digit_t *scal[4], const fp2_t f[4], const fp2_t *g, int e)
+{
+    fp2_52t f52[4];
+    fp2_52t g52;
+
+    for (int i = 0; i < 4; i++) {
+        fp2_64to52_local(&f52[i], &f[i]);
+    }
+    fp2_64to52_local(&g52, g);
+    return fp2_dlog_5e_4x52(scal, f52, &g52, e);
+}
+
+bool
+fp2_dlog_35_4x52(digit_t *scal[4], const fp2_52t f[4], const fp2_52t *g)
 {
     fp8_52 f4;
     fp8_52 g4;
@@ -643,8 +640,8 @@ fp2_dlog_35_4x(digit_t *scal[4], const fp2_t f[4], const fp2_t *g)
     bool ok3;
     bool ok5;
 
-    fp2_pack_4x2x1w(&f4, f);     // f4 = f0|f1|f2|f3
-    fp2_broadcast_4x2x1w(&g4, g); // g4 = g|g|g|g
+    fp2_pack_4x2x1w_52(&f4, f);     // f4 = f0|f1|f2|f3
+    fp2_broadcast_4x2x1w_52(&g4, g); // g4 = g|g|g|g
 
     f3 = f4;
     for (int i = 0; i < POWER_OF_5; i++) {
@@ -663,7 +660,7 @@ fp2_dlog_35_4x(digit_t *scal[4], const fp2_t f[4], const fp2_t *g)
 
     ok3 = fp2_dlog_pe_digits_4x2x1w(base3_digits, &f3, &g3, POWER_OF_3, 3);
     mp4_zero(&acc);
-    mp4_accumulate_base3_digits_and_pow_4x2x1w(&acc, &g_to_a3, g, base3_digits); // acc += a3, g_to_a3 = g^a3
+    mp4_accumulate_base3_digits_and_pow_4x2x1w(&acc, &g_to_a3, &g4, base3_digits); // acc += a3, g_to_a3 = g^a3
     fp2_conj_4x2x1w(&g_to_minus_a3, &g_to_a3);                                  // g_to_minus_a3 = g^-a3
     fp2_mul_4x2x1w(&f5, &f4, &g_to_minus_a3);                                    // f5 = f * g^-a3 [2p]
 
@@ -672,6 +669,19 @@ fp2_dlog_35_4x(digit_t *scal[4], const fp2_t f[4], const fp2_t *g)
     mp4_store(scal, &acc);
 
     return ok3 & ok5;
+}
+
+bool
+fp2_dlog_35_4x(digit_t *scal[4], const fp2_t f[4], const fp2_t *g)
+{
+    fp2_52t f52[4];
+    fp2_52t g52;
+
+    for (int i = 0; i < 4; i++) {
+        fp2_64to52_local(&f52[i], &f[i]);
+    }
+    fp2_64to52_local(&g52, g);
+    return fp2_dlog_35_4x52(scal, f52, &g52);
 }
 
 static void
@@ -1239,7 +1249,7 @@ assemble_pairings(fp2_t w[5],
 }
 
 static void
-assemble_pairings_52(fp2_t w[5],
+assemble_pairings_52(fp2_52t w[5],
                      const ec_point_52t QnP[5],
                      const ec_point_52t nP[5],
                      const ec_point_52t PnQ[5],
@@ -1262,10 +1272,7 @@ assemble_pairings_52(fp2_t w[5],
     // One batch inversion completes the five Weil ratios w[i] = N_i / D_i.
     fp2_52_batched_inv(den, 5);
     for (int i = 0; i < 5; i++) {
-        fp2_52t value;
-
-        fp2_52_mul(&value, &num[i], &den[i]);
-        fp2_52to64_local(&w[i], &value);
+        fp2_52_mul(&w[i], &num[i], &den[i]);
     }
 }
 
@@ -1289,7 +1296,7 @@ dlog_pairing_parallel(fp2_t w[5],
 }
 
 static void
-dlog_pairing_parallel_52(fp2_t w[5],
+dlog_pairing_parallel_52(fp2_52t w[5],
                          ec_basis_52t *PQ,
                          ec_basis_52t *basis,
                          ec_point_52t *curve,
@@ -1380,8 +1387,8 @@ ec_dlog_weil_5_pairing_parallel_52(digit_t *scalarP1,
                                    ec_basis_52t *basis,
                                    ec_point_52t *curve)
 {
-    fp2_t w[5];
-    fp2_t targets[4];
+    fp2_52t w[5];
+    fp2_52t targets[4];
     digit_t *scalars[4] = { scalarQ1, scalarP1, scalarQ2, scalarP2 };
     bool ok;
 
@@ -1390,7 +1397,7 @@ ec_dlog_weil_5_pairing_parallel_52(digit_t *scalarP1,
     targets[1] = w[2];
     targets[2] = w[3];
     targets[3] = w[4];
-    ok = fp2_dlog_5e_4x(scalars, targets, &w[0], POWER_OF_5);
+    ok = fp2_dlog_5e_4x52(scalars, targets, &w[0], POWER_OF_5);
     assert(ok);
     (void)ok;
 }
@@ -1404,8 +1411,8 @@ ec_dlog_weil_35_pairing_parallel_52(digit_t *scalarP1,
                                     ec_basis_52t *basis,
                                     ec_point_52t *curve)
 {
-    fp2_t w[5];
-    fp2_t targets[4];
+    fp2_52t w[5];
+    fp2_52t targets[4];
     digit_t *scalars[4] = { scalarQ1, scalarP1, scalarQ2, scalarP2 };
     bool ok;
 
@@ -1414,7 +1421,7 @@ ec_dlog_weil_35_pairing_parallel_52(digit_t *scalarP1,
     targets[1] = w[2];
     targets[2] = w[3];
     targets[3] = w[4];
-    ok = fp2_dlog_35_4x(scalars, targets, &w[0]);
+    ok = fp2_dlog_35_4x52(scalars, targets, &w[0]);
     assert(ok);
     (void)ok;
 }

@@ -329,10 +329,8 @@ theta_precomp_1x4x2x1w_3m1s(fp8_52 *null_products, fp8_52 *dual_products, const 
         hbase.limb[i] = VMBLEND(0x33, t1.limb[i], t2.limb[i]);
         cross.limb[i] = VPERMV(cross_seed, hbase.limb[i]);
     }
-    fp2_add_4x2x1w_raw(&sum, &hbase, &cross);  // U layer [8p] -> [4p]
-    fp8_cond_sub_4p(&sum, &sum);
+    fp2_add_4x2x1w_raw(&sum, &hbase, &cross);  // U layer [8p], consumed by mul
     fp2_sub_4x2x1w_add4p(&diff, &hbase, &cross);
-    fp8_cond_sub_4p(&diff, &diff);
     for (int i = 0; i < FP52_LIMBS; i++) {
         t1.limb[i] = VPERMV(u_seed, sum.limb[i]);
         t2.limb[i] = VPERMV(u_seed, diff.limb[i]);

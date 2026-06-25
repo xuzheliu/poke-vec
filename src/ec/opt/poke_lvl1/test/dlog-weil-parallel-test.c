@@ -17,6 +17,8 @@ bool fp2_dlog_3e(digit_t *scal, const fp2_t *f, const fp2_t *g, int e);
 bool fp2_dlog_35(digit_t *scal, const fp2_t *f, const fp2_t *g);
 bool fp2_dlog_5e_4x(digit_t *scal[4], const fp2_t f[4], const fp2_t *g, int e);
 bool fp2_dlog_35_4x(digit_t *scal[4], const fp2_t f[4], const fp2_t *g);
+bool fp2_dlog_5e_4x52(digit_t *scal[4], const fp2_52t f[4], const fp2_52t *g, int e);
+bool fp2_dlog_35_4x52(digit_t *scal[4], const fp2_52t f[4], const fp2_52t *g);
 unsigned fp2_is_one_mask_4x_packed(const fp8_52 *a);
 unsigned fp2_is_one_mask_4x_packed_2p(const fp8_52 *a);
 void fp2_pow3(fp2_t *a, const fp2_t *b);
@@ -424,6 +426,78 @@ run_direct_35_4x_case(void)
 }
 
 static void
+fp2_64to52_test_local(fp2_52t *dst, const fp2_t *src)
+{
+    mp_64to52(&dst->re, &src->re);
+    mp_64to52(&dst->im, &src->im);
+}
+
+static int
+run_direct_52_4x_case(void)
+{
+    static const digit_t offsets[4] = { 7, 17, 103, 409 };
+    fp2_t g5, g35;
+    fp2_t f5[4], f35[4];
+    fp2_52t g5_52, g35_52;
+    fp2_52t f5_52[4], f35_52[4];
+    digit_t expected5[4][NWORDS_ORDER] = { 0 };
+    digit_t expected35[4][NWORDS_ORDER] = { 0 };
+    digit_t got5[4][NWORDS_ORDER] = { 0 };
+    digit_t got35[4][NWORDS_ORDER] = { 0 };
+    digit_t *expected5_ptr[4] = { expected5[0], expected5[1], expected5[2], expected5[3] };
+    digit_t *expected35_ptr[4] = { expected35[0], expected35[1], expected35[2], expected35[3] };
+    digit_t *got5_ptr[4] = { got5[0], got5[1], got5[2], got5[3] };
+    digit_t *got35_ptr[4] = { got35[0], got35[1], got35[2], got35[3] };
+
+    make_weil_generator(&g5, &BASIS_C, FIVEpF, FIVEpF_bitlen);
+    make_composite_35_generator(&g35);
+    fp2_64to52_test_local(&g5_52, &g5);
+    fp2_64to52_test_local(&g35_52, &g35);
+
+    for (int i = 0; i < 4; i++) {
+        digit_t exp5[NWORDS_ORDER] = { 0 };
+        digit_t exp35[NWORDS_ORDER] = { 0 };
+
+        set_order_minus_small(exp5, FIVEpF, offsets[i]);
+        set_order_minus_small(exp35, THREE_FIVE_pF, offsets[i]);
+        fp2_pow_vartime(&f5[i], &g5, exp5, NWORDS_ORDER);
+        fp2_pow_vartime(&f35[i], &g35, exp35, NWORDS_ORDER);
+        fp2_64to52_test_local(&f5_52[i], &f5[i]);
+        fp2_64to52_test_local(&f35_52[i], &f35[i]);
+    }
+
+    if (!fp2_dlog_5e_4x(expected5_ptr, f5, &g5, POWER_OF_5) ||
+        !fp2_dlog_5e_4x52(got5_ptr, f5_52, &g5_52, POWER_OF_5)) {
+        printf("fp2_dlog_5e_4x52 result=FAIL\n");
+        return 0;
+    }
+    if (!fp2_dlog_35_4x(expected35_ptr, f35, &g35) ||
+        !fp2_dlog_35_4x52(got35_ptr, f35_52, &g35_52)) {
+        printf("fp2_dlog_35_4x52 result=FAIL\n");
+        return 0;
+    }
+
+    for (int i = 0; i < 4; i++) {
+        if (!scalars_equal(got5[i], expected5[i])) {
+            printf("fp2_dlog_5e_4x52 result=FAIL\n");
+            print_scalar_hex("expected", expected5[i]);
+            print_scalar_hex("got", got5[i]);
+            return 0;
+        }
+        if (!scalars_equal(got35[i], expected35[i])) {
+            printf("fp2_dlog_35_4x52 result=FAIL\n");
+            print_scalar_hex("expected", expected35[i]);
+            print_scalar_hex("got", got35[i]);
+            return 0;
+        }
+    }
+
+    printf("fp2_dlog_5e_4x52 result=PASS\n");
+    printf("fp2_dlog_35_4x52 result=PASS\n");
+    return 1;
+}
+
+static void
 make_dlog_input(ec_basis_t *PQ, ec_basis_t *basis, ec_curve_t *curve, const ec_basis_t *source, const digit_t *order)
 {
     digit_t p1[NWORDS_ORDER];
@@ -621,6 +695,7 @@ main(void)
     ok &= run_direct_pow_chains_4x_case();
     ok &= run_direct_5e_4x_case();
     ok &= run_direct_35_4x_case();
+    ok &= run_direct_52_4x_case();
     ok &= run_case("ec_dlog_weil_5_pairing_parallel",
                    &BASIS_C,
                    ec_dlog_weil_5,

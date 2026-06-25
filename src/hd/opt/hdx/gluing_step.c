@@ -439,7 +439,7 @@ gluing_codomain_lowlat_1x8x1x1w(vfp2_t *out,
 
     memset(&t0, 0, sizeof(t0));
 
-    gluing_product_to_theta_2x(&t1, P, N);            // t1.c = ProductToTheta2x(P, N)
+    gluing_product_to_theta_2x_lazy(&t1, P, N);       // t1.c [8p] = ProductToTheta2x(P, N), consumed by sqr
     fp2_sqr_8x1x1w(&t2, &t1.c);                      // t2 = S8(t1)
 
     // t3 = H4x2(t2), channels 7..0 stay x1|y1|z1|w1|x2|y2|z2|w2.
@@ -545,8 +545,8 @@ gluing_eval_components_2x(theta_point_2x52_t *out,
         Pm[THETA_PRODUCT_RIGHT].im.limb[i] = VMBLEND(0x55, t1.im.limb[i], t2.im.limb[i]);
     }
 
-    gluing_product_to_theta_2x(&Up, Pp, N);           // Up = N*(U+V).
-    gluing_product_to_theta_2x(&Um, Pm, N);           // Um = N*(U-V).
+    gluing_product_to_theta_2x_lazy(&Up, Pp, N);      // Up [8p] = N*(U+V), consumed by mul.
+    gluing_product_to_theta_2x_lazy(&Um, Pm, N);      // Um [8p] = N*(U-V), consumed by mul.
     fp2_mul_8x1x1w(&T.c, &Up.c, &Um.c);              // T = S(N*U)-S(N*V).
 
     // T = H4x2(T), with no cross-talk across the point0 | point1 boundary.
@@ -709,9 +709,9 @@ gluing_eval_special_2x(theta_point_2x52_t *out,
 // OUTPUT out[THETA_4X_XY]      : X0 | Y0 | X1 | Y1 | X2 | Y2 | X3 | Y3
 // OUTPUT out[THETA_4X_ZT]      : Z0 | T0 | Z1 | T1 | Z2 | T2 | Z3 | T3
 void
-gluing_product_to_theta_4x(vfp2_t out[THETA_POINT_4X_WORDS],
-                           const vfp2_t P[THETA_PRODUCT_4X_WORDS],
-                           const vfp2_t N[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS])
+gluing_product_to_theta_4x_lazy(vfp2_t out[THETA_POINT_4X_WORDS],
+                                const vfp2_t P[THETA_PRODUCT_4X_WORDS],
+                                const vfp2_t N[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS])
 {
     vfp2_t xy, zt;
     vfp2_t t1, t2, t3, t4;
@@ -752,8 +752,16 @@ gluing_product_to_theta_4x(vfp2_t out[THETA_POINT_4X_WORDS],
     }
     fp2_mul_8x1x1w(&t4, &t1, &N[THETA_MATRIX_XY][3]);
     fp2_add_8x1x1w_raw(&out[THETA_4X_XY], &t2, &t4); // out xy [8p]
-    gluing_vfp2_reduce_lt8p_to_lt2p(&out[THETA_4X_XY]);
     fp2_mul_8x1x1w(&t4, &t1, &N[THETA_MATRIX_ZT][3]);
     fp2_add_8x1x1w_raw(&out[THETA_4X_ZT], &t3, &t4); // out zt [8p]
+}
+
+void
+gluing_product_to_theta_4x(vfp2_t out[THETA_POINT_4X_WORDS],
+                           const vfp2_t P[THETA_PRODUCT_4X_WORDS],
+                           const vfp2_t N[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS])
+{
+    gluing_product_to_theta_4x_lazy(out, P, N);
+    gluing_vfp2_reduce_lt8p_to_lt2p(&out[THETA_4X_XY]);
     gluing_vfp2_reduce_lt8p_to_lt2p(&out[THETA_4X_ZT]);
 }

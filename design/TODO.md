@@ -18,11 +18,11 @@
    - Keep the optimization local to shared call sites; do not widen the public x-only basis API unless repeated protocol use justifies it.
 
 3. [ ] Add `gluing_eval_special_2x` support for `gluing_eval_special_case`.
-   - Merged from the old root `TO DO.MD`; keep only this `TO DO.md` file at the repository root.
+   - Merged from the old root TODO file; keep follow-up notes centralized here.
 
 4. [ ] Prepare the current profile/benchmark cleanup for a formal commit.
-   - Confirm whether deleting `src/ec/opt/cubical_hadamard_vecdesign.md` belongs in this change; otherwise restore it or commit it separately with a clear rationale.
-   - Keep `TO DO.MD` deleted so the root has only this todo file.
+   - Keep obsolete persistent-Hadamard draft notes out of the source tree unless they are intentionally revived under `design/ec/opt/`.
+   - Keep root-level Markdown limited to the project README and performance record.
    - Split the current work into focused commits if publishing: one for removing obsolete opt/profile instrumentation, one for refreshing HD benchmark documentation.
    - Before committing, run the touched opt validation surface: `poke-test_poke_lvl1`, `poke-kem-test_poke_lvl1`, `vec-ec.test_poke_lvl1`, `dlog-weil-parallel.test_poke_lvl1`, and `hd-generic-step.test_poke_lvl1`.
 

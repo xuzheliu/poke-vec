@@ -18,6 +18,27 @@ bytes_all_zero(const unsigned char *buf, size_t len)
     return acc == 0;
 }
 
+static int
+compare_cycles(const void *a, const void *b)
+{
+    uint64_t x = *(const uint64_t *)a;
+    uint64_t y = *(const uint64_t *)b;
+
+    return (x > y) - (x < y);
+}
+
+static double
+median_cycles(uint64_t *cycles, int len)
+{
+    qsort(cycles, len, sizeof(cycles[0]), compare_cycles);
+
+    if (len & 1) {
+        return (double)cycles[len / 2];
+    }
+
+    return ((double)cycles[len / 2 - 1] + (double)cycles[len / 2]) / 2.0;
+}
+
 int
 test_poke(int bench_loops)
 {
@@ -31,6 +52,16 @@ test_poke(int bench_loops)
     uint64_t cycles1, cycles2;
     uint64_t cycle_runs[3] = {0};
 
+    if (bench_loops <= 0) {
+        printf("invalid test loops: %d\n", bench_loops);
+        return 1;
+    }
+
+    uint64_t keygen_cycles[bench_loops];
+    uint64_t encrypt_cycles[bench_loops];
+    uint64_t decrypt_cycles[bench_loops];
+    uint64_t total_cycles[bench_loops];
+
     for (int i = 0; i < bench_loops; i++) {
         randombytes(m, 32);
         cycles1 = cpucycles();
@@ -39,7 +70,8 @@ test_poke(int bench_loops)
             return 1;
         }
         cycles2 = cpucycles();
-        cycle_runs[0] += cycles2 - cycles1;
+        keygen_cycles[i] = cycles2 - cycles1;
+        cycle_runs[0] += keygen_cycles[i];
 
         memset(&ct, 0, sizeof(ct));
         cycles1 = cpucycles();
@@ -48,7 +80,8 @@ test_poke(int bench_loops)
             return 1;
         }
         cycles2 = cpucycles();
-        cycle_runs[1] += cycles2 - cycles1;
+        encrypt_cycles[i] = cycles2 - cycles1;
+        cycle_runs[1] += encrypt_cycles[i];
 
         if (bytes_all_zero(ct.ct, sizeof(ct.ct))) {
             printf("ciphertext payload is all zero at loop %d\n", i);
@@ -70,7 +103,9 @@ test_poke(int bench_loops)
             return 1;
         }
         cycles2 = cpucycles();
-        cycle_runs[2] += cycles2 - cycles1;
+        decrypt_cycles[i] = cycles2 - cycles1;
+        cycle_runs[2] += decrypt_cycles[i];
+        total_cycles[i] = keygen_cycles[i] + encrypt_cycles[i] + decrypt_cycles[i];
 
         if (m_len != sizeof(m)) {
             printf("decrypt length mismatch at loop %d: got %zu\n", i, m_len);
@@ -91,6 +126,14 @@ test_poke(int bench_loops)
             (double)(cycle_runs[1])/(bench_loops), BENCH_UNITS);
     printf("  decrypt takes .................................... %.6f %s\n",
             (double)(cycle_runs[2])/(bench_loops), BENCH_UNITS);
+    printf("  keygen median ................................... %.6f %s\n",
+            median_cycles(keygen_cycles, bench_loops), BENCH_UNITS);
+    printf("  encrypt median ................................... %.6f %s\n",
+            median_cycles(encrypt_cycles, bench_loops), BENCH_UNITS);
+    printf("  decrypt median ................................... %.6f %s\n",
+            median_cycles(decrypt_cycles, bench_loops), BENCH_UNITS);
+    printf("  total median ..................................... %.6f %s\n",
+            median_cycles(total_cycles, bench_loops), BENCH_UNITS);
 
     return 0;
 }

@@ -161,6 +161,7 @@ Before publishing or comparing small deltas, rerun the relevant benchmark from
 
 ```text
 include/              Public RNG header
+design/               Design notes, cleanup notes, and opt implementation notes
 scripts/              SageMath/Python constant-generation scripts
 src/common/           AES, FIPS202, RNG, timing helpers
 src/intbig/           GMP wrapper (`ibz_t`, `ibq_t`)
@@ -176,11 +177,10 @@ src/id2iso/           Ideal-to-isogeny translation
 src/poke/ref/         Reference POKE and INKE protocols
 src/poke/opt/         Optimized POKE lvl1 protocol path
 src/precomp/ref/      Generated per-variant constants
-paper/                Manuscript and evidence index
 ```
 
-More detailed local guidance lives in `AGENTS.md` files under the relevant
-subdirectories.
+Detailed design notes for lazy reduction, EC opt, and HD opt live under
+`design/`.
 
 ## Constant Generation
 

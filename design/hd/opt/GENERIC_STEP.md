@@ -581,7 +581,8 @@ hadamard(out, out)
 
 The reference code packages `I`, the inverse-dual-theta-null factor, as
 `phi->precomputation`. It may be projectively scaled compared with the
-paper/spec notation, but it is the point-wise multiplier used by evaluation.
+published specification notation, but it is the point-wise multiplier used by
+evaluation.
 
 The visible divergence from the standard boxed algorithm is the `bool1` /
 `bool2` frame handling:

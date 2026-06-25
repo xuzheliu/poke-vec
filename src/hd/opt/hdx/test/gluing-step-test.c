@@ -175,6 +175,85 @@ fp2_52to64(fp2_t *out, const fp2_52t *in)
     mp_52to64(&out->im, &in->im);
 }
 
+static int
+fp52_lt_p_local(const fp52_t a)
+{
+    for (int i = FP52_LIMBS - 1; i >= 0; i--) {
+        if (a[i] < P52[i]) {
+            return 1;
+        }
+        if (a[i] > P52[i]) {
+            return 0;
+        }
+    }
+    return 0;
+}
+
+static void
+fp52_sub_p_once_local(fp52_t a)
+{
+    uint64_t borrow = 0;
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        const uint64_t bi = P52[i] + borrow;
+
+        if (a[i] >= bi) {
+            a[i] -= bi;
+            borrow = 0;
+        } else {
+            a[i] = (a[i] + (1ULL << FP52_RADIX)) - bi;
+            borrow = 1;
+        }
+    }
+}
+
+static void
+fp52_normalize_lazy_local(fp52_t out, const fp52_t in)
+{
+    memcpy(out, in, sizeof(fp52_t));
+    for (int i = 0; i < 8 && !fp52_lt_p_local(out); i++) {
+        fp52_sub_p_once_local(out);
+    }
+}
+
+static int
+fp8_52_is_lt_np_local(const fp8_52 *a, int n)
+{
+    fp52_t lane;
+
+    for (int ch = 0; ch < 8; ch++) {
+        get_channel_8x1w(lane, a, ch);
+        for (int i = 0; i < n - 1 && !fp52_lt_p_local(lane); i++) {
+            fp52_sub_p_once_local(lane);
+        }
+        if (!fp52_lt_p_local(lane)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int
+check_vfp2_lt8p_local(const char *label, const vfp2_t *a)
+{
+    if (!fp8_52_is_lt_np_local(&a->re, 8) || !fp8_52_is_lt_np_local(&a->im, 8)) {
+        printf("%s is not reduced below 8p\n", label);
+        return 0;
+    }
+    return 1;
+}
+
+static void
+fp2_52to64_lazy(fp2_t *out, const fp2_52t *in)
+{
+    fp52_t re, im;
+
+    fp52_normalize_lazy_local(re, in->re);
+    fp52_normalize_lazy_local(im, in->im);
+    mp_52to64(&out->re, &re);
+    mp_52to64(&out->im, &im);
+}
+
 static void
 pack_fp2_4x2x1w(fp8_52 *out, const fp2_t in[4])
 {
@@ -451,6 +530,27 @@ unpack_4x(theta_point_t P[4], const vfp2_t in[THETA_POINT_4X_WORDS])
         get_channel_8x1w(p[point][3].im, &in[THETA_4X_ZT].im, ch[point][1]);
         for (int coord = 0; coord < 4; coord++) {
             fp2_52to64(theta_coord(&P[point], coord), &p[point][coord]);
+        }
+    }
+}
+
+static void
+unpack_4x_lazy(theta_point_t P[4], const vfp2_t in[THETA_POINT_4X_WORDS])
+{
+    const int ch[4][2] = { { 7, 6 }, { 5, 4 }, { 3, 2 }, { 1, 0 } };
+    fp2_52t p[4][4];
+
+    for (int point = 0; point < 4; point++) {
+        get_channel_8x1w(p[point][0].re, &in[THETA_4X_XY].re, ch[point][0]);
+        get_channel_8x1w(p[point][0].im, &in[THETA_4X_XY].im, ch[point][0]);
+        get_channel_8x1w(p[point][1].re, &in[THETA_4X_XY].re, ch[point][1]);
+        get_channel_8x1w(p[point][1].im, &in[THETA_4X_XY].im, ch[point][1]);
+        get_channel_8x1w(p[point][2].re, &in[THETA_4X_ZT].re, ch[point][0]);
+        get_channel_8x1w(p[point][2].im, &in[THETA_4X_ZT].im, ch[point][0]);
+        get_channel_8x1w(p[point][3].re, &in[THETA_4X_ZT].re, ch[point][1]);
+        get_channel_8x1w(p[point][3].im, &in[THETA_4X_ZT].im, ch[point][1]);
+        for (int coord = 0; coord < 4; coord++) {
+            fp2_52to64_lazy(theta_coord(&P[point], coord), &p[point][coord]);
         }
     }
 }
@@ -1538,6 +1638,16 @@ main(int argc, char **argv)
             printf("4x round=%d\n", round);
             return 1;
         }
+        gluing_product_to_theta_4x_lazy(packed_out4, packed_T4, packed_N4);
+        if (!check_vfp2_lt8p_local("gluing_product_to_theta_4x_lazy xy", &packed_out4[THETA_4X_XY]) ||
+            !check_vfp2_lt8p_local("gluing_product_to_theta_4x_lazy zt", &packed_out4[THETA_4X_ZT])) {
+            return 1;
+        }
+        unpack_4x_lazy(got, packed_out4);
+        if (!compare_theta_four(got, want)) {
+            printf("4x lazy round=%d\n", round);
+            return 1;
+        }
 
         make_special_product_points(special_T, round);
         gluing_eval_point_special_case(&special_want[0], &special_T[0], &phi);
@@ -1585,6 +1695,16 @@ main(int argc, char **argv)
 
         if (!compare_theta_four(got, want)) {
             printf("changeofbasis_1x8x1x1w output round=%d\n", round);
+            return 1;
+        }
+        gluing_product_to_theta_4x_lazy(packed_out4, packed_T4, packed_N4_from_xonly);
+        if (!check_vfp2_lt8p_local("gluing_product_to_theta_4x_lazy xonly xy", &packed_out4[THETA_4X_XY]) ||
+            !check_vfp2_lt8p_local("gluing_product_to_theta_4x_lazy xonly zt", &packed_out4[THETA_4X_ZT])) {
+            return 1;
+        }
+        unpack_4x_lazy(got, packed_out4);
+        if (!compare_theta_four(got, want)) {
+            printf("changeofbasis_1x8x1x1w lazy output round=%d\n", round);
             return 1;
         }
     }

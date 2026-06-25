@@ -11,29 +11,19 @@ scripts/*.sage.py
 .worktrees/
 .sisyphus/
 docs/superpowers/
-.opencode/skills/avxsike-vector-kernel-style/
+.[Oo]pencode/
+.[Vv]scode/
+.[Aa]gents/
 src/ec/ref/extracted_3_isogeny_chain_ll_p434.c
 __pycache__/
 *.pyc
 NUL
 NU_
 *:Zone.Identifier
-AGENTS.md
-agents.md
+[Aa][Gg][Ee][Nn][Tt][Ss].md
+[Pp]aper/
 
-# Local paper downloads
+# Local downloaded references
 src/ec/opt/*.pdf
 src/hd/*.pdf
 src/hd/dim2_chain_algorithms.tex
-
-# LaTeX build output
-paper/main.aux
-paper/main.bbl
-paper/main.blg
-paper/main.fdb_latexmk
-paper/main.fls
-paper/main.log
-paper/main.out
-paper/main.pdf
-paper/main.synctex.gz
-paper/main_PIKE.pdf

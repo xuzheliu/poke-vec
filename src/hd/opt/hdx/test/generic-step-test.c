@@ -247,10 +247,37 @@ fp8_52_is_lt2p_local(const fp8_52 *a)
 }
 
 static int
+fp8_52_is_lt4p_local(const fp8_52 *a)
+{
+    fp52_t lane;
+
+    for (int ch = 0; ch < 8; ch++) {
+        get_channel_8x1w(lane, a, ch);
+        for (int i = 0; i < 3 && !fp52_lt_p_local(lane); i++) {
+            fp52_sub_p_once_local(lane);
+        }
+        if (!fp52_lt_p_local(lane)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int
 check_fp8_52_lt2p_local(const char *label, const fp8_52 *a)
 {
     if (!fp8_52_is_lt2p_local(a)) {
         printf("%s is not reduced below 2p\n", label);
+        return 0;
+    }
+    return 1;
+}
+
+static int
+check_fp8_52_lt4p_local(const char *label, const fp8_52 *a)
+{
+    if (!fp8_52_is_lt4p_local(a)) {
+        printf("%s is not reduced below 4p\n", label);
         return 0;
     }
     return 1;
@@ -3688,6 +3715,21 @@ main(int argc, char **argv)
         unpack_montgomery_4x2x1w(&mont_got[4 * batch], M4d[batch]);
     }
     if (!compare_montgomery_products("theta_product_point_to_montgomery_4x2x1w", mont_got, mont_ref, EVAL_POINTS)) {
+        return 1;
+    }
+
+    for (int batch = 0; batch < 2; batch++) {
+        pack_4x2x1w(P4d[batch], &P[4 * batch]);
+        pack_4x2x1w(I4d[batch], &I[4 * batch]);
+        theta_product_point_to_montgomery_4x2x1w_lazy(M4d[batch], P4d[batch], I4d[batch]);
+        for (int coord = 0; coord < THETA_MONT_COORDS; coord++) {
+            if (!check_fp8_52_lt4p_local("theta_product_point_to_montgomery_4x2x1w_lazy", &M4d[batch][coord])) {
+                return 1;
+            }
+        }
+        unpack_montgomery_4x2x1w(&mont_got[4 * batch], M4d[batch]);
+    }
+    if (!compare_montgomery_products("theta_product_point_to_montgomery_4x2x1w_lazy", mont_got, mont_ref, EVAL_POINTS)) {
         return 1;
     }
 

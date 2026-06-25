@@ -411,12 +411,6 @@ weil(fp2_t *r, uint64_t e, ec_point_t *P, ec_point_t *Q, ec_point_t *PQ, ec_poin
     weil_n(r, e, P, Q, PQ, &ixP, &ixQ, A24);
 }
 
-static void
-fp2_root_of_unity_inv(fp2_t *x, const fp2_t *y)
-{
-    fp2_conj(x, y);
-}
-
 // recursive dlog function
 bool
 fp2_dlog_2e_rec(digit_t *a, long len, fp2_t *pows_f, fp2_t *pows_g, long stacklen)
@@ -593,7 +587,8 @@ bool fp2_dlog_3e(digit_t *scal, const fp2_t *f, const fp2_t *g, int e)
 
     fp2_t pows_f[log], pows_g[log];
     pows_f[0] = *f;
-    fp2_root_of_unity_inv(&pows_g[0], g);
+    pows_g[0] = *g;
+    fp2_inv(&pows_g[0]);
 
     for (int i = 0; i < NWORDS_ORDER; i++) {
         scal[i] = 0;

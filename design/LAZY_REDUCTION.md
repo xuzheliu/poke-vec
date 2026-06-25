@@ -612,8 +612,8 @@ contract.
 
 ## AVXSIKE Kernel Style
 
-New kernel helpers must follow the repo-local AVXSIKE vector-kernel style from
-`.opencode/skills/avxsike-vector-kernel-style/SKILL.md`.
+New kernel helpers must follow the repo-local AVXSIKE vector-kernel style
+documented in the global Codex skill `avxsike-vector-kernel-style`.
 
 - Keep the algebraic schedule visible in the owning kernel body.  Do not hide
   one-off shuffles, blends, carry chains, or correction steps behind tiny
