@@ -128,7 +128,9 @@ same_fp8_canonical(fp8_52 a, fp8_52 b)
 static int
 check_mul_result(const fp8_52 *ref, const fp8_52 *opt, const char *label)
 {
-    int ok = output_lt_2p(opt, label);
+    int ok = output_lt_2p(ref, label);
+
+    ok &= output_lt_2p(opt, label);
 
     if (!same_fp8_canonical(*ref, *opt)) {
         printf("[FAIL] %s canonical mismatch\n", label);
@@ -149,19 +151,12 @@ run_mul_case(const fp8_52 *a, const fp8_52 *b, const char *label)
     fp2_mul_4x2x1w(&ref, a, b);
     fp2_mul_4x2x1w_1rdc(&opt, a, b);
     ok &= check_mul_result(&ref, &opt, label);
-    fp2_mul_4x2x1w_1rdc_fused(&opt, a, b);
-    (void)snprintf(alias_label, sizeof(alias_label), "%s fused", label);
-    ok &= check_mul_result(&ref, &opt, alias_label);
 
     ref_alias = *a;
     opt_alias = *a;
     fp2_mul_4x2x1w(&ref_alias, &ref_alias, b);
     fp2_mul_4x2x1w_1rdc(&opt_alias, &opt_alias, b);
     (void)snprintf(alias_label, sizeof(alias_label), "%s r == a", label);
-    ok &= check_mul_result(&ref_alias, &opt_alias, alias_label);
-    opt_alias = *a;
-    fp2_mul_4x2x1w_1rdc_fused(&opt_alias, &opt_alias, b);
-    (void)snprintf(alias_label, sizeof(alias_label), "%s fused r == a", label);
     ok &= check_mul_result(&ref_alias, &opt_alias, alias_label);
 
     ref_alias = *b;
@@ -170,20 +165,12 @@ run_mul_case(const fp8_52 *a, const fp8_52 *b, const char *label)
     fp2_mul_4x2x1w_1rdc(&opt_alias, a, &opt_alias);
     (void)snprintf(alias_label, sizeof(alias_label), "%s r == b", label);
     ok &= check_mul_result(&ref_alias, &opt_alias, alias_label);
-    opt_alias = *b;
-    fp2_mul_4x2x1w_1rdc_fused(&opt_alias, a, &opt_alias);
-    (void)snprintf(alias_label, sizeof(alias_label), "%s fused r == b", label);
-    ok &= check_mul_result(&ref_alias, &opt_alias, alias_label);
 
     ref_alias = *a;
     opt_alias = *a;
     fp2_mul_4x2x1w(&ref_alias, &ref_alias, &ref_alias);
     fp2_mul_4x2x1w_1rdc(&opt_alias, &opt_alias, &opt_alias);
     (void)snprintf(alias_label, sizeof(alias_label), "%s r == a == b", label);
-    ok &= check_mul_result(&ref_alias, &opt_alias, alias_label);
-    opt_alias = *a;
-    fp2_mul_4x2x1w_1rdc_fused(&opt_alias, &opt_alias, &opt_alias);
-    (void)snprintf(alias_label, sizeof(alias_label), "%s fused r == a == b", label);
     ok &= check_mul_result(&ref_alias, &opt_alias, alias_label);
 
     return ok;

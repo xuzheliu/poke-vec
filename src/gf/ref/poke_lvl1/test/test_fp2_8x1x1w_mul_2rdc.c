@@ -64,6 +64,46 @@ scale_lazy_vfp2(vfp2_t *r, const vfp2_t *base, int copies)
     }
 }
 
+static int
+fp52_lt_2p(const fp52_t a)
+{
+    for (int i = FP52_LIMBS - 1; i >= 0; i--) {
+        if (a[i] < P52_X2[i]) {
+            return 1;
+        }
+        if (a[i] > P52_X2[i]) {
+            return 0;
+        }
+    }
+    return 0;
+}
+
+static int
+output_fp8_lt_2p(const fp8_52 *a, const char *label, const char *part)
+{
+    fp52_t lanes[8];
+    int ok = 1;
+
+    fp8_unpack_8elements(lanes, a);
+    for (int lane = 0; lane < 8; lane++) {
+        if (!fp52_lt_2p(lanes[lane])) {
+            printf("[FAIL] %s %s lane %d is not below 2p\n", label, part, lane);
+            ok = 0;
+        }
+    }
+
+    return ok;
+}
+
+static int
+output_vfp2_lt_2p(const vfp2_t *a, const char *label)
+{
+    int ok = output_fp8_lt_2p(&a->re, label, "re");
+
+    ok &= output_fp8_lt_2p(&a->im, label, "im");
+    return ok;
+}
+
 static void
 canonicalize_vfp2(vfp2_t *r)
 {
@@ -99,45 +139,51 @@ same_vfp2_canonical(vfp2_t a, vfp2_t b)
 }
 
 static int
+check_mul_result(const vfp2_t *ref, const vfp2_t *opt, const char *label)
+{
+    int ok = output_vfp2_lt_2p(ref, label);
+
+    ok &= output_vfp2_lt_2p(opt, label);
+    if (!same_vfp2_canonical(*ref, *opt)) {
+        printf("[FAIL] %s canonical mismatch\n", label);
+        ok = 0;
+    }
+
+    return ok;
+}
+
+static int
 run_mul_case(const vfp2_t *a, const vfp2_t *b, const char *label)
 {
     vfp2_t ref, opt;
     vfp2_t ref_alias, opt_alias;
+    char alias_label[160];
     int ok = 1;
 
     fp2_mul_8x1x1w(&ref, a, b);
     fp2_mul_8x1x1w_2rdc(&opt, a, b);
-    if (!same_vfp2_canonical(ref, opt)) {
-        printf("[FAIL] %s separate output\n", label);
-        ok = 0;
-    }
+    ok &= check_mul_result(&ref, &opt, label);
 
     ref_alias = *a;
     opt_alias = *a;
     fp2_mul_8x1x1w(&ref_alias, &ref_alias, b);
     fp2_mul_8x1x1w_2rdc(&opt_alias, &opt_alias, b);
-    if (!same_vfp2_canonical(ref_alias, opt_alias)) {
-        printf("[FAIL] %s r == a\n", label);
-        ok = 0;
-    }
+    (void)snprintf(alias_label, sizeof(alias_label), "%s r == a", label);
+    ok &= check_mul_result(&ref_alias, &opt_alias, alias_label);
 
     ref_alias = *b;
     opt_alias = *b;
     fp2_mul_8x1x1w(&ref_alias, a, &ref_alias);
     fp2_mul_8x1x1w_2rdc(&opt_alias, a, &opt_alias);
-    if (!same_vfp2_canonical(ref_alias, opt_alias)) {
-        printf("[FAIL] %s r == b\n", label);
-        ok = 0;
-    }
+    (void)snprintf(alias_label, sizeof(alias_label), "%s r == b", label);
+    ok &= check_mul_result(&ref_alias, &opt_alias, alias_label);
 
     ref_alias = *a;
     opt_alias = *a;
     fp2_mul_8x1x1w(&ref_alias, &ref_alias, &ref_alias);
     fp2_mul_8x1x1w_2rdc(&opt_alias, &opt_alias, &opt_alias);
-    if (!same_vfp2_canonical(ref_alias, opt_alias)) {
-        printf("[FAIL] %s r == a == b\n", label);
-        ok = 0;
-    }
+    (void)snprintf(alias_label, sizeof(alias_label), "%s r == a == b", label);
+    ok &= check_mul_result(&ref_alias, &opt_alias, alias_label);
 
     return ok;
 }

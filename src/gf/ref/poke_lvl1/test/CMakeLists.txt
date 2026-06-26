@@ -355,4 +355,25 @@ else()
     target_compile_options(poke_bench_gf_${SVARIANT_LOWER}_fp2_interfaces PRIVATE /arch:AVX512)
 endif()
 
+add_executable(poke_bench_gf_${SVARIANT_LOWER}_fp2_vec_mul_sqr bench_fp2_vec_mul_sqr.c)
+target_link_libraries(poke_bench_gf_${SVARIANT_LOWER}_fp2_vec_mul_sqr ${LIB_GF_${SVARIANT_UPPER}})
+target_include_directories(poke_bench_gf_${SVARIANT_LOWER}_fp2_vec_mul_sqr PRIVATE
+    ${INC_GF}
+    ${INC_GF_${SVARIANT_UPPER}}
+    ${INC_GF_VEC_POKE_LVL1}
+    ${PROJECT_SOURCE_DIR}/src/ec/opt/include
+    ${PROJECT_SOURCE_DIR}/src/ec/ref/include
+    ${INC_COMMON}
+    ${INC_PRECOMP_${SVARIANT_UPPER}}
+    ${INC_PUBLIC}
+)
+
+if(NOT MSVC)
+    target_compile_options(poke_bench_gf_${SVARIANT_LOWER}_fp2_vec_mul_sqr PRIVATE
+        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
+    )
+else()
+    target_compile_options(poke_bench_gf_${SVARIANT_LOWER}_fp2_vec_mul_sqr PRIVATE /arch:AVX512)
+endif()
+
 endif()

@@ -63,10 +63,11 @@ square through the multiplication kernel, a 9.15% median-cycle reduction.
 ### `fp2` scalar vs vector interfaces
 
 Command:
-`taskset -c 8 ./build/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_interfaces 100000 20`
+`taskset -c 0 ./build-opt/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_interfaces 100000 32`
 
-Measured on 2026-06-01. The scalar and vector rows use the same fixed generated
-`fp2` inputs, converted into each interface layout.
+Measured on 2026-06-26. The scalar and vector rows use the same fixed generated
+`fp2` inputs, converted into each interface layout. The public
+`fp2_mul_8x1x1w` and `fp2_mul_4x2x1w` rows use the fused product/REDC kernels.
 
 The `2x4x1w` rows pack two `fp2` values into one `fp8_52` using active lanes
 `0/2/4/6`. Add/sub are strict packed `fp8` add/sub on those active lanes; mul uses
@@ -75,22 +76,41 @@ one bottom-level `fp8_montgomery_mul`; sqr uses a dedicated square path computin
 
 | op | interface | logical `fp2` lanes | call median | per-`fp2` median | scalar baseline | speedup vs scalar |
 |---|---|---:|---:|---:|---:|---:|
-| add | `fp2_add` | 1 | 43.32 | 43.32 | 43.32 | 1.00x |
-| add | `fp2_add_8x1x1w` | 8 | 63.67 | 7.96 | 43.32 | 5.44x |
-| add | `fp2_add_2x4x1w` | 2 | 54.20 | 27.10 | 43.32 | 1.60x |
-| sub | `fp2_sub` | 1 | 39.04 | 39.04 | 39.04 | 1.00x |
-| sub | `fp2_sub_8x1x1w` | 8 | 81.47 | 10.18 | 39.04 | 3.83x |
-| sub | `fp2_sub_2x4x1w` | 2 | 58.06 | 29.03 | 39.04 | 1.34x |
-| mul | `fp2_mul` | 1 | 497.16 | 497.16 | 497.16 | 1.00x |
-| mul | `fp2_mul_8x1x1w` | 8 | 705.95 | 88.24 | 497.16 | 5.63x |
-| mul | `fp2_mul_4x2x1w` | 4 | 453.64 | 113.41 | 497.16 | 4.38x |
-| mul | `fp2_mul_2x4x1w` | 2 | 267.09 | 133.54 | 497.16 | 3.72x |
-| mul | `fp2_mul_2x2x2w` | 2 | 358.67 | 179.34 | 497.16 | 2.77x |
-| sqr | `fp2_sqr` | 1 | 332.12 | 332.12 | 332.12 | 1.00x |
-| sqr | `fp2_sqr_8x1x1w` | 8 | 433.12 | 54.14 | 332.12 | 6.13x |
-| sqr | `fp2_sqr_4x2x1w` | 4 | 273.30 | 68.33 | 332.12 | 4.86x |
-| sqr | `fp2_sqr_2x4x1w` | 2 | 273.86 | 136.93 | 332.12 | 2.43x |
-| sqr | `fp2_sqr_2x2x2w` | 2 | 334.51 | 167.25 | 332.12 | 1.99x |
+| add | `fp2_add` | 1 | 42.34 | 42.34 | 42.34 | 1.00x |
+| add | `fp2_add_8x1x1w` | 8 | 70.55 | 8.82 | 42.34 | 4.80x |
+| add | `fp2_add_2x4x1w` | 2 | 54.32 | 27.16 | 42.34 | 1.56x |
+| sub | `fp2_sub` | 1 | 38.86 | 38.86 | 38.86 | 1.00x |
+| sub | `fp2_sub_8x1x1w` | 8 | 88.11 | 11.01 | 38.86 | 3.53x |
+| sub | `fp2_sub_2x4x1w` | 2 | 58.60 | 29.30 | 38.86 | 1.33x |
+| mul | `fp2_mul` | 1 | 532.36 | 532.36 | 532.36 | 1.00x |
+| mul | `fp2_mul_8x1x1w` | 8 | 561.74 | 70.22 | 532.36 | 7.58x |
+| mul | `fp2_mul_4x2x1w` | 4 | 278.62 | 69.66 | 532.36 | 7.64x |
+| mul | `fp2_mul_2x4x1w` | 2 | 271.97 | 135.98 | 532.36 | 3.91x |
+| mul | `fp2_mul_2x2x2w` | 2 | 358.96 | 179.48 | 532.36 | 2.97x |
+| sqr | `fp2_sqr` | 1 | 334.19 | 334.19 | 334.19 | 1.00x |
+| sqr | `fp2_sqr_8x1x1w` | 8 | 434.20 | 54.27 | 334.19 | 6.16x |
+| sqr | `fp2_sqr_4x2x1w` | 4 | 272.52 | 68.13 | 334.19 | 4.91x |
+| sqr | `fp2_sqr_2x4x1w` | 2 | 276.25 | 138.12 | 334.19 | 2.42x |
+| sqr | `fp2_sqr_2x2x2w` | 2 | 337.56 | 168.78 | 334.19 | 1.98x |
+
+### `fp2` 4x/8x multiplication and square focused benchmark
+
+Command:
+`taskset -c 0 ./build-opt/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_vec_mul_sqr`
+
+Measured on 2026-06-26. This focused benchmark keeps only
+`fp2_mul/sqr_4x2x1w` and `fp2_mul/sqr_8x1x1w` against the current ref scalar
+`fp2_mul/fp2_sqr` baseline in the same binary. The vector rows divide each
+packed call by the active logical `fp2` lanes.
+
+| op | implementation | lanes | call median | call average | per-`fp2` median | per-`fp2` average | speedup vs ref scalar |
+|---|---|---:|---:|---:|---:|---:|---:|
+| mul | `fp2_mul` | 1 | 504.89 | 505.51 | 504.89 | 505.51 | 1.00x |
+| mul | `fp2_mul_4x2x1w` | 4 | 282.67 | 282.72 | 70.67 | 70.68 | 7.14x |
+| mul | `fp2_mul_8x1x1w` | 8 | 523.16 | 539.39 | 65.40 | 67.42 | 7.72x |
+| sqr | `fp2_sqr` | 1 | 334.49 | 333.77 | 334.49 | 333.77 | 1.00x |
+| sqr | `fp2_sqr_4x2x1w` | 4 | 272.50 | 281.83 | 68.13 | 70.46 | 4.91x |
+| sqr | `fp2_sqr_8x1x1w` | 8 | 429.91 | 432.27 | 53.74 | 54.03 | 6.22x |
 
 ## Layer 2: curve / cubical ladder
 
@@ -494,7 +514,7 @@ gain, but the path is still clearly faster than four scalar recoveries.
 
 ### POKE lvl1 scalar vs vector totals
 
-#### Current workspace refresh (2026-06-24)
+#### Current workspace refresh (2026-06-26)
 
 Validation for this refresh:
 
@@ -517,15 +537,15 @@ the current headline protocol totals for this workspace.
 
 | operation | scalar/ref cycles/op | vector/opt cycles/op | speedup |
 |---|---:|---:|---:|
-| keygen | 164191559.00 | 41290344.00 | 3.98x |
-| encrypt | 39160900.00 | 7725343.00 | 5.07x |
-| decrypt | 57076513.00 | 13890539.00 | 4.11x |
-| keygen+encrypt+decrypt | 261438157.00 | 63957249.00 | 4.09x |
+| keygen | 165434874.00 | 37839747.50 | 4.37x |
+| encrypt | 39068693.00 | 6749503.00 | 5.79x |
+| decrypt | 57314780.00 | 12997634.00 | 4.41x |
+| keygen+encrypt+decrypt | 262875162.00 | 58777716.00 | 4.47x |
 
-The 2026-06-24 refresh uses a slower REF-side implementation aligned with the
+The 2026-06-26 refresh uses a slower REF-side implementation aligned with the
 upstream reference behavior, so the scalar/ref numbers are not directly
 comparable to the earlier retained scalar baseline. The vector/opt total median
-is `63957249.00` cycles/op, with a current total speedup of `4.09x` against this
+is `58777716.00` cycles/op, with a current total speedup of `4.47x` against this
 REF baseline.
 
 Superseded/diagnostic notes:

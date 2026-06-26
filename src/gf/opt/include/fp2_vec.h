@@ -18,7 +18,6 @@ void fp2_add_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
 void fp2_sub_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
 void fp2_mul_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
 void fp2_mul_4x2x1w_1rdc(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
-void fp2_mul_4x2x1w_1rdc_fused(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
 void fp2_sqr_4x2x1w(fp8_52 *r, const fp8_52 *a);
 void fp2_add_4x2x1w_raw(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
 void fp2_sub_4x2x1w_add2p(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);

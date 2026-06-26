@@ -411,27 +411,6 @@ bench_4x2x1_mul_1rdc(const fp8_52 *a, const fp8_52 *b, int inner_loops, int oute
 }
 
 static void
-bench_4x2x1_mul_1rdc_fused(const fp8_52 *a, const fp8_52 *b, int inner_loops, int outer_loops)
-{
-    uint64_t runs[MAX_OUTER_LOOPS];
-    uint64_t total = 0;
-    fp8_52 r;
-
-    for (int i = 0; i < outer_loops; i++) {
-        r = *a;
-        const uint64_t cycles1 = (uint64_t)cpucycles();
-        for (int j = 0; j < inner_loops; j++) {
-            fp2_mul_4x2x1w_1rdc_fused(&r, &r, b);
-        }
-        const uint64_t cycles2 = (uint64_t)cpucycles();
-        runs[i] = cycles2 - cycles1;
-        total += runs[i];
-    }
-
-    print_result("fp2_mul_4x2x1w_1rdc_fused", "mul", 4, runs, total, outer_loops, inner_loops, checksum_fp8(&r));
-}
-
-static void
 bench_4x2x1_sqr(const fp8_52 *a, int inner_loops, int outer_loops)
 {
     uint64_t runs[MAX_OUTER_LOOPS];
@@ -636,7 +615,6 @@ main(int argc, char **argv)
     bench_8x1x1_sqr(&a8, inner_loops, outer_loops);
     bench_4x2x1_mul(&a_4x2x1, &b_4x2x1, inner_loops, outer_loops);
     bench_4x2x1_mul_1rdc(&a_4x2x1, &b_4x2x1, inner_loops, outer_loops);
-    bench_4x2x1_mul_1rdc_fused(&a_4x2x1, &b_4x2x1, inner_loops, outer_loops);
     bench_4x2x1_sqr(&a_4x2x1, inner_loops, outer_loops);
     bench_2x4x1_add(&a_2x4x1, &b_2x4x1, inner_loops, outer_loops);
     bench_2x4x1_sub(&a_2x4x1, &b_2x4x1, inner_loops, outer_loops);
