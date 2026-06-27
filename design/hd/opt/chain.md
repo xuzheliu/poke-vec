@@ -80,18 +80,21 @@ chain entry.
 The production wrapper should call the three stages in this order:
 
 ```text
-1. theta_chain_prepare_compute1x_inputs
+1. theta_chain_prepare_compute1x_inputs_with_affine_A
 2. theta_chain_compute1x
 3. theta_chain_writeback_ec_point_52
 ```
 
-`theta_chain_prepare_compute1x_inputs` owns all entry normalization, radix
-conversion, y recovery, and packed-index construction.  `theta_chain_compute1x`
-then consumes only packed RADIX-52 inputs and returns packed Montgomery product
-outputs.  `theta_chain_writeback_ec_point_52` converts the chain result back to
-the two output curves and six evaluated product points.
+`theta_chain_prepare_compute1x_inputs_with_affine_A` owns the RADIX-64 entry
+normalization, radix conversion, y recovery, and packed-index construction.
+`theta_chain_prepare_compute1x_inputs_52_with_precomputed_affine_A` is the
+RADIX-52/precomputed-affine boundary used when the caller has already prepared
+`A/C`.  `theta_chain_compute1x` then consumes only packed RADIX-52 inputs and
+returns packed Montgomery product outputs.  `theta_chain_writeback_ec_point_52`
+converts the chain result back to the two output curves and six evaluated
+product points.
 
-## `theta_chain_prepare_compute1x_inputs`
+## Prepared Chain Inputs
 
 The current prepared-input boundary is:
 
