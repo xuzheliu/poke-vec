@@ -46,14 +46,6 @@ target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar PRIVATE
     ${INC_PUBLIC}
 )
 
-if(NOT MSVC)
-    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar PRIVATE
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-    )
-else()
-    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar PRIVATE /arch:AVX512)
-endif()
-
 add_test(poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar
     poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar 32)
 
@@ -69,14 +61,6 @@ target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar_fips PR
     ${INC_PRECOMP_${SVARIANT_UPPER}}
     ${INC_PUBLIC}
 )
-
-if(NOT MSVC)
-    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar_fips PRIVATE
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-    )
-else()
-    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar_fips PRIVATE /arch:AVX512)
-endif()
 
 add_test(poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar_fips
     poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar_fips 32)
@@ -94,14 +78,6 @@ target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp2_2x4x1_vec_scalar P
     ${INC_PUBLIC}
 )
 
-if(NOT MSVC)
-    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp2_2x4x1_vec_scalar PRIVATE
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-    )
-else()
-    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp2_2x4x1_vec_scalar PRIVATE /arch:AVX512)
-endif()
-
 add_test(poke_test_gf_${SVARIANT_LOWER}_fp2_2x4x1_vec_scalar
     poke_test_gf_${SVARIANT_LOWER}_fp2_2x4x1_vec_scalar 32)
 
@@ -117,14 +93,6 @@ target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp8_mont_lazy_range PR
     ${INC_PRECOMP_${SVARIANT_UPPER}}
     ${INC_PUBLIC}
 )
-
-if(NOT MSVC)
-    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp8_mont_lazy_range PRIVATE
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-    )
-else()
-    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp8_mont_lazy_range PRIVATE /arch:AVX512)
-endif()
 
 add_test(poke_test_gf_${SVARIANT_LOWER}_fp8_mont_lazy_range
     poke_test_gf_${SVARIANT_LOWER}_fp8_mont_lazy_range)
@@ -142,14 +110,6 @@ target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp8_lazy_helpers PRIVA
     ${INC_PUBLIC}
 )
 
-if(NOT MSVC)
-    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp8_lazy_helpers PRIVATE
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-    )
-else()
-    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp8_lazy_helpers PRIVATE /arch:AVX512)
-endif()
-
 add_test(poke_test_gf_${SVARIANT_LOWER}_fp8_lazy_helpers
     poke_test_gf_${SVARIANT_LOWER}_fp8_lazy_helpers)
 
@@ -165,14 +125,6 @@ target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp2_8x1x1w_mul_2rdc PR
     ${INC_PRECOMP_${SVARIANT_UPPER}}
     ${INC_PUBLIC}
 )
-
-if(NOT MSVC)
-    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp2_8x1x1w_mul_2rdc PRIVATE
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-    )
-else()
-    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp2_8x1x1w_mul_2rdc PRIVATE /arch:AVX512)
-endif()
 
 add_test(poke_test_gf_${SVARIANT_LOWER}_fp2_8x1x1w_mul_2rdc
     poke_test_gf_${SVARIANT_LOWER}_fp2_8x1x1w_mul_2rdc 32)
@@ -190,14 +142,6 @@ target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp2_4x2x1w_mul_1rdc PR
     ${INC_PUBLIC}
 )
 
-if(NOT MSVC)
-    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp2_4x2x1w_mul_1rdc PRIVATE
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-    )
-else()
-    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp2_4x2x1w_mul_1rdc PRIVATE /arch:AVX512)
-endif()
-
 add_test(poke_test_gf_${SVARIANT_LOWER}_fp2_4x2x1w_mul_1rdc
     poke_test_gf_${SVARIANT_LOWER}_fp2_4x2x1w_mul_1rdc 32)
 
@@ -212,14 +156,6 @@ target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp2_52_scalar PRIVATE
     ${INC_PRECOMP_${SVARIANT_UPPER}}
     ${INC_PUBLIC}
 )
-if(NOT MSVC)
-    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp2_52_scalar PRIVATE
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-    )
-else()
-    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp2_52_scalar PRIVATE /arch:AVX512)
-endif()
-
 add_test(poke_test_gf_${SVARIANT_LOWER}_fp2_52_scalar
     poke_test_gf_${SVARIANT_LOWER}_fp2_52_scalar)
 
@@ -235,14 +171,6 @@ target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar PRIVATE
     ${INC_PRECOMP_${SVARIANT_UPPER}}
     ${INC_PUBLIC}
 )
-
-if(NOT MSVC)
-    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar PRIVATE
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-    )
-else()
-    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar PRIVATE /arch:AVX512)
-endif()
 
 add_test(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar
     poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar 32)
@@ -260,14 +188,6 @@ target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar_fips PR
     ${INC_PUBLIC}
 )
 
-if(NOT MSVC)
-    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar_fips PRIVATE
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-    )
-else()
-    target_compile_options(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar_fips PRIVATE /arch:AVX512)
-endif()
-
 add_test(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar_fips
     poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar_fips 32)
 
@@ -284,14 +204,6 @@ target_include_directories(poke_bench_gf_${SVARIANT_LOWER}_fp4_mont_fips PRIVATE
     ${INC_PUBLIC}
 )
 
-if(NOT MSVC)
-    target_compile_options(poke_bench_gf_${SVARIANT_LOWER}_fp4_mont_fips PRIVATE
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-    )
-else()
-    target_compile_options(poke_bench_gf_${SVARIANT_LOWER}_fp4_mont_fips PRIVATE /arch:AVX512)
-endif()
-
 add_executable(poke_bench_gf_${SVARIANT_LOWER}_fp8_mont_fips bench_fp8_mont.c)
 target_link_libraries(poke_bench_gf_${SVARIANT_LOWER}_fp8_mont_fips ${LIB_GF_${SVARIANT_UPPER}})
 target_include_directories(poke_bench_gf_${SVARIANT_LOWER}_fp8_mont_fips PRIVATE
@@ -304,14 +216,6 @@ target_include_directories(poke_bench_gf_${SVARIANT_LOWER}_fp8_mont_fips PRIVATE
     ${INC_PRECOMP_${SVARIANT_UPPER}}
     ${INC_PUBLIC}
 )
-
-if(NOT MSVC)
-    target_compile_options(poke_bench_gf_${SVARIANT_LOWER}_fp8_mont_fips PRIVATE
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-    )
-else()
-    target_compile_options(poke_bench_gf_${SVARIANT_LOWER}_fp8_mont_fips PRIVATE /arch:AVX512)
-endif()
 
 add_executable(poke_bench_gf_${SVARIANT_LOWER}_fp_interfaces bench_fp_interfaces.c)
 target_link_libraries(poke_bench_gf_${SVARIANT_LOWER}_fp_interfaces ${LIB_GF_${SVARIANT_UPPER}})
@@ -326,14 +230,6 @@ target_include_directories(poke_bench_gf_${SVARIANT_LOWER}_fp_interfaces PRIVATE
     ${INC_PUBLIC}
 )
 
-if(NOT MSVC)
-    target_compile_options(poke_bench_gf_${SVARIANT_LOWER}_fp_interfaces PRIVATE
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-    )
-else()
-    target_compile_options(poke_bench_gf_${SVARIANT_LOWER}_fp_interfaces PRIVATE /arch:AVX512)
-endif()
-
 add_executable(poke_bench_gf_${SVARIANT_LOWER}_fp2_interfaces bench_fp2_interfaces.c)
 target_link_libraries(poke_bench_gf_${SVARIANT_LOWER}_fp2_interfaces ${LIB_GF_${SVARIANT_UPPER}})
 target_include_directories(poke_bench_gf_${SVARIANT_LOWER}_fp2_interfaces PRIVATE
@@ -347,14 +243,6 @@ target_include_directories(poke_bench_gf_${SVARIANT_LOWER}_fp2_interfaces PRIVAT
     ${INC_PUBLIC}
 )
 
-if(NOT MSVC)
-    target_compile_options(poke_bench_gf_${SVARIANT_LOWER}_fp2_interfaces PRIVATE
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-    )
-else()
-    target_compile_options(poke_bench_gf_${SVARIANT_LOWER}_fp2_interfaces PRIVATE /arch:AVX512)
-endif()
-
 add_executable(poke_bench_gf_${SVARIANT_LOWER}_fp2_vec_mul_sqr bench_fp2_vec_mul_sqr.c)
 target_link_libraries(poke_bench_gf_${SVARIANT_LOWER}_fp2_vec_mul_sqr ${LIB_GF_${SVARIANT_UPPER}})
 target_include_directories(poke_bench_gf_${SVARIANT_LOWER}_fp2_vec_mul_sqr PRIVATE
@@ -367,13 +255,5 @@ target_include_directories(poke_bench_gf_${SVARIANT_LOWER}_fp2_vec_mul_sqr PRIVA
     ${INC_PRECOMP_${SVARIANT_UPPER}}
     ${INC_PUBLIC}
 )
-
-if(NOT MSVC)
-    target_compile_options(poke_bench_gf_${SVARIANT_LOWER}_fp2_vec_mul_sqr PRIVATE
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-    )
-else()
-    target_compile_options(poke_bench_gf_${SVARIANT_LOWER}_fp2_vec_mul_sqr PRIVATE /arch:AVX512)
-endif()
 
 endif()

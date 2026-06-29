@@ -35,14 +35,6 @@ function(poke_lvl1_add_ref_test TEST_NAME SOURCE_FILE)
     target_include_directories(${TEST_TARGET} PRIVATE ${POKE_LVL1_TEST_INCLUDE_DIRS})
     target_link_libraries(${TEST_TARGET} ${POKE_LVL1_TEST_LIBS})
 
-    if(NOT MSVC)
-        target_compile_options(${TEST_TARGET} PRIVATE
-            -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-        )
-    else()
-        target_compile_options(${TEST_TARGET} PRIVATE /arch:AVX512)
-    endif()
-
     add_test(NAME ${TEST_TARGET} COMMAND ${TEST_TARGET} ${ARGN})
 endfunction()
 
@@ -52,14 +44,6 @@ function(poke_lvl1_add_opt_test TEST_NAME SOURCE_FILE)
     add_executable(${TEST_TARGET} ${POKEX_DIR}/test/${SOURCE_FILE})
     target_include_directories(${TEST_TARGET} PRIVATE ${POKE_LVL1_TEST_INCLUDE_DIRS})
     target_link_libraries(${TEST_TARGET} ${POKE_LVL1_TEST_LIBS})
-
-    if(NOT MSVC)
-        target_compile_options(${TEST_TARGET} PRIVATE
-            -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-        )
-    else()
-        target_compile_options(${TEST_TARGET} PRIVATE /arch:AVX512)
-    endif()
 
     add_test(NAME ${TEST_TARGET} COMMAND ${TEST_TARGET} ${ARGN})
 endfunction()
@@ -102,7 +86,7 @@ poke_lvl1_set_test_labels(xdbmul-protocol-input.test "poke;poke_lvl1;vector;ec-p
 poke_lvl1_add_opt_test(cubical-postmix-protocol-input.test cubical-postmix-protocol-input-test.c 2)
 if(NOT MSVC)
     target_link_options(cubical-postmix-protocol-input.test_${SVARIANT_LOWER} PRIVATE
-        -Wl,--wrap=cubical_ladder2x_m0_2x4x1x1w
+        -Wl,--wrap=cubical_ladder2x_2x4x1x1w
     )
 endif()
 poke_lvl1_set_test_labels(cubical-postmix-protocol-input.test "poke;poke_lvl1;vector;ec-protocol-shaped;opt")
@@ -128,8 +112,8 @@ set(VEC3ISOG_COMPARE_RENAMES
     "xDBLMUL_8x1x1x1w=xDBLMUL_8x1x1x1w_ecx_compare"
     "xMUL_8x1x1x1w=xMUL_8x1x1x1w_ecx_compare"
     "vec_biscalar_8x1w=vec_biscalar_8x1w_ecx_compare"
-    "cubical_ladder2x_svt_2x4x1x1w=cubical_ladder2x_svt_2x4x1x1w_ecx_compare"
-    "cubical_ladder2x_m0_2x4x1x1w=cubical_ladder2x_m0_2x4x1x1w_ecx_compare"
+    "cubical_ladder2x_2x4x1x1w=cubical_ladder2x_2x4x1x1w_ecx_compare"
+    "cubical_ladder2x_fused_2x4x1x1w=cubical_ladder2x_fused_2x4x1x1w_ecx_compare"
     "xDBLADD_2x4x1x1w=xDBLADD_2x4x1x1w_ecx_compare"
     "xDBLADD_2x4x1x1w_trace=xDBLADD_2x4x1x1w_trace_ecx_compare"
     "xADD_2x4x1x1w=xADD_2x4x1x1w_ecx_compare"
@@ -178,14 +162,6 @@ target_include_directories(vec3isog-protocol-diff.test_${SVARIANT_LOWER} PRIVATE
 target_link_libraries(vec3isog-protocol-diff.test_${SVARIANT_LOWER}
     ${POKE_LVL1_TEST_LIBS}
 )
-
-if(NOT MSVC)
-    target_compile_options(vec3isog-protocol-diff.test_${SVARIANT_LOWER} PRIVATE
-        -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-    )
-else()
-    target_compile_options(vec3isog-protocol-diff.test_${SVARIANT_LOWER} PRIVATE /arch:AVX512)
-endif()
 
 add_test(NAME vec3isog-protocol-diff.test_${SVARIANT_LOWER}
     COMMAND vec3isog-protocol-diff.test_${SVARIANT_LOWER} --fixture-only

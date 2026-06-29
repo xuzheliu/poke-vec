@@ -1196,7 +1196,7 @@ run_vector_ladders(ec_point_52t QnP[5],
     }
 
     // Jobs 8 and 9 form the fifth ratio and run through the production 2x M0 path.
-    cubical_ladder2x_m0_2x4x1x1w(&QnP[4],
+    cubical_ladder2x_2x4x1x1w(&QnP[4],
                                   &nP[4],
                                   &PnQ[4],
                                   &nQ[4],

@@ -560,8 +560,8 @@ main(int argc, char **argv)
     int inner_loops = DEFAULT_INNER_LOOPS;
     bench_input_t input;
     uint64_t scalar_runs[MAX_OUTER_LOOPS];
-    uint64_t svt_runs[MAX_OUTER_LOOPS];
-    uint64_t m0_runs[MAX_OUTER_LOOPS];
+    uint64_t ladder2x_runs[MAX_OUTER_LOOPS];
+    uint64_t fused_runs[MAX_OUTER_LOOPS];
     uint64_t direct_runs[MAX_OUTER_LOOPS];
     uint64_t scalar8_runs[MAX_OUTER_LOOPS];
     uint64_t ladder8_runs[MAX_OUTER_LOOPS];
@@ -580,16 +580,16 @@ main(int argc, char **argv)
     prepare_input(&input);
 
     const uint64_t scalar_checksum = bench_scalar_production_pairs(&input, outer_loops, inner_loops, scalar_runs);
-    const uint64_t svt_checksum = bench_cladder2x_production_pairs(&input, cubical_ladder2x_svt_2x4x1x1w, &input.A52, outer_loops, inner_loops, svt_runs);
-    const uint64_t m0_checksum = bench_cladder2x_production_pairs(&input, cubical_ladder2x_m0_2x4x1x1w, &input.A52, outer_loops, inner_loops, m0_runs);
+    const uint64_t ladder2x_checksum = bench_cladder2x_production_pairs(&input, cubical_ladder2x_2x4x1x1w, &input.A52, outer_loops, inner_loops, ladder2x_runs);
+    const uint64_t fused_checksum = bench_cladder2x_production_pairs(&input, cubical_ladder2x_fused_2x4x1x1w, &input.A52, outer_loops, inner_loops, fused_runs);
     const uint64_t direct_checksum = bench_cladder2x_production_pairs(&input, cubical_ladder2x_direct_2x4x1w, &input.A2452, outer_loops, inner_loops, direct_runs);
     const uint64_t scalar8_checksum = bench_scalar_8x_jobs(&input, outer_loops, inner_loops, scalar8_runs);
     const uint64_t ladder8_checksum = bench_cladder8x_production_jobs(&input, outer_loops, inner_loops, ladder8_runs);
 
     const double scalar_batch_median = median_per_batch(scalar_runs, outer_loops, inner_loops);
     const double scalar_ladder_median = scalar_batch_median / NLADDER_BATCH;
-    const double svt_batch_median = median_per_batch(svt_runs, outer_loops, inner_loops);
-    const double m0_batch_median = median_per_batch(m0_runs, outer_loops, inner_loops);
+    const double ladder2x_batch_median = median_per_batch(ladder2x_runs, outer_loops, inner_loops);
+    const double fused_batch_median = median_per_batch(fused_runs, outer_loops, inner_loops);
     const double direct_batch_median = median_per_batch(direct_runs, outer_loops, inner_loops);
     const double scalar8_batch_median = median_per_batch(scalar8_runs, outer_loops, inner_loops);
     const double scalar8_ladder_median = scalar8_batch_median / NLADDER_8X;
@@ -601,23 +601,23 @@ main(int argc, char **argv)
            THREE_FIVE_bitlen);
     printf("outer=%d inner=%d units=%s\n", outer_loops, inner_loops, BENCH_UNITS);
     printf("per_2x_bit is one production Weil pair per scalar bit; per_ladder_bit is one logical ladder per scalar bit\n");
-    printf("cladder2x_direct uses the direct biextension_vec.c loop over fp2_*_2x4x1w and A24.x; svt/m0 use curve.c internal reorderings and curve.A\n");
+    printf("cladder2x_direct uses the direct biextension_vec.c loop over fp2_*_2x4x1w and A24.x; cladder2x uses the curve.c packed-state path and curve.A\n");
     printf("cladder8x uses the first %d Weil pairs as %d directed ladder jobs and is normalized per logical ladder\n", NPAIR_8X, NLADDER_8X);
     print_row("ref_biext_2x",
               scalar_batch_median,
               average_per_batch(scalar_runs, outer_loops, inner_loops),
               scalar_ladder_median,
               scalar_checksum);
-    print_row("cladder2x_svt",
-              svt_batch_median,
-              average_per_batch(svt_runs, outer_loops, inner_loops),
+    print_row("cladder2x",
+              ladder2x_batch_median,
+              average_per_batch(ladder2x_runs, outer_loops, inner_loops),
               scalar_ladder_median,
-              svt_checksum);
-    print_row("cladder2x_m0",
-              m0_batch_median,
-              average_per_batch(m0_runs, outer_loops, inner_loops),
+              ladder2x_checksum);
+    print_row("cladder2x_fused",
+              fused_batch_median,
+              average_per_batch(fused_runs, outer_loops, inner_loops),
               scalar_ladder_median,
-              m0_checksum);
+              fused_checksum);
     print_row("cladder2x_direct",
               direct_batch_median,
               average_per_batch(direct_runs, outer_loops, inner_loops),

@@ -4,31 +4,10 @@ C99 implementation of POKE (point-based key exchange) and INKE
 (intermediate-curve-based key exchange), two isogeny-based PKE/KEM protocol
 families.
 
-The codebase is Clang-oriented and uses GMP for big integers, CMake for build
-orchestration, and SageMath/Python scripts for constant generation. It contains
-six parameter variants:
-
-- `poke_lvl1`, `poke_lvl3`, `poke_lvl5`
-- `inke_lvl1`, `inke_lvl3`, `inke_lvl5`
-
-The default build focuses on `poke_lvl1`. Additional POKE or INKE variants can
-still be requested explicitly with `POKE_ACTIVE_VARIANTS`. The optimized build
-currently targets POKE level 1 and includes RADIX-52/AVX-512 field helpers,
-vectorized curve kernels, parallel odd-Weil dlog routines, and packed HD
-theta-chain code.
-
-## Status
-
-| Area | Status |
-|------|--------|
-| Reference POKE/INKE | Explicitly selected variants build through `POKE_BUILD_TYPE=ref`. |
-| Optimized POKE | `poke_lvl1` only, selected with `POKE_BUILD_TYPE=opt`. |
-| Vector field/curve code | POKE lvl1 RADIX-52/AVX-512 path under `src/gf/opt`, `src/ec/opt`. |
-| HD theta optimization | POKE lvl1 packed theta-chain kernels under `src/hd/opt`. |
-| Other levels in opt build | Non-optimized variants remain on reference code paths. |
-
-AVX-512 optimized targets require hardware and toolchain support for the
-enabled instruction sets, including AVX-512IFMA.
+The repository uses CMake and Clang-oriented C99 builds. The default active
+variant is `poke_lvl1`. The optimized implementation currently focuses on
+POKE level 1 and uses RADIX-52/AVX-512 finite-field helpers, vector EC kernels,
+parallel odd-Weil dlog routines, and packed HD theta-chain code.
 
 ## Dependencies
 
@@ -37,125 +16,288 @@ enabled instruction sets, including AVX-512IFMA.
 - GMP development headers/library
 - SageMath for `precomp`
 - Python 3 for helper scripts and constant checks
+- AVX-512IFMA-capable hardware for optimized binaries
 
 On Debian/Ubuntu-style systems, install the system packages for Clang, CMake,
-GMP, Python 3, and SageMath. The repository also has
-`ENABLE_GMP_BUILD=ON` for downloading/building GMP through CMake when needed.
+GMP, Python 3, and SageMath. The repository also supports
+`ENABLE_GMP_BUILD=ON` if CMake should download and build GMP.
 
-## Build
+## Build From The Repository Root
 
-Reference build, default POKE lvl1 variant:
+Use separate build trees for reference and optimized builds. This keeps test
+paths and benchmark comparisons unambiguous.
+
+### Reference POKE lvl1
 
 ```bash
-cmake -S . -B build-ref -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DPOKE_BUILD_TYPE=ref
+cmake -S . -B build-ref \
+  -DCMAKE_C_COMPILER=clang \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DPOKE_BUILD_TYPE=ref \
+  -DPOKE_ACTIVE_VARIANTS=poke_lvl1
+
 cmake --build build-ref --target precomp
 cmake --build build-ref
 ```
 
-Reference build with all historical variants:
+### Optimized POKE lvl1
 
 ```bash
-cmake -S . -B build-ref-all -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DPOKE_BUILD_TYPE=ref -DPOKE_ACTIVE_VARIANTS="poke_lvl1;poke_lvl3;poke_lvl5;inke_lvl1;inke_lvl3;inke_lvl5"
+cmake -S . -B build-opt \
+  -DCMAKE_C_COMPILER=clang \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DPOKE_BUILD_TYPE=opt \
+  -DPOKE_ACTIVE_VARIANTS=poke_lvl1
+
+cmake --build build-opt --target precomp
+cmake --build build-opt
+```
+
+The optimized build requires AVX-512IFMA support. If the host CPU does not
+support the enabled instruction set, optimized tests may fail with illegal
+instruction errors.
+
+### Other Variants
+
+The supported variant list is:
+
+```text
+poke_lvl1;poke_lvl3;poke_lvl5;inke_lvl1;inke_lvl3;inke_lvl5
+```
+
+For a broader reference build:
+
+```bash
+cmake -S . -B build-ref-all \
+  -DCMAKE_C_COMPILER=clang \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DPOKE_BUILD_TYPE=ref \
+  -DPOKE_ACTIVE_VARIANTS="poke_lvl1;poke_lvl3;poke_lvl5;inke_lvl1;inke_lvl3;inke_lvl5"
+
 cmake --build build-ref-all --target precomp
 cmake --build build-ref-all
 ```
 
-Optimized POKE lvl1 build:
+Optimized non-lvl1 variants currently fall back to reference code paths or are
+not the main supported opt target.
+
+## Smoke Tests
+
+List tests before running a large filter:
 
 ```bash
-cmake -S . -B build -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DPOKE_BUILD_TYPE=opt
-cmake --build build --target precomp
-cmake --build build
+ctest --test-dir build-ref -N
+ctest --test-dir build-opt -N
 ```
 
-POKE lvl1 GF-only RADIX-52 backend experiment:
-
-```bash
-cmake -S . -B build-gf52 -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DPOKE_LVL1_GF_BACKEND=modarith52
-cmake --build build-gf52 --target precomp
-cmake --build build-gf52
-```
-
-`POKE_LVL1_GF_BACKEND=modarith52` intentionally stops after GF targets and does
-not build EC, id2iso, HD, or protocol targets.
-
-`POKE_ACTIVE_VARIANTS` is a semicolon-separated subset of
-`poke_lvl1;poke_lvl3;poke_lvl5;inke_lvl1;inke_lvl3;inke_lvl5`. The default is
-`poke_lvl1`, so INKE is not built unless it is requested explicitly.
-
-## Tests
-
-Run all tests in a build directory:
+Run all reference tests for the active variants:
 
 ```bash
 ctest --test-dir build-ref --output-on-failure
 ```
 
-Reference protocol smoke and KEM tests for the active variants:
+Run the main optimized lvl1 smoke set:
 
 ```bash
-ctest --test-dir build-ref --output-on-failure -R "poke-test|poke-kem-test"
+ctest --test-dir build-opt --output-on-failure -R "poke-test_poke_lvl1|poke-kem-test_poke_lvl1|vec-ec.test_poke_lvl1|dlog-weil-parallel.test_poke_lvl1|hd-generic-step.test_poke_lvl1|hd-gluing-step.test_poke_lvl1"
 ```
 
-The `poke-test` and `poke-kem-test` target names cover both POKE and INKE
-variants, for example `poke-test_inke_lvl1`.
-
-Optimized POKE lvl1 correctness set:
+Run every registered optimized test:
 
 ```bash
-ctest --test-dir build --output-on-failure -R "poke-test_poke_lvl1|poke-kem-test_poke_lvl1|vec-ec.test_poke_lvl1|ladder3pt-compare.test_poke_lvl1|biscalar-8x.test_poke_lvl1|cubical-ladder2x-weil.test_poke_lvl1|cubical-ladder8x.test_poke_lvl1|dlog-weil-parallel.test_poke_lvl1|hd-gluing-step.test_poke_lvl1|hd-generic-step.test_poke_lvl1|xmul-4way-protocol.test_poke_lvl1|xdbmul-protocol-input.test_poke_lvl1|cubical-postmix-protocol-input.test_poke_lvl1|poke-vxadd-xadd.test_poke_lvl1|poke-encrypt-vec-layout.test_poke_lvl1|poke-encrypt-vec-tail.test_poke_lvl1|poke-encrypt-biscalar-tail.test_poke_lvl1|poke-encrypt-full-diff.test_poke_lvl1|poke-encrypt-comparison.test_poke_lvl1"
+ctest --test-dir build-opt --output-on-failure
 ```
 
-Common direct test commands:
+Run whitespace checks before committing:
+
+```bash
+git diff --check
+```
+
+## Key Test And Benchmark Entry Points
+
+### `poke-test.c` Protocol Test
+
+This is the main POKE protocol smoke test and protocol benchmark harness. The
+same source file is used by both reference and optimized builds.
+
+Source and registration:
+
+```text
+src/poke/ref/pokex/test/poke-test.c
+src/poke/ref/poke_lvl1/test/CMakeLists.txt
+src/poke/opt/poke_lvl1/test/CMakeLists.txt
+```
+
+CTest:
+
+```bash
+ctest --test-dir build-ref --output-on-failure -R "^poke-test_poke_lvl1$"
+ctest --test-dir build-opt --output-on-failure -R "^poke-test_poke_lvl1$"
+```
+
+Direct runs from the repository root:
 
 ```bash
 ./build-ref/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100
-./build/src/poke/opt/poke_lvl1/test/poke-test_poke_lvl1 100
-./build/src/ec/opt/poke_lvl1/test/dlog-weil-parallel-bench_poke_lvl1 20 30
-./build/src/hd/opt/hd-generic-step.test_poke_lvl1 400 30
+./build-opt/src/poke/opt/poke_lvl1/test/poke-test_poke_lvl1 100
 ```
 
-## Performance
+The argument is the loop count. The binary prints average cycle rows and median
+cycle rows for `keygen`, `encrypt`, `decrypt`, and `total`.
 
-The authoritative benchmark record is [performance.md](performance.md). The
-headline measurements there use `BENCH_UNITS=cycles`, `CMAKE_BUILD_TYPE=Release`,
-and pinned-core runs with `taskset -c 8` unless a section says otherwise.
+### HD `(2,2)` Isogeny Chain
 
-Benchmark quickstart from the repository root:
+The optimized HD chain code is built into the opt HD target and tested through
+`hd-generic-step.test_poke_lvl1`.
+
+Source and registration:
+
+```text
+src/hd/opt/hdx/chain.c
+src/hd/opt/hdx/generic_step.c
+src/hd/opt/hdx/test/generic-step-test.c
+src/hd/opt/CMakeLists.txt
+```
+
+CTest:
 
 ```bash
-cmake -S . -B build -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DPOKE_BUILD_TYPE=opt
-cmake --build build --target precomp
-cmake --build build
-
-taskset -c 8 ./build/src/poke/opt/poke_lvl1/test/poke-test_poke_lvl1 100
-taskset -c 8 ./build/src/ec/opt/poke_lvl1/test/dlog-weil-parallel-bench_poke_lvl1 20 30
-taskset -c 8 ./build/src/hd/opt/hd-generic-step.test_poke_lvl1 400 30
+ctest --test-dir build-opt --output-on-failure -R "^hd-generic-step.test_poke_lvl1$"
 ```
 
-Current POKE lvl1 protocol headline, from the 2026-06-02 refresh:
+Direct benchmark-style run:
 
-| Operation | scalar/ref cycles/op | vector/opt cycles/op | speedup |
-|-----------|---------------------:|----------------------:|--------:|
-| keygen | 159675430.96 | 42101483.67 | 3.79x |
-| encrypt | 39645676.12 | 7755697.29 | 5.11x |
-| decrypt | 57498540.60 | 14749660.14 | 3.90x |
-| keygen+encrypt+decrypt | 256819647.68 | 64606841.10 | 3.98x |
+```bash
+taskset -c 0 ./build-opt/src/hd/opt/hd-generic-step.test_poke_lvl1 400 30
+```
 
-Selected lower-layer results from the latest local performance notes:
+The first argument is the general repetition count. The second argument is the
+theta-chain repetition count. For `(2,2)` chain comparisons, inspect output
+lines such as:
 
-| Component | Result |
-|-----------|--------|
-| `fp2_mul_8x1x1w` | 5.63x speedup vs scalar `fp2_mul`. |
-| `fp2_sqr_8x1x1w` | 6.13x speedup vs scalar `fp2_sqr`. |
-| `cladder2x_m0` | 4.98x speedup vs scalar two-ladder odd-Weil fixture. |
-| `vec_3isog_strategy` | 3.41x speedup vs scalar `ec_eval_three` on the measured fixture. |
-| `theta_chain_compute1x` + writeback | 5.25x speedup vs cached scalar HD oracle. |
-| `ec_dlog_weil_5` pairing-parallel | 3.14x speedup vs scalar ref routine. |
-| `ec_dlog_weil_35` pairing-parallel | 3.71x speedup vs scalar ref routine. |
+```text
+hd chain_compute
+hd chain_ref_split
+hd chain_compute_fixed52
+hd chain_compute_kernel_normalized
+hd chain_strategy22_compare
+hd chain_compute_stages
+hd chain_compute_fullprep
+```
 
-Before publishing or comparing small deltas, rerun the relevant benchmark from
-`performance.md`; several microbenchmarks are sensitive to scheduling noise.
+### `ec_dlog_weil_parallel`
+
+The optimized odd-Weil dlog implementation is under `src/ec/opt/vec_ecx`.
+There is both a correctness test and a direct ref-vs-opt benchmark.
+
+Source and registration:
+
+```text
+src/ec/opt/vec_ecx/dlog_weil_parallel.c
+src/ec/opt/poke_lvl1/test/dlog-weil-parallel-test.c
+src/ec/opt/poke_lvl1/test/dlog-weil-parallel-bench.c
+src/ec/opt/poke_lvl1/test/CMakeLists.txt
+```
+
+CTest:
+
+```bash
+ctest --test-dir build-opt --output-on-failure -R "^dlog-weil-parallel.test_poke_lvl1$"
+```
+
+Direct benchmark:
+
+```bash
+taskset -c 0 ./build-opt/src/ec/opt/poke_lvl1/test/dlog-weil-parallel-bench_poke_lvl1 20 30
+```
+
+The arguments are `outer_loops` and `inner_loops`. The benchmark prints rows
+for `ref_ec_dlog_weil_5`, `opt_ec_dlog_weil_5_pairing_parallel`,
+`ref_ec_dlog_weil_35`, and `opt_ec_dlog_weil_35_pairing_parallel`, plus
+breakdown rows for the `fp2_dlog_*_4x_only` and `mp4_reconstruct_*` pieces.
+
+### Finite Field And Vector Field Tests
+
+The POKE lvl1 GF target includes the scalar reference backend plus the opt
+RADIX-52/AVX-512 helper code used by EC/HD. Some GF tests live under
+`src/gf/ref/poke_lvl1/test` even when they exercise optimized vector routines.
+
+Source and registration:
+
+```text
+src/gf/ref/poke_lvl1/test/CMakeLists.txt
+src/gf/ref/poke_lvl1/test/test_fp_backend.c
+src/gf/ref/poke_lvl1/test/test_fp8_vec_scalar.c
+src/gf/ref/poke_lvl1/test/test_fp2_2x4x1_vec_scalar.c
+src/gf/ref/poke_lvl1/test/test_fp2_8x1x1w_mul_2rdc.c
+src/gf/ref/poke_lvl1/test/test_fp2_4x2x1w_mul_1rdc.c
+src/gf/ref/poke_lvl1/test/test_fp2_52_scalar.c
+src/gf/ref/poke_lvl1/test/bench_fp_interfaces.c
+src/gf/ref/poke_lvl1/test/bench_fp2_interfaces.c
+src/gf/ref/poke_lvl1/test/bench_fp2_vec_mul_sqr.c
+src/gf/opt/poke_lvl1/fp431_vec.c
+src/gf/opt/gfx/fp2_52.c
+src/gf/opt/gfx/fp2_vec.c
+```
+
+CTest:
+
+```bash
+ctest --test-dir build-opt --output-on-failure -R "poke_test_gf_poke_lvl1"
+```
+
+Focused finite-field benchmark:
+
+```bash
+taskset -c 0 ./build-opt/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_vec_mul_sqr 20 100000
+```
+
+The arguments are `outer_loops` and `inner_loops`. The output reports
+`call_med`, `call_avg`, normalized `fp2_med`, `fp2_avg`, and `vs_ref` for the
+scalar and vector `Fp2` multiply/square paths.
+
+Other useful GF benchmark binaries:
+
+```bash
+taskset -c 0 ./build-opt/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp_backend
+taskset -c 0 ./build-opt/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp_interfaces
+taskset -c 0 ./build-opt/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_interfaces
+taskset -c 0 ./build-opt/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp4_mont_fips
+taskset -c 0 ./build-opt/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp8_mont_fips
+```
+
+## Ref-vs-Opt Benchmark Workflow
+
+Use Release builds, pin to one CPU, keep loop counts identical, and compare
+median rows. The examples below use CPU 0; choose another isolated core if that
+is better on the host.
+
+### Protocol Total Comparison
+
+```bash
+taskset -c 0 ./build-ref/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 1000
+taskset -c 0 ./build-opt/src/poke/opt/poke_lvl1/test/poke-test_poke_lvl1 1000
+```
+
+Compare the `total median` rows. The same `poke-test.c` harness is used on both
+sides, so this is the main protocol-level scalar/ref vs vector/opt comparison.
+
+### Lower-Layer Comparisons
+
+```bash
+taskset -c 0 ./build-opt/src/ec/opt/poke_lvl1/test/dlog-weil-parallel-bench_poke_lvl1 20 30
+taskset -c 0 ./build-opt/src/hd/opt/hd-generic-step.test_poke_lvl1 400 30
+taskset -c 0 ./build-opt/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_vec_mul_sqr 20 100000
+```
+
+These lower-layer benchmarks already print ref-vs-opt or `vs_ref` rows inside
+the optimized build. Use them when investigating EC dlog, HD `(2,2)` chain, or
+finite-field vector kernel changes.
+
+Record publishable numbers in [performance.md](performance.md), including the
+date, CPU pinning, loop counts, build type, and exact command if the benchmark
+boundary is not obvious.
 
 ## Project Layout
 
@@ -165,12 +307,12 @@ design/               Design notes, cleanup notes, and opt implementation notes
 scripts/              SageMath/Python constant-generation scripts
 src/common/           AES, FIPS202, RNG, timing helpers
 src/intbig/           GMP wrapper (`ibz_t`, `ibq_t`)
-src/gf/ref/           Reference finite-field implementation
+src/gf/ref/           Reference finite-field implementation and GF tests
 src/gf/opt/           POKE lvl1 RADIX-52/AVX-512 field helpers
 src/ec/ref/           Reference Montgomery curves, isogenies, biextension
 src/ec/opt/           POKE lvl1 vector curve and odd-Weil dlog code
 src/hd/ref/           Reference theta/HD isogenies
-src/hd/opt/           POKE lvl1 packed theta-chain kernels
+src/hd/opt/           POKE lvl1 packed theta-chain kernels and tests
 src/quaternion/       Quaternion algebra, ideals, LLL
 src/klpt/             KLPT ideal decomposition
 src/id2iso/           Ideal-to-isogeny translation
@@ -179,13 +321,10 @@ src/poke/opt/         Optimized POKE lvl1 protocol path
 src/precomp/ref/      Generated per-variant constants
 ```
 
-Detailed design notes for lazy reduction, EC opt, and HD opt live under
-`design/`.
-
 ## Constant Generation
 
-Generated constants are committed under `src/precomp/ref/<variant>/`. Regenerate
-them after editing parameters or generation scripts:
+Generated constants are committed under `src/precomp/ref/<variant>/`.
+Regenerate them after editing parameters or generation scripts:
 
 ```bash
 cmake --build build-ref --target precomp
@@ -194,7 +333,7 @@ python3 verify_constants.py
 
 Do not edit generated constant `.c` or `.h` files by hand.
 
-## Important Implementation Notes
+## Implementation Notes
 
 - Field elements are stored in Montgomery representation internally.
 - Scalar field code generally uses RADIX-64; optimized lvl1 vector code uses

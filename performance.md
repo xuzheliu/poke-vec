@@ -65,7 +65,7 @@ square through the multiplication kernel, a 9.15% median-cycle reduction.
 Command:
 `taskset -c 0 ./build-opt/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_interfaces 100000 32`
 
-Measured on 2026-06-26. The scalar and vector rows use the same fixed generated
+Measured on 2026-06-28. The scalar and vector rows use the same fixed generated
 `fp2` inputs, converted into each interface layout. The public
 `fp2_mul_8x1x1w` and `fp2_mul_4x2x1w` rows use the fused product/REDC kernels.
 
@@ -76,41 +76,41 @@ one bottom-level `fp8_montgomery_mul`; sqr uses a dedicated square path computin
 
 | op | interface | logical `fp2` lanes | call median | per-`fp2` median | scalar baseline | speedup vs scalar |
 |---|---|---:|---:|---:|---:|---:|
-| add | `fp2_add` | 1 | 42.34 | 42.34 | 42.34 | 1.00x |
-| add | `fp2_add_8x1x1w` | 8 | 70.55 | 8.82 | 42.34 | 4.80x |
-| add | `fp2_add_2x4x1w` | 2 | 54.32 | 27.16 | 42.34 | 1.56x |
-| sub | `fp2_sub` | 1 | 38.86 | 38.86 | 38.86 | 1.00x |
-| sub | `fp2_sub_8x1x1w` | 8 | 88.11 | 11.01 | 38.86 | 3.53x |
-| sub | `fp2_sub_2x4x1w` | 2 | 58.60 | 29.30 | 38.86 | 1.33x |
-| mul | `fp2_mul` | 1 | 532.36 | 532.36 | 532.36 | 1.00x |
-| mul | `fp2_mul_8x1x1w` | 8 | 561.74 | 70.22 | 532.36 | 7.58x |
-| mul | `fp2_mul_4x2x1w` | 4 | 278.62 | 69.66 | 532.36 | 7.64x |
-| mul | `fp2_mul_2x4x1w` | 2 | 271.97 | 135.98 | 532.36 | 3.91x |
-| mul | `fp2_mul_2x2x2w` | 2 | 358.96 | 179.48 | 532.36 | 2.97x |
-| sqr | `fp2_sqr` | 1 | 334.19 | 334.19 | 334.19 | 1.00x |
-| sqr | `fp2_sqr_8x1x1w` | 8 | 434.20 | 54.27 | 334.19 | 6.16x |
-| sqr | `fp2_sqr_4x2x1w` | 4 | 272.52 | 68.13 | 334.19 | 4.91x |
-| sqr | `fp2_sqr_2x4x1w` | 2 | 276.25 | 138.12 | 334.19 | 2.42x |
-| sqr | `fp2_sqr_2x2x2w` | 2 | 337.56 | 168.78 | 334.19 | 1.98x |
+| add | `fp2_add` | 1 | 49.27 | 49.27 | 49.27 | 1.00x |
+| add | `fp2_add_8x1x1w` | 8 | 66.01 | 8.25 | 49.27 | 5.97x |
+| add | `fp2_add_2x4x1w` | 2 | 55.11 | 27.55 | 49.27 | 1.79x |
+| sub | `fp2_sub` | 1 | 43.20 | 43.20 | 43.20 | 1.00x |
+| sub | `fp2_sub_8x1x1w` | 8 | 89.19 | 11.15 | 43.20 | 3.87x |
+| sub | `fp2_sub_2x4x1w` | 2 | 58.63 | 29.31 | 43.20 | 1.47x |
+| mul | `fp2_mul` | 1 | 566.62 | 566.62 | 566.62 | 1.00x |
+| mul | `fp2_mul_8x1x1w` | 8 | 517.22 | 64.65 | 566.62 | 8.76x |
+| mul | `fp2_mul_4x2x1w` | 4 | 278.03 | 69.51 | 566.62 | 8.15x |
+| mul | `fp2_mul_2x4x1w` | 2 | 272.63 | 136.31 | 566.62 | 4.16x |
+| mul | `fp2_mul_2x2x2w` | 2 | 361.55 | 180.78 | 566.62 | 3.13x |
+| sqr | `fp2_sqr` | 1 | 352.25 | 352.25 | 352.25 | 1.00x |
+| sqr | `fp2_sqr_8x1x1w` | 8 | 436.94 | 54.62 | 352.25 | 6.45x |
+| sqr | `fp2_sqr_4x2x1w` | 4 | 273.60 | 68.40 | 352.25 | 5.15x |
+| sqr | `fp2_sqr_2x4x1w` | 2 | 280.40 | 140.20 | 352.25 | 2.51x |
+| sqr | `fp2_sqr_2x2x2w` | 2 | 341.56 | 170.78 | 352.25 | 2.06x |
 
 ### `fp2` 4x/8x multiplication and square focused benchmark
 
 Command:
 `taskset -c 0 ./build-opt/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_vec_mul_sqr`
 
-Measured on 2026-06-26. This focused benchmark keeps only
+Measured on 2026-06-28. This focused benchmark keeps only
 `fp2_mul/sqr_4x2x1w` and `fp2_mul/sqr_8x1x1w` against the current ref scalar
 `fp2_mul/fp2_sqr` baseline in the same binary. The vector rows divide each
 packed call by the active logical `fp2` lanes.
 
 | op | implementation | lanes | call median | call average | per-`fp2` median | per-`fp2` average | speedup vs ref scalar |
 |---|---|---:|---:|---:|---:|---:|---:|
-| mul | `fp2_mul` | 1 | 504.89 | 505.51 | 504.89 | 505.51 | 1.00x |
-| mul | `fp2_mul_4x2x1w` | 4 | 282.67 | 282.72 | 70.67 | 70.68 | 7.14x |
-| mul | `fp2_mul_8x1x1w` | 8 | 523.16 | 539.39 | 65.40 | 67.42 | 7.72x |
-| sqr | `fp2_sqr` | 1 | 334.49 | 333.77 | 334.49 | 333.77 | 1.00x |
-| sqr | `fp2_sqr_4x2x1w` | 4 | 272.50 | 281.83 | 68.13 | 70.46 | 4.91x |
-| sqr | `fp2_sqr_8x1x1w` | 8 | 429.91 | 432.27 | 53.74 | 54.03 | 6.22x |
+| mul | `fp2_mul` | 1 | 498.13 | 513.42 | 498.13 | 513.42 | 1.00x |
+| mul | `fp2_mul_4x2x1w` | 4 | 277.17 | 275.49 | 69.29 | 68.87 | 7.19x |
+| mul | `fp2_mul_8x1x1w` | 8 | 530.09 | 528.74 | 66.26 | 66.09 | 7.52x |
+| sqr | `fp2_sqr` | 1 | 344.18 | 342.63 | 344.18 | 342.63 | 1.00x |
+| sqr | `fp2_sqr_4x2x1w` | 4 | 276.82 | 280.30 | 69.20 | 70.07 | 4.97x |
+| sqr | `fp2_sqr_8x1x1w` | 8 | 445.94 | 445.52 | 55.74 | 55.69 | 6.17x |
 
 ## Layer 2: curve / cubical ladder
 
@@ -120,12 +120,12 @@ Correctness test:
 `ctest -V -R cubical-ladder2x-weil.test_poke_lvl1`
 
 Command:
-`taskset -c 8 ./build-opt/src/ec/opt/poke_lvl1/test/cubical-ladder2x-bench_poke_lvl1 30 50`
+`taskset -c 0 ./build-opt/src/ec/opt/poke_lvl1/test/cubical-ladder2x-bench_poke_lvl1 30 50`
 
-Measured on 2026-06-10. Results are the median of five pinned-core runs. Scalar
-and vector rows use the same production-shaped `ec_dlog_weil_35` fixture; the
-comparison is at the cubical-ladder batch boundary, before final scalar dlog or
-Weil-ratio assembly.
+Measured on 2026-06-28. The binary reports the median across 30 pinned-core
+outer runs. Scalar and vector rows use the same production-shaped
+`ec_dlog_weil_35` fixture; the comparison is at the cubical-ladder batch
+boundary, before final scalar dlog or Weil-ratio assembly.
 
 One measured batch contains 5 production `ec_dlog_weil_35` Weil pairs, i.e. 10
 logical `THREE_FIVE_pF` cubical ladders, with `THREE_FIVE_bitlen=299`.
@@ -134,18 +134,18 @@ logical ladder per scalar bit.
 
 Reference cladder rows use scalar `biext_ladder` over the same directed jobs.
 `cladder2x_direct` is the comparison-only direct `biextension_vec.c` loop over
-`fp2_*_2x4x1w` and `A24.x`; `svt`/`m0` use the internally reordered `curve.c`
-paths and `curve.A`. The 8x rows measure the production 8x front-end boundary
+`fp2_*_2x4x1w` and `A24.x`; `cladder2x` uses the internally reordered `curve.c`
+path and `curve.A`. The 8x rows measure the production 8x front-end boundary
 used for the first four Weil pairs inside `ec_dlog_weil_*_pairing_parallel`.
 
 | cladder path | batch shape | batch median | per-2x bit | per-ladder bit | speedup vs matching ref | cycle reduction vs matching ref |
 |---|---|---:|---:|---:|---:|---:|
-| `ref_biext_2x` | 5 Weil pairs / 10 ladders | 21546247.28 | 14412.21 | 7206.10 | 1.000x | 0.00% |
-| `cladder2x_svt` | 5 Weil pairs / 10 ladders | 4371225.12 | 2923.90 | 1461.95 | 4.929x | 79.71% |
-| `cladder2x_m0` | 5 Weil pairs / 10 ladders | 4365547.92 | 2920.10 | 1460.05 | 4.936x | 79.74% |
-| `cladder2x_direct` | 5 Weil pairs / 10 ladders | 6903988.48 | 4618.05 | 2309.03 | 3.121x | 67.96% |
-| `ref_biext_8x` | 4 Weil pairs / 8 ladders | 17470198.02 | n/a | 7303.59 | 1.000x | 0.00% |
-| `cladder8x` | 4 Weil pairs / 8 ladders | 2785120.32 | n/a | 1164.35 | 6.273x | 84.06% |
+| `ref_biext_2x` | 5 Weil pairs / 10 ladders | 22580197.88 | 15103.81 | 7551.91 | 1.000x | 0.00% |
+| `cladder2x` | 5 Weil pairs / 10 ladders | 3904455.16 | 2611.68 | 1305.84 | 5.783x | 82.71% |
+| `cladder2x_fused` | 5 Weil pairs / 10 ladders | 3861811.04 | 2583.15 | 1291.58 | 5.847x | 82.90% |
+| `cladder2x_direct` | 5 Weil pairs / 10 ladders | 6887817.24 | 4607.24 | 2303.62 | 3.278x | 69.50% |
+| `ref_biext_8x` | 4 Weil pairs / 8 ladders | 17939260.40 | n/a | 7499.69 | 1.000x | 0.00% |
+| `cladder8x` | 4 Weil pairs / 8 ladders | 2366690.54 | n/a | 989.42 | 7.580x | 86.81% |
 
 ### `curve.c` 3-isogeny chain evaluation
 
@@ -168,9 +168,9 @@ Correctness test:
 `ctest -V -R "vec-ec.test_poke_lvl1"`
 
 Command:
-`taskset -c 8 ./build/src/ec/opt/poke_lvl1/test/xmul-vector-bench_poke_lvl1`
+`taskset -c 0 ./build-opt/src/ec/opt/poke_lvl1/test/xmul-vector-bench_poke_lvl1 20 10`
 
-Measured on 2026-06-01. The benchmark fixture is
+Measured on 2026-06-28. The benchmark fixture is
 `E0`, `POWER_OF_2=128`, and `outer=20 inner=10`. Rows measure the native
 interface call cost after benchmark-local input setup. The current benchmark
 rows expose the 2-way, 4-way, 8-way, and `xMULv3` interfaces that are actually
@@ -178,24 +178,32 @@ built in this tree. The `xMULv3` row also computes the successor `[s+1]P`, so it
 is only directly comparable when the caller can use that ABI or can ignore the
 extra outputs.
 
-| interface | logical points/call | median total | average total | median/point | average/point |
-|---|---:|---:|---:|---:|---:|
-| `scalar_xMULv2_1x` | 1 | 706169.20 | n/a | 706169.20 | n/a |
-| `xMUL_2x4x1x1w` | 2 | 263693.40 | n/a | 131846.70 | n/a |
-| `xMUL_4x2x1x1w` | 4 | 584044.80 | n/a | 146011.20 | n/a |
-| `xMUL_8x1x1x1w` | 8 | 999939.60 | n/a | 124992.45 | n/a |
-| `xMULv3_4x2x1x1w+succ` | 4 | 587614.80 | n/a | 146903.70 | n/a |
+| interface | logical points/call | median total | average total | median/point | average/point | speedup vs scalar 1x |
+|---|---:|---:|---:|---:|---:|---:|
+| `scalar_xMULv2_1x` | 1 | 726347.20 | 765364.74 | 726347.20 | 765364.74 | 1.00x |
+| `xMUL_2x4x1x1w` | 2 | 224382.40 | 224095.50 | 112191.20 | 112047.75 | 6.47x |
+| `xMUL_4x2x1x1w` | 4 | 418980.40 | 423717.28 | 104745.10 | 105929.32 | 6.93x |
+| `xMUL_8x1x1x1w` | 8 | 810635.00 | 817373.84 | 101329.38 | 102171.73 | 7.17x |
+| `xMULv3_4x2x1x1w+succ` | 4 | 419307.20 | 422871.22 | 104826.80 | 105717.80 | 6.93x |
 
-Partial-batch choice from these median totals:
+### Three-point ladder vector interface
 
-| useful instances | preferred plain-`xMUL` composition | estimated total | estimated useful-point cost | note |
-|---:|---|---:|---:|---|
-| 3 | `2 * xMUL_2x4x1x1w` with one dummy lane | 527386.80 | 175795.60 | Best for three arbitrary scalars. One padded `xMUL_8x1x1x1w` costs 999939.60. |
-| 6 | `3 * xMUL_2x4x1x1w` | 791080.20 | 131846.70 | Cheaper than one padded `xMUL_8x1x1x1w` at 999939.60; use 8x if a single packed call is simpler or input layout is already 8-lane. |
+Correctness check:
+`ladder3pt-vector-bench_poke_lvl1` validates `ladder3pt_2x4x1x1w` against
+two scalar `ec_ladder3pt` calls before timing.
 
-If the caller needs `[s+1]P` as well, or can use the `xMULv3` two-scalar ABI,
-one padded `xMULv3_4x2x1x1w` call is the fastest measured 3-instance option
-(587614.80 total, 195871.60 per useful point).
+Command:
+`taskset -c 0 ./build-opt/src/ec/opt/poke_lvl1/test/ladder3pt-vector-bench_poke_lvl1 20 10`
+
+Measured on 2026-06-28. The fixture uses `E0`, `BASIS_THREE`, and
+`NWORDS_FIELD * RADIX = 448` scalar bits. The vector row computes two
+three-point ladders with swapped `P`/`Q` inputs in one call.
+
+| interface | logical outputs/call | median total | average total | median/output | average/output | speedup vs `ec_ladder3pt_1x` |
+|---|---:|---:|---:|---:|---:|---:|
+| `ec_ladder3pt_1x` | 1 | 2340412.40 | 2360991.43 | 2340412.40 | 2360991.43 | 1.00x |
+| `ec_ladder3pt_2calls` | 2 | 4680773.20 | 4764694.21 | 2340386.60 | 2382347.10 | 1.00x |
+| `ladder3pt_2x4x1x1w` | 2 | 795598.40 | 795806.06 | 397799.20 | 397903.03 | 5.88x |
 
 ### x-only double-scalar multiplication vector interfaces
 
@@ -204,9 +212,9 @@ Correctness check:
 `xDBLMUL_bounded()` before timing.
 
 Command:
-`taskset -c 8 ./build/src/ec/opt/poke_lvl1/test/xdbmul-vector-bench_poke_lvl1 20 10`
+`taskset -c 0 ./build-opt/src/ec/opt/poke_lvl1/test/xdbmul-vector-bench_poke_lvl1 20 10`
 
-Measured on 2026-06-01. The benchmark fixture is
+Measured on 2026-06-28. The benchmark fixture is
 `E0`, `POWER_OF_2=128`, and `outer=20 inner=10`. Rows measure the native
 interface call cost after benchmark-local input setup. For `xDBLMUL_2x4x1x1w`,
 the batch inversion, point normalization, `P+Q`, and affine `A/C` preparation
@@ -217,40 +225,18 @@ the timed function receives only the package. `xDBLMUL_4x_active1` and
 `xDBLMUL_4x_active2` still execute the same 4-way implementation, but the
 reported useful-lane cost only charges one or two checked output lanes.
 
-| interface | logical outputs/call | median total | average total | median/output | average/output |
-|---|---:|---:|---:|---:|---:|
-| `scalar_xDBLMUL_1x` | 1 | 1046182.00 | n/a | 1046182.00 | n/a |
-| `scalar_xDBLMUL_2x` | 2 | 2134893.20 | n/a | 1067446.60 | n/a |
-| `xDBLMUL_1x_4x2x1w` | 1 | 330763.40 | n/a | 330763.40 | n/a |
-| `xDBLMUL_1x4x2x1w` | 1 | 231161.60 | n/a | 231161.60 | n/a |
-| `xDBLMUL_2x_4x2x1w` | 2 | 609421.20 | n/a | 304710.60 | n/a |
-| `xDBLMUL_2x4x1x1w` | 2 | 384233.20 | n/a | 192116.60 | n/a |
-| `xDBLMUL_4x_active1` | 1 | 958572.80 | n/a | 958572.80 | n/a |
-| `xDBLMUL_4x_active2` | 2 | 1006370.50 | n/a | 503185.25 | n/a |
-| `xDBLMUL_4x` | 4 | 1005225.40 | n/a | 251306.35 | n/a |
-| `vec_biscalar_8x1w` | 8 | 1582574.60 | n/a | 197821.83 | n/a |
-
-In this run, the package-only hot `xDBLMUL_1x4x2x1w` schedule is `1.43x`
-faster than the existing `xDBLMUL_1x_4x2x1w` one-output interface by median
-total cycles (330763.40 / 231161.60), and `1.66x` lower latency than using one
-normalized two-output `xDBLMUL_2x4x1x1w` call for a single useful instance
-(384233.20 / 231161.60). For paired instances, `xDBLMUL_2x4x1x1w` remains the
-better useful-output row at 192116.60 cycles/output. The normalized hot
-`xDBLMUL_2x4x1x1w` schedule is `1.59x` faster than the existing
-`xDBLMUL_2x_4x2x1w` two-output interface by median total cycles
-(609421.20 / 384233.20).
-
-Partial-batch choice from these median totals:
-
-| useful instances | preferred composition | estimated total | estimated useful-output cost | scalar/ref baseline | speedup vs ref | note |
-|---:|---|---:|---:|---:|---:|---|
-| 3 | `xDBLMUL_2x4x1x1w + xDBLMUL_1x4x2x1w` | 615394.80 | 205131.60 | 3173630.60 | 5.16x | Faster than padding to one `xDBLMUL_4x` call at 1005225.40. |
-| 5 | `2 * xDBLMUL_2x4x1x1w + xDBLMUL_1x4x2x1w` | 999628.00 | 199925.60 | 5308523.20 | 5.31x | Cheaper than `xDBLMUL_4x + xDBLMUL_1x4x2x1w` at 1236387.00 in this run. |
-| 6 | `3 * xDBLMUL_2x4x1x1w` | 1152699.60 | 192116.60 | 6375970.20 | 5.53x | Cheaper than `xDBLMUL_4x + xDBLMUL_2x4x1x1w` at 1389458.60; also cheaper than one padded `vec_biscalar_8x1w` call. |
-
-These choices are specific to the double-scalar `xDBLMUL` ABI. Do not reuse the
-plain-`xMUL` partial-batch rule above for `xDBLMUL`; the measured `xDBLMUL_4x`
-padding behavior is different.
+| interface | logical outputs/call | median total | average total | median/output | average/output | speedup vs scalar 1x |
+|---|---:|---:|---:|---:|---:|---:|
+| `scalar_xDBLMUL_1x` | 1 | 1014936.20 | 1017396.90 | 1014936.20 | 1017396.90 | 1.00x |
+| `scalar_xDBLMUL_2x` | 2 | 2202966.40 | 2227429.62 | 1101483.20 | 1113714.81 | 0.92x |
+| `xDBLMUL_1x_4x2x1w` | 1 | 273980.00 | 294159.90 | 273980.00 | 294159.90 | 3.70x |
+| `xDBLMUL_1x4x2x1w` | 1 | 181830.00 | 203193.79 | 181830.00 | 203193.79 | 5.58x |
+| `xDBLMUL_2x_4x2x1w` | 2 | 540006.60 | 531768.77 | 270003.30 | 265884.39 | 3.76x |
+| `xDBLMUL_2x4x1x1w` | 2 | 347449.20 | 370528.69 | 173724.60 | 185264.35 | 5.84x |
+| `xDBLMUL_4x_active1` | 1 | 776815.00 | 774183.71 | 776815.00 | 774183.71 | 1.31x |
+| `xDBLMUL_4x_active2` | 2 | 704022.20 | 706262.77 | 352011.10 | 353131.39 | 2.88x |
+| `xDBLMUL_4x` | 4 | 702251.40 | 718893.39 | 175562.85 | 179723.35 | 5.78x |
+| `vec_biscalar_8x1w` | 8 | 1423765.00 | 1430721.85 | 177970.62 | 178840.23 | 5.70x |
 
 ## Layer 2.5: HD theta opt kernels and packed chain boundary
 
@@ -263,13 +249,13 @@ lvl1 optimized protocol calls the same prepare, compute, and writeback boundary
 from `src/poke/opt/pokex/poke.c`.
 
 Correctness check:
-`ctest --test-dir build --output-on-failure -R "hd-generic-step|hd-gluing-step"`
+`ctest --test-dir build-opt --output-on-failure -R "hd-generic-step|hd-gluing-step"`
 
 Commands:
 
-- Generic step kernel-local rows: `taskset -c 8 ./build/src/hd/opt/hd-generic-step.test_poke_lvl1 400 30`
+- Generic step kernel-local rows: `taskset -c 0 ./build-opt/src/hd/opt/hd-generic-step.test_poke_lvl1 400 30`
 - Packed chain: see the refreshed subsection command below.
-- Gluing step: `taskset -c 8 ./build/src/hd/opt/hd-gluing-step.test_poke_lvl1 200000`
+- Gluing step: `taskset -c 0 ./build-opt/src/hd/opt/hd-gluing-step.test_poke_lvl1 200000`
 
 ### Generic theta evaluation
 
@@ -331,11 +317,11 @@ comparison baseline.
 ### Packed `(2,2)` chain compute
 
 Command:
-`taskset -c 8 ./build-opt/src/hd/opt/hd-generic-step.test_poke_lvl1 400 100`
+`taskset -c 0 ./build-opt/src/hd/opt/hd-generic-step.test_poke_lvl1 400 100`
 
-Measured on 2026-06-12. Results below are the arithmetic mean of three
-pinned-core runs; each run reports averages over `chain_reps=100`. The test
-verifies `theta_chain_compute1x()` against the protocol-shaped ref
+Measured on 2026-06-28. Results below are the median of three pinned-core runs;
+each run reports averages over `chain_reps=100`. The test verifies
+`theta_chain_compute1x()` against the protocol-shaped ref
 point-evaluation path, then times the ref and opt boundaries separately. The
 stage rows are separate microbenchmarks; the measured rows are timed end-to-end
 in one loop.
@@ -356,9 +342,9 @@ without benchmark-only affine-A self-checks.
 
 | path | cycles/op | speedup vs ref oracle |
 |---|---:|---:|
-| ref `strategy + 6 eval`, cached eval inputs | 18114293.25 | 1.00x |
-| opt `theta_chain_compute1x` + writeback, packed inputs | 3336850.28 | 5.43x |
-| opt prepare inputs + `theta_chain_compute1x` + writeback | 4210302.71 | 4.30x |
+| ref `strategy + 6 eval`, cached eval inputs | 19091788.08 | 1.00x |
+| opt `theta_chain_compute1x` + writeback, packed inputs | 2895424.37 | 6.59x |
+| opt prepare inputs + `theta_chain_compute1x` + writeback | 3679335.79 | 5.19x |
 
 Opt stage split:
 
@@ -369,17 +355,17 @@ row.
 
 | opt stage | cycles/op | share of measured opt full path |
 |---|---:|---:|
-| prepare inputs feeding `theta_chain_compute1x` | 890361.68 | 21.15% |
-| `theta_chain_compute1x` only | 3312449.43 | 78.67% |
-| `theta_chain_writeback_ec_point_52` only | 213.81 | 0.01% |
-| separately timed staged total | 4203024.92 | 99.83% |
-| measured compute + writeback | 3336850.28 | 79.25% |
-| measured prepare + compute + writeback | 4210302.71 | 100.00% |
+| prepare inputs feeding `theta_chain_compute1x` | 952903.94 | 25.90% |
+| `theta_chain_compute1x` only | 2805779.21 | 76.26% |
+| `theta_chain_writeback_ec_point_52` only | 221.92 | 0.01% |
+| separately timed staged total | 3682011.71 | 100.07% |
+| measured compute + writeback | 2895424.37 | 78.69% |
+| measured prepare + compute + writeback | 3679335.79 | 100.00% |
 
 The HD/opt cost before entering `theta_chain_compute1x()` is the prepare-input
-stage: 890361.68 cycles/op, or 21.15% of the measured full opt path. As a
-measured end-to-end delta, fullprep over compute+writeback is 873452.43
-cycles/op, or 20.75%.
+stage: 952903.94 cycles/op, or 25.90% of the measured full opt path. As a
+measured end-to-end delta, fullprep over compute+writeback is 783911.42
+cycles/op, or 21.31%.
 
 Vectorized `(2,2)` strategy comparison:
 
@@ -392,47 +378,48 @@ granularity; the end-to-end compute+writeback row is more stable.
 
 | strategy | avg `theta_chain_compute1x` | avg compute + writeback |
 |---|---:|---:|
-| ref `strategies[2]` | 3312449.43 | 3336850.28 |
-| vector `stragey22` | 3293940.91 | 3381784.71 |
-| speedup, old/new | 1.0056x | 0.9867x |
+| ref `strategies[2]` | 2805779.21 | 2895424.37 |
+| vector `stragey22` | 2765017.18 | 2857047.98 |
+| speedup, old/new | 1.0147x | 1.0134x |
 
 The same three `chain_reps=100` runs as the headline packed-chain table above
-were used for this summary.
+were used for this summary, taking the median of each reported field.
 
 Ref oracle split:
 
 | ref stage | cycles/op | share |
 |---|---:|---:|
-| `theta_chain_comput_strategy` | 15037193.31 | 83.01% |
-| six `theta_chain_eval_special_case` calls | 3029916.64 | 16.73% |
-| separately timed split total | 18067109.95 | 99.74% |
-| measured `strategy + 6 eval` | 18114293.25 | 100.00% |
+| `theta_chain_comput_strategy` | 15337914.80 | 80.34% |
+| six `theta_chain_eval_special_case` calls | 3124177.44 | 16.36% |
+| separately timed split total | 18427359.23 | 96.52% |
+| measured `strategy + 6 eval` | 19091788.08 | 100.00% |
 
-The split total is 0.25% below the measured end-to-end ref oracle in the same
+The split total is 3.48% below the measured end-to-end ref oracle in the same
 three-run refresh, so treat the split as cost attribution rather than a
 replacement for the measured `strategy + 6 eval` row.
 
 Input-preparation diagnostics:
 
-These rows are refreshed from the same three pinned-core command runs; this
-sub-benchmark uses the command's first argument, `reps=400`.
+These rows are refreshed from the same three pinned-core command runs, taking
+the median of each reported field; this sub-benchmark uses the command's first
+argument, `reps=400`.
 
 | prepare sub-benchmark | cycles/op |
 |---|---:|
-| full prepare | 886472.86 |
-| kernel/eval RADIX-64 to RADIX-52 conversion | 8717.20 |
-| precomputed point preparation after kernel/eval already RADIX-52 | 879863.67 |
-| 6-way RADIX-64 batch inversion | 107737.38 |
-| 8-way RADIX-64 batch inversion | 109617.43 |
-| 6-way RADIX-52 batch inversion | 79900.29 |
-| RADIX-64 batch inversion plus affine curve coefficients | 107772.53 |
-| x/y recovery in RADIX-64 fixture path | 1985560.29 |
-| x/y RHS without sqrt | 8161.92 |
-| four RADIX-64 square roots, old path | 1981624.35 |
-| two RADIX-64 square roots | 1001304.40 |
-| two `1/(2yP)` inversions | 104413.30 |
-| 2-way RADIX-52 y recovery from `P` and `PmQ` | 1839.58 |
-| final RADIX-52 output packing | 4112.65 |
+| full prepare | 903622.17 |
+| kernel/eval RADIX-64 to RADIX-52 conversion | 8800.42 |
+| precomputed point preparation after kernel/eval already RADIX-52 | 952903.94 |
+| 6-way RADIX-64 batch inversion | 108078.65 |
+| 8-way RADIX-64 batch inversion | 109569.58 |
+| 6-way RADIX-52 batch inversion | 83242.61 |
+| RADIX-64 batch inversion plus affine curve coefficients | 108222.68 |
+| x/y recovery in RADIX-64 fixture path | 2053350.65 |
+| x/y RHS without sqrt | 7579.48 |
+| four RADIX-64 square roots, old path | 1968646.91 |
+| two RADIX-64 square roots | 1067831.82 |
+| two `1/(2yP)` inversions | 105003.40 |
+| 2-way RADIX-52 y recovery from `P` and `PmQ` | 1470.32 |
+| final RADIX-52 output packing | 4107.42 |
 
 ### Gluing step interface comparisons
 
@@ -565,30 +552,30 @@ Superseded/diagnostic notes:
 ### POKE lvl1 dlog Weil routines
 
 Command:
-`taskset -c 8 ./build-opt/src/ec/opt/poke_lvl1/test/dlog-weil-parallel-bench_poke_lvl1 20 30`
+`taskset -c 0 ./build-opt/src/ec/opt/poke_lvl1/test/dlog-weil-parallel-bench_poke_lvl1 20 30`
 
-Measured on 2026-06-10 after refreshing the benchmark fixture. Results are the
-median of five pinned-core runs. The benchmark constructs fixed
-`ec_dlog_weil_5` and `ec_dlog_weil_35` fixtures with high nonzero dlog outputs
-using deterministic `order - {7,17,103,409}` scalar offsets, runs the scalar
-reference and pairing-parallel implementation on the same inputs, and checks
-that all four output scalars match. These full-routine rows include both the
-pairing front-end and the final `fp2_dlog_*` tail.
+Measured on 2026-06-28 after refreshing the benchmark fixture. Results are the
+binary-reported medians across 20 pinned-core outer runs. The benchmark
+constructs fixed `ec_dlog_weil_5` and `ec_dlog_weil_35` fixtures with high
+nonzero dlog outputs using deterministic `order - {7,17,103,409}` scalar
+offsets, runs the scalar reference and pairing-parallel implementation on the
+same inputs, and checks that all four output scalars match. These full-routine
+rows include both the pairing front-end and the final `fp2_dlog_*` tail.
 
 | routine | scalar ref cycles/op | pairing-parallel cycles/op | speedup |
 |---|---:|---:|---:|
-| `ec_dlog_weil_5` | 8332587.57 | 2420516.40 | 3.44x |
-| `ec_dlog_weil_35` | 28865184.60 | 7713066.43 | 3.74x |
+| `ec_dlog_weil_5` | 8975964.63 | 2254562.17 | 3.98x |
+| `ec_dlog_weil_35` | 29733372.33 | 6501225.57 | 4.57x |
 
 Tail split from the same refreshed fixture:
 
 | routine | full opt cycles/op | measured tail | tail cycles/op | front-end estimate | tail share |
 |---|---:|---|---:|---:|---:|
-| `ec_dlog_weil_5_pairing_parallel` | 2420516.40 | `fp2_dlog_5e_4x` | 184191.07 | 2236325.33 | 7.61% |
-| `ec_dlog_weil_35_pairing_parallel` | 7713066.43 | `fp2_dlog_35_4x` | 2324630.00 | 5388436.43 | 30.14% |
+| `ec_dlog_weil_5_pairing_parallel` | 2254562.17 | `fp2_dlog_5e_4x` | 143115.60 | 2111446.57 | 6.35% |
+| `ec_dlog_weil_35_pairing_parallel` | 6501225.57 | `fp2_dlog_35_4x` | 1746666.77 | 4754558.80 | 26.87% |
 
 The previous 2026-06-01 row used a lower-digit fixture and is superseded by the
-2026-06-10 refresh above. Older temporary instrumentation that wrapped only the
+2026-06-28 refresh above. Older temporary instrumentation that wrapped only the
 10 scalar/vector cubical ladder calls is superseded by the current dlog
 benchmark above and by the standalone `cubical-ladder2x-bench` table, which has
 a clearer fixture boundary.

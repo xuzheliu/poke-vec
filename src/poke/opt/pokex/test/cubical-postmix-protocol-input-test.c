@@ -19,10 +19,10 @@ void biext_ladder_qq4_reference(const digit_t *n,
                                 fp2_t const *ixPQ,
                                 ec_point_t const *A24);
 
-static unsigned g_m0_calls;
+static unsigned g_ladder2x_calls;
 static unsigned g_failures;
 
-void __real_cubical_ladder2x_m0_2x4x1x1w(ec_point_52t *QnP,
+void __real_cubical_ladder2x_2x4x1x1w(ec_point_52t *QnP,
                                          ec_point_52t *nP,
                                          ec_point_52t *PnQ,
                                          ec_point_52t *nQ,
@@ -71,19 +71,19 @@ curve_a24_from_affine_A(ec_point_t *A24, const fp2_52t *A)
 }
 
 static int
-validate_m0_outputs(const ec_point_52t *QnP52,
-                    const ec_point_52t *nP52,
-                    const ec_point_52t *PnQ52,
-                    const ec_point_52t *nQ52,
-                    const ec_point_52t *P52,
-                    const ec_point_52t *Q52,
-                    const ec_point_52t *PQ52,
-                    const fp2_52t *ixP52,
-                    const fp2_52t *ixQ52,
-                    const fp2_52t *ixPQ52,
-                    const fp2_52t *A52,
-                    const digit_t *m,
-                    size_t mbitlen)
+validate_ladder2x_outputs(const ec_point_52t *QnP52,
+                           const ec_point_52t *nP52,
+                           const ec_point_52t *PnQ52,
+                           const ec_point_52t *nQ52,
+                           const ec_point_52t *P52,
+                           const ec_point_52t *Q52,
+                           const ec_point_52t *PQ52,
+                           const fp2_52t *ixP52,
+                           const fp2_52t *ixQ52,
+                           const fp2_52t *ixPQ52,
+                           const fp2_52t *A52,
+                           const digit_t *m,
+                           size_t mbitlen)
 {
     ec_point_t P, Q, PQ, QnP, nP, PnQ, nQ;
     ec_point_t ref_QnP, ref_nP, ref_PnQ, ref_nQ, A24;
@@ -110,7 +110,7 @@ validate_m0_outputs(const ec_point_52t *QnP52,
         !xz_projective_equal_local(&nP, &ref_nP) ||
         !xz_projective_equal_local(&PnQ, &ref_PnQ) ||
         !xz_projective_equal_local(&nQ, &ref_nQ)) {
-        printf("protocol cubical m0 mismatch: QnP=%s nP=%s PnQ=%s nQ=%s\n",
+        printf("protocol cubical ladder2x mismatch: QnP=%s nP=%s PnQ=%s nQ=%s\n",
                xz_projective_equal_local(&QnP, &ref_QnP) ? "PASS" : "FAIL",
                xz_projective_equal_local(&nP, &ref_nP) ? "PASS" : "FAIL",
                xz_projective_equal_local(&PnQ, &ref_PnQ) ? "PASS" : "FAIL",
@@ -121,7 +121,7 @@ validate_m0_outputs(const ec_point_52t *QnP52,
 }
 
 void
-__wrap_cubical_ladder2x_m0_2x4x1x1w(ec_point_52t *QnP,
+__wrap_cubical_ladder2x_2x4x1x1w(ec_point_52t *QnP,
                                     ec_point_52t *nP,
                                     ec_point_52t *PnQ,
                                     ec_point_52t *nQ,
@@ -135,13 +135,13 @@ __wrap_cubical_ladder2x_m0_2x4x1x1w(ec_point_52t *QnP,
                                     const digit_t *m,
                                     size_t mbitlen)
 {
-    __real_cubical_ladder2x_m0_2x4x1x1w(QnP, nP, PnQ, nQ,
+    __real_cubical_ladder2x_2x4x1x1w(QnP, nP, PnQ, nQ,
                                         P, Q, PQ,
                                         ixP, ixQ, ixPQ,
                                         A, m, mbitlen);
-    g_m0_calls++;
-    if (!validate_m0_outputs(QnP, nP, PnQ, nQ, P, Q, PQ,
-                             ixP, ixQ, ixPQ, A, m, mbitlen)) {
+    g_ladder2x_calls++;
+    if (!validate_ladder2x_outputs(QnP, nP, PnQ, nQ, P, Q, PQ,
+                                   ixP, ixQ, ixPQ, A, m, mbitlen)) {
         g_failures++;
     }
 }
@@ -191,8 +191,8 @@ main(int argc, char **argv)
         }
     }
 
-    if (g_m0_calls == 0) {
-        printf("protocol cubical postmix input test: no m0 calls captured\n");
+    if (g_ladder2x_calls == 0) {
+        printf("protocol cubical postmix input test: no ladder2x calls captured\n");
         return 1;
     }
     if (g_failures != 0) {
@@ -200,7 +200,7 @@ main(int argc, char **argv)
         return 1;
     }
 
-    printf("protocol cubical postmix input test: PASS (%u rounds, %u m0 calls)\n",
-           loops, g_m0_calls);
+    printf("protocol cubical postmix input test: PASS (%u rounds, %u ladder2x calls)\n",
+           loops, g_ladder2x_calls);
     return 0;
 }

@@ -28,11 +28,6 @@ if(DEFINED LIB_HD_POKE_LVL1)
         ${INC_GF_OPT}
         ${INC_GF_VEC_POKE_LVL1}
     )
-    if(NOT MSVC)
-        target_compile_options(${LIB_HD_POKE_LVL1} PRIVATE
-            -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-        )
-    endif()
 endif()
 
 if(ENABLE_TESTS AND DEFINED LIB_HD_POKE_LVL1)
@@ -62,13 +57,6 @@ if(ENABLE_TESTS AND DEFINED LIB_HD_POKE_LVL1)
         ${GMP}
         poke_common_sys
     )
-    if(NOT MSVC)
-        target_compile_options(hd-gluing-step.test_poke_lvl1 PRIVATE
-            -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-        )
-    else()
-        target_compile_options(hd-gluing-step.test_poke_lvl1 PRIVATE /arch:AVX512)
-    endif()
     add_test(NAME hd-gluing-step.test_poke_lvl1
         COMMAND hd-gluing-step.test_poke_lvl1
     )
@@ -108,13 +96,6 @@ if(ENABLE_TESTS AND DEFINED LIB_HD_POKE_LVL1)
         ${GMP}
         poke_common_sys
     )
-    if(NOT MSVC)
-        target_compile_options(hd-generic-step.test_poke_lvl1 PRIVATE
-            -mavx512f -mavx512ifma -mavx512vl -mavx512dq
-        )
-    else()
-        target_compile_options(hd-generic-step.test_poke_lvl1 PRIVATE /arch:AVX512)
-    endif()
     add_test(NAME hd-generic-step.test_poke_lvl1
         COMMAND hd-generic-step.test_poke_lvl1 400
     )

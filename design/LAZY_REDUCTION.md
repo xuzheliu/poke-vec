@@ -126,7 +126,7 @@ reset:
   `fp2_sqr_8x1x1w`.
 - `eval_3_isog_4x2x1x1w`: Hadamard output feeds `fp2_mul_8x1x1w` or
   `fp2_sqr_8x1x1w`.
-- Cubical `m0`/`svt` preparation: Hadamard output is packed into the next
+- Cubical ladder2x preparation: Hadamard output is packed into the next
   `fp2_mul_8x1x1w` or square-building layer, both of which accept `< 4p>`.
 
 The loop-boundary double outputs in `xDBLMUL_1x4x2x1w` and
@@ -352,8 +352,8 @@ comparison-only.  `src/poke/opt/pokex/poke.c` calls
 `ec_dlog_weil_35_pairing_parallel_52` in keygen and
 `ec_dlog_weil_5_pairing_parallel_52` in decrypt; those `_52` front-ends call
 `cubical_ladder8x_8x1x1x1w` from `src/ec/opt/vec_ecx/biextension_vec.c`.
-They also call `cubical_ladder2x_m0_2x4x1x1w` for the last two pairing jobs, so
-the `m0` ladder is production-relevant in the dlog `_52` front-end even though
+They also call `cubical_ladder2x_2x4x1x1w` for the last two pairing jobs, so
+the packed ladder2x path is production-relevant in the dlog `_52` front-end even though
 the standalone cubical ladder2x harnesses are still test/benchmark integration
 points.
 
@@ -378,17 +378,17 @@ linear layers lazy:
   cycles respectively in the fresh sample.  The result is a local benchmark
   improvement, with the exact margin still subject to cycle-counter noise.
 
-The `cubical_ladder2x_m0_2x4x1x1w` postmix still keeps its `dX` and `dZ`
-writeback strict.  These values are loop-carried into the next
-`fp2hadamard_cubical_m0_*_8x1x1w` call.  The new
+The `cubical_ladder2x_2x4x1x1w` postmix still keeps its `dX` and `dZ`
+writeback strict.  These values are loop-carried into the next fused
+`CDBL2CADD_2x4x1x1w` step, which performs the entry Hadamards internally.  The new
 `cubical-postmix-protocol-input.test_poke_lvl1` regression wraps the production
-`cubical_ladder2x_m0_2x4x1x1w` symbol during `keygen/encrypt/decrypt` and
+`cubical_ladder2x_2x4x1x1w` symbol during `keygen/encrypt/decrypt` and
 checks the actual intermediate-curve inputs against the scalar
 `biext_ladder_qq4_reference` oracle.  A complete `< 4p>` postmix experiment
 with `+4p` cubical Hadamards passed that protocol wrapper, the cubical Weil
 test, the dlog `_52` regression, and protocol/KEM smoke tests, but it regressed
 the local pinned-core `cubical-ladder2x-bench_poke_lvl1 10 10` samples:
-`cladder2x_m0` moved from about `4.30M/4.37M` strict median cycles to
+`cladder2x` moved from about `4.30M/4.37M` strict median cycles to
 `4.80M/4.82M` lazy median cycles.  The writeback therefore remains strict for
 performance, not correctness.
 
@@ -408,11 +408,11 @@ pre-REDC tightening points:
 
 | Site | Production status | Why it stays strict for now |
 |------|-------------------|-----------------------------|
-| `biextension_vec.c`: private `cubical_cadd_2x4x1w` / `cubical_cdbl_2x4x1w` | Not a protocol path; only the comparison-oriented `cubical_ladder2x_direct_2x4x1w` calls these direct 2x4 helpers. | The optimized dlog `_52` path uses the migrated 8-way cubical helpers plus `cubical_ladder2x_m0_2x4x1x1w` for the final two jobs. Migrating the direct 2x4 comparison ladder can still be done for benchmark symmetry, but it is outside the current production-path target. |
+| `biextension_vec.c`: private `cubical_cadd_2x4x1w` / `cubical_cdbl_2x4x1w` | Not a protocol path; only the comparison-oriented `cubical_ladder2x_direct_2x4x1w` calls these direct 2x4 helpers. | The optimized dlog `_52` path uses the migrated 8-way cubical helpers plus `cubical_ladder2x_2x4x1x1w` for the final two jobs. Migrating the direct 2x4 comparison ladder can still be done for benchmark symmetry, but it is outside the current production-path target. |
 | `curve.c`: `recover_y_from_p_and_pmQ_2x4x1w` strict `2A` | Test/vector recovery helper; the current nonzero-`A` regression covers the term. | Keeping `2A` raw would make `xQ+xP+2A` reach `< 8p>`, which exceeds the documented `< 4p>` input contract of the current 2x4 `fp2_mul` interface and would require an extra tightening step before the multiply. |
 | `curve.c`: `xDBLMUL_1x4x2x1w` and `xDBLMUL_2x4x1x1w` double-state writebacks | Production path; called from optimized keygen/decrypt. | A complete `<4p>` loop-state schedule passes local xDBLMUL tests and benchmark samples but fails both `poke-test_poke_lvl1 100` and the wrapped `xdbmul-protocol-input.test_poke_lvl1` decrypt path; keep the writeback strict. |
 | `curve.c`: `fp2postmix_8x1x1w` final `cond_sub_p` | Migrated in the 2x4 `xDBLADD_2x4x1x1w` production path. | `fppostmix_8x1w` already tightens the mixed lanes back below `< 2p>`, which is the next-round Hadamard input contract. Removing the final strict `< p>` canonicalization keeps the loop boundary unchanged and passes the protocol-shaped checks listed above. |
-| `curve.c`: `cubical_dbl_postmix_terms_8x1x1w` `dX`/`dZ` writeback | Production-relevant through `cubical_ladder2x_m0_2x4x1x1w` in dlog `_52`. | A `<4p>` postmix schedule with wider cubical Hadamards passes protocol-shaped wrapper coverage but regresses the pinned-core cubical ladder benchmark, so the strict writeback stays. |
+| `curve.c`: `cubical_dbl_postmix_terms_8x1x1w` `dX`/`dZ` writeback | Production-relevant through `cubical_ladder2x_2x4x1x1w` in dlog `_52`. | A `<4p>` postmix schedule with wider cubical Hadamards passes protocol-shaped wrapper coverage but regresses the pinned-core cubical ladder benchmark, so the strict writeback stays. |
 | `dlog_weil_parallel.c`: `fp2_is_one_mask_4x_packed` `cond_sub_p` | Dlog comparison/output helper. | This is a canonical comparison boundary, not a pre-multiply or pre-square tightening point. |
 
 After this scan and the `fp2postmix_8x1x1w` cleanup, there is no remaining
