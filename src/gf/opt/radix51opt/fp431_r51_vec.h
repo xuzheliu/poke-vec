@@ -40,6 +40,8 @@ fp8_51_rdc(fp8_51 *r, const __m512i in[19]);
 void
 fp8_51_rdc_signed(fp8_51 *r, const __m512i in[19]);
 void
+fp8_51_rdcsgn(fp8_51 *r, __m512i z[19]);
+void
 fp8_51_sqr(fp8_51 *r, const fp8_51 *a);
 void
 fp4_51_pack(fp4_51 *r, const fp51_t arr[4]);

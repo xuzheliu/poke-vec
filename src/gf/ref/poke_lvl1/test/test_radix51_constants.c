@@ -40,6 +40,7 @@ main(void)
     };
     fp_t got, one, round;
     fp51_t one51;
+    __uint128_t carry;
     int ok = 1;
 
     ok &= (FP51_LIMBS == 9);
@@ -47,6 +48,14 @@ main(void)
     ok &= (FP51_MASK == 0x7ffffffffffffULL);
     ok &= (P51[0] == FP51_MASK && P51[1] == FP51_MASK);
     ok &= (P51[2] + 1 == 0x7da5148000000ULL);
+    carry = (__uint128_t)P51[0] + 1;
+    ok &= (((uint64_t)carry & FP51_MASK) == 0);
+    carry >>= FP51_RADIX;
+    carry += P51[1];
+    ok &= (((uint64_t)carry & FP51_MASK) == 0);
+    carry >>= FP51_RADIX;
+    carry += P51[2];
+    ok &= ((uint64_t)carry == P51[2] + 1);
     ok &= limbs_to64_raw(&got, (const fp51_t *)&P51);
     ok &= r51_fp_equal(&got, &p64);
 

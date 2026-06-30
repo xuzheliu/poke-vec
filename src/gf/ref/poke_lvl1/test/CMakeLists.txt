@@ -59,6 +59,19 @@ target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp8_51_vec_scalar PRIV
 add_test(poke_test_gf_${SVARIANT_LOWER}_fp8_51_vec_scalar
     poke_test_gf_${SVARIANT_LOWER}_fp8_51_vec_scalar 32)
 
+add_executable(poke_test_gf_${SVARIANT_LOWER}_fp8_51_rdcsgn test_fp8_51_rdcsgn.c)
+target_link_libraries(poke_test_gf_${SVARIANT_LOWER}_fp8_51_rdcsgn ${LIB_GF_${SVARIANT_UPPER}})
+target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp8_51_rdcsgn PRIVATE
+    ${INC_GF}
+    ${INC_GF_${SVARIANT_UPPER}}
+    ${INC_GF_R51_OPT}
+    ${INC_COMMON}
+    ${INC_PRECOMP_${SVARIANT_UPPER}}
+    ${INC_PUBLIC}
+)
+add_test(poke_test_gf_${SVARIANT_LOWER}_fp8_51_rdcsgn
+    poke_test_gf_${SVARIANT_LOWER}_fp8_51_rdcsgn 32)
+
 add_executable(poke_test_gf_${SVARIANT_LOWER}_fp2_51_vec_scalar test_fp2_51_vec_scalar.c)
 target_link_libraries(poke_test_gf_${SVARIANT_LOWER}_fp2_51_vec_scalar ${LIB_GF_${SVARIANT_UPPER}})
 target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp2_51_vec_scalar PRIVATE

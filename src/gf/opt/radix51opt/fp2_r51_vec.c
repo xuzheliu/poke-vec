@@ -104,6 +104,7 @@ void fp2_51_sub8x1x1_add4p(vfp2_51 *r, const vfp2_51 *a, const vfp2_51 *b) {
     fp8_51_sub_add4p(&r->re, &a->re, &b->re);
     fp8_51_sub_add4p(&r->im, &a->im, &b->im);
 }
+
 void fp2_51_mul8x1x1_2rdc(vfp2_51 *r, const vfp2_51 *a, const vfp2_51 *b) {
     fp8_51 t0, t1;
     __m512i z0[19], z1[19], z2[19];
@@ -399,8 +400,8 @@ void fp2_51_mul8x1x1(vfp2_51 *r, const vfp2_51 *a, const vfp2_51 *b) {
     zr[18] = VSUB(p0, p1);
     zi[18] = VSUB(VSUB(ps, p0), p1);
 
-    fp8_51_rdc_signed(&r->re, zr);
-    fp8_51_rdc_signed(&r->im, zi);
+    fp8_51_rdcsgn(&r->re, zr);
+    fp8_51_rdcsgn(&r->im, zi);
 }
 
 void fp2_51_sqr8x1x1(vfp2_51 *r, const vfp2_51 *a) {

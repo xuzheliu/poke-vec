@@ -125,12 +125,12 @@ matching focused RADIX-52 row in this artifact.
 
 | op | implementation | lanes | call median | per-`fp2` median | RADIX-52 per-`fp2` reference | r51/r52 |
 |---|---|---:|---:|---:|---:|---:|
-| mul | `fp2_51_mul8x1x1` | 8 | 628.76 | 78.60 | 66.26 | 1.19x |
-| mul | `fp2_51_mul4x2x1` | 4 | 361.57 | 90.39 | 69.29 | 1.30x |
-| mul | `fp2_51_mul2x2x2` | 2 | 428.15 | 214.08 | 180.78 | 1.18x |
-| sqr | `fp2_51_sqr8x1x1` | 8 | 593.40 | 74.18 | 55.74 | 1.33x |
-| sqr | `fp2_51_sqr4x2x1` | 4 | 314.81 | 78.70 | 69.20 | 1.14x |
-| sqr | `fp2_51_sqr2x2x2` | 2 | 404.20 | 202.10 | 170.78 | 1.18x |
+| mul | `fp2_51_mul8x1x1` | 8 | 500.20 | 62.52 | 66.26 | 0.94x |
+| mul | `fp2_51_mul4x2x1` | 4 | 352.51 | 88.13 | 69.29 | 1.27x |
+| mul | `fp2_51_mul2x2x2` | 2 | 455.23 | 227.62 | 180.78 | 1.26x |
+| sqr | `fp2_51_sqr8x1x1` | 8 | 557.74 | 69.72 | 55.74 | 1.25x |
+| sqr | `fp2_51_sqr4x2x1` | 4 | 330.61 | 82.65 | 69.20 | 1.19x |
+| sqr | `fp2_51_sqr2x2x2` | 2 | 403.15 | 201.57 | 170.78 | 1.18x |
 
 ## Layer 2: curve / cubical ladder
 
