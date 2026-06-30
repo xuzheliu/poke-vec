@@ -118,20 +118,20 @@ Command:
 `taskset -c 8 ./build-opt-r51/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_51_vec 10000`
 
 Measured on 2026-06-30 from five sequential pinned-core runs on the
-`radix51opt-gf` GF-only backend after switching `fp8_51_mul` to its fused
-carry-light RADIX-51 fold. These rows do not affect the production RADIX-52
-EC/HD/protocol path. The RADIX-52 reference medians are the current published
-rows above; `2x2x2w` uses the interface-table row because there is no matching
-focused RADIX-52 row in this artifact.
+`radix51opt-gf` GF-only backend after switching `fp8_51_mul` and
+`fp2_51_mul4x2x1` signed reduction to carry-light RADIX-51 folds. These rows do
+not affect the production RADIX-52 EC/HD/protocol path. The RADIX-52 reference
+medians are the current published rows above; `2x2x2w` uses the interface-table
+row because there is no matching focused RADIX-52 row in this artifact.
 
 | op | implementation | lanes | call median | per-`fp2` median | RADIX-52 per-`fp2` reference | r51/r52 |
 |---|---|---:|---:|---:|---:|---:|
-| mul | `fp2_51_mul8x1x1` | 8 | 498.94 | 62.37 | 66.26 | 0.94x |
-| mul | `fp2_51_mul4x2x1` | 4 | 353.62 | 88.41 | 69.29 | 1.28x |
-| mul | `fp2_51_mul2x2x2` | 2 | 440.85 | 220.42 | 180.78 | 1.22x |
-| sqr | `fp2_51_sqr8x1x1` | 8 | 404.56 | 50.57 | 55.74 | 0.91x |
-| sqr | `fp2_51_sqr4x2x1` | 4 | 266.36 | 66.59 | 69.20 | 0.96x |
-| sqr | `fp2_51_sqr2x2x2` | 2 | 393.77 | 196.89 | 170.78 | 1.15x |
+| mul | `fp2_51_mul8x1x1` | 8 | 504.97 | 63.12 | 66.26 | 0.95x |
+| mul | `fp2_51_mul4x2x1` | 4 | 292.69 | 73.17 | 69.29 | 1.06x |
+| mul | `fp2_51_mul2x2x2` | 2 | 443.90 | 221.95 | 180.78 | 1.23x |
+| sqr | `fp2_51_sqr8x1x1` | 8 | 411.66 | 51.46 | 55.74 | 0.92x |
+| sqr | `fp2_51_sqr4x2x1` | 4 | 261.27 | 65.32 | 69.20 | 0.94x |
+| sqr | `fp2_51_sqr2x2x2` | 2 | 400.63 | 200.31 | 170.78 | 1.17x |
 
 ## Layer 2: curve / cubical ladder
 

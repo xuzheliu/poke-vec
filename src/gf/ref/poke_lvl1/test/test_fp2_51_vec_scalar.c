@@ -45,13 +45,17 @@ run_case(const fp2_t a64[8], const fp2_t b64[8], const char *label)
     r51_pack_fp2_4x2(&vb4, b51);
     fp2_51_mul4x2x1(&vr4, &va4, &vb4);
     r51_unpack_fp2_4x2(out51, &vr4);
-    fp2_mul_ref(&expected, &a64[0], &b64[0]);
-    ok &= r51_check_fp2(&expected, &out51[0], "mul4x2x1");
+    for (int lane = 0; lane < 4; lane++) {
+        fp2_mul_ref(&expected, &a64[lane], &b64[lane]);
+        ok &= r51_check_fp2(&expected, &out51[lane], "mul4x2x1");
+    }
 
     fp2_51_sqr4x2x1(&vr4, &va4);
     r51_unpack_fp2_4x2(out51, &vr4);
-    fp2_sqr_ref(&expected, &a64[0]);
-    ok &= r51_check_fp2(&expected, &out51[0], "sqr4x2x1");
+    for (int lane = 0; lane < 4; lane++) {
+        fp2_sqr_ref(&expected, &a64[lane]);
+        ok &= r51_check_fp2(&expected, &out51[lane], "sqr4x2x1");
+    }
 
     r51_pack_fp2_2x2(&va2, &a51[1], &a51[0]);
     r51_pack_fp2_2x2(&vb2, &b51[1], &b51[0]);
