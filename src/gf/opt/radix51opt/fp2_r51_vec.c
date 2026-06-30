@@ -1229,8 +1229,7 @@ void fp2_51_mul2x2x2(fp4_51 *r, const fp4_51 *a, const fp4_51 *b){
         __m512i r1 = VADD(tt1[i], tt2[i]);
         tt1[i] = VMBLEND(M_SUM, r0, r1);
     }
-    fp8_51_prod_norm(tt1);
-    fp4_51_rdc(r, tt1); // r = r1 | r0 in the lazy REDC range below 2p
+    fp4_51_rdcsgn(r, tt1); // r = r1 | r0 in the lazy REDC range below 2p
 }
 
 void fp2_51_sqr2x2x2(fp4_51 *r, const fp4_51 *a){
