@@ -112,6 +112,26 @@ packed call by the active logical `fp2` lanes.
 | sqr | `fp2_sqr_4x2x1w` | 4 | 276.82 | 280.30 | 69.20 | 70.07 | 4.97x |
 | sqr | `fp2_sqr_8x1x1w` | 8 | 445.94 | 445.52 | 55.74 | 55.69 | 6.17x |
 
+### Experimental RADIX-51 `fp2` vector kernels
+
+Command:
+`taskset -c 8 ./build-opt-r51/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_51_vec 10000`
+
+Measured on 2026-06-30 from five sequential pinned-core runs on the
+`radix51opt-gf` GF-only backend. These rows do not affect the production
+RADIX-52 EC/HD/protocol path. The RADIX-52 reference medians are the current
+published rows above; `2x2x2w` uses the interface-table row because there is no
+matching focused RADIX-52 row in this artifact.
+
+| op | implementation | lanes | call median | per-`fp2` median | RADIX-52 per-`fp2` reference | r51/r52 |
+|---|---|---:|---:|---:|---:|---:|
+| mul | `fp2_51_mul8x1x1` | 8 | 628.76 | 78.60 | 66.26 | 1.19x |
+| mul | `fp2_51_mul4x2x1` | 4 | 361.57 | 90.39 | 69.29 | 1.30x |
+| mul | `fp2_51_mul2x2x2` | 2 | 428.15 | 214.08 | 180.78 | 1.18x |
+| sqr | `fp2_51_sqr8x1x1` | 8 | 593.40 | 74.18 | 55.74 | 1.33x |
+| sqr | `fp2_51_sqr4x2x1` | 4 | 314.81 | 78.70 | 69.20 | 1.14x |
+| sqr | `fp2_51_sqr2x2x2` | 2 | 404.20 | 202.10 | 170.78 | 1.18x |
+
 ## Layer 2: curve / cubical ladder
 
 ### Production dlog35 Weil-pair fixture

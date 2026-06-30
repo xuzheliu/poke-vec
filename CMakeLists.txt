@@ -16,10 +16,12 @@ option(ENABLE_TESTS  "Enable compilation of tests." ON)
 option(ENABLE_CT_TESTING  "Enable compilation for constant time testing." OFF)
 option(ENABLE_GMP_BUILD "Download and build external version of GMP" OFF)
 option(POKE_REF_PROFILE "Enable reference POKE keygen/decrypt profiling output." OFF)
-set(POKE_LVL1_GF_BACKEND "fiat64" CACHE STRING "POKE lvl1 scalar GF backend: fiat64 or modarith52.")
-set_property(CACHE POKE_LVL1_GF_BACKEND PROPERTY STRINGS fiat64 modarith52)
-if(NOT POKE_LVL1_GF_BACKEND STREQUAL "fiat64" AND NOT POKE_LVL1_GF_BACKEND STREQUAL "modarith52")
-    message(FATAL_ERROR "POKE_LVL1_GF_BACKEND must be fiat64 or modarith52")
+set(POKE_LVL1_GF_BACKEND "fiat64" CACHE STRING "POKE lvl1 scalar GF backend: fiat64, modarith52, or radix51opt.")
+set_property(CACHE POKE_LVL1_GF_BACKEND PROPERTY STRINGS fiat64 modarith52 radix51opt)
+if(NOT POKE_LVL1_GF_BACKEND STREQUAL "fiat64" AND
+   NOT POKE_LVL1_GF_BACKEND STREQUAL "modarith52" AND
+   NOT POKE_LVL1_GF_BACKEND STREQUAL "radix51opt")
+    message(FATAL_ERROR "POKE_LVL1_GF_BACKEND must be fiat64, modarith52, or radix51opt")
 endif()
 
 if (NOT DEFINED POKE_BUILD_TYPE)
