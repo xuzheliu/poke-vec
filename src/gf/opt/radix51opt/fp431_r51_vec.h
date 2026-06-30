@@ -52,6 +52,8 @@ fp4_51_product(__m512i z[19], const fp4_51 *a, const fp4_51 *b);
 void
 fp4_51_sqr_product(__m512i z[19], const fp4_51 *a);
 void
+fp4_51_redc(fp4_51 *r, __m512i z[19]);
+void
 fp4_51_rdc(fp4_51 *r, const __m512i in[19]);
 void
 fp4_51_rdcsgn(fp4_51 *r, __m512i z[19]);

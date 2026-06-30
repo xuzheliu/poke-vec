@@ -115,24 +115,25 @@ packed call by the active logical `fp2` lanes.
 ### Experimental RADIX-51 `fp2` vector kernels
 
 Command:
-`taskset -c 8 ./build-opt-r51/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_51_vec 10000`
+`taskset -c 8 ./build-opt-r51/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_51_vec 100000`
 
 Measured on 2026-06-30 from five sequential pinned-core runs on the
 `radix51opt-gf` GF-only backend after switching `fp8_51_mul`,
 `fp2_51_mul4x2x1`, and `fp4_51_rdc`/`fp4_51_rdcsgn` to carry-light RADIX-51
-folds. These rows do not affect the production RADIX-52 EC/HD/protocol path.
-The RADIX-52 reference medians are the current published rows above; `2x2x2w`
-uses the interface-table row because there is no matching focused RADIX-52 row
-in this artifact.
+folds, then narrowing ordinary `fp4_51_redc` to low-half pre-normalization and
+using the mutating no-copy path in `fp4_51_mul`/`fp4_51_sqr`. These rows do not
+affect the production RADIX-52 EC/HD/protocol path. The RADIX-52 reference
+medians are the current published rows above; `2x2x2w` uses the interface-table
+row because there is no matching focused RADIX-52 row in this artifact.
 
 | op | implementation | lanes | call median | per-`fp2` median | RADIX-52 per-`fp2` reference | r51/r52 |
 |---|---|---:|---:|---:|---:|---:|
-| mul | `fp2_51_mul8x1x1` | 8 | 512.99 | 64.12 | 66.26 | 0.97x |
-| mul | `fp2_51_mul4x2x1` | 4 | 291.56 | 72.89 | 69.29 | 1.05x |
-| mul | `fp2_51_mul2x2x2` | 2 | 372.52 | 186.26 | 180.78 | 1.03x |
-| sqr | `fp2_51_sqr8x1x1` | 8 | 410.08 | 51.26 | 55.74 | 0.92x |
-| sqr | `fp2_51_sqr4x2x1` | 4 | 259.00 | 64.75 | 69.20 | 0.94x |
-| sqr | `fp2_51_sqr2x2x2` | 2 | 363.50 | 181.75 | 170.78 | 1.06x |
+| mul | `fp2_51_mul8x1x1` | 8 | 487.82 | 60.98 | 66.26 | 0.92x |
+| mul | `fp2_51_mul4x2x1` | 4 | 284.67 | 71.17 | 69.29 | 1.03x |
+| mul | `fp2_51_mul2x2x2` | 2 | 353.45 | 176.72 | 180.78 | 0.98x |
+| sqr | `fp2_51_sqr8x1x1` | 8 | 390.92 | 48.86 | 55.74 | 0.88x |
+| sqr | `fp2_51_sqr4x2x1` | 4 | 254.18 | 63.54 | 69.20 | 0.92x |
+| sqr | `fp2_51_sqr2x2x2` | 2 | 332.53 | 166.26 | 170.78 | 0.97x |
 
 ## Layer 2: curve / cubical ladder
 

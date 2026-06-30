@@ -1647,6 +1647,27 @@ fp4_51_fold(fp4_51 *r, __m512i z[19])
 }
 
 void
+fp4_51_redc(fp4_51 *r, __m512i z[19])
+{
+    /*
+     * Ordinary products are non-negative, so only the low Montgomery half has
+     * to be normalized before the u_i reads.  The fold itself carries z9..z18
+     * as those limbs become active.
+     */
+    z[1] = VADD(z[1], VSHR(z[0], FP51_RADIX));  z[0] = VAND(z[0], FP51_VEC_MASK);
+    z[2] = VADD(z[2], VSHR(z[1], FP51_RADIX));  z[1] = VAND(z[1], FP51_VEC_MASK);
+    z[3] = VADD(z[3], VSHR(z[2], FP51_RADIX));  z[2] = VAND(z[2], FP51_VEC_MASK);
+    z[4] = VADD(z[4], VSHR(z[3], FP51_RADIX));  z[3] = VAND(z[3], FP51_VEC_MASK);
+    z[5] = VADD(z[5], VSHR(z[4], FP51_RADIX));  z[4] = VAND(z[4], FP51_VEC_MASK);
+    z[6] = VADD(z[6], VSHR(z[5], FP51_RADIX));  z[5] = VAND(z[5], FP51_VEC_MASK);
+    z[7] = VADD(z[7], VSHR(z[6], FP51_RADIX));  z[6] = VAND(z[6], FP51_VEC_MASK);
+    z[8] = VADD(z[8], VSHR(z[7], FP51_RADIX));  z[7] = VAND(z[7], FP51_VEC_MASK);
+    z[9] = VADD(z[9], VSHR(z[8], FP51_RADIX));  z[8] = VAND(z[8], FP51_VEC_MASK);
+
+    fp4_51_fold(r, z);
+}
+
+void
 fp4_51_rdc(fp4_51 *r, const __m512i in[19])
 {
     __m512i z[19];
@@ -1659,28 +1680,7 @@ fp4_51_rdc(fp4_51 *r, const __m512i in[19])
     z[15] = in[15];         z[16] = in[16];         z[17] = in[17];
     z[18] = in[18];
 
-    // Normalize ordinary product limbs before the carry-light fold.
-    z[1] = VADD(z[1], VSHR(z[0], FP51_RADIX));  z[0] = VAND(z[0], FP51_VEC_MASK);
-    z[2] = VADD(z[2], VSHR(z[1], FP51_RADIX));  z[1] = VAND(z[1], FP51_VEC_MASK);
-    z[3] = VADD(z[3], VSHR(z[2], FP51_RADIX));  z[2] = VAND(z[2], FP51_VEC_MASK);
-    z[4] = VADD(z[4], VSHR(z[3], FP51_RADIX));  z[3] = VAND(z[3], FP51_VEC_MASK);
-    z[5] = VADD(z[5], VSHR(z[4], FP51_RADIX));  z[4] = VAND(z[4], FP51_VEC_MASK);
-    z[6] = VADD(z[6], VSHR(z[5], FP51_RADIX));  z[5] = VAND(z[5], FP51_VEC_MASK);
-    z[7] = VADD(z[7], VSHR(z[6], FP51_RADIX));  z[6] = VAND(z[6], FP51_VEC_MASK);
-    z[8] = VADD(z[8], VSHR(z[7], FP51_RADIX));  z[7] = VAND(z[7], FP51_VEC_MASK);
-    z[9] = VADD(z[9], VSHR(z[8], FP51_RADIX));  z[8] = VAND(z[8], FP51_VEC_MASK);
-    z[10] = VADD(z[10], VSHR(z[9], FP51_RADIX));  z[9] = VAND(z[9], FP51_VEC_MASK);
-    z[11] = VADD(z[11], VSHR(z[10], FP51_RADIX));  z[10] = VAND(z[10], FP51_VEC_MASK);
-    z[12] = VADD(z[12], VSHR(z[11], FP51_RADIX));  z[11] = VAND(z[11], FP51_VEC_MASK);
-    z[13] = VADD(z[13], VSHR(z[12], FP51_RADIX));  z[12] = VAND(z[12], FP51_VEC_MASK);
-    z[14] = VADD(z[14], VSHR(z[13], FP51_RADIX));  z[13] = VAND(z[13], FP51_VEC_MASK);
-    z[15] = VADD(z[15], VSHR(z[14], FP51_RADIX));  z[14] = VAND(z[14], FP51_VEC_MASK);
-    z[16] = VADD(z[16], VSHR(z[15], FP51_RADIX));  z[15] = VAND(z[15], FP51_VEC_MASK);
-    z[17] = VADD(z[17], VSHR(z[16], FP51_RADIX));  z[16] = VAND(z[16], FP51_VEC_MASK);
-    z[18] = VADD(z[18], VSHR(z[17], FP51_RADIX));  z[17] = VAND(z[17], FP51_VEC_MASK);
-    z[18] = VAND(z[18], FP51_VEC_MASK);
-
-    fp4_51_fold(r, z);
+    fp4_51_redc(r, z);
 }
 
 void
@@ -1731,7 +1731,7 @@ fp4_51_mul(fp4_51 *r, const fp4_51 *a, const fp4_51 *b)
     __m512i z[19];
 
     fp4_51_product(z, a, b);
-    fp4_51_rdc(r, z);
+    fp4_51_redc(r, z);
 }
 
 void
@@ -1740,5 +1740,5 @@ fp4_51_sqr(fp4_51 *r, const fp4_51 *a)
     __m512i z[19];
 
     fp4_51_sqr_product(z, a);
-    fp4_51_rdc(r, z);
+    fp4_51_redc(r, z);
 }
