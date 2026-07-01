@@ -581,7 +581,7 @@ void fp2_51_mul4x2x1_1rdc(fp8_51 *r, const fp8_51 *a, const fp8_51 *b) {
 }
 
 // a = a1|a0|a3|a2....., b = b1|b0|....
-void fp2_51_mul4x2x1(fp8_51 *r, const fp8_51 *a, const fp8_51 *b) {
+static void fp2_51_mul4x2x1_window(fp8_51 *r, const fp8_51 *a, const fp8_51 *b) {
     fp8_51 a0_both, a1_both, b_swapped;
     __m512i p0, p1, diff, sum, u, smask;
     __m512i z0, z1, z2, z3, z4, z5, z6, z7, z8, z9;
@@ -851,6 +851,7 @@ void fp2_51_mul4x2x1(fp8_51 *r, const fp8_51 *a, const fp8_51 *b) {
 
     z18 = VZERO;
 
+    /* Match fp8_51_rdcsgn: full signed carry before reading the sign mask. */
     z1 = VADD(z1, VSRA(z0, FP51_RADIX));  z0 = VAND(z0, FP51_VEC_MASK);
     z2 = VADD(z2, VSRA(z1, FP51_RADIX));  z1 = VAND(z1, FP51_VEC_MASK);
     z3 = VADD(z3, VSRA(z2, FP51_RADIX));  z2 = VAND(z2, FP51_VEC_MASK);
@@ -998,6 +999,10 @@ void fp2_51_mul4x2x1(fp8_51 *r, const fp8_51 *a, const fp8_51 *b) {
     r->limb[0] = z9;   r->limb[1] = z10;  r->limb[2] = z11;
     r->limb[3] = z12;  r->limb[4] = z13;  r->limb[5] = z14;
     r->limb[6] = z15;  r->limb[7] = z16;  r->limb[8] = z17;
+}
+
+void fp2_51_mul4x2x1(fp8_51 *r, const fp8_51 *a, const fp8_51 *b) {
+    fp2_51_mul4x2x1_window(r, a, b);
 }
 
 void fp2_51_sqr4x2x1(fp8_51 *r, const fp8_51 *a) {

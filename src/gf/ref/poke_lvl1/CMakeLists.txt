@@ -17,6 +17,7 @@ if(POKE_LVL1_GF_BACKEND STREQUAL "radix51opt")
         ${GFX_DIR}/fp.c
         ${GF_R51_OPT_DIR}/fp431_r51_vec.c
         ${GF_R51_OPT_DIR}/fp2_r51_vec.c
+        ${GF_R51_OPT_DIR}/fp2_51.c
     )
 else()
     set(SOURCE_FILES_GF_${SVARIANT_UPPER}_REF

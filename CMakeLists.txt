@@ -27,6 +27,13 @@ endif()
 if (NOT DEFINED POKE_BUILD_TYPE)
     set(POKE_BUILD_TYPE "ref")
 endif()
+set(POKE_BUILD_TYPE "${POKE_BUILD_TYPE}" CACHE STRING "Implementation family: ref, opt, broadwell, or radix51opt.")
+set_property(CACHE POKE_BUILD_TYPE PROPERTY STRINGS ref opt broadwell radix51opt)
+if(POKE_BUILD_TYPE STREQUAL "radix51opt" AND NOT POKE_LVL1_GF_BACKEND STREQUAL "radix51opt")
+    message(STATUS "POKE_BUILD_TYPE=radix51opt selects POKE_LVL1_GF_BACKEND=radix51opt")
+    set(POKE_LVL1_GF_BACKEND "radix51opt" CACHE STRING
+        "POKE lvl1 scalar GF backend: fiat64, modarith52, or radix51opt." FORCE)
+endif()
 
 set(POKE_SUPPORTED_VARIANTS poke_lvl1 poke_lvl3 poke_lvl5 inke_lvl1 inke_lvl3 inke_lvl5)
 set(POKE_ACTIVE_VARIANTS "poke_lvl1" CACHE STRING

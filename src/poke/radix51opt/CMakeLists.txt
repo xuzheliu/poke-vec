@@ -1,0 +1,22 @@
+set(POKE_REF_DIR ${PROJECT_SOURCE_DIR}/src/poke/ref)
+set(POKEX_REF_DIR ${POKE_REF_DIR}/pokex CACHE INTERNAL "Reference POKE source directory")
+set(POKEX_OPT_DIR ${CMAKE_CURRENT_SOURCE_DIR}/pokex CACHE INTERNAL "Optimized POKE source directory")
+set(INKEX_DIR ${POKE_REF_DIR}/inkex CACHE INTERNAL "Reference INKE source directory")
+set(INC_POKE ${POKE_REF_DIR}/include CACHE INTERNAL "POKE public include directory")
+
+# Optimized protocol code is currently POKE lvl1 only; any explicitly enabled
+# non-lvl1 variant keeps the reference protocol implementation.
+foreach(SVARIANT ${SVARIANT_S})
+    string(TOUPPER ${SVARIANT} SVARIANT_UPPER)
+    string(TOLOWER ${SVARIANT} SVARIANT_LOWER)
+    set(LIB_POKE_${SVARIANT_UPPER} poke_poke_${SVARIANT} CACHE INTERNAL "LIB")
+    if(SVARIANT STREQUAL "poke_lvl1")
+        set(POKEX_DIR ${POKEX_OPT_DIR})
+        set(INC_POKE_${SVARIANT_UPPER} ${CMAKE_CURRENT_SOURCE_DIR}/${SVARIANT}/include CACHE INTERNAL "INC")
+        add_subdirectory(${SVARIANT})
+    else()
+        set(POKEX_DIR ${POKEX_REF_DIR})
+        set(INC_POKE_${SVARIANT_UPPER} ${POKE_REF_DIR}/${SVARIANT}/include CACHE INTERNAL "INC")
+        add_subdirectory(${POKE_REF_DIR}/${SVARIANT} ${CMAKE_CURRENT_BINARY_DIR}/${SVARIANT})
+    endif()
+endforeach()

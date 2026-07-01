@@ -12,12 +12,51 @@ fp51_add_p_raw(fp51_t *x)
     }
 }
 
+static void
+fp51_double_p(fp51_t out)
+{
+    __uint128_t carry = 0;
+
+    for (size_t i = 0; i < FP51_LIMBS; i++) {
+        carry += (__uint128_t)P51[i] + P51[i];
+        out[i] = (uint64_t)carry & FP51_MASK;
+        carry >>= FP51_RADIX;
+    }
+}
+
+static int
+fp51_lt(const fp51_t a, const fp51_t b)
+{
+    for (int i = FP51_LIMBS - 1; i >= 0; i--) {
+        if (a[i] != b[i]) {
+            return a[i] < b[i];
+        }
+    }
+    return 0;
+}
+
+static int
+fp51_lt_2p(const fp51_t x)
+{
+    fp51_t two_p;
+
+    fp51_double_p(two_p);
+    return fp51_lt(x, two_p);
+}
+
+static int
+fp2_51_lt_2p(const fp2_51t *x)
+{
+    return fp51_lt_2p(x->re) && fp51_lt_2p(x->im);
+}
+
 static int
 main_case(void)
 {
     fp2_t a64, b64, expected;
     fp2_51t a51[8], b51[8], out51[8];
     vfp2_51 va, vb, vr;
+    fp8_51 va4, vb4, vr4;
 
     r51_set_fp2(&a64, 0x4a7c15bf58476d1cULL);
     r51_set_fp2(&b64, 0x85a308d313198a2eULL);
@@ -55,6 +94,22 @@ main_case(void)
     fp2_sqr(&expected, &a64);
     if (!r51_check_fp2(&expected, &out51[3], "dirty sqr8x1x1 lane3")) {
         return 0;
+    }
+
+    r51_pack_fp2_4x2(&va4, a51);
+    r51_pack_fp2_4x2(&vb4, b51);
+    fp2_51_mul4x2x1(&vr4, &va4, &vb4);
+    r51_unpack_fp2_4x2(out51, &vr4);
+
+    fp2_mul(&expected, &a64, &b64);
+    for (int lane = 0; lane < 4; lane++) {
+        if (!r51_check_fp2(&expected, &out51[lane], "dirty mul4x2x1")) {
+            return 0;
+        }
+        if (!fp2_51_lt_2p(&out51[lane])) {
+            printf("[FAIL] dirty mul4x2x1 lane%d output not below 2p\n", lane);
+            return 0;
+        }
     }
 
     return 1;

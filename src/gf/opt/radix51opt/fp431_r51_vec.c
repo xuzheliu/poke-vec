@@ -1173,10 +1173,7 @@ fp8_51_rdcsgn(fp8_51 *r, __m512i z[19])
 void
 fp8_51_sqr(fp8_51 *r, const fp8_51 *a)
 {
-    __m512i z[19];
-
-    fp8_51_sqr_product(z, a);
-    fp8_51_rdc(r, z);
+    fp8_51_mul(r, a, a);
 }
 
 void
@@ -1378,7 +1375,7 @@ fp4_51_product(__m512i z[19], const fp4_51 *a, const fp4_51 *b)
     z[16] = VADD(z[16], h15); z[17] = VADD(z[17], h16);
 }
 
-void
+__attribute__((always_inline)) void
 fp4_51_sqr_product(__m512i z[19], const fp4_51 *a)
 {
     const __m512i pair_idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
@@ -1509,7 +1506,7 @@ fp4_51_sqr_product(__m512i z[19], const fp4_51 *a)
     z[16] = VADD(z[16], h15); z[17] = VADD(z[17], h16);
 }
 
-static void
+static inline __attribute__((always_inline)) void
 fp4_51_fold(fp4_51 *r, __m512i z[19])
 {
     __m512i u;
@@ -1646,7 +1643,7 @@ fp4_51_fold(fp4_51 *r, __m512i z[19])
     r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, z[13]);
 }
 
-void
+__attribute__((always_inline)) void
 fp4_51_redc(fp4_51 *r, __m512i z[19])
 {
     /*

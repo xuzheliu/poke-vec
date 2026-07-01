@@ -93,6 +93,24 @@ one bottom-level `fp8_montgomery_mul`; sqr uses a dedicated square path computin
 | sqr | `fp2_sqr_2x4x1w` | 2 | 280.40 | 140.20 | 352.25 | 2.51x |
 | sqr | `fp2_sqr_2x2x2w` | 2 | 341.56 | 170.78 | 352.25 | 2.06x |
 
+#### RADIX-52 `fp2_mul_4x2x1w` windowing check
+
+Command:
+`taskset -c 8 build-opt/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_interfaces 100000 8`
+
+Measured on 2026-07-01 from five sequential pinned-core runs on the
+`radix51opt-gf` worktree after porting the RADIX-51 signed product/carry/fold
+window to the RADIX-52 public `fp2_mul_4x2x1w` interface.  The kept change
+pre-corrects diff lanes with `pR`, carries only the low limb about to be folded,
+and leaves the public API unchanged.  The `fp2_mul_2x2x2w` `fp4_rdc_signed`
+prototype reduced one call in the object but measured slower, so it was
+reverted.
+
+| candidate | baseline per-`fp2` median | final/prototype per-`fp2` median | object result | decision |
+|---|---:|---:|---|---|
+| `fp2_mul_4x2x1w` signed fold window | 72.49 | 69.95 | frame `0x8c8`, stack zmm stores 100 -> 48 | kept |
+| `fp2_mul_2x2x2w` via `fp4_rdc_signed` | 179.09 | 180.07 | calls 4 -> 3, no stack-frame win | reverted |
+
 ### `fp2` 4x/8x multiplication and square focused benchmark
 
 Command:
@@ -117,23 +135,32 @@ packed call by the active logical `fp2` lanes.
 Command:
 `taskset -c 8 ./build-opt-r51/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_51_vec 100000`
 
-Measured on 2026-06-30 from five sequential pinned-core runs on the
-`radix51opt-gf` GF-only backend after switching `fp8_51_mul`,
-`fp2_51_mul4x2x1`, and `fp4_51_rdc`/`fp4_51_rdcsgn` to carry-light RADIX-51
-folds, then narrowing ordinary `fp4_51_redc` to low-half pre-normalization and
-using the mutating no-copy path in `fp4_51_mul`/`fp4_51_sqr`. These rows do not
-affect the production RADIX-52 EC/HD/protocol path. The RADIX-52 reference
-medians are the current published rows above; `2x2x2w` uses the interface-table
-row because there is no matching focused RADIX-52 row in this artifact.
+Measured on 2026-07-01 from five sequential pinned-core runs on the
+`radix51opt-gf` GF-only backend after adding bottom `fp8_51`/`fp4_51` benchmark
+rows, routing `fp8_51_sqr` through the fused product/fold schedule, and inlining
+the ordinary `fp4_51` square/reduction window where it improved measured
+cycles.  `fp2_51_mul4x2x1` also uses a signed product/carry/fold window that
+pre-corrects diff lanes with `pR` and carries only the low limb about to be
+folded.  These rows do not affect the production RADIX-52 EC/HD/protocol path.
+The RADIX-52 reference medians are the current published rows above; `2x2x2w`
+uses the interface-table row because there is no matching focused RADIX-52 row
+in this artifact.
+
+| op | implementation | lanes | call median | per-`fp` median | RADIX-52 per-`fp` reference | r51/r52 |
+|---|---|---:|---:|---:|---:|---:|
+| mul | `fp8_51_mul` | 8 | 165.62 | 20.70 | 23.55 | 0.88x |
+| sqr | `fp8_51_sqr` | 8 | 167.67 | 20.96 | 22.17 | 0.95x |
+| mul | `fp4_51_mul` | 4 | 188.97 | 47.24 | 52.02 | 0.91x |
+| sqr | `fp4_51_sqr` | 4 | 140.12 | 35.03 | 49.56 | 0.71x |
 
 | op | implementation | lanes | call median | per-`fp2` median | RADIX-52 per-`fp2` reference | r51/r52 |
 |---|---|---:|---:|---:|---:|---:|
-| mul | `fp2_51_mul8x1x1` | 8 | 487.82 | 60.98 | 66.26 | 0.92x |
-| mul | `fp2_51_mul4x2x1` | 4 | 284.67 | 71.17 | 69.29 | 1.03x |
-| mul | `fp2_51_mul2x2x2` | 2 | 353.45 | 176.72 | 180.78 | 0.98x |
-| sqr | `fp2_51_sqr8x1x1` | 8 | 390.92 | 48.86 | 55.74 | 0.88x |
-| sqr | `fp2_51_sqr4x2x1` | 4 | 254.18 | 63.54 | 69.20 | 0.92x |
-| sqr | `fp2_51_sqr2x2x2` | 2 | 332.53 | 166.26 | 170.78 | 0.97x |
+| mul | `fp2_51_mul8x1x1` | 8 | 487.24 | 60.91 | 66.26 | 0.92x |
+| mul | `fp2_51_mul4x2x1` | 4 | 263.51 | 65.88 | 69.29 | 0.95x |
+| mul | `fp2_51_mul2x2x2` | 2 | 346.85 | 173.42 | 180.78 | 0.96x |
+| sqr | `fp2_51_sqr8x1x1` | 8 | 396.14 | 49.52 | 55.74 | 0.89x |
+| sqr | `fp2_51_sqr4x2x1` | 4 | 249.85 | 62.46 | 69.20 | 0.90x |
+| sqr | `fp2_51_sqr2x2x2` | 2 | 320.55 | 160.27 | 170.78 | 0.94x |
 
 ## Layer 2: curve / cubical ladder
 
