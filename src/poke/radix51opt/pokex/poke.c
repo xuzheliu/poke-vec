@@ -18,10 +18,6 @@
 #include "fp431_vec.h"
 #include "fp2_51.h"
 
-#ifndef POKE_PRE_XMUL_C24_TRACE
-#define POKE_PRE_XMUL_C24_TRACE 0
-#endif
-
 static void
 poke_eval_three_vec(ec_curve_t *image,
                     const ec_isog_odd_t *phi,
@@ -914,37 +910,6 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
 
     // MASK USING:XMUL PB=omega*Φ(P) QB=omega_inv*Φ(Q) PAB=omega*φ(PAB) QAB=omega_inv*φ(QAB)
     // sth wrong here A24 is not normalized _A24 is not normalized
-#if POKE_PRE_XMUL_C24_TRACE
-    printf("[poke pre-xMUL] vec_3isog curve params\n");
-
-    printf("EB_A24.Z.re = [");
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        printf("0x%013llx", (unsigned long long)EB_A24.Z.re[i]);
-        if (i + 1 != FP51_LIMBS) printf(", ");
-    }
-    printf("]\n");
-
-    printf("EB_A24.Z.im = [");
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        printf("0x%013llx", (unsigned long long)EB_A24.Z.im[i]);
-        if (i + 1 != FP51_LIMBS) printf(", ");
-    }
-    printf("]\n");
-
-    printf("EAB_A24.Z.re = [");
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        printf("0x%013llx", (unsigned long long)EAB_A24.Z.re[i]);
-        if (i + 1 != FP51_LIMBS) printf(", ");
-    }
-    printf("]\n");
-
-    printf("EAB_A24.Z.im = [");
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        printf("0x%013llx", (unsigned long long)EAB_A24.Z.im[i]);
-        if (i + 1 != FP51_LIMBS) printf(", ");
-    }
-    printf("]\n");
-#endif
     //换成两个2x4x1x1的xmuls，是否可以节省一些时间
     xMUL_4x2x1x1w(&pts[0],&pts[1],&pts1[0],&pts1[1],omega_scalar,omega_inv_scalar,POWER_OF_2 - 2,&EB_A24.X,&EAB_A24.X,&EB_A24.Z,&EAB_A24.Z);
     // 取相反的差分点
