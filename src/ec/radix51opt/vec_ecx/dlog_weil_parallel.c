@@ -114,17 +114,17 @@ enum {
     DLOG_MP4_LOGICAL_ALL = 0x0f
 };
 
-// R52 + P52 in radix-52 representation, used only by the [0, 2p) is-one check.
+// R51 + P51 in radix-51 representation, used only by the [0, 2p) is-one check.
 static const uint64_t R_PLUS_P52[FP52_LIMBS] = {
-    0x000000269fdeeb46ULL,
+    0x00000000134fef74ULL,
     0x0000000000000000ULL,
-    0x0007502b94000000ULL,
-    0x0003b8c412dcf373ULL,
-    0x0001abab2988b123ULL,
-    0x00098ae1bb32bf03ULL,
-    0x0000dffd5c9c2391ULL,
-    0x000301fbbccd09afULL,
-    0x0000000000007542ULL
+    0x0001f8f360000000ULL,
+    0x0006aecd26b1375eULL,
+    0x0002d9f127a4a931ULL,
+    0x000237157875c4efULL,
+    0x0001fae0c7006bcbULL,
+    0x0004db14e6d4c1b6ULL,
+    0x0000000000adcc31ULL
 };
 
 static unsigned
