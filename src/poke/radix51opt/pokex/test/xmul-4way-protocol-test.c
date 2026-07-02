@@ -12,11 +12,11 @@
 #include <string.h>
 
 typedef struct xmul4_boundary_t {
-    ec_point_52t slot_points[4];
-    fp2_52t eb_a24_x;
-    fp2_52t eb_a24_z;
-    fp2_52t eab_a24_x;
-    fp2_52t eab_a24_z;
+    ec_point_51t slot_points[4];
+    fp2_51t eb_a24_x;
+    fp2_51t eb_a24_z;
+    fp2_51t eab_a24_x;
+    fp2_51t eab_a24_z;
     digit_t omega_scalar[NWORDS_ORDER];
     digit_t omega_inv_scalar[NWORDS_ORDER];
 } xmul4_boundary_t;
@@ -29,16 +29,16 @@ typedef struct xmul4_case_t {
 } xmul4_case_t;
 
 static void
-fp2_52to64_local(fp2_t *out, const fp2_52t *in)
+fp2_51to64_local(fp2_t *out, const fp2_51t *in)
 {
-    mp_52to64(&out->re, &in->re);
-    mp_52to64(&out->im, &in->im);
+    mp_51to64(&out->re, &in->re);
+    mp_51to64(&out->im, &in->im);
 }
 
 static int
-fp2_52_all_zero(const fp2_52t *a)
+fp2_51_all_zero(const fp2_51t *a)
 {
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         if (a->re[i] != 0 || a->im[i] != 0) {
             return 0;
         }
@@ -47,9 +47,9 @@ fp2_52_all_zero(const fp2_52t *a)
 }
 
 static int
-point52_all_zero(const ec_point_52t *p)
+point51_all_zero(const ec_point_51t *p)
 {
-    return fp2_52_all_zero(&p->X) && fp2_52_all_zero(&p->Z);
+    return fp2_51_all_zero(&p->X) && fp2_51_all_zero(&p->Z);
 }
 
 static int
@@ -77,18 +77,18 @@ projective_point_equal(const ec_point_t *a, const ec_point_t *b)
 }
 
 static int
-a24_points_equal(const fp2_52t *x1,
-                 const fp2_52t *z1,
-                 const fp2_52t *x2,
-                 const fp2_52t *z2)
+a24_points_equal(const fp2_51t *x1,
+                 const fp2_51t *z1,
+                 const fp2_51t *x2,
+                 const fp2_51t *z2)
 {
     ec_point_t a;
     ec_point_t b;
 
-    fp2_52to64_local(&a.x, x1);
-    fp2_52to64_local(&a.z, z1);
-    fp2_52to64_local(&b.x, x2);
-    fp2_52to64_local(&b.z, z2);
+    fp2_51to64_local(&a.x, x1);
+    fp2_51to64_local(&a.z, z1);
+    fp2_51to64_local(&b.x, x2);
+    fp2_51to64_local(&b.z, z2);
 
     return projective_point_equal(&a, &b);
 }
@@ -155,12 +155,12 @@ capture_protocol_boundary(xmul4_boundary_t *boundary)
     poke_pk_t pk;
     ibz_t beta, omega, omega_inv, modulus;
     digit_t beta_scalar[NWORDS_ORDER] = { 0 };
-    ec_basis_52t e0_two, e0_xy, e0_three, ea_two, ea_xy, ea_three;
+    ec_basis_51t e0_two, e0_xy, e0_three, ea_two, ea_xy, ea_three;
     ec_curve_t e0_64;
-    ec_curve_52t e0, ea;
-    ec_point_52t k1, k2;
-    ec_point_52t pts[6], pts1[6];
-    ec_point_52t eb_a24, eab_a24;
+    ec_curve_51t e0, ea;
+    ec_point_51t k1, k2;
+    ec_point_51t pts[6], pts1[6];
+    ec_point_51t eb_a24, eab_a24;
 
     memset(&sk, 0, sizeof(sk));
     memset(&pk, 0, sizeof(pk));
@@ -193,39 +193,39 @@ capture_protocol_boundary(xmul4_boundary_t *boundary)
     e0_64 = CURVE_E0;
     AC_to_A24(&e0_64.A24, &e0_64);
 
-    mp_64to52(&e0.A.re, &e0_64.A.re);
-    mp_64to52(&e0.A.im, &e0_64.A.im);
-    mp_64to52(&e0.C.re, &e0_64.C.re);
-    mp_64to52(&e0.C.im, &e0_64.C.im);
-    ec64to52(&e0.A24, &e0_64.A24);
+    mp_64to51(&e0.A.re, &e0_64.A.re);
+    mp_64to51(&e0.A.im, &e0_64.A.im);
+    mp_64to51(&e0.C.re, &e0_64.C.re);
+    mp_64to51(&e0.C.im, &e0_64.C.im);
+    ec64to51(&e0.A24, &e0_64.A24);
     e0.is_A24_computed_and_normalized = true;
 
-    mp_64to52(&ea.A.re, &pk.EA.A.re);
-    mp_64to52(&ea.A.im, &pk.EA.A.im);
-    mp_64to52(&ea.C.re, &pk.EA.C.re);
-    mp_64to52(&ea.C.im, &pk.EA.C.im);
-    ec64to52(&ea.A24, &pk.EA.A24);
+    mp_64to51(&ea.A.re, &pk.EA.A.re);
+    mp_64to51(&ea.A.im, &pk.EA.A.im);
+    mp_64to51(&ea.C.re, &pk.EA.C.re);
+    mp_64to51(&ea.C.im, &pk.EA.C.im);
+    ec64to51(&ea.A24, &pk.EA.A24);
     ea.is_A24_computed_and_normalized = pk.EA.is_A24_computed_and_normalized;
 
-    ec64to52(&e0_two.P, &BASIS_EVEN.P);
-    ec64to52(&e0_two.Q, &BASIS_EVEN.Q);
-    ec64to52(&e0_two.PmQ, &BASIS_EVEN.PmQ);
-    ec64to52(&e0_xy.P, &BASIS_C.P);
-    ec64to52(&e0_xy.Q, &BASIS_C.Q);
-    ec64to52(&e0_xy.PmQ, &BASIS_C.PmQ);
-    ec64to52(&e0_three.P, &BASIS_THREE.P);
-    ec64to52(&e0_three.Q, &BASIS_THREE.Q);
-    ec64to52(&e0_three.PmQ, &BASIS_THREE.PmQ);
+    ec64to51(&e0_two.P, &BASIS_EVEN.P);
+    ec64to51(&e0_two.Q, &BASIS_EVEN.Q);
+    ec64to51(&e0_two.PmQ, &BASIS_EVEN.PmQ);
+    ec64to51(&e0_xy.P, &BASIS_C.P);
+    ec64to51(&e0_xy.Q, &BASIS_C.Q);
+    ec64to51(&e0_xy.PmQ, &BASIS_C.PmQ);
+    ec64to51(&e0_three.P, &BASIS_THREE.P);
+    ec64to51(&e0_three.Q, &BASIS_THREE.Q);
+    ec64to51(&e0_three.PmQ, &BASIS_THREE.PmQ);
 
-    ec64to52(&ea_two.P, &pk.PQ2.P);
-    ec64to52(&ea_two.Q, &pk.PQ2.Q);
-    ec64to52(&ea_two.PmQ, &pk.PQ2.PmQ);
-    ec64to52(&ea_xy.P, &pk.PQxy.P);
-    ec64to52(&ea_xy.Q, &pk.PQxy.Q);
-    ec64to52(&ea_xy.PmQ, &pk.PQxy.PmQ);
-    ec64to52(&ea_three.P, &pk.PQ3.P);
-    ec64to52(&ea_three.Q, &pk.PQ3.Q);
-    ec64to52(&ea_three.PmQ, &pk.PQ3.PmQ);
+    ec64to51(&ea_two.P, &pk.PQ2.P);
+    ec64to51(&ea_two.Q, &pk.PQ2.Q);
+    ec64to51(&ea_two.PmQ, &pk.PQ2.PmQ);
+    ec64to51(&ea_xy.P, &pk.PQxy.P);
+    ec64to51(&ea_xy.Q, &pk.PQxy.Q);
+    ec64to51(&ea_xy.PmQ, &pk.PQxy.PmQ);
+    ec64to51(&ea_three.P, &pk.PQ3.P);
+    ec64to51(&ea_three.Q, &pk.PQ3.Q);
+    ec64to51(&ea_three.PmQ, &pk.PQ3.PmQ);
 
     ladder3pt_2x4x1x1w(&k1,
                        &k2,
@@ -263,10 +263,10 @@ capture_protocol_boundary(xmul4_boundary_t *boundary)
     boundary->slot_points[1] = pts[1];
     boundary->slot_points[2] = pts1[0];
     boundary->slot_points[3] = pts1[1];
-    memcpy(&boundary->eb_a24_x, &eb_a24.X, sizeof(fp2_52t));
-    memcpy(&boundary->eb_a24_z, &eb_a24.Z, sizeof(fp2_52t));
-    memcpy(&boundary->eab_a24_x, &eab_a24.X, sizeof(fp2_52t));
-    memcpy(&boundary->eab_a24_z, &eab_a24.Z, sizeof(fp2_52t));
+    memcpy(&boundary->eb_a24_x, &eb_a24.X, sizeof(fp2_51t));
+    memcpy(&boundary->eb_a24_z, &eb_a24.Z, sizeof(fp2_51t));
+    memcpy(&boundary->eab_a24_x, &eab_a24.X, sizeof(fp2_51t));
+    memcpy(&boundary->eab_a24_z, &eab_a24.Z, sizeof(fp2_51t));
 
     ibz_finalize(&modulus);
     ibz_finalize(&omega_inv);
@@ -280,13 +280,13 @@ validate_boundary(const xmul4_boundary_t *boundary, int report)
 {
     int ok = 1;
 
-    if (fp2_52_all_zero(&boundary->eb_a24_x) || fp2_52_all_zero(&boundary->eb_a24_z)) {
+    if (fp2_51_all_zero(&boundary->eb_a24_x) || fp2_51_all_zero(&boundary->eb_a24_z)) {
         if (report) {
             printf("XMUL4_PROTOCOL_BOUNDARY check=EB_A24_NONZERO status=FAIL\n");
         }
         ok = 0;
     }
-    if (fp2_52_all_zero(&boundary->eab_a24_x) || fp2_52_all_zero(&boundary->eab_a24_z)) {
+    if (fp2_51_all_zero(&boundary->eab_a24_x) || fp2_51_all_zero(&boundary->eab_a24_z)) {
         if (report) {
             printf("XMUL4_PROTOCOL_BOUNDARY check=EAB_A24_NONZERO status=FAIL\n");
         }
@@ -302,7 +302,7 @@ validate_boundary(const xmul4_boundary_t *boundary, int report)
         ok = 0;
     }
     for (int lane = 0; lane < 4; lane++) {
-        if (point52_all_zero(&boundary->slot_points[lane])) {
+        if (point51_all_zero(&boundary->slot_points[lane])) {
             if (report) {
                 printf("XMUL4_PROTOCOL_BOUNDARY check=INPUT_NONZERO lane=%d status=FAIL\n", lane);
             }
@@ -377,8 +377,8 @@ build_scalar_cases(xmul4_case_t cases[6], const xmul4_boundary_t *boundary)
 static int
 run_scalar_case(const xmul4_boundary_t *boundary, const xmul4_case_t *test_case, int round)
 {
-    ec_point_52t vec_out52[4];
-    ec_point_52t exp_out52[4];
+    ec_point_51t vec_out51[4];
+    ec_point_51t exp_out51[4];
     ec_point_t scalar_in[4];
     ec_point_t scalar_out[4];
     ec_point_t vec_out[4];
@@ -395,20 +395,20 @@ run_scalar_case(const xmul4_boundary_t *boundary, const xmul4_case_t *test_case,
     }
 
     for (int lane = 0; lane < 4; lane++) {
-        vec_out52[lane] = boundary->slot_points[lane];
-        exp_out52[lane] = boundary->slot_points[lane];
-        ec52to64(&scalar_in[lane], &boundary->slot_points[lane]);
+        vec_out51[lane] = boundary->slot_points[lane];
+        exp_out51[lane] = boundary->slot_points[lane];
+        ec51to64(&scalar_in[lane], &boundary->slot_points[lane]);
     }
 
-    fp2_52to64_local(&eb_a24_64.x, &boundary->eb_a24_x);
-    fp2_52to64_local(&eb_a24_64.z, &boundary->eb_a24_z);
-    fp2_52to64_local(&eab_a24_64.x, &boundary->eab_a24_x);
-    fp2_52to64_local(&eab_a24_64.z, &boundary->eab_a24_z);
+    fp2_51to64_local(&eb_a24_64.x, &boundary->eb_a24_x);
+    fp2_51to64_local(&eb_a24_64.z, &boundary->eb_a24_z);
+    fp2_51to64_local(&eab_a24_64.x, &boundary->eab_a24_x);
+    fp2_51to64_local(&eab_a24_64.z, &boundary->eab_a24_z);
 
-    xMUL_4x2x1x1w(&vec_out52[0],
-                  &vec_out52[1],
-                  &vec_out52[2],
-                  &vec_out52[3],
+    xMUL_4x2x1x1w(&vec_out51[0],
+                  &vec_out51[1],
+                  &vec_out51[2],
+                  &vec_out51[3],
                   test_case->w1,
                   test_case->w2,
                   test_case->kbits,
@@ -417,10 +417,10 @@ run_scalar_case(const xmul4_boundary_t *boundary, const xmul4_case_t *test_case,
                   &boundary->eb_a24_z,
                   &boundary->eab_a24_z);
 
-    xMUL_4x2x1x1w(&exp_out52[0],
-                  &exp_out52[1],
-                  &exp_out52[2],
-                  &exp_out52[3],
+    xMUL_4x2x1x1w(&exp_out51[0],
+                  &exp_out51[1],
+                  &exp_out51[2],
+                  &exp_out51[3],
                   test_case->w1,
                   test_case->w2,
                   test_case->kbits,
@@ -442,8 +442,8 @@ run_scalar_case(const xmul4_boundary_t *boundary, const xmul4_case_t *test_case,
         int exp_eq;
         int vec_exp_eq;
 
-        ec52to64(&vec_out[lane], &vec_out52[lane]);
-        ec52to64(&exp_out[lane], &exp_out52[lane]);
+        ec51to64(&vec_out[lane], &vec_out51[lane]);
+        ec51to64(&exp_out[lane], &exp_out51[lane]);
         xMULv2(&scalar_out[lane], &scalar_in[lane], lane_scalar, (int)test_case->kbits, lane_a24);
 
         input_zero = point64_all_zero(&scalar_in[lane]);

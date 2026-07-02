@@ -26,12 +26,12 @@ static const uint8_t FIXTURE_SEED[32] = {
 
 typedef struct vec3isog_fixture_t
 {
-    ec_point_52t K1;
-    ec_point_52t K2;
-    ec_point_52t EB_A24;
-    ec_point_52t EAB_A24;
-    ec_point_52t pts[6];
-    ec_point_52t pts1[6];
+    ec_point_51t K1;
+    ec_point_51t K2;
+    ec_point_51t EB_A24;
+    ec_point_51t EAB_A24;
+    ec_point_51t pts[6];
+    ec_point_51t pts1[6];
 } vec3isog_fixture_t;
 
 typedef struct vec3isog_diff_stats_t
@@ -46,32 +46,32 @@ typedef struct vec3isog_diff_stats_t
 } vec3isog_diff_stats_t;
 
 #ifdef VEC3ISOG_TEST_DUAL
-void vec_3isog_ecx_compare(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e);
-void get3isog_trace_prefix_ecx_compare(const fp4_52 *P, fp4_52 *hadamard_out, fp4_52 *sqr_out);
-void get3isog_trace_tail_ecx_compare(const fp4_52 *P,
-                        fp4_52 *t5_after_addsub,
-                        fp4_52 *t1_after_mix8,
-                        fp4_52 *t2_after_mix8,
-                        fp4_52 *curve_out);
-void xtpl_stage1681_trace_ecx_compare(const fp4_52 *P,
-                          const fp4_52 *C24_A24plus,
-                          fp4_52 *t1_after_hadamard,
-                          fp4_52 *t1_after_addsub,
-                          fp4_52 *t2_after_sqr,
-                          fp4_52 *t4_pre_mul,
-                          fp4_52 *t4_post_mul,
-                          fp4_52 *t1_after_mix4,
-                          fp4_52 *t2_after_mix4,
-                          fp4_52 *t1_after_mul2,
-                          fp4_52 *t2_after_add,
-                          fp4_52 *t3_after_mix5,
-                          fp4_52 *t2_after_mix5,
-                          fp4_52 *t4_after_addsub2,
-                          fp4_52 *t5_after_mix6,
-                          fp4_52 *t2_after_mix6,
-                          fp4_52 *t5_after_mul_last,
-                          fp4_52 *t3_after_align,
-                          fp4_52 *t5_after_sub);
+void vec_3isog_ecx_compare(ec_point_51t *R, ec_point_51t *A24, ec_point_51t *pts, uint8_t e);
+void get3isog_trace_prefix_ecx_compare(const fp4_51 *P, fp4_51 *hadamard_out, fp4_51 *sqr_out);
+void get3isog_trace_tail_ecx_compare(const fp4_51 *P,
+                        fp4_51 *t5_after_addsub,
+                        fp4_51 *t1_after_mix8,
+                        fp4_51 *t2_after_mix8,
+                        fp4_51 *curve_out);
+void xtpl_stage1681_trace_ecx_compare(const fp4_51 *P,
+                          const fp4_51 *C24_A24plus,
+                          fp4_51 *t1_after_hadamard,
+                          fp4_51 *t1_after_addsub,
+                          fp4_51 *t2_after_sqr,
+                          fp4_51 *t4_pre_mul,
+                          fp4_51 *t4_post_mul,
+                          fp4_51 *t1_after_mix4,
+                          fp4_51 *t2_after_mix4,
+                          fp4_51 *t1_after_mul2,
+                          fp4_51 *t2_after_add,
+                          fp4_51 *t3_after_mix5,
+                          fp4_51 *t2_after_mix5,
+                          fp4_51 *t4_after_addsub2,
+                          fp4_51 *t5_after_mix6,
+                          fp4_51 *t2_after_mix6,
+                          fp4_51 *t5_after_mul_last,
+                          fp4_51 *t3_after_align,
+                          fp4_51 *t5_after_sub);
 void eval3isog_trace_ecx_compare(const vpoint_proj_t *Q,
                      const vfp2_t *coeff,
                      vfp2_t *x_plus_z,
@@ -83,14 +83,14 @@ void eval3isog_trace_ecx_compare(const vpoint_proj_t *Q,
                      vfp2_t *sum_sq,
                      vfp2_t *diff_sq,
                      vpoint_proj_t *out);
-void vec3isog_lazy_contract_trace_ecx_compare(fp4_52 *add_out,
-                                              fp4_52 *addsub_out,
-                                              fp4_52 *mul_out,
-                                              fp4_52 *sqr_out);
+void vec3isog_lazy_contract_trace_ecx_compare(fp4_51 *add_out,
+                                              fp4_51 *addsub_out,
+                                              fp4_51 *mul_out,
+                                              fp4_51 *sqr_out);
 #endif
 
 static void
-vec_3isog_poke_ecx_legacy_test(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e)
+vec_3isog_poke_ecx_legacy_test(ec_point_51t *R, ec_point_51t *A24, ec_point_51t *pts, uint8_t e)
 {
     ec_isog_odd_t phi;
     ec_curve_t image;
@@ -98,9 +98,9 @@ vec_3isog_poke_ecx_legacy_test(ec_point_52t *R, ec_point_52t *A24, ec_point_52t 
     ec_point_t scalar_pts[6];
     int i;
 
-    ec52to64(&A24_64, A24);
+    ec51to64(&A24_64, A24);
     A24_to_AC(&phi.curve, &A24_64);
-    ec52to64(&phi.ker_plus, R);
+    ec51to64(&phi.ker_plus, R);
     memset(&phi.ker_minus, 0, sizeof(phi.ker_minus));
 
     for (i = 0; i < P_LEN + M_LEN; i++) {
@@ -109,13 +109,13 @@ vec_3isog_poke_ecx_legacy_test(ec_point_52t *R, ec_point_52t *A24, ec_point_52t 
     phi.degree[0] = (uint16_t)e;
 
     for (i = 0; i < 6; i++) {
-        ec52to64(&scalar_pts[i], &pts[i]);
+        ec51to64(&scalar_pts[i], &pts[i]);
     }
 
     ec_eval_three(&image, &phi, scalar_pts, 6);
 
     A24_to_AC(&phi.curve, &A24_64);
-    ec52to64(&phi.ker_plus, R);
+    ec51to64(&phi.ker_plus, R);
     memset(&phi.ker_minus, 0, sizeof(phi.ker_minus));
 
     for (i = 0; i < P_LEN + M_LEN; i++) {
@@ -124,17 +124,17 @@ vec_3isog_poke_ecx_legacy_test(ec_point_52t *R, ec_point_52t *A24, ec_point_52t 
     phi.degree[0] = (uint16_t)e;
 
     for (i = 0; i < 6; i++) {
-        ec52to64(&scalar_pts[i], &pts[i]);
+        ec51to64(&scalar_pts[i], &pts[i]);
     }
 
     ec_eval_three(&image, &phi, scalar_pts, 6);
 
     for (i = 0; i < 6; i++) {
-        ec64to52(&pts[i], &scalar_pts[i]);
+        ec64to51(&pts[i], &scalar_pts[i]);
     }
 
     AC_to_A24(&A24_64, &image);
-    ec64to52(A24, &A24_64);
+    ec64to51(A24, &A24_64);
 }
 
 static int
@@ -259,17 +259,17 @@ derive_encrypt_scalars_local(digit_t beta_scalar[NWORDS_ORDER],
 
 static int
 build_vec_encrypt_prefix_input(vec3isog_fixture_t *fixture,
-                               ec_curve_52t *curve_e0,
-                               ec_curve_52t *curve_ea,
+                               ec_curve_51t *curve_e0,
+                               ec_curve_51t *curve_ea,
                                const poke_pk_t *pk,
                                const digit_t beta_scalar[NWORDS_ORDER])
 {
-    ec_basis_52t e0_two;
-    ec_basis_52t e0_xy;
-    ec_basis_52t e0_three;
-    ec_basis_52t ea_two;
-    ec_basis_52t ea_xy;
-    ec_basis_52t ea_three;
+    ec_basis_51t e0_two;
+    ec_basis_51t e0_xy;
+    ec_basis_51t e0_three;
+    ec_basis_51t ea_two;
+    ec_basis_51t ea_xy;
+    ec_basis_51t ea_three;
     ec_curve_t e0_64;
 
     if (fixture == NULL || curve_e0 == NULL || curve_ea == NULL || pk == NULL || beta_scalar == NULL) {
@@ -284,47 +284,47 @@ build_vec_encrypt_prefix_input(vec3isog_fixture_t *fixture,
     e0_64 = CURVE_E0;
     AC_to_A24(&e0_64.A24, &e0_64);
 
-    mp_64to52(&curve_e0->A.re, &e0_64.A.re);
-    mp_64to52(&curve_e0->A.im, &e0_64.A.im);
-    mp_64to52(&curve_e0->C.re, &e0_64.C.re);
-    mp_64to52(&curve_e0->C.im, &e0_64.C.im);
-    ec64to52(&curve_e0->A24, &e0_64.A24);
+    mp_64to51(&curve_e0->A.re, &e0_64.A.re);
+    mp_64to51(&curve_e0->A.im, &e0_64.A.im);
+    mp_64to51(&curve_e0->C.re, &e0_64.C.re);
+    mp_64to51(&curve_e0->C.im, &e0_64.C.im);
+    ec64to51(&curve_e0->A24, &e0_64.A24);
     curve_e0->is_A24_computed_and_normalized = true;
 
-    mp_64to52(&curve_ea->A.re, &pk->EA.A.re);
-    mp_64to52(&curve_ea->A.im, &pk->EA.A.im);
-    mp_64to52(&curve_ea->C.re, &pk->EA.C.re);
-    mp_64to52(&curve_ea->C.im, &pk->EA.C.im);
+    mp_64to51(&curve_ea->A.re, &pk->EA.A.re);
+    mp_64to51(&curve_ea->A.im, &pk->EA.A.im);
+    mp_64to51(&curve_ea->C.re, &pk->EA.C.re);
+    mp_64to51(&curve_ea->C.im, &pk->EA.C.im);
     if (pk->EA.is_A24_computed_and_normalized) {
-        ec64to52(&curve_ea->A24, &pk->EA.A24);
+        ec64to51(&curve_ea->A24, &pk->EA.A24);
         curve_ea->is_A24_computed_and_normalized = true;
     } else {
         ec_curve_t ea_64 = pk->EA;
         AC_to_A24(&ea_64.A24, &ea_64);
-        ec64to52(&curve_ea->A24, &ea_64.A24);
+        ec64to51(&curve_ea->A24, &ea_64.A24);
         curve_ea->is_A24_computed_and_normalized = true;
     }
 
-    ec64to52(&e0_two.P, &BASIS_EVEN.P);
-    ec64to52(&e0_two.Q, &BASIS_EVEN.Q);
-    ec64to52(&e0_two.PmQ, &BASIS_EVEN.PmQ);
-    ec64to52(&e0_xy.P, &BASIS_C.P);
-    ec64to52(&e0_xy.Q, &BASIS_C.Q);
-    ec64to52(&e0_xy.PmQ, &BASIS_C.PmQ);
+    ec64to51(&e0_two.P, &BASIS_EVEN.P);
+    ec64to51(&e0_two.Q, &BASIS_EVEN.Q);
+    ec64to51(&e0_two.PmQ, &BASIS_EVEN.PmQ);
+    ec64to51(&e0_xy.P, &BASIS_C.P);
+    ec64to51(&e0_xy.Q, &BASIS_C.Q);
+    ec64to51(&e0_xy.PmQ, &BASIS_C.PmQ);
 
-    ec64to52(&ea_two.P, &pk->PQ2.P);
-    ec64to52(&ea_two.Q, &pk->PQ2.Q);
-    ec64to52(&ea_two.PmQ, &pk->PQ2.PmQ);
-    ec64to52(&ea_xy.P, &pk->PQxy.P);
-    ec64to52(&ea_xy.Q, &pk->PQxy.Q);
-    ec64to52(&ea_xy.PmQ, &pk->PQxy.PmQ);
+    ec64to51(&ea_two.P, &pk->PQ2.P);
+    ec64to51(&ea_two.Q, &pk->PQ2.Q);
+    ec64to51(&ea_two.PmQ, &pk->PQ2.PmQ);
+    ec64to51(&ea_xy.P, &pk->PQxy.P);
+    ec64to51(&ea_xy.Q, &pk->PQxy.Q);
+    ec64to51(&ea_xy.PmQ, &pk->PQxy.PmQ);
 
-    ec64to52(&e0_three.P, &BASIS_THREE.P);
-    ec64to52(&e0_three.Q, &BASIS_THREE.Q);
-    ec64to52(&e0_three.PmQ, &BASIS_THREE.PmQ);
-    ec64to52(&ea_three.P, &pk->PQ3.P);
-    ec64to52(&ea_three.Q, &pk->PQ3.Q);
-    ec64to52(&ea_three.PmQ, &pk->PQ3.PmQ);
+    ec64to51(&e0_three.P, &BASIS_THREE.P);
+    ec64to51(&e0_three.Q, &BASIS_THREE.Q);
+    ec64to51(&e0_three.PmQ, &BASIS_THREE.PmQ);
+    ec64to51(&ea_three.P, &pk->PQ3.P);
+    ec64to51(&ea_three.Q, &pk->PQ3.Q);
+    ec64to51(&ea_three.PmQ, &pk->PQ3.PmQ);
 
     ladder3pt_2x4x1x1w(&fixture->K1,
                        &fixture->K2,
@@ -410,21 +410,21 @@ build_scalar_encrypt_prefix_reference(vec3isog_fixture_t *reference,
             &BASIS_THREE.PmQ,
             &isogB.curve);
 
-    ec64to52(&reference->K1, &isogB.ker_plus);
+    ec64to51(&reference->K1, &isogB.ker_plus);
 
     eval_basis[0] = e0_two;
     eval_basis[1] = e0_xy;
     ec_eval_three(&eb, &isogB, (ec_point_t *)eval_basis, 6);
 
-    ec64to52(&reference->pts[0], &eval_basis[0].P);
-    ec64to52(&reference->pts[1], &eval_basis[0].Q);
-    ec64to52(&reference->pts[2], &eval_basis[0].PmQ);
-    ec64to52(&reference->pts[3], &eval_basis[1].P);
-    ec64to52(&reference->pts[4], &eval_basis[1].Q);
-    ec64to52(&reference->pts[5], &eval_basis[1].PmQ);
+    ec64to51(&reference->pts[0], &eval_basis[0].P);
+    ec64to51(&reference->pts[1], &eval_basis[0].Q);
+    ec64to51(&reference->pts[2], &eval_basis[0].PmQ);
+    ec64to51(&reference->pts[3], &eval_basis[1].P);
+    ec64to51(&reference->pts[4], &eval_basis[1].Q);
+    ec64to51(&reference->pts[5], &eval_basis[1].PmQ);
 
     AC_to_A24(&a24, &eb);
-    ec64to52(&reference->EB_A24, &a24);
+    ec64to51(&reference->EB_A24, &a24);
 
     isogB_prime.curve = pk->EA;
     isogB_prime.degree[0] = POWER_OF_3;
@@ -440,21 +440,21 @@ build_scalar_encrypt_prefix_reference(vec3isog_fixture_t *reference,
             &pk->PQ3.PmQ,
             &isogB_prime.curve);
 
-    ec64to52(&reference->K2, &isogB_prime.ker_plus);
+    ec64to51(&reference->K2, &isogB_prime.ker_plus);
 
     eval_basis[0] = ea_two;
     eval_basis[1] = ea_xy;
     ec_eval_three(&eab, &isogB_prime, (ec_point_t *)eval_basis, 6);
 
-    ec64to52(&reference->pts1[0], &eval_basis[0].P);
-    ec64to52(&reference->pts1[1], &eval_basis[0].Q);
-    ec64to52(&reference->pts1[2], &eval_basis[0].PmQ);
-    ec64to52(&reference->pts1[3], &eval_basis[1].P);
-    ec64to52(&reference->pts1[4], &eval_basis[1].Q);
-    ec64to52(&reference->pts1[5], &eval_basis[1].PmQ);
+    ec64to51(&reference->pts1[0], &eval_basis[0].P);
+    ec64to51(&reference->pts1[1], &eval_basis[0].Q);
+    ec64to51(&reference->pts1[2], &eval_basis[0].PmQ);
+    ec64to51(&reference->pts1[3], &eval_basis[1].P);
+    ec64to51(&reference->pts1[4], &eval_basis[1].Q);
+    ec64to51(&reference->pts1[5], &eval_basis[1].PmQ);
 
     AC_to_A24(&a24, &eab);
-    ec64to52(&reference->EAB_A24, &a24);
+    ec64to51(&reference->EAB_A24, &a24);
 
     return 1;
 }
@@ -503,15 +503,15 @@ build_scalar_encrypt_prefix_input_snapshot(vec3isog_fixture_t *snapshot,
             &BASIS_THREE.PmQ,
             &isogB.curve);
 
-    ec64to52(&snapshot->K1, &isogB.ker_plus);
-    ec64to52(&snapshot->pts[0], &e0_two.P);
-    ec64to52(&snapshot->pts[1], &e0_two.Q);
-    ec64to52(&snapshot->pts[2], &e0_two.PmQ);
-    ec64to52(&snapshot->pts[3], &e0_xy.P);
-    ec64to52(&snapshot->pts[4], &e0_xy.Q);
-    ec64to52(&snapshot->pts[5], &e0_xy.PmQ);
+    ec64to51(&snapshot->K1, &isogB.ker_plus);
+    ec64to51(&snapshot->pts[0], &e0_two.P);
+    ec64to51(&snapshot->pts[1], &e0_two.Q);
+    ec64to51(&snapshot->pts[2], &e0_two.PmQ);
+    ec64to51(&snapshot->pts[3], &e0_xy.P);
+    ec64to51(&snapshot->pts[4], &e0_xy.Q);
+    ec64to51(&snapshot->pts[5], &e0_xy.PmQ);
     AC_to_A24(&a24, &isogB.curve);
-    ec64to52(&snapshot->EB_A24, &a24);
+    ec64to51(&snapshot->EB_A24, &a24);
 
     isogB_prime.curve = pk->EA;
     ec_set_zero(&isogB_prime.ker_minus);
@@ -523,25 +523,25 @@ build_scalar_encrypt_prefix_input_snapshot(vec3isog_fixture_t *snapshot,
             &pk->PQ3.PmQ,
             &isogB_prime.curve);
 
-    ec64to52(&snapshot->K2, &isogB_prime.ker_plus);
-    ec64to52(&snapshot->pts1[0], &ea_two.P);
-    ec64to52(&snapshot->pts1[1], &ea_two.Q);
-    ec64to52(&snapshot->pts1[2], &ea_two.PmQ);
-    ec64to52(&snapshot->pts1[3], &ea_xy.P);
-    ec64to52(&snapshot->pts1[4], &ea_xy.Q);
-    ec64to52(&snapshot->pts1[5], &ea_xy.PmQ);
+    ec64to51(&snapshot->K2, &isogB_prime.ker_plus);
+    ec64to51(&snapshot->pts1[0], &ea_two.P);
+    ec64to51(&snapshot->pts1[1], &ea_two.Q);
+    ec64to51(&snapshot->pts1[2], &ea_two.PmQ);
+    ec64to51(&snapshot->pts1[3], &ea_xy.P);
+    ec64to51(&snapshot->pts1[4], &ea_xy.Q);
+    ec64to51(&snapshot->pts1[5], &ea_xy.PmQ);
     if (pk->EA.is_A24_computed_and_normalized) {
         a24 = pk->EA.A24;
     } else {
         AC_to_A24(&a24, &isogB_prime.curve);
     }
-    ec64to52(&snapshot->EAB_A24, &a24);
+    ec64to51(&snapshot->EAB_A24, &a24);
 
     return 1;
 }
 
 static void
-prepare_link_inputs(ec_point_52t *R, ec_point_52t *A24, ec_point_52t pts[6])
+prepare_link_inputs(ec_point_51t *R, ec_point_51t *A24, ec_point_51t pts[6])
 {
     ec_point_t scalar_pts[6];
     ec_point_t A24_64;
@@ -555,10 +555,10 @@ prepare_link_inputs(ec_point_52t *R, ec_point_52t *A24, ec_point_52t pts[6])
     scalar_pts[5] = BASIS_C.PmQ;
 
     AC_to_A24(&A24_64, &CURVE_E0);
-    ec64to52(A24, &A24_64);
-    ec64to52(R, &BASIS_THREE.P);
+    ec64to51(A24, &A24_64);
+    ec64to51(R, &BASIS_THREE.P);
     for (i = 0; i < 6; i++) {
-        ec64to52(&pts[i], &scalar_pts[i]);
+        ec64to51(&pts[i], &scalar_pts[i]);
     }
 }
 
@@ -589,62 +589,62 @@ cmp_fp2_radix64(const fp2_t *a, const fp2_t *b)
 }
 
 static int
-convert_and_compare_points(const ec_point_52t *a_52, const ec_point_52t *b_52)
+convert_and_compare_points(const ec_point_51t *a_51, const ec_point_51t *b_51)
 {
     ec_point_t a_64, b_64;
-    ec52to64(&a_64, a_52);
-    ec52to64(&b_64, b_52);
+    ec51to64(&a_64, a_51);
+    ec51to64(&b_64, b_51);
     return cmp_point_radix64(&a_64, &b_64);
 }
 
 static int
-point52_all_zero_local(const ec_point_52t *p_52)
+point51_all_zero_local(const ec_point_51t *p_51)
 {
     ec_point_t p_64;
 
-    ec52to64(&p_64, p_52);
+    ec51to64(&p_64, p_51);
     return fp2_is_zero(&p_64.x) && fp2_is_zero(&p_64.z);
 }
 
 static int
-point52_z_zero_local(const ec_point_52t *p_52)
+point51_z_zero_local(const ec_point_51t *p_51)
 {
     ec_point_t p_64;
 
-    ec52to64(&p_64, p_52);
+    ec51to64(&p_64, p_51);
     return fp2_is_zero(&p_64.z);
 }
 
 static int
-point52_x_zero_local(const ec_point_52t *p_52)
+point51_x_zero_local(const ec_point_51t *p_51)
 {
     ec_point_t p_64;
 
-    ec52to64(&p_64, p_52);
+    ec51to64(&p_64, p_51);
     return fp2_is_zero(&p_64.x);
 }
 
 static int
-fp2_52_zero_local(const fp2_52t *a_52)
+fp2_51_zero_local(const fp2_51t *a_51)
 {
     fp2_t a_64;
 
-    mp_52to64(&a_64.re, &a_52->re);
-    mp_52to64(&a_64.im, &a_52->im);
+    mp_51to64(&a_64.re, &a_51->re);
+    mp_51to64(&a_64.im, &a_51->im);
     return fp2_is_zero(&a_64);
 }
 
 static void
-report_curve_param_status(const ec_curve_52t *curve, const char *label)
+report_curve_param_status(const ec_curve_51t *curve, const char *label)
 {
     if (curve == NULL || label == NULL) {
         return;
     }
 
-    printf("%s_A_zero=%s\n", label, fp2_52_zero_local(&curve->A) ? "YES" : "NO");
-    printf("%s_C_zero=%s\n", label, fp2_52_zero_local(&curve->C) ? "YES" : "NO");
-    printf("%s_A24_X_zero=%s\n", label, point52_x_zero_local(&curve->A24) ? "YES" : "NO");
-    printf("%s_A24_Z_zero=%s\n", label, point52_z_zero_local(&curve->A24) ? "YES" : "NO");
+    printf("%s_A_zero=%s\n", label, fp2_51_zero_local(&curve->A) ? "YES" : "NO");
+    printf("%s_C_zero=%s\n", label, fp2_51_zero_local(&curve->C) ? "YES" : "NO");
+    printf("%s_A24_X_zero=%s\n", label, point51_x_zero_local(&curve->A24) ? "YES" : "NO");
+    printf("%s_A24_Z_zero=%s\n", label, point51_z_zero_local(&curve->A24) ? "YES" : "NO");
 }
 
 static void
@@ -658,20 +658,20 @@ report_zero_issue_status(const vec3isog_fixture_t *run, const char *label)
     }
 
     for (i = 0; i < 6; i++) {
-        if (point52_all_zero_local(&run->pts[i])) {
+        if (point51_all_zero_local(&run->pts[i])) {
             pts_all_zero_slots += 1;
         }
-        if (point52_all_zero_local(&run->pts1[i])) {
+        if (point51_all_zero_local(&run->pts1[i])) {
             pts_all_zero_slots += 1;
         }
     }
 
     printf("%s_pts_all_zero_slots=%d/12\n", label, pts_all_zero_slots);
     printf("%s_pts_all_zero_issue=%s\n", label, pts_all_zero_slots == 12 ? "YES" : "NO");
-    printf("%s_EB_A24_X_zero=%s\n", label, point52_x_zero_local(&run->EB_A24) ? "YES" : "NO");
-    printf("%s_EAB_A24_X_zero=%s\n", label, point52_x_zero_local(&run->EAB_A24) ? "YES" : "NO");
-    printf("%s_EB_A24_Z_zero=%s\n", label, point52_z_zero_local(&run->EB_A24) ? "YES" : "NO");
-    printf("%s_EAB_A24_Z_zero=%s\n", label, point52_z_zero_local(&run->EAB_A24) ? "YES" : "NO");
+    printf("%s_EB_A24_X_zero=%s\n", label, point51_x_zero_local(&run->EB_A24) ? "YES" : "NO");
+    printf("%s_EAB_A24_X_zero=%s\n", label, point51_x_zero_local(&run->EAB_A24) ? "YES" : "NO");
+    printf("%s_EB_A24_Z_zero=%s\n", label, point51_z_zero_local(&run->EB_A24) ? "YES" : "NO");
+    printf("%s_EAB_A24_Z_zero=%s\n", label, point51_z_zero_local(&run->EAB_A24) ? "YES" : "NO");
 }
 
 static void
@@ -685,22 +685,22 @@ report_fixture_input_status(const vec3isog_fixture_t *input)
     }
 
     for (i = 0; i < 6; i++) {
-        if (point52_all_zero_local(&input->pts[i])) {
+        if (point51_all_zero_local(&input->pts[i])) {
             pts_all_zero_slots += 1;
         }
-        if (point52_all_zero_local(&input->pts1[i])) {
+        if (point51_all_zero_local(&input->pts1[i])) {
             pts_all_zero_slots += 1;
         }
     }
 
-    printf("input_K1_all_zero=%s\n", point52_all_zero_local(&input->K1) ? "YES" : "NO");
-    printf("input_K2_all_zero=%s\n", point52_all_zero_local(&input->K2) ? "YES" : "NO");
+    printf("input_K1_all_zero=%s\n", point51_all_zero_local(&input->K1) ? "YES" : "NO");
+    printf("input_K2_all_zero=%s\n", point51_all_zero_local(&input->K2) ? "YES" : "NO");
     printf("input_pts_all_zero_slots=%d/12\n", pts_all_zero_slots);
     printf("input_pts_all_zero_issue=%s\n", pts_all_zero_slots == 12 ? "YES" : "NO");
-    printf("input_EB_A24_X_zero=%s\n", point52_x_zero_local(&input->EB_A24) ? "YES" : "NO");
-    printf("input_EAB_A24_X_zero=%s\n", point52_x_zero_local(&input->EAB_A24) ? "YES" : "NO");
-    printf("input_EB_A24_Z_zero=%s\n", point52_z_zero_local(&input->EB_A24) ? "YES" : "NO");
-    printf("input_EAB_A24_Z_zero=%s\n", point52_z_zero_local(&input->EAB_A24) ? "YES" : "NO");
+    printf("input_EB_A24_X_zero=%s\n", point51_x_zero_local(&input->EB_A24) ? "YES" : "NO");
+    printf("input_EAB_A24_X_zero=%s\n", point51_x_zero_local(&input->EAB_A24) ? "YES" : "NO");
+    printf("input_EB_A24_Z_zero=%s\n", point51_z_zero_local(&input->EB_A24) ? "YES" : "NO");
+    printf("input_EAB_A24_Z_zero=%s\n", point51_z_zero_local(&input->EAB_A24) ? "YES" : "NO");
 }
 
 static void
@@ -748,8 +748,8 @@ report_zero_detail_breakdown(const vec3isog_fixture_t *run, const char *label)
     }
 
     for (int i = 0; i < 6; i++) {
-        printf("%s_EB_slot_%d_zero=%s\n", label, i, point52_all_zero_local(&run->pts[i]) ? "YES" : "NO");
-        printf("%s_EAB_slot_%d_zero=%s\n", label, i, point52_all_zero_local(&run->pts1[i]) ? "YES" : "NO");
+        printf("%s_EB_slot_%d_zero=%s\n", label, i, point51_all_zero_local(&run->pts[i]) ? "YES" : "NO");
+        printf("%s_EAB_slot_%d_zero=%s\n", label, i, point51_all_zero_local(&run->pts1[i]) ? "YES" : "NO");
     }
 }
 
@@ -815,24 +815,24 @@ print_vec3isog_outputs(const vec3isog_fixture_t *run, const char *label)
     }
 
     for (int i = 0; i < 6; i++) {
-        ec52to64(&point_64, &run->pts[i]);
+        ec51to64(&point_64, &run->pts[i]);
         snprintf(title, sizeof(title), "%s_EB_image_pt[%d].X", label, i);
         fp2_print(title, &point_64.x);
         snprintf(title, sizeof(title), "%s_EB_image_pt[%d].Z", label, i);
         fp2_print(title, &point_64.z);
 
-        ec52to64(&point_64, &run->pts1[i]);
+        ec51to64(&point_64, &run->pts1[i]);
         snprintf(title, sizeof(title), "%s_EAB_image_pt[%d].X", label, i);
         fp2_print(title, &point_64.x);
         snprintf(title, sizeof(title), "%s_EAB_image_pt[%d].Z", label, i);
         fp2_print(title, &point_64.z);
     }
 
-    ec52to64(&point_64, &run->EB_A24);
+    ec51to64(&point_64, &run->EB_A24);
     fp2_print("vec3isog_EB_A24.X", &point_64.x);
     fp2_print("vec3isog_EB_A24.Z", &point_64.z);
 
-    ec52to64(&point_64, &run->EAB_A24);
+    ec51to64(&point_64, &run->EAB_A24);
     fp2_print("vec3isog_EAB_A24.X", &point_64.x);
     fp2_print("vec3isog_EAB_A24.Z", &point_64.z);
 }
@@ -840,14 +840,14 @@ print_vec3isog_outputs(const vec3isog_fixture_t *run, const char *label)
 static int
 build_frozen_fixture(vec3isog_fixture_t *fixture)
 {
-    ec_curve_52t E0 = { 0 };
-    ec_curve_52t EA = { 0 };
-    ec_basis_52t E0_two = { 0 };
-    ec_basis_52t E0_xy = { 0 };
-    ec_basis_52t E0_three = { 0 };
-    ec_basis_52t EA_two = { 0 };
-    ec_basis_52t EA_xy = { 0 };
-    ec_basis_52t EA_three = { 0 };
+    ec_curve_51t E0 = { 0 };
+    ec_curve_51t EA = { 0 };
+    ec_basis_51t E0_two = { 0 };
+    ec_basis_51t E0_xy = { 0 };
+    ec_basis_51t E0_three = { 0 };
+    ec_basis_51t EA_two = { 0 };
+    ec_basis_51t EA_xy = { 0 };
+    ec_basis_51t EA_three = { 0 };
 
     if (fixture == NULL) {
         return 0;
@@ -855,43 +855,43 @@ build_frozen_fixture(vec3isog_fixture_t *fixture)
 
     memset(fixture, 0, sizeof(*fixture));
 
-    mp_64to52(&E0.A.re, &CURVE_E0.A.re);
-    mp_64to52(&E0.A.im, &CURVE_E0.A.im);
-    mp_64to52(&E0.C.re, &CURVE_E0.C.re);
-    mp_64to52(&E0.C.im, &CURVE_E0.C.im);
-    ec64to52(&E0.A24, &CURVE_E0.A24);
+    mp_64to51(&E0.A.re, &CURVE_E0.A.re);
+    mp_64to51(&E0.A.im, &CURVE_E0.A.im);
+    mp_64to51(&E0.C.re, &CURVE_E0.C.re);
+    mp_64to51(&E0.C.im, &CURVE_E0.C.im);
+    ec64to51(&E0.A24, &CURVE_E0.A24);
     E0.is_A24_computed_and_normalized = CURVE_E0.is_A24_computed_and_normalized;
 
-    mp_64to52(&EA.A.re, &CURVE_E0.A.re);
-    mp_64to52(&EA.A.im, &CURVE_E0.A.im);
-    mp_64to52(&EA.C.re, &CURVE_E0.C.re);
-    mp_64to52(&EA.C.im, &CURVE_E0.C.im);
-    ec64to52(&EA.A24, &CURVE_E0.A24);
+    mp_64to51(&EA.A.re, &CURVE_E0.A.re);
+    mp_64to51(&EA.A.im, &CURVE_E0.A.im);
+    mp_64to51(&EA.C.re, &CURVE_E0.C.re);
+    mp_64to51(&EA.C.im, &CURVE_E0.C.im);
+    ec64to51(&EA.A24, &CURVE_E0.A24);
     EA.is_A24_computed_and_normalized = CURVE_E0.is_A24_computed_and_normalized;
 
     report_curve_param_status(&E0, "fixture_E0");
     report_curve_param_status(&EA, "fixture_EA");
 
-    ec64to52(&E0_two.P, &BASIS_EVEN.P);
-    ec64to52(&E0_two.Q, &BASIS_EVEN.Q);
-    ec64to52(&E0_two.PmQ, &BASIS_EVEN.PmQ);
-    ec64to52(&E0_xy.P, &BASIS_C.P);
-    ec64to52(&E0_xy.Q, &BASIS_C.Q);
-    ec64to52(&E0_xy.PmQ, &BASIS_C.PmQ);
+    ec64to51(&E0_two.P, &BASIS_EVEN.P);
+    ec64to51(&E0_two.Q, &BASIS_EVEN.Q);
+    ec64to51(&E0_two.PmQ, &BASIS_EVEN.PmQ);
+    ec64to51(&E0_xy.P, &BASIS_C.P);
+    ec64to51(&E0_xy.Q, &BASIS_C.Q);
+    ec64to51(&E0_xy.PmQ, &BASIS_C.PmQ);
 
-    ec64to52(&EA_two.P, &BASIS_EVEN.P);
-    ec64to52(&EA_two.Q, &BASIS_EVEN.Q);
-    ec64to52(&EA_two.PmQ, &BASIS_EVEN.PmQ);
-    ec64to52(&EA_xy.P, &BASIS_C.P);
-    ec64to52(&EA_xy.Q, &BASIS_C.Q);
-    ec64to52(&EA_xy.PmQ, &BASIS_C.PmQ);
+    ec64to51(&EA_two.P, &BASIS_EVEN.P);
+    ec64to51(&EA_two.Q, &BASIS_EVEN.Q);
+    ec64to51(&EA_two.PmQ, &BASIS_EVEN.PmQ);
+    ec64to51(&EA_xy.P, &BASIS_C.P);
+    ec64to51(&EA_xy.Q, &BASIS_C.Q);
+    ec64to51(&EA_xy.PmQ, &BASIS_C.PmQ);
 
-    ec64to52(&E0_three.P, &BASIS_THREE.P);
-    ec64to52(&E0_three.Q, &BASIS_THREE.Q);
-    ec64to52(&E0_three.PmQ, &BASIS_THREE.PmQ);
-    ec64to52(&EA_three.P, &BASIS_THREE.P);
-    ec64to52(&EA_three.Q, &BASIS_THREE.Q);
-    ec64to52(&EA_three.PmQ, &BASIS_THREE.PmQ);
+    ec64to51(&E0_three.P, &BASIS_THREE.P);
+    ec64to51(&E0_three.Q, &BASIS_THREE.Q);
+    ec64to51(&E0_three.PmQ, &BASIS_THREE.PmQ);
+    ec64to51(&EA_three.P, &BASIS_THREE.P);
+    ec64to51(&EA_three.Q, &BASIS_THREE.Q);
+    ec64to51(&EA_three.PmQ, &BASIS_THREE.PmQ);
 
     ladder3pt_2x4x1x1w(&fixture->K1,
                        &fixture->K2,
@@ -1007,8 +1007,8 @@ debug_print_kernel_points(const vec3isog_fixture_t *fixture)
         return;
     }
 
-    ec52to64(&k1_64, &fixture->K1);
-    ec52to64(&k2_64, &fixture->K2);
+    ec51to64(&k1_64, &fixture->K1);
+    ec51to64(&k2_64, &fixture->K2);
 
     fp2_print("R[0].x", &k1_64.x);
     fp2_print("R[0].z", &k1_64.z);
@@ -1069,8 +1069,8 @@ run_fixture_only_mode(int verbose)
     vec3isog_fixture_t scalar_ref;
     vec3isog_diff_stats_t stats_ladder = { 0 };
     vec3isog_diff_stats_t stats_shared = { 0 };
-    ec_curve_52t curve_e0 = { 0 };
-    ec_curve_52t curve_ea = { 0 };
+    ec_curve_51t curve_e0 = { 0 };
+    ec_curve_51t curve_ea = { 0 };
     digit_t beta_scalar[NWORDS_ORDER] = { 0 };
     digit_t omega_scalar[NWORDS_ORDER] = { 0 };
     digit_t omega_inv_scalar[NWORDS_ORDER] = { 0 };
@@ -1325,12 +1325,12 @@ static int
 run_selfcheck_link(void)
 {
 #ifdef VEC3ISOG_TEST_DUAL
-    ec_point_52t R0, A240, pts0[6];
-    ec_point_52t R1, A241, pts1[6];
+    ec_point_51t R0, A240, pts0[6];
+    ec_point_51t R1, A241, pts1[6];
 
     prepare_link_inputs(&R0, &A240, pts0);
-    memcpy(&R1, &R0, sizeof(ec_point_52t));
-    memcpy(&A241, &A240, sizeof(ec_point_52t));
+    memcpy(&R1, &R0, sizeof(ec_point_51t));
+    memcpy(&A241, &A240, sizeof(ec_point_51t));
     memcpy(pts1, pts0, sizeof(pts0));
 
     vec_3isog_ecx_compare(&R0, &A240, pts0, 0);
@@ -1357,17 +1357,17 @@ run_negative_link_check(void)
 static int
 run_selfcheck_compare(void)
 {
-    ec_point_52t R_a, R_b;
-    ec_point_52t pts_a[6], pts_b[6];
-    ec_point_52t A24_a, A24_b;
+    ec_point_51t R_a, R_b;
+    ec_point_51t pts_a[6], pts_b[6];
+    ec_point_51t A24_a, A24_b;
     int r_equal = 1;
     int pts_equal = 1;
     int a24_equal = 1;
     int i;
 
     prepare_link_inputs(&R_a, &A24_a, pts_a);
-    memcpy(&R_b, &R_a, sizeof(ec_point_52t));
-    memcpy(&A24_b, &A24_a, sizeof(ec_point_52t));
+    memcpy(&R_b, &R_a, sizeof(ec_point_51t));
+    memcpy(&A24_b, &A24_a, sizeof(ec_point_51t));
     memcpy(pts_b, pts_a, sizeof(pts_a));
 
     r_equal = convert_and_compare_points(&R_a, &R_b);
@@ -1394,8 +1394,8 @@ run_selfcheck_compare(void)
 static int
 run_negative_compare_check(void)
 {
-    ec_point_52t R_dummy, A24_dummy;
-    ec_point_52t pts_a[6], pts_b[6];
+    ec_point_51t R_dummy, A24_dummy;
+    ec_point_51t pts_a[6], pts_b[6];
     ec_point_t tampered;
     int found_mismatch = 0;
     int i;
@@ -1403,9 +1403,9 @@ run_negative_compare_check(void)
     prepare_link_inputs(&R_dummy, &A24_dummy, pts_a);
     memcpy(pts_b, pts_a, sizeof(pts_a));
 
-    ec52to64(&tampered, &pts_b[3]);
+    ec51to64(&tampered, &pts_b[3]);
     fp2_add(&tampered.x, &tampered.x, &tampered.x);
-    ec64to52(&pts_b[3], &tampered);
+    ec64to51(&pts_b[3], &tampered);
 
     for (i = 0; i < 6; i++) {
         if (!convert_and_compare_points(&pts_a[i], &pts_b[i])) {
@@ -1424,35 +1424,35 @@ run_negative_compare_check(void)
 }
 
 static void
-pack_a24_to_c24_a24plus_local(fp4_52 *packed, const ec_point_52t *A24)
+pack_a24_to_c24_a24plus_local(fp4_51 *packed, const ec_point_51t *A24)
 {
     int i;
 
     for (i = 0; i < 5; i++) {
         packed->zmm[i] = _SET(
-          (i + 5 < FP52_LIMBS ? A24->Z.im[i + 5] : 0), A24->Z.im[i],
-          (i + 5 < FP52_LIMBS ? A24->Z.re[i + 5] : 0), A24->Z.re[i],
-          (i + 5 < FP52_LIMBS ? A24->X.im[i + 5] : 0), A24->X.im[i],
-          (i + 5 < FP52_LIMBS ? A24->X.re[i + 5] : 0), A24->X.re[i]);
+          (i + 5 < FP51_LIMBS ? A24->Z.im[i + 5] : 0), A24->Z.im[i],
+          (i + 5 < FP51_LIMBS ? A24->Z.re[i + 5] : 0), A24->Z.re[i],
+          (i + 5 < FP51_LIMBS ? A24->X.im[i + 5] : 0), A24->X.im[i],
+          (i + 5 < FP51_LIMBS ? A24->X.re[i + 5] : 0), A24->X.re[i]);
     }
 }
 
 static void
-pack_point_to_fp4_52_local(fp4_52 *packed, const ec_point_52t *point)
+pack_point_to_fp4_51_local(fp4_51 *packed, const ec_point_51t *point)
 {
     int i;
 
     for (i = 0; i < 5; i++) {
         packed->zmm[i] = _SET(
-          (i + 5 < FP52_LIMBS ? point->X.im[i + 5] : 0), point->X.im[i],
-          (i + 5 < FP52_LIMBS ? point->X.re[i + 5] : 0), point->X.re[i],
-          (i + 5 < FP52_LIMBS ? point->Z.im[i + 5] : 0), point->Z.im[i],
-          (i + 5 < FP52_LIMBS ? point->Z.re[i + 5] : 0), point->Z.re[i]);
+          (i + 5 < FP51_LIMBS ? point->X.im[i + 5] : 0), point->X.im[i],
+          (i + 5 < FP51_LIMBS ? point->X.re[i + 5] : 0), point->X.re[i],
+          (i + 5 < FP51_LIMBS ? point->Z.im[i + 5] : 0), point->Z.im[i],
+          (i + 5 < FP51_LIMBS ? point->Z.re[i + 5] : 0), point->Z.re[i]);
     }
 }
 
 static void
-unpack_point_from_fp4_52_local(ec_point_52t *point, const fp4_52 *packed)
+unpack_point_from_fp4_51_local(ec_point_51t *point, const fp4_51 *packed)
 {
     get_channel_4x2w(point->X.re, packed, 4);
     get_channel_4x2w(point->X.im, packed, 6);
@@ -1461,9 +1461,9 @@ unpack_point_from_fp4_52_local(ec_point_52t *point, const fp4_52 *packed)
 }
 
 static void
-pack_eval_points_to_vpoint_local(vpoint_proj_t *packed, const ec_point_52t pts[6], const ec_point_52t *r)
+pack_eval_points_to_vpoint_local(vpoint_proj_t *packed, const ec_point_51t pts[6], const ec_point_51t *r)
 {
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         packed->X.re.limb[i] = _SET(pts[0].X.re[i],
                                     pts[1].X.re[i],
                                     pts[2].X.re[i],
@@ -1500,7 +1500,7 @@ pack_eval_points_to_vpoint_local(vpoint_proj_t *packed, const ec_point_52t pts[6
 }
 
 static void
-unpack_vpoint_lane_to_point52_local(ec_point_52t *point, const vpoint_proj_t *packed, int lane)
+unpack_vpoint_lane_to_point51_local(ec_point_51t *point, const vpoint_proj_t *packed, int lane)
 {
     get_channel_8x1w(point->X.re, &packed->X.re, lane);
     get_channel_8x1w(point->X.im, &packed->X.im, lane);
@@ -1511,33 +1511,33 @@ unpack_vpoint_lane_to_point52_local(ec_point_52t *point, const vpoint_proj_t *pa
 static void
 unpack_vfp2_lane_to_fp2_local(fp2_t *out, const vfp2_t *packed, int lane)
 {
-    fp52_t re_52;
-    fp52_t im_52;
+    fp51_t re_51;
+    fp51_t im_51;
 
-    get_channel_8x1w(re_52, &packed->re, lane);
-    get_channel_8x1w(im_52, &packed->im, lane);
-    mp_52to64(&out->re, &re_52);
-    mp_52to64(&out->im, &im_52);
+    get_channel_8x1w(re_51, &packed->re, lane);
+    get_channel_8x1w(im_51, &packed->im, lane);
+    mp_51to64(&out->re, &re_51);
+    mp_51to64(&out->im, &im_51);
 }
 
 static void
-unpack_fp4_low_high_fp2_local(fp2_t *low, fp2_t *high, const fp4_52 *packed)
+unpack_fp4_low_high_fp2_local(fp2_t *low, fp2_t *high, const fp4_51 *packed)
 {
-    fp52_t low_re_52, low_im_52, high_re_52, high_im_52;
+    fp51_t low_re_51, low_im_51, high_re_51, high_im_51;
 
-    get_channel_4x2w(low_re_52, packed, 0);
-    get_channel_4x2w(low_im_52, packed, 2);
-    get_channel_4x2w(high_re_52, packed, 4);
-    get_channel_4x2w(high_im_52, packed, 6);
+    get_channel_4x2w(low_re_51, packed, 0);
+    get_channel_4x2w(low_im_51, packed, 2);
+    get_channel_4x2w(high_re_51, packed, 4);
+    get_channel_4x2w(high_im_51, packed, 6);
 
-    mp_52to64(&low->re, &low_re_52);
-    mp_52to64(&low->im, &low_im_52);
-    mp_52to64(&high->re, &high_re_52);
-    mp_52to64(&high->im, &high_im_52);
+    mp_51to64(&low->re, &low_re_51);
+    mp_51to64(&low->im, &low_im_51);
+    mp_51to64(&high->re, &high_re_51);
+    mp_51to64(&high->im, &high_im_51);
 }
 
 static void
-unpack_fp4_low_high_fp2_52_local(fp2_52t *low, fp2_52t *high, const fp4_52 *packed)
+unpack_fp4_low_high_fp2_51_local(fp2_51t *low, fp2_51t *high, const fp4_51 *packed)
 {
     get_channel_4x2w(low->re, packed, 0);
     get_channel_4x2w(low->im, packed, 2);
@@ -1546,19 +1546,19 @@ unpack_fp4_low_high_fp2_52_local(fp2_52t *low, fp2_52t *high, const fp4_52 *pack
 }
 
 static void
-fp52_add_raw_local(fp52_t out, const fp52_t a, const fp52_t b)
+fp51_add_raw_local(fp51_t out, const fp51_t a, const fp51_t b)
 {
     uint64_t carry = 0;
 
     for (int i = 0; i < Nlimbs; i++) {
         __uint128_t acc = (__uint128_t)a[i] + b[i] + carry;
-        out[i] = (uint64_t)acc & FP52_MASK;
-        carry = (uint64_t)(acc >> FP52_RADIX);
+        out[i] = (uint64_t)acc & FP51_MASK;
+        carry = (uint64_t)(acc >> FP51_RADIX);
     }
 }
 
 static void
-fp52_copy_local(fp52_t out, const uint64_t src[Nlimbs])
+fp51_copy_local(fp51_t out, const uint64_t src[Nlimbs])
 {
     for (int i = 0; i < Nlimbs; i++) {
         out[i] = src[i];
@@ -1566,7 +1566,7 @@ fp52_copy_local(fp52_t out, const uint64_t src[Nlimbs])
 }
 
 static int
-fp52_compare_local(const fp52_t a, const fp52_t b)
+fp51_compare_local(const fp51_t a, const fp51_t b)
 {
     for (int i = Nlimbs - 1; i >= 0; i--) {
         if (a[i] < b[i]) {
@@ -1581,102 +1581,102 @@ fp52_compare_local(const fp52_t a, const fp52_t b)
 }
 
 static const char *
-fp52_range_label_local(const fp52_t value)
+fp51_range_label_local(const fp51_t value)
 {
     static int initialized = 0;
-    static fp52_t p52;
-    static fp52_t two_p52;
-    static fp52_t four_p52;
+    static fp51_t p51;
+    static fp51_t two_p51;
+    static fp51_t four_p51;
 
     if (!initialized) {
-        fp52_copy_local(p52, P52);
-        fp52_add_raw_local(two_p52, p52, p52);
-        fp52_add_raw_local(four_p52, two_p52, two_p52);
+        fp51_copy_local(p51, P51);
+        fp51_add_raw_local(two_p51, p51, p51);
+        fp51_add_raw_local(four_p51, two_p51, two_p51);
         initialized = 1;
     }
 
-    if (fp52_compare_local(value, p52) < 0) {
+    if (fp51_compare_local(value, p51) < 0) {
         return "<p";
     }
-    if (fp52_compare_local(value, two_p52) < 0) {
+    if (fp51_compare_local(value, two_p51) < 0) {
         return "[p,2p)";
     }
-    if (fp52_compare_local(value, four_p52) < 0) {
+    if (fp51_compare_local(value, four_p51) < 0) {
         return "[2p,4p)";
     }
     return ">=4p";
 }
 
 static void
-print_fp2_52_range_local(const char *curve_label, const char *point_label, const char *name, const fp2_52t *value)
+print_fp2_51_range_local(const char *curve_label, const char *point_label, const char *name, const fp2_51t *value)
 {
-    printf("curve=%s point=%s %s_re_range=%s\n", curve_label, point_label, name, fp52_range_label_local(value->re));
-    printf("curve=%s point=%s %s_im_range=%s\n", curve_label, point_label, name, fp52_range_label_local(value->im));
+    printf("curve=%s point=%s %s_re_range=%s\n", curve_label, point_label, name, fp51_range_label_local(value->re));
+    printf("curve=%s point=%s %s_im_range=%s\n", curve_label, point_label, name, fp51_range_label_local(value->im));
 }
 
 static int
-fp52_range_lt_2p_local(const fp52_t value)
+fp51_range_lt_2p_local(const fp51_t value)
 {
-    const char *label = fp52_range_label_local(value);
+    const char *label = fp51_range_label_local(value);
     return strcmp(label, "<p") == 0 || strcmp(label, "[p,2p)") == 0;
 }
 
 static int
-fp52_range_lt_4p_local(const fp52_t value)
+fp51_range_lt_4p_local(const fp51_t value)
 {
-    return strcmp(fp52_range_label_local(value), ">=4p") != 0;
+    return strcmp(fp51_range_label_local(value), ">=4p") != 0;
 }
 
 static int
-fp52_range_ge_2p_lt_4p_local(const fp52_t value)
+fp51_range_ge_2p_lt_4p_local(const fp51_t value)
 {
-    return strcmp(fp52_range_label_local(value), "[2p,4p)") == 0;
+    return strcmp(fp51_range_label_local(value), "[2p,4p)") == 0;
 }
 
 static int
-fp2_52_all_lt_2p_local(const fp2_52t *value)
+fp2_51_all_lt_2p_local(const fp2_51t *value)
 {
-    return fp52_range_lt_2p_local(value->re) && fp52_range_lt_2p_local(value->im);
+    return fp51_range_lt_2p_local(value->re) && fp51_range_lt_2p_local(value->im);
 }
 
 static int
-fp2_52_all_lt_4p_local(const fp2_52t *value)
+fp2_51_all_lt_4p_local(const fp2_51t *value)
 {
-    return fp52_range_lt_4p_local(value->re) && fp52_range_lt_4p_local(value->im);
+    return fp51_range_lt_4p_local(value->re) && fp51_range_lt_4p_local(value->im);
 }
 
 static int
-fp2_52_any_ge_2p_lt_4p_local(const fp2_52t *value)
+fp2_51_any_ge_2p_lt_4p_local(const fp2_51t *value)
 {
-    return fp52_range_ge_2p_lt_4p_local(value->re) || fp52_range_ge_2p_lt_4p_local(value->im);
+    return fp51_range_ge_2p_lt_4p_local(value->re) || fp51_range_ge_2p_lt_4p_local(value->im);
 }
 
 static void
-pack_fp2_pair_to_fp4_52_local(fp4_52 *packed, const fp2_t *high, const fp2_t *low)
+pack_fp2_pair_to_fp4_51_local(fp4_51 *packed, const fp2_t *high, const fp2_t *low)
 {
-    fp2_52t high_52;
-    fp2_52t low_52;
+    fp2_51t high_51;
+    fp2_51t low_51;
     int i;
 
-    mp_64to52(&high_52.re, &high->re);
-    mp_64to52(&high_52.im, &high->im);
-    mp_64to52(&low_52.re, &low->re);
-    mp_64to52(&low_52.im, &low->im);
+    mp_64to51(&high_51.re, &high->re);
+    mp_64to51(&high_51.im, &high->im);
+    mp_64to51(&low_51.re, &low->re);
+    mp_64to51(&low_51.im, &low->im);
 
     for (i = 0; i < 5; i++) {
         packed->zmm[i] = _SET(
-          (i + 5 < FP52_LIMBS ? high_52.im[i + 5] : 0), high_52.im[i],
-          (i + 5 < FP52_LIMBS ? high_52.re[i + 5] : 0), high_52.re[i],
-          (i + 5 < FP52_LIMBS ? low_52.im[i + 5] : 0), low_52.im[i],
-          (i + 5 < FP52_LIMBS ? low_52.re[i + 5] : 0), low_52.re[i]);
+          (i + 5 < FP51_LIMBS ? high_51.im[i + 5] : 0), high_51.im[i],
+          (i + 5 < FP51_LIMBS ? high_51.re[i + 5] : 0), high_51.re[i],
+          (i + 5 < FP51_LIMBS ? low_51.im[i + 5] : 0), low_51.im[i],
+          (i + 5 < FP51_LIMBS ? low_51.re[i + 5] : 0), low_51.re[i]);
     }
 }
 
 static int
 single_xtpl_vs_xmulv2_compare(const char *curve_label,
                               const char *point_label,
-                              const ec_point_52t *input_point,
-                              const ec_point_52t *input_a24,
+                              const ec_point_51t *input_point,
+                              const ec_point_51t *input_a24,
                               int verbose)
 {
     ec_curve_t curve;
@@ -1684,16 +1684,16 @@ single_xtpl_vs_xmulv2_compare(const char *curve_label,
     ec_point_t scalar_a24;
     ec_point_t scalar_out;
     ec_point_t xtpl_out_64;
-    ec_point_52t xtpl_out_52;
-    fp4_52 packed_point;
-    fp4_52 packed_point_input;
-    fp4_52 packed_curve;
+    ec_point_51t xtpl_out_51;
+    fp4_51 packed_point;
+    fp4_51 packed_point_input;
+    fp4_51 packed_curve;
     int nonzero;
     int on_curve;
     int pass;
 
-    ec52to64(&scalar_input, input_point);
-    ec52to64(&scalar_a24, input_a24);
+    ec51to64(&scalar_input, input_point);
+    ec51to64(&scalar_a24, input_a24);
     A24_to_AC(&curve, &scalar_a24);
 
     nonzero = !(fp2_is_zero(&scalar_input.x) && fp2_is_zero(&scalar_input.z));
@@ -1706,12 +1706,12 @@ single_xtpl_vs_xmulv2_compare(const char *curve_label,
            p_plus_minus_bitlength[0],
            &scalar_a24);
 
-    pack_point_to_fp4_52_local(&packed_point, input_point);
+    pack_point_to_fp4_51_local(&packed_point, input_point);
     packed_point_input = packed_point;
     pack_a24_to_c24_a24plus_local(&packed_curve, input_a24);
     xTPL_1x2x2x2w(&packed_point, &packed_point, &packed_curve);
-    unpack_point_from_fp4_52_local(&xtpl_out_52, &packed_point);
-    ec52to64(&xtpl_out_64, &xtpl_out_52);
+    unpack_point_from_fp4_51_local(&xtpl_out_51, &packed_point);
+    ec51to64(&xtpl_out_64, &xtpl_out_51);
 
     pass = cmp_point_radix64(&scalar_out, &xtpl_out_64);
 
@@ -1742,27 +1742,27 @@ single_xtpl_vs_xmulv2_compare(const char *curve_label,
 #ifdef VEC3ISOG_TEST_DUAL
     if (!pass && on_curve) {
         char title[96];
-        fp4_52 t1_after_hadamard;
-        fp4_52 t1_after_addsub;
-        fp4_52 t2_after_sqr;
-        fp4_52 t4_pre_mul;
-        fp4_52 t4_post_mul;
-        fp4_52 t1_after_mix4;
-        fp4_52 t2_after_mix4;
-        fp4_52 t1_after_mul2;
-        fp4_52 t2_after_add;
-        fp4_52 t3_after_mix5;
-        fp4_52 t2_after_mix5;
-        fp4_52 t4_after_addsub2;
-        fp4_52 t5_after_mix6;
-        fp4_52 t2_after_mix6;
-        fp4_52 t5_after_mul_last;
-        fp4_52 t3_after_align;
-        fp4_52 t5_after_sub;
-        fp4_52 t4_post_mul_norm;
-        fp2_52t had_low_52, had_high_52;
-        fp2_52t post_low_52, post_high_52;
-        fp2_52t post_low_norm_52, post_high_norm_52;
+        fp4_51 t1_after_hadamard;
+        fp4_51 t1_after_addsub;
+        fp4_51 t2_after_sqr;
+        fp4_51 t4_pre_mul;
+        fp4_51 t4_post_mul;
+        fp4_51 t1_after_mix4;
+        fp4_51 t2_after_mix4;
+        fp4_51 t1_after_mul2;
+        fp4_51 t2_after_add;
+        fp4_51 t3_after_mix5;
+        fp4_51 t2_after_mix5;
+        fp4_51 t4_after_addsub2;
+        fp4_51 t5_after_mix6;
+        fp4_51 t2_after_mix6;
+        fp4_51 t5_after_mul_last;
+        fp4_51 t3_after_align;
+        fp4_51 t5_after_sub;
+        fp4_51 t4_post_mul_norm;
+        fp2_51t had_low_51, had_high_51;
+        fp2_51t post_low_51, post_high_51;
+        fp2_51t post_low_norm_51, post_high_norm_51;
         fp2_t had_low, had_high;
         fp2_t t1_low, t1_high;
         fp2_t t2_low, t2_high;
@@ -1804,19 +1804,19 @@ single_xtpl_vs_xmulv2_compare(const char *curve_label,
         fp2_t scalar_4a_xz;
         fp2_t scalar_a24x_times_4xz;
         fp2_t scalar_xz;
-        fp4_52 sq_input;
-        fp4_52 sq_output;
-        fp4_52 had_repacked;
-        fp4_52 had_repacked_sq;
-        fp4_52 t4_pre_repacked;
-        fp4_52 curve_repacked;
-        fp4_52 mul_repacked;
-        fp4_52 sub_repacked;
-        fp4_52 sub_raw_sq;
-        fp4_52 sub_repacked_sq;
-        fp2_52t had_repacked_low_52, had_repacked_high_52;
-        fp2_52t sub_low_52, sub_high_52;
-        fp2_52t sub_repacked_low_52, sub_repacked_high_52;
+        fp4_51 sq_input;
+        fp4_51 sq_output;
+        fp4_51 had_repacked;
+        fp4_51 had_repacked_sq;
+        fp4_51 t4_pre_repacked;
+        fp4_51 curve_repacked;
+        fp4_51 mul_repacked;
+        fp4_51 sub_repacked;
+        fp4_51 sub_raw_sq;
+        fp4_51 sub_repacked_sq;
+        fp2_51t had_repacked_low_51, had_repacked_high_51;
+        fp2_51t sub_low_51, sub_high_51;
+        fp2_51t sub_repacked_low_51, sub_repacked_high_51;
         fp2_t sq_vec_low;
         fp2_t sq_vec_high;
         fp2_t had_repacked_sq_low;
@@ -1845,7 +1845,7 @@ single_xtpl_vs_xmulv2_compare(const char *curve_label,
                              &t5_after_mul_last,
                              &t3_after_align,
                              &t5_after_sub);
-        unpack_fp4_low_high_fp2_52_local(&had_low_52, &had_high_52, &t1_after_hadamard);
+        unpack_fp4_low_high_fp2_51_local(&had_low_51, &had_high_51, &t1_after_hadamard);
         unpack_fp4_low_high_fp2_local(&had_low, &had_high, &t1_after_hadamard);
         unpack_fp4_low_high_fp2_local(&t1_low, &t1_high, &t1_after_addsub);
         unpack_fp4_low_high_fp2_local(&t2_low, &t2_high, &t2_after_sqr);
@@ -1860,14 +1860,14 @@ single_xtpl_vs_xmulv2_compare(const char *curve_label,
         unpack_fp4_low_high_fp2_local(&mix6_t2_low, &mix6_t2_high, &t2_after_mix6);
         unpack_fp4_low_high_fp2_local(&mul_last_t5_low, &mul_last_t5_high, &t5_after_mul_last);
         unpack_fp4_low_high_fp2_local(&align_t3_low, &align_t3_high, &t3_after_align);
-        unpack_fp4_low_high_fp2_52_local(&sub_low_52, &sub_high_52, &t5_after_sub);
+        unpack_fp4_low_high_fp2_51_local(&sub_low_51, &sub_high_51, &t5_after_sub);
         unpack_fp4_low_high_fp2_local(&sub_t5_low, &sub_t5_high, &t5_after_sub);
-        unpack_fp4_low_high_fp2_52_local(&post_low_52, &post_high_52, &t4_post_mul);
+        unpack_fp4_low_high_fp2_51_local(&post_low_51, &post_high_51, &t4_post_mul);
         unpack_fp4_low_high_fp2_local(&pre_low, &pre_high, &t4_pre_mul);
         unpack_fp4_low_high_fp2_local(&post_low, &post_high, &t4_post_mul);
         t4_post_mul_norm = t4_post_mul;
         fp4_cond_sub_p(&t4_post_mul_norm, &t4_post_mul_norm);
-        unpack_fp4_low_high_fp2_52_local(&post_low_norm_52, &post_high_norm_52, &t4_post_mul_norm);
+        unpack_fp4_low_high_fp2_51_local(&post_low_norm_51, &post_high_norm_51, &t4_post_mul_norm);
         unpack_fp4_low_high_fp2_local(&post_low_norm, &post_high_norm, &t4_post_mul_norm);
 
         fp2_add(&x_plus_z, &scalar_input.x, &scalar_input.z);
@@ -1898,22 +1898,22 @@ single_xtpl_vs_xmulv2_compare(const char *curve_label,
         fp2_sqr(&diff_high_sq, &diff_high);
         fp2_sqr(&diff_low_sq, &diff_low);
 
-        pack_fp2_pair_to_fp4_52_local(&sq_input, &x_plus_z, &x_minus_z);
+        pack_fp2_pair_to_fp4_51_local(&sq_input, &x_plus_z, &x_minus_z);
         fp2_sqr_2x2x2w(&sq_output, &sq_input);
         unpack_fp4_low_high_fp2_local(&sq_vec_low, &sq_vec_high, &sq_output);
-        pack_fp2_pair_to_fp4_52_local(&had_repacked, &had_high, &had_low);
-        unpack_fp4_low_high_fp2_52_local(&had_repacked_low_52, &had_repacked_high_52, &had_repacked);
+        pack_fp2_pair_to_fp4_51_local(&had_repacked, &had_high, &had_low);
+        unpack_fp4_low_high_fp2_51_local(&had_repacked_low_51, &had_repacked_high_51, &had_repacked);
         fp2_sqr_2x2x2w(&had_repacked_sq, &had_repacked);
         unpack_fp4_low_high_fp2_local(&had_repacked_sq_low, &had_repacked_sq_high, &had_repacked_sq);
         unpack_fp4_low_high_fp2_local(&curve_low, &curve_high, &packed_curve);
-        pack_fp2_pair_to_fp4_52_local(&t4_pre_repacked, &pre_high, &pre_low);
-        pack_fp2_pair_to_fp4_52_local(&curve_repacked, &curve_high, &curve_low);
+        pack_fp2_pair_to_fp4_51_local(&t4_pre_repacked, &pre_high, &pre_low);
+        pack_fp2_pair_to_fp4_51_local(&curve_repacked, &curve_high, &curve_low);
         fp2_mul_2x2x2w(&mul_repacked, &curve_repacked, &t4_pre_repacked);
         unpack_fp4_low_high_fp2_local(&mul_repacked_low, &mul_repacked_high, &mul_repacked);
         fp2_sqr_2x2x2w(&sub_raw_sq, &t5_after_sub);
         unpack_fp4_low_high_fp2_local(&sub_raw_sq_low, &sub_raw_sq_high, &sub_raw_sq);
-        pack_fp2_pair_to_fp4_52_local(&sub_repacked, &sub_t5_high, &sub_t5_low);
-        unpack_fp4_low_high_fp2_52_local(&sub_repacked_low_52, &sub_repacked_high_52, &sub_repacked);
+        pack_fp2_pair_to_fp4_51_local(&sub_repacked, &sub_t5_high, &sub_t5_low);
+        unpack_fp4_low_high_fp2_51_local(&sub_repacked_low_51, &sub_repacked_high_51, &sub_repacked);
         fp2_sqr_2x2x2w(&sub_repacked_sq, &sub_repacked);
         unpack_fp4_low_high_fp2_local(&sub_repacked_sq_low, &sub_repacked_sq_high, &sub_repacked_sq);
 
@@ -2114,18 +2114,18 @@ single_xtpl_vs_xmulv2_compare(const char *curve_label,
         fp2_print(title, &had_low);
         snprintf(title, sizeof(title), "%s_%s_had_high", curve_label, point_label);
         fp2_print(title, &had_high);
-        print_fp2_52_range_local(curve_label, point_label, "had_low", &had_low_52);
-        print_fp2_52_range_local(curve_label, point_label, "had_high", &had_high_52);
-        print_fp2_52_range_local(curve_label, point_label, "had_repacked_low", &had_repacked_low_52);
-        print_fp2_52_range_local(curve_label, point_label, "had_repacked_high", &had_repacked_high_52);
-        print_fp2_52_range_local(curve_label, point_label, "t4post_low", &post_low_52);
-        print_fp2_52_range_local(curve_label, point_label, "t4post_high", &post_high_52);
-        print_fp2_52_range_local(curve_label, point_label, "t4post_norm_low", &post_low_norm_52);
-        print_fp2_52_range_local(curve_label, point_label, "t4post_norm_high", &post_high_norm_52);
-        print_fp2_52_range_local(curve_label, point_label, "sub_low", &sub_low_52);
-        print_fp2_52_range_local(curve_label, point_label, "sub_high", &sub_high_52);
-        print_fp2_52_range_local(curve_label, point_label, "sub_repacked_low", &sub_repacked_low_52);
-        print_fp2_52_range_local(curve_label, point_label, "sub_repacked_high", &sub_repacked_high_52);
+        print_fp2_51_range_local(curve_label, point_label, "had_low", &had_low_51);
+        print_fp2_51_range_local(curve_label, point_label, "had_high", &had_high_51);
+        print_fp2_51_range_local(curve_label, point_label, "had_repacked_low", &had_repacked_low_51);
+        print_fp2_51_range_local(curve_label, point_label, "had_repacked_high", &had_repacked_high_51);
+        print_fp2_51_range_local(curve_label, point_label, "t4post_low", &post_low_51);
+        print_fp2_51_range_local(curve_label, point_label, "t4post_high", &post_high_51);
+        print_fp2_51_range_local(curve_label, point_label, "t4post_norm_low", &post_low_norm_51);
+        print_fp2_51_range_local(curve_label, point_label, "t4post_norm_high", &post_high_norm_51);
+        print_fp2_51_range_local(curve_label, point_label, "sub_low", &sub_low_51);
+        print_fp2_51_range_local(curve_label, point_label, "sub_high", &sub_high_51);
+        print_fp2_51_range_local(curve_label, point_label, "sub_repacked_low", &sub_repacked_low_51);
+        print_fp2_51_range_local(curve_label, point_label, "sub_repacked_high", &sub_repacked_high_51);
         snprintf(title, sizeof(title), "%s_%s_t2_low", curve_label, point_label);
         fp2_print(title, &t2_low);
         snprintf(title, sizeof(title), "%s_%s_t2_high", curve_label, point_label);
@@ -2257,12 +2257,12 @@ single_xtpl_vs_xmulv2_compare(const char *curve_label,
 }
 
 static void
-report_a24_curve_status(const char *curve_label, const ec_point_52t *a24_52)
+report_a24_curve_status(const char *curve_label, const ec_point_51t *a24_51)
 {
     ec_point_t a24_64;
     ec_curve_t curve;
 
-    ec52to64(&a24_64, a24_52);
+    ec51to64(&a24_64, a24_51);
     A24_to_AC(&curve, &a24_64);
 
     printf("curve=%s A_zero=%s C_zero=%s\n",
@@ -2283,13 +2283,13 @@ run_xtpl_single_step_mode(int verbose)
     digit_t omega_inv_scalar[NWORDS_ORDER] = { 0 };
     digit_t mask_xy_scalar[6][NWORDS_ORDER] = { { 0 } };
     ec_point_t a24_e0_64;
-    ec_point_52t a24_e0_52;
-    ec_point_52t basis_three_p_52;
-    ec_point_52t basis_even_p_52;
-    ec_point_52t basis_c_p_52;
-    ec_point_52t pq3_p_52;
-    ec_point_52t pq2_p_52;
-    ec_point_52t pqxy_p_52;
+    ec_point_51t a24_e0_51;
+    ec_point_51t basis_three_p_51;
+    ec_point_51t basis_even_p_51;
+    ec_point_51t basis_c_p_51;
+    ec_point_51t pq3_p_51;
+    ec_point_51t pq2_p_51;
+    ec_point_51t pqxy_p_51;
     static const char *slot_labels[6] = {
         "PTS0", "PTS1", "PTS2", "PTS3", "PTS4", "PTS5"
     };
@@ -2325,28 +2325,28 @@ run_xtpl_single_step_mode(int verbose)
     }
 
     AC_to_A24(&a24_e0_64, &CURVE_E0);
-    ec64to52(&a24_e0_52, &a24_e0_64);
-    ec64to52(&basis_three_p_52, &BASIS_THREE.P);
-    ec64to52(&basis_even_p_52, &BASIS_EVEN.P);
-    ec64to52(&basis_c_p_52, &BASIS_C.P);
-    ec64to52(&pq3_p_52, &pk.PQ3.P);
-    ec64to52(&pq2_p_52, &pk.PQ2.P);
-    ec64to52(&pqxy_p_52, &pk.PQxy.P);
+    ec64to51(&a24_e0_51, &a24_e0_64);
+    ec64to51(&basis_three_p_51, &BASIS_THREE.P);
+    ec64to51(&basis_even_p_51, &BASIS_EVEN.P);
+    ec64to51(&basis_c_p_51, &BASIS_C.P);
+    ec64to51(&pq3_p_51, &pk.PQ3.P);
+    ec64to51(&pq2_p_51, &pk.PQ2.P);
+    ec64to51(&pqxy_p_51, &pk.PQxy.P);
 
     printf("xtpl_single_step_mode=direct_xTPL_1x2x2x2w_vs_xMULv2_by_3\n");
-    report_a24_curve_status("E0", &a24_e0_52);
+    report_a24_curve_status("E0", &a24_e0_51);
     report_a24_curve_status("EA", &scalar_input_snapshot.EAB_A24);
     report_a24_curve_status("EB", &scalar_reference.EB_A24);
     report_a24_curve_status("EAB", &scalar_reference.EAB_A24);
 
-    all_pass &= single_xtpl_vs_xmulv2_compare("E0", "BASIS_THREE_P", &basis_three_p_52, &a24_e0_52, verbose);
-    all_pass &= single_xtpl_vs_xmulv2_compare("E0", "BASIS_EVEN_P", &basis_even_p_52, &a24_e0_52, verbose);
-    all_pass &= single_xtpl_vs_xmulv2_compare("E0", "BASIS_C_P", &basis_c_p_52, &a24_e0_52, verbose);
+    all_pass &= single_xtpl_vs_xmulv2_compare("E0", "BASIS_THREE_P", &basis_three_p_51, &a24_e0_51, verbose);
+    all_pass &= single_xtpl_vs_xmulv2_compare("E0", "BASIS_EVEN_P", &basis_even_p_51, &a24_e0_51, verbose);
+    all_pass &= single_xtpl_vs_xmulv2_compare("E0", "BASIS_C_P", &basis_c_p_51, &a24_e0_51, verbose);
     all_pass &= single_xtpl_vs_xmulv2_compare("E0", "K1", &scalar_input_snapshot.K1, &scalar_input_snapshot.EB_A24, verbose);
 
-    all_pass &= single_xtpl_vs_xmulv2_compare("EA", "PQ3_P", &pq3_p_52, &scalar_input_snapshot.EAB_A24, verbose);
-    all_pass &= single_xtpl_vs_xmulv2_compare("EA", "PQ2_P", &pq2_p_52, &scalar_input_snapshot.EAB_A24, verbose);
-    all_pass &= single_xtpl_vs_xmulv2_compare("EA", "PQXY_P", &pqxy_p_52, &scalar_input_snapshot.EAB_A24, verbose);
+    all_pass &= single_xtpl_vs_xmulv2_compare("EA", "PQ3_P", &pq3_p_51, &scalar_input_snapshot.EAB_A24, verbose);
+    all_pass &= single_xtpl_vs_xmulv2_compare("EA", "PQ2_P", &pq2_p_51, &scalar_input_snapshot.EAB_A24, verbose);
+    all_pass &= single_xtpl_vs_xmulv2_compare("EA", "PQXY_P", &pqxy_p_51, &scalar_input_snapshot.EAB_A24, verbose);
     all_pass &= single_xtpl_vs_xmulv2_compare("EA", "K2", &scalar_input_snapshot.K2, &scalar_input_snapshot.EAB_A24, verbose);
 
     for (int i = 0; i < 6; i++) {
@@ -2363,8 +2363,8 @@ run_xtpl_single_step_mode(int verbose)
 
 static int
 single_get3isog_curve_compare(const char *label,
-                              const ec_point_52t *kernel_52,
-                              const ec_point_52t *input_a24_52,
+                              const ec_point_51t *kernel_51,
+                              const ec_point_51t *input_a24_51,
                               unsigned int kernel_reduce_e,
                               int verbose)
 {
@@ -2381,17 +2381,17 @@ single_get3isog_curve_compare(const char *label,
     ec_isog_odd_t phi = { 0 };
     ec_curve_t scalar_image;
     ec_curve_t scalar_curve_ac;
-    fp4_52 packed_kernel;
-    fp4_52 packed_curve;
-    fp4_52 packed_coeff;
-    fp4_52 hadamard_out;
-    fp4_52 sqr_out;
-    fp4_52 hadamard_repacked;
-    fp4_52 hadamard_repacked_sqr;
-    fp4_52 tail_t5;
-    fp4_52 tail_t1;
-    fp4_52 tail_t2;
-    fp4_52 tail_curve;
+    fp4_51 packed_kernel;
+    fp4_51 packed_curve;
+    fp4_51 packed_coeff;
+    fp4_51 hadamard_out;
+    fp4_51 sqr_out;
+    fp4_51 hadamard_repacked;
+    fp4_51 hadamard_repacked_sqr;
+    fp4_51 tail_t5;
+    fp4_51 tail_t1;
+    fp4_51 tail_t2;
+    fp4_51 tail_curve;
     fp2_t vec_low;
     fp2_t vec_high;
     fp2_t had_low;
@@ -2435,8 +2435,8 @@ single_get3isog_curve_compare(const char *label,
     int formula_vs_vec_pass;
     int formula_swapped_vs_scalar_pass;
 
-    ec52to64(&kernel_64, kernel_52);
-    ec52to64(&input_a24_64, input_a24_52);
+    ec51to64(&kernel_64, kernel_51);
+    ec51to64(&input_a24_64, input_a24_51);
     kernel_order3_64 = kernel_64;
 
     for (unsigned int step = 0; step < kernel_reduce_e; step++) {
@@ -2466,9 +2466,9 @@ single_get3isog_curve_compare(const char *label,
     fp2_add(&scalar_a_4c_point.z, &scalar_curve_ac.C, &scalar_curve_ac.C);
     fp2_add(&scalar_a_4c_point.z, &scalar_a_4c_point.z, &scalar_a_4c_point.z);
 
-    ec_point_52t kernel_order3_52;
-    ec64to52(&kernel_order3_52, &kernel_order3_64);
-    pack_point_to_fp4_52_local(&packed_kernel, &kernel_order3_52);
+    ec_point_51t kernel_order3_51;
+    ec64to51(&kernel_order3_51, &kernel_order3_64);
+    pack_point_to_fp4_51_local(&packed_kernel, &kernel_order3_51);
     get_3_isog_1x2x2x2w(&packed_kernel, &packed_curve, &packed_coeff);
     unpack_fp4_low_high_fp2_local(&vec_low, &vec_high, &packed_curve);
     fp2_copy(&vec_b24.x, &vec_low);
@@ -2553,7 +2553,7 @@ single_get3isog_curve_compare(const char *label,
         fp2_sub(&x_minus_z, &kernel_order3_64.x, &kernel_order3_64.z);
         fp2_sqr(&sq_x_plus_z, &x_plus_z);
         fp2_sqr(&sq_x_minus_z, &x_minus_z);
-        pack_fp2_pair_to_fp4_52_local(&hadamard_repacked, &had_high, &had_low);
+        pack_fp2_pair_to_fp4_51_local(&hadamard_repacked, &had_high, &had_low);
         fp2_sqr_2x2x2w(&hadamard_repacked_sqr, &hadamard_repacked);
         unpack_fp4_low_high_fp2_local(&repacked_sq_low, &repacked_sq_high, &hadamard_repacked_sqr);
         get3isog_trace_tail_ecx_compare(&packed_kernel, &tail_t5, &tail_t1, &tail_t2, &tail_curve);
@@ -2706,9 +2706,9 @@ compute_eval3_formula_local(ec_point_t *out,
 
 static int
 single_eval3isog_compare(const char *label,
-                         const ec_point_52t *kernel_52,
-                         const ec_point_52t *input_a24_52,
-                         const ec_point_52t pts_52[6],
+                         const ec_point_51t *kernel_51,
+                         const ec_point_51t *input_a24_51,
+                         const ec_point_51t pts_51[6],
                          unsigned int kernel_reduce_e,
                          int verbose)
 {
@@ -2718,19 +2718,19 @@ single_eval3isog_compare(const char *label,
     ec_point_t scalar_pts[6];
     ec_point_t scalar_eval_pts[6];
     ec_point_t scalar_eval_r;
-    ec_point_52t kernel_order3_52;
-    ec_point_52t scalar_eval_pts_52[6];
-    ec_point_52t scalar_eval_r_52;
-    ec_point_52t vec_eval_pts_52[6];
-    ec_point_52t vec_eval_r_52;
-    fp4_52 packed_kernel;
-    fp4_52 packed_curve;
-    fp4_52 packed_coeff;
+    ec_point_51t kernel_order3_51;
+    ec_point_51t scalar_eval_pts_51[6];
+    ec_point_51t scalar_eval_r_51;
+    ec_point_51t vec_eval_pts_51[6];
+    ec_point_51t vec_eval_r_51;
+    fp4_51 packed_kernel;
+    fp4_51 packed_curve;
+    fp4_51 packed_coeff;
     fp2_t coeff0;
     fp2_t coeff1;
     fp2_t coeff0_expected;
     fp2_t coeff1_expected;
-    fp52_t cf00, cf01, cf10, cf11;
+    fp51_t cf00, cf01, cf10, cf11;
     vfp2_t coeff[2];
     vpoint_proj_t packed_points;
     vpoint_proj_t packed_points_input;
@@ -2747,8 +2747,8 @@ single_eval3isog_compare(const char *label,
     int first_failed_slot = -1;
     int all_pass = 1;
 
-    ec52to64(&kernel_64, kernel_52);
-    ec52to64(&input_a24_64, input_a24_52);
+    ec51to64(&kernel_64, kernel_51);
+    ec51to64(&input_a24_64, input_a24_51);
     kernel_order3_64 = kernel_64;
 
     for (unsigned int step = 0; step < kernel_reduce_e; step++) {
@@ -2765,15 +2765,15 @@ single_eval3isog_compare(const char *label,
     kps(0, kernel_order3_64, input_a24_64);
 
     for (int i = 0; i < 6; i++) {
-        ec52to64(&scalar_pts[i], &pts_52[i]);
+        ec51to64(&scalar_pts[i], &pts_51[i]);
         xeval(&scalar_eval_pts[i], 0, scalar_pts[i], input_a24_64);
-        ec64to52(&scalar_eval_pts_52[i], &scalar_eval_pts[i]);
+        ec64to51(&scalar_eval_pts_51[i], &scalar_eval_pts[i]);
     }
     xeval(&scalar_eval_r, 0, kernel_64, input_a24_64);
-    ec64to52(&scalar_eval_r_52, &scalar_eval_r);
+    ec64to51(&scalar_eval_r_51, &scalar_eval_r);
 
-    ec64to52(&kernel_order3_52, &kernel_order3_64);
-    pack_point_to_fp4_52_local(&packed_kernel, &kernel_order3_52);
+    ec64to51(&kernel_order3_51, &kernel_order3_64);
+    pack_point_to_fp4_51_local(&packed_kernel, &kernel_order3_51);
     get_3_isog_1x2x2x2w(&packed_kernel, &packed_curve, &packed_coeff);
     unpack_fp4_low_high_fp2_local(&coeff0, &coeff1, &packed_coeff);
 
@@ -2782,14 +2782,14 @@ single_eval3isog_compare(const char *label,
     get_channel_4x2w(cf10, &packed_coeff, 4);
     get_channel_4x2w(cf11, &packed_coeff, 6);
 
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         coeff[0].re.limb[i] = VSET1(cf00[i]);
         coeff[0].im.limb[i] = VSET1(cf01[i]);
         coeff[1].re.limb[i] = VSET1(cf10[i]);
         coeff[1].im.limb[i] = VSET1(cf11[i]);
     }
 
-    pack_eval_points_to_vpoint_local(&packed_points, pts_52, kernel_52);
+    pack_eval_points_to_vpoint_local(&packed_points, pts_51, kernel_51);
     packed_points_input = packed_points;
     eval3isog_trace_ecx_compare(&packed_points_input,
                     coeff,
@@ -2812,8 +2812,8 @@ single_eval3isog_compare(const char *label,
         int lane = 7 - i;
         int pass;
 
-        unpack_vpoint_lane_to_point52_local(&vec_eval_pts_52[i], &packed_points, lane);
-        pass = convert_and_compare_points(&vec_eval_pts_52[i], &scalar_eval_pts_52[i]);
+        unpack_vpoint_lane_to_point51_local(&vec_eval_pts_51[i], &packed_points, lane);
+        pass = convert_and_compare_points(&vec_eval_pts_51[i], &scalar_eval_pts_51[i]);
         printf("%s_eval3isog_slot_%d_lane_%d_match=%s\n", label, i, lane, pass ? "PASS" : "FAIL");
         if (!pass && first_failed_lane < 0) {
             first_failed_lane = lane;
@@ -2822,8 +2822,8 @@ single_eval3isog_compare(const char *label,
         all_pass &= pass;
     }
 
-    unpack_vpoint_lane_to_point52_local(&vec_eval_r_52, &packed_points, 1);
-    int r_pass = convert_and_compare_points(&vec_eval_r_52, &scalar_eval_r_52);
+    unpack_vpoint_lane_to_point51_local(&vec_eval_r_51, &packed_points, 1);
+    int r_pass = convert_and_compare_points(&vec_eval_r_51, &scalar_eval_r_51);
     printf("%s_eval3isog_R_lane_1_match=%s\n", label, r_pass ? "PASS" : "FAIL");
     if (!r_pass && first_failed_lane < 0) {
         first_failed_lane = 1;
@@ -2855,17 +2855,17 @@ single_eval3isog_compare(const char *label,
         fp2_t trace_lane_diff;
         fp2_t trace_lane_sum_sq;
         fp2_t trace_lane_diff_sq;
-        ec_point_52t trace_out_52;
+        ec_point_51t trace_out_51;
         char title[96];
 
         if (slot < 6) {
             point = scalar_pts[slot];
             scalar_out = scalar_eval_pts[slot];
-            ec52to64(&vec_out, &vec_eval_pts_52[slot]);
+            ec51to64(&vec_out, &vec_eval_pts_51[slot]);
         } else {
             point = kernel_64;
             scalar_out = scalar_eval_r;
-            ec52to64(&vec_out, &vec_eval_r_52);
+            ec51to64(&vec_out, &vec_eval_r_51);
         }
 
         compute_eval3_formula_local(&expected_out,
@@ -2889,8 +2889,8 @@ single_eval3isog_compare(const char *label,
         unpack_vfp2_lane_to_fp2_local(&trace_lane_diff, &trace_diff, lane);
         unpack_vfp2_lane_to_fp2_local(&trace_lane_sum_sq, &trace_sum_sq, lane);
         unpack_vfp2_lane_to_fp2_local(&trace_lane_diff_sq, &trace_diff_sq, lane);
-        unpack_vpoint_lane_to_point52_local(&trace_out_52, &trace_out, lane);
-        ec52to64(&trace_out_lane, &trace_out_52);
+        unpack_vpoint_lane_to_point51_local(&trace_out_51, &trace_out, lane);
+        ec51to64(&trace_out_lane, &trace_out_51);
 
         printf("%s_eval3isog_first_debug_slot=%d\n", label, slot);
         printf("%s_eval3isog_first_debug_lane=%d\n", label, lane);
@@ -2985,7 +2985,7 @@ run_eval3isog_single_step_mode(int verbose)
 }
 
 static void
-extract_a24_from_packed_curve_local(ec_point_52t *A24, const fp4_52 *packed_curve)
+extract_a24_from_packed_curve_local(ec_point_51t *A24, const fp4_51 *packed_curve)
 {
     get_channel_4x2w(A24->X.re, packed_curve, 0);
     get_channel_4x2w(A24->X.im, packed_curve, 2);
@@ -2994,16 +2994,16 @@ extract_a24_from_packed_curve_local(ec_point_52t *A24, const fp4_52 *packed_curv
 }
 
 static void
-build_eval3_coeff_from_packed_local(vfp2_t coeff[2], const fp4_52 *packed_coeff)
+build_eval3_coeff_from_packed_local(vfp2_t coeff[2], const fp4_51 *packed_coeff)
 {
-    fp52_t cf00, cf01, cf10, cf11;
+    fp51_t cf00, cf01, cf10, cf11;
 
     get_channel_4x2w(cf00, packed_coeff, 0);
     get_channel_4x2w(cf01, packed_coeff, 2);
     get_channel_4x2w(cf10, packed_coeff, 4);
     get_channel_4x2w(cf11, packed_coeff, 6);
 
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         coeff[0].re.limb[i] = VSET1(cf00[i]);
         coeff[0].im.limb[i] = VSET1(cf01[i]);
         coeff[1].re.limb[i] = VSET1(cf10[i]);
@@ -3013,9 +3013,9 @@ build_eval3_coeff_from_packed_local(vfp2_t coeff[2], const fp4_52 *packed_coeff)
 
 static int
 single_chain_row_debug_compare(const char *label,
-                               const ec_point_52t *kernel_52,
-                               const ec_point_52t *input_a24_52,
-                               const ec_point_52t input_pts_52[6],
+                               const ec_point_51t *kernel_51,
+                               const ec_point_51t *input_a24_51,
+                               const ec_point_51t input_pts_51[6],
                                unsigned int e,
                                unsigned int max_rows,
                                int verbose)
@@ -3023,16 +3023,16 @@ single_chain_row_debug_compare(const char *label,
     ec_point_t scalar_a24;
     ec_point_t scalar_r;
     ec_point_t scalar_pts[6];
-    ec_point_52t vec_a24 = *input_a24_52;
-    ec_point_52t vec_r = *kernel_52;
-    ec_point_52t vec_pts[6];
+    ec_point_51t vec_a24 = *input_a24_51;
+    ec_point_51t vec_r = *kernel_51;
+    ec_point_51t vec_pts[6];
     int all_pass = 1;
 
-    ec52to64(&scalar_a24, input_a24_52);
-    ec52to64(&scalar_r, kernel_52);
+    ec51to64(&scalar_a24, input_a24_51);
+    ec51to64(&scalar_r, kernel_51);
     for (int i = 0; i < 6; i++) {
-        vec_pts[i] = input_pts_52[i];
-        ec52to64(&scalar_pts[i], &input_pts_52[i]);
+        vec_pts[i] = input_pts_51[i];
+        ec51to64(&scalar_pts[i], &input_pts_51[i]);
     }
 
     if (max_rows > e) {
@@ -3042,16 +3042,16 @@ single_chain_row_debug_compare(const char *label,
     for (unsigned int row = 0; row < max_rows; row++) {
         ec_point_t scalar_kernel = scalar_r;
         ec_point_t scalar_next_a24;
-        ec_point_52t scalar_next_a24_52;
-        ec_point_52t scalar_next_r_52;
-        ec_point_52t scalar_next_pts_52[6];
-        fp4_52 packed_curve;
-        fp4_52 packed_kernel;
-        fp4_52 packed_coeff;
+        ec_point_51t scalar_next_a24_51;
+        ec_point_51t scalar_next_r_51;
+        ec_point_51t scalar_next_pts_51[6];
+        fp4_51 packed_curve;
+        fp4_51 packed_kernel;
+        fp4_51 packed_coeff;
         vfp2_t coeff[2];
         vpoint_proj_t packed_points;
-        ec_point_52t vec_order3;
-        ec_point_52t vec_r_tmp;
+        ec_point_51t vec_order3;
+        ec_point_51t vec_r_tmp;
         int a24_pass;
         int r_pass;
         int pts_passes = 0;
@@ -3069,37 +3069,37 @@ single_chain_row_debug_compare(const char *label,
 
         for (int i = 0; i < 6; i++) {
             xeval(&scalar_pts[i], 0, scalar_pts[i], scalar_a24);
-            ec64to52(&scalar_next_pts_52[i], &scalar_pts[i]);
+            ec64to51(&scalar_next_pts_51[i], &scalar_pts[i]);
         }
         xeval(&scalar_r, 0, scalar_r, scalar_a24);
-        ec64to52(&scalar_next_r_52, &scalar_r);
-        ec64to52(&scalar_next_a24_52, &scalar_next_a24);
+        ec64to51(&scalar_next_r_51, &scalar_r);
+        ec64to51(&scalar_next_a24_51, &scalar_next_a24);
 
         pack_a24_to_c24_a24plus_local(&packed_curve, &vec_a24);
-        pack_point_to_fp4_52_local(&packed_kernel, &vec_r);
+        pack_point_to_fp4_51_local(&packed_kernel, &vec_r);
         xTPLe(&packed_kernel, &vec_r_tmp, &packed_curve, (int)(e - row - 1));
-        unpack_point_from_fp4_52_local(&vec_order3, &packed_kernel);
+        unpack_point_from_fp4_51_local(&vec_order3, &packed_kernel);
         get_3_isog_1x2x2x2w(&packed_kernel, &packed_curve, &packed_coeff);
         extract_a24_from_packed_curve_local(&vec_a24, &packed_curve);
         build_eval3_coeff_from_packed_local(coeff, &packed_coeff);
 
-        a24_pass = convert_and_compare_points(&vec_a24, &scalar_next_a24_52);
+        a24_pass = convert_and_compare_points(&vec_a24, &scalar_next_a24_51);
 
         pack_eval_points_to_vpoint_local(&packed_points, vec_pts, &vec_r);
         eval_3_isog_8x1x1x1w(&packed_points, coeff);
 
         for (int i = 0; i < 6; i++) {
             int lane = 7 - i;
-            unpack_vpoint_lane_to_point52_local(&vec_pts[i], &packed_points, lane);
-            if (convert_and_compare_points(&vec_pts[i], &scalar_next_pts_52[i])) {
+            unpack_vpoint_lane_to_point51_local(&vec_pts[i], &packed_points, lane);
+            if (convert_and_compare_points(&vec_pts[i], &scalar_next_pts_51[i])) {
                 pts_passes++;
             }
         }
 
-        unpack_vpoint_lane_to_point52_local(&vec_r, &packed_points, 1);
-        r_pass = convert_and_compare_points(&vec_r, &scalar_next_r_52);
+        unpack_vpoint_lane_to_point51_local(&vec_r, &packed_points, 1);
+        r_pass = convert_and_compare_points(&vec_r, &scalar_next_r_51);
 
-        printf("%s_chain_row_%u_order3_match=%s\n", label, row, convert_and_compare_points(&vec_order3, &(ec_point_52t){ 0 }) ? "ZERO" : "NONZERO");
+        printf("%s_chain_row_%u_order3_match=%s\n", label, row, convert_and_compare_points(&vec_order3, &(ec_point_51t){ 0 }) ? "ZERO" : "NONZERO");
         printf("%s_chain_row_%u_a24_match=%s\n", label, row, a24_pass ? "PASS" : "FAIL");
         printf("%s_chain_row_%u_R_match=%s\n", label, row, r_pass ? "PASS" : "FAIL");
         printf("%s_chain_row_%u_pts_match_count=%d/6\n", label, row, pts_passes);
@@ -3109,8 +3109,8 @@ single_chain_row_debug_compare(const char *label,
             ec_point_t vec_r_64;
             char title[96];
 
-            ec52to64(&vec_a24_64, &vec_a24);
-            ec52to64(&vec_r_64, &vec_r);
+            ec51to64(&vec_a24_64, &vec_a24);
+            ec51to64(&vec_r_64, &vec_r);
             snprintf(title, sizeof(title), "%s_row_%u_scalar_A24_X", label, row);
             fp2_print(title, &scalar_next_a24.x);
             snprintf(title, sizeof(title), "%s_row_%u_scalar_A24_Z", label, row);
@@ -3197,8 +3197,8 @@ run_chain_row_debug_mode(int verbose)
 
 static int
 xtple_repeated_xmulv2_compare(const char *label,
-                              const ec_point_52t *input_point,
-                              const ec_point_52t *input_a24,
+                              const ec_point_51t *input_point,
+                              const ec_point_51t *input_a24,
                               unsigned int e,
                               int verbose)
 {
@@ -3208,15 +3208,15 @@ xtple_repeated_xmulv2_compare(const char *label,
     ec_point_t scalar_out;
     ec_point_t scalar_xtpl_out;
     ec_point_t xtple_out_64;
-    ec_point_52t xtple_out_52;
+    ec_point_51t xtple_out_51;
     ec_point_t xtple_stepwise_64;
-    ec_point_52t xtple_stepwise_52;
-    fp4_52 packed_point;
-    fp4_52 packed_a24;
+    ec_point_51t xtple_stepwise_51;
+    fp4_51 packed_point;
+    fp4_51 packed_a24;
     int pass;
 
-    ec52to64(&scalar_input, input_point);
-    ec52to64(&scalar_a24, input_a24);
+    ec51to64(&scalar_input, input_point);
+    ec51to64(&scalar_a24, input_a24);
     scalar_out = scalar_input;
     scalar_xtpl_out = scalar_input;
     fp2_copy(&scalar_a3.x, &scalar_a24.x);
@@ -3231,10 +3231,10 @@ xtple_repeated_xmulv2_compare(const char *label,
         xTPL(&scalar_xtpl_out, &scalar_xtpl_out, &scalar_a3);
     }
 
-    pack_point_to_fp4_52_local(&packed_point, input_point);
+    pack_point_to_fp4_51_local(&packed_point, input_point);
     pack_a24_to_c24_a24plus_local(&packed_a24, input_a24);
-    xTPLe(&packed_point, &xtple_out_52, &packed_a24, (int)e);
-    ec52to64(&xtple_out_64, &xtple_out_52);
+    xTPLe(&packed_point, &xtple_out_51, &packed_a24, (int)e);
+    ec51to64(&xtple_out_64, &xtple_out_51);
 
     pass = cmp_point_radix64(&scalar_out, &xtple_out_64);
 
@@ -3261,7 +3261,7 @@ xtple_repeated_xmulv2_compare(const char *label,
     }
 
     if (!pass && e > 1) {
-        ec_point_52t current_step;
+        ec_point_51t current_step;
         int stepwise_pass;
         int direct_vs_stepwise_pass;
 
@@ -3269,12 +3269,12 @@ xtple_repeated_xmulv2_compare(const char *label,
         pack_a24_to_c24_a24plus_local(&packed_a24, input_a24);
 
         for (unsigned int step = 0; step < e; step++) {
-            pack_point_to_fp4_52_local(&packed_point, &current_step);
+            pack_point_to_fp4_51_local(&packed_point, &current_step);
             xTPLe(&packed_point, &current_step, &packed_a24, 1);
         }
 
-        xtple_stepwise_52 = current_step;
-        ec52to64(&xtple_stepwise_64, &xtple_stepwise_52);
+        xtple_stepwise_51 = current_step;
+        ec51to64(&xtple_stepwise_64, &xtple_stepwise_51);
         stepwise_pass = cmp_point_radix64(&scalar_out, &xtple_stepwise_64);
         direct_vs_stepwise_pass = cmp_point_radix64(&xtple_out_64, &xtple_stepwise_64);
 
@@ -3356,30 +3356,30 @@ run_xtple_compare_mode(int extended, int verbose)
 
 #ifdef VEC3ISOG_TEST_DUAL
 static int
-fp4_pair_all_lt_4p_any_ge_2p_local(const fp4_52 *value)
+fp4_pair_all_lt_4p_any_ge_2p_local(const fp4_51 *value)
 {
-    fp2_52t low, high;
+    fp2_51t low, high;
 
-    unpack_fp4_low_high_fp2_52_local(&low, &high, value);
-    return fp2_52_all_lt_4p_local(&low) &&
-           fp2_52_all_lt_4p_local(&high) &&
-           (fp2_52_any_ge_2p_lt_4p_local(&low) ||
-            fp2_52_any_ge_2p_lt_4p_local(&high));
+    unpack_fp4_low_high_fp2_51_local(&low, &high, value);
+    return fp2_51_all_lt_4p_local(&low) &&
+           fp2_51_all_lt_4p_local(&high) &&
+           (fp2_51_any_ge_2p_lt_4p_local(&low) ||
+            fp2_51_any_ge_2p_lt_4p_local(&high));
 }
 
 static int
-fp4_pair_all_lt_2p_local(const fp4_52 *value)
+fp4_pair_all_lt_2p_local(const fp4_51 *value)
 {
-    fp2_52t low, high;
+    fp2_51t low, high;
 
-    unpack_fp4_low_high_fp2_52_local(&low, &high, value);
-    return fp2_52_all_lt_2p_local(&low) && fp2_52_all_lt_2p_local(&high);
+    unpack_fp4_low_high_fp2_51_local(&low, &high, value);
+    return fp2_51_all_lt_2p_local(&low) && fp2_51_all_lt_2p_local(&high);
 }
 
 static int
 run_lazy_contract_mode(void)
 {
-    fp4_52 add_out, addsub_out, mul_out, sqr_out;
+    fp4_51 add_out, addsub_out, mul_out, sqr_out;
     int add_pass;
     int addsub_pass;
     int mul_pass;

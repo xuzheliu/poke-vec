@@ -28,7 +28,7 @@
 #include <curve.h>
 #include <curve.h>
 
-// Vectorized implementation (RADIX-52)
+// Vectorized implementation (RADIX-51)
 
 // ============================================================================
 // Fixture Structure - Frozen Legal Encryption State
@@ -56,11 +56,11 @@ typedef struct {
     digit_t omega_inv_scalar[7]; // omega inverse scalar
     digit_t mask_xy_scalar[6][7]; // mask scalars (6 arrays of 7 words)
 
-    // Post-xMUL state (RADIX-52) - expected results after xMUL_4x2x1x1w
-    ec_point_52t pts[6];     // E0 points after isogeny and xMUL (slots 0-5)
-    ec_point_52t pts1[6];    // EA points after isogeny and xMUL (slots 0-5)
-    ec_point_52t EB_A24;     // Curve A24 for EB
-    ec_point_52t EAB_A24;    // Curve A24 for EAB
+    // Post-xMUL state (RADIX-51) - expected results after xMUL_4x2x1x1w
+    ec_point_51t pts[6];     // E0 points after isogeny and xMUL (slots 0-5)
+    ec_point_51t pts1[6];    // EA points after isogeny and xMUL (slots 0-5)
+    ec_point_51t EB_A24;     // Curve A24 for EB
+    ec_point_51t EAB_A24;    // Curve A24 for EAB
 
     // Expected final outputs (RADIX-64)
     ec_basis_t expected_PQ2_B;   // Expected ct->PQ2_B
@@ -78,7 +78,7 @@ typedef struct {
  * @brief Projective point equality check (RADIX-agnostic)
  *
  * Compares two projective points using X/Z cross-products.
- * Safe for RADIX-64 to RADIX-52 comparison.
+ * Safe for RADIX-64 to RADIX-51 comparison.
  *
  * @param a First point (RADIX-64)
  * @param b Second point (RADIX-64)
@@ -101,21 +101,21 @@ static inline int projective_point_equal(const ec_point_t *a, const ec_point_t *
 }
 
 /**
- * @brief Convert RADIX-64 fp2 to RADIX-52 fp2_52t
+ * @brief Convert RADIX-64 fp2 to RADIX-51 fp2_51t
  */
-static inline void fp2_64to52_local(fp2_52t *dst, const fp2_t *src)
+static inline void fp2_64to51_local(fp2_51t *dst, const fp2_t *src)
 {
-    mp_64to52(&dst->re, &src->re);
-    mp_64to52(&dst->im, &src->im);
+    mp_64to51(&dst->re, &src->re);
+    mp_64to51(&dst->im, &src->im);
 }
 
 /**
- * @brief Convert RADIX-52 fp2_52t to RADIX-64 fp2
+ * @brief Convert RADIX-51 fp2_51t to RADIX-64 fp2
  */
-static inline void fp2_52to64_local(fp2_t *dst, const fp2_52t *src)
+static inline void fp2_51to64_local(fp2_t *dst, const fp2_51t *src)
 {
-    mp_52to64(&dst->re, &src->re);
-    mp_52to64(&dst->im, &src->im);
+    mp_51to64(&dst->re, &src->re);
+    mp_51to64(&dst->im, &src->im);
 }
 
 /**
@@ -149,20 +149,20 @@ static inline void copy_ec_curve_local(ec_curve_t *dst, const ec_curve_t *src)
 }
 
 /**
- * @brief Copy ec_point_52t (pristine copy)
+ * @brief Copy ec_point_51t (pristine copy)
  */
-static inline void copy_ec_point_52t_local(ec_point_52t *dst, const ec_point_52t *src)
+static inline void copy_ec_point_51t_local(ec_point_51t *dst, const ec_point_51t *src)
 {
-    memcpy(&dst->X, &src->X, sizeof(fp2_52t));
-    memcpy(&dst->Z, &src->Z, sizeof(fp2_52t));
+    memcpy(&dst->X, &src->X, sizeof(fp2_51t));
+    memcpy(&dst->Z, &src->Z, sizeof(fp2_51t));
 }
 
 /**
- * @brief Check if fp2_52t is all zeros
+ * @brief Check if fp2_51t is all zeros
  */
-static inline int fp2_52_all_zero_local(const fp2_52t *a)
+static inline int fp2_51_all_zero_local(const fp2_51t *a)
 {
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         if (a->re[i] != 0 || a->im[i] != 0) {
             return 0;
         }
@@ -171,11 +171,11 @@ static inline int fp2_52_all_zero_local(const fp2_52t *a)
 }
 
 /**
- * @brief Check if ec_point_52t is all zeros
+ * @brief Check if ec_point_51t is all zeros
  */
-static inline int point52_all_zero_local(const ec_point_52t *p)
+static inline int point51_all_zero_local(const ec_point_51t *p)
 {
-    return fp2_52_all_zero_local(&p->X) && fp2_52_all_zero_local(&p->Z);
+    return fp2_51_all_zero_local(&p->X) && fp2_51_all_zero_local(&p->Z);
 }
 
 /**
@@ -191,12 +191,12 @@ static inline int point52_all_zero_local(const ec_point_52t *p)
  * - R[6] -> EAB_xy.Q
  * - R[7] -> EAB_xy.PmQ
  *
- * @param R Array of 8 points from vec_biscalar_8x1w (RADIX-52)
+ * @param R Array of 8 points from vec_biscalar_8x1w (RADIX-51)
  * @param ct_expected Expected ciphertext structure (RADIX-64)
  * @param EAB_xy_expected Expected EAB_xy basis (RADIX-64)
  * @return 1 if mapping is correct, 0 otherwise
  */
-static inline int validate_slot_mapping(const ec_point_52t R[8],
+static inline int validate_slot_mapping(const ec_point_51t R[8],
                                          const poke_ct_t *ct_expected,
                                          const ec_basis_t *EAB_xy_expected)
 {
@@ -205,56 +205,56 @@ static inline int validate_slot_mapping(const ec_point_52t R[8],
 
     // Validate each slot mapping
     // R[0] -> ct->PQ2_B.PmQ
-    ec52to64(&temp, &R[0]);
+    ec51to64(&temp, &R[0]);
     if (!projective_point_equal(&temp, &ct_expected->PQ2_B.PmQ)) {
         printf("FAIL: R[0] mapping mismatch\n");
         pass = 0;
     }
 
     // R[1] -> ct->PQxy_B.P
-    ec52to64(&temp, &R[1]);
+    ec51to64(&temp, &R[1]);
     if (!projective_point_equal(&temp, &ct_expected->PQxy_B.P)) {
         printf("FAIL: R[1] mapping mismatch\n");
         pass = 0;
     }
 
     // R[2] -> ct->PQxy_B.Q
-    ec52to64(&temp, &R[2]);
+    ec51to64(&temp, &R[2]);
     if (!projective_point_equal(&temp, &ct_expected->PQxy_B.Q)) {
         printf("FAIL: R[2] mapping mismatch\n");
         pass = 0;
     }
 
     // R[3] -> ct->PQxy_B.PmQ
-    ec52to64(&temp, &R[3]);
+    ec51to64(&temp, &R[3]);
     if (!projective_point_equal(&temp, &ct_expected->PQxy_B.PmQ)) {
         printf("FAIL: R[3] mapping mismatch\n");
         pass = 0;
     }
 
     // R[4] -> ct->PQ2_AB.PmQ
-    ec52to64(&temp, &R[4]);
+    ec51to64(&temp, &R[4]);
     if (!projective_point_equal(&temp, &ct_expected->PQ2_AB.PmQ)) {
         printf("FAIL: R[4] mapping mismatch\n");
         pass = 0;
     }
 
     // R[5] -> EAB_xy.P
-    ec52to64(&temp, &R[5]);
+    ec51to64(&temp, &R[5]);
     if (!projective_point_equal(&temp, &EAB_xy_expected->P)) {
         printf("FAIL: R[5] mapping mismatch\n");
         pass = 0;
     }
 
     // R[6] -> EAB_xy.Q
-    ec52to64(&temp, &R[6]);
+    ec51to64(&temp, &R[6]);
     if (!projective_point_equal(&temp, &EAB_xy_expected->Q)) {
         printf("FAIL: R[6] mapping mismatch\n");
         pass = 0;
     }
 
     // R[7] -> EAB_xy.PmQ
-    ec52to64(&temp, &R[7]);
+    ec51to64(&temp, &R[7]);
     if (!projective_point_equal(&temp, &EAB_xy_expected->PmQ)) {
         printf("FAIL: R[7] mapping mismatch\n");
         pass = 0;
@@ -347,10 +347,10 @@ static inline int scalar_tail_replay(const poke_encrypt_vec_fixture_t *fixture,
     ec_curve_init(&curve_EB);
     ec_curve_init(&curve_EAB);
 
-    // Convert from fixture's RADIX-52 A24 to RADIX-64
+    // Convert from fixture's RADIX-51 A24 to RADIX-64
     ec_point_t EB_A24_64, EAB_A24_64;
-    ec52to64(&EB_A24_64, &fixture->EB_A24);
-    ec52to64(&EAB_A24_64, &fixture->EAB_A24);
+    ec51to64(&EB_A24_64, &fixture->EB_A24);
+    ec51to64(&EAB_A24_64, &fixture->EAB_A24);
 
     curve_EB.A24 = EB_A24_64;
     curve_EAB.A24 = EAB_A24_64;

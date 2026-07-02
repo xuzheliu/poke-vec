@@ -33,25 +33,25 @@ void biext_ladder_qq4_reference(const digit_t *n,
 void ratio(fp2_t *r, ec_point_t const *PnQ, ec_point_t const *nQ, ec_point_t const *P);
 void weil_odd(fp2_t *r, const digit_t *n, const int n_bitlen, ec_point_t *P, ec_point_t *Q, ec_point_t *PQ, const ec_point_t *A24);
 
-typedef void (*cubical_ladder2x_fn)(ec_point_52t *QnP,
-                                    ec_point_52t *nP,
-                                    ec_point_52t *PnQ,
-                                    ec_point_52t *nQ,
-                                    const ec_point_52t *P,
-                                    const ec_point_52t *Q,
-                                    const ec_point_52t *PQ,
-                                    const fp2_52t *ixP,
-                                    const fp2_52t *ixQ,
-                                    const fp2_52t *ixPQ,
-                                    const fp2_52t *A,
+typedef void (*cubical_ladder2x_fn)(ec_point_51t *QnP,
+                                    ec_point_51t *nP,
+                                    ec_point_51t *PnQ,
+                                    ec_point_51t *nQ,
+                                    const ec_point_51t *P,
+                                    const ec_point_51t *Q,
+                                    const ec_point_51t *PQ,
+                                    const fp2_51t *ixP,
+                                    const fp2_51t *ixQ,
+                                    const fp2_51t *ixPQ,
+                                    const fp2_51t *A,
                                     const digit_t *m,
                                     size_t mbitlen);
 
 static void
-fp2_64to52_local(fp2_52t *dst, const fp2_t *src)
+fp2_64to51_local(fp2_51t *dst, const fp2_t *src)
 {
-    mp_64to52(&dst->re, &src->re);
-    mp_64to52(&dst->im, &src->im);
+    mp_64to51(&dst->re, &src->re);
+    mp_64to51(&dst->im, &src->im);
 }
 
 static void
@@ -86,10 +86,10 @@ xz_exact_equal(const ec_point_t *a, const ec_point_t *b)
 
 static void
 weil_from_ladder_outputs(fp2_t *r,
-                         const ec_point_52t *QnP52,
-                         const ec_point_52t *nP52,
-                         const ec_point_52t *PnQ52,
-                         const ec_point_52t *nQ52,
+                         const ec_point_51t *QnP51,
+                         const ec_point_51t *nP51,
+                         const ec_point_51t *PnQ51,
+                         const ec_point_51t *nQ51,
                          const ec_point_t *P,
                          const ec_point_t *Q)
 {
@@ -100,10 +100,10 @@ weil_from_ladder_outputs(fp2_t *r,
     ec_point_t PnQ;
     ec_point_t nQ;
 
-    ec52to64(&QnP, QnP52);
-    ec52to64(&nP, nP52);
-    ec52to64(&PnQ, PnQ52);
-    ec52to64(&nQ, nQ52);
+    ec51to64(&QnP, QnP51);
+    ec51to64(&nP, nP51);
+    ec51to64(&PnQ, PnQ51);
+    ec51to64(&nQ, nQ51);
 
     ratio(&qnp_ratio, &QnP, &nP, Q);
     ratio(&pnq_ratio, &PnQ, &nQ, P);
@@ -113,10 +113,10 @@ weil_from_ladder_outputs(fp2_t *r,
 
 static void
 check_ladder_points(const char *label,
-                    const ec_point_52t *QnP52,
-                    const ec_point_52t *nP52,
-                    const ec_point_52t *PnQ52,
-                    const ec_point_52t *nQ52,
+                    const ec_point_51t *QnP51,
+                    const ec_point_51t *nP51,
+                    const ec_point_51t *PnQ51,
+                    const ec_point_51t *nQ51,
                     const ec_point_t *ref_QnP,
                     const ec_point_t *ref_nP,
                     const ec_point_t *ref_PnQ,
@@ -127,10 +127,10 @@ check_ladder_points(const char *label,
     ec_point_t PnQ;
     ec_point_t nQ;
 
-    ec52to64(&QnP, QnP52);
-    ec52to64(&nP, nP52);
-    ec52to64(&PnQ, PnQ52);
-    ec52to64(&nQ, nQ52);
+    ec51to64(&QnP, QnP51);
+    ec51to64(&nP, nP51);
+    ec51to64(&PnQ, PnQ51);
+    ec51to64(&nQ, nQ51);
 
     printf("%s projective QnP=%s nP=%s PnQ=%s nQ=%s\n",
            label,
@@ -165,17 +165,17 @@ run_weil_case(const char *label, cubical_ladder2x_fn ladder, int qq4_reference, 
     ec_point_t ref_nP;
     ec_point_t ref_PnQ;
     ec_point_t ref_nQ;
-    ec_point_52t P52;
-    ec_point_52t Q52;
-    ec_point_52t PQ52;
-    ec_point_52t QnP52;
-    ec_point_52t nP52;
-    ec_point_52t PnQ52;
-    ec_point_52t nQ52;
-    fp2_52t ixP52;
-    fp2_52t ixQ52;
-    fp2_52t ixPQ52;
-    fp2_52t A52;
+    ec_point_51t P51;
+    ec_point_51t Q51;
+    ec_point_51t PQ51;
+    ec_point_51t QnP51;
+    ec_point_51t nP51;
+    ec_point_51t PnQ51;
+    ec_point_51t nQ51;
+    fp2_51t ixP51;
+    fp2_51t ixQ51;
+    fp2_51t ixPQ51;
+    fp2_51t A51;
 
     ec_curve_normalize_A24(&curve);
     weil_odd(&expected, THREEpF, THREEpF_bitlen, &ref_P, &ref_Q, &ref_PQ, &curve.A24);
@@ -191,30 +191,30 @@ run_weil_case(const char *label, cubical_ladder2x_fn ladder, int qq4_reference, 
         biext_ladder(THREEpF, THREEpF_bitlen, &ref_PnQ, &ref_nQ, &Q, &P, &PQ, &ixQ, &ixP, &ixPQ, &curve.A24);
     }
 
-    ec64to52(&P52, &P);
-    ec64to52(&Q52, &Q);
-    ec64to52(&PQ52, &PQ);
-    fp2_64to52_local(&ixP52, &ixP);
-    fp2_64to52_local(&ixQ52, &ixQ);
-    fp2_64to52_local(&ixPQ52, &ixPQ);
-    fp2_64to52_local(&A52, use_a24 ? &curve.A24.x : &curve.A);
+    ec64to51(&P51, &P);
+    ec64to51(&Q51, &Q);
+    ec64to51(&PQ51, &PQ);
+    fp2_64to51_local(&ixP51, &ixP);
+    fp2_64to51_local(&ixQ51, &ixQ);
+    fp2_64to51_local(&ixPQ51, &ixPQ);
+    fp2_64to51_local(&A51, use_a24 ? &curve.A24.x : &curve.A);
 
-    ladder(&QnP52,
-           &nP52,
-           &PnQ52,
-           &nQ52,
-           &P52,
-           &Q52,
-           &PQ52,
-           &ixP52,
-           &ixQ52,
-           &ixPQ52,
-           &A52,
+    ladder(&QnP51,
+           &nP51,
+           &PnQ51,
+           &nQ51,
+           &P51,
+           &Q51,
+           &PQ51,
+           &ixP51,
+           &ixQ51,
+           &ixPQ51,
+           &A51,
            THREEpF,
            THREEpF_bitlen);
 
-    weil_from_ladder_outputs(&actual, &QnP52, &nP52, &PnQ52, &nQ52, &P, &Q);
-    check_ladder_points(label, &QnP52, &nP52, &PnQ52, &nQ52, &ref_QnP, &ref_nP, &ref_PnQ, &ref_nQ);
+    weil_from_ladder_outputs(&actual, &QnP51, &nP51, &PnQ51, &nQ51, &P, &Q);
+    check_ladder_points(label, &QnP51, &nP51, &PnQ51, &nQ51, &ref_QnP, &ref_nP, &ref_PnQ, &ref_nQ);
 
     if (fp2_is_equal(&actual, &expected)) {
         printf("%s result=PASS\n", label);

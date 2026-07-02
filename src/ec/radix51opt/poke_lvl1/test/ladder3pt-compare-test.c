@@ -45,10 +45,10 @@ gen_scalar_from_seed(digit_t k[SCALAR_WORDS], uint64_t seed, uint64_t stream)
 }
 
 static void
-fp2_64to52_local(fp2_52t *dst, const fp2_t *src)
+fp2_64to51_local(fp2_51t *dst, const fp2_t *src)
 {
-    mp_64to52(&dst->re, &src->re);
-    mp_64to52(&dst->im, &src->im);
+    mp_64to51(&dst->re, &src->re);
+    mp_64to51(&dst->im, &src->im);
 }
 
 static int
@@ -125,13 +125,13 @@ run_triple_case(const char *name,
     ec_point_t ref_b;
     ec_point_t out_a;
     ec_point_t out_b;
-    ec_point_52t p52;
-    ec_point_52t q52;
-    ec_point_52t pmq52;
-    ec_point_52t out_a52;
-    ec_point_52t out_b52;
-    fp2_52t a0_52;
-    fp2_52t a1_52;
+    ec_point_51t p51;
+    ec_point_51t q51;
+    ec_point_51t pmq51;
+    ec_point_51t out_a51;
+    ec_point_51t out_b51;
+    fp2_51t a0_51;
+    fp2_51t a1_51;
 
     memcpy(ka, k, sizeof(ka));
     memcpy(kb, k, sizeof(kb));
@@ -139,27 +139,27 @@ run_triple_case(const char *name,
     ec_ladder3pt(&ref_a, ka, &basis->P, &basis->Q, &basis->PmQ, curve);
     ec_ladder3pt(&ref_b, kb, &basis->Q, &basis->P, &basis->PmQ, curve);
 
-    ec64to52(&p52, &basis->P);
-    ec64to52(&q52, &basis->Q);
-    ec64to52(&pmq52, &basis->PmQ);
-    fp2_64to52_local(&a0_52, &curve->A);
-    fp2_64to52_local(&a1_52, &curve->A);
+    ec64to51(&p51, &basis->P);
+    ec64to51(&q51, &basis->Q);
+    ec64to51(&pmq51, &basis->PmQ);
+    fp2_64to51_local(&a0_51, &curve->A);
+    fp2_64to51_local(&a1_51, &curve->A);
 
-    ladder3pt_2x4x1x1w(&out_a52,
-                       &out_b52,
-                       &p52,
-                       &q52,
-                       &pmq52,
-                       &q52,
-                       &p52,
-                       &pmq52,
-                       &a0_52,
-                       &a1_52,
+    ladder3pt_2x4x1x1w(&out_a51,
+                       &out_b51,
+                       &p51,
+                       &q51,
+                       &pmq51,
+                       &q51,
+                       &p51,
+                       &pmq51,
+                       &a0_51,
+                       &a1_51,
                        k,
                        SCALAR_BITS);
 
-    ec52to64(&out_a, &out_a52);
-    ec52to64(&out_b, &out_b52);
+    ec51to64(&out_a, &out_a51);
+    ec51to64(&out_b, &out_b51);
 
     if (xz_projective_equal(&out_a, &ref_a) && xz_projective_equal(&out_b, &ref_b))
         //(xz_projective_equal(&out_a, &ref_b) && xz_projective_equal(&out_b, &ref_a)))

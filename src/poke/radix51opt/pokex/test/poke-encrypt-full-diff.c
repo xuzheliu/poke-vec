@@ -16,15 +16,15 @@
 #undef main
 
 static int
-compare_basis52_against_scalar(const ec_basis_t *scalar_basis, const ec_point_52t *vector_pts)
+compare_basis52_against_scalar(const ec_basis_t *scalar_basis, const ec_point_51t *vector_pts)
 {
     ec_point_t vec_p = {0};
     ec_point_t vec_q = {0};
     ec_point_t vec_pmq = {0};
 
-    poke_encrypt_point52_to64_canonical(&vec_p, &vector_pts[0]);
-    poke_encrypt_point52_to64_canonical(&vec_q, &vector_pts[1]);
-    poke_encrypt_point52_to64_canonical(&vec_pmq, &vector_pts[2]);
+    poke_encrypt_point51_to64_canonical(&vec_p, &vector_pts[0]);
+    poke_encrypt_point51_to64_canonical(&vec_q, &vector_pts[1]);
+    poke_encrypt_point51_to64_canonical(&vec_pmq, &vector_pts[2]);
 
     return poke_encrypt_projective_point_equal(&scalar_basis->P, &vec_p)
         && poke_encrypt_projective_point_equal(&scalar_basis->Q, &vec_q)
@@ -80,31 +80,31 @@ main(void)
     digit_t mask_xy_scalar[6][NWORDS_ORDER] = {{0}};
 
     ec_curve_t e0_64 = CURVE_E0;
-    ec_curve_52t e0 = {0};
-    ec_curve_52t ea = {0};
-    ec_basis_52t e0_two = {0};
-    ec_basis_52t e0_xy = {0};
-    ec_basis_52t e0_three = {0};
-    ec_basis_52t ea_two = {0};
-    ec_basis_52t ea_xy = {0};
-    ec_basis_52t ea_three = {0};
+    ec_curve_51t e0 = {0};
+    ec_curve_51t ea = {0};
+    ec_basis_51t e0_two = {0};
+    ec_basis_51t e0_xy = {0};
+    ec_basis_51t e0_three = {0};
+    ec_basis_51t ea_two = {0};
+    ec_basis_51t ea_xy = {0};
+    ec_basis_51t ea_three = {0};
 
     ec_point_t scalar_k1 = {0};
     ec_point_t scalar_k2 = {0};
-    ec_point_52t vec_k1_52 = {0};
-    ec_point_52t vec_k2_52 = {0};
+    ec_point_51t vec_k1_51 = {0};
+    ec_point_51t vec_k2_51 = {0};
     ec_point_t vector_k1 = {0};
     ec_point_t vector_k2 = {0};
 
-    ec_point_52t pts[6] = {0};
-    ec_point_52t pts1[6] = {0};
-    ec_point_52t eb_a24 = {0};
-    ec_point_52t eab_a24 = {0};
+    ec_point_51t pts[6] = {0};
+    ec_point_51t pts1[6] = {0};
+    ec_point_51t eb_a24 = {0};
+    ec_point_51t eab_a24 = {0};
     ec_curve_t vector_eb_curve = {0};
     ec_curve_t vector_eab_curve = {0};
 
-    ec_point_52t paq1 = {0};
-    ec_point_52t paq2 = {0};
+    ec_point_51t paq1 = {0};
+    ec_point_51t paq2 = {0};
     ec_point_t paq1_64 = {0};
     ec_point_t paq2_64 = {0};
     ec_point_t scalar_paq_eb = {0};
@@ -114,10 +114,10 @@ main(void)
     ec_point_t scalar_xmul_eab_p = {0};
     ec_point_t scalar_xmul_eab_q = {0};
 
-    ec_point_52t r_vec[8] = {0};
-    ec_point_52t x_vec[8] = {0};
-    ec_point_52t y_vec[8] = {0};
-    ec_point_52t xmy_vec[8] = {0};
+    ec_point_51t r_vec[8] = {0};
+    ec_point_51t x_vec[8] = {0};
+    ec_point_51t y_vec[8] = {0};
+    ec_point_51t xmy_vec[8] = {0};
     digit_t k[8][NWORDS_ORDER] = {{0}};
     digit_t l[8][NWORDS_ORDER] = {{0}};
 
@@ -185,42 +185,42 @@ main(void)
             &fixture->pk.PQ3.PmQ,
             &fixture->pk.EA);
 
-    mp_64to52(&e0.A.re, &e0_64.A.re);
-    mp_64to52(&e0.A.im, &e0_64.A.im);
-    mp_64to52(&e0.C.re, &e0_64.C.re);
-    mp_64to52(&e0.C.im, &e0_64.C.im);
-    ec64to52(&e0.A24, &e0_64.A24);
+    mp_64to51(&e0.A.re, &e0_64.A.re);
+    mp_64to51(&e0.A.im, &e0_64.A.im);
+    mp_64to51(&e0.C.re, &e0_64.C.re);
+    mp_64to51(&e0.C.im, &e0_64.C.im);
+    ec64to51(&e0.A24, &e0_64.A24);
     e0.is_A24_computed_and_normalized = true;
 
-    mp_64to52(&ea.A.re, &fixture->pk.EA.A.re);
-    mp_64to52(&ea.A.im, &fixture->pk.EA.A.im);
-    mp_64to52(&ea.C.re, &fixture->pk.EA.C.re);
-    mp_64to52(&ea.C.im, &fixture->pk.EA.C.im);
-    ec64to52(&ea.A24, &fixture->pk.EA.A24);
+    mp_64to51(&ea.A.re, &fixture->pk.EA.A.re);
+    mp_64to51(&ea.A.im, &fixture->pk.EA.A.im);
+    mp_64to51(&ea.C.re, &fixture->pk.EA.C.re);
+    mp_64to51(&ea.C.im, &fixture->pk.EA.C.im);
+    ec64to51(&ea.A24, &fixture->pk.EA.A24);
     ea.is_A24_computed_and_normalized = fixture->pk.EA.is_A24_computed_and_normalized;
 
-    ec64to52(&e0_two.P, &BASIS_EVEN.P);
-    ec64to52(&e0_two.Q, &BASIS_EVEN.Q);
-    ec64to52(&e0_two.PmQ, &BASIS_EVEN.PmQ);
-    ec64to52(&e0_xy.P, &BASIS_C.P);
-    ec64to52(&e0_xy.Q, &BASIS_C.Q);
-    ec64to52(&e0_xy.PmQ, &BASIS_C.PmQ);
-    ec64to52(&ea_two.P, &fixture->pk.PQ2.P);
-    ec64to52(&ea_two.Q, &fixture->pk.PQ2.Q);
-    ec64to52(&ea_two.PmQ, &fixture->pk.PQ2.PmQ);
-    ec64to52(&ea_xy.P, &fixture->pk.PQxy.P);
-    ec64to52(&ea_xy.Q, &fixture->pk.PQxy.Q);
-    ec64to52(&ea_xy.PmQ, &fixture->pk.PQxy.PmQ);
+    ec64to51(&e0_two.P, &BASIS_EVEN.P);
+    ec64to51(&e0_two.Q, &BASIS_EVEN.Q);
+    ec64to51(&e0_two.PmQ, &BASIS_EVEN.PmQ);
+    ec64to51(&e0_xy.P, &BASIS_C.P);
+    ec64to51(&e0_xy.Q, &BASIS_C.Q);
+    ec64to51(&e0_xy.PmQ, &BASIS_C.PmQ);
+    ec64to51(&ea_two.P, &fixture->pk.PQ2.P);
+    ec64to51(&ea_two.Q, &fixture->pk.PQ2.Q);
+    ec64to51(&ea_two.PmQ, &fixture->pk.PQ2.PmQ);
+    ec64to51(&ea_xy.P, &fixture->pk.PQxy.P);
+    ec64to51(&ea_xy.Q, &fixture->pk.PQxy.Q);
+    ec64to51(&ea_xy.PmQ, &fixture->pk.PQxy.PmQ);
 
-    ec64to52(&e0_three.P, &BASIS_THREE.P);
-    ec64to52(&e0_three.Q, &BASIS_THREE.Q);
-    ec64to52(&e0_three.PmQ, &BASIS_THREE.PmQ);
-    ec64to52(&ea_three.P, &fixture->pk.PQ3.P);
-    ec64to52(&ea_three.Q, &fixture->pk.PQ3.Q);
-    ec64to52(&ea_three.PmQ, &fixture->pk.PQ3.PmQ);
+    ec64to51(&e0_three.P, &BASIS_THREE.P);
+    ec64to51(&e0_three.Q, &BASIS_THREE.Q);
+    ec64to51(&e0_three.PmQ, &BASIS_THREE.PmQ);
+    ec64to51(&ea_three.P, &fixture->pk.PQ3.P);
+    ec64to51(&ea_three.Q, &fixture->pk.PQ3.Q);
+    ec64to51(&ea_three.PmQ, &fixture->pk.PQ3.PmQ);
 
-    ladder3pt_2x4x1x1w(&vec_k1_52,
-                       &vec_k2_52,
+    ladder3pt_2x4x1x1w(&vec_k1_51,
+                       &vec_k2_51,
                        &e0_three.P,
                        &e0_three.Q,
                        &e0_three.PmQ,
@@ -232,8 +232,8 @@ main(void)
                        beta_scalar,
                        THREEpF_bitlen);
 
-    poke_encrypt_point52_to64_canonical(&vector_k1, &vec_k1_52);
-    poke_encrypt_point52_to64_canonical(&vector_k2, &vec_k2_52);
+    poke_encrypt_point51_to64_canonical(&vector_k1, &vec_k1_51);
+    poke_encrypt_point51_to64_canonical(&vector_k2, &vec_k2_51);
 
     if (!poke_encrypt_projective_point_equal(&scalar_k1, &vector_k1)) {
         ibz_mat_2x2_finalize(&mask_xy);
@@ -269,11 +269,11 @@ main(void)
     eb_a24 = e0.A24;
     eab_a24 = ea.A24;
 
-    vec_3isog(&vec_k1_52, &eb_a24, pts, POWER_OF_3);
-    vec_3isog(&vec_k2_52, &eab_a24, pts1, POWER_OF_3);
+    vec_3isog(&vec_k1_51, &eb_a24, pts, POWER_OF_3);
+    vec_3isog(&vec_k2_51, &eab_a24, pts1, POWER_OF_3);
 
-    poke_encrypt_curve_a24_52_to64_canonical(&vector_eb_curve, &eb_a24);
-    poke_encrypt_curve_a24_52_to64_canonical(&vector_eab_curve, &eab_a24);
+    poke_encrypt_curve_a24_51_to64_canonical(&vector_eb_curve, &eb_a24);
+    poke_encrypt_curve_a24_51_to64_canonical(&vector_eab_curve, &eab_a24);
     if (!poke_encrypt_curve_equal(&checkpoints.EB, &vector_eb_curve)) {
         ibz_mat_2x2_finalize(&mask_xy);
         ibz_finalize(&tt);
@@ -341,8 +341,8 @@ main(void)
     xMUL(&scalar_xmul_eb_q, &checkpoints.E0_two_after_eval.Q, omega_inv_scalar, &checkpoints.EB);
     xMUL(&scalar_xmul_eab_p, &checkpoints.EA_two_after_eval.P, omega_scalar, &checkpoints.EAB);
     xMUL(&scalar_xmul_eab_q, &checkpoints.EA_two_after_eval.Q, omega_inv_scalar, &checkpoints.EAB);
-    poke_encrypt_point52_to64_canonical(&vector_k1, &pts[0]);
-    poke_encrypt_point52_to64_canonical(&vector_k2, &pts[1]);
+    poke_encrypt_point51_to64_canonical(&vector_k1, &pts[0]);
+    poke_encrypt_point51_to64_canonical(&vector_k2, &pts[1]);
     if (!poke_encrypt_projective_point_equal(&scalar_xmul_eb_p, &vector_k1)
         || !poke_encrypt_projective_point_equal(&scalar_xmul_eb_q, &vector_k2)) {
         ibz_mat_2x2_finalize(&mask_xy);
@@ -353,8 +353,8 @@ main(void)
         ibz_finalize(&omega_inv);
         return emit_mismatch_and_fail(POKE_ENCRYPT_STAGE_XMUL_EB_PQ2);
     }
-    poke_encrypt_point52_to64_canonical(&vector_k1, &pts1[0]);
-    poke_encrypt_point52_to64_canonical(&vector_k2, &pts1[1]);
+    poke_encrypt_point51_to64_canonical(&vector_k1, &pts1[0]);
+    poke_encrypt_point51_to64_canonical(&vector_k2, &pts1[1]);
     if (!poke_encrypt_projective_point_equal(&scalar_xmul_eab_p, &vector_k1)
         || !poke_encrypt_projective_point_equal(&scalar_xmul_eab_q, &vector_k2)) {
         ibz_mat_2x2_finalize(&mask_xy);
@@ -382,8 +382,8 @@ main(void)
          &checkpoints.EA_two_after_eval.P,
          &checkpoints.EA_two_after_eval.Q,
          &checkpoints.EA_two_after_eval.PmQ);
-    poke_encrypt_point52_to64_canonical(&paq1_64, &paq1);
-    poke_encrypt_point52_to64_canonical(&paq2_64, &paq2);
+    poke_encrypt_point51_to64_canonical(&paq1_64, &paq1);
+    poke_encrypt_point51_to64_canonical(&paq2_64, &paq2);
     if (!poke_encrypt_projective_point_equal(&scalar_paq_eb, &paq1_64)) {
         ibz_mat_2x2_finalize(&mask_xy);
         ibz_finalize(&tt);
@@ -511,7 +511,7 @@ main(void)
             &checkpoints.EAB);
 
     for (int i = 0; i < 8; ++i) {
-        poke_encrypt_point52_to64_canonical(&vector_tail_r_i, &r_vec[i]);
+        poke_encrypt_point51_to64_canonical(&vector_tail_r_i, &r_vec[i]);
         if (!poke_encrypt_projective_point_equal(&scalar_tail_r[i], &vector_tail_r_i)) {
             ibz_mat_2x2_finalize(&mask_xy);
             ibz_finalize(&tt);
@@ -523,20 +523,20 @@ main(void)
         }
     }
 
-    poke_encrypt_curve_a24_52_to64_canonical(&vector_ct.EB, &eb_a24);
-    poke_encrypt_curve_a24_52_to64_canonical(&vector_ct.EAB, &eab_a24);
-    poke_encrypt_point52_to64_canonical(&vector_ct.PQ2_B.P, &pts[0]);
-    poke_encrypt_point52_to64_canonical(&vector_ct.PQ2_B.Q, &pts[1]);
-    poke_encrypt_point52_to64_canonical(&vector_ct.PQ2_B.PmQ, &r_vec[0]);
-    poke_encrypt_point52_to64_canonical(&vector_ct.PQxy_B.P, &r_vec[1]);
-    poke_encrypt_point52_to64_canonical(&vector_ct.PQxy_B.Q, &r_vec[2]);
-    poke_encrypt_point52_to64_canonical(&vector_ct.PQxy_B.PmQ, &r_vec[3]);
-    poke_encrypt_point52_to64_canonical(&vector_ct.PQ2_AB.P, &pts1[0]);
-    poke_encrypt_point52_to64_canonical(&vector_ct.PQ2_AB.Q, &pts1[1]);
-    poke_encrypt_point52_to64_canonical(&vector_ct.PQ2_AB.PmQ, &r_vec[4]);
-    poke_encrypt_point52_to64_canonical(&eab_xy_vector.P, &r_vec[5]);
-    poke_encrypt_point52_to64_canonical(&eab_xy_vector.Q, &r_vec[6]);
-    poke_encrypt_point52_to64_canonical(&eab_xy_vector.PmQ, &r_vec[7]);
+    poke_encrypt_curve_a24_51_to64_canonical(&vector_ct.EB, &eb_a24);
+    poke_encrypt_curve_a24_51_to64_canonical(&vector_ct.EAB, &eab_a24);
+    poke_encrypt_point51_to64_canonical(&vector_ct.PQ2_B.P, &pts[0]);
+    poke_encrypt_point51_to64_canonical(&vector_ct.PQ2_B.Q, &pts[1]);
+    poke_encrypt_point51_to64_canonical(&vector_ct.PQ2_B.PmQ, &r_vec[0]);
+    poke_encrypt_point51_to64_canonical(&vector_ct.PQxy_B.P, &r_vec[1]);
+    poke_encrypt_point51_to64_canonical(&vector_ct.PQxy_B.Q, &r_vec[2]);
+    poke_encrypt_point51_to64_canonical(&vector_ct.PQxy_B.PmQ, &r_vec[3]);
+    poke_encrypt_point51_to64_canonical(&vector_ct.PQ2_AB.P, &pts1[0]);
+    poke_encrypt_point51_to64_canonical(&vector_ct.PQ2_AB.Q, &pts1[1]);
+    poke_encrypt_point51_to64_canonical(&vector_ct.PQ2_AB.PmQ, &r_vec[4]);
+    poke_encrypt_point51_to64_canonical(&eab_xy_vector.P, &r_vec[5]);
+    poke_encrypt_point51_to64_canonical(&eab_xy_vector.Q, &r_vec[6]);
+    poke_encrypt_point51_to64_canonical(&eab_xy_vector.PmQ, &r_vec[7]);
 
     if (!poke_encrypt_curve_equal(&scalar_ct.EB, &vector_ct.EB)
         || !compare_basis64(&scalar_ct.PQ2_B, &vector_ct.PQ2_B)

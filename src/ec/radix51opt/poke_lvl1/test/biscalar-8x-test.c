@@ -24,7 +24,7 @@
 // Precomputed constants (BASIS_EVEN, BASIS_C, CURVE_E0, etc.)
 #include <endomorphism_action.h>
 
-// Vectorized implementation (RADIX-52)
+// Vectorized implementation (RADIX-51)
 #include <curve.h>
 
 #define BISCALAR_TEST_BITS POWER_OF_2
@@ -34,21 +34,21 @@
 // ============================================================================
 
 /**
- * @brief Convert fp2_t to fp2_52t (RADIX-64 to RADIX-52 with Montgomery adjustment)
+ * @brief Convert fp2_t to fp2_51t (RADIX-64 to RADIX-51 with Montgomery adjustment)
  */
-static void fp2_64to52(fp2_52t *dst, const fp2_t *src)
+static void fp2_64to51_local(fp2_51t *dst, const fp2_t *src)
 {
-    mp_64to52(&dst->re, &src->re);
-    mp_64to52(&dst->im, &src->im);
+    mp_64to51(&dst->re, &src->re);
+    mp_64to51(&dst->im, &src->im);
 }
 
 /**
- * @brief Convert fp2_52t to fp2_t (RADIX-52 to RADIX-64 with Montgomery adjustment)
+ * @brief Convert fp2_51t to fp2_t (RADIX-51 to RADIX-64 with Montgomery adjustment)
  */
-static void fp2_52to64(fp2_t *dst, const fp2_52t *src)
+static void fp2_51to64_local(fp2_t *dst, const fp2_51t *src)
 {
-    mp_52to64(&dst->re, &src->re);
-    mp_52to64(&dst->im, &src->im);
+    mp_51to64(&dst->re, &src->re);
+    mp_51to64(&dst->im, &src->im);
 }
 /**
  * @brief Compare two ec_point_t points for equality (projective comparison)
@@ -498,18 +498,18 @@ static int test_kat_vector(const kat_vector_t *kat)
     }
 
     // === Vector version ===
-    ec_point_52t vec_P[8], vec_Q[8], vec_PmQ[8], vec_R[8];
+    ec_point_51t vec_P[8], vec_Q[8], vec_PmQ[8], vec_R[8];
     for (int i = 0; i < 8; i++) {
-        ec64to52(&vec_P[i], &P[i]);
-        ec64to52(&vec_Q[i], &Q[i]);
-        ec64to52(&vec_PmQ[i], &PmQ[i]);
+        ec64to51(&vec_P[i], &P[i]);
+        ec64to51(&vec_Q[i], &Q[i]);
+        ec64to51(&vec_PmQ[i], &PmQ[i]);
     }
 
-    fp2_52t A24plus_1, C24_1, A24plus_2, C24_2;
-    fp2_64to52(&A24plus_1, &A24_1.x);
-    fp2_64to52(&C24_1, &A24_1.z);
-    fp2_64to52(&A24plus_2, &A24_2.x);
-    fp2_64to52(&C24_2, &A24_2.z);
+    fp2_51t A24plus_1, C24_1, A24plus_2, C24_2;
+    fp2_64to51_local(&A24plus_1, &A24_1.x);
+    fp2_64to51_local(&C24_1, &A24_1.z);
+    fp2_64to51_local(&A24plus_2, &A24_2.x);
+    fp2_64to51_local(&C24_2, &A24_2.z);
 
     vec_biscalar_8x1w(vec_R, vec_P, vec_Q, vec_PmQ,
                       (const uint64_t *)k, (const uint64_t *)l,
@@ -518,7 +518,7 @@ static int test_kat_vector(const kat_vector_t *kat)
     // Convert results back
     ec_point_t vec_result[8];
     for (int i = 0; i < 8; i++) {
-        ec52to64(&vec_result[i], &vec_R[i]);
+        ec51to64(&vec_result[i], &vec_R[i]);
     }
 
     // === Compare all lanes ===
@@ -605,18 +605,18 @@ static int test_biscalar_8x(void)
     }
 
     // === Vector version ===
-    ec_point_52t vec_P[8], vec_Q[8], vec_PmQ[8], vec_R[8];
+    ec_point_51t vec_P[8], vec_Q[8], vec_PmQ[8], vec_R[8];
     for (int i = 0; i < 8; i++) {
-        ec64to52(&vec_P[i], &P[i]);
-        ec64to52(&vec_Q[i], &Q[i]);
-        ec64to52(&vec_PmQ[i], &PmQ[i]);
+        ec64to51(&vec_P[i], &P[i]);
+        ec64to51(&vec_Q[i], &Q[i]);
+        ec64to51(&vec_PmQ[i], &PmQ[i]);
     }
 
-    fp2_52t A24plus_1, C24_1, A24plus_2, C24_2;
-    fp2_64to52(&A24plus_1, &A24_1.x);
-    fp2_64to52(&C24_1, &A24_1.z);
-    fp2_64to52(&A24plus_2, &A24_2.x);
-    fp2_64to52(&C24_2, &A24_2.z);
+    fp2_51t A24plus_1, C24_1, A24plus_2, C24_2;
+    fp2_64to51_local(&A24plus_1, &A24_1.x);
+    fp2_64to51_local(&C24_1, &A24_1.z);
+    fp2_64to51_local(&A24plus_2, &A24_2.x);
+    fp2_64to51_local(&C24_2, &A24_2.z);
 
     vec_biscalar_8x1w(vec_R, vec_P, vec_Q, vec_PmQ,
                       (const uint64_t *)k, (const uint64_t *)l,
@@ -625,7 +625,7 @@ static int test_biscalar_8x(void)
     // Convert results back
     ec_point_t vec_result[8];
     for (int i = 0; i < 8; i++) {
-        ec52to64(&vec_result[i], &vec_R[i]);
+        ec51to64(&vec_result[i], &vec_R[i]);
     }
 
     // === Compare ===

@@ -25,6 +25,7 @@ typedef struct vfp2_51
     fp8_51 re;
     fp8_51 im;
 } vfp2_51;
+typedef vfp2_51 vfp2_t;
 
 #define sspint int64_t
 #define spint uint64_t

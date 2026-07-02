@@ -633,6 +633,35 @@ comparable to the earlier retained scalar baseline. The vector/opt total median
 is `58777716.00` cycles/op, with a current total speedup of `4.47x` against this
 REF baseline.
 
+#### Radix-51 generated-scalar refresh (2026-07-02)
+
+This experimental row records the current `radix51opt` workspace after replacing
+the radix-51 scalar field core with the modarith-generated implementation and
+addition chain. The global protocol ABI still keeps the existing 64-bit boundary;
+the generated radix-51 code is used behind the radix51 scalar `fp2_51` path.
+
+Validation for this refresh:
+
+- `cmake --build build-radix51opt --target poke-test_poke_lvl1 poke-kem-test_poke_lvl1`
+- `ctest --test-dir build-radix51opt --output-on-failure`
+- `git diff --check`
+
+Benchmark command:
+
+- `taskset -c 0 ./build-radix51opt/src/poke/radix51opt/poke_lvl1/test/poke-test_poke_lvl1 1000`
+
+The table records the median across five independent pinned-core runs of the
+binary-reported per-stage `median` fields. The previous vector/opt column is the
+2026-06-26 headline row above, retained here as the nearest published protocol
+baseline.
+
+| operation | 2026-06-26 vector/opt cycles/op | 2026-07-02 radix51opt cycles/op | change vs vector/opt | speedup vs scalar/ref |
+|---|---:|---:|---:|---:|
+| keygen | 37839747.50 | 33831096.00 | -10.59% | 4.89x |
+| encrypt | 6749503.00 | 5751813.00 | -14.78% | 6.79x |
+| decrypt | 12997634.00 | 12016797.00 | -7.55% | 4.77x |
+| keygen+encrypt+decrypt | 58777716.00 | 52612615.00 | -10.49% | 5.00x |
+
 Superseded/diagnostic notes:
 
 - 2026-06-02 pinned ref/opt headline row is superseded by the current table

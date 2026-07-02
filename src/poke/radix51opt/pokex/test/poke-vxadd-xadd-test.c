@@ -79,9 +79,9 @@ run_vxadd_case(const vxadd_case_t *test_case)
     ec_point_t scalar1 = { 0 };
     ec_point_t vector0 = { 0 };
     ec_point_t vector1 = { 0 };
-    ec_point_52t p0 = { 0 }, q0 = { 0 }, pmq0 = { 0 };
-    ec_point_52t p1 = { 0 }, q1 = { 0 }, pmq1 = { 0 };
-    ec_point_52t r0 = { 0 }, r1 = { 0 };
+    ec_point_51t p0 = { 0 }, q0 = { 0 }, pmq0 = { 0 };
+    ec_point_51t p1 = { 0 }, q1 = { 0 }, pmq1 = { 0 };
+    ec_point_51t r0 = { 0 }, r1 = { 0 };
     int ok = 1;
 
     if (basis_has_zero_point_vxadd(test_case->lane0)) {
@@ -109,17 +109,17 @@ run_vxadd_case(const vxadd_case_t *test_case)
          &test_case->lane1->Q,
          &test_case->lane1->PmQ);
 
-    ec64to52(&p0, &test_case->lane0->P);
-    ec64to52(&q0, &test_case->lane0->Q);
-    ec64to52(&pmq0, &test_case->lane0->PmQ);
-    ec64to52(&p1, &test_case->lane1->P);
-    ec64to52(&q1, &test_case->lane1->Q);
-    ec64to52(&pmq1, &test_case->lane1->PmQ);
+    ec64to51(&p0, &test_case->lane0->P);
+    ec64to51(&q0, &test_case->lane0->Q);
+    ec64to51(&pmq0, &test_case->lane0->PmQ);
+    ec64to51(&p1, &test_case->lane1->P);
+    ec64to51(&q1, &test_case->lane1->Q);
+    ec64to51(&pmq1, &test_case->lane1->PmQ);
 
     vxadd_2x4x1x1w(&r0, &r1, &p0, &q0, &pmq0, &p1, &q1, &pmq1);
 
-    ec52to64(&vector0, &r0);
-    ec52to64(&vector1, &r1);
+    ec51to64(&vector0, &r0);
+    ec51to64(&vector1, &r1);
 
     if (!check_lane_output(test_case->name,
                            test_case->lane0_label,

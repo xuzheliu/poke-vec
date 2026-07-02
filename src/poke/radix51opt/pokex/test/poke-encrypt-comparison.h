@@ -39,10 +39,10 @@ const char *
 poke_encrypt_stage_name(poke_encrypt_stage_t stage);
 
 void
-poke_encrypt_point52_to64_canonical(ec_point_t *dst, const ec_point_52t *src);
+poke_encrypt_point51_to64_canonical(ec_point_t *dst, const ec_point_51t *src);
 
 void
-poke_encrypt_curve_a24_52_to64_canonical(ec_curve_t *dst, const ec_point_52t *a24_src);
+poke_encrypt_curve_a24_51_to64_canonical(ec_curve_t *dst, const ec_point_51t *a24_src);
 
 int
 poke_encrypt_projective_point_equal(const ec_point_t *a, const ec_point_t *b);

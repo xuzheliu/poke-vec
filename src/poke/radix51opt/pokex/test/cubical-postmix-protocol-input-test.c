@@ -22,25 +22,25 @@ void biext_ladder_qq4_reference(const digit_t *n,
 static unsigned g_ladder2x_calls;
 static unsigned g_failures;
 
-void __real_cubical_ladder2x_2x4x1x1w(ec_point_52t *QnP,
-                                         ec_point_52t *nP,
-                                         ec_point_52t *PnQ,
-                                         ec_point_52t *nQ,
-                                         const ec_point_52t *P,
-                                         const ec_point_52t *Q,
-                                         const ec_point_52t *PQ,
-                                         const fp2_52t *ixP,
-                                         const fp2_52t *ixQ,
-                                         const fp2_52t *ixPQ,
-                                         const fp2_52t *A,
+void __real_cubical_ladder2x_2x4x1x1w(ec_point_51t *QnP,
+                                         ec_point_51t *nP,
+                                         ec_point_51t *PnQ,
+                                         ec_point_51t *nQ,
+                                         const ec_point_51t *P,
+                                         const ec_point_51t *Q,
+                                         const ec_point_51t *PQ,
+                                         const fp2_51t *ixP,
+                                         const fp2_51t *ixQ,
+                                         const fp2_51t *ixPQ,
+                                         const fp2_51t *A,
                                          const digit_t *m,
                                          size_t mbitlen);
 
 static void
-fp2_52to64_local(fp2_t *dst, const fp2_52t *src)
+fp2_51to64_local(fp2_t *dst, const fp2_51t *src)
 {
-    mp_52to64(&dst->re, &src->re);
-    mp_52to64(&dst->im, &src->im);
+    mp_51to64(&dst->re, &src->re);
+    mp_51to64(&dst->im, &src->im);
 }
 
 static int
@@ -60,28 +60,28 @@ xz_projective_equal_local(const ec_point_t *a, const ec_point_t *b)
 }
 
 static void
-curve_a24_from_affine_A(ec_point_t *A24, const fp2_52t *A)
+curve_a24_from_affine_A(ec_point_t *A24, const fp2_51t *A)
 {
     ec_curve_t curve;
 
-    fp2_52to64_local(&curve.A, A);
+    fp2_51to64_local(&curve.A, A);
     fp2_set_one(&curve.C);
     AC_to_A24(A24, &curve);
     ec_normalize_point(A24);
 }
 
 static int
-validate_ladder2x_outputs(const ec_point_52t *QnP52,
-                           const ec_point_52t *nP52,
-                           const ec_point_52t *PnQ52,
-                           const ec_point_52t *nQ52,
-                           const ec_point_52t *P52,
-                           const ec_point_52t *Q52,
-                           const ec_point_52t *PQ52,
-                           const fp2_52t *ixP52,
-                           const fp2_52t *ixQ52,
-                           const fp2_52t *ixPQ52,
-                           const fp2_52t *A52,
+validate_ladder2x_outputs(const ec_point_51t *QnP51,
+                           const ec_point_51t *nP51,
+                           const ec_point_51t *PnQ51,
+                           const ec_point_51t *nQ51,
+                           const ec_point_51t *P51,
+                           const ec_point_51t *Q51,
+                           const ec_point_51t *PQ51,
+                           const fp2_51t *ixP51,
+                           const fp2_51t *ixQ51,
+                           const fp2_51t *ixPQ51,
+                           const fp2_51t *A51,
                            const digit_t *m,
                            size_t mbitlen)
 {
@@ -89,17 +89,17 @@ validate_ladder2x_outputs(const ec_point_52t *QnP52,
     ec_point_t ref_QnP, ref_nP, ref_PnQ, ref_nQ, A24;
     fp2_t ixP, ixQ, ixPQ;
 
-    ec52to64(&P, P52);
-    ec52to64(&Q, Q52);
-    ec52to64(&PQ, PQ52);
-    ec52to64(&QnP, QnP52);
-    ec52to64(&nP, nP52);
-    ec52to64(&PnQ, PnQ52);
-    ec52to64(&nQ, nQ52);
-    fp2_52to64_local(&ixP, ixP52);
-    fp2_52to64_local(&ixQ, ixQ52);
-    fp2_52to64_local(&ixPQ, ixPQ52);
-    curve_a24_from_affine_A(&A24, A52);
+    ec51to64(&P, P51);
+    ec51to64(&Q, Q51);
+    ec51to64(&PQ, PQ51);
+    ec51to64(&QnP, QnP51);
+    ec51to64(&nP, nP51);
+    ec51to64(&PnQ, PnQ51);
+    ec51to64(&nQ, nQ51);
+    fp2_51to64_local(&ixP, ixP51);
+    fp2_51to64_local(&ixQ, ixQ51);
+    fp2_51to64_local(&ixPQ, ixPQ51);
+    curve_a24_from_affine_A(&A24, A51);
 
     biext_ladder_qq4_reference(m, (int)mbitlen, &ref_QnP, &ref_nP,
                                &P, &Q, &PQ, &ixP, &ixQ, &ixPQ, &A24);
@@ -121,17 +121,17 @@ validate_ladder2x_outputs(const ec_point_52t *QnP52,
 }
 
 void
-__wrap_cubical_ladder2x_2x4x1x1w(ec_point_52t *QnP,
-                                    ec_point_52t *nP,
-                                    ec_point_52t *PnQ,
-                                    ec_point_52t *nQ,
-                                    const ec_point_52t *P,
-                                    const ec_point_52t *Q,
-                                    const ec_point_52t *PQ,
-                                    const fp2_52t *ixP,
-                                    const fp2_52t *ixQ,
-                                    const fp2_52t *ixPQ,
-                                    const fp2_52t *A,
+__wrap_cubical_ladder2x_2x4x1x1w(ec_point_51t *QnP,
+                                    ec_point_51t *nP,
+                                    ec_point_51t *PnQ,
+                                    ec_point_51t *nQ,
+                                    const ec_point_51t *P,
+                                    const ec_point_51t *Q,
+                                    const ec_point_51t *PQ,
+                                    const fp2_51t *ixP,
+                                    const fp2_51t *ixQ,
+                                    const fp2_51t *ixPQ,
+                                    const fp2_51t *A,
                                     const digit_t *m,
                                     size_t mbitlen)
 {

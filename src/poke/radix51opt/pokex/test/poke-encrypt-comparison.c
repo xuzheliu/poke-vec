@@ -44,16 +44,16 @@ poke_encrypt_stage_name(poke_encrypt_stage_t stage)
 }
 
 void
-poke_encrypt_point52_to64_canonical(ec_point_t *dst, const ec_point_52t *src)
+poke_encrypt_point51_to64_canonical(ec_point_t *dst, const ec_point_51t *src)
 {
-    ec52to64(dst, src);
+    ec51to64(dst, src);
 }
 
 void
-poke_encrypt_curve_a24_52_to64_canonical(ec_curve_t *dst, const ec_point_52t *a24_src)
+poke_encrypt_curve_a24_51_to64_canonical(ec_curve_t *dst, const ec_point_51t *a24_src)
 {
     ec_point_t a24_64;
-    poke_encrypt_point52_to64_canonical(&a24_64, a24_src);
+    poke_encrypt_point51_to64_canonical(&a24_64, a24_src);
     A24_to_AC(dst, &a24_64);
     fp2_copy(&dst->A24.x, &a24_64.x);
     fp2_copy(&dst->A24.z, &a24_64.z);
@@ -100,11 +100,11 @@ int
 poke_encrypt_conversion_roundtrip_self_test(void)
 {
     ec_point_t point_start;
-    ec_point_52t point_52;
+    ec_point_51t point_51;
     ec_point_t point_recovered;
     ec_point_t point_perturbed;
-    ec_point_52t a24_52;
-    ec_point_52t a24_52_perturbed;
+    ec_point_51t a24_51;
+    ec_point_51t a24_51_perturbed;
     ec_curve_t curve_ref;
     ec_curve_t curve_recovered;
     ec_curve_t curve_perturbed;
@@ -118,13 +118,13 @@ poke_encrypt_conversion_roundtrip_self_test(void)
     memset(&curve_ref, 0, sizeof(curve_ref));
 
     point_start = BASIS_EVEN.P;
-    ec64to52(&point_52, &point_start);
-    poke_encrypt_point52_to64_canonical(&point_recovered, &point_52);
+    ec64to51(&point_51, &point_start);
+    poke_encrypt_point51_to64_canonical(&point_recovered, &point_51);
 
     canonical_point_ok = poke_encrypt_projective_point_equal(&point_start, &point_recovered);
 
-    point_52.X.re[0] ^= (digit_t)1;
-    poke_encrypt_point52_to64_canonical(&point_perturbed, &point_52);
+    point_51.X.re[0] ^= (digit_t)1;
+    poke_encrypt_point51_to64_canonical(&point_perturbed, &point_51);
     canonical_point_rejects_perturb = !poke_encrypt_projective_point_equal(&point_start, &point_perturbed);
 
     if (canonical_point_ok && canonical_point_rejects_perturb) {
@@ -134,14 +134,14 @@ poke_encrypt_conversion_roundtrip_self_test(void)
         return 0;
     }
 
-    ec64to52(&a24_52, &CURVE_E0.A24);
+    ec64to51(&a24_51, &CURVE_E0.A24);
     A24_to_AC(&curve_ref, &CURVE_E0.A24);
-    poke_encrypt_curve_a24_52_to64_canonical(&curve_recovered, &a24_52);
+    poke_encrypt_curve_a24_51_to64_canonical(&curve_recovered, &a24_51);
     curve_ok = poke_encrypt_curve_equal(&curve_ref, &curve_recovered);
 
-    a24_52_perturbed = a24_52;
-    a24_52_perturbed.Z.re[0] ^= (digit_t)1;
-    poke_encrypt_curve_a24_52_to64_canonical(&curve_perturbed, &a24_52_perturbed);
+    a24_51_perturbed = a24_51;
+    a24_51_perturbed.Z.re[0] ^= (digit_t)1;
+    poke_encrypt_curve_a24_51_to64_canonical(&curve_perturbed, &a24_51_perturbed);
     curve_rejects_perturb = !poke_encrypt_curve_equal(&curve_ref, &curve_perturbed);
 
     if (curve_ok && curve_rejects_perturb) {

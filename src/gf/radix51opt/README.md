@@ -1,7 +1,7 @@
 # P431 RADIX-51 GF Experiments
 
 This backend is GF-only and experimental.  It does not change the production
-RADIX-52 EC, HD, or protocol paths.
+RADIX-51 EC, HD, or protocol paths.
 
 ## Method
 

@@ -22,10 +22,10 @@ void ratio(fp2_t *r, ec_point_t const *PnQ, ec_point_t const *nQ, ec_point_t con
 void weil_odd(fp2_t *r, const digit_t *n, const int n_bitlen, ec_point_t *P, ec_point_t *Q, ec_point_t *PQ, const ec_point_t *A24);
 
 static void
-fp2_64to52_local(fp2_52t *dst, const fp2_t *src)
+fp2_64to51_local(fp2_51t *dst, const fp2_t *src)
 {
-    mp_64to52(&dst->re, &src->re);
-    mp_64to52(&dst->im, &src->im);
+    mp_64to51(&dst->re, &src->re);
+    mp_64to51(&dst->im, &src->im);
 }
 
 static int
@@ -45,13 +45,13 @@ xz_projective_equal(const ec_point_t *a, const ec_point_t *b)
 }
 
 static void
-prepare_lane(ec_point_52t *P52,
-             ec_point_52t *Q52,
-             ec_point_52t *PQ52,
-             fp2_52t *ixP52,
-             fp2_52t *ixQ52,
-             fp2_52t *ixPQ52,
-             fp2_52t *A2452,
+prepare_lane(ec_point_51t *P51,
+             ec_point_51t *Q51,
+             ec_point_51t *PQ51,
+             fp2_51t *ixP51,
+             fp2_51t *ixQ51,
+             fp2_51t *ixPQ51,
+             fp2_51t *A2451,
              ec_point_t *ref_QnP,
              ec_point_t *ref_nP,
              const ec_basis_t *basis,
@@ -70,24 +70,24 @@ prepare_lane(ec_point_52t *P52,
     to_cubical_odd_i(&P, &Q, &PQ, &ixP, &ixQ, &ixPQ);
     biext_ladder(n, n_bitlen, ref_QnP, ref_nP, &P, &Q, &PQ, &ixP, &ixQ, &ixPQ, A24);
 
-    ec64to52(P52, &P);
-    ec64to52(Q52, &Q);
-    ec64to52(PQ52, &PQ);
-    fp2_64to52_local(ixP52, &ixP);
-    fp2_64to52_local(ixQ52, &ixQ);
-    fp2_64to52_local(ixPQ52, &ixPQ);
-    fp2_64to52_local(A2452, &A24->x);
+    ec64to51(P51, &P);
+    ec64to51(Q51, &Q);
+    ec64to51(PQ51, &PQ);
+    fp2_64to51_local(ixP51, &ixP);
+    fp2_64to51_local(ixQ51, &ixQ);
+    fp2_64to51_local(ixPQ51, &ixPQ);
+    fp2_64to51_local(A2451, &A24->x);
 }
 
 static int
-check_lane(int lane, const ec_point_52t *QnP52, const ec_point_52t *nP52, const ec_point_t *ref_QnP, const ec_point_t *ref_nP)
+check_lane(int lane, const ec_point_51t *QnP51, const ec_point_51t *nP51, const ec_point_t *ref_QnP, const ec_point_t *ref_nP)
 {
     ec_point_t QnP;
     ec_point_t nP;
     int ok;
 
-    ec52to64(&QnP, QnP52);
-    ec52to64(&nP, nP52);
+    ec51to64(&QnP, QnP51);
+    ec51to64(&nP, nP51);
     ok = xz_projective_equal(&QnP, ref_QnP) && xz_projective_equal(&nP, ref_nP);
     printf("cubical_ladder8x lane=%d result=%s\n", lane, ok ? "PASS" : "FAIL");
     return ok;
@@ -95,10 +95,10 @@ check_lane(int lane, const ec_point_52t *QnP52, const ec_point_52t *nP52, const 
 
 static void
 weil_from_ladder_pair(fp2_t *r,
-                      const ec_point_52t *QnP52,
-                      const ec_point_52t *nP52,
-                      const ec_point_52t *PnQ52,
-                      const ec_point_52t *nQ52,
+                      const ec_point_51t *QnP51,
+                      const ec_point_51t *nP51,
+                      const ec_point_51t *PnQ51,
+                      const ec_point_51t *nQ51,
                       const ec_point_t *P,
                       const ec_point_t *Q)
 {
@@ -109,10 +109,10 @@ weil_from_ladder_pair(fp2_t *r,
     ec_point_t PnQ;
     ec_point_t nQ;
 
-    ec52to64(&QnP, QnP52);
-    ec52to64(&nP, nP52);
-    ec52to64(&PnQ, PnQ52);
-    ec52to64(&nQ, nQ52);
+    ec51to64(&QnP, QnP51);
+    ec51to64(&nP, nP51);
+    ec51to64(&PnQ, PnQ51);
+    ec51to64(&nQ, nQ51);
 
     ratio(&qnp_ratio, &QnP, &nP, Q);
     ratio(&pnq_ratio, &PnQ, &nQ, P);
@@ -124,17 +124,17 @@ static int
 run_weil_ratio_case(const char *label, const ec_basis_t *basis, const digit_t *n, int n_bitlen)
 {
     ec_curve_t curve = CURVE_E0;
-    ec_point_52t P[8];
-    ec_point_52t Q[8];
-    ec_point_52t PQ[8];
-    ec_point_52t QnP[8];
-    ec_point_52t nP[8];
+    ec_point_51t P[8];
+    ec_point_51t Q[8];
+    ec_point_51t PQ[8];
+    ec_point_51t QnP[8];
+    ec_point_51t nP[8];
     ec_point_t ref_QnP[8];
     ec_point_t ref_nP[8];
-    fp2_52t ixP[8];
-    fp2_52t ixQ[8];
-    fp2_52t ixPQ[8];
-    fp2_52t A24[8];
+    fp2_51t ixP[8];
+    fp2_51t ixQ[8];
+    fp2_51t ixPQ[8];
+    fp2_51t A24[8];
     int ok = 1;
 
     ec_curve_normalize_A24(&curve);
@@ -166,8 +166,8 @@ run_weil_ratio_case(const char *label, const ec_basis_t *basis, const digit_t *n
         ec_point_t cubical_P;
         ec_point_t cubical_Q;
 
-        ec52to64(&cubical_P, &P[2 * i]);
-        ec52to64(&cubical_Q, &Q[2 * i]);
+        ec51to64(&cubical_P, &P[2 * i]);
+        ec51to64(&cubical_Q, &Q[2 * i]);
         weil_odd(&expected, n, n_bitlen, &expected_P, &expected_Q, &expected_PQ, &curve.A24);
         weil_from_ladder_pair(&actual,
                               &QnP[2 * i],
@@ -192,17 +192,17 @@ main(void)
 {
     const ec_basis_t *basis[4] = { &BASIS_THREE, &BASIS_C, &BASIS_EVEN, &BASIS_ODD_PLUS };
     ec_curve_t curve = CURVE_E0;
-    ec_point_52t P[8];
-    ec_point_52t Q[8];
-    ec_point_52t PQ[8];
-    ec_point_52t QnP[8];
-    ec_point_52t nP[8];
+    ec_point_51t P[8];
+    ec_point_51t Q[8];
+    ec_point_51t PQ[8];
+    ec_point_51t QnP[8];
+    ec_point_51t nP[8];
     ec_point_t ref_QnP[8];
     ec_point_t ref_nP[8];
-    fp2_52t ixP[8];
-    fp2_52t ixQ[8];
-    fp2_52t ixPQ[8];
-    fp2_52t A24[8];
+    fp2_51t ixP[8];
+    fp2_51t ixQ[8];
+    fp2_51t ixPQ[8];
+    fp2_51t A24[8];
     int ok = 1;
 
     ec_curve_normalize_A24(&curve);

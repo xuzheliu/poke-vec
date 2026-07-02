@@ -13,8 +13,8 @@ vfp2_set_zero_8x1x1x1w(vfp2_t *r)
 static void
 vfp2_set_one_8x1x1x1w(vfp2_t *r)
 {
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        r->re.limb[i] = VSET1(R52[i]);
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        r->re.limb[i] = VSET1(R51[i]);
         r->im.limb[i] = VZERO;
     }
 }
@@ -28,19 +28,19 @@ vpoint_set_zero_8x1x1x1w(vpoint_proj_t *P)
 
 typedef struct point2x_2x4x1w_t
 {
-    fp8_52 X;
-    fp8_52 Z;
+    fp8_51 X;
+    fp8_51 Z;
 } point2x_2x4x1w_t;
 
 static void
-point_pack_2x4x1w(point2x_2x4x1w_t *r, const ec_point_52t *low, const ec_point_52t *high)
+point_pack_2x4x1w(point2x_2x4x1w_t *r, const ec_point_51t *low, const ec_point_51t *high)
 {
     fp8_pack_fp2_pair_2x4x1w(&r->X, &low->X, &high->X);
     fp8_pack_fp2_pair_2x4x1w(&r->Z, &low->Z, &high->Z);
 }
 
 static void
-point_unpack_2x4x1w(ec_point_52t *low, ec_point_52t *high, const point2x_2x4x1w_t *packed)
+point_unpack_2x4x1w(ec_point_51t *low, ec_point_51t *high, const point2x_2x4x1w_t *packed)
 {
     fp8_unpack_fp2_pair_2x4x1w(&low->X, &high->X, &packed->X);
     fp8_unpack_fp2_pair_2x4x1w(&low->Z, &high->Z, &packed->Z);
@@ -49,10 +49,10 @@ point_unpack_2x4x1w(ec_point_52t *low, ec_point_52t *high, const point2x_2x4x1w_
 static void
 point_set_zero_2x4x1w(point2x_2x4x1w_t *P)
 {
-    fp2_52t one, zero;
+    fp2_51t one, zero;
 
-    fp2_52_set_one(&one);
-    fp2_52_set_zero(&zero);
+    fp2_51_set_one(&one);
+    fp2_51_set_zero(&zero);
     fp8_pack_fp2_pair_2x4x1w(&P->X, &one, &one);
     fp8_pack_fp2_pair_2x4x1w(&P->Z, &zero, &zero);
 }
@@ -61,9 +61,9 @@ static void
 cubical_cadd_2x4x1w(point2x_2x4x1w_t *R,
                     const point2x_2x4x1w_t *P,
                     const point2x_2x4x1w_t *Q,
-                    const fp8_52 *ixPQ)
+                    const fp8_51 *ixPQ)
 {
-    fp8_52 t0, t1, t2, t3;
+    fp8_51 t0, t1, t2, t3;
 
     fp2_add_2x4x1w(&t0, &P->X, &P->Z); // t0 = XP+ZP
     fp2_sub_2x4x1w(&t1, &P->X, &P->Z); // t1 = XP-ZP
@@ -79,9 +79,9 @@ cubical_cadd_2x4x1w(point2x_2x4x1w_t *R,
 }
 
 static void
-cubical_cdbl_2x4x1w(point2x_2x4x1w_t *Q, const point2x_2x4x1w_t *P, const fp8_52 *A24)
+cubical_cdbl_2x4x1w(point2x_2x4x1w_t *Q, const point2x_2x4x1w_t *P, const fp8_51 *A24)
 {
-    fp8_52 t0, t1, t2;
+    fp8_51 t0, t1, t2;
 
     fp2_add_2x4x1w(&t0, &P->X, &P->Z);
     fp2_sqr_2x4x1w(&t0, &t0);
@@ -129,15 +129,15 @@ cubical_cdbl_8x1x1x1w(vpoint_proj_t *Q, const vpoint_proj_t *P, const vfp2_t *A2
 }
 
 void
-cubical_ladder8x_8x1x1x1w(ec_point_52t QnP[8],
-                          ec_point_52t nP[8],
-                          const ec_point_52t P[8],
-                          const ec_point_52t Q[8],
-                          const ec_point_52t PQ[8],
-                          const fp2_52t ixP[8],
-                          const fp2_52t ixQ[8],
-                          const fp2_52t ixPQ[8],
-                          const fp2_52t A24[8],
+cubical_ladder8x_8x1x1x1w(ec_point_51t QnP[8],
+                          ec_point_51t nP[8],
+                          const ec_point_51t P[8],
+                          const ec_point_51t Q[8],
+                          const ec_point_51t PQ[8],
+                          const fp2_51t ixP[8],
+                          const fp2_51t ixQ[8],
+                          const fp2_51t ixPQ[8],
+                          const fp2_51t A24[8],
                           const digit_t *m,
                           size_t mbitlen)
 {
@@ -177,22 +177,22 @@ cubical_ladder8x_8x1x1x1w(ec_point_52t QnP[8],
 }
 
 void
-cubical_ladder2x_direct_2x4x1w(ec_point_52t *QnP,
-                                  ec_point_52t *nP,
-                                  ec_point_52t *PnQ,
-                                  ec_point_52t *nQ,
-                                  const ec_point_52t *P,
-                                  const ec_point_52t *Q,
-                                  const ec_point_52t *PQ,
-                                  const fp2_52t *ixP,
-                                  const fp2_52t *ixQ,
-                                  const fp2_52t *ixPQ,
-                                  const fp2_52t *A24,
+cubical_ladder2x_direct_2x4x1w(ec_point_51t *QnP,
+                                  ec_point_51t *nP,
+                                  ec_point_51t *PnQ,
+                                  ec_point_51t *nQ,
+                                  const ec_point_51t *P,
+                                  const ec_point_51t *Q,
+                                  const ec_point_51t *PQ,
+                                  const fp2_51t *ixP,
+                                  const fp2_51t *ixQ,
+                                  const fp2_51t *ixPQ,
+                                  const fp2_51t *A24,
                                   const digit_t *m,
                                   size_t mbitlen)
 {
     point2x_2x4x1w_t S0, S1, T, R;
-    fp8_52 vixP, vixQ, vixPQ, vA24;
+    fp8_51 vixP, vixQ, vixPQ, vA24;
 
     (void)PQ;
 

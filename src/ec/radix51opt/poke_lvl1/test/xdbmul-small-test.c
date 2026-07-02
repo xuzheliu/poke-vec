@@ -18,10 +18,10 @@ enum {
 };
 
 static void
-fp2_64to52_local(fp2_52t *dst, const fp2_t *src)
+fp2_64to51_local(fp2_51t *dst, const fp2_t *src)
 {
-    mp_64to52(&dst->re, &src->re);
-    mp_64to52(&dst->im, &src->im);
+    mp_64to51(&dst->re, &src->re);
+    mp_64to51(&dst->im, &src->im);
 }
 
 static void
@@ -77,11 +77,11 @@ static void
 prepare_inputs(ec_point_t P[2],
                ec_point_t Q[2],
                ec_point_t PmQ[2],
-               ec_point_52t P52[2],
-               ec_point_52t Q52[2],
-               ec_point_52t PmQ52[2],
-               fp2_52t A24plus[2],
-               fp2_52t C24[2],
+               ec_point_51t P51[2],
+               ec_point_51t Q51[2],
+               ec_point_51t PmQ51[2],
+               fp2_51t A24plus[2],
+               fp2_51t C24[2],
                ec_curve_t curve[2])
 {
     ec_point_t A24;
@@ -89,8 +89,8 @@ prepare_inputs(ec_point_t P[2],
     for (int lane = 0; lane < 2; lane++) {
         curve[lane] = CURVE_E0;
         AC_to_A24(&A24, &curve[lane]);
-        fp2_64to52_local(&A24plus[lane], &A24.x);
-        fp2_64to52_local(&C24[lane], &A24.z);
+        fp2_64to51_local(&A24plus[lane], &A24.x);
+        fp2_64to51_local(&C24[lane], &A24.z);
     }
 
     copy_ec_point_local(&P[0], &BASIS_EVEN.P);
@@ -101,9 +101,9 @@ prepare_inputs(ec_point_t P[2],
     copy_ec_point_local(&PmQ[1], &BASIS_C.PmQ);
 
     for (int lane = 0; lane < 2; lane++) {
-        ec64to52(&P52[lane], &P[lane]);
-        ec64to52(&Q52[lane], &Q[lane]);
-        ec64to52(&PmQ52[lane], &PmQ[lane]);
+        ec64to51(&P51[lane], &P[lane]);
+        ec64to51(&Q51[lane], &Q[lane]);
+        ec64to51(&PmQ51[lane], &PmQ[lane]);
     }
 }
 
@@ -115,23 +115,23 @@ run_1x_case(const char *name,
 {
     ec_curve_t curve[2];
     ec_point_t P[2], Q[2], PmQ[2], scalar_R, vector_R64;
-    ec_point_52t P52[2], Q52[2], PmQ52[2], vector_R52;
-    fp2_52t A24plus[2], C24[2];
+    ec_point_51t P51[2], Q51[2], PmQ51[2], vector_R51;
+    fp2_51t A24plus[2], C24[2];
 
-    prepare_inputs(P, Q, PmQ, P52, Q52, PmQ52, A24plus, C24, curve);
+    prepare_inputs(P, Q, PmQ, P51, Q51, PmQ51, A24plus, C24, curve);
     if (kbits == 1) {
         expected_kbits1_local(&scalar_R, &P[0], k, &Q[0], l, &PmQ[0]);
     } else if (!xDBLMUL_bounded(&scalar_R, &P[0], k, &Q[0], l, &PmQ[0], &curve[0], (int)kbits)) {
         printf("1x %s: scalar oracle rejected input\n", name);
         return 0;
     }
-    if (!xDBLMUL_1x_4x2x1w(&vector_R52, &P52[0], k, &Q52[0], l, &PmQ52[0],
+    if (!xDBLMUL_1x_4x2x1w(&vector_R51, &P51[0], k, &Q51[0], l, &PmQ51[0],
                            kbits, &A24plus[0], &C24[0])) {
         printf("1x %s: vector rejected input\n", name);
         return 0;
     }
 
-    ec52to64(&vector_R64, &vector_R52);
+    ec51to64(&vector_R64, &vector_R51);
     if (!ec_is_equal(&scalar_R, &vector_R64)) {
         printf("1x %s: mismatch\n", name);
         return 0;
@@ -148,28 +148,28 @@ run_1x4_case(const char *name,
 {
     ec_curve_t curve[2];
     ec_point_t P[2], Q[2], PmQ[2], scalar_R, vector_R64;
-    ec_point_52t P52[2], Q52[2], PmQ52[2], vector_R52;
-    fp2_52t A24plus[2], C24[2];
+    ec_point_51t P51[2], Q51[2], PmQ51[2], vector_R51;
+    fp2_51t A24plus[2], C24[2];
     xdbmul_1x4x2x1w_package_t pack;
 
-    prepare_inputs(P, Q, PmQ, P52, Q52, PmQ52, A24plus, C24, curve);
+    prepare_inputs(P, Q, PmQ, P51, Q51, PmQ51, A24plus, C24, curve);
     if (kbits == 1) {
         expected_kbits1_local(&scalar_R, &P[0], k, &Q[0], l, &PmQ[0]);
     } else if (!xDBLMUL_bounded(&scalar_R, &P[0], k, &Q[0], l, &PmQ[0], &curve[0], (int)kbits)) {
         printf("1x4 %s: scalar oracle rejected input\n", name);
         return 0;
     }
-    if (!xDBLMUL_1x4x2x1w_prepare(&pack, &P52[0], k, &Q52[0], l,
-                                  &PmQ52[0], kbits, &A24plus[0], &C24[0])) {
+    if (!xDBLMUL_1x4x2x1w_prepare(&pack, &P51[0], k, &Q51[0], l,
+                                  &PmQ51[0], kbits, &A24plus[0], &C24[0])) {
         printf("1x4 %s: prepare rejected input\n", name);
         return 0;
     }
-    if (!xDBLMUL_1x4x2x1w(&vector_R52, &pack)) {
+    if (!xDBLMUL_1x4x2x1w(&vector_R51, &pack)) {
         printf("1x4 %s: vector rejected input\n", name);
         return 0;
     }
 
-    ec52to64(&vector_R64, &vector_R52);
+    ec51to64(&vector_R64, &vector_R51);
     if (!ec_is_equal(&scalar_R, &vector_R64)) {
         printf("1x4 %s: mismatch\n", name);
         return 0;
@@ -186,10 +186,10 @@ run_2x_case(const char *name,
 {
     ec_curve_t curve[2];
     ec_point_t P[2], Q[2], PmQ[2], scalar_R[2], vector_R64[2];
-    ec_point_52t P52[2], Q52[2], PmQ52[2], vector_R52[2];
-    fp2_52t A24plus[2], C24[2];
+    ec_point_51t P51[2], Q51[2], PmQ51[2], vector_R51[2];
+    fp2_51t A24plus[2], C24[2];
 
-    prepare_inputs(P, Q, PmQ, P52, Q52, PmQ52, A24plus, C24, curve);
+    prepare_inputs(P, Q, PmQ, P51, Q51, PmQ51, A24plus, C24, curve);
     for (int lane = 0; lane < 2; lane++) {
         if (kbits[lane] == 1) {
             expected_kbits1_local(&scalar_R[lane], &P[lane], k[lane], &Q[lane],
@@ -200,13 +200,13 @@ run_2x_case(const char *name,
             return 0;
         }
     }
-    if (!xDBLMUL_2x_4x2x1w(vector_R52, P52, k, Q52, l, PmQ52, kbits, A24plus, C24)) {
+    if (!xDBLMUL_2x_4x2x1w(vector_R51, P51, k, Q51, l, PmQ51, kbits, A24plus, C24)) {
         printf("2x %s: vector rejected input\n", name);
         return 0;
     }
 
     for (int lane = 0; lane < 2; lane++) {
-        ec52to64(&vector_R64[lane], &vector_R52[lane]);
+        ec51to64(&vector_R64[lane], &vector_R51[lane]);
         if (!ec_is_equal(&scalar_R[lane], &vector_R64[lane])) {
             printf("2x %s lane %d: mismatch\n", name, lane);
             return 0;
@@ -224,11 +224,11 @@ run_2x4_case(const char *name,
 {
     ec_curve_t curve[2];
     ec_point_t P[2], Q[2], PmQ[2], scalar_R[2], vector_R64[2];
-    ec_point_52t P52[2], Q52[2], PmQ52[2], vector_R52[2];
-    ec_point_52t P_norm[2], Q_norm[2], PpQ_norm[2], PmQ_norm[2];
-    fp2_52t A24plus[2], C24[2], A_affine[2];
+    ec_point_51t P51[2], Q51[2], PmQ51[2], vector_R51[2];
+    ec_point_51t P_norm[2], Q_norm[2], PpQ_norm[2], PmQ_norm[2];
+    fp2_51t A24plus[2], C24[2], A_affine[2];
 
-    prepare_inputs(P, Q, PmQ, P52, Q52, PmQ52, A24plus, C24, curve);
+    prepare_inputs(P, Q, PmQ, P51, Q51, PmQ51, A24plus, C24, curve);
     for (int lane = 0; lane < 2; lane++) {
         if (kbits[lane] == 1) {
             expected_kbits1_local(&scalar_R[lane], &P[lane], k[lane], &Q[lane],
@@ -240,18 +240,18 @@ run_2x4_case(const char *name,
         }
     }
     if (!xDBLMUL_2x4x1x1w_prepare(P_norm, Q_norm, PpQ_norm, PmQ_norm, A_affine,
-                                      P52, Q52, PmQ52, A24plus, C24)) {
+                                      P51, Q51, PmQ51, A24plus, C24)) {
         printf("2x4 %s: prepare rejected input\n", name);
         return 0;
     }
-    if (!xDBLMUL_2x4x1x1w(vector_R52, P_norm, k, Q_norm, l, PpQ_norm,
+    if (!xDBLMUL_2x4x1x1w(vector_R51, P_norm, k, Q_norm, l, PpQ_norm,
                           PmQ_norm, kbits, A_affine)) {
         printf("2x4 %s: vector rejected input\n", name);
         return 0;
     }
 
     for (int lane = 0; lane < 2; lane++) {
-        ec52to64(&vector_R64[lane], &vector_R52[lane]);
+        ec51to64(&vector_R64[lane], &vector_R51[lane]);
         if (!ec_is_equal(&scalar_R[lane], &vector_R64[lane])) {
             printf("2x4 %s lane %d: mismatch\n", name, lane);
             return 0;

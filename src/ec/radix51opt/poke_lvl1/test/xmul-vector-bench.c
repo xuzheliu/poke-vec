@@ -19,10 +19,10 @@ typedef struct xmul_vector_input_t
     ec_curve_t curve;
     ec_point_t A24;
     ec_point_t scalar_in[8];
-    ec_point_52t vec_in[8];
-    fp2_52t curve_A[8];
-    fp2_52t A24plus[8];
-    fp2_52t C24[8];
+    ec_point_51t vec_in[8];
+    fp2_51t curve_A[8];
+    fp2_51t A24plus[8];
+    fp2_51t C24[8];
     digit_t scalar[8][7];
 } xmul_vector_input_t;
 
@@ -30,7 +30,7 @@ typedef struct xmul_bench_case_t
 {
     const char *name;
     unsigned lanes;
-    void (*run)(const xmul_vector_input_t *in, ec_point_52t out[8]);
+    void (*run)(const xmul_vector_input_t *in, ec_point_51t out[8]);
 } xmul_bench_case_t;
 
 static int
@@ -78,11 +78,11 @@ generate_deterministic_scalar_with_bits(digit_t *scalar, unsigned bits, uint64_t
 }
 
 static uint64_t
-checksum_fp52(const fp52_t a)
+checksum_fp51(const fp51_t a)
 {
     uint64_t acc = 0;
 
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         acc = mix_u64(acc, a[i]);
     }
 
@@ -90,19 +90,19 @@ checksum_fp52(const fp52_t a)
 }
 
 static uint64_t
-checksum_fp2_52(const fp2_52t *a)
+checksum_fp2_51(const fp2_51t *a)
 {
-    return mix_u64(checksum_fp52(a->re), checksum_fp52(a->im));
+    return mix_u64(checksum_fp51(a->re), checksum_fp51(a->im));
 }
 
 static uint64_t
-checksum_ec52_array(const ec_point_52t *P, unsigned len)
+checksum_ec52_array(const ec_point_51t *P, unsigned len)
 {
     uint64_t acc = 0;
 
     for (unsigned i = 0; i < len; i++) {
-        acc = mix_u64(acc, checksum_fp2_52(&P[i].X));
-        acc = mix_u64(acc, checksum_fp2_52(&P[i].Z));
+        acc = mix_u64(acc, checksum_fp2_51(&P[i].X));
+        acc = mix_u64(acc, checksum_fp2_51(&P[i].Z));
     }
 
     return acc;
@@ -134,10 +134,10 @@ copy_ec_point_local(ec_point_t *dst, const ec_point_t *src)
 }
 
 static void
-fp2_64to52_local(fp2_52t *dst, const fp2_t *src)
+fp2_64to51_local(fp2_51t *dst, const fp2_t *src)
 {
-    mp_64to52(&dst->re, &src->re);
-    mp_64to52(&dst->im, &src->im);
+    mp_64to51(&dst->re, &src->re);
+    mp_64to51(&dst->im, &src->im);
 }
 
 static void
@@ -173,24 +173,24 @@ prepare_input(xmul_vector_input_t *in)
     memcpy(in->scalar[7], in->scalar[5], sizeof(in->scalar[7]));
 
     for (int i = 0; i < 8; i++) {
-        ec64to52(&in->vec_in[i], &in->scalar_in[i]);
-        fp2_64to52_local(&in->curve_A[i], &in->curve.A);
-        fp2_64to52_local(&in->A24plus[i], &in->A24.x);
-        fp2_64to52_local(&in->C24[i], &in->A24.z);
+        ec64to51(&in->vec_in[i], &in->scalar_in[i]);
+        fp2_64to51_local(&in->curve_A[i], &in->curve.A);
+        fp2_64to51_local(&in->A24plus[i], &in->A24.x);
+        fp2_64to51_local(&in->C24[i], &in->A24.z);
     }
 }
 
 static void
-run_scalar_1x(const xmul_vector_input_t *in, ec_point_52t out[8])
+run_scalar_1x(const xmul_vector_input_t *in, ec_point_51t out[8])
 {
     ec_point_t scalar_out;
 
     xMULv2(&scalar_out, &in->scalar_in[0], in->scalar[0], XMUL_BENCH_BITS, &in->A24);
-    ec64to52(&out[0], &scalar_out);
+    ec64to51(&out[0], &scalar_out);
 }
 
 static void
-run_xmul_2x(const xmul_vector_input_t *in, ec_point_52t out[8])
+run_xmul_2x(const xmul_vector_input_t *in, ec_point_51t out[8])
 {
     xMUL_2x4x1x1w(&out[0], &out[1],
                   &in->vec_in[0], &in->vec_in[1],
@@ -200,9 +200,9 @@ run_xmul_2x(const xmul_vector_input_t *in, ec_point_52t out[8])
 }
 
 static void
-run_xmul_4x2x1x1(const xmul_vector_input_t *in, ec_point_52t out[8])
+run_xmul_4x2x1x1(const xmul_vector_input_t *in, ec_point_51t out[8])
 {
-    ec_point_52t tmp[4];
+    ec_point_51t tmp[4];
 
     memcpy(tmp, in->vec_in, sizeof(tmp));
     xMUL_4x2x1x1w(&tmp[0], &tmp[1], &tmp[2], &tmp[3],
@@ -214,15 +214,15 @@ run_xmul_4x2x1x1(const xmul_vector_input_t *in, ec_point_52t out[8])
 }
 
 static void
-run_xmul_8x(const xmul_vector_input_t *in, ec_point_52t out[8])
+run_xmul_8x(const xmul_vector_input_t *in, ec_point_51t out[8])
 {
     xMUL_8x1x1x1w(out, in->vec_in, in->scalar, XMUL_BENCH_BITS, in->A24plus, in->C24);
 }
 
 static void
-run_xmulv3_4x2x1x1(const xmul_vector_input_t *in, ec_point_52t out[8])
+run_xmulv3_4x2x1x1(const xmul_vector_input_t *in, ec_point_51t out[8])
 {
-    ec_point_52t successor[4];
+    ec_point_51t successor[4];
 
     xMULv3_4x2x1x1w(&out[0], &out[1], &out[2], &out[3],
                     &successor[0], &successor[1], &successor[2], &successor[3],
@@ -236,7 +236,7 @@ run_xmulv3_4x2x1x1(const xmul_vector_input_t *in, ec_point_52t out[8])
 static int
 check_case(const xmul_vector_input_t *in, const xmul_bench_case_t *bench_case)
 {
-    ec_point_52t vec_out[8] = { 0 };
+    ec_point_51t vec_out[8] = { 0 };
 
     bench_case->run(in, vec_out);
     for (unsigned lane = 0; lane < bench_case->lanes; lane++) {
@@ -245,7 +245,7 @@ check_case(const xmul_vector_input_t *in, const xmul_bench_case_t *bench_case)
 
         xMULv2(&scalar_out, &in->scalar_in[lane], in->scalar[lane],
                XMUL_BENCH_BITS, &in->A24);
-        ec52to64(&vec_result, &vec_out[lane]);
+        ec51to64(&vec_result, &vec_out[lane]);
         if (!cmp_point(&scalar_out, &vec_result)) {
             printf("correctness: FAIL case=%s lane=%u\n", bench_case->name, lane);
             return 0;
@@ -265,7 +265,7 @@ bench_case(const xmul_vector_input_t *in,
     uint64_t checksum = 0;
 
     for (int i = 0; i < outer_loops; i++) {
-        ec_point_52t out[8] = { 0 };
+        ec_point_51t out[8] = { 0 };
         const uint64_t start = (uint64_t)cpucycles();
 
         for (int j = 0; j < inner_loops; j++) {

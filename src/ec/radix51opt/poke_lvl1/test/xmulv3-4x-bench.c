@@ -17,9 +17,9 @@ typedef struct xmulv3_4x_input_t
 {
     ec_curve_t curve;
     ec_point_t scalar_in[4];
-    ec_point_52t vec_in[4];
-    fp2_52t A24_52;
-    fp2_52t C24_52;
+    ec_point_51t vec_in[4];
+    fp2_51t A24_51;
+    fp2_51t C24_51;
     digit_t w1[7];
     digit_t w2[7];
 } xmulv3_4x_input_t;
@@ -125,10 +125,10 @@ copy_ec_point_local(ec_point_t *dst, const ec_point_t *src)
 }
 
 static void
-fp2_64to52_local(fp2_52t *dst, const fp2_t *src)
+fp2_64to51_local(fp2_51t *dst, const fp2_t *src)
 {
-    mp_64to52(&dst->re, &src->re);
-    mp_64to52(&dst->im, &src->im);
+    mp_64to51(&dst->re, &src->re);
+    mp_64to51(&dst->im, &src->im);
 }
 
 static void
@@ -144,12 +144,12 @@ prepare_input(xmulv3_4x_input_t *in)
     copy_ec_point_local(&in->scalar_in[3], &BASIS_EVEN.Q);
 
     for (int i = 0; i < 4; i++) {
-        ec64to52(&in->vec_in[i], &in->scalar_in[i]);
+        ec64to51(&in->vec_in[i], &in->scalar_in[i]);
     }
 
     AC_to_A24(&A24, &in->curve);
-    fp2_64to52_local(&in->A24_52, &A24.x);
-    fp2_64to52_local(&in->C24_52, &A24.z);
+    fp2_64to51_local(&in->A24_51, &A24.x);
+    fp2_64to51_local(&in->C24_51, &A24.z);
 
     generate_deterministic_scalar_with_bits(in->w1, POWER_OF_2, UINT64_C(0x7e11c0d97a42f531));
     generate_deterministic_scalar_with_bits(in->w2, POWER_OF_2, UINT64_C(0x5a88f91de063b72d));
@@ -167,18 +167,18 @@ run_scalar_4x(const xmulv3_4x_input_t *in, ec_point_t out[4], ec_point_t outp[4]
 static void
 run_vector_4x(const xmulv3_4x_input_t *in, ec_point_t out[4], ec_point_t outp[4])
 {
-    ec_point_52t vec_out[4];
-    ec_point_52t vec_outp[4];
+    ec_point_51t vec_out[4];
+    ec_point_51t vec_outp[4];
 
     xMULv3_4x2x1x1w(&vec_out[0], &vec_out[1], &vec_out[2], &vec_out[3],
                     &vec_outp[0], &vec_outp[1], &vec_outp[2], &vec_outp[3],
                     &in->vec_in[0], &in->vec_in[1], &in->vec_in[2], &in->vec_in[3],
                     in->w1, in->w2, 64 * 7,
-                    &in->A24_52, &in->A24_52, &in->C24_52, &in->C24_52);
+                    &in->A24_51, &in->A24_51, &in->C24_51, &in->C24_51);
 
     for (int i = 0; i < 4; i++) {
-        ec52to64(&out[i], &vec_out[i]);
-        ec52to64(&outp[i], &vec_outp[i]);
+        ec51to64(&out[i], &vec_out[i]);
+        ec51to64(&outp[i], &vec_outp[i]);
     }
 }
 

@@ -20,20 +20,20 @@ typedef struct lift_recovery_4x_input_t
     jac_point_t base[4];
     ec_point_t xS[4];
     ec_point_t xSp[4];
-    fp2_52t xP52[4];
-    fp2_52t yP52[4];
-    fp2_52t xS52[4];
-    fp2_52t zS52[4];
-    fp2_52t xSp52[4];
-    fp2_52t zSp52[4];
-    fp2_52t A52[4];
-    fp8_52 xP4;
-    fp8_52 yP4;
-    fp8_52 xS4;
-    fp8_52 zS4;
-    fp8_52 xSp4;
-    fp8_52 zSp4;
-    fp8_52 A4;
+    fp2_51t xP51[4];
+    fp2_51t yP51[4];
+    fp2_51t xS51[4];
+    fp2_51t zS51[4];
+    fp2_51t xSp51[4];
+    fp2_51t zSp51[4];
+    fp2_51t A51[4];
+    fp8_51 xP4;
+    fp8_51 yP4;
+    fp8_51 xS4;
+    fp8_51 zS4;
+    fp8_51 xSp4;
+    fp8_51 zSp4;
+    fp8_51 A4;
 } lift_recovery_4x_input_t;
 
 static int
@@ -76,12 +76,12 @@ checksum_jac(const jac_point_t *P)
 }
 
 static uint64_t
-checksum_fp8(const fp8_52 *a)
+checksum_fp8(const fp8_51 *a)
 {
     uint64_t acc = 0;
     uint64_t lanes[8];
 
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         _mm512_storeu_si512((void *)lanes, a->limb[i]);
         for (int j = 0; j < 8; j++) {
             acc = mix_u64(acc, lanes[j]);
@@ -92,7 +92,7 @@ checksum_fp8(const fp8_52 *a)
 }
 
 static uint64_t
-checksum_fp8_jac(const fp8_52 *SX, const fp8_52 *SY, const fp8_52 *SZ)
+checksum_fp8_jac(const fp8_51 *SX, const fp8_51 *SY, const fp8_51 *SZ)
 {
     uint64_t acc = checksum_fp8(SX);
 
@@ -109,27 +109,27 @@ copy_ec_point_local(ec_point_t *dst, const ec_point_t *src)
 }
 
 static void
-fp2_64to52_local(fp2_52t *dst, const fp2_t *src)
+fp2_64to51_local(fp2_51t *dst, const fp2_t *src)
 {
-    mp_64to52(&dst->re, &src->re);
-    mp_64to52(&dst->im, &src->im);
+    mp_64to51(&dst->re, &src->re);
+    mp_64to51(&dst->im, &src->im);
 }
 
 static void
-fp2_52to64_local(fp2_t *dst, const fp2_52t *src)
+fp2_51to64_local(fp2_t *dst, const fp2_51t *src)
 {
-    mp_52to64(&dst->re, &src->re);
-    mp_52to64(&dst->im, &src->im);
+    mp_51to64(&dst->re, &src->re);
+    mp_51to64(&dst->im, &src->im);
 }
 
 static void
-pack_fp2_4x2x1_local(fp8_52 *packed,
-                     const fp2_52t *a0,
-                     const fp2_52t *a1,
-                     const fp2_52t *a2,
-                     const fp2_52t *a3)
+pack_fp2_4x2x1_local(fp8_51 *packed,
+                     const fp2_51t *a0,
+                     const fp2_51t *a1,
+                     const fp2_51t *a2,
+                     const fp2_51t *a3)
 {
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         packed->limb[i] = _SET(a0->im[i], a0->re[i],
                                a1->im[i], a1->re[i],
                                a2->im[i], a2->re[i],
@@ -138,11 +138,11 @@ pack_fp2_4x2x1_local(fp8_52 *packed,
 }
 
 static void
-unpack_fp2_4x2x1_local(fp2_52t *a0,
-                       fp2_52t *a1,
-                       fp2_52t *a2,
-                       fp2_52t *a3,
-                       const fp8_52 *packed)
+unpack_fp2_4x2x1_local(fp2_51t *a0,
+                       fp2_51t *a1,
+                       fp2_51t *a2,
+                       fp2_51t *a3,
+                       const fp8_51 *packed)
 {
     get_channel_8x1w(a0->re, packed, 6);
     get_channel_8x1w(a0->im, packed, 7);
@@ -195,22 +195,22 @@ prepare_input(lift_recovery_4x_input_t *in)
 
         lift_point(&in->base[i], &base_x[i], &in->curve);
         xMULv3(&in->xS[i], &in->xSp[i], &base_x[i], scalar, NWORDS_ORDER, &in->curve);
-        fp2_64to52_local(&in->xP52[i], &in->base[i].x);
-        fp2_64to52_local(&in->yP52[i], &in->base[i].y);
-        fp2_64to52_local(&in->xS52[i], &in->xS[i].x);
-        fp2_64to52_local(&in->zS52[i], &in->xS[i].z);
-        fp2_64to52_local(&in->xSp52[i], &in->xSp[i].x);
-        fp2_64to52_local(&in->zSp52[i], &in->xSp[i].z);
-        fp2_64to52_local(&in->A52[i], &in->curve.A);
+        fp2_64to51_local(&in->xP51[i], &in->base[i].x);
+        fp2_64to51_local(&in->yP51[i], &in->base[i].y);
+        fp2_64to51_local(&in->xS51[i], &in->xS[i].x);
+        fp2_64to51_local(&in->zS51[i], &in->xS[i].z);
+        fp2_64to51_local(&in->xSp51[i], &in->xSp[i].x);
+        fp2_64to51_local(&in->zSp51[i], &in->xSp[i].z);
+        fp2_64to51_local(&in->A51[i], &in->curve.A);
     }
 
-    pack_fp2_4x2x1_local(&in->xP4, &in->xP52[0], &in->xP52[1], &in->xP52[2], &in->xP52[3]);
-    pack_fp2_4x2x1_local(&in->yP4, &in->yP52[0], &in->yP52[1], &in->yP52[2], &in->yP52[3]);
-    pack_fp2_4x2x1_local(&in->xS4, &in->xS52[0], &in->xS52[1], &in->xS52[2], &in->xS52[3]);
-    pack_fp2_4x2x1_local(&in->zS4, &in->zS52[0], &in->zS52[1], &in->zS52[2], &in->zS52[3]);
-    pack_fp2_4x2x1_local(&in->xSp4, &in->xSp52[0], &in->xSp52[1], &in->xSp52[2], &in->xSp52[3]);
-    pack_fp2_4x2x1_local(&in->zSp4, &in->zSp52[0], &in->zSp52[1], &in->zSp52[2], &in->zSp52[3]);
-    pack_fp2_4x2x1_local(&in->A4, &in->A52[0], &in->A52[1], &in->A52[2], &in->A52[3]);
+    pack_fp2_4x2x1_local(&in->xP4, &in->xP51[0], &in->xP51[1], &in->xP51[2], &in->xP51[3]);
+    pack_fp2_4x2x1_local(&in->yP4, &in->yP51[0], &in->yP51[1], &in->yP51[2], &in->yP51[3]);
+    pack_fp2_4x2x1_local(&in->xS4, &in->xS51[0], &in->xS51[1], &in->xS51[2], &in->xS51[3]);
+    pack_fp2_4x2x1_local(&in->zS4, &in->zS51[0], &in->zS51[1], &in->zS51[2], &in->zS51[3]);
+    pack_fp2_4x2x1_local(&in->xSp4, &in->xSp51[0], &in->xSp51[1], &in->xSp51[2], &in->xSp51[3]);
+    pack_fp2_4x2x1_local(&in->zSp4, &in->zSp51[0], &in->zSp51[1], &in->zSp51[2], &in->zSp51[3]);
+    pack_fp2_4x2x1_local(&in->A4, &in->A51[0], &in->A51[1], &in->A51[2], &in->A51[3]);
 }
 
 static void
@@ -227,7 +227,7 @@ run_scalar_4x(const lift_recovery_4x_input_t *in, jac_point_t out[4])
 }
 
 static void
-run_vector_core(const lift_recovery_4x_input_t *in, fp8_52 *SX, fp8_52 *SY, fp8_52 *SZ)
+run_vector_core(const lift_recovery_4x_input_t *in, fp8_51 *SX, fp8_51 *SY, fp8_51 *SZ)
 {
     lift_point_from_y_and_next_4x2x1w(SX, SY, SZ,
                                       &in->xP4, &in->yP4,
@@ -239,17 +239,17 @@ run_vector_core(const lift_recovery_4x_input_t *in, fp8_52 *SX, fp8_52 *SY, fp8_
 static void
 run_vector_pack_unpack(const lift_recovery_4x_input_t *in, jac_point_t out[4])
 {
-    fp8_52 xP4, yP4, xS4, zS4, xSp4, zSp4, A4;
-    fp8_52 SX4, SY4, SZ4;
-    fp2_52t SX52[4], SY52[4], SZ52[4];
+    fp8_51 xP4, yP4, xS4, zS4, xSp4, zSp4, A4;
+    fp8_51 SX4, SY4, SZ4;
+    fp2_51t SX51[4], SY51[4], SZ51[4];
 
-    pack_fp2_4x2x1_local(&xP4, &in->xP52[0], &in->xP52[1], &in->xP52[2], &in->xP52[3]);
-    pack_fp2_4x2x1_local(&yP4, &in->yP52[0], &in->yP52[1], &in->yP52[2], &in->yP52[3]);
-    pack_fp2_4x2x1_local(&xS4, &in->xS52[0], &in->xS52[1], &in->xS52[2], &in->xS52[3]);
-    pack_fp2_4x2x1_local(&zS4, &in->zS52[0], &in->zS52[1], &in->zS52[2], &in->zS52[3]);
-    pack_fp2_4x2x1_local(&xSp4, &in->xSp52[0], &in->xSp52[1], &in->xSp52[2], &in->xSp52[3]);
-    pack_fp2_4x2x1_local(&zSp4, &in->zSp52[0], &in->zSp52[1], &in->zSp52[2], &in->zSp52[3]);
-    pack_fp2_4x2x1_local(&A4, &in->A52[0], &in->A52[1], &in->A52[2], &in->A52[3]);
+    pack_fp2_4x2x1_local(&xP4, &in->xP51[0], &in->xP51[1], &in->xP51[2], &in->xP51[3]);
+    pack_fp2_4x2x1_local(&yP4, &in->yP51[0], &in->yP51[1], &in->yP51[2], &in->yP51[3]);
+    pack_fp2_4x2x1_local(&xS4, &in->xS51[0], &in->xS51[1], &in->xS51[2], &in->xS51[3]);
+    pack_fp2_4x2x1_local(&zS4, &in->zS51[0], &in->zS51[1], &in->zS51[2], &in->zS51[3]);
+    pack_fp2_4x2x1_local(&xSp4, &in->xSp51[0], &in->xSp51[1], &in->xSp51[2], &in->xSp51[3]);
+    pack_fp2_4x2x1_local(&zSp4, &in->zSp51[0], &in->zSp51[1], &in->zSp51[2], &in->zSp51[3]);
+    pack_fp2_4x2x1_local(&A4, &in->A51[0], &in->A51[1], &in->A51[2], &in->A51[3]);
 
     lift_point_from_y_and_next_4x2x1w(&SX4, &SY4, &SZ4,
                                       &xP4, &yP4,
@@ -257,13 +257,13 @@ run_vector_pack_unpack(const lift_recovery_4x_input_t *in, jac_point_t out[4])
                                       &xSp4, &zSp4,
                                       &A4);
 
-    unpack_fp2_4x2x1_local(&SX52[0], &SX52[1], &SX52[2], &SX52[3], &SX4);
-    unpack_fp2_4x2x1_local(&SY52[0], &SY52[1], &SY52[2], &SY52[3], &SY4);
-    unpack_fp2_4x2x1_local(&SZ52[0], &SZ52[1], &SZ52[2], &SZ52[3], &SZ4);
+    unpack_fp2_4x2x1_local(&SX51[0], &SX51[1], &SX51[2], &SX51[3], &SX4);
+    unpack_fp2_4x2x1_local(&SY51[0], &SY51[1], &SY51[2], &SY51[3], &SY4);
+    unpack_fp2_4x2x1_local(&SZ51[0], &SZ51[1], &SZ51[2], &SZ51[3], &SZ4);
     for (int i = 0; i < 4; i++) {
-        fp2_52to64_local(&out[i].x, &SX52[i]);
-        fp2_52to64_local(&out[i].y, &SY52[i]);
-        fp2_52to64_local(&out[i].z, &SZ52[i]);
+        fp2_51to64_local(&out[i].x, &SX51[i]);
+        fp2_51to64_local(&out[i].y, &SY51[i]);
+        fp2_51to64_local(&out[i].z, &SZ51[i]);
     }
 }
 
@@ -319,7 +319,7 @@ bench_vector_core(const lift_recovery_4x_input_t *in,
     uint64_t checksum = 0;
 
     for (int i = 0; i < outer_loops; i++) {
-        fp8_52 SX, SY, SZ;
+        fp8_51 SX, SY, SZ;
         const uint64_t start = (uint64_t)cpucycles();
 
         for (int j = 0; j < inner_loops; j++) {

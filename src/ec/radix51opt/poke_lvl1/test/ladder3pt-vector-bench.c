@@ -19,10 +19,10 @@ typedef struct {
     ec_point_t p;
     ec_point_t q;
     ec_point_t pmq;
-    ec_point_52t p52;
-    ec_point_52t q52;
-    ec_point_52t pmq52;
-    fp2_52t a52;
+    ec_point_51t p51;
+    ec_point_51t q51;
+    ec_point_51t pmq51;
+    fp2_51t a51;
     digit_t scalar[SCALAR_WORDS];
 } ladder3pt_input_t;
 
@@ -73,11 +73,11 @@ generate_deterministic_scalar(digit_t scalar[SCALAR_WORDS], uint64_t seed)
 }
 
 static uint64_t
-checksum_fp52(const fp52_t a)
+checksum_fp51(const fp51_t a)
 {
     uint64_t acc = 0;
 
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         acc = mix_u64(acc, a[i]);
     }
 
@@ -85,19 +85,19 @@ checksum_fp52(const fp52_t a)
 }
 
 static uint64_t
-checksum_fp2_52(const fp2_52t *a)
+checksum_fp2_51(const fp2_51t *a)
 {
-    return mix_u64(checksum_fp52(a->re), checksum_fp52(a->im));
+    return mix_u64(checksum_fp51(a->re), checksum_fp51(a->im));
 }
 
 static uint64_t
-checksum_ec52_array(const ec_point_52t *p, unsigned len)
+checksum_ec51_array(const ec_point_51t *p, unsigned len)
 {
     uint64_t acc = 0;
 
     for (unsigned i = 0; i < len; i++) {
-        acc = mix_u64(acc, checksum_fp2_52(&p[i].X));
-        acc = mix_u64(acc, checksum_fp2_52(&p[i].Z));
+        acc = mix_u64(acc, checksum_fp2_51(&p[i].X));
+        acc = mix_u64(acc, checksum_fp2_51(&p[i].Z));
     }
 
     return acc;
@@ -111,10 +111,10 @@ copy_ec_point_local(ec_point_t *dst, const ec_point_t *src)
 }
 
 static void
-fp2_64to52_local(fp2_52t *dst, const fp2_t *src)
+fp2_64to51_local(fp2_51t *dst, const fp2_t *src)
 {
-    mp_64to52(&dst->re, &src->re);
-    mp_64to52(&dst->im, &src->im);
+    mp_64to51(&dst->re, &src->re);
+    mp_64to51(&dst->im, &src->im);
 }
 
 static int
@@ -145,10 +145,10 @@ prepare_input(ladder3pt_input_t *in)
     copy_ec_point_local(&in->p, &BASIS_THREE.P);
     copy_ec_point_local(&in->q, &BASIS_THREE.Q);
     copy_ec_point_local(&in->pmq, &BASIS_THREE.PmQ);
-    ec64to52(&in->p52, &in->p);
-    ec64to52(&in->q52, &in->q);
-    ec64to52(&in->pmq52, &in->pmq);
-    fp2_64to52_local(&in->a52, &in->curve.A);
+    ec64to51(&in->p51, &in->p);
+    ec64to51(&in->q51, &in->q);
+    ec64to51(&in->pmq51, &in->pmq);
+    fp2_64to51_local(&in->a51, &in->curve.A);
     generate_deterministic_scalar(in->scalar, UINT64_C(0x6a09e667f3bcc909));
 }
 
@@ -157,17 +157,17 @@ check_vector_against_ref(const ladder3pt_input_t *in)
 {
     ec_point_t ref[2];
     ec_point_t got[2];
-    ec_point_52t got52[2];
+    ec_point_51t got51[2];
 
     ec_ladder3pt(&ref[0], (digit_t *)in->scalar, &in->p, &in->q, &in->pmq, &in->curve);
     ec_ladder3pt(&ref[1], (digit_t *)in->scalar, &in->q, &in->p, &in->pmq, &in->curve);
-    ladder3pt_2x4x1x1w(&got52[0], &got52[1],
-                       &in->p52, &in->q52, &in->pmq52,
-                       &in->q52, &in->p52, &in->pmq52,
-                       (fp2_52t *)&in->a52, (fp2_52t *)&in->a52,
+    ladder3pt_2x4x1x1w(&got51[0], &got51[1],
+                       &in->p51, &in->q51, &in->pmq51,
+                       &in->q51, &in->p51, &in->pmq51,
+                       (fp2_51t *)&in->a51, (fp2_51t *)&in->a51,
                        in->scalar, LADDER3PT_BENCH_BITS);
-    ec52to64(&got[0], &got52[0]);
-    ec52to64(&got[1], &got52[1]);
+    ec51to64(&got[0], &got51[0]);
+    ec51to64(&got[1], &got51[1]);
 
     return xz_projective_equal(&got[0], &ref[0]) &&
            xz_projective_equal(&got[1], &ref[1]);
@@ -202,7 +202,7 @@ bench_ref_1x(const ladder3pt_input_t *in, int outer_loops, int inner_loops)
 
     for (int i = 0; i < outer_loops; i++) {
         ec_point_t out;
-        ec_point_52t out52;
+        ec_point_51t out51;
         const uint64_t start = (uint64_t)cpucycles();
 
         for (int j = 0; j < inner_loops; j++) {
@@ -211,8 +211,8 @@ bench_ref_1x(const ladder3pt_input_t *in, int outer_loops, int inner_loops)
 
         runs[i] = (uint64_t)cpucycles() - start;
         total += runs[i];
-        ec64to52(&out52, &out);
-        checksum = mix_u64(checksum, checksum_ec52_array(&out52, 1));
+        ec64to51(&out51, &out);
+        checksum = mix_u64(checksum, checksum_ec51_array(&out51, 1));
     }
 
     return make_stats(runs, total, outer_loops, inner_loops, 1, checksum);
@@ -227,7 +227,7 @@ bench_ref_2calls(const ladder3pt_input_t *in, int outer_loops, int inner_loops)
 
     for (int i = 0; i < outer_loops; i++) {
         ec_point_t out[2];
-        ec_point_52t out52[2];
+        ec_point_51t out51[2];
         const uint64_t start = (uint64_t)cpucycles();
 
         for (int j = 0; j < inner_loops; j++) {
@@ -237,9 +237,9 @@ bench_ref_2calls(const ladder3pt_input_t *in, int outer_loops, int inner_loops)
 
         runs[i] = (uint64_t)cpucycles() - start;
         total += runs[i];
-        ec64to52(&out52[0], &out[0]);
-        ec64to52(&out52[1], &out[1]);
-        checksum = mix_u64(checksum, checksum_ec52_array(out52, 2));
+        ec64to51(&out51[0], &out[0]);
+        ec64to51(&out51[1], &out[1]);
+        checksum = mix_u64(checksum, checksum_ec51_array(out51, 2));
     }
 
     return make_stats(runs, total, outer_loops, inner_loops, 2, checksum);
@@ -253,20 +253,20 @@ bench_vec_2x(const ladder3pt_input_t *in, int outer_loops, int inner_loops)
     uint64_t checksum = 0;
 
     for (int i = 0; i < outer_loops; i++) {
-        ec_point_52t out[2];
+        ec_point_51t out[2];
         const uint64_t start = (uint64_t)cpucycles();
 
         for (int j = 0; j < inner_loops; j++) {
             ladder3pt_2x4x1x1w(&out[0], &out[1],
-                               &in->p52, &in->q52, &in->pmq52,
-                               &in->q52, &in->p52, &in->pmq52,
-                               (fp2_52t *)&in->a52, (fp2_52t *)&in->a52,
+                               &in->p51, &in->q51, &in->pmq51,
+                               &in->q51, &in->p51, &in->pmq51,
+                               (fp2_51t *)&in->a51, (fp2_51t *)&in->a51,
                                in->scalar, LADDER3PT_BENCH_BITS);
         }
 
         runs[i] = (uint64_t)cpucycles() - start;
         total += runs[i];
-        checksum = mix_u64(checksum, checksum_ec52_array(out, 2));
+        checksum = mix_u64(checksum, checksum_ec51_array(out, 2));
     }
 
     return make_stats(runs, total, outer_loops, inner_loops, 2, checksum);

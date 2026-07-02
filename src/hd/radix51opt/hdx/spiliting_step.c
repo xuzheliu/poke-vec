@@ -6,7 +6,7 @@
 // OUTPUT C1 : channels 7..0 = 2U03 | 2U33 | unused | unused | unused | unused | unused | unused.
 // Cross candidates are scaled by 2: 2Uij = 4*(...).  This preserves zero tests.
 void
-get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x52_t *A)
+get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x51_t *A)
 {
     vfp2_t t0, t1, t2, t3, t4, t5, t6, t7;
     vfp2_t X0, X1, Y0, Y1, H0, H1;
@@ -23,7 +23,7 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x52
     const __m512i c1_idx = VSET(2, 0, 0, 0, 0, 0, 0, 0);
 
     // X0 = a | b | c | d | a+b | a-b | c+d | c-d.
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         t0.re.limb[i] = VPERMV(x0_l, A->c.re.limb[i]);
         t0.im.limb[i] = VPERMV(x0_l, A->c.im.limb[i]);
         t1.re.limb[i] = VPERMV(x0_r, A->c.re.limb[i]);
@@ -31,7 +31,7 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x52
     }
     fp2_add_8x1x1w_raw(&t2, &t0, &t1);   // t2 = a+b | b+a | c+d | d+c | a+b | a+b | c+d | c+d [4p], consumed by sqr.
     fp2_sub_8x1x1w_add2p(&t3, &t0, &t1); // t3 = a-b | b-a | c-d | d-c | a-b | a-b | c-d | c-d [4p], consumed by sqr.
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         t4.re.limb[i] = VMBLEND(0x55, t2.re.limb[i], t3.re.limb[i]);
         t4.im.limb[i] = VMBLEND(0x55, t2.im.limb[i], t3.im.limb[i]);
         X0.re.limb[i] = VMBLEND(0x0f, A->c.re.limb[i], t4.re.limb[i]);
@@ -40,13 +40,13 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x52
     fp2_sqr_8x1x1w(&Y0, &X0);            // Y0 = a2 | b2 | c2 | d2 | (a+b)^2 | (a-b)^2 | (c+d)^2 | (c-d)^2.
 
     // H0 = H4(a2,b2,c2,d2) | H4((a+b)^2,(a-b)^2,(c+d)^2,(c-d)^2).
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         t0.re.limb[i] = VPERMV(swap, Y0.re.limb[i]);
         t0.im.limb[i] = VPERMV(swap, Y0.im.limb[i]);
     }
     fp2_add_8x1x1w(&t1, &Y0, &t0);       // t1 = pair sums.
     fp2_sub_8x1x1w(&t2, &Y0, &t0);       // t2 = pair differences.
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(diff_idx, t2.re.limb[i]);
         t3.im.limb[i] = VPERMV(diff_idx, t2.im.limb[i]);
         t4.re.limb[i] = VMBLEND(0x55, t1.re.limb[i], t3.re.limb[i]);
@@ -56,7 +56,7 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x52
     }
     fp2_add_8x1x1w(&t1, &t4, &t0);       // t1 = four-point sums.
     fp2_sub_8x1x1w(&t2, &t4, &t0);       // t2 = four-point differences.
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(hdiff_idx, t2.re.limb[i]);
         t3.im.limb[i] = VPERMV(hdiff_idx, t2.im.limb[i]);
         H0.re.limb[i] = VMBLEND(0x33, t1.re.limb[i], t3.re.limb[i]);
@@ -64,7 +64,7 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x52
     }
 
     // X1 = a+c | a-c | b+d | b-d | a+d | a-d | b+c | b-c.
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         t0.re.limb[i] = VPERMV(x1_l, A->c.re.limb[i]);
         t0.im.limb[i] = VPERMV(x1_l, A->c.im.limb[i]);
         t1.re.limb[i] = VPERMV(x1_r, A->c.re.limb[i]);
@@ -72,20 +72,20 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x52
     }
     fp2_add_8x1x1w_raw(&t2, &t0, &t1);   // t2 = cross-pair sums [4p], consumed by sqr.
     fp2_sub_8x1x1w_add2p(&t3, &t0, &t1); // t3 = cross-pair differences [4p], consumed by sqr.
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         X1.re.limb[i] = VMBLEND(0x55, t2.re.limb[i], t3.re.limb[i]);
         X1.im.limb[i] = VMBLEND(0x55, t2.im.limb[i], t3.im.limb[i]);
     }
     fp2_sqr_8x1x1w(&Y1, &X1);            // Y1 = (a+c)^2 | (a-c)^2 | ... | (b-c)^2.
 
     // H1 high half contains 4(ac+bd), *, 4(ac-bd), *.  Low half contains 4(ad+bc), *, 4(ad-bc), *.
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         t0.re.limb[i] = VPERMV(swap, Y1.re.limb[i]);
         t0.im.limb[i] = VPERMV(swap, Y1.im.limb[i]);
     }
     fp2_add_8x1x1w(&t1, &Y1, &t0);       // t1 = pair sums.
     fp2_sub_8x1x1w(&t2, &Y1, &t0);       // t2 = pair differences.
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(diff_idx, t2.re.limb[i]);
         t3.im.limb[i] = VPERMV(diff_idx, t2.im.limb[i]);
         t4.re.limb[i] = VMBLEND(0x55, t1.re.limb[i], t3.re.limb[i]);
@@ -95,7 +95,7 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x52
     }
     fp2_add_8x1x1w(&t1, &t4, &t0);       // t1 = four-point sums.
     fp2_sub_8x1x1w(&t2, &t4, &t0);       // t2 = four-point differences.
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(hdiff_idx, t2.re.limb[i]);
         t3.im.limb[i] = VPERMV(hdiff_idx, t2.im.limb[i]);
         H1.re.limb[i] = VMBLEND(0x33, t1.re.limb[i], t3.re.limb[i]);
@@ -104,7 +104,7 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x52
 
     // C0 high half keeps H0[7..4] = U00 | U10 | U20 | U30.
     // C0 low half picks H0[2], H0[0], H1[6], H1[4] = 2U01 | 2U21 | 2U02 | 2U12.
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         t5.re.limb[i] = VPERMV(c0_h0_idx, H0.re.limb[i]);
         t5.im.limb[i] = VPERMV(c0_h0_idx, H0.im.limb[i]);
         t6.re.limb[i] = VPERMV(c0_h1_idx, H1.re.limb[i]);
@@ -116,7 +116,7 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x52
     }
 
     // C1 high lanes pick H1[2], H1[0] = 2U03 | 2U33; lower lanes are cleared.
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         t0.re.limb[i] = VPERMV(c1_idx, H1.re.limb[i]);
         t0.im.limb[i] = VPERMV(c1_idx, H1.im.limb[i]);
         C1->re.limb[i] = VMBLEND(0xc0, VZERO, t0.re.limb[i]);
@@ -129,9 +129,9 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x52
 //              C1 = x^4 - y^4, A1 = -2*(x^4 + y^4),
 //              C2 = y^4 - t^4, A2 = -2*(y^4 + t^4).
 void
-theta_to_product_1x4x2x1w(fp8_52 *out, const fp8_52 *A)
+theta_to_product_1x4x2x1w(fp8_51 *out, const fp8_51 *A)
 {
-    fp8_52 t0, t1, t2, t3, t4, t5, t6;
+    fp8_51 t0, t1, t2, t3, t4, t5, t6;
     const __m512i xy_l = VSET(7, 6, 7, 6, 5, 4, 5, 4);
     const __m512i yt_r = VSET(5, 4, 5, 4, 1, 0, 1, 0);
 
@@ -139,7 +139,7 @@ theta_to_product_1x4x2x1w(fp8_52 *out, const fp8_52 *A)
     fp2_sqr_4x2x1w(&t2, &t1);                       // t2 = V(x^4, y^4, z^4, t^4).
 
     // t3 = V(x^4, x^4, y^4, y^4), t4 = V(y^4, y^4, t^4, t^4).
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         t3.limb[i] = VPERMV(xy_l, t2.limb[i]);
         t4.limb[i] = VPERMV(yt_r, t2.limb[i]);
     }
@@ -148,13 +148,13 @@ theta_to_product_1x4x2x1w(fp8_52 *out, const fp8_52 *A)
     fp2_sub_4x2x1w(&t6, &t3, &t4);                  // t6 = V(x4-y4, x4-y4, y4-t4, y4-t4).
     fp2_add_4x2x1w(&t5, &t5, &t5);                  // t5 = V(2*(x4+y4), *, 2*(y4+t4), *).
 
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         t0.limb[i] = VZERO;
     }
     fp2_sub_4x2x1w(&t5, &t0, &t5);                  // t5 = V(A1, A1, A2, A2).
 
     // out = V(A1, C1, A2, C2).  Select full fp2 pairs 0 and 2 from t5.
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         out->limb[i] = VMBLEND(0xcc, t6.limb[i], t5.limb[i]);
     }
 }
@@ -164,8 +164,8 @@ theta_to_product_1x4x2x1w(fp8_52 *out, const fp8_52 *A)
 // OUTPUT out: X1_0 | Z1_0 | X2_0 | Z2_0 | X1_1 | Z1_1 | X2_1 | Z2_1.
 void
 theta_product_point_to_montgomery_2x(vfp2_t *out,
-                                      const theta_point_2x52_t *P,
-                                      const theta_point_2x52_t *A)
+                                      const theta_point_2x51_t *P,
+                                      const theta_point_2x51_t *A)
 {
     vfp2_t t0, t1, t2, t3, t4, t5;
     const __m512i left_idx = VSET(6, 7, 4, 6, 2, 3, 0, 2);
@@ -175,7 +175,7 @@ theta_product_point_to_montgomery_2x(vfp2_t *out,
 
     // t0 = b0 | a0 | d0 | b0 | b1 | a1 | d1 | b1.
     // t1 = x0 | y0 | y0 | t0 | x1 | y1 | y1 | t1.
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         t0.re.limb[i] = VPERMV(left_idx, A->c.re.limb[i]);
         t0.im.limb[i] = VPERMV(left_idx, A->c.im.limb[i]);
         t1.re.limb[i] = VPERMV(right_idx, P->c.re.limb[i]);
@@ -184,13 +184,13 @@ theta_product_point_to_montgomery_2x(vfp2_t *out,
 
     fp2_mul_8x1x1w(&t2, &t0, &t1);                  // t2 = bx | ay | dy | bt for both points.
 
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(swap, t2.re.limb[i]);
         t3.im.limb[i] = VPERMV(swap, t2.im.limb[i]);
     }
     fp2_add_8x1x1w(&t4, &t2, &t3);                  // t4 = X1 | X1 | X2 | X2 for both points.
     fp2_sub_8x1x1w(&t5, &t3, &t2);                  // t5 high pair lanes = Z1, Z2 for each point.
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(diff_idx, t5.re.limb[i]);
         t3.im.limb[i] = VPERMV(diff_idx, t5.im.limb[i]);
         out->re.limb[i] = VMBLEND(0x55, t4.re.limb[i], t3.re.limb[i]);
@@ -216,7 +216,7 @@ theta_product_point_to_montgomery_4x(vfp2_t out[THETA_MONT_4X_WORDS],
     const __m512i diff_idx = VSET(7, 7, 5, 5, 3, 3, 1, 1);
 
     // First factor: t0 = b | a for four points, t1 = x | y for four points.
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         t0.re.limb[i] = VPERMV(ba_idx, A[THETA_4X_XY].re.limb[i]);
         t0.im.limb[i] = VPERMV(ba_idx, A[THETA_4X_XY].im.limb[i]);
         t1.re.limb[i] = P[THETA_4X_XY].re.limb[i];
@@ -224,13 +224,13 @@ theta_product_point_to_montgomery_4x(vfp2_t out[THETA_MONT_4X_WORDS],
     }
     fp2_mul_8x1x1w(&t2, &t0, &t1);                  // t2 = bx0 | ay0 | ... | bx3 | ay3.
 
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(swap, t2.re.limb[i]);
         t3.im.limb[i] = VPERMV(swap, t2.im.limb[i]);
     }
     fp2_add_8x1x1w(&t4, &t2, &t3);                  // t4 = X1 duplicated in each pair.
     fp2_sub_8x1x1w(&t5, &t3, &t2);                  // t5 high pair lanes = Z1.
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(diff_idx, t5.re.limb[i]);
         t3.im.limb[i] = VPERMV(diff_idx, t5.im.limb[i]);
         out[THETA_MONT_P1_XZ].re.limb[i] = VMBLEND(0x55, t4.re.limb[i], t3.re.limb[i]);
@@ -238,7 +238,7 @@ theta_product_point_to_montgomery_4x(vfp2_t out[THETA_MONT_4X_WORDS],
     }
 
     // Second factor: t0 = d | b and t1 = y | t for four points.
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         t6.re.limb[i] = VPERMV(bd_idx, A[THETA_4X_ZT].re.limb[i]);
         t6.im.limb[i] = VPERMV(bd_idx, A[THETA_4X_ZT].im.limb[i]);
         t7.re.limb[i] = VPERMV(bd_idx, A[THETA_4X_XY].re.limb[i]);
@@ -255,13 +255,13 @@ theta_product_point_to_montgomery_4x(vfp2_t out[THETA_MONT_4X_WORDS],
     }
     fp2_mul_8x1x1w(&t2, &t0, &t1);                  // t2 = dy0 | bt0 | ... | dy3 | bt3.
 
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(swap, t2.re.limb[i]);
         t3.im.limb[i] = VPERMV(swap, t2.im.limb[i]);
     }
     fp2_add_8x1x1w(&t4, &t2, &t3);                  // t4 = X2 duplicated in each pair.
     fp2_sub_8x1x1w(&t5, &t3, &t2);                  // t5 high pair lanes = Z2.
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(diff_idx, t5.re.limb[i]);
         t3.im.limb[i] = VPERMV(diff_idx, t5.im.limb[i]);
         out[THETA_MONT_P2_XZ].re.limb[i] = VMBLEND(0x55, t4.re.limb[i], t3.re.limb[i]);
@@ -270,14 +270,14 @@ theta_product_point_to_montgomery_4x(vfp2_t out[THETA_MONT_4X_WORDS],
 }
 
 // INPUT  P/A[THETA_COORD_*] : direct 4x2x1w theta coordinates.
-// Each fp8_52 stores < p0.im | p0.re | ... | p3.im | p3.re >.
+// Each fp8_51 stores < p0.im | p0.re | ... | p3.im | p3.re >.
 // OUTPUT out[THETA_MONT_X1/Z1/X2/Z2]: direct 4x2x1w product coordinates.
 void
-theta_product_point_to_montgomery_4x2x1w_lazy(fp8_52 out[THETA_MONT_COORDS],
-                                               const fp8_52 P[THETA_COORDS],
-                                               const fp8_52 A[THETA_COORDS])
+theta_product_point_to_montgomery_4x2x1w_lazy(fp8_51 out[THETA_MONT_COORDS],
+                                               const fp8_51 P[THETA_COORDS],
+                                               const fp8_51 A[THETA_COORDS])
 {
-    fp8_52 t0, t1, t2, t3;
+    fp8_51 t0, t1, t2, t3;
 
     fp2_mul_4x2x1w(&t0, &A[THETA_COORD_Y], &P[THETA_COORD_X]); // t0 = b*x [2p].
     fp2_mul_4x2x1w(&t1, &A[THETA_COORD_X], &P[THETA_COORD_Y]); // t1 = a*y [2p].
@@ -291,9 +291,9 @@ theta_product_point_to_montgomery_4x2x1w_lazy(fp8_52 out[THETA_MONT_COORDS],
 }
 
 void
-theta_product_point_to_montgomery_4x2x1w(fp8_52 out[THETA_MONT_COORDS],
-                                          const fp8_52 P[THETA_COORDS],
-                                          const fp8_52 A[THETA_COORDS])
+theta_product_point_to_montgomery_4x2x1w(fp8_51 out[THETA_MONT_COORDS],
+                                          const fp8_51 P[THETA_COORDS],
+                                          const fp8_51 A[THETA_COORDS])
 {
     theta_product_point_to_montgomery_4x2x1w_lazy(out, P, A);
     fp8_cond_sub_2p(&out[THETA_MONT_X1], &out[THETA_MONT_X1]); // X1 [2p].
@@ -331,9 +331,9 @@ theta_product_point_to_montgomery_8x(vfp2_t out[THETA_MONT_COORDS],
 #endif
 
 static int
-fp52_is_zero_splitting_boundary(const fp52_t a)
+fp51_is_zero_splitting_boundary(const fp51_t a)
 {
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         if (a[i] != 0) {
             return 0;
         }
@@ -345,15 +345,15 @@ fp52_is_zero_splitting_boundary(const fp52_t a)
 // boundary, so unpack and canonicalize before building the physical zero mask
 // instead of forcing strict reduction inside the producer kernels.
 static HD_OPT_MAYBE_UNUSED __mmask8
-fp8_zero_mod_p_mask_8x1x1w(const fp8_52 *A)
+fp8_zero_mod_p_mask_8x1x1w(const fp8_51 *A)
 {
-    fp52_t lane[8], reduced;
+    fp51_t lane[8], reduced;
     __mmask8 mask = 0;
 
     fp8_unpack_8elements(lane, A);
     for (int i = 0; i < 8; i++) {
-        fp52_normalize_boundary(reduced, lane[i]);
-        if (fp52_is_zero_splitting_boundary(reduced)) {
+        fp51_normalize_boundary(reduced, lane[i]);
+        if (fp51_is_zero_splitting_boundary(reduced)) {
             mask |= (__mmask8)(1u << i);
         }
     }
@@ -361,7 +361,7 @@ fp8_zero_mod_p_mask_8x1x1w(const fp8_52 *A)
 }
 
 int
-get_index_splitting_1x(int *out_i, int *out_j, const theta_point_2x52_t *A)
+get_index_splitting_1x(int *out_i, int *out_j, const theta_point_2x51_t *A)
 {
     static const int even_i[10] = { 0, 0, 0, 0, 1, 1, 2, 2, 3, 3 };
     static const int even_j[10] = { 0, 1, 2, 3, 0, 2, 0, 1, 0, 3 };

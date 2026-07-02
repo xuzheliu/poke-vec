@@ -32,17 +32,17 @@ void biext_ladder(const digit_t *n,
                   fp2_t const *ixPQ,
                   ec_point_t const *A24);
 
-typedef void (*cubical_ladder2x_fn)(ec_point_52t *QnP,
-                                    ec_point_52t *nP,
-                                    ec_point_52t *PnQ,
-                                    ec_point_52t *nQ,
-                                    const ec_point_52t *P,
-                                    const ec_point_52t *Q,
-                                    const ec_point_52t *PQ,
-                                    const fp2_52t *ixP,
-                                    const fp2_52t *ixQ,
-                                    const fp2_52t *ixPQ,
-                                    const fp2_52t *A,
+typedef void (*cubical_ladder2x_fn)(ec_point_51t *QnP,
+                                    ec_point_51t *nP,
+                                    ec_point_51t *PnQ,
+                                    ec_point_51t *nQ,
+                                    const ec_point_51t *P,
+                                    const ec_point_51t *Q,
+                                    const ec_point_51t *PQ,
+                                    const fp2_51t *ixP,
+                                    const fp2_51t *ixQ,
+                                    const fp2_51t *ixPQ,
+                                    const fp2_51t *A,
                                     const digit_t *m,
                                     size_t mbitlen);
 
@@ -54,20 +54,20 @@ typedef struct bench_pair_t
     fp2_t ixP;
     fp2_t ixQ;
     fp2_t ixPQ;
-    ec_point_52t P52;
-    ec_point_52t Q52;
-    ec_point_52t PQ52;
-    fp2_52t ixP52;
-    fp2_52t ixQ52;
-    fp2_52t ixPQ52;
+    ec_point_51t P51;
+    ec_point_51t Q51;
+    ec_point_51t PQ51;
+    fp2_51t ixP51;
+    fp2_51t ixQ51;
+    fp2_51t ixPQ51;
 } bench_pair_t;
 
 typedef struct bench_input_t
 {
     bench_pair_t pair[NPAIR_BATCH];
     ec_point_t A24;
-    fp2_52t A52;
-    fp2_52t A2452;
+    fp2_51t A51;
+    fp2_51t A2451;
 } bench_input_t;
 
 enum
@@ -101,11 +101,11 @@ mix_u64(uint64_t acc, uint64_t x)
 }
 
 static uint64_t
-checksum_fp2_52(const fp2_52t *a)
+checksum_fp2_51(const fp2_51t *a)
 {
     uint64_t acc = 0;
 
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         acc = mix_u64(acc, a->re[i]);
         acc = mix_u64(acc, a->im[i]);
     }
@@ -114,9 +114,9 @@ checksum_fp2_52(const fp2_52t *a)
 }
 
 static uint64_t
-checksum_ec52(const ec_point_52t *P)
+checksum_ec51(const ec_point_51t *P)
 {
-    return mix_u64(checksum_fp2_52(&P->X), checksum_fp2_52(&P->Z));
+    return mix_u64(checksum_fp2_51(&P->X), checksum_fp2_51(&P->Z));
 }
 
 static uint64_t
@@ -139,10 +139,10 @@ checksum_ec(const ec_point_t *P)
 }
 
 static void
-fp2_64to52_local(fp2_52t *dst, const fp2_t *src)
+fp2_64to51_local(fp2_51t *dst, const fp2_t *src)
 {
-    mp_64to52(&dst->re, &src->re);
-    mp_64to52(&dst->im, &src->im);
+    mp_64to51(&dst->re, &src->re);
+    mp_64to51(&dst->im, &src->im);
 }
 
 static void
@@ -211,12 +211,12 @@ prepare_pair(bench_pair_t *pair,
     fp2_copy(&pair->ixQ, ixQ);
     fp2_copy(&pair->ixPQ, ixPQ);
 
-    ec64to52(&pair->P52, &pair->P);
-    ec64to52(&pair->Q52, &pair->Q);
-    ec64to52(&pair->PQ52, &pair->PQ);
-    fp2_64to52_local(&pair->ixP52, &pair->ixP);
-    fp2_64to52_local(&pair->ixQ52, &pair->ixQ);
-    fp2_64to52_local(&pair->ixPQ52, &pair->ixPQ);
+    ec64to51(&pair->P51, &pair->P);
+    ec64to51(&pair->Q51, &pair->Q);
+    ec64to51(&pair->PQ51, &pair->PQ);
+    fp2_64to51_local(&pair->ixP51, &pair->ixP);
+    fp2_64to51_local(&pair->ixQ51, &pair->ixQ);
+    fp2_64to51_local(&pair->ixPQ51, &pair->ixPQ);
 }
 
 static void
@@ -242,8 +242,8 @@ prepare_input(bench_input_t *in)
     fp2_copy(&AC.x, &curve.A);
     fp2_copy(&AC.z, &curve.C);
     A24_from_AC(&in->A24, &AC);
-    fp2_64to52_local(&in->A52, &curve.A);
-    fp2_64to52_local(&in->A2452, &in->A24.x);
+    fp2_64to51_local(&in->A51, &curve.A);
+    fp2_64to51_local(&in->A2451, &in->A24.x);
 
     lift_basis(&xyP, &xyQ, &PQ35, &curve);
     lift_basis(&xyP1, &xyP2, &basis, &curve);
@@ -330,7 +330,7 @@ bench_scalar_production_pairs(const bench_input_t *in, int outer_loops, int inne
 static uint64_t
 bench_cladder2x_production_pairs(const bench_input_t *in,
                                  cubical_ladder2x_fn ladder,
-                                 const fp2_52t *curve_param,
+                                 const fp2_51t *curve_param,
                                  int outer_loops,
                                  int inner_loops,
                                  uint64_t runs[MAX_OUTER_LOOPS])
@@ -339,10 +339,10 @@ bench_cladder2x_production_pairs(const bench_input_t *in,
     uint64_t checksum = 0;
 
     for (int i = 0; i < outer_loops; i++) {
-        ec_point_52t QnP[NPAIR_BATCH];
-        ec_point_52t nP[NPAIR_BATCH];
-        ec_point_52t PnQ[NPAIR_BATCH];
-        ec_point_52t nQ[NPAIR_BATCH];
+        ec_point_51t QnP[NPAIR_BATCH];
+        ec_point_51t nP[NPAIR_BATCH];
+        ec_point_51t PnQ[NPAIR_BATCH];
+        ec_point_51t nQ[NPAIR_BATCH];
         const uint64_t start = (uint64_t)cpucycles();
 
         for (int j = 0; j < inner_loops; j++) {
@@ -353,12 +353,12 @@ bench_cladder2x_production_pairs(const bench_input_t *in,
                        &nP[pair],
                        &PnQ[pair],
                        &nQ[pair],
-                       &input->P52,
-                       &input->Q52,
-                       &input->PQ52,
-                       &input->ixP52,
-                       &input->ixQ52,
-                       &input->ixPQ52,
+                       &input->P51,
+                       &input->Q51,
+                       &input->PQ51,
+                       &input->ixP51,
+                       &input->ixQ51,
+                       &input->ixPQ51,
                        curve_param,
                        THREE_FIVE_pF,
                        THREE_FIVE_bitlen);
@@ -368,8 +368,8 @@ bench_cladder2x_production_pairs(const bench_input_t *in,
         runs[i] = (uint64_t)cpucycles() - start;
         total += runs[i];
         for (int pair = 0; pair < NPAIR_BATCH; pair++) {
-            checksum ^= checksum_ec52(&QnP[pair]) ^ checksum_ec52(&nP[pair]);
-            checksum ^= checksum_ec52(&PnQ[pair]) ^ checksum_ec52(&nQ[pair]);
+            checksum ^= checksum_ec51(&QnP[pair]) ^ checksum_ec51(&nP[pair]);
+            checksum ^= checksum_ec51(&PnQ[pair]) ^ checksum_ec51(&nQ[pair]);
         }
     }
 
@@ -429,33 +429,33 @@ bench_scalar_8x_jobs(const bench_input_t *in, int outer_loops, int inner_loops, 
 
 static void
 pack_8x_jobs(const bench_input_t *in,
-             ec_point_52t P[NLADDER_8X],
-             ec_point_52t Q[NLADDER_8X],
-             ec_point_52t PQ[NLADDER_8X],
-             fp2_52t ixP[NLADDER_8X],
-             fp2_52t ixQ[NLADDER_8X],
-             fp2_52t ixPQ[NLADDER_8X],
-             fp2_52t A24[NLADDER_8X])
+             ec_point_51t P[NLADDER_8X],
+             ec_point_51t Q[NLADDER_8X],
+             ec_point_51t PQ[NLADDER_8X],
+             fp2_51t ixP[NLADDER_8X],
+             fp2_51t ixQ[NLADDER_8X],
+             fp2_51t ixPQ[NLADDER_8X],
+             fp2_51t A24[NLADDER_8X])
 {
     for (int pair = 0; pair < NPAIR_8X; pair++) {
         const bench_pair_t *input = &in->pair[pair];
         const int lane = 2 * pair;
 
-        P[lane] = input->P52;
-        Q[lane] = input->Q52;
-        PQ[lane] = input->PQ52;
-        ixP[lane] = input->ixP52;
-        ixQ[lane] = input->ixQ52;
-        ixPQ[lane] = input->ixPQ52;
-        A24[lane] = in->A2452;
+        P[lane] = input->P51;
+        Q[lane] = input->Q51;
+        PQ[lane] = input->PQ51;
+        ixP[lane] = input->ixP51;
+        ixQ[lane] = input->ixQ51;
+        ixPQ[lane] = input->ixPQ51;
+        A24[lane] = in->A2451;
 
-        P[lane + 1] = input->Q52;
-        Q[lane + 1] = input->P52;
-        PQ[lane + 1] = input->PQ52;
-        ixP[lane + 1] = input->ixQ52;
-        ixQ[lane + 1] = input->ixP52;
-        ixPQ[lane + 1] = input->ixPQ52;
-        A24[lane + 1] = in->A2452;
+        P[lane + 1] = input->Q51;
+        Q[lane + 1] = input->P51;
+        PQ[lane + 1] = input->PQ51;
+        ixP[lane + 1] = input->ixQ51;
+        ixQ[lane + 1] = input->ixP51;
+        ixPQ[lane + 1] = input->ixPQ51;
+        A24[lane + 1] = in->A2451;
     }
 }
 
@@ -466,15 +466,15 @@ bench_cladder8x_production_jobs(const bench_input_t *in, int outer_loops, int in
     uint64_t checksum = 0;
 
     for (int i = 0; i < outer_loops; i++) {
-        ec_point_52t P[NLADDER_8X];
-        ec_point_52t Q[NLADDER_8X];
-        ec_point_52t PQ[NLADDER_8X];
-        ec_point_52t QnP[NLADDER_8X];
-        ec_point_52t nP[NLADDER_8X];
-        fp2_52t ixP[NLADDER_8X];
-        fp2_52t ixQ[NLADDER_8X];
-        fp2_52t ixPQ[NLADDER_8X];
-        fp2_52t A24[NLADDER_8X];
+        ec_point_51t P[NLADDER_8X];
+        ec_point_51t Q[NLADDER_8X];
+        ec_point_51t PQ[NLADDER_8X];
+        ec_point_51t QnP[NLADDER_8X];
+        ec_point_51t nP[NLADDER_8X];
+        fp2_51t ixP[NLADDER_8X];
+        fp2_51t ixQ[NLADDER_8X];
+        fp2_51t ixPQ[NLADDER_8X];
+        fp2_51t A24[NLADDER_8X];
         const uint64_t start = (uint64_t)cpucycles();
 
         pack_8x_jobs(in, P, Q, PQ, ixP, ixQ, ixPQ, A24);
@@ -485,7 +485,7 @@ bench_cladder8x_production_jobs(const bench_input_t *in, int outer_loops, int in
         runs[i] = (uint64_t)cpucycles() - start;
         total += runs[i];
         for (int lane = 0; lane < NLADDER_8X; lane++) {
-            checksum ^= checksum_ec52(&QnP[lane]) ^ checksum_ec52(&nP[lane]);
+            checksum ^= checksum_ec51(&QnP[lane]) ^ checksum_ec51(&nP[lane]);
         }
     }
 
@@ -580,9 +580,9 @@ main(int argc, char **argv)
     prepare_input(&input);
 
     const uint64_t scalar_checksum = bench_scalar_production_pairs(&input, outer_loops, inner_loops, scalar_runs);
-    const uint64_t ladder2x_checksum = bench_cladder2x_production_pairs(&input, cubical_ladder2x_2x4x1x1w, &input.A52, outer_loops, inner_loops, ladder2x_runs);
-    const uint64_t fused_checksum = bench_cladder2x_production_pairs(&input, cubical_ladder2x_fused_2x4x1x1w, &input.A52, outer_loops, inner_loops, fused_runs);
-    const uint64_t direct_checksum = bench_cladder2x_production_pairs(&input, cubical_ladder2x_direct_2x4x1w, &input.A2452, outer_loops, inner_loops, direct_runs);
+    const uint64_t ladder2x_checksum = bench_cladder2x_production_pairs(&input, cubical_ladder2x_2x4x1x1w, &input.A51, outer_loops, inner_loops, ladder2x_runs);
+    const uint64_t fused_checksum = bench_cladder2x_production_pairs(&input, cubical_ladder2x_fused_2x4x1x1w, &input.A51, outer_loops, inner_loops, fused_runs);
+    const uint64_t direct_checksum = bench_cladder2x_production_pairs(&input, cubical_ladder2x_direct_2x4x1w, &input.A2451, outer_loops, inner_loops, direct_runs);
     const uint64_t scalar8_checksum = bench_scalar_8x_jobs(&input, outer_loops, inner_loops, scalar8_runs);
     const uint64_t ladder8_checksum = bench_cladder8x_production_jobs(&input, outer_loops, inner_loops, ladder8_runs);
 

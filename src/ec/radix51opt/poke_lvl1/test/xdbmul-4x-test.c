@@ -18,10 +18,10 @@ enum {
 };
 
 static void
-fp2_64to52_local(fp2_52t *dst, const fp2_t *src)
+fp2_64to51_local(fp2_51t *dst, const fp2_t *src)
 {
-    mp_64to52(&dst->re, &src->re);
-    mp_64to52(&dst->im, &src->im);
+    mp_64to51(&dst->re, &src->re);
+    mp_64to51(&dst->im, &src->im);
 }
 
 static void
@@ -55,11 +55,11 @@ static int
 prepare_vectors(ec_point_t P[XDBLMUL4_LANES],
                 ec_point_t Q[XDBLMUL4_LANES],
                 ec_point_t PmQ[XDBLMUL4_LANES],
-                ec_point_52t P52[XDBLMUL4_LANES],
-                ec_point_52t Q52[XDBLMUL4_LANES],
-                ec_point_52t PmQ52[XDBLMUL4_LANES],
-                fp2_52t A24plus[XDBLMUL4_LANES],
-                fp2_52t C24[XDBLMUL4_LANES],
+                ec_point_51t P51[XDBLMUL4_LANES],
+                ec_point_51t Q51[XDBLMUL4_LANES],
+                ec_point_51t PmQ51[XDBLMUL4_LANES],
+                fp2_51t A24plus[XDBLMUL4_LANES],
+                fp2_51t C24[XDBLMUL4_LANES],
                 ec_curve_t curve[XDBLMUL4_LANES])
 {
     ec_point_t A24;
@@ -67,8 +67,8 @@ prepare_vectors(ec_point_t P[XDBLMUL4_LANES],
     for (int lane = 0; lane < XDBLMUL4_LANES; lane++) {
         curve[lane] = CURVE_E0;
         AC_to_A24(&A24, &curve[lane]);
-        fp2_64to52_local(&A24plus[lane], &A24.x);
-        fp2_64to52_local(&C24[lane], &A24.z);
+        fp2_64to51_local(&A24plus[lane], &A24.x);
+        fp2_64to51_local(&C24[lane], &A24.z);
     }
 
     copy_ec_point_local(&P[0], &BASIS_EVEN.P);
@@ -85,9 +85,9 @@ prepare_vectors(ec_point_t P[XDBLMUL4_LANES],
     copy_ec_point_local(&PmQ[3], &BASIS_C.PmQ);
 
     for (int lane = 0; lane < XDBLMUL4_LANES; lane++) {
-        ec64to52(&P52[lane], &P[lane]);
-        ec64to52(&Q52[lane], &Q[lane]);
-        ec64to52(&PmQ52[lane], &PmQ[lane]);
+        ec64to51(&P51[lane], &P[lane]);
+        ec64to51(&Q51[lane], &Q[lane]);
+        ec64to51(&PmQ51[lane], &PmQ[lane]);
     }
 
     return 1;
@@ -102,11 +102,11 @@ run_case(const char *name,
     ec_curve_t curve[XDBLMUL4_LANES];
     ec_point_t P[XDBLMUL4_LANES], Q[XDBLMUL4_LANES], PmQ[XDBLMUL4_LANES];
     ec_point_t scalar_R[XDBLMUL4_LANES], vector_R64[XDBLMUL4_LANES];
-    ec_point_52t P52[XDBLMUL4_LANES], Q52[XDBLMUL4_LANES], PmQ52[XDBLMUL4_LANES];
-    ec_point_52t vector_R52[XDBLMUL4_LANES];
-    fp2_52t A24plus[XDBLMUL4_LANES], C24[XDBLMUL4_LANES];
+    ec_point_51t P51[XDBLMUL4_LANES], Q51[XDBLMUL4_LANES], PmQ51[XDBLMUL4_LANES];
+    ec_point_51t vector_R51[XDBLMUL4_LANES];
+    fp2_51t A24plus[XDBLMUL4_LANES], C24[XDBLMUL4_LANES];
 
-    prepare_vectors(P, Q, PmQ, P52, Q52, PmQ52, A24plus, C24, curve);
+    prepare_vectors(P, Q, PmQ, P51, Q51, PmQ51, A24plus, C24, curve);
 
     for (int lane = 0; lane < XDBLMUL4_LANES; lane++) {
         if (!xDBLMUL_bounded(&scalar_R[lane], &P[lane], k[lane], &Q[lane], l[lane],
@@ -116,13 +116,13 @@ run_case(const char *name,
         }
     }
 
-    if (!xDBLMUL_4x_4x2x1w(vector_R52, P52, k, Q52, l, PmQ52, kbits, A24plus, C24)) {
+    if (!xDBLMUL_4x_4x2x1w(vector_R51, P51, k, Q51, l, PmQ51, kbits, A24plus, C24)) {
         printf("case %s: vector xDBLMUL_4x rejected input\n", name);
         return 0;
     }
 
     for (int lane = 0; lane < XDBLMUL4_LANES; lane++) {
-        ec52to64(&vector_R64[lane], &vector_R52[lane]);
+        ec51to64(&vector_R64[lane], &vector_R51[lane]);
         if (!ec_is_equal(&scalar_R[lane], &vector_R64[lane])) {
             printf("case %s lane %d: mismatch\n", name, lane);
             return 0;

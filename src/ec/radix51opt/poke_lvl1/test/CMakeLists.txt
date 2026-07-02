@@ -86,7 +86,7 @@ target_include_directories(${LIFT_RECOVERY_4X_BENCH_TARGET} PRIVATE ${EC_POKE_LV
 target_link_libraries(${LIFT_RECOVERY_4X_BENCH_TARGET} ${EC_POKE_LVL1_TEST_LIBS})
 
 set(RADIX_SQRT_BENCH_TARGET radix-sqrt-bench_${SVARIANT_LOWER})
-add_executable(${RADIX_SQRT_BENCH_TARGET} radix-sqrt-bench.c radix52-sqrt-helper.c)
+add_executable(${RADIX_SQRT_BENCH_TARGET} radix-sqrt-bench.c radix51-sqrt-helper.c)
 target_include_directories(${RADIX_SQRT_BENCH_TARGET} PRIVATE ${EC_POKE_LVL1_TEST_INCLUDE_DIRS})
 target_link_libraries(${RADIX_SQRT_BENCH_TARGET} ${EC_POKE_LVL1_TEST_LIBS})
 

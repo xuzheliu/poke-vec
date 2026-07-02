@@ -2,7 +2,7 @@
 #define FP431_R51_VEC_H
 
 #include "fp431_r51_vec_params.h"
-#include "../include/internal.h"
+#include "../opt/include/internal.h"
 
 #include <stdint.h>
 

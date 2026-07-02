@@ -32,13 +32,13 @@ init_layout_fixture(poke_encrypt_vec_fixture_t *fixture)
     pts_mixed[5] = BASIS_EVEN.PmQ;
 
     for (int i = 0; i < 6; i++) {
-        ec64to52(&fixture->pts[i], &pts64[i]);
-        ec64to52(&fixture->pts1[i], &pts_mixed[i]);
+        ec64to51(&fixture->pts[i], &pts64[i]);
+        ec64to51(&fixture->pts1[i], &pts_mixed[i]);
     }
 
     AC_to_A24(&a24, &curve);
-    ec64to52(&fixture->EB_A24, &a24);
-    ec64to52(&fixture->EAB_A24, &a24);
+    ec64to51(&fixture->EB_A24, &a24);
+    ec64to51(&fixture->EAB_A24, &a24);
 
     fixture->omega_scalar[0] = 0x1D;
     fixture->omega_inv_scalar[0] = 0x25;
@@ -56,18 +56,18 @@ run_layout_test_once(void)
 {
     poke_encrypt_vec_fixture_t fixture;
     ec_point_t pristine_pts[6], pristine_pts1[6];
-    ec_point_52t pts[6], pts1[6], PaQ1, PaQ2;
-    ec_point_52t X[8], Y[8], XmY[8], R[8];
+    ec_point_51t pts[6], pts1[6], PaQ1, PaQ2;
+    ec_point_51t X[8], Y[8], XmY[8], R[8];
     ec_point_t scalar_paq1, scalar_paq2, scalar_r[8], vec_lane;
     digit_t k[8][7], l[8][7];
 
     init_layout_fixture(&fixture);
 
     for (int i = 0; i < 6; i++) {
-        copy_ec_point_52t_local(&pts[i], &fixture.pts[i]);
-        copy_ec_point_52t_local(&pts1[i], &fixture.pts1[i]);
-        ec52to64(&pristine_pts[i], &fixture.pts[i]);
-        ec52to64(&pristine_pts1[i], &fixture.pts1[i]);
+        copy_ec_point_51t_local(&pts[i], &fixture.pts[i]);
+        copy_ec_point_51t_local(&pts1[i], &fixture.pts1[i]);
+        ec51to64(&pristine_pts[i], &fixture.pts[i]);
+        ec51to64(&pristine_pts1[i], &fixture.pts1[i]);
     }
 
     vxadd_2x4x1x1w(&PaQ1, &PaQ2, &pts[0], &pts[1], &pts[2], &pts1[0], &pts1[1], &pts1[2]);
@@ -133,7 +133,7 @@ run_layout_test_once(void)
     }
 
     for (int i = 0; i < 8; i++) {
-        ec52to64(&vec_lane, &R[i]);
+        ec51to64(&vec_lane, &R[i]);
         if (!projective_point_equal(&vec_lane, &scalar_r[i])) {
             printf("FAIL: lane %d mismatch against scalar xDBLMUL replay\n", i);
             return 1;

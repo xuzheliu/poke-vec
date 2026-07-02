@@ -12,30 +12,30 @@ static unsigned g_xdbmul_2x4_calls;
 static unsigned g_failures;
 
 int __real_xDBLMUL_1x4x2x1w_package(xdbmul_1x4x2x1w_package_t *pack,
-                                    const ec_point_52t *P_norm,
+                                    const ec_point_51t *P_norm,
                                     const digit_t k[7],
-                                    const ec_point_52t *Q_norm,
+                                    const ec_point_51t *Q_norm,
                                     const digit_t l[7],
-                                    const ec_point_52t *PpQ_norm,
-                                    const ec_point_52t *PmQ_norm,
+                                    const ec_point_51t *PpQ_norm,
+                                    const ec_point_51t *PmQ_norm,
                                     unsigned kbits,
-                                    const fp2_52t *A_affine);
-int __real_xDBLMUL_2x4x1x1w(ec_point_52t S[2],
-                            const ec_point_52t P_norm[2],
+                                    const fp2_51t *A_affine);
+int __real_xDBLMUL_2x4x1x1w(ec_point_51t S[2],
+                            const ec_point_51t P_norm[2],
                             const digit_t k[2][7],
-                            const ec_point_52t Q_norm[2],
+                            const ec_point_51t Q_norm[2],
                             const digit_t l[2][7],
-                            const ec_point_52t PpQ_norm[2],
-                            const ec_point_52t PmQ_norm[2],
+                            const ec_point_51t PpQ_norm[2],
+                            const ec_point_51t PmQ_norm[2],
                             const unsigned kbits[2],
-                            const fp2_52t A_affine[2]);
+                            const fp2_51t A_affine[2]);
 
 static void
-curve_from_affine_A(ec_curve_t *curve, const fp2_52t *A_affine)
+curve_from_affine_A(ec_curve_t *curve, const fp2_51t *A_affine)
 {
     fp2_set_one(&curve->C);
-    mp_52to64(&curve->A.re, &A_affine->re);
-    mp_52to64(&curve->A.im, &A_affine->im);
+    mp_51to64(&curve->A.re, &A_affine->re);
+    mp_51to64(&curve->A.im, &A_affine->im);
     AC_to_A24(&curve->A24, curve);
     ec_normalize_point(&curve->A24);
     curve->is_A24_computed_and_normalized = true;
@@ -43,23 +43,23 @@ curve_from_affine_A(ec_curve_t *curve, const fp2_52t *A_affine)
 
 static int
 validate_one(const char *label,
-             const ec_point_52t *got52,
-             const ec_point_52t *P_norm,
+             const ec_point_51t *got51,
+             const ec_point_51t *P_norm,
              const digit_t k[7],
-             const ec_point_52t *Q_norm,
+             const ec_point_51t *Q_norm,
              const digit_t l[7],
-             const ec_point_52t *PmQ_norm,
+             const ec_point_51t *PmQ_norm,
              unsigned kbits,
-             const fp2_52t *A_affine)
+             const fp2_51t *A_affine)
 {
     ec_curve_t curve;
     ec_point_t P64, Q64, PmQ64, got64, want64;
 
     curve_from_affine_A(&curve, A_affine);
-    ec52to64(&P64, P_norm);
-    ec52to64(&Q64, Q_norm);
-    ec52to64(&PmQ64, PmQ_norm);
-    ec52to64(&got64, got52);
+    ec51to64(&P64, P_norm);
+    ec51to64(&Q64, Q_norm);
+    ec51to64(&PmQ64, PmQ_norm);
+    ec51to64(&got64, got51);
 
     if (!xDBLMUL_bounded(&want64, &P64, k, &Q64, l, &PmQ64, &curve, (int)kbits)) {
         printf("%s scalar oracle rejected protocol input\n", label);
@@ -74,16 +74,16 @@ validate_one(const char *label,
 
 int
 __wrap_xDBLMUL_1x4x2x1w_package(xdbmul_1x4x2x1w_package_t *pack,
-                                const ec_point_52t *P_norm,
+                                const ec_point_51t *P_norm,
                                 const digit_t k[7],
-                                const ec_point_52t *Q_norm,
+                                const ec_point_51t *Q_norm,
                                 const digit_t l[7],
-                                const ec_point_52t *PpQ_norm,
-                                const ec_point_52t *PmQ_norm,
+                                const ec_point_51t *PpQ_norm,
+                                const ec_point_51t *PmQ_norm,
                                 unsigned kbits,
-                                const fp2_52t *A_affine)
+                                const fp2_51t *A_affine)
 {
-    ec_point_52t got52;
+    ec_point_51t got51;
     int ok;
 
     ok = __real_xDBLMUL_1x4x2x1w_package(pack, P_norm, k, Q_norm, l,
@@ -94,8 +94,8 @@ __wrap_xDBLMUL_1x4x2x1w_package(xdbmul_1x4x2x1w_package_t *pack,
     }
 
     g_xdbmul_1x4_packages++;
-    if (!xDBLMUL_1x4x2x1w(&got52, pack) ||
-        !validate_one("protocol xDBLMUL_1x4x2x1w", &got52, P_norm, k,
+    if (!xDBLMUL_1x4x2x1w(&got51, pack) ||
+        !validate_one("protocol xDBLMUL_1x4x2x1w", &got51, P_norm, k,
                       Q_norm, l, PmQ_norm, kbits, A_affine)) {
         g_failures++;
     }
@@ -103,15 +103,15 @@ __wrap_xDBLMUL_1x4x2x1w_package(xdbmul_1x4x2x1w_package_t *pack,
 }
 
 int
-__wrap_xDBLMUL_2x4x1x1w(ec_point_52t S[2],
-                        const ec_point_52t P_norm[2],
+__wrap_xDBLMUL_2x4x1x1w(ec_point_51t S[2],
+                        const ec_point_51t P_norm[2],
                         const digit_t k[2][7],
-                        const ec_point_52t Q_norm[2],
+                        const ec_point_51t Q_norm[2],
                         const digit_t l[2][7],
-                        const ec_point_52t PpQ_norm[2],
-                        const ec_point_52t PmQ_norm[2],
+                        const ec_point_51t PpQ_norm[2],
+                        const ec_point_51t PmQ_norm[2],
                         const unsigned kbits[2],
-                        const fp2_52t A_affine[2])
+                        const fp2_51t A_affine[2])
 {
     int ok;
 

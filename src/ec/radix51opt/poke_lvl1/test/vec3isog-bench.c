@@ -15,24 +15,24 @@
 #define MAX_OUTER_LOOPS 200
 #define EVAL_POINTS 6
 
-typedef void (*vec3isog_fn)(ec_point_52t *R,
-                            ec_point_52t *A24,
-                            ec_point_52t *pts,
+typedef void (*vec3isog_fn)(ec_point_51t *R,
+                            ec_point_51t *A24,
+                            ec_point_51t *pts,
                             uint8_t e);
 
 typedef struct vec3isog_bench_input_t
 {
     ec_isog_odd_t isog;
     ec_point_t scalar_pts[EVAL_POINTS];
-    ec_point_52t kernel52;
-    ec_point_52t a2452;
-    ec_point_52t vec_pts[EVAL_POINTS];
+    ec_point_51t kernel51;
+    ec_point_51t a2451;
+    ec_point_51t vec_pts[EVAL_POINTS];
 } vec3isog_bench_input_t;
 
 static void
-vec_3isog_strategy_bench(ec_point_52t *R,
-                         ec_point_52t *A24,
-                         ec_point_52t *pts,
+vec_3isog_strategy_bench(ec_point_51t *R,
+                         ec_point_51t *A24,
+                         ec_point_51t *pts,
                          uint8_t e)
 {
     vec_3isog_strategy(R, A24, pts, EVAL_POINTS, e);
@@ -86,11 +86,11 @@ checksum_ec(const ec_point_t *P)
 }
 
 static uint64_t
-checksum_fp2_52(const fp2_52t *a)
+checksum_fp2_51(const fp2_51t *a)
 {
     uint64_t acc = 0;
 
-    for (int i = 0; i < FP52_LIMBS; i++) {
+    for (int i = 0; i < FP51_LIMBS; i++) {
         acc = mix_u64(acc, a->re[i]);
         acc = mix_u64(acc, a->im[i]);
     }
@@ -99,9 +99,9 @@ checksum_fp2_52(const fp2_52t *a)
 }
 
 static uint64_t
-checksum_ec52(const ec_point_52t *P)
+checksum_ec51(const ec_point_51t *P)
 {
-    return mix_u64(checksum_fp2_52(&P->X), checksum_fp2_52(&P->Z));
+    return mix_u64(checksum_fp2_51(&P->X), checksum_fp2_51(&P->Z));
 }
 
 static int
@@ -141,7 +141,7 @@ copy_points(ec_point_t *dst, const ec_point_t *src, int len)
 }
 
 static void
-copy_vec_points(ec_point_52t *dst, const ec_point_52t *src, int len)
+copy_vec_points(ec_point_51t *dst, const ec_point_51t *src, int len)
 {
     for (int i = 0; i < len; i++) {
         dst[i] = src[i];
@@ -180,10 +180,10 @@ prepare_input(vec3isog_bench_input_t *in)
     copy_point(&in->scalar_pts[5], &BASIS_C.PmQ);
 
     AC_to_A24(&a24, &in->isog.curve);
-    ec64to52(&in->kernel52, &in->isog.ker_plus);
-    ec64to52(&in->a2452, &a24);
+    ec64to51(&in->kernel51, &in->isog.ker_plus);
+    ec64to51(&in->a2451, &a24);
     for (int i = 0; i < EVAL_POINTS; i++) {
-        ec64to52(&in->vec_pts[i], &in->scalar_pts[i]);
+        ec64to51(&in->vec_pts[i], &in->scalar_pts[i]);
     }
 }
 
@@ -196,9 +196,9 @@ check_vec3isog_correctness(const vec3isog_bench_input_t *in,
     ec_curve_t scalar_image;
     ec_point_t scalar_pts[EVAL_POINTS];
     ec_point_t scalar_a24;
-    ec_point_52t vec_kernel = in->kernel52;
-    ec_point_52t vec_a24 = in->a2452;
-    ec_point_52t vec_pts[EVAL_POINTS];
+    ec_point_51t vec_kernel = in->kernel51;
+    ec_point_51t vec_a24 = in->a2451;
+    ec_point_51t vec_pts[EVAL_POINTS];
 
     copy_points(scalar_pts, in->scalar_pts, EVAL_POINTS);
     copy_vec_points(vec_pts, in->vec_pts, EVAL_POINTS);
@@ -210,7 +210,7 @@ check_vec3isog_correctness(const vec3isog_bench_input_t *in,
     for (int i = 0; i < EVAL_POINTS; i++) {
         ec_point_t got;
 
-        ec52to64(&got, &vec_pts[i]);
+        ec51to64(&got, &vec_pts[i]);
         if (!cmp_point(&scalar_pts[i], &got)) {
             fprintf(stderr, "%s correctness mismatch at eval point %d\n", name, i);
             return 0;
@@ -218,7 +218,7 @@ check_vec3isog_correctness(const vec3isog_bench_input_t *in,
     }
 
     ec_point_t got_a24;
-    ec52to64(&got_a24, &vec_a24);
+    ec51to64(&got_a24, &vec_a24);
     if (!cmp_point(&scalar_a24, &got_a24)) {
         fprintf(stderr, "%s correctness mismatch at output A24\n", name);
         return 0;
@@ -271,14 +271,14 @@ bench_vector(const vec3isog_bench_input_t *in,
     uint64_t checksum = 0;
 
     for (int i = 0; i < outer_loops; i++) {
-        ec_point_52t kernel;
-        ec_point_52t a24;
-        ec_point_52t pts[EVAL_POINTS];
+        ec_point_51t kernel;
+        ec_point_51t a24;
+        ec_point_51t pts[EVAL_POINTS];
         const uint64_t start = (uint64_t)cpucycles();
 
         for (int j = 0; j < inner_loops; j++) {
-            kernel = in->kernel52;
-            a24 = in->a2452;
+            kernel = in->kernel51;
+            a24 = in->a2451;
             copy_vec_points(pts, in->vec_pts, EVAL_POINTS);
             fn(&kernel, &a24, pts, POWER_OF_3);
         }
@@ -286,10 +286,10 @@ bench_vector(const vec3isog_bench_input_t *in,
         runs[i] = (uint64_t)cpucycles() - start;
         total += runs[i];
         for (int k = 0; k < EVAL_POINTS; k++) {
-            checksum ^= checksum_ec52(&pts[k]);
+            checksum ^= checksum_ec51(&pts[k]);
         }
-        checksum ^= checksum_ec52(&kernel);
-        checksum ^= checksum_ec52(&a24);
+        checksum ^= checksum_ec51(&kernel);
+        checksum ^= checksum_ec51(&a24);
     }
 
     return mix_u64(total, checksum);
