@@ -162,6 +162,54 @@ in this artifact.
 | sqr | `fp2_51_sqr4x2x1` | 4 | 249.85 | 62.46 | 69.20 | 0.90x |
 | sqr | `fp2_51_sqr2x2x2` | 2 | 320.55 | 160.27 | 170.78 | 0.94x |
 
+#### `fp8_51_mul` AVXSIKE-style product/fold interleaving
+
+Command:
+`taskset -c 8 ./build-opt-r51/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_51_vec 100000`
+
+Measured on 2026-07-02 from five sequential pinned-core runs before and after
+moving the upper schoolbook product terms in `fp8_51_mul` into the Montgomery
+fold window.  The baseline is the current dirty `radix51opt-gf` worktree before
+this local `fp8_51_mul` schedule change; the patch leaves the public API and
+the `Fp2` product-domain kernels unchanged.
+
+| implementation | baseline median cycles/call | interleaved median cycles/call | change |
+|---|---:|---:|---:|
+| `fp8_51_mul` | 161.62 | 159.65 | -1.22% |
+| `fp8_51_sqr` | 162.76 | 160.87 | -1.16% |
+| `fp2_51_sqr8x1x1` | 388.73 | 379.87 | -2.28% |
+| `fp2_51_sqr4x2x1` | 246.49 | 243.24 | -1.32% |
+
+#### RADIX-51 `_1rdc` / `_2rdc` AVXSIKE product-combine helpers
+
+Command:
+`taskset -c 8 ./build-opt-r51/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_51_vec 100000`
+
+Measured on 2026-07-02 on the same dirty `radix51opt-gf` worktree after the
+`fp8_51_mul` interleaving experiment above.  The baseline rows used three
+sequential pinned-core runs immediately before the helper change.  The
+AVXSIKE-helper rows first used five sequential pinned-core runs while
+`fp8_51_rdc` still shared the signed `fp8_51_rdcsgn` implementation, then five
+more after splitting `fp8_51_rdc` into a plain low-half-normalize REDC and
+leaving `fp8_51_rdc_signed` on the signed path.  This isolates the
+product-domain combine and reducer-boundary contract:
+`_2rdc` uses `mp_dblsubfast`/`mp_subaddfast`, and `_1rdc` uses `mp_mixaddsub`,
+then both call `fp8_51_rdc`.
+
+| implementation | simple signed baseline | helper + signed REDC | helper + plain REDC | change vs signed REDC | change vs baseline |
+|---|---:|---:|---:|---:|---:|
+| `fp2_51_mul8x1x1_2rdc` | 783.29 | 872.63 | 748.46 | -14.23% | -4.45% |
+| `fp2_51_mul4x2x1_1rdc` | 507.34 | 539.91 | 473.78 | -12.25% | -6.62% |
+
+The middle column shows why `fp8_51_rdc` and `fp8_51_rdc_signed` must stay
+separate for this experiment: AVXSIKE-style `mp_subaddfast`/`mp_mixaddsub`
+already performs signed carry and conditional `pR` correction, so routing it
+through `fp8_51_rdcsgn` repeats that boundary work.  The plain REDC split
+recovers the lost cycles and makes the AVXSIKE helper shape faster than the
+earlier simple signed-difference baseline, though these `_1rdc`/`_2rdc`
+baselines remain slower than the fully expanded production-style `fp2_51_mul`
+kernels.
+
 ## Layer 2: curve / cubical ladder
 
 ### Production dlog35 Weil-pair fixture

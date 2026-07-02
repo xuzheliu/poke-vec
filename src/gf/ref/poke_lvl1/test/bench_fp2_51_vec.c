@@ -167,6 +167,14 @@ main(int argc, char **argv)
     r = a;
     start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
+        fp2_51_mul8x1x1_2rdc(&r, &r, &b);
+    }
+    end = (uint64_t)cpucycles();
+    print_cycles_fp2("fp2_51_mul8x1x1_2rdc", end - start, loops, 8, checksum_vfp2(&r));
+
+    r = a;
+    start = (uint64_t)cpucycles();
+    for (int i = 0; i < loops; i++) {
         fp2_51_sqr8x1x1(&r, &r);
     }
     end = (uint64_t)cpucycles();
@@ -179,6 +187,14 @@ main(int argc, char **argv)
     }
     end = (uint64_t)cpucycles();
     print_cycles_fp2("fp2_51_mul4x2x1", end - start, loops, 4, checksum_fp8(&r4));
+
+    r4 = a4;
+    start = (uint64_t)cpucycles();
+    for (int i = 0; i < loops; i++) {
+        fp2_51_mul4x2x1_1rdc(&r4, &r4, &b4);
+    }
+    end = (uint64_t)cpucycles();
+    print_cycles_fp2("fp2_51_mul4x2x1_1rdc", end - start, loops, 4, checksum_fp8(&r4));
 
     r4 = a4;
     start = (uint64_t)cpucycles();
