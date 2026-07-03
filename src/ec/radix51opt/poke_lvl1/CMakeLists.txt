@@ -1,6 +1,8 @@
 set(SOURCE_FILES_EC_${SVARIANT_UPPER}_OPT
     ${POKE_ECX_DIR}/ec.c
     ${EC_VEC_ECX_DIR}/curve.c
+    ${EC_VEC_ECX_DIR}/cubical_ladder_vec.c
+    ${EC_VEC_ECX_DIR}/vec3isog.c
     ${EC_VEC_ECX_DIR}/biextension_vec.c
     ${EC_VEC_ECX_DIR}/dlog_weil_parallel.c
     ${ECX_DIR}/kps.c

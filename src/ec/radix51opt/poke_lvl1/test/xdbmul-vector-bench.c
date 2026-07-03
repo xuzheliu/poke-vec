@@ -44,6 +44,25 @@ typedef struct xdbmul_bench_case_t
     void (*run)(const xdbmul_vector_input_t *in, ec_point_51t out[8]);
 } xdbmul_bench_case_t;
 
+int xdbmul_bench_1x_4x2x1w(ec_point_51t *S,
+                           const ec_point_51t *P,
+                           const digit_t k[7],
+                           const ec_point_51t *Q,
+                           const digit_t l[7],
+                           const ec_point_51t *PmQ,
+                           unsigned kbits,
+                           const fp2_51t *A24plus,
+                           const fp2_51t *C24);
+int xdbmul_bench_2x_4x2x1w(ec_point_51t S[2],
+                           const ec_point_51t P[2],
+                           const digit_t k[2][7],
+                           const ec_point_51t Q[2],
+                           const digit_t l[2][7],
+                           const ec_point_51t PmQ[2],
+                           const unsigned kbits[2],
+                           const fp2_51t A24plus[2],
+                           const fp2_51t C24[2]);
+
 static int
 cmp_u64(const void *a, const void *b)
 {
@@ -243,8 +262,9 @@ run_scalar_2x(const xdbmul_vector_input_t *in, ec_point_51t out[8])
 static void
 run_xdbmul1(const xdbmul_vector_input_t *in, ec_point_51t out[8])
 {
-    xDBLMUL_1x_4x2x1w(&out[0], &in->P51[0], in->k[0], &in->Q51[0], in->l[0],
-                      &in->PmQ51[0], XDBLMUL_BENCH_BITS, &in->A24plus[0], &in->C24[0]);
+    xdbmul_bench_1x_4x2x1w(&out[0], &in->P51[0], in->k[0], &in->Q51[0], in->l[0],
+                           &in->PmQ51[0], XDBLMUL_BENCH_BITS, &in->A24plus[0],
+                           &in->C24[0]);
 }
 
 static void
@@ -258,8 +278,8 @@ run_xdbmul2(const xdbmul_vector_input_t *in, ec_point_51t out[8])
 {
     const unsigned kbits[2] = { XDBLMUL_BENCH_BITS, XDBLMUL_BENCH_BITS };
 
-    xDBLMUL_2x_4x2x1w(out, in->P51, in->k, in->Q51, in->l, in->PmQ51,
-                      kbits, in->A24plus, in->C24);
+    xdbmul_bench_2x_4x2x1w(out, in->P51, in->k, in->Q51, in->l, in->PmQ51,
+                           kbits, in->A24plus, in->C24);
 }
 
 static void

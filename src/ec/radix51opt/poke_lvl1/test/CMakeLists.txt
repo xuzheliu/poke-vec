@@ -71,7 +71,10 @@ target_include_directories(${XMUL_VECTOR_BENCH_TARGET} PRIVATE ${EC_POKE_LVL1_TE
 target_link_libraries(${XMUL_VECTOR_BENCH_TARGET} ${EC_POKE_LVL1_TEST_LIBS})
 
 set(XDBLMUL_VECTOR_BENCH_TARGET xdbmul-vector-bench_${SVARIANT_LOWER})
-add_executable(${XDBLMUL_VECTOR_BENCH_TARGET} xdbmul-vector-bench.c)
+add_executable(${XDBLMUL_VECTOR_BENCH_TARGET}
+    xdbmul-vector-bench.c
+    xdbmul-legacy-bench.c
+)
 target_include_directories(${XDBLMUL_VECTOR_BENCH_TARGET} PRIVATE ${EC_POKE_LVL1_TEST_INCLUDE_DIRS})
 target_link_libraries(${XDBLMUL_VECTOR_BENCH_TARGET} ${EC_POKE_LVL1_TEST_LIBS})
 

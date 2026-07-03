@@ -108,39 +108,6 @@ prepare_inputs(ec_point_t P[2],
 }
 
 static int
-run_1x_case(const char *name,
-            const digit_t k[NWORDS_ORDER],
-            const digit_t l[NWORDS_ORDER],
-            unsigned kbits)
-{
-    ec_curve_t curve[2];
-    ec_point_t P[2], Q[2], PmQ[2], scalar_R, vector_R64;
-    ec_point_52t P52[2], Q52[2], PmQ52[2], vector_R52;
-    fp2_52t A24plus[2], C24[2];
-
-    prepare_inputs(P, Q, PmQ, P52, Q52, PmQ52, A24plus, C24, curve);
-    if (kbits == 1) {
-        expected_kbits1_local(&scalar_R, &P[0], k, &Q[0], l, &PmQ[0]);
-    } else if (!xDBLMUL_bounded(&scalar_R, &P[0], k, &Q[0], l, &PmQ[0], &curve[0], (int)kbits)) {
-        printf("1x %s: scalar oracle rejected input\n", name);
-        return 0;
-    }
-    if (!xDBLMUL_1x_4x2x1w(&vector_R52, &P52[0], k, &Q52[0], l, &PmQ52[0],
-                           kbits, &A24plus[0], &C24[0])) {
-        printf("1x %s: vector rejected input\n", name);
-        return 0;
-    }
-
-    ec52to64(&vector_R64, &vector_R52);
-    if (!ec_is_equal(&scalar_R, &vector_R64)) {
-        printf("1x %s: mismatch\n", name);
-        return 0;
-    }
-
-    return 1;
-}
-
-static int
 run_1x4_case(const char *name,
              const digit_t k[NWORDS_ORDER],
              const digit_t l[NWORDS_ORDER],
@@ -173,44 +140,6 @@ run_1x4_case(const char *name,
     if (!ec_is_equal(&scalar_R, &vector_R64)) {
         printf("1x4 %s: mismatch\n", name);
         return 0;
-    }
-
-    return 1;
-}
-
-static int
-run_2x_case(const char *name,
-            const digit_t k[2][NWORDS_ORDER],
-            const digit_t l[2][NWORDS_ORDER],
-            const unsigned kbits[2])
-{
-    ec_curve_t curve[2];
-    ec_point_t P[2], Q[2], PmQ[2], scalar_R[2], vector_R64[2];
-    ec_point_52t P52[2], Q52[2], PmQ52[2], vector_R52[2];
-    fp2_52t A24plus[2], C24[2];
-
-    prepare_inputs(P, Q, PmQ, P52, Q52, PmQ52, A24plus, C24, curve);
-    for (int lane = 0; lane < 2; lane++) {
-        if (kbits[lane] == 1) {
-            expected_kbits1_local(&scalar_R[lane], &P[lane], k[lane], &Q[lane],
-                                  l[lane], &PmQ[lane]);
-        } else if (!xDBLMUL_bounded(&scalar_R[lane], &P[lane], k[lane], &Q[lane], l[lane],
-                                    &PmQ[lane], &curve[lane], (int)kbits[lane])) {
-            printf("2x %s lane %d: scalar oracle rejected input\n", name, lane);
-            return 0;
-        }
-    }
-    if (!xDBLMUL_2x_4x2x1w(vector_R52, P52, k, Q52, l, PmQ52, kbits, A24plus, C24)) {
-        printf("2x %s: vector rejected input\n", name);
-        return 0;
-    }
-
-    for (int lane = 0; lane < 2; lane++) {
-        ec52to64(&vector_R64[lane], &vector_R52[lane]);
-        if (!ec_is_equal(&scalar_R[lane], &vector_R64[lane])) {
-            printf("2x %s lane %d: mismatch\n", name, lane);
-            return 0;
-        }
     }
 
     return 1;
@@ -272,19 +201,10 @@ test_kats(void)
     set_small_scalar(k[1], 7);
     set_small_scalar(l[1], 5);
 
-    if (!run_1x_case("both-even", k[0], l[0], XDBLMUL_SMALL_BITS)) {
-        return 0;
-    }
-    if (!run_1x_case("both-odd", k[1], l[1], XDBLMUL_SMALL_BITS)) {
-        return 0;
-    }
     if (!run_1x4_case("both-even", k[0], l[0], XDBLMUL_SMALL_BITS)) {
         return 0;
     }
     if (!run_1x4_case("both-odd", k[1], l[1], XDBLMUL_SMALL_BITS)) {
-        return 0;
-    }
-    if (!run_2x_case("parity-mix", k, l, kbits)) {
         return 0;
     }
     if (!run_2x4_case("parity-mix", k, l, kbits)) {
@@ -298,13 +218,7 @@ test_kats(void)
     set_small_scalar(k[1], 1);
     set_small_scalar(l[1], 1);
 
-    if (!run_1x_case("kbits1", k[0], l[0], 1)) {
-        return 0;
-    }
     if (!run_1x4_case("kbits1", k[0], l[0], 1)) {
-        return 0;
-    }
-    if (!run_2x_case("kbits1", k, l, kbits)) {
         return 0;
     }
     return run_2x4_case("kbits1", k, l, kbits);
@@ -326,16 +240,8 @@ test_random(unsigned loops)
             l[lane][0] |= 2;
         }
 
-        if (!run_1x_case("random", k[0], l[0], XDBLMUL_SMALL_BITS)) {
-            printf("1x random round %u failed\n", round);
-            return 0;
-        }
         if (!run_1x4_case("random", k[0], l[0], XDBLMUL_SMALL_BITS)) {
             printf("1x4 random round %u failed\n", round);
-            return 0;
-        }
-        if (!run_2x_case("random", k, l, kbits)) {
-            printf("2x random round %u failed\n", round);
             return 0;
         }
         if (!run_2x4_case("random", k, l, kbits)) {
@@ -397,7 +303,7 @@ main(int argc, char **argv)
         return 1;
     }
 
-    printf("xDBLMUL_1x_4x2x1w / xDBLMUL_1x4x2x1w / xDBLMUL_2x_4x2x1w / xDBLMUL_2x4x1x1w correctness: PASS (%u random rounds, %u protocol-width rounds)\n",
+    printf("xDBLMUL_1x4x2x1w / xDBLMUL_2x4x1x1w correctness: PASS (%u random rounds, %u protocol-width rounds)\n",
            loops, protocol_loops);
     return 0;
 }

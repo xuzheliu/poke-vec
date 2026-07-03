@@ -90,15 +90,6 @@ void xADD_4x2x1x1w(fp8_52 *RX, fp8_52 *RZ,
                    const fp8_52 *PX, const fp8_52 *PZ,
                    const fp8_52 *QX, const fp8_52 *QZ,
                    const fp8_52 *XD, const fp8_52 *ZD);
-int xDBLMUL_1x_4x2x1w(ec_point_52t *S,
-                      const ec_point_52t *P,
-                      const digit_t k[7],
-                      const ec_point_52t *Q,
-                      const digit_t l[7],
-                      const ec_point_52t *PmQ,
-                      unsigned kbits,
-                      const fp2_52t *A24plus,
-                      const fp2_52t *C24);
 int xDBLMUL_1x4x2x1w_package(xdbmul_1x4x2x1w_package_t *pack,
                              const ec_point_52t *P_norm,
                              const digit_t k[7],
@@ -119,15 +110,6 @@ int xDBLMUL_1x4x2x1w_prepare(xdbmul_1x4x2x1w_package_t *pack,
                              const fp2_52t *C24);
 int xDBLMUL_1x4x2x1w(ec_point_52t *S,
                      const xdbmul_1x4x2x1w_package_t *pack);
-int xDBLMUL_2x_4x2x1w(ec_point_52t S[2],
-                      const ec_point_52t P[2],
-                      const digit_t k[2][7],
-                      const ec_point_52t Q[2],
-                      const digit_t l[2][7],
-                      const ec_point_52t PmQ[2],
-                      const unsigned kbits[2],
-                      const fp2_52t A24plus[2],
-                      const fp2_52t C24[2]);
 // Prepare affine inputs for xDBLMUL_2x4x1x1w. The hot kernel expects
 // P_norm, Q_norm, PpQ_norm, and PmQ_norm with Z = 1, and A_affine = A/C.
 // Callers that already have these normalized values may bypass this helper.
