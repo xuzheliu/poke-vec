@@ -215,6 +215,26 @@ bench_scalar_sqr(const fp_t *a, int inner_loops, int outer_loops)
 }
 
 static void
+bench_scalar_frommont(const fp_t *a, int inner_loops, int outer_loops)
+{
+    uint64_t runs[MAX_OUTER_LOOPS];
+    uint64_t total = 0;
+    fp_t r;
+
+    for (int i = 0; i < outer_loops; i++) {
+        const uint64_t cycles1 = (uint64_t)cpucycles();
+        for (int j = 0; j < inner_loops; j++) {
+            fp_frommont(&r, a);
+        }
+        const uint64_t cycles2 = (uint64_t)cpucycles();
+        runs[i] = cycles2 - cycles1;
+        total += runs[i];
+    }
+
+    print_result("fp_frommont", "redc", 1, runs, total, outer_loops, inner_loops, checksum_fp(&r));
+}
+
+static void
 bench_fp8_add(const fp8_52 *a, const fp8_52 *b, int inner_loops, int outer_loops)
 {
     uint64_t runs[MAX_OUTER_LOOPS];
@@ -296,6 +316,28 @@ bench_fp8_mul_self(const fp8_52 *a, int inner_loops, int outer_loops)
     }
 
     print_result("fp8_mont_mul_self", "mul", 8, runs, total, outer_loops, inner_loops, checksum_fp8(&r));
+}
+
+static void
+bench_fp8_rdc(const fp8_52 *a, const fp8_52 *b, int inner_loops, int outer_loops)
+{
+    uint64_t runs[MAX_OUTER_LOOPS];
+    uint64_t total = 0;
+    __m512i z[19];
+    fp8_52 r;
+
+    fp8_mul_product(z, a, b);
+    for (int i = 0; i < outer_loops; i++) {
+        const uint64_t cycles1 = (uint64_t)cpucycles();
+        for (int j = 0; j < inner_loops; j++) {
+            fp8_rdc(&r, z);
+        }
+        const uint64_t cycles2 = (uint64_t)cpucycles();
+        runs[i] = cycles2 - cycles1;
+        total += runs[i];
+    }
+
+    print_result("fp8_rdc", "redc", 8, runs, total, outer_loops, inner_loops, checksum_fp8(&r));
 }
 
 static void
@@ -383,6 +425,28 @@ bench_fp4_mul(const fp4_52 *a, const fp4_52 *b, int inner_loops, int outer_loops
 }
 
 static void
+bench_fp4_rdc(const fp4_52 *a, const fp4_52 *b, int inner_loops, int outer_loops)
+{
+    uint64_t runs[MAX_OUTER_LOOPS];
+    uint64_t total = 0;
+    __m512i z[19];
+    fp4_52 r;
+
+    fp4_mul_product(z, a, b);
+    for (int i = 0; i < outer_loops; i++) {
+        const uint64_t cycles1 = (uint64_t)cpucycles();
+        for (int j = 0; j < inner_loops; j++) {
+            fp4_rdc(&r, z);
+        }
+        const uint64_t cycles2 = (uint64_t)cpucycles();
+        runs[i] = cycles2 - cycles1;
+        total += runs[i];
+    }
+
+    print_result("fp4_rdc", "redc", 4, runs, total, outer_loops, inner_loops, checksum_fp4(&r));
+}
+
+static void
 bench_fp4_sqr(const fp4_52 *a, int inner_loops, int outer_loops)
 {
     uint64_t runs[MAX_OUTER_LOOPS];
@@ -447,14 +511,17 @@ main(int argc, char **argv)
     bench_scalar_sub(&a64[0], &b64[0], inner_loops, outer_loops);
     bench_scalar_mul(&a64[0], &b64[0], inner_loops, outer_loops);
     bench_scalar_sqr(&a64[0], inner_loops, outer_loops);
+    bench_scalar_frommont(&a64[0], inner_loops, outer_loops);
     bench_fp8_add(&a8, &b8, inner_loops, outer_loops);
     bench_fp8_sub(&a8, &b8, inner_loops, outer_loops);
     bench_fp8_mul(&a8, &b8, inner_loops, outer_loops);
+    bench_fp8_rdc(&a8, &b8, inner_loops, outer_loops);
     bench_fp8_mul_self(&a8, inner_loops, outer_loops);
     bench_fp8_sqr(&a8, inner_loops, outer_loops);
     bench_fp4_add(&a4, &b4, inner_loops, outer_loops);
     bench_fp4_sub(&a4, &b4, inner_loops, outer_loops);
     bench_fp4_mul(&a4, &b4, inner_loops, outer_loops);
+    bench_fp4_rdc(&a4, &b4, inner_loops, outer_loops);
     bench_fp4_sqr(&a4, inner_loops, outer_loops);
 
     return 0;

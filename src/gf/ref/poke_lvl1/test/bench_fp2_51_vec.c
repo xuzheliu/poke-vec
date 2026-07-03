@@ -61,6 +61,17 @@ checksum_fp4(const fp4_51 *a)
     return acc;
 }
 
+static uint64_t
+checksum_fp(const fp_t *a)
+{
+    uint64_t acc = 0;
+
+    for (int i = 0; i < NWORDS_FIELD; i++) {
+        acc = mix_u64(acc, (*a)[i]);
+    }
+    return acc;
+}
+
 static void
 print_cycles_unit(const char *name,
                   uint64_t cycles,
@@ -103,6 +114,8 @@ main(int argc, char **argv)
     vfp2_51 a, b, r;
     fp8_51 a4, b4, r4;
     fp4_51 a2, b2, r2;
+    __m512i z8[19], z4[19];
+    fp_t fp_r;
 
     if (argc > 1) {
         loops = atoi(argv[1]);
@@ -132,6 +145,14 @@ main(int argc, char **argv)
     uint64_t end = (uint64_t)cpucycles();
     print_cycles_fp("fp8_51_mul", end - start, loops, 8, checksum_fp8(&r4));
 
+    fp8_51_product(z8, &a4, &b4);
+    start = (uint64_t)cpucycles();
+    for (int i = 0; i < loops; i++) {
+        fp8_51_rdc(&r4, z8);
+    }
+    end = (uint64_t)cpucycles();
+    print_cycles_fp("fp8_51_rdc", end - start, loops, 8, checksum_fp8(&r4));
+
     r4 = a4;
     start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
@@ -147,6 +168,21 @@ main(int argc, char **argv)
     }
     end = (uint64_t)cpucycles();
     print_cycles_fp("fp4_51_mul", end - start, loops, 4, checksum_fp4(&r2));
+
+    fp4_51_product(z4, &a2, &b2);
+    start = (uint64_t)cpucycles();
+    for (int i = 0; i < loops; i++) {
+        fp4_51_rdc(&r2, z4);
+    }
+    end = (uint64_t)cpucycles();
+    print_cycles_fp("fp4_51_rdc", end - start, loops, 4, checksum_fp4(&r2));
+
+    start = (uint64_t)cpucycles();
+    for (int i = 0; i < loops; i++) {
+        fp_frommont(&fp_r, &a64[0].re);
+    }
+    end = (uint64_t)cpucycles();
+    print_cycles_fp("fp_ref_frommont", end - start, loops, 1, checksum_fp(&fp_r));
 
     r2 = a2;
     start = (uint64_t)cpucycles();
