@@ -1,0 +1,136 @@
+#ifndef FP431_R51_VEC_PARAMS_H
+#define FP431_R51_VEC_PARAMS_H
+
+#include <immintrin.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define FP51_LIMBS          17
+#define FP51_RADIX          51
+#define FP51_MASK           ((uint64_t)((1ULL << FP51_RADIX) - 1))
+#define FP51_VEC_MASK       _mm512_set1_epi64((long long)FP51_MASK)
+#define FP51_PACKED_WORDS   ((FP51_LIMBS + 1) / 2)
+#define FP51_PRODUCT_LIMBS  (2 * FP51_LIMBS + 1)
+#define FP51_FOLD_SHIFT     5
+#define FP51_SCALAR_WORDS   14
+#define FP51_4Wlimbs        FP51_PACKED_WORDS
+
+typedef struct {
+    __m512i limb[FP51_LIMBS];
+} fp8_51;
+
+typedef struct {
+    __m512i zmm[FP51_PACKED_WORDS];
+} fp4_51;
+
+typedef struct vfp2_51
+{
+    fp8_51 re;
+    fp8_51 im;
+} vfp2_51;
+typedef vfp2_51 vfp2_t;
+
+#define sspint int64_t
+#define spint uint64_t
+#define dpint __uint128_t
+#define sdpint __int128_t
+#define Wordlength 64
+#define Nlimbs FP51_LIMBS
+#define Radix FP51_RADIX
+#define Nbits 863
+#define Nbytes 108
+
+typedef uint64_t digit_t;
+typedef digit_t fp51_t[Nlimbs];
+
+typedef struct fp2_51t
+{
+    fp51_t re, im;
+} fp2_51t;
+
+/* p = 2^256*3^324*5^36*547-1, little-endian RADIX-51 limbs. */
+static const uint64_t P51[FP51_LIMBS] = {
+    0x0007ffffffffffffULL, 0x0007ffffffffffffULL, 0x0007ffffffffffffULL,
+    0x0007ffffffffffffULL, 0x0007ffffffffffffULL, 0x000696d5ae4139c5ULL,
+    0x0006b85a234e7a0cULL, 0x0000ee95f0489108ULL, 0x00013d926e7814ccULL,
+    0x0006e1a75fa68efaULL, 0x0003f17f1470d1fcULL, 0x0000205802c0952fULL,
+    0x00021904444282a1ULL, 0x0001eec3a91a8626ULL, 0x00018bde2bec052cULL,
+    0x0000a2464109c2baULL, 0x00004a2a22b7507cULL
+};
+
+static const uint64_t P51_X2[FP51_LIMBS] = {
+    0x0007fffffffffffeULL, 0x0007ffffffffffffULL, 0x0007ffffffffffffULL,
+    0x0007ffffffffffffULL, 0x0007ffffffffffffULL, 0x00052dab5c82738bULL,
+    0x000570b4469cf419ULL, 0x0001dd2be0912211ULL, 0x00027b24dcf02998ULL,
+    0x0005c34ebf4d1df4ULL, 0x0007e2fe28e1a3f9ULL, 0x000040b005812a5eULL,
+    0x0004320888850542ULL, 0x0003dd8752350c4cULL, 0x000317bc57d80a58ULL,
+    0x0001448c82138574ULL, 0x00009454456ea0f8ULL
+};
+
+static const uint64_t P51_X4[FP51_LIMBS] = {
+    0x0007fffffffffffcULL, 0x0007ffffffffffffULL, 0x0007ffffffffffffULL,
+    0x0007ffffffffffffULL, 0x0007ffffffffffffULL, 0x00025b56b904e717ULL,
+    0x0002e1688d39e833ULL, 0x0003ba57c1224423ULL, 0x0004f649b9e05330ULL,
+    0x0003869d7e9a3be8ULL, 0x0007c5fc51c347f3ULL, 0x000081600b0254bdULL,
+    0x00006411110a0a84ULL, 0x0007bb0ea46a1899ULL, 0x00062f78afb014b0ULL,
+    0x0002891904270ae8ULL, 0x000128a88add41f0ULL
+};
+
+static const uint64_t P51_X8[FP51_LIMBS] = {
+    0x0007fffffffffff8ULL, 0x0007ffffffffffffULL, 0x0007ffffffffffffULL,
+    0x0007ffffffffffffULL, 0x0007ffffffffffffULL, 0x0004b6ad7209ce2fULL,
+    0x0005c2d11a73d066ULL, 0x000774af82448846ULL, 0x0001ec9373c0a660ULL,
+    0x00070d3afd3477d1ULL, 0x00078bf8a3868fe6ULL, 0x000102c01604a97bULL,
+    0x0000c82222141508ULL, 0x0007761d48d43132ULL, 0x00045ef15f602961ULL,
+    0x00051232084e15d1ULL, 0x0002515115ba83e0ULL
+};
+
+/* R_51 = 2^(51*17) mod p. */
+static const uint64_t R51[FP51_LIMBS] = {
+    0x000000000000001bULL, 0x0000000000000000ULL, 0x0000000000000000ULL,
+    0x0000000000000000ULL, 0x0000000000000000ULL, 0x000617769f1ee81eULL,
+    0x00028e7e46b920a5ULL, 0x0006d62fa858b411ULL, 0x0006818e5955ce78ULL,
+    0x00063358e96eeb9dULL, 0x00058798d819da54ULL, 0x000496b7b5b043fdULL,
+    0x00075c8cccfc3904ULL, 0x0003d15d2a33d9f6ULL, 0x00063f915e1b7455ULL,
+    0x0006e29723f8765cULL, 0x00002d8e56aa82e9ULL
+};
+
+static const uint64_t ONE_51[FP51_LIMBS] = {
+    0x000000000000001bULL, 0x0000000000000000ULL, 0x0000000000000000ULL,
+    0x0000000000000000ULL, 0x0000000000000000ULL, 0x000617769f1ee81eULL,
+    0x00028e7e46b920a5ULL, 0x0006d62fa858b411ULL, 0x0006818e5955ce78ULL,
+    0x00063358e96eeb9dULL, 0x00058798d819da54ULL, 0x000496b7b5b043fdULL,
+    0x00075c8cccfc3904ULL, 0x0003d15d2a33d9f6ULL, 0x00063f915e1b7455ULL,
+    0x0006e29723f8765cULL, 0x00002d8e56aa82e9ULL
+};
+
+/* R_51^2 = 2^(2*51*17) mod p. */
+static const uint64_t R2_51[FP51_LIMBS] = {
+    0x00018567c6c72b26ULL, 0x0004eeb7c5dba60eULL, 0x0000df427ecb4c2aULL,
+    0x000597255cb26430ULL, 0x00077ef855151cb5ULL, 0x000481fee4686994ULL,
+    0x0001534302a7a12dULL, 0x00030dc417e2fe83ULL, 0x0001613debbbd5b1ULL,
+    0x000078ce084cc1c3ULL, 0x0007cfadcf4061dbULL, 0x00019ba0af87b383ULL,
+    0x00029bc2bb0b51b6ULL, 0x000422d0676bc4e8ULL, 0x00034a5e3b1b8594ULL,
+    0x000226d7346650c7ULL, 0x00003a2ba9b79d91ULL
+};
+
+/* 2^(2*64*14 - 51*17) mod p: converts R_51 values to scalar R_64 values. */
+static const uint64_t montRdiv51[FP51_SCALAR_WORDS] = {
+    0x6e74ff65eeaf2b1bULL, 0x0000000000000000ULL, 0x0000000000000000ULL,
+    0x0000000000000000ULL, 0x05e2b5e38c08530fULL, 0x6da80cbf80954a15ULL,
+    0x31813ec289f3e612ULL, 0xed50493de7aa642aULL, 0xb5274555e3ce6a16ULL,
+    0x59c91f53ecde0d3cULL, 0x5f0d7e8c514aa7d1ULL, 0x395a432ad7d9aa21ULL,
+    0x0fc394e881e8fe3bULL, 0x000000002174b725ULL
+};
+
+/* 2^(51*17) mod p: converts scalar R_64 values to RADIX-51 Montgomery limbs. */
+static const uint64_t montRmul51[FP51_SCALAR_WORDS] = {
+    0x000000000000001bULL, 0x0000000000000000ULL, 0x0000000000000000ULL,
+    0x0000000000000000ULL, 0x82970bbb4f8f740fULL, 0x0b16822a39f91ae4ULL,
+    0x8e5955ce78dac5f5ULL, 0x319ac74b775cee81ULL, 0x87fb61e636067695ULL,
+    0xcfc390492d6f6b60ULL, 0xae9519ecfb75c8ccULL, 0x98fe45786dd155e8ULL,
+    0x82e9dc52e47f0ecbULL, 0x000000002d8e56aaULL
+};
+
+#endif

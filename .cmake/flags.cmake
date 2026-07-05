@@ -29,7 +29,10 @@ else()
 		set(STRICT_OPTIONS_C "${STRICT_OPTIONS_C} -O3")
 	endif()
 	list(FIND POKE_ACTIVE_VARIANTS poke_lvl1 POKE_LVL1_ACTIVE_INDEX)
-	if (POKE_BUILD_TYPE STREQUAL "opt" OR NOT POKE_LVL1_ACTIVE_INDEX EQUAL -1)
+	if (POKE_BUILD_TYPE STREQUAL "opt" OR
+	    POKE_BUILD_TYPE STREQUAL "radix51optp648" OR
+	    POKE_BUILD_TYPE STREQUAL "radix51optp863" OR
+	    NOT POKE_LVL1_ACTIVE_INDEX EQUAL -1)
 		set(STRICT_OPTIONS_C "${STRICT_OPTIONS_C} -march=native -mtune=native")
 	endif()
 	set(STRICT_OPTIONS_C "${STRICT_OPTIONS_C} -std=c99 -Wno-error=strict-prototypes -fvisibility=hidden -funroll-loops -Wno-error=implicit-function-declaration -Wno-error=attributes")
