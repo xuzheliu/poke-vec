@@ -51,6 +51,18 @@ fp2_51_lt_2p(const fp2_51t *x)
 }
 
 static int
+check_fp2_lanes_lt_2p(const fp2_51t out[8], int lanes, const char *label)
+{
+    for (int lane = 0; lane < lanes; lane++) {
+        if (!fp2_51_lt_2p(&out[lane])) {
+            printf("[FAIL] %s lane%d output not below 2p\n", label, lane);
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int
 main_case(void)
 {
     fp2_t a64, b64, expected;
@@ -66,11 +78,11 @@ main_case(void)
     for (int lane = 0; lane < 8; lane++) {
         a51[lane] = a51[0];
         b51[lane] = b51[0];
-        for (int add = 0; add < (lane & 3); add++) {
+        for (int add = 0; add < (lane & 7); add++) {
             fp51_add_p_raw(&a51[lane].re);
             fp51_add_p_raw(&a51[lane].im);
         }
-        for (int add = 0; add < ((lane + 1) & 3); add++) {
+        for (int add = 0; add < ((lane + 1) & 7); add++) {
             fp51_add_p_raw(&b51[lane].re);
             fp51_add_p_raw(&b51[lane].im);
         }
@@ -88,11 +100,17 @@ main_case(void)
     if (!r51_check_fp2(&expected, &out51[7], "dirty mul8x1x1 lane7")) {
         return 0;
     }
+    if (!check_fp2_lanes_lt_2p(out51, 8, "dirty mul8x1x1")) {
+        return 0;
+    }
 
     fp2_51_sqr8x1x1(&vr, &va);
     r51_unpack_vfp2(out51, &vr);
     fp2_sqr(&expected, &a64);
     if (!r51_check_fp2(&expected, &out51[3], "dirty sqr8x1x1 lane3")) {
+        return 0;
+    }
+    if (!check_fp2_lanes_lt_2p(out51, 8, "dirty sqr8x1x1")) {
         return 0;
     }
 
@@ -106,10 +124,22 @@ main_case(void)
         if (!r51_check_fp2(&expected, &out51[lane], "dirty mul4x2x1")) {
             return 0;
         }
-        if (!fp2_51_lt_2p(&out51[lane])) {
-            printf("[FAIL] dirty mul4x2x1 lane%d output not below 2p\n", lane);
+    }
+    if (!check_fp2_lanes_lt_2p(out51, 4, "dirty mul4x2x1")) {
+        return 0;
+    }
+
+    fp2_51_sqr4x2x1(&vr4, &va4);
+    r51_unpack_fp2_4x2(out51, &vr4);
+
+    fp2_sqr(&expected, &a64);
+    for (int lane = 0; lane < 4; lane++) {
+        if (!r51_check_fp2(&expected, &out51[lane], "dirty sqr4x2x1")) {
             return 0;
         }
+    }
+    if (!check_fp2_lanes_lt_2p(out51, 4, "dirty sqr4x2x1")) {
+        return 0;
     }
 
     return 1;

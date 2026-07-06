@@ -468,6 +468,65 @@ four-run sample.  The mixed compute+writeback row still fluctuates more, but
 the staged `theta_chain_compute1x` sub-benchmark supports keeping these two
 additional lazy Hadamard sites.
 
+## LV3 8P Experiment Track
+
+Keep the "8P producer / 8P consumer" work as a separate experiment track until
+LV5 has the same low-level field shape as `radix51opt` and `r51p648`.  In the
+committed LV3-style shape, `fp2_mul_8x1x1w`, `fp2_sqr_8x1x1w`,
+`fp2_mul_4x2x1w`, and `fp2_sqr_4x2x1w` consume dirty `< 8p>` inputs directly:
+the multiply pre-adds can reach `< 16p>`, the square pre-subtraction uses
+`sub_add8p`, and the Montgomery REDC reset brings the actual products back to
+the normal lazy field range.  The existing `poke_lvl1` dirty-input tests check
+this for both `8x1x1w` and `4x2x1w`.
+
+The current LV5 `r51p863` implementation is intentionally not yet treated as
+equivalent to that shape.  Its default `fp2_51_mul8x1x1`,
+`fp2_51_sqr8x1x1`, `fp2_51_mul4x2x1`, and `fp2_51_sqr4x2x1` entry paths still
+perform `cond_sub4p` followed by `cond_sub2p` on their inputs before the main
+schedule.  That makes them correctness-tolerant of `< 8p>` inputs, but it is
+not the same contract as LV3/radix51opt because the caller-visible lazy range is
+hidden by an eager entry tightening.  Before deleting more HD/EC strict wrappers
+in LV5, first remove or replace those entry reductions with the LV3/radix51opt
+schedule and keep the boundary tests below green.
+
+The useful "8P output" candidates are the upper linear producers, not a new
+public `fp2_mul` or `fp2_sqr` API:
+
+- ProductToTheta 2x and 4x linear tails can accumulate four `< 2p>` product
+  terms with raw additions: `< 2p>`, then `< 4p>`, then `< 6p>`, then `< 8p>`.
+  The method is simply to omit the final `lt8p_to_lt2p` wrapper when the next
+  consumer is an immediate `fp2_sqr_8x1x1w` or `fp2_sqr_4x2x1w`; keep the
+  public ProductToTheta wrappers strict.
+- Generic/theta Hadamard layers can expose `< 8p>` only when both layers are
+  intentionally lazy.  The first layer uses raw add and `sub_add2p`, producing
+  `< 4p>`; the second layer then uses raw add and `sub_add4p`, producing
+  `< 8p>`.  This is the "just missing `cond_sub2p`" case.  It must stay local
+  to call sites whose next operation is a tested REDC reset.
+- The first chain/gluing handoff and the final splitting row sums are candidates
+  for the same treatment, but they should be tested as handoff shapes rather
+  than inferred only from the low-level field tests.  Current LV5 failures when
+  deleting `theta_reduce_lt8p_to_lt2p` show that these boundaries are still
+  coupled to surrounding schedule details.
+- `jac_addcomponents_4x2x1w` is a smaller `< 4p>` version of the same idea:
+  `lambda` and `gamma` can feed the following `fp2_sqr_4x2x1w` or
+  `fp2_mul_4x2x1w` directly, while the public `U/V/W` outputs remain strict.
+
+The LV5 boundary regression now records the experiment without changing the
+production boundary contract:
+
+- dirty `< 8p>` inputs are consumed by `fp2_mul_8x1x1w` /
+  `fp2_sqr_8x1x1w` and by `fp2_mul_4x2x1w` / `fp2_sqr_4x2x1w`;
+- four-term raw sums that actually exercise the high `< 8p>` range are consumed
+  by both the `8x1x1w` and `4x2x1w` square paths; and
+- the ProductToTheta 2x lazy shape is compared against the public strict wrapper
+  before its immediate square.
+
+This track is an optimization target, not the current LV5 rule.  If a later
+change removes a strict HD/EC wrapper, it should state which producer above
+created the `< 8p>` value, which `fp2_*` REDC consumer immediately resets it,
+and which regression proves both the high-range bound and the scalar-oracle
+equivalence.
+
 ## Range Model
 
 Track each vector field component as an interval `[0, Bp)`.

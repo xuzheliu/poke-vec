@@ -183,12 +183,14 @@ r51_unpack_fp2_4x2(fp2_51t out[4], const fp8_51 *packed)
 static void
 r51_pack_fp2_2x2(fp4_51 *packed, const fp2_51t *high, const fp2_51t *low)
 {
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < FP51_PACKED_WORDS; i++) {
+        const int hi = i + FP51_PACKED_WORDS;
+
         packed->zmm[i] = _SET(
-            (i + 5 < FP51_LIMBS ? high->im[i + 5] : 0), high->im[i],
-            (i + 5 < FP51_LIMBS ? high->re[i + 5] : 0), high->re[i],
-            (i + 5 < FP51_LIMBS ? low->im[i + 5] : 0), low->im[i],
-            (i + 5 < FP51_LIMBS ? low->re[i + 5] : 0), low->re[i]);
+            (hi < FP51_LIMBS ? high->im[hi] : 0), high->im[i],
+            (hi < FP51_LIMBS ? high->re[hi] : 0), high->re[i],
+            (hi < FP51_LIMBS ? low->im[hi] : 0), low->im[i],
+            (hi < FP51_LIMBS ? low->re[hi] : 0), low->re[i]);
     }
 }
 

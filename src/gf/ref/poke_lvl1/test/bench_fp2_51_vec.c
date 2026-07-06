@@ -52,7 +52,7 @@ checksum_fp4(const fp4_51 *a)
     uint64_t acc = 0;
     uint64_t lane[8];
 
-    for (int i = 0; i < 5; i++) {
+    for (int i = 0; i < FP51_PACKED_WORDS; i++) {
         _mm512_storeu_si512((void *)lane, a->zmm[i]);
         for (int j = 0; j < 8; j++) {
             acc = mix_u64(acc, lane[j]);
@@ -114,7 +114,7 @@ main(int argc, char **argv)
     vfp2_51 a, b, r;
     fp8_51 a4, b4, r4;
     fp4_51 a2, b2, r2;
-    __m512i z8[19], z4[19];
+    __m512i z8[FP51_PRODUCT_LIMBS], z4[FP51_PRODUCT_LIMBS];
     fp_t fp_r;
 
     if (argc > 1) {

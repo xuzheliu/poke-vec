@@ -31,9 +31,9 @@ pack_dirty(fp8_51 *v, uint64_t seed, unsigned off)
 }
 
 static void
-copy_prod(__m512i dst[19], const __m512i src[19])
+copy_prod(__m512i dst[FP51_PRODUCT_LIMBS], const __m512i src[FP51_PRODUCT_LIMBS])
 {
-    for (int i = 0; i < 19; i++) {
+    for (int i = 0; i < FP51_PRODUCT_LIMBS; i++) {
         dst[i] = src[i];
     }
 }
@@ -58,9 +58,9 @@ same_mod(const fp8_51 *a, const fp8_51 *b, const char *label)
 }
 
 static int
-check_rdc(__m512i z[19], const char *label)
+check_rdc(__m512i z[FP51_PRODUCT_LIMBS], const char *label)
 {
-    __m512i tmp[19];
+    __m512i tmp[FP51_PRODUCT_LIMBS];
     fp8_51 ref, got;
 
     fp8_51_rdc_signed(&ref, z);
@@ -74,7 +74,8 @@ static int
 run_case(uint64_t seed)
 {
     fp8_51 a0, a1, b0, b1, as, bs;
-    __m512i tt1[19], tt2[19], tt3[19], z[19];
+    __m512i tt1[FP51_PRODUCT_LIMBS], tt2[FP51_PRODUCT_LIMBS];
+    __m512i tt3[FP51_PRODUCT_LIMBS], z[FP51_PRODUCT_LIMBS];
     int ok = 1;
 
     pack_dirty(&a0, seed ^ 0x243f6a8885a308d3ULL, 0);
@@ -85,12 +86,12 @@ run_case(uint64_t seed)
     fp8_51_product(tt1, &a0, &b0);              // tt1 = a0*b0
     fp8_51_product(tt2, &a1, &b1);              // tt2 = a1*b1
 
-    for (int i = 0; i < 19; i++) {
+    for (int i = 0; i < FP51_PRODUCT_LIMBS; i++) {
         z[i] = VSUB(tt1[i], tt2[i]);            // z = tt1 - tt2, signed limbs
     }
     ok &= check_rdc(z, "tt1-tt2");
 
-    for (int i = 0; i < 19; i++) {
+    for (int i = 0; i < FP51_PRODUCT_LIMBS; i++) {
         z[i] = VSUB(tt2[i], tt1[i]);            // z = tt2 - tt1, opposite sign
     }
     ok &= check_rdc(z, "tt2-tt1");
@@ -99,7 +100,7 @@ run_case(uint64_t seed)
     fp8_51_add_raw(&bs, &b0, &b1);
     fp8_51_product(tt3, &as, &bs);              // tt3 = (a0+a1)(b0+b1)
 
-    for (int i = 0; i < 19; i++) {
+    for (int i = 0; i < FP51_PRODUCT_LIMBS; i++) {
         z[i] = VSUB(VSUB(tt3[i], tt1[i]), tt2[i]);
     }
     ok &= check_rdc(z, "sum-tt1-tt2");

@@ -10,6 +10,8 @@
 #define FP51_RADIX   51
 #define FP51_MASK    ((uint64_t)((1ULL << FP51_RADIX) - 1))
 #define FP51_VEC_MASK _mm512_set1_epi64((long long)FP51_MASK)
+#define FP51_PACKED_WORDS ((FP51_LIMBS + 1) / 2)
+#define FP51_PRODUCT_LIMBS (2 * FP51_LIMBS + 1)
 #define FP51_4Wlimbs 4
 
 typedef struct {

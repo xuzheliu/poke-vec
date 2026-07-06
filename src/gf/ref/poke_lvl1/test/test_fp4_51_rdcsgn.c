@@ -81,7 +81,8 @@ run_case(uint64_t seed)
 {
     fp4_51 a0, a1, b0, b1, as, bs, got;
     fp_t a064[4], a164[4], b064[4], b164[4], expected[4];
-    __m512i tt1[19], tt2[19], tt3[19], z[19];
+    __m512i tt1[FP51_PRODUCT_LIMBS], tt2[FP51_PRODUCT_LIMBS];
+    __m512i tt3[FP51_PRODUCT_LIMBS], z[FP51_PRODUCT_LIMBS];
     int ok = 1;
 
     pack_dirty(&a0, a064, seed ^ 0x243f6a8885a308d3ULL, 0);
@@ -92,14 +93,14 @@ run_case(uint64_t seed)
     fp4_51_product(tt1, &a0, &b0);
     fp4_51_product(tt2, &a1, &b1);
 
-    for (int i = 0; i < 19; i++) {
+    for (int i = 0; i < FP51_PRODUCT_LIMBS; i++) {
         z[i] = VSUB(tt1[i], tt2[i]);
     }
     fp4_51_rdcsgn(&got, z);
     expect_diff(expected, a064, b064, a164, b164);
     ok &= same_fp4(&got, expected, "tt1-tt2");
 
-    for (int i = 0; i < 19; i++) {
+    for (int i = 0; i < FP51_PRODUCT_LIMBS; i++) {
         z[i] = VSUB(tt2[i], tt1[i]);
     }
     fp4_51_rdcsgn(&got, z);
@@ -109,7 +110,7 @@ run_case(uint64_t seed)
     fp4_51_add_raw(&as, &a0, &a1);
     fp4_51_add_raw(&bs, &b0, &b1);
     fp4_51_product(tt3, &as, &bs);
-    for (int i = 0; i < 19; i++) {
+    for (int i = 0; i < FP51_PRODUCT_LIMBS; i++) {
         z[i] = VSUB(VSUB(tt3[i], tt1[i]), tt2[i]);
     }
     fp4_51_rdcsgn(&got, z);

@@ -154,22 +154,6 @@ target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar PRIVATE
 add_test(poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar
     poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar 32)
 
-add_executable(poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar_fips test_fp8_vec_scalar.c)
-target_link_libraries(poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar_fips ${LIB_GF_${SVARIANT_UPPER}})
-target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar_fips PRIVATE
-    ${INC_GF}
-    ${INC_GF_${SVARIANT_UPPER}}
-    ${INC_GF_VEC_POKE_LVL1}
-    ${PROJECT_SOURCE_DIR}/src/ec/opt/include
-    ${PROJECT_SOURCE_DIR}/src/ec/ref/include
-    ${INC_COMMON}
-    ${INC_PRECOMP_${SVARIANT_UPPER}}
-    ${INC_PUBLIC}
-)
-
-add_test(poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar_fips
-    poke_test_gf_${SVARIANT_LOWER}_fp8_vec_scalar_fips 32)
-
 add_executable(poke_test_gf_${SVARIANT_LOWER}_fp2_2x4x1_vec_scalar test_fp2_2x4x1_vec_scalar.c)
 target_link_libraries(poke_test_gf_${SVARIANT_LOWER}_fp2_2x4x1_vec_scalar ${LIB_GF_${SVARIANT_UPPER}})
 target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp2_2x4x1_vec_scalar PRIVATE
@@ -279,22 +263,6 @@ target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar PRIVATE
 
 add_test(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar
     poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar 32)
-
-add_executable(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar_fips test_fp4_vec_scalar.c)
-target_link_libraries(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar_fips ${LIB_GF_${SVARIANT_UPPER}})
-target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar_fips PRIVATE
-    ${INC_GF}
-    ${INC_GF_${SVARIANT_UPPER}}
-    ${INC_GF_VEC_POKE_LVL1}
-    ${PROJECT_SOURCE_DIR}/src/ec/opt/include
-    ${PROJECT_SOURCE_DIR}/src/ec/ref/include
-    ${INC_COMMON}
-    ${INC_PRECOMP_${SVARIANT_UPPER}}
-    ${INC_PUBLIC}
-)
-
-add_test(poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar_fips
-    poke_test_gf_${SVARIANT_LOWER}_fp4_vec_scalar_fips 32)
 
 add_executable(poke_bench_gf_${SVARIANT_LOWER}_fp4_mont_fips bench_fp4_mont.c)
 target_link_libraries(poke_bench_gf_${SVARIANT_LOWER}_fp4_mont_fips ${LIB_GF_${SVARIANT_UPPER}})

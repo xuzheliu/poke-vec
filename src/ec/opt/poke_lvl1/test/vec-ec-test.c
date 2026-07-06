@@ -175,14 +175,6 @@ cmp_point(const ec_point_t *a, const ec_point_t *b)
     return fp2_is_zero(&lhs);
 }
 
-static int cmp_fp2_value(const fp2_t *a, const fp2_t *b)
-{
-    fp2_t diff;
-
-    fp2_sub(&diff, a, b);
-    return fp2_is_zero(&diff);
-}
-
 /**
  * @brief Print an ec_point_t for debugging
  */
@@ -458,112 +450,6 @@ static int test_pack_unpack_roundtrip(void)
         printf("PASS\n");
     }
     return pass;
-}
-
-static int test_fp2_4x2x1_mul_sanity(void)
-{
-    printf("  Testing fp2_mul_4x2x1w sanity... ");
-
-    fp2_t a64[4], b64[4], scalar_out[4], vec_out64[4];
-    fp2_copy(&a64[0], &BASIS_EVEN.P.x);
-    fp2_copy(&a64[1], &BASIS_EVEN.Q.x);
-    fp2_copy(&a64[2], &BASIS_C.P.x);
-    fp2_copy(&a64[3], &BASIS_C.Q.x);
-    fp2_copy(&b64[0], &BASIS_C.P.x);
-    fp2_copy(&b64[1], &BASIS_C.Q.x);
-    fp2_copy(&b64[2], &BASIS_EVEN.P.x);
-    fp2_copy(&b64[3], &BASIS_EVEN.Q.x);
-
-    fp2_52t a52[4], b52[4];
-    for (int i = 0; i < 4; i++) {
-        fp2_mul(&scalar_out[i], &a64[i], &b64[i]);
-        fp2_64to52(&a52[i], &a64[i]);
-        fp2_64to52(&b52[i], &b64[i]);
-    }
-
-    fp8_52 va, vb, vr;
-    pack_fp2_4x2x1_local(&va, &a52[0], &a52[1], &a52[2], &a52[3]);
-    pack_fp2_4x2x1_local(&vb, &b52[0], &b52[1], &b52[2], &b52[3]);
-    fp2_mul_4x2x1w(&vr, &va, &vb);
-
-    fp2_52t out52[4];
-    unpack_fp2_4x2x1_local(&out52[0], &out52[1], &out52[2], &out52[3], &vr);
-
-    for (int i = 0; i < 4; i++) {
-        fp2_52to64(&vec_out64[i], &out52[i]);
-        if (!cmp_fp2_value(&scalar_out[i], &vec_out64[i])) {
-            printf("FAIL (lane %d)\n", i);
-            printf("    scalar re[0]=0x%016llx, vec re[0]=0x%016llx\n",
-                   (unsigned long long)scalar_out[i].re[0],
-                   (unsigned long long)vec_out64[i].re[0]);
-            return 0;
-        }
-    }
-
-    fp2_t one_minus_one;
-    fp_set_one(&one_minus_one.re);
-    fp_sub(&one_minus_one.im, (fp_t *)&ZERO, (fp_t *)&ONE);
-    for (int i = 0; i < 4; i++) {
-        fp2_copy(&a64[i], &one_minus_one);
-        fp2_copy(&b64[i], &one_minus_one);
-        fp2_mul(&scalar_out[i], &a64[i], &b64[i]);
-        fp2_64to52(&a52[i], &a64[i]);
-        fp2_64to52(&b52[i], &b64[i]);
-    }
-
-    pack_fp2_4x2x1_local(&va, &a52[0], &a52[1], &a52[2], &a52[3]);
-    pack_fp2_4x2x1_local(&vb, &b52[0], &b52[1], &b52[2], &b52[3]);
-    fp2_mul_4x2x1w(&vr, &va, &vb);
-    unpack_fp2_4x2x1_local(&out52[0], &out52[1], &out52[2], &out52[3], &vr);
-
-    for (int i = 0; i < 4; i++) {
-        fp2_52to64(&vec_out64[i], &out52[i]);
-        if (!cmp_fp2_value(&scalar_out[i], &vec_out64[i])) {
-            printf("FAIL (carry-heavy lane %d)\n", i);
-            return 0;
-        }
-    }
-
-    printf("PASS\n");
-    return 1;
-}
-
-static int test_fp2_4x2x1_sqr_sanity(void)
-{
-    printf("  Testing fp2_sqr_4x2x1w sanity... ");
-
-    fp2_t a64[4], scalar_out[4], vec_out64[4];
-    fp2_copy(&a64[0], &BASIS_EVEN.P.x);
-    fp2_copy(&a64[1], &BASIS_EVEN.Q.x);
-    fp2_copy(&a64[2], &BASIS_C.P.x);
-    fp2_copy(&a64[3], &BASIS_C.Q.x);
-
-    fp2_52t a52[4];
-    for (int i = 0; i < 4; i++) {
-        fp2_sqr(&scalar_out[i], &a64[i]);
-        fp2_64to52(&a52[i], &a64[i]);
-    }
-
-    fp8_52 va, vr;
-    pack_fp2_4x2x1_local(&va, &a52[0], &a52[1], &a52[2], &a52[3]);
-    fp2_sqr_4x2x1w(&vr, &va);
-
-    fp2_52t out52[4];
-    unpack_fp2_4x2x1_local(&out52[0], &out52[1], &out52[2], &out52[3], &vr);
-
-    for (int i = 0; i < 4; i++) {
-        fp2_52to64(&vec_out64[i], &out52[i]);
-        if (!cmp_fp2_value(&scalar_out[i], &vec_out64[i])) {
-            printf("FAIL (lane %d)\n", i);
-            printf("    scalar im[0]=0x%016llx, vec im[0]=0x%016llx\n",
-                   (unsigned long long)scalar_out[i].im[0],
-                   (unsigned long long)vec_out64[i].im[0]);
-            return 0;
-        }
-    }
-
-    printf("PASS\n");
-    return 1;
 }
 
 // ============================================================================
@@ -1034,7 +920,7 @@ static int test_xMUL_8x1x1x1w(int round)
     ec_point_52t vec_out[8];
     fp2_52t A24plus[8];
     fp2_52t C24[8];
-    digit_t scalar[8][7];
+    digit_t scalar[8][NWORDS_ORDER];
     int pass = 1;
 
     AC_to_A24(&A24, &curve);
@@ -1083,7 +969,7 @@ static int test_xMUL_8x1x1x1w(int round)
 
 static int test_xMULv3_4x2x1x1w(int round)
 {
-    enum { XMULV3_BITS = 64 * 7 };
+    enum { XMULV3_BITS = 64 * NWORDS_ORDER };
     printf("  Testing xMULv3_4x2x1x1w vs xMULv3...\n");
 
     uint64_t seed_w = UINT64_C(0x7e11c0d97a42f531) ^ (uint64_t)(round + 1);
@@ -1107,7 +993,8 @@ static int test_xMULv3_4x2x1x1w(int round)
     ec_point_t scalar_k1[4];
     for (int lane = 0; lane < 4; lane++) {
         const digit_t *lane_scalar = (lane == 0 || lane == 2) ? omega_scalar : omega_inv_scalar;
-        xMULv3(&scalar_k[lane], &scalar_k1[lane], &scalar_in[lane], lane_scalar, 7, &curve);
+        xMULv3(&scalar_k[lane], &scalar_k1[lane], &scalar_in[lane],
+               lane_scalar, NWORDS_ORDER, &curve);
     }
 
     ec_point_52t vec_in[4];
@@ -1530,7 +1417,7 @@ static int test_biscalar_8x(int round)
     AC_to_A24(&A24_1, &curve1);
     AC_to_A24(&A24_2, &curve2);
 
-    digit_t k[8][7], l[8][7];
+    digit_t k[8][NWORDS_ORDER], l[8][NWORDS_ORDER];
     for (int i = 0; i < 8; i++) {
         uint64_t seed_k = UINT64_C(0x31a6e592f7c84bbd) ^ (uint64_t)((round + 1) * 19 + i);
         uint64_t seed_l = UINT64_C(0x4f9183ac62de10e7) ^ (uint64_t)((round + 1) * 23 + i);
@@ -1622,13 +1509,11 @@ int main(int argc, char *argv[])
     printf("--- Preliminary Conversion Tests ---\n");
     int conv_pass = test_conversion_roundtrip();
     int pack_pass = test_pack_unpack_roundtrip();
-    int fp2_4x2_mul_pass = test_fp2_4x2x1_mul_sanity();
-    int fp2_4x2_sqr_pass = test_fp2_4x2x1_sqr_sanity();
     int strategy_pass = test_3isog_strategy_walker();
     int eval_width_pass = test_3isog_lower_width_eval_kernels();
     printf("\n");
-    
-    int all_pass = conv_pass && pack_pass && fp2_4x2_mul_pass && fp2_4x2_sqr_pass && strategy_pass && eval_width_pass;
+
+    int all_pass = conv_pass && pack_pass && strategy_pass && eval_width_pass;
     int test_results[9] = {0};  // Count passes for each test
     
     for (int round = 0; round < loops; round++) {
