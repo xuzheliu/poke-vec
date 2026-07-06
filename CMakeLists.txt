@@ -27,8 +27,8 @@ endif()
 if (NOT DEFINED POKE_BUILD_TYPE)
     set(POKE_BUILD_TYPE "ref")
 endif()
-set(POKE_BUILD_TYPE "${POKE_BUILD_TYPE}" CACHE STRING "Implementation family: ref, opt, broadwell, radix51opt, radix51optp648, or radix51optp863.")
-set_property(CACHE POKE_BUILD_TYPE PROPERTY STRINGS ref opt broadwell radix51opt radix51optp648 radix51optp863)
+set(POKE_BUILD_TYPE "${POKE_BUILD_TYPE}" CACHE STRING "Implementation family: ref, opt, broadwell, radix51opt, r51p648, or r51p863.")
+set_property(CACHE POKE_BUILD_TYPE PROPERTY STRINGS ref opt broadwell radix51opt r51p648 r51p863)
 if(POKE_BUILD_TYPE STREQUAL "radix51opt" AND NOT POKE_LVL1_GF_BACKEND STREQUAL "radix51opt")
     message(STATUS "POKE_BUILD_TYPE=radix51opt selects POKE_LVL1_GF_BACKEND=radix51opt")
     set(POKE_LVL1_GF_BACKEND "radix51opt" CACHE STRING
@@ -47,13 +47,13 @@ foreach(SVARIANT ${POKE_ACTIVE_VARIANTS})
         message(FATAL_ERROR "Unsupported variant '${SVARIANT}'. Supported variants: ${POKE_SUPPORTED_VARIANTS}")
     endif()
 endforeach()
-if(POKE_BUILD_TYPE STREQUAL "radix51optp648" AND
+if(POKE_BUILD_TYPE STREQUAL "r51p648" AND
    NOT POKE_ACTIVE_VARIANTS STREQUAL "poke_lvl3")
-    message(FATAL_ERROR "POKE_BUILD_TYPE=radix51optp648 requires -DPOKE_ACTIVE_VARIANTS=poke_lvl3")
+    message(FATAL_ERROR "POKE_BUILD_TYPE=r51p648 requires -DPOKE_ACTIVE_VARIANTS=poke_lvl3")
 endif()
-if(POKE_BUILD_TYPE STREQUAL "radix51optp863" AND
+if(POKE_BUILD_TYPE STREQUAL "r51p863" AND
    NOT POKE_ACTIVE_VARIANTS STREQUAL "poke_lvl5")
-    message(FATAL_ERROR "POKE_BUILD_TYPE=radix51optp863 requires -DPOKE_ACTIVE_VARIANTS=poke_lvl5")
+    message(FATAL_ERROR "POKE_BUILD_TYPE=r51p863 requires -DPOKE_ACTIVE_VARIANTS=poke_lvl5")
 endif()
 set(SVARIANT_S ${POKE_ACTIVE_VARIANTS})
 message(STATUS "Active variants: ${SVARIANT_S}")
