@@ -100,6 +100,31 @@ poke_lvl5_set_test_labels(poke-encrypt-full-diff.test "poke;poke_lvl5;vector;ful
 poke_lvl5_add_opt_test(poke-encrypt-comparison.test poke-encrypt-comparison.c 1)
 poke_lvl5_set_test_labels(poke-encrypt-comparison.test "poke;poke_lvl5;test-helper;opt")
 
+add_executable(poke-profile_${SVARIANT_LOWER}
+    ${POKEX_DIR}/test/poke-profile-test.c
+)
+target_include_directories(poke-profile_${SVARIANT_LOWER} PRIVATE
+    ${POKE_LVL5_TEST_INCLUDE_DIRS}
+    ${INC_HD_OPT}
+)
+target_link_libraries(poke-profile_${SVARIANT_LOWER}
+    ${POKE_LVL5_TEST_LIBS}
+)
+if(NOT MSVC)
+    target_link_options(poke-profile_${SVARIANT_LOWER} PRIVATE
+        -Wl,--wrap=theta_chain_compute1x
+        -Wl,--wrap=ec_dlog_weil_35_pairing_parallel_51
+        -Wl,--wrap=ec_dlog_weil_5_pairing_parallel_51
+        -Wl,--wrap=xDBLMUL_2x4x1x1w
+        -Wl,--wrap=xDBLMUL_1x4x2x1w_package
+        -Wl,--wrap=xDBLMUL_1x4x2x1w
+        -Wl,--wrap=xMUL_2x4x1x1w
+        -Wl,--wrap=xMUL_4x2x1x1w
+        -Wl,--wrap=xMUL_8x1x1x1w
+        -Wl,--wrap=vec_biscalar_8x1w
+    )
+endif()
+
 set(VEC3ISOG_COMPARE_RENAMES
     "xDBL_4x2x1x1w=xDBL_4x2x1x1w_ecx_compare"
     "xADD_4x2x1x1w=xADD_4x2x1x1w_ecx_compare"

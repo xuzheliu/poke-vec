@@ -4,7 +4,7 @@
 |---|---|
 | units | cycles |
 | refreshed | 2026-07-07 |
-| refresh scope | Layer 3 LV5 vector rerun after reduction-boundary cleanup; LV1/LV3 protocol and scalar/ref rows retained from 2026-07-06 |
+| refresh scope | Layer 3 LV5 protocol rerun after xDBLMUL fallback removal and endomorphism 2x alignment; LV1/LV3 protocol rows retained from 2026-07-06 |
 | finite-field RADIX-52 build | `build-opt` |
 | finite-field RADIX-51 / upper-layer builds | `build-radix51opt`, `build-r51p648`, `build-r51p863` |
 | scalar/ref protocol builds | `build-ref`, `build-ref-lvl3`, `build-ref-lvl5` |
@@ -164,10 +164,10 @@
 | `poke_lvl3` | encrypt | 141937562.00 | `r51p648` | 23011584.00 | 6.17x |
 | `poke_lvl3` | decrypt | 210674274.50 | `r51p648` | 40728229.00 | 5.17x |
 | `poke_lvl3` | keygen+encrypt+decrypt | 949175441.50 | `r51p648` | 180958837.00 | 5.25x |
-| `poke_lvl5` | keygen | 1250690066.50 | `r51p863` | 843058595.50 | 1.48x |
-| `poke_lvl5` | encrypt | 300191529.00 | `r51p863` | 62832848.00 | 4.78x |
-| `poke_lvl5` | decrypt | 452220671.50 | `r51p863` | 182845437.00 | 2.47x |
-| `poke_lvl5` | keygen+encrypt+decrypt | 2022265190.00 | `r51p863` | 1093575947.00 | 1.85x |
+| `poke_lvl5` | keygen | 1287526257.00 | `r51p863` | 290953744.50 | 4.43x |
+| `poke_lvl5` | encrypt | 302403714.50 | `r51p863` | 61055226.00 | 4.95x |
+| `poke_lvl5` | decrypt | 459903249.50 | `r51p863` | 101089215.00 | 4.55x |
+| `poke_lvl5` | keygen+encrypt+decrypt | 2038074250.00 | `r51p863` | 457490230.00 | 4.45x |
 
 ## Retained Scalar Ref Profiling
 

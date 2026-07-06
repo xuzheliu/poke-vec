@@ -1508,33 +1508,6 @@ xDBLMUL_1x4x2x1w(ec_point_51t *S,
         return 1;
     }
 
-    {
-        ec_point_51t P4[4], Q4[4], PmQ4[4], S4[4];
-        digit_t k4[4][NWORDS_ORDER], l4[4][NWORDS_ORDER];
-        fp2_51t A24plus[4], C24[4], two, four;
-
-        fp2_51_set_one(&two);
-        fp2_51_add(&two, &two, &two);
-        four = two;
-        fp2_51_add(&four, &four, &four);
-        for (int lane = 0; lane < 4; lane++) {
-            P4[lane] = pack->P_norm;
-            Q4[lane] = pack->Q_norm;
-            PmQ4[lane] = pack->PmQ_norm;
-            memcpy(k4[lane], pack->k, sizeof(k4[lane]));
-            memcpy(l4[lane], pack->l, sizeof(l4[lane]));
-            fp2_51_add(&A24plus[lane], &pack->A_affine, &two);
-            fp2_51_normalize(&A24plus[lane]);
-            C24[lane] = four;
-        }
-        if (!xDBLMUL_4x_4x2x1w(S4, P4, k4, Q4, l4, PmQ4,
-                               pack->bits, A24plus, C24)) {
-            return 0;
-        }
-        *S = S4[0];
-        return 1;
-    }
-
     for (int bit_index = (int)pack->bits - 1; bit_index >= 0; bit_index--) {
         fp8_51 M0_L_pair, M0_R_pair, L_plus, L_minus, R_plus, R_minus, R_minus_pair;
         fp8_51 M0_L_h, M0_R_h, C, C_pair, C_plus, C_diff, C_diff_pair, H2;
@@ -1724,35 +1697,6 @@ xDBLMUL_2x4x1x1w(ec_point_51t S[2],
             xdbmul_select_kbits1(&S[lane], &P_norm[lane], k[lane], &Q_norm[lane],
                                        l[lane], &PmQ_norm[lane]);
         }
-        return 1;
-    }
-    {
-        ec_point_51t P4[4], Q4[4], PmQ4[4], S4[4];
-        digit_t k4[4][NWORDS_ORDER], l4[4][NWORDS_ORDER];
-        fp2_51t A24plus[4], C24[4], two, four;
-
-        fp2_51_set_one(&two);
-        fp2_51_add(&two, &two, &two);
-        four = two;
-        fp2_51_add(&four, &four, &four);
-        for (int lane = 0; lane < 4; lane++) {
-            const int src = lane & 1;
-
-            P4[lane] = P_norm[src];
-            Q4[lane] = Q_norm[src];
-            PmQ4[lane] = PmQ_norm[src];
-            memcpy(k4[lane], k[src], sizeof(k4[lane]));
-            memcpy(l4[lane], l[src], sizeof(l4[lane]));
-            fp2_51_add(&A24plus[lane], &A_affine[src], &two);
-            fp2_51_normalize(&A24plus[lane]);
-            C24[lane] = four;
-        }
-        if (!xDBLMUL_4x_4x2x1w(S4, P4, k4, Q4, l4, PmQ4,
-                               bits, A24plus, C24)) {
-            return 0;
-        }
-        S[0] = S4[0];
-        S[1] = S4[1];
         return 1;
     }
     for (int lane = 0; lane < 2; lane++) {

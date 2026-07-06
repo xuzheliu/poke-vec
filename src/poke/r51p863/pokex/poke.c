@@ -477,7 +477,7 @@ endomorphism_apply_basis(ec_basis_t *three_basis,
     ec_point_51t P_norm[2], Q_norm[2], PpQ_norm[2], PmQ_norm[2];
     ec_point_51t out[2];
     fp2_51t A_affine[2];
-    const unsigned kbits[2] = { THREEpF_bitlen, POWER_OF_2 };
+    const unsigned kbits[2] = { THREEpF_bitlen, THREEpF_bitlen };
     ec_point_t *three_out[3] = { &three_basis->P, &three_basis->Q, &three_basis->PmQ };
     ec_point_t *even_out[3] = { &even_basis->P, &even_basis->Q, &even_basis->PmQ };
     int ok = 1;
@@ -515,22 +515,10 @@ endomorphism_apply_basis(ec_basis_t *three_basis,
         memcpy(k[1], even_k[i], sizeof(k[1]));
         memcpy(l[1], even_l[i], sizeof(l[1]));
 
-        for (int lane = 0; lane < 2; lane++) {
-            xdbmul_1x4x2x1w_package_t pack;
-
-            if (!xDBLMUL_1x4x2x1w_package(&pack,
-                                          &P_norm[lane],
-                                          k[lane],
-                                          &Q_norm[lane],
-                                          l[lane],
-                                          &PpQ_norm[lane],
-                                          &PmQ_norm[lane],
-                                          kbits[lane],
-                                          &A_affine[lane]) ||
-                !xDBLMUL_1x4x2x1w(&out[lane], &pack)) {
-                ok = 0;
-                goto cleanup;
-            }
+        if (!xDBLMUL_2x4x1x1w(out, P_norm, k, Q_norm, l, PpQ_norm, PmQ_norm,
+                              kbits, A_affine)) {
+            ok = 0;
+            goto cleanup;
         }
         ec51to64(three_out[i], &out[0]);
         ec51to64(even_out[i], &out[1]);

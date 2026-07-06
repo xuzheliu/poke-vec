@@ -45,6 +45,17 @@ ec_poke_lvl5_add_test(dlog-weil-parallel.test dlog-weil-parallel-test.c)
 ec_poke_lvl5_add_test(xdbmul-small.test xdbmul-small-test.c 20)
 ec_poke_lvl5_add_test(xdbmul-4x.test xdbmul-4x-test.c 20)
 
+add_executable(xdbmul-path-contract.test_${SVARIANT_LOWER}
+    xdbmul-path-contract-test.c
+)
+add_test(NAME xdbmul-path-contract.test_${SVARIANT_LOWER}
+    COMMAND xdbmul-path-contract.test_${SVARIANT_LOWER}
+        ${EC_VEC_ECX_DIR}/curve.c
+)
+set_tests_properties(xdbmul-path-contract.test_${SVARIANT_LOWER} PROPERTIES
+    LABELS "ec;poke_lvl5;vector;opt;xdbmul"
+)
+
 set(DLOG_WEIL_PARALLEL_BENCH_TARGET dlog-weil-parallel-bench_${SVARIANT_LOWER})
 add_executable(${DLOG_WEIL_PARALLEL_BENCH_TARGET} dlog-weil-parallel-bench.c)
 target_include_directories(${DLOG_WEIL_PARALLEL_BENCH_TARGET} PRIVATE ${EC_POKE_LVL5_TEST_INCLUDE_DIRS})
