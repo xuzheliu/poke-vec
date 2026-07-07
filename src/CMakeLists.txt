@@ -6,8 +6,9 @@ add_subdirectory(klpt)
 add_subdirectory(gf)
 
 if(POKE_LVL1_GF_BACKEND STREQUAL "modarith52" OR
-   (POKE_LVL1_GF_BACKEND STREQUAL "radix51opt" AND
-    NOT POKE_BUILD_TYPE STREQUAL "radix51opt"))
+   (POKE_LVL1_GF_BACKEND STREQUAL "r51p431" AND
+    NOT POKE_BUILD_TYPE STREQUAL "r51p431" AND
+    NOT POKE_BUILD_TYPE STREQUAL "opt"))
     message(STATUS "POKE_LVL1_GF_BACKEND=${POKE_LVL1_GF_BACKEND} is currently GF-only; skipping EC, id2iso, HD, and protocol targets.")
     return()
 endif()
@@ -17,3 +18,7 @@ add_subdirectory(ec)
 add_subdirectory(id2iso)
 add_subdirectory(hd)
 add_subdirectory(poke)
+
+if(ENABLE_TESTS)
+    add_subdirectory(kat)
+endif()

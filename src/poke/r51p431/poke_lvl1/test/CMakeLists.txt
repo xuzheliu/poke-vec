@@ -150,7 +150,7 @@ set(VEC3ISOG_COMPARE_SOURCES
 )
 
 add_executable(vec3isog-protocol-diff.test_${SVARIANT_LOWER}
-    ${CMAKE_SOURCE_DIR}/src/ec/radix51opt/poke_lvl1/test/vec3isog-protocol-diff-test.c
+    ${CMAKE_SOURCE_DIR}/src/ec/r51p431/poke_lvl1/test/vec3isog-protocol-diff-test.c
     ${VEC3ISOG_COMPARE_SOURCES}
 )
 

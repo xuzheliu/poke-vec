@@ -5,101 +5,36 @@ set(HDX_OPT_DIR ${HD_OPT_DIR}/hdx CACHE INTERNAL "Optimized HD shared source dir
 set(INC_HD ${HD_REF_DIR}/include CACHE INTERNAL "HD public include directory")
 set(INC_HD_OPT ${HD_OPT_DIR}/include CACHE INTERNAL "Optimized HD include directory")
 
-# Build reference HD targets for the explicitly enabled variants, then append
-# the POKE lvl1 packed theta-chain sources when that variant is active.
+function(poke_hd_add_ref_variant VARIANT)
+    string(TOUPPER ${VARIANT} SVARIANT_UPPER)
+    set(LIB_HD_${SVARIANT_UPPER} poke_hd_${VARIANT} CACHE INTERNAL "LIB")
+    set(INC_HD_${SVARIANT_UPPER} ${HD_REF_DIR}/${VARIANT}/include CACHE INTERNAL "INC")
+    add_subdirectory(${HD_REF_DIR}/${VARIANT} ${CMAKE_CURRENT_BINARY_DIR}/ref-${VARIANT})
+endfunction()
+
+function(poke_hd_add_r51_variant VARIANT IMPL)
+    string(TOUPPER ${VARIANT} SVARIANT_UPPER)
+    set(R51_HD_DIR ${PROJECT_SOURCE_DIR}/src/hd/${IMPL})
+    set(INC_HD_OPT_${SVARIANT_UPPER} ${R51_HD_DIR}/include CACHE INTERNAL "POKE ${VARIANT} optimized HD include directory")
+    set(INC_EC_VEC ${INC_EC_VEC_${SVARIANT_UPPER}})
+    set(INC_GF_R51_OPT ${INC_GF_R51_OPT_${SVARIANT_UPPER}})
+    if(VARIANT STREQUAL "poke_lvl1")
+        set(INC_GF_VEC_POKE_LVL1 ${PROJECT_SOURCE_DIR}/src/gf/opt/poke_lvl1)
+    elseif(DEFINED INC_GF_VEC_${SVARIANT_UPPER})
+        set(INC_GF_VEC_POKE_LVL1 ${INC_GF_VEC_${SVARIANT_UPPER}})
+    endif()
+    set(SVARIANT_S ${VARIANT})
+    add_subdirectory(${R51_HD_DIR} ${CMAKE_CURRENT_BINARY_DIR}/${IMPL})
+endfunction()
+
 foreach(SVARIANT ${SVARIANT_S})
-    string(TOUPPER ${SVARIANT} SVARIANT_UPPER)
-    string(TOLOWER ${SVARIANT} SVARIANT_LOWER)
-    set(LIB_HD_${SVARIANT_UPPER} poke_hd_${SVARIANT} CACHE INTERNAL "LIB")
-    set(INC_HD_${SVARIANT_UPPER} ${HD_REF_DIR}/${SVARIANT}/include CACHE INTERNAL "INC")
-    add_subdirectory(${HD_REF_DIR}/${SVARIANT} ${CMAKE_CURRENT_BINARY_DIR}/${SVARIANT})
+    if(SVARIANT STREQUAL "poke_lvl1")
+        poke_hd_add_r51_variant(${SVARIANT} r51p431)
+    elseif(SVARIANT STREQUAL "poke_lvl3")
+        poke_hd_add_r51_variant(${SVARIANT} r51p648)
+    elseif(SVARIANT STREQUAL "poke_lvl5")
+        poke_hd_add_r51_variant(${SVARIANT} r51p863)
+    else()
+        poke_hd_add_ref_variant(${SVARIANT})
+    endif()
 endforeach()
-
-if(DEFINED LIB_HD_POKE_LVL1)
-    target_sources(${LIB_HD_POKE_LVL1} PRIVATE
-        ${HDX_OPT_DIR}/chain.c
-        ${HDX_OPT_DIR}/generic_step.c
-        ${HDX_OPT_DIR}/gluing_step.c
-        ${HDX_OPT_DIR}/spiliting_step.c
-    )
-    target_include_directories(${LIB_HD_POKE_LVL1} PRIVATE
-        ${INC_HD_OPT}
-        ${INC_EC_VEC}
-        ${INC_GF_OPT}
-        ${INC_GF_VEC_POKE_LVL1}
-    )
-endif()
-
-if(ENABLE_TESTS AND DEFINED LIB_HD_POKE_LVL1)
-    add_executable(hd-gluing-step.test_poke_lvl1
-        ${HDX_OPT_DIR}/test/gluing-step-test.c
-    )
-    target_include_directories(hd-gluing-step.test_poke_lvl1 PRIVATE
-        ${INC_HD_OPT}
-        ${INC_HD}
-        ${HD_REF_DIR}/hdx
-        ${INC_EC}
-        ${INC_EC_VEC}
-        ${INC_GF}
-        ${INC_GF_POKE_LVL1}
-        ${INC_GF_OPT}
-        ${INC_GF_VEC_POKE_LVL1}
-        ${INC_INTBIG}
-        ${INC_COMMON}
-        ${INC_PRECOMP_POKE_LVL1}
-        ${INC_PUBLIC}
-    )
-    target_link_libraries(hd-gluing-step.test_poke_lvl1
-        ${LIB_HD_POKE_LVL1}
-        ${LIB_EC_POKE_LVL1}
-        ${LIB_GF_POKE_LVL1}
-        ${LIB_INTBIG}
-        ${GMP}
-        poke_common_sys
-    )
-    add_test(NAME hd-gluing-step.test_poke_lvl1
-        COMMAND hd-gluing-step.test_poke_lvl1
-    )
-    set_tests_properties(hd-gluing-step.test_poke_lvl1 PROPERTIES
-        LABELS "hd;poke_lvl1;vector;gluing;product-to-theta;opt"
-    )
-
-    add_executable(hd-generic-step.test_poke_lvl1
-        ${HDX_OPT_DIR}/test/generic-step-test.c
-    )
-    target_include_directories(hd-generic-step.test_poke_lvl1 PRIVATE
-        ${INC_HD_OPT}
-        ${INC_HD}
-        ${HD_REF_DIR}/hdx
-        ${INC_EC}
-        ${INC_EC_VEC}
-        ${INC_GF}
-        ${INC_GF_POKE_LVL1}
-        ${INC_GF_OPT}
-        ${INC_GF_VEC_POKE_LVL1}
-        ${INC_INTBIG}
-        ${INC_QUATERNION}
-        ${INC_KLPT}
-        ${INC_ID2ISO}
-        ${INC_COMMON}
-        ${INC_PRECOMP_POKE_LVL1}
-        ${INC_PUBLIC}
-    )
-    target_link_libraries(hd-generic-step.test_poke_lvl1
-        ${LIB_HD_POKE_LVL1}
-        ${LIB_EC_POKE_LVL1}
-        ${LIB_GF_POKE_LVL1}
-        ${LIB_ID2ISO_POKE_LVL1}
-        ${LIB_KLPT_POKE_LVL1}
-        ${LIB_QUATERNION}
-        ${LIB_INTBIG}
-        ${GMP}
-        poke_common_sys
-    )
-    add_test(NAME hd-generic-step.test_poke_lvl1
-        COMMAND hd-generic-step.test_poke_lvl1 400
-    )
-    set_tests_properties(hd-generic-step.test_poke_lvl1 PROPERTIES
-        LABELS "hd;poke_lvl1;vector;generic-step;theta-dbl;generic-eval;opt"
-    )
-endif()

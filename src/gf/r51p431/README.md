@@ -31,8 +31,8 @@ Rejected or deferred approaches:
 
 Environment:
 
-- branch: `radix51opt-gf`
-- worktree: `.worktrees/radix51opt-gf`
+- branch: `r51p431-gf`
+- worktree: `.worktrees/r51p431-gf`
 - date: 2026-07-01
 - build: `build-opt-r51`
 - benchmark command:

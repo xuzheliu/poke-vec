@@ -6,7 +6,7 @@
 | refreshed | 2026-07-07 |
 | refresh scope | LV5 r51p863 HD chain and Layer 3 protocol rerun for the current opt tree; LV1/LV3 protocol rows retained from 2026-07-06 |
 | finite-field RADIX-52 build | `build-opt` |
-| finite-field RADIX-51 / upper-layer builds | `build-radix51opt`, `build-r51p648`, `build-r51p863` |
+| finite-field RADIX-51 / upper-layer builds | `build-r51p431`, `build-r51p648`, `build-r51p863` |
 | scalar/ref protocol builds | `build-ref`, `build-ref-lvl3`, `build-ref-lvl5` |
 | pinned core | `taskset -c 8` |
 
@@ -16,7 +16,7 @@
 |---|---|---|
 | RADIX-64 ref `fp` baseline | `taskset -c 8 ./build-ref/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp_interfaces 100000 20` | scalar rows only |
 | RADIX-64 ref `fp2` baseline | `taskset -c 8 ./build-ref/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_interfaces 100000 32` | scalar rows only |
-| RADIX-51 `fp`/`fp2` | `taskset -c 8 ./build-radix51opt/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_51_vec 100000` | median of 5 runs |
+| RADIX-51 `fp`/`fp2` | `taskset -c 8 ./build-r51p431/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_51_vec 100000` | median of 5 runs |
 | RADIX-52 `fp` | `taskset -c 8 ./build-opt/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp_interfaces 100000 20` | benchmark median |
 | RADIX-52 `fp2` | `taskset -c 8 ./build-opt/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_interfaces 100000 32` | benchmark median |
 
@@ -39,10 +39,10 @@
 
 | benchmark | command |
 |---|---|
-| cubical ladder | `taskset -c 8 ./build-radix51opt/src/ec/radix51opt/poke_lvl1/test/cubical-ladder2x-bench_poke_lvl1 30 50` |
-| xMUL | `taskset -c 8 ./build-radix51opt/src/ec/radix51opt/poke_lvl1/test/xmul-vector-bench_poke_lvl1 20 10` |
-| ladder3pt | `taskset -c 8 ./build-radix51opt/src/ec/radix51opt/poke_lvl1/test/ladder3pt-vector-bench_poke_lvl1 20 10` |
-| xDBLMUL | `taskset -c 8 ./build-radix51opt/src/ec/radix51opt/poke_lvl1/test/xdbmul-vector-bench_poke_lvl1 20 10` |
+| cubical ladder | `taskset -c 8 ./build-r51p431/src/ec/r51p431/poke_lvl1/test/cubical-ladder2x-bench_poke_lvl1 30 50` |
+| xMUL | `taskset -c 8 ./build-r51p431/src/ec/r51p431/poke_lvl1/test/xmul-vector-bench_poke_lvl1 20 10` |
+| ladder3pt | `taskset -c 8 ./build-r51p431/src/ec/r51p431/poke_lvl1/test/ladder3pt-vector-bench_poke_lvl1 20 10` |
+| xDBLMUL | `taskset -c 8 ./build-r51p431/src/ec/r51p431/poke_lvl1/test/xdbmul-vector-bench_poke_lvl1 20 10` |
 
 ### Cubical Ladder
 
@@ -92,7 +92,7 @@
 
 | benchmark | command |
 |---|---|
-| packed chain and stages | `taskset -c 8 ./build-radix51opt/src/hd/radix51opt/hd-generic-step.test_poke_lvl1 400 100` |
+| packed chain and stages | `taskset -c 8 ./build-r51p431/src/hd/r51p431/hd-generic-step.test_poke_lvl1 400 100` |
 | LV5 packed chain check | `taskset -c 8 ./build-r51p863/src/hd/r51p863/hd-generic-step.test_poke_lvl5 200 20` |
 
 ### Packed Chain Boundary
@@ -150,16 +150,16 @@
 
 | variant | ref command | vector command | loops | sample rule |
 |---|---|---|---:|---|
-| `poke_lvl1` | `taskset -c 8 ./build-ref/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100` | `taskset -c 8 ./build-radix51opt/src/poke/radix51opt/poke_lvl1/test/poke-test_poke_lvl1 100` | 100 | median of 3 binary-reported medians |
+| `poke_lvl1` | `taskset -c 8 ./build-ref/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100` | `taskset -c 8 ./build-r51p431/src/poke/r51p431/poke_lvl1/test/poke-test_poke_lvl1 100` | 100 | median of 3 binary-reported medians |
 | `poke_lvl3` | `taskset -c 8 ./build-ref-lvl3/src/poke/ref/poke_lvl3/test/poke-test_poke_lvl3 20` | `taskset -c 8 ./build-r51p648/src/poke/r51p648/poke_lvl3/test/poke-test_poke_lvl3 20` | 20 | median of 3 binary-reported medians |
 | `poke_lvl5` | `taskset -c 8 ./build-ref-lvl5/src/poke/ref/poke_lvl5/test/poke-test_poke_lvl5 20` | `taskset -c 8 ./build-r51p863/src/poke/r51p863/poke_lvl5/test/poke-test_poke_lvl5 20` | 20 | median of 3 binary-reported medians |
 
 | variant | operation | scalar/ref cycles/op | vector backend | vector cycles/op | speedup vs scalar/ref |
 |---|---|---:|---|---:|---:|
-| `poke_lvl1` | keygen | 161200293.50 | `radix51opt` | 30968100.00 | 5.21x |
-| `poke_lvl1` | encrypt | 38384769.00 | `radix51opt` | 5647142.00 | 6.80x |
-| `poke_lvl1` | decrypt | 56320066.00 | `radix51opt` | 11619051.00 | 4.85x |
-| `poke_lvl1` | keygen+encrypt+decrypt | 258482818.50 | `radix51opt` | 49855218.00 | 5.18x |
+| `poke_lvl1` | keygen | 161200293.50 | `r51p431` | 30968100.00 | 5.21x |
+| `poke_lvl1` | encrypt | 38384769.00 | `r51p431` | 5647142.00 | 6.80x |
+| `poke_lvl1` | decrypt | 56320066.00 | `r51p431` | 11619051.00 | 4.85x |
+| `poke_lvl1` | keygen+encrypt+decrypt | 258482818.50 | `r51p431` | 49855218.00 | 5.18x |
 | `poke_lvl3` | keygen | 589955738.00 | `r51p648` | 115551897.50 | 5.11x |
 | `poke_lvl3` | encrypt | 141937562.00 | `r51p648` | 23011584.00 | 6.17x |
 | `poke_lvl3` | decrypt | 210674274.50 | `r51p648` | 40728229.00 | 5.17x |

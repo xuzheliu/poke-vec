@@ -16,23 +16,28 @@ option(ENABLE_TESTS  "Enable compilation of tests." ON)
 option(ENABLE_CT_TESTING  "Enable compilation for constant time testing." OFF)
 option(ENABLE_GMP_BUILD "Download and build external version of GMP" OFF)
 option(POKE_REF_PROFILE "Enable reference POKE keygen/decrypt profiling output." OFF)
-set(POKE_LVL1_GF_BACKEND "fiat64" CACHE STRING "POKE lvl1 scalar GF backend: fiat64, modarith52, or radix51opt.")
-set_property(CACHE POKE_LVL1_GF_BACKEND PROPERTY STRINGS fiat64 modarith52 radix51opt)
+set(POKE_LVL1_GF_BACKEND "fiat64" CACHE STRING "POKE lvl1 scalar GF backend: fiat64, modarith52, or r51p431.")
+set_property(CACHE POKE_LVL1_GF_BACKEND PROPERTY STRINGS fiat64 modarith52 r51p431)
 if(NOT POKE_LVL1_GF_BACKEND STREQUAL "fiat64" AND
    NOT POKE_LVL1_GF_BACKEND STREQUAL "modarith52" AND
-   NOT POKE_LVL1_GF_BACKEND STREQUAL "radix51opt")
-    message(FATAL_ERROR "POKE_LVL1_GF_BACKEND must be fiat64, modarith52, or radix51opt")
+   NOT POKE_LVL1_GF_BACKEND STREQUAL "r51p431")
+    message(FATAL_ERROR "POKE_LVL1_GF_BACKEND must be fiat64, modarith52, or r51p431")
 endif()
 
 if (NOT DEFINED POKE_BUILD_TYPE)
     set(POKE_BUILD_TYPE "ref")
 endif()
-set(POKE_BUILD_TYPE "${POKE_BUILD_TYPE}" CACHE STRING "Implementation family: ref, opt, broadwell, radix51opt, r51p648, or r51p863.")
-set_property(CACHE POKE_BUILD_TYPE PROPERTY STRINGS ref opt broadwell radix51opt r51p648 r51p863)
-if(POKE_BUILD_TYPE STREQUAL "radix51opt" AND NOT POKE_LVL1_GF_BACKEND STREQUAL "radix51opt")
-    message(STATUS "POKE_BUILD_TYPE=radix51opt selects POKE_LVL1_GF_BACKEND=radix51opt")
-    set(POKE_LVL1_GF_BACKEND "radix51opt" CACHE STRING
-        "POKE lvl1 scalar GF backend: fiat64, modarith52, or radix51opt." FORCE)
+set(POKE_BUILD_TYPE "${POKE_BUILD_TYPE}" CACHE STRING "Implementation family: ref, opt, broadwell, r51p431, r51p648, or r51p863.")
+set_property(CACHE POKE_BUILD_TYPE PROPERTY STRINGS ref opt broadwell r51p431 r51p648 r51p863)
+set(POKE_SUPPORTED_BUILD_TYPES ref opt broadwell r51p431 r51p648 r51p863)
+list(FIND POKE_SUPPORTED_BUILD_TYPES ${POKE_BUILD_TYPE} POKE_BUILD_TYPE_INDEX)
+if(POKE_BUILD_TYPE_INDEX EQUAL -1)
+    message(FATAL_ERROR "Unsupported POKE_BUILD_TYPE '${POKE_BUILD_TYPE}'. Supported types: ${POKE_SUPPORTED_BUILD_TYPES}")
+endif()
+if(POKE_BUILD_TYPE STREQUAL "r51p431" AND NOT POKE_LVL1_GF_BACKEND STREQUAL "r51p431")
+    message(STATUS "POKE_BUILD_TYPE=r51p431 selects POKE_LVL1_GF_BACKEND=r51p431")
+    set(POKE_LVL1_GF_BACKEND "r51p431" CACHE STRING
+        "POKE lvl1 scalar GF backend: fiat64, modarith52, or r51p431." FORCE)
 endif()
 
 set(POKE_SUPPORTED_VARIANTS poke_lvl1 poke_lvl3 poke_lvl5 inke_lvl1 inke_lvl3 inke_lvl5)
@@ -47,6 +52,18 @@ foreach(SVARIANT ${POKE_ACTIVE_VARIANTS})
         message(FATAL_ERROR "Unsupported variant '${SVARIANT}'. Supported variants: ${POKE_SUPPORTED_VARIANTS}")
     endif()
 endforeach()
+list(FIND POKE_ACTIVE_VARIANTS poke_lvl1 POKE_LVL1_ACTIVE_INDEX)
+if(POKE_BUILD_TYPE STREQUAL "opt" AND
+   NOT POKE_LVL1_ACTIVE_INDEX EQUAL -1 AND
+   NOT POKE_LVL1_GF_BACKEND STREQUAL "r51p431")
+    message(STATUS "POKE_BUILD_TYPE=opt selects POKE_LVL1_GF_BACKEND=r51p431")
+    set(POKE_LVL1_GF_BACKEND "r51p431" CACHE STRING
+        "POKE lvl1 scalar GF backend: fiat64, modarith52, or r51p431." FORCE)
+endif()
+if(POKE_BUILD_TYPE STREQUAL "r51p431" AND
+   NOT POKE_ACTIVE_VARIANTS STREQUAL "poke_lvl1")
+    message(FATAL_ERROR "POKE_BUILD_TYPE=r51p431 requires -DPOKE_ACTIVE_VARIANTS=poke_lvl1")
+endif()
 if(POKE_BUILD_TYPE STREQUAL "r51p648" AND
    NOT POKE_ACTIVE_VARIANTS STREQUAL "poke_lvl3")
     message(FATAL_ERROR "POKE_BUILD_TYPE=r51p648 requires -DPOKE_ACTIVE_VARIANTS=poke_lvl3")

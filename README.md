@@ -1,351 +1,324 @@
 # poke-vec
 
-C99 implementation of POKE (point-based key exchange) and INKE
-(intermediate-curve-based key exchange), two isogeny-based PKE/KEM protocol
-families.
+C99 implementation work for vectorized POKE. The main optimized build targets
+POKE levels 1, 3, and 5 in one build tree:
 
-The repository uses CMake and Clang-oriented C99 builds. The default active
-variant is `poke_lvl1`. The optimized implementation currently focuses on
-POKE level 1 and uses RADIX-52/AVX-512 finite-field helpers, vector EC kernels,
-parallel odd-Weil dlog routines, and packed HD theta-chain code.
-
-## Dependencies
-
-- Clang
-- CMake
-- GMP development headers/library
-- SageMath for `precomp`
-- Python 3 for helper scripts and constant checks
-- AVX-512IFMA-capable hardware for optimized binaries
-
-On Debian/Ubuntu-style systems, install the system packages for Clang, CMake,
-GMP, Python 3, and SageMath. The repository also supports
-`ENABLE_GMP_BUILD=ON` if CMake should download and build GMP.
-
-## Build From The Repository Root
-
-Use separate build trees for reference and optimized builds. This keeps test
-paths and benchmark comparisons unambiguous.
-
-### Reference POKE lvl1
-
-```bash
-cmake -S . -B build-ref \
-  -DCMAKE_C_COMPILER=clang \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DPOKE_BUILD_TYPE=ref \
-  -DPOKE_ACTIVE_VARIANTS=poke_lvl1
-
-cmake --build build-ref --target precomp
-cmake --build build-ref
+```text
+poke_lvl1 -> r51p431
+poke_lvl3 -> r51p648
+poke_lvl5 -> r51p863
 ```
 
-### Optimized POKE lvl1
+The reference implementation is kept in a separate build tree so protocol KATs
+and benchmark comparisons are direct `ref` vs `opt` runs.
+
+## Requirements
+
+- CMake
+- Clang
+- GMP development headers and library
+- Python 3 for helper scripts and constant checks
+- AVX-512IFMA-capable x86-64 CPU for optimized binaries
+- Linux `taskset` for pinned-core benchmark commands
+- SageMath only when regenerating precomputed constants with the `precomp`
+  target
+
+The documented commands use Clang. A generic C99 compiler may build parts of the
+reference implementation, but the optimized path is Clang-oriented and expects
+the AVX-512 code generation flags configured by CMake.
+
+## Build
+
+Use two build trees from the repository root.
+
+Optimized vectorized POKE:
 
 ```bash
 cmake -S . -B build-opt \
   -DCMAKE_C_COMPILER=clang \
   -DCMAKE_BUILD_TYPE=Release \
   -DPOKE_BUILD_TYPE=opt \
-  -DPOKE_ACTIVE_VARIANTS=poke_lvl1
+  -DPOKE_ACTIVE_VARIANTS="poke_lvl1;poke_lvl3;poke_lvl5"
 
-cmake --build build-opt --target precomp
 cmake --build build-opt
 ```
 
-The optimized build requires AVX-512IFMA support. If the host CPU does not
-support the enabled instruction set, optimized tests may fail with illegal
-instruction errors.
-
-### Other Variants
-
-The supported variant list is:
-
-```text
-poke_lvl1;poke_lvl3;poke_lvl5;inke_lvl1;inke_lvl3;inke_lvl5
-```
-
-For a broader reference build:
+Reference baseline:
 
 ```bash
-cmake -S . -B build-ref-all \
+cmake -S . -B build-ref \
   -DCMAKE_C_COMPILER=clang \
   -DCMAKE_BUILD_TYPE=Release \
   -DPOKE_BUILD_TYPE=ref \
-  -DPOKE_ACTIVE_VARIANTS="poke_lvl1;poke_lvl3;poke_lvl5;inke_lvl1;inke_lvl3;inke_lvl5"
+  -DPOKE_ACTIVE_VARIANTS="poke_lvl1;poke_lvl3;poke_lvl5"
 
-cmake --build build-ref-all --target precomp
-cmake --build build-ref-all
+cmake --build build-ref
 ```
 
-Optimized non-lvl1 variants currently fall back to reference code paths or are
-not the main supported opt target.
-
-## Smoke Tests
-
-List tests before running a large filter:
+The generated precomputation sources are committed under
+`src/precomp/ref/<variant>/`, so ordinary builds do not need SageMath. Regenerate
+them only after changing parameters or generation scripts:
 
 ```bash
-ctest --test-dir build-ref -N
+cmake --build build-ref --target precomp
+```
+
+For the current lvl1 RADIX-51 constants used by the optimized build, run the
+registered CTest check:
+
+```bash
+ctest --test-dir build-opt --output-on-failure -R radix51_constants
+```
+
+## KAT
+
+The PKE KAT harness is shared by reference and optimized builds:
+
+```text
+src/kat/poke_pke_kat.c
+src/kat/CMakeLists.txt
+src/kat/vectors/poke_lvl1_pke_kat.h
+src/kat/vectors/poke_lvl3_pke_kat.h
+src/kat/vectors/poke_lvl5_pke_kat.h
+```
+
+Run all optimized POKE PKE KATs:
+
+```bash
+ctest --test-dir build-opt --output-on-failure -R "^poke-pke-kat_poke_lvl[135]$"
+```
+
+Direct optimized KAT entry points:
+
+```bash
+./build-opt/src/kat/poke-pke-kat_poke_lvl1
+./build-opt/src/kat/poke-pke-kat_poke_lvl3
+./build-opt/src/kat/poke-pke-kat_poke_lvl5
+```
+
+Reference KAT checks:
+
+```bash
+ctest --test-dir build-ref --output-on-failure -R "^poke-pke-kat_poke_lvl[135]$"
+```
+
+Reference builds also produce vector-generation binaries:
+
+```bash
+./build-ref/src/kat/poke-pke-kat-generate_poke_lvl1
+./build-ref/src/kat/poke-pke-kat-generate_poke_lvl3
+./build-ref/src/kat/poke-pke-kat-generate_poke_lvl5
+```
+
+Refresh the committed vector headers only intentionally, after reviewing the
+generated output.
+
+## Protocol Benchmarks
+
+Use Release builds, pin to one CPU, and compare the median rows printed by
+`poke-test_poke_lvl*`. The same benchmark harness source is used on both sides:
+
+```text
+src/poke/ref/pokex/test/poke-test.c
+```
+
+Level 1:
+
+```bash
+taskset -c 8 ./build-ref/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100
+taskset -c 8 ./build-opt/src/poke/opt/r51p431/poke_lvl1/test/poke-test_poke_lvl1 100
+```
+
+Level 3:
+
+```bash
+taskset -c 8 ./build-ref/src/poke/ref/poke_lvl3/test/poke-test_poke_lvl3 20
+taskset -c 8 ./build-opt/src/poke/opt/r51p648/poke_lvl3/test/poke-test_poke_lvl3 20
+```
+
+Level 5:
+
+```bash
+taskset -c 8 ./build-ref/src/poke/ref/poke_lvl5/test/poke-test_poke_lvl5 20
+taskset -c 8 ./build-opt/src/poke/opt/r51p863/poke_lvl5/test/poke-test_poke_lvl5 20
+```
+
+For publishable numbers, record the date, CPU pinning, loop count, build type,
+exact command, and median rows in [performance.md](performance.md).
+
+## Optimized Correctness Tests
+
+List registered tests:
+
+```bash
 ctest --test-dir build-opt -N
+ctest --test-dir build-ref -N
 ```
 
-Run all reference tests for the active variants:
-
-```bash
-ctest --test-dir build-ref --output-on-failure
-```
-
-Run the main optimized lvl1 smoke set:
-
-```bash
-ctest --test-dir build-opt --output-on-failure -R "poke-test_poke_lvl1|poke-kem-test_poke_lvl1|vec-ec.test_poke_lvl1|dlog-weil-parallel.test_poke_lvl1|hd-generic-step.test_poke_lvl1|hd-gluing-step.test_poke_lvl1"
-```
-
-Run every registered optimized test:
+Run all optimized tests:
 
 ```bash
 ctest --test-dir build-opt --output-on-failure
 ```
 
-Run whitespace checks before committing:
+Run the main optimized smoke set:
 
 ```bash
-git diff --check
+ctest --test-dir build-opt --output-on-failure -R "^(poke-test_poke_lvl[135]|poke-pke-kat_poke_lvl[135]|vec-ec\.test_poke_lvl[135]|hd-generic-step\.test_poke_lvl[135]|hd-gluing-step\.test_poke_lvl[135])$"
 ```
 
-## Key Test And Benchmark Entry Points
+The reference tree currently also registers lower-level reference EC tests. If
+you only need the protocol and KAT baseline surface, use:
 
-### `poke-test.c` Protocol Test
+```bash
+ctest --test-dir build-ref --output-on-failure -R "^(poke-test_poke_lvl[135]|poke-kem-test_poke_lvl[135]|poke-pke-kat_poke_lvl[135])$"
+```
 
-This is the main POKE protocol smoke test and protocol benchmark harness. The
-same source file is used by both reference and optimized builds.
+## Optimized Kernel Entry Points
 
-Source and registration:
+### Cubical Ladder And Pairing Dlog
+
+These cover the vectorized cubical ladder and the pairing-based discrete-log
+pipeline. The dlog benchmark includes the full odd-Weil pairing dlog path and
+prints the relevant ref and opt rows.
+
+Correctness:
+
+```bash
+ctest --test-dir build-opt --output-on-failure -R "^(cubical-ladder2x-weil\.test_poke_lvl[135]|cubical-ladder8x\.test_poke_lvl[135]|dlog-weil-parallel\.test_poke_lvl[135])$"
+```
+
+Benchmarks:
+
+```bash
+taskset -c 8 ./build-opt/src/ec/opt/r51p431/poke_lvl1/test/cubical-ladder2x-bench_poke_lvl1 30 50
+taskset -c 8 ./build-opt/src/ec/opt/r51p648/poke_lvl3/test/cubical-ladder2x-bench_poke_lvl3 30 50
+taskset -c 8 ./build-opt/src/ec/opt/r51p863/poke_lvl5/test/cubical-ladder2x-bench_poke_lvl5 30 50
+
+taskset -c 8 ./build-opt/src/ec/opt/r51p431/poke_lvl1/test/dlog-weil-parallel-bench_poke_lvl1 20 30
+taskset -c 8 ./build-opt/src/ec/opt/r51p648/poke_lvl3/test/dlog-weil-parallel-bench_poke_lvl3 20 30
+taskset -c 8 ./build-opt/src/ec/opt/r51p863/poke_lvl5/test/dlog-weil-parallel-bench_poke_lvl5 20 30
+```
+
+Source:
 
 ```text
-src/poke/ref/pokex/test/poke-test.c
-src/poke/ref/poke_lvl1/test/CMakeLists.txt
-src/poke/opt/poke_lvl1/test/CMakeLists.txt
+src/ec/r51p431/vec_ecx/cubical_ladder_vec.c
+src/ec/r51p431/vec_ecx/dlog_weil_parallel.c
+src/ec/r51p648/vec_ecx/
+src/ec/r51p863/vec_ecx/
 ```
-
-CTest:
-
-```bash
-ctest --test-dir build-ref --output-on-failure -R "^poke-test_poke_lvl1$"
-ctest --test-dir build-opt --output-on-failure -R "^poke-test_poke_lvl1$"
-```
-
-Direct runs from the repository root:
-
-```bash
-./build-ref/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100
-./build-opt/src/poke/opt/poke_lvl1/test/poke-test_poke_lvl1 100
-```
-
-The argument is the loop count. The binary prints average cycle rows and median
-cycle rows for `keygen`, `encrypt`, `decrypt`, and `total`.
 
 ### HD `(2,2)` Isogeny Chain
 
-The optimized HD chain code is built into the opt HD target and tested through
-`hd-generic-step.test_poke_lvl1`.
+`hd-generic-step.test_poke_lvl*` is both the correctness and benchmark-style
+entry point for the packed `(2,2)` chain. It reports chain compute, staged
+prepare/writeback, strategy comparison, and full-prepare timing rows.
 
-Source and registration:
+Correctness:
+
+```bash
+ctest --test-dir build-opt --output-on-failure -R "^hd-generic-step\.test_poke_lvl[135]$"
+ctest --test-dir build-opt --output-on-failure -R "^hd-gluing-step\.test_poke_lvl[135]$"
+```
+
+Benchmarks:
+
+```bash
+taskset -c 8 ./build-opt/src/hd/opt/r51p431/hd-generic-step.test_poke_lvl1 400 100
+taskset -c 8 ./build-opt/src/hd/opt/r51p648/hd-generic-step.test_poke_lvl3 400 100
+taskset -c 8 ./build-opt/src/hd/opt/r51p863/hd-generic-step.test_poke_lvl5 200 20
+```
+
+Source:
 
 ```text
-src/hd/opt/hdx/chain.c
-src/hd/opt/hdx/generic_step.c
-src/hd/opt/hdx/test/generic-step-test.c
-src/hd/opt/CMakeLists.txt
+src/hd/r51p431/hdx/chain.c
+src/hd/r51p431/hdx/generic_step.c
+src/hd/r51p648/hdx/
+src/hd/r51p863/hdx/
 ```
 
-CTest:
+### x-only Scalar Multiplication
+
+These cover the vectorized x-only scalar multiplication surfaces: `xMUL`,
+three-point ladder, and `xDBLMUL` / biscalar variants.
+
+Correctness:
 
 ```bash
-ctest --test-dir build-opt --output-on-failure -R "^hd-generic-step.test_poke_lvl1$"
+ctest --test-dir build-opt --output-on-failure -R "^(vec-ec\.test_poke_lvl[135]|ladder3pt-compare\.test_poke_lvl[135]|xdbmul-small\.test_poke_lvl[135]|xdbmul-4x\.test_poke_lvl[135]|biscalar-8x\.test_poke_lvl[135])$"
 ```
 
-Direct benchmark-style run:
+Benchmarks:
 
 ```bash
-taskset -c 0 ./build-opt/src/hd/opt/hd-generic-step.test_poke_lvl1 400 30
+taskset -c 8 ./build-opt/src/ec/opt/r51p431/poke_lvl1/test/xmul-vector-bench_poke_lvl1 20 10
+taskset -c 8 ./build-opt/src/ec/opt/r51p431/poke_lvl1/test/ladder3pt-vector-bench_poke_lvl1 20 10
+taskset -c 8 ./build-opt/src/ec/opt/r51p431/poke_lvl1/test/xdbmul-vector-bench_poke_lvl1 20 10
+
+taskset -c 8 ./build-opt/src/ec/opt/r51p648/poke_lvl3/test/xmul-vector-bench_poke_lvl3 20 10
+taskset -c 8 ./build-opt/src/ec/opt/r51p648/poke_lvl3/test/ladder3pt-vector-bench_poke_lvl3 20 10
+taskset -c 8 ./build-opt/src/ec/opt/r51p648/poke_lvl3/test/xdbmul-vector-bench_poke_lvl3 20 10
+
+taskset -c 8 ./build-opt/src/ec/opt/r51p863/poke_lvl5/test/xmul-vector-bench_poke_lvl5 20 10
+taskset -c 8 ./build-opt/src/ec/opt/r51p863/poke_lvl5/test/ladder3pt-vector-bench_poke_lvl5 20 10
+taskset -c 8 ./build-opt/src/ec/opt/r51p863/poke_lvl5/test/xdbmul-vector-bench_poke_lvl5 20 10
 ```
 
-The first argument is the general repetition count. The second argument is the
-theta-chain repetition count. For `(2,2)` chain comparisons, inspect output
-lines such as:
+Source:
 
 ```text
-hd chain_compute
-hd chain_ref_split
-hd chain_compute_fixed52
-hd chain_compute_kernel_normalized
-hd chain_strategy22_compare
-hd chain_compute_stages
-hd chain_compute_fullprep
+src/ec/r51p431/vec_ecx/curve.c
+src/ec/r51p431/vec_ecx/vec3isog.c
+src/ec/r51p648/vec_ecx/
+src/ec/r51p863/vec_ecx/
 ```
 
-### `ec_dlog_weil_parallel`
+### Finite-Field Vector Kernels
 
-The optimized odd-Weil dlog implementation is under `src/ec/opt/vec_ecx`.
-There is both a correctness test and a direct ref-vs-opt benchmark.
+Correctness:
 
-Source and registration:
+```bash
+ctest --test-dir build-opt --output-on-failure -R "^poke_test_gf"
+```
+
+Benchmarks:
+
+```bash
+taskset -c 8 ./build-opt/src/gf/opt/ref-poke_lvl1/test/poke_bench_gf__fp2_51_vec 100000
+taskset -c 8 ./build-opt/src/gf/opt/r51p648/poke_bench_gf_poke_lvl3_fp2_51_vec 100000
+taskset -c 8 ./build-opt/src/gf/opt/r51p863/poke_bench_gf_poke_lvl5_fp2_51_vec 100000
+```
+
+Source:
 
 ```text
-src/ec/opt/vec_ecx/dlog_weil_parallel.c
-src/ec/opt/poke_lvl1/test/dlog-weil-parallel-test.c
-src/ec/opt/poke_lvl1/test/dlog-weil-parallel-bench.c
-src/ec/opt/poke_lvl1/test/CMakeLists.txt
+src/gf/r51p431/
+src/gf/r51p648/
+src/gf/r51p863/
 ```
 
-CTest:
-
-```bash
-ctest --test-dir build-opt --output-on-failure -R "^dlog-weil-parallel.test_poke_lvl1$"
-```
-
-Direct benchmark:
-
-```bash
-taskset -c 0 ./build-opt/src/ec/opt/poke_lvl1/test/dlog-weil-parallel-bench_poke_lvl1 20 30
-```
-
-The arguments are `outer_loops` and `inner_loops`. The benchmark prints rows
-for `ref_ec_dlog_weil_5`, `opt_ec_dlog_weil_5_pairing_parallel`,
-`ref_ec_dlog_weil_35`, and `opt_ec_dlog_weil_35_pairing_parallel`, plus
-breakdown rows for the `fp2_dlog_*_4x_only` and `mp4_reconstruct_*` pieces.
-
-### Finite Field And Vector Field Tests
-
-The POKE lvl1 GF target includes the scalar reference backend plus the opt
-RADIX-52/AVX-512 helper code used by EC/HD. Some GF tests live under
-`src/gf/ref/poke_lvl1/test` even when they exercise optimized vector routines.
-
-Source and registration:
+## Layout
 
 ```text
-src/gf/ref/poke_lvl1/test/CMakeLists.txt
-src/gf/ref/poke_lvl1/test/test_fp_backend.c
-src/gf/ref/poke_lvl1/test/test_fp8_vec_scalar.c
-src/gf/ref/poke_lvl1/test/test_fp2_2x4x1_vec_scalar.c
-src/gf/ref/poke_lvl1/test/test_fp2_8x1x1w_mul_2rdc.c
-src/gf/ref/poke_lvl1/test/test_fp2_4x2x1w_mul_1rdc.c
-src/gf/ref/poke_lvl1/test/test_fp2_52_scalar.c
-src/gf/ref/poke_lvl1/test/bench_fp_interfaces.c
-src/gf/ref/poke_lvl1/test/bench_fp2_interfaces.c
-src/gf/ref/poke_lvl1/test/bench_fp2_vec_mul_sqr.c
-src/gf/opt/poke_lvl1/fp431_vec.c
-src/gf/opt/gfx/fp2_52.c
-src/gf/opt/gfx/fp2_vec.c
+src/gf/ref/      Reference finite-field implementation
+src/gf/r51p*/    RADIX-51 AVX-512 field backends
+src/ec/ref/      Reference EC and biextension code
+src/ec/r51p*/    Vector EC kernels and tests
+src/hd/ref/      Reference theta/HD isogenies
+src/hd/r51p*/    Packed `(2,2)` chain implementation and tests
+src/poke/ref/    Reference POKE protocol
+src/poke/r51p*/  Optimized POKE protocol paths
+src/kat/         PKE KAT harness and frozen vectors
+performance.md   Benchmark records
 ```
 
-CTest:
+## Notes
 
-```bash
-ctest --test-dir build-opt --output-on-failure -R "poke_test_gf_poke_lvl1"
-```
-
-Focused finite-field benchmark:
-
-```bash
-taskset -c 0 ./build-opt/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_vec_mul_sqr 20 100000
-```
-
-The arguments are `outer_loops` and `inner_loops`. The output reports
-`call_med`, `call_avg`, normalized `fp2_med`, `fp2_avg`, and `vs_ref` for the
-scalar and vector `Fp2` multiply/square paths.
-
-Other useful GF benchmark binaries:
-
-```bash
-taskset -c 0 ./build-opt/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp_backend
-taskset -c 0 ./build-opt/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp_interfaces
-taskset -c 0 ./build-opt/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_interfaces
-taskset -c 0 ./build-opt/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp4_mont_fips
-taskset -c 0 ./build-opt/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp8_mont_fips
-```
-
-## Ref-vs-Opt Benchmark Workflow
-
-Use Release builds, pin to one CPU, keep loop counts identical, and compare
-median rows. The examples below use CPU 0; choose another isolated core if that
-is better on the host.
-
-### Protocol Total Comparison
-
-```bash
-taskset -c 0 ./build-ref/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 1000
-taskset -c 0 ./build-opt/src/poke/opt/poke_lvl1/test/poke-test_poke_lvl1 1000
-```
-
-Compare the `total median` rows. The same `poke-test.c` harness is used on both
-sides, so this is the main protocol-level scalar/ref vs vector/opt comparison.
-
-### Lower-Layer Comparisons
-
-```bash
-taskset -c 0 ./build-opt/src/ec/opt/poke_lvl1/test/dlog-weil-parallel-bench_poke_lvl1 20 30
-taskset -c 0 ./build-opt/src/hd/opt/hd-generic-step.test_poke_lvl1 400 30
-taskset -c 0 ./build-opt/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_vec_mul_sqr 20 100000
-```
-
-These lower-layer benchmarks already print ref-vs-opt or `vs_ref` rows inside
-the optimized build. Use them when investigating EC dlog, HD `(2,2)` chain, or
-finite-field vector kernel changes.
-
-Record publishable numbers in [performance.md](performance.md), including the
-date, CPU pinning, loop counts, build type, and exact command if the benchmark
-boundary is not obvious.
-
-## Project Layout
-
-```text
-include/              Public RNG header
-design/               Design notes, cleanup notes, and opt implementation notes
-scripts/              SageMath/Python constant-generation scripts
-src/common/           AES, FIPS202, RNG, timing helpers
-src/intbig/           GMP wrapper (`ibz_t`, `ibq_t`)
-src/gf/ref/           Reference finite-field implementation and GF tests
-src/gf/opt/           POKE lvl1 RADIX-52/AVX-512 field helpers
-src/ec/ref/           Reference Montgomery curves, isogenies, biextension
-src/ec/opt/           POKE lvl1 vector curve and odd-Weil dlog code
-src/hd/ref/           Reference theta/HD isogenies
-src/hd/opt/           POKE lvl1 packed theta-chain kernels and tests
-src/quaternion/       Quaternion algebra, ideals, LLL
-src/klpt/             KLPT ideal decomposition
-src/id2iso/           Ideal-to-isogeny translation
-src/poke/ref/         Reference POKE and INKE protocols
-src/poke/opt/         Optimized POKE lvl1 protocol path
-src/precomp/ref/      Generated per-variant constants
-```
-
-## Constant Generation
-
-Generated constants are committed under `src/precomp/ref/<variant>/`.
-Regenerate them after editing parameters or generation scripts:
-
-```bash
-cmake --build build-ref --target precomp
-python3 verify_constants.py
-```
-
-Do not edit generated constant `.c` or `.h` files by hand.
-
-## Implementation Notes
-
-- Field elements are stored in Montgomery representation internally.
-- Scalar field code generally uses RADIX-64; optimized lvl1 vector code uses
-  RADIX-52. Do not compare limbs directly across those representations.
-- Use canonical conversion before scalar-vs-vector equality checks.
-- `ibz_t`, `ibq_t`, and quaternion objects require init/finalize pairs.
-- Failable functions return `1` for success and `0` for failure.
-- Constant-time masks use `0xFFFFFFFF` for true and `0x00000000` for false.
-
-## References
-
-- [POKE paper](https://eprint.iacr.org/2024/624)
-- [INKE paper](https://eprint.iacr.org/2025/1458)
-- [SQISign reference](https://github.com/SQISign/sqisign2d-west-ac24)
-- [fiat-crypto](https://github.com/mit-plv/fiat-crypto)
+- Do not compare limbs directly across scalar and vector representations.
+- Scalar reference code generally uses RADIX-64.
+- Optimized r51 code uses RADIX-51 vector backends.
+- Use canonical encode/decode or the existing test helpers for scalar-vs-vector
+  equality checks.
+- `git diff --check` is the cheap final hygiene check before committing.

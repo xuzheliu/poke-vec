@@ -31,7 +31,7 @@ if(POKE_LVL1_GF_BACKEND STREQUAL "modarith52")
     )
 endif()
 
-if(POKE_LVL1_GF_BACKEND STREQUAL "radix51opt")
+if(POKE_LVL1_GF_BACKEND STREQUAL "r51p431")
 
 add_executable(poke_test_gf_${SVARIANT_LOWER}_radix51_constants test_radix51_constants.c)
 target_link_libraries(poke_test_gf_${SVARIANT_LOWER}_radix51_constants ${LIB_GF_${SVARIANT_UPPER}})
