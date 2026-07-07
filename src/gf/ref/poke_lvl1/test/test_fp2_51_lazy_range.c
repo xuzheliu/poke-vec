@@ -1,5 +1,188 @@
 #include "test_radix51_common.h"
 
+#include <stdlib.h>
+
+#ifdef FP2_R51_VEC_SOURCE
+static int
+is_ident_char_local(char c)
+{
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+           (c >= '0' && c <= '9') || c == '_';
+}
+
+static char *
+read_source_file_local(const char *path)
+{
+    FILE *fp = fopen(path, "rb");
+    if (fp == NULL) {
+        printf("[FAIL] cannot open %s\n", path);
+        return NULL;
+    }
+    if (fseek(fp, 0, SEEK_END) != 0) {
+        fclose(fp);
+        printf("[FAIL] cannot seek %s\n", path);
+        return NULL;
+    }
+    long len = ftell(fp);
+    if (len < 0 || fseek(fp, 0, SEEK_SET) != 0) {
+        fclose(fp);
+        printf("[FAIL] cannot size %s\n", path);
+        return NULL;
+    }
+
+    char *buf = malloc((size_t)len + 1);
+    if (buf == NULL) {
+        fclose(fp);
+        printf("[FAIL] cannot allocate source buffer\n");
+        return NULL;
+    }
+    if (fread(buf, 1, (size_t)len, fp) != (size_t)len) {
+        free(buf);
+        fclose(fp);
+        printf("[FAIL] cannot read %s\n", path);
+        return NULL;
+    }
+    buf[len] = '\0';
+    fclose(fp);
+    return buf;
+}
+
+static const char *
+find_function_name_local(const char *src, const char *name)
+{
+    const size_t len = strlen(name);
+    const char *p = src;
+
+    while ((p = strstr(p, name)) != NULL) {
+        const char before = (p == src) ? '\0' : p[-1];
+        const char after = p[len];
+        if (!is_ident_char_local(before) && !is_ident_char_local(after)) {
+            return p;
+        }
+        p += len;
+    }
+    return NULL;
+}
+
+static const char *
+find_function_body_end_local(const char *open)
+{
+    int depth = 0;
+
+    for (const char *p = open; *p != '\0'; p++) {
+        if (*p == '{') {
+            depth++;
+        } else if (*p == '}') {
+            depth--;
+            if (depth == 0) {
+                return p;
+            }
+        }
+    }
+    return NULL;
+}
+
+static int
+check_input_tightening_local(const char *src, const char *func, const char *core_marker, int expect_4p)
+{
+    const char *name = find_function_name_local(src, func);
+    if (name == NULL) {
+        printf("[FAIL] missing function %s\n", func);
+        return 0;
+    }
+
+    const char *open = strchr(name, '{');
+    if (open == NULL) {
+        printf("[FAIL] missing body for %s\n", func);
+        return 0;
+    }
+    const char *close = find_function_body_end_local(open);
+    if (close == NULL) {
+        printf("[FAIL] unterminated body for %s\n", func);
+        return 0;
+    }
+
+    const char *core = strstr(open, core_marker);
+    if (core == NULL || core > close) {
+        printf("[FAIL] missing core marker for %s\n", func);
+        return 0;
+    }
+
+    const char *hit4p = strstr(open, "fp8_51_cond_sub4p");
+    const char *hit2p = strstr(open, "fp8_51_cond_sub2p");
+
+    if (!expect_4p && hit4p != NULL && hit4p < core) {
+        printf("[FAIL] %s still compresses lazy input with fp8_51_cond_sub4p\n", func);
+        return 0;
+    }
+    if (expect_4p && (hit4p == NULL || hit4p > core)) {
+        printf("[FAIL] %s does not trim lazy input to fp8_51_cond_sub4p\n", func);
+        return 0;
+    }
+    if (hit2p != NULL && hit2p < core) {
+        printf("[FAIL] %s still compresses lazy input with fp8_51_cond_sub2p\n", func);
+        return 0;
+    }
+    return 1;
+}
+
+static int
+check_no_output_tightening_local(const char *src, const char *func, const char *output_marker)
+{
+    const char *name = find_function_name_local(src, func);
+    if (name == NULL) {
+        printf("[FAIL] missing function %s\n", func);
+        return 0;
+    }
+
+    const char *open = strchr(name, '{');
+    if (open == NULL) {
+        printf("[FAIL] missing body for %s\n", func);
+        return 0;
+    }
+    const char *close = find_function_body_end_local(open);
+    if (close == NULL) {
+        printf("[FAIL] unterminated body for %s\n", func);
+        return 0;
+    }
+
+    const char *output = strstr(open, output_marker);
+    if (output == NULL || output > close) {
+        printf("[FAIL] missing output marker for %s\n", func);
+        return 0;
+    }
+
+    const char *hit4p = strstr(output, "fp8_51_cond_sub4p");
+    const char *hit2p = strstr(output, "fp8_51_cond_sub2p");
+    if ((hit4p != NULL && hit4p < close) || (hit2p != NULL && hit2p < close)) {
+        printf("[FAIL] %s still tightens output after the output marker\n", func);
+        return 0;
+    }
+    return 1;
+}
+
+static int
+check_r51p863_source_contract(void)
+{
+    int ok = 1;
+    char *src = read_source_file_local(FP2_R51_VEC_SOURCE);
+
+    if (src == NULL) {
+        return 0;
+    }
+    ok &= check_input_tightening_local(src, "fp2_51_mul8x1x1", "VMACLO", 1);
+    ok &= check_input_tightening_local(src, "fp2_51_sqr8x1x1", "fp8_51_mul(&r->im", 1);
+    ok &= check_input_tightening_local(src, "fp2_51_mul4x2x1", "VMACLO", 1);
+    ok &= check_input_tightening_local(src, "fp2_51_sqr4x2x1", "fp8_51_mul(&product", 1);
+    ok &= check_no_output_tightening_local(src, "fp2_51_mul8x1x1", "fp8_51_rdcsgn(&r->im");
+    ok &= check_no_output_tightening_local(src, "fp2_51_sqr8x1x1", "fp8_51_add_raw(&r->im, &r->im, &r->im)");
+    ok &= check_no_output_tightening_local(src, "fp2_51_mul4x2x1", "fp8_51_rdcsgn(r, z)");
+    ok &= check_no_output_tightening_local(src, "fp2_51_sqr4x2x1", "fp8_51_add_raw(&product_double, &product, &product)");
+    free(src);
+    return ok;
+}
+#endif
+
 static void
 fp51_add_p_raw(fp51_t *x)
 {
@@ -141,6 +324,12 @@ main_case(void)
     if (!check_fp2_lanes_lt_2p(out51, 4, "dirty sqr4x2x1")) {
         return 0;
     }
+
+#ifdef FP2_R51_VEC_SOURCE
+    if (!check_r51p863_source_contract()) {
+        return 0;
+    }
+#endif
 
     return 1;
 }

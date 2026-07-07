@@ -175,14 +175,11 @@ fp2_51_mul8x1x1(vfp2_51 *r, const vfp2_51 *a, const vfp2_51 *b)
     __m512i ps, p0, p1, hs, h0, h1;
     __m512i zr[FP51_PRODUCT_LIMBS], zi[FP51_PRODUCT_LIMBS];
 
+    /* Accept lazy inputs below 8p; trim to 4p before the fused product schedule. */
     fp8_51_cond_sub4p(&a_red.re, &a_red.re);
-    fp8_51_cond_sub2p(&a_red.re, &a_red.re);
     fp8_51_cond_sub4p(&a_red.im, &a_red.im);
-    fp8_51_cond_sub2p(&a_red.im, &a_red.im);
     fp8_51_cond_sub4p(&b_red.re, &b_red.re);
-    fp8_51_cond_sub2p(&b_red.re, &b_red.re);
     fp8_51_cond_sub4p(&b_red.im, &b_red.im);
-    fp8_51_cond_sub2p(&b_red.im, &b_red.im);
     a = &a_red;
     b = &b_red;
 
@@ -1277,16 +1274,13 @@ fp2_51_sqr8x1x1(vfp2_51 *r, const vfp2_51 *a)
     const fp8_51 *a_re = &a_re_copy;
     const fp8_51 *a_im = &a_im_copy;
 
+    /* Accept lazy inputs below 8p; trim to 4p before widening fp8_51_mul inputs. */
     fp8_51_cond_sub4p(&a_re_copy, &a_re_copy);
-    fp8_51_cond_sub2p(&a_re_copy, &a_re_copy);
     fp8_51_cond_sub4p(&a_im_copy, &a_im_copy);
-    fp8_51_cond_sub2p(&a_im_copy, &a_im_copy);
-
     fp8_51_add_raw(&t0, a_re, a_im);
     fp8_51_sub_add8p(&t1, a_re, a_im);
     fp8_51_mul(&r->im, a_re, a_im);
     fp8_51_add_raw(&r->im, &r->im, &r->im);
-    fp8_51_cond_sub2p(&r->im, &r->im);
     fp8_51_mul(&r->re, &t0, &t1);
 }
 
@@ -1509,9 +1503,7 @@ fp2_51_mul4x2x1(fp8_51 *r, const fp8_51 *a, const fp8_51 *b)
     __m512i z30, z31, z32, z33, z34;
 
     fp8_51_cond_sub4p(&a_red, &a_red);
-    fp8_51_cond_sub2p(&a_red, &a_red);
     fp8_51_cond_sub4p(&b_red, &b_red);
-    fp8_51_cond_sub2p(&b_red, &b_red);
     a = &a_red;
     b = &b_red;
 
@@ -2271,8 +2263,8 @@ fp2_51_sqr4x2x1(fp8_51 *r, const fp8_51 *a)
     fp8_51 a_red = *a;
     fp8_51 re_both, im_both, sum_mix, diff_mix, product, product_double;
 
+    /* Accept lazy inputs below 8p; trim to 4p before widening fp8_51_mul inputs. */
     fp8_51_cond_sub4p(&a_red, &a_red);
-    fp8_51_cond_sub2p(&a_red, &a_red);
     a = &a_red;
 
     fp8_broadcast_low_half_4x2x1w(&re_both, a);
@@ -2287,7 +2279,6 @@ fp2_51_sqr4x2x1(fp8_51 *r, const fp8_51 *a)
 
     fp8_51_mul(&product, &sum_mix, &diff_mix);
     fp8_51_add_raw(&product_double, &product, &product);
-    fp8_51_cond_sub2p(&product_double, &product_double);
 
     for (int i = 0; i < FP51_LIMBS; i++) {
         r->limb[i] = VMBLEND(MASK_HI, product.limb[i], product_double.limb[i]);

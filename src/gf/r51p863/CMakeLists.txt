@@ -47,6 +47,10 @@ function(add_r51_gf_test TEST_NAME TEST_SOURCE)
         ${INC_PRECOMP_${SVARIANT_UPPER}}
         ${INC_PUBLIC}
     )
+    if(TEST_NAME STREQUAL "fp2_51_lazy_range")
+        target_compile_definitions(poke_test_gf_${SVARIANT_LOWER}_${TEST_NAME} PRIVATE
+            FP2_R51_VEC_SOURCE="${CMAKE_CURRENT_SOURCE_DIR}/fp2_r51_vec.c")
+    endif()
     add_test(poke_test_gf_${SVARIANT_LOWER}_${TEST_NAME}
         poke_test_gf_${SVARIANT_LOWER}_${TEST_NAME} 32)
 endfunction()
