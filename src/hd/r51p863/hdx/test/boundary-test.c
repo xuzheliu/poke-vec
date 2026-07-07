@@ -176,18 +176,30 @@ vfp2_equal_mod_p_local(const char *label, const vfp2_t *got, const vfp2_t *want)
 }
 
 static void
-vfp2_reduce_lt8p_to_lt2p(vfp2_t *r)
+vfp2_reduce_lt8p_to_lt4p(vfp2_t *r)
 {
     fp8_cond_sub_4p(&r->re, &r->re);
-    fp8_cond_sub_2p(&r->re, &r->re);
     fp8_cond_sub_4p(&r->im, &r->im);
+}
+
+static void
+vfp2_reduce_lt8p_to_lt2p(vfp2_t *r)
+{
+    vfp2_reduce_lt8p_to_lt4p(r);
+    fp8_cond_sub_2p(&r->re, &r->re);
     fp8_cond_sub_2p(&r->im, &r->im);
+}
+
+static void
+fp8_reduce_lt8p_to_lt4p(fp8_51 *r)
+{
+    fp8_cond_sub_4p(r, r);
 }
 
 static void
 fp8_reduce_lt8p_to_lt2p(fp8_51 *r)
 {
-    fp8_cond_sub_4p(r, r);
+    fp8_reduce_lt8p_to_lt4p(r);
     fp8_cond_sub_2p(r, r);
 }
 
@@ -280,18 +292,18 @@ product_to_theta_2x_lazy_shape(theta_point_2x51_t *out,
 }
 
 static int
-check_dirty_8p_consumer_contract(void)
+check_lt4p_consumer_contract(void)
 {
-    vfp2_t a, b, dirty_a, dirty_b;
-    vfp2_t strict, dirty;
+    vfp2_t a, b, lazy_a, lazy_b;
+    vfp2_t strict, lazy;
 
     vfp2_near_p(&a, 19);
     vfp2_near_p(&b, 503);
-    vfp2_add_p_times(&dirty_a, &a, 7);
-    vfp2_add_p_times(&dirty_b, &b, 7);
+    vfp2_add_p_times(&lazy_a, &a, 3);
+    vfp2_add_p_times(&lazy_b, &b, 3);
 
-    if (!vfp2_lt_np_local(&dirty_a, 8) || !vfp2_lt_np_local(&dirty_b, 8)) {
-        printf("dirty <8p input construction exceeded 8p\n");
+    if (!vfp2_lt_np_local(&lazy_a, 4) || !vfp2_lt_np_local(&lazy_b, 4)) {
+        printf("lazy <4p input construction exceeded 4p\n");
         return 0;
     }
 
@@ -300,12 +312,12 @@ check_dirty_8p_consumer_contract(void)
         printf("sqr strict output exceeded 8p\n");
         return 0;
     }
-    fp2_sqr_8x1x1w(&dirty, &dirty_a);
-    if (!vfp2_equal_mod_p_local("sqr dirty <8p", &dirty, &strict)) {
+    fp2_sqr_8x1x1w(&lazy, &lazy_a);
+    if (!vfp2_equal_mod_p_local("sqr lazy <4p", &lazy, &strict)) {
         return 0;
     }
-    if (!vfp2_lt_np_local(&dirty, 8)) {
-        printf("sqr dirty <8p output exceeded 8p\n");
+    if (!vfp2_lt_np_local(&lazy, 8)) {
+        printf("sqr lazy <4p output exceeded 8p\n");
         return 0;
     }
 
@@ -314,30 +326,30 @@ check_dirty_8p_consumer_contract(void)
         printf("mul strict output exceeded 8p\n");
         return 0;
     }
-    fp2_mul_8x1x1w(&dirty, &dirty_a, &dirty_b);
-    if (!vfp2_equal_mod_p_local("mul dirty <8p", &dirty, &strict)) {
+    fp2_mul_8x1x1w(&lazy, &lazy_a, &lazy_b);
+    if (!vfp2_equal_mod_p_local("mul lazy <4p", &lazy, &strict)) {
         return 0;
     }
-    if (!vfp2_lt_np_local(&dirty, 8)) {
-        printf("mul dirty <8p output exceeded 8p\n");
+    if (!vfp2_lt_np_local(&lazy, 8)) {
+        printf("mul lazy <4p output exceeded 8p\n");
         return 0;
     }
     return 1;
 }
 
 static int
-check_dirty_4x2_8p_consumer_contract(void)
+check_4x2_lt4p_consumer_contract(void)
 {
-    fp8_51 a, b, dirty_a, dirty_b;
-    fp8_51 strict, dirty;
+    fp8_51 a, b, lazy_a, lazy_b;
+    fp8_51 strict, lazy;
 
     fp8_near_p(&a, 733);
     fp8_near_p(&b, 1291);
-    fp8_add_p_times(&dirty_a, &a, 7);
-    fp8_add_p_times(&dirty_b, &b, 7);
+    fp8_add_p_times(&lazy_a, &a, 3);
+    fp8_add_p_times(&lazy_b, &b, 3);
 
-    if (!fp8_lt_np_local(&dirty_a, 8) || !fp8_lt_np_local(&dirty_b, 8)) {
-        printf("4x2 dirty <8p input construction exceeded 8p\n");
+    if (!fp8_lt_np_local(&lazy_a, 4) || !fp8_lt_np_local(&lazy_b, 4)) {
+        printf("4x2 lazy <4p input construction exceeded 4p\n");
         return 0;
     }
 
@@ -346,12 +358,12 @@ check_dirty_4x2_8p_consumer_contract(void)
         printf("4x2 sqr strict output exceeded 8p\n");
         return 0;
     }
-    fp2_sqr_4x2x1w(&dirty, &dirty_a);
-    if (!fp8_equal_mod_p_local("4x2 sqr dirty <8p", &dirty, &strict)) {
+    fp2_sqr_4x2x1w(&lazy, &lazy_a);
+    if (!fp8_equal_mod_p_local("4x2 sqr lazy <4p", &lazy, &strict)) {
         return 0;
     }
-    if (!fp8_lt_np_local(&dirty, 8)) {
-        printf("4x2 sqr dirty <8p output exceeded 8p\n");
+    if (!fp8_lt_np_local(&lazy, 8)) {
+        printf("4x2 sqr lazy <4p output exceeded 8p\n");
         return 0;
     }
 
@@ -360,12 +372,12 @@ check_dirty_4x2_8p_consumer_contract(void)
         printf("4x2 mul strict output exceeded 8p\n");
         return 0;
     }
-    fp2_mul_4x2x1w(&dirty, &dirty_a, &dirty_b);
-    if (!fp8_equal_mod_p_local("4x2 mul dirty <8p", &dirty, &strict)) {
+    fp2_mul_4x2x1w(&lazy, &lazy_a, &lazy_b);
+    if (!fp8_equal_mod_p_local("4x2 mul lazy <4p", &lazy, &strict)) {
         return 0;
     }
-    if (!fp8_lt_np_local(&dirty, 8)) {
-        printf("4x2 mul dirty <8p output exceeded 8p\n");
+    if (!fp8_lt_np_local(&lazy, 8)) {
+        printf("4x2 mul lazy <4p output exceeded 8p\n");
         return 0;
     }
     return 1;
@@ -374,7 +386,7 @@ check_dirty_4x2_8p_consumer_contract(void)
 static int
 check_raw_sum_lt8p_square_contract(void)
 {
-    vfp2_t terms[4], lazy, strict, sq_lazy, sq_strict;
+    vfp2_t terms[4], lazy, reduced, strict, sq_reduced, sq_strict;
 
     for (int i = 0; i < 4; i++) {
         vfp2_near_p(&terms[i], 1009 + (uint64_t)(263 * i));
@@ -393,19 +405,25 @@ check_raw_sum_lt8p_square_contract(void)
         return 0;
     }
 
+    reduced = lazy;
+    vfp2_reduce_lt8p_to_lt4p(&reduced);
+    if (!vfp2_lt_np_local(&reduced, 4)) {
+        printf("raw ProductToTheta-style sum reduction did not reach 4p\n");
+        return 0;
+    }
     strict = lazy;
     vfp2_reduce_lt8p_to_lt2p(&strict);
-    fp2_sqr_8x1x1w(&sq_lazy, &lazy);
+    fp2_sqr_8x1x1w(&sq_reduced, &reduced);
     fp2_sqr_8x1x1w(&sq_strict, &strict);
-    if (!vfp2_equal_mod_p_local("sqr raw-sum <8p", &sq_lazy, &sq_strict)) {
+    if (!vfp2_equal_mod_p_local("sqr raw-sum reduced <4p", &sq_reduced, &sq_strict)) {
         return 0;
     }
     if (!vfp2_lt_np_local(&sq_strict, 8)) {
         printf("sqr raw-sum strict output exceeded 8p\n");
         return 0;
     }
-    if (!vfp2_lt_np_local(&sq_lazy, 8)) {
-        printf("sqr raw-sum <8p output exceeded 8p\n");
+    if (!vfp2_lt_np_local(&sq_reduced, 8)) {
+        printf("sqr raw-sum reduced <4p output exceeded 8p\n");
         return 0;
     }
     return 1;
@@ -414,7 +432,7 @@ check_raw_sum_lt8p_square_contract(void)
 static int
 check_raw_sum_4x2_lt8p_square_contract(void)
 {
-    fp8_51 terms[4], lazy, strict, sq_lazy, sq_strict;
+    fp8_51 terms[4], lazy, reduced, strict, sq_reduced, sq_strict;
 
     for (int i = 0; i < 4; i++) {
         fp8_near_p(&terms[i], 2333 + (uint64_t)(181 * i));
@@ -433,19 +451,25 @@ check_raw_sum_4x2_lt8p_square_contract(void)
         return 0;
     }
 
+    reduced = lazy;
+    fp8_reduce_lt8p_to_lt4p(&reduced);
+    if (!fp8_lt_np_local(&reduced, 4)) {
+        printf("4x2 raw sum reduction did not reach 4p\n");
+        return 0;
+    }
     strict = lazy;
     fp8_reduce_lt8p_to_lt2p(&strict);
-    fp2_sqr_4x2x1w(&sq_lazy, &lazy);
+    fp2_sqr_4x2x1w(&sq_reduced, &reduced);
     fp2_sqr_4x2x1w(&sq_strict, &strict);
-    if (!fp8_equal_mod_p_local("4x2 sqr raw-sum <8p", &sq_lazy, &sq_strict)) {
+    if (!fp8_equal_mod_p_local("4x2 sqr raw-sum reduced <4p", &sq_reduced, &sq_strict)) {
         return 0;
     }
     if (!fp8_lt_np_local(&sq_strict, 8)) {
         printf("4x2 sqr raw-sum strict output exceeded 8p\n");
         return 0;
     }
-    if (!fp8_lt_np_local(&sq_lazy, 8)) {
-        printf("4x2 sqr raw-sum <8p output exceeded 8p\n");
+    if (!fp8_lt_np_local(&sq_reduced, 8)) {
+        printf("4x2 sqr raw-sum reduced <4p output exceeded 8p\n");
         return 0;
     }
     return 1;
@@ -460,7 +484,7 @@ check_product_to_theta_2x_lazy_square_contract(void)
         vfp2_t P[THETA_PRODUCT_2X_WORDS];
         vfp2_t N[THETA_MATRIX_COLUMNS];
         theta_point_2x51_t lazy, strict, public_strict;
-        vfp2_t sq_lazy, sq_strict;
+        vfp2_t reduced, sq_reduced, sq_strict;
 
         random_vfp2_lt_p(&P[THETA_PRODUCT_LEFT], &state);
         random_vfp2_lt_p(&P[THETA_PRODUCT_RIGHT], &state);
@@ -476,15 +500,21 @@ check_product_to_theta_2x_lazy_square_contract(void)
 
         strict = lazy;
         vfp2_reduce_lt8p_to_lt2p(&strict.c);
+        reduced = lazy.c;
+        vfp2_reduce_lt8p_to_lt4p(&reduced);
+        if (!vfp2_lt_np_local(&reduced, 4)) {
+            printf("ProductToTheta2x lazy reduction did not reach 4p round=%d\n", round);
+            return 0;
+        }
         gluing_product_to_theta_2x(&public_strict, P, N);
         if (!vfp2_equal_mod_p_local("ProductToTheta2x public strict", &public_strict.c, &strict.c)) {
             printf("ProductToTheta2x strict mismatch round=%d\n", round);
             return 0;
         }
 
-        fp2_sqr_8x1x1w(&sq_lazy, &lazy.c);
+        fp2_sqr_8x1x1w(&sq_reduced, &reduced);
         fp2_sqr_8x1x1w(&sq_strict, &strict.c);
-        if (!vfp2_equal_mod_p_local("ProductToTheta2x lazy sqr", &sq_lazy, &sq_strict)) {
+        if (!vfp2_equal_mod_p_local("ProductToTheta2x reduced lazy sqr", &sq_reduced, &sq_strict)) {
             printf("ProductToTheta2x lazy square mismatch round=%d\n", round);
             return 0;
         }
@@ -492,8 +522,8 @@ check_product_to_theta_2x_lazy_square_contract(void)
             printf("ProductToTheta2x strict square output exceeded 8p round=%d\n", round);
             return 0;
         }
-        if (!vfp2_lt_np_local(&sq_lazy, 8)) {
-            printf("ProductToTheta2x lazy square output exceeded 8p round=%d\n", round);
+        if (!vfp2_lt_np_local(&sq_reduced, 8)) {
+            printf("ProductToTheta2x reduced lazy square output exceeded 8p round=%d\n", round);
             return 0;
         }
     }
@@ -503,10 +533,10 @@ check_product_to_theta_2x_lazy_square_contract(void)
 int
 main(void)
 {
-    if (!check_dirty_8p_consumer_contract()) {
+    if (!check_lt4p_consumer_contract()) {
         return 1;
     }
-    if (!check_dirty_4x2_8p_consumer_contract()) {
+    if (!check_4x2_lt4p_consumer_contract()) {
         return 1;
     }
     if (!check_raw_sum_lt8p_square_contract()) {
@@ -519,6 +549,6 @@ main(void)
         return 1;
     }
 
-    printf("hd-boundary: r51p863 <8p> consumer contracts passed\n");
+    printf("hd-boundary: r51p863 lazy producer and <4p> consumer contracts passed\n");
     return 0;
 }

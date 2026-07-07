@@ -34,6 +34,13 @@ gluing_broadcast_product_coord_2x(vfp2_t *out, const vfp2_t *product, int coord)
 
 
 static void
+gluing_vfp2_reduce_lt8p_to_lt4p(vfp2_t *r)
+{
+    fp8_cond_sub_4p(&r->re, &r->re);
+    fp8_cond_sub_4p(&r->im, &r->im);
+}
+
+static void
 gluing_vfp2_reduce_lt8p_to_lt2p(vfp2_t *r)
 {
     fp8_cond_sub_4p(&r->re, &r->re);
@@ -382,8 +389,8 @@ gluing_changeofbasis_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLU
 
 // INPUT  P : ProductToTheta 2x operands, indexed by THETA_PRODUCT_*.
 // OUTPUT out            : channels 7..0 = x0 | y0 | z0 | t0 | x1 | y1 | z1 | t1.
-//                         Components are below < 8p>; callers must immediately
-//                         consume them through fp2_mul/sqr or explicitly reduce.
+//                         Components are below < 8p>; callers must reduce to
+//                         <4p> before feeding them to fp2_mul/sqr.
 static void
 gluing_product_to_theta_2x_lazy(theta_point_2x51_t *out,
                                 const vfp2_t P[THETA_PRODUCT_2X_WORDS],
@@ -440,6 +447,7 @@ gluing_codomain_lowlat_1x8x1x1w(vfp2_t *out,
     memset(&t0, 0, sizeof(t0));
 
     gluing_product_to_theta_2x_lazy(&t1, P, N);       // t1.c [8p] = ProductToTheta2x(P, N), consumed by sqr
+    gluing_vfp2_reduce_lt8p_to_lt4p(&t1.c);
     fp2_sqr_8x1x1w(&t2, &t1.c);                      // t2 = S8(t1)
 
     // t3 = H4x2(t2), channels 7..0 stay x1|y1|z1|w1|x2|y2|z2|w2.
@@ -547,6 +555,8 @@ gluing_eval_components_2x(theta_point_2x51_t *out,
 
     gluing_product_to_theta_2x_lazy(&Up, Pp, N);      // Up [8p] = N*(U+V), consumed by mul.
     gluing_product_to_theta_2x_lazy(&Um, Pm, N);      // Um [8p] = N*(U-V), consumed by mul.
+    gluing_vfp2_reduce_lt8p_to_lt4p(&Up.c);
+    gluing_vfp2_reduce_lt8p_to_lt4p(&Um.c);
     fp2_mul_8x1x1w(&T.c, &Up.c, &Um.c);              // T = S(N*U)-S(N*V).
 
     // T = H4x2(T), with no cross-talk across the point0 | point1 boundary.
@@ -644,6 +654,7 @@ gluing_eval_special_2x(theta_point_2x51_t *out,
     const __m512i coord_diff_idx = VSET(7, 6, 7, 6, 3, 2, 3, 2);
 
     gluing_product_to_theta_2x_lazy(&t1, P, N);        // t1 [8p], consumed by sqr
+    gluing_vfp2_reduce_lt8p_to_lt4p(&t1.c);
     fp2_sqr_8x1x1w(&t1.c, &t1.c);                     // t1 = S(t1)
 
     // t2 = H(t1), channels 7..0 stay x0|y0|z0|t0|x1|y1|z1|t1.

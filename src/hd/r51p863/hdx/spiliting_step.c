@@ -1,6 +1,13 @@
 #include "hd_opt.h"
 #include "fp863_vec.h"
 
+static void
+splitting_reduce_8x1x1w_lt8p_to_lt4p(vfp2_t *r)
+{
+    fp8_cond_sub_4p(&r->re, &r->re);
+    fp8_cond_sub_4p(&r->im, &r->im);
+}
+
 // INPUT  A  : channels 7..0 = a | b | c | d | scratch | scratch | scratch | scratch.
 // OUTPUT C0 : channels 7..0 = U00 | U10 | U20 | U30 | 2U01 | 2U21 | 2U02 | 2U12.
 // OUTPUT C1 : channels 7..0 = 2U03 | 2U33 | unused | unused | unused | unused | unused | unused.
@@ -37,6 +44,7 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x51
         X0.re.limb[i] = VMBLEND(0x0f, A->c.re.limb[i], t4.re.limb[i]);
         X0.im.limb[i] = VMBLEND(0x0f, A->c.im.limb[i], t4.im.limb[i]);
     }
+    splitting_reduce_8x1x1w_lt8p_to_lt4p(&X0);
     fp2_sqr_8x1x1w(&Y0, &X0);            // Y0 = a2 | b2 | c2 | d2 | (a+b)^2 | (a-b)^2 | (c+d)^2 | (c-d)^2.
 
     // H0 = H4(a2,b2,c2,d2) | H4((a+b)^2,(a-b)^2,(c+d)^2,(c-d)^2).
@@ -76,6 +84,7 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x51
         X1.re.limb[i] = VMBLEND(0x55, t2.re.limb[i], t3.re.limb[i]);
         X1.im.limb[i] = VMBLEND(0x55, t2.im.limb[i], t3.im.limb[i]);
     }
+    splitting_reduce_8x1x1w_lt8p_to_lt4p(&X1);
     fp2_sqr_8x1x1w(&Y1, &X1);            // Y1 = (a+c)^2 | (a-c)^2 | ... | (b-c)^2.
 
     // H1 high half contains 4(ac+bd), *, 4(ac-bd), *.  Low half contains 4(ad+bc), *, 4(ad-bc), *.

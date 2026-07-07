@@ -83,7 +83,7 @@ find_function_body_end_local(const char *open)
 }
 
 static int
-check_input_tightening_local(const char *src, const char *func, const char *core_marker, int expect_4p)
+check_no_input_tightening_local(const char *src, const char *func, const char *core_marker)
 {
     const char *name = find_function_name_local(src, func);
     if (name == NULL) {
@@ -111,12 +111,8 @@ check_input_tightening_local(const char *src, const char *func, const char *core
     const char *hit4p = strstr(open, "fp8_51_cond_sub4p");
     const char *hit2p = strstr(open, "fp8_51_cond_sub2p");
 
-    if (!expect_4p && hit4p != NULL && hit4p < core) {
+    if (hit4p != NULL && hit4p < core) {
         printf("[FAIL] %s still compresses lazy input with fp8_51_cond_sub4p\n", func);
-        return 0;
-    }
-    if (expect_4p && (hit4p == NULL || hit4p > core)) {
-        printf("[FAIL] %s does not trim lazy input to fp8_51_cond_sub4p\n", func);
         return 0;
     }
     if (hit2p != NULL && hit2p < core) {
@@ -170,10 +166,10 @@ check_r51p863_source_contract(void)
     if (src == NULL) {
         return 0;
     }
-    ok &= check_input_tightening_local(src, "fp2_51_mul8x1x1", "VMACLO", 1);
-    ok &= check_input_tightening_local(src, "fp2_51_sqr8x1x1", "fp8_51_mul(&r->im", 1);
-    ok &= check_input_tightening_local(src, "fp2_51_mul4x2x1", "VMACLO", 1);
-    ok &= check_input_tightening_local(src, "fp2_51_sqr4x2x1", "fp8_51_mul(&product", 1);
+    ok &= check_no_input_tightening_local(src, "fp2_51_mul8x1x1", "VMACLO");
+    ok &= check_no_input_tightening_local(src, "fp2_51_sqr8x1x1", "fp8_51_mul(&r->im");
+    ok &= check_no_input_tightening_local(src, "fp2_51_mul4x2x1", "VMACLO");
+    ok &= check_no_input_tightening_local(src, "fp2_51_sqr4x2x1", "fp8_51_mul(&product");
     ok &= check_no_output_tightening_local(src, "fp2_51_mul8x1x1", "fp8_51_rdcsgn(&r->im");
     ok &= check_no_output_tightening_local(src, "fp2_51_sqr8x1x1", "fp8_51_add_raw(&r->im, &r->im, &r->im)");
     ok &= check_no_output_tightening_local(src, "fp2_51_mul4x2x1", "fp8_51_rdcsgn(r, z)");
@@ -261,11 +257,11 @@ main_case(void)
     for (int lane = 0; lane < 8; lane++) {
         a51[lane] = a51[0];
         b51[lane] = b51[0];
-        for (int add = 0; add < (lane & 7); add++) {
+        for (int add = 0; add < (lane & 3); add++) {
             fp51_add_p_raw(&a51[lane].re);
             fp51_add_p_raw(&a51[lane].im);
         }
-        for (int add = 0; add < ((lane + 1) & 7); add++) {
+        for (int add = 0; add < ((lane + 1) & 3); add++) {
             fp51_add_p_raw(&b51[lane].re);
             fp51_add_p_raw(&b51[lane].im);
         }
@@ -277,23 +273,23 @@ main_case(void)
     r51_unpack_vfp2(out51, &vr);
 
     fp2_mul(&expected, &a64, &b64);
-    if (!r51_check_fp2(&expected, &out51[0], "dirty mul8x1x1 lane0")) {
+    if (!r51_check_fp2(&expected, &out51[0], "lt4p mul8x1x1 lane0")) {
         return 0;
     }
-    if (!r51_check_fp2(&expected, &out51[7], "dirty mul8x1x1 lane7")) {
+    if (!r51_check_fp2(&expected, &out51[7], "lt4p mul8x1x1 lane7")) {
         return 0;
     }
-    if (!check_fp2_lanes_lt_2p(out51, 8, "dirty mul8x1x1")) {
+    if (!check_fp2_lanes_lt_2p(out51, 8, "lt4p mul8x1x1")) {
         return 0;
     }
 
     fp2_51_sqr8x1x1(&vr, &va);
     r51_unpack_vfp2(out51, &vr);
     fp2_sqr(&expected, &a64);
-    if (!r51_check_fp2(&expected, &out51[3], "dirty sqr8x1x1 lane3")) {
+    if (!r51_check_fp2(&expected, &out51[3], "lt4p sqr8x1x1 lane3")) {
         return 0;
     }
-    if (!check_fp2_lanes_lt_2p(out51, 8, "dirty sqr8x1x1")) {
+    if (!check_fp2_lanes_lt_2p(out51, 8, "lt4p sqr8x1x1")) {
         return 0;
     }
 
@@ -304,11 +300,11 @@ main_case(void)
 
     fp2_mul(&expected, &a64, &b64);
     for (int lane = 0; lane < 4; lane++) {
-        if (!r51_check_fp2(&expected, &out51[lane], "dirty mul4x2x1")) {
+        if (!r51_check_fp2(&expected, &out51[lane], "lt4p mul4x2x1")) {
             return 0;
         }
     }
-    if (!check_fp2_lanes_lt_2p(out51, 4, "dirty mul4x2x1")) {
+    if (!check_fp2_lanes_lt_2p(out51, 4, "lt4p mul4x2x1")) {
         return 0;
     }
 
@@ -317,11 +313,11 @@ main_case(void)
 
     fp2_sqr(&expected, &a64);
     for (int lane = 0; lane < 4; lane++) {
-        if (!r51_check_fp2(&expected, &out51[lane], "dirty sqr4x2x1")) {
+        if (!r51_check_fp2(&expected, &out51[lane], "lt4p sqr4x2x1")) {
             return 0;
         }
     }
-    if (!check_fp2_lanes_lt_2p(out51, 4, "dirty sqr4x2x1")) {
+    if (!check_fp2_lanes_lt_2p(out51, 4, "lt4p sqr4x2x1")) {
         return 0;
     }
 

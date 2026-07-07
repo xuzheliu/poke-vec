@@ -4,7 +4,7 @@
 |---|---|
 | units | cycles |
 | refreshed | 2026-07-07 |
-| refresh scope | LV5 r51p863 HD chain and Layer 3 protocol rerun after fp2 lazy-boundary relaxation; LV1/LV3 protocol rows retained from 2026-07-06 |
+| refresh scope | LV5 r51p863 HD chain and Layer 3 protocol rerun for the current opt tree; LV1/LV3 protocol rows retained from 2026-07-06 |
 | finite-field RADIX-52 build | `build-opt` |
 | finite-field RADIX-51 / upper-layer builds | `build-radix51opt`, `build-r51p648`, `build-r51p863` |
 | scalar/ref protocol builds | `build-ref`, `build-ref-lvl3`, `build-ref-lvl5` |
@@ -129,22 +129,22 @@
 
 | path | cycles/op | speedup vs ref |
 |---|---:|---:|
-| ref `strategy + 6 eval` | 153685801.30 | 1.00x |
-| opt `theta_chain_compute1x` + writeback | 31684779.05 | 4.85x |
-| opt prepare51 + `theta_chain_compute1x` | 37076233.05 | 4.15x |
-| opt kernel-normalize + chain + writeback | 36778338.30 | 4.18x |
-| opt full prepare + chain + writeback | 36215647.30 | 4.24x |
+| ref `strategy + 6 eval` | 149683197.00 | 1.00x |
+| opt `theta_chain_compute1x` + writeback | 31643823.60 | 4.73x |
+| opt prepare51 + `theta_chain_compute1x` | 35302762.85 | 4.24x |
+| opt kernel-normalize + chain + writeback | 35041313.35 | 4.27x |
+| opt full prepare + chain + writeback | 35477320.60 | 4.22x |
 
 | stage | cycles/op |
 |---|---:|
-| prepare64 full inputs | 4224912.20 |
-| prepare51 inputs | 4783389.81 |
-| `theta_chain_compute1x` | 32285820.60 |
-| writeback | 530.10 |
-| staged fullprep estimate | 36511262.90 |
-| measured compute + writeback | 31684779.05 |
-| measured fullprep + compute + writeback | 36215647.30 |
-| staged vs measured delta | 0.82% |
+| prepare64 full inputs | 4379709.00 |
+| prepare51 inputs | 4864178.60 |
+| `theta_chain_compute1x` | 31383734.75 |
+| writeback | 520.60 |
+| staged fullprep estimate | 35771647.95 |
+| measured compute + writeback | 31643823.60 |
+| measured fullprep + compute + writeback | 35477320.60 |
+| staged vs measured delta | 0.83% |
 
 ## Layer 3: POKE Protocol
 
@@ -164,10 +164,10 @@
 | `poke_lvl3` | encrypt | 141937562.00 | `r51p648` | 23011584.00 | 6.17x |
 | `poke_lvl3` | decrypt | 210674274.50 | `r51p648` | 40728229.00 | 5.17x |
 | `poke_lvl3` | keygen+encrypt+decrypt | 949175441.50 | `r51p648` | 180958837.00 | 5.25x |
-| `poke_lvl5` | keygen | 1268380672.50 | `r51p863` | 289203864.00 | 4.39x |
-| `poke_lvl5` | encrypt | 300911578.50 | `r51p863` | 58812467.00 | 5.12x |
-| `poke_lvl5` | decrypt | 456758398.50 | `r51p863` | 94084371.00 | 4.85x |
-| `poke_lvl5` | keygen+encrypt+decrypt | 2027077596.00 | `r51p863` | 441203617.50 | 4.59x |
+| `poke_lvl5` | keygen | 1331074507.00 | `r51p863` | 286116743.50 | 4.65x |
+| `poke_lvl5` | encrypt | 303472085.50 | `r51p863` | 57764275.00 | 5.25x |
+| `poke_lvl5` | decrypt | 505326156.50 | `r51p863` | 98710684.00 | 5.12x |
+| `poke_lvl5` | keygen+encrypt+decrypt | 2145780295.00 | `r51p863` | 445773503.50 | 4.81x |
 
 ## Retained Scalar Ref Profiling
 

@@ -41,6 +41,19 @@ fp2_51_normalize_boundary(fp2_51t *a)
 }
 
 static void
+ec_reduce_4x2x1w_lt8p_to_lt4p(fp8_51 *r)
+{
+    fp8_cond_sub_4p(r, r);
+}
+
+static void
+ec_reduce_8x1x1w_lt8p_to_lt4p(vfp2_t *r)
+{
+    fp8_cond_sub_4p(&r->re, &r->re);
+    fp8_cond_sub_4p(&r->im, &r->im);
+}
+
+static void
 fp51_half_boundary(fp51_t out, const fp51_t in)
 {
     fp51_t t;
@@ -1536,15 +1549,17 @@ xDBLMUL_1x4x2x1w(ec_point_51t *S,
             M0_L_pair.limb[i] = VPERM(M0_L.limb[i], 0x4e);
             M0_R_pair.limb[i] = VPERM(M0_R.limb[i], 0x4e);
         }
-        fp2_add_4x2x1w_raw(&L_plus, &M0_L, &M0_L_pair);       // L_plus [8p], consumed by M0
-        fp2_sub_4x2x1w_add4p(&L_minus, &M0_L, &M0_L_pair);    // L_minus [8p], consumed by M0
-        fp2_add_4x2x1w_raw(&R_plus, &M0_R, &M0_R_pair);       // R_plus [8p], consumed by M0
-        fp2_sub_4x2x1w_add4p(&R_minus, &M0_R, &M0_R_pair);    // R_minus [8p], consumed by M0
+        fp2_add_4x2x1w_raw(&L_plus, &M0_L, &M0_L_pair);       // L_plus [8p] -> [4p] before M0
+        fp2_sub_4x2x1w_add4p(&L_minus, &M0_L, &M0_L_pair);    // L_minus [8p] -> [4p] before M0
+        fp2_add_4x2x1w_raw(&R_plus, &M0_R, &M0_R_pair);       // R_plus [8p] -> [4p] before M0
+        fp2_sub_4x2x1w_add4p(&R_minus, &M0_R, &M0_R_pair);    // R_minus [8p] -> [4p] before M0
         for (int i = 0; i < FP51_LIMBS; i++) {
             R_minus_pair.limb[i] = VPERM(R_minus.limb[i], 0x4e);
             M0_L_h.limb[i] = VMBLEND(slot1_slot3, L_minus.limb[i], L_plus.limb[i]);
             M0_R_h.limb[i] = VMBLEND(slot1_slot3, R_plus.limb[i], R_minus_pair.limb[i]);
         }
+        ec_reduce_4x2x1w_lt8p_to_lt4p(&M0_L_h);
+        ec_reduce_4x2x1w_lt8p_to_lt4p(&M0_R_h);
 
         fp2_mul_4x2x1w(&C, &M0_L_h, &M0_R_h);       // C = r00 | r01 | u00 | u01 [2p].
         for (int i = 0; i < FP51_LIMBS; i++) {
@@ -1799,10 +1814,10 @@ xDBLMUL_2x4x1x1w(ec_point_51t S[2],
             M0_R_pair.re.limb[i] = VPERMV(pair_idx, M0_R.re.limb[i]);
             M0_R_pair.im.limb[i] = VPERMV(pair_idx, M0_R.im.limb[i]);
         }
-        fp2_add_8x1x1w_raw(&L_plus, &M0_L, &M0_L_pair);       // L_plus [8p], consumed by M0
-        fp2_sub_8x1x1w_add4p(&L_minus, &M0_L, &M0_L_pair);    // L_minus [8p], consumed by M0
-        fp2_add_8x1x1w_raw(&R_plus, &M0_R, &M0_R_pair);       // R_plus [8p], consumed by M0
-        fp2_sub_8x1x1w_add4p(&R_minus, &M0_R, &M0_R_pair);    // R_minus [8p], consumed by M0
+        fp2_add_8x1x1w_raw(&L_plus, &M0_L, &M0_L_pair);       // L_plus [8p] -> [4p] before M0
+        fp2_sub_8x1x1w_add4p(&L_minus, &M0_L, &M0_L_pair);    // L_minus [8p] -> [4p] before M0
+        fp2_add_8x1x1w_raw(&R_plus, &M0_R, &M0_R_pair);       // R_plus [8p] -> [4p] before M0
+        fp2_sub_8x1x1w_add4p(&R_minus, &M0_R, &M0_R_pair);    // R_minus [8p] -> [4p] before M0
         for (int i = 0; i < FP51_LIMBS; i++) {
             R_minus_pair.re.limb[i] = VPERMV(pair_idx, R_minus.re.limb[i]);
             R_minus_pair.im.limb[i] = VPERMV(pair_idx, R_minus.im.limb[i]);
@@ -1811,6 +1826,8 @@ xDBLMUL_2x4x1x1w(ec_point_51t S[2],
             M0_R_h.re.limb[i] = VMBLEND(pair_second_slots, R_plus.re.limb[i], R_minus_pair.re.limb[i]);
             M0_R_h.im.limb[i] = VMBLEND(pair_second_slots, R_plus.im.limb[i], R_minus_pair.im.limb[i]);
         }
+        ec_reduce_8x1x1w_lt8p_to_lt4p(&M0_L_h);
+        ec_reduce_8x1x1w_lt8p_to_lt4p(&M0_R_h);
 
         fp2_mul_8x1x1w(&C, &M0_L_h, &M0_R_h);       // C = r00|r01|u00|u01|r10|r11|u10|u11
         for (int i = 0; i < FP51_LIMBS; i++) {

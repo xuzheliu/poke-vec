@@ -170,18 +170,9 @@ fp2_51_mul8x1x1_2rdc(vfp2_51 *r, const vfp2_51 *a, const vfp2_51 *b)
 void
 fp2_51_mul8x1x1(vfp2_51 *r, const vfp2_51 *a, const vfp2_51 *b)
 {
-    vfp2_51 a_red = *a, b_red = *b;
     fp8_51 a_sum, b_sum;
     __m512i ps, p0, p1, hs, h0, h1;
     __m512i zr[FP51_PRODUCT_LIMBS], zi[FP51_PRODUCT_LIMBS];
-
-    /* Accept lazy inputs below 8p; trim to 4p before the fused product schedule. */
-    fp8_51_cond_sub4p(&a_red.re, &a_red.re);
-    fp8_51_cond_sub4p(&a_red.im, &a_red.im);
-    fp8_51_cond_sub4p(&b_red.re, &b_red.re);
-    fp8_51_cond_sub4p(&b_red.im, &b_red.im);
-    a = &a_red;
-    b = &b_red;
 
     fp8_51_add_raw(&a_sum, &a->re, &a->im);
     fp8_51_add_raw(&b_sum, &b->re, &b->im);
@@ -1269,14 +1260,9 @@ void
 fp2_51_sqr8x1x1(vfp2_51 *r, const vfp2_51 *a)
 {
     fp8_51 t0, t1;
-    fp8_51 a_re_copy = a->re;
-    fp8_51 a_im_copy = a->im;
-    const fp8_51 *a_re = &a_re_copy;
-    const fp8_51 *a_im = &a_im_copy;
+    const fp8_51 *a_re = &a->re;
+    const fp8_51 *a_im = &a->im;
 
-    /* Accept lazy inputs below 8p; trim to 4p before widening fp8_51_mul inputs. */
-    fp8_51_cond_sub4p(&a_re_copy, &a_re_copy);
-    fp8_51_cond_sub4p(&a_im_copy, &a_im_copy);
     fp8_51_add_raw(&t0, a_re, a_im);
     fp8_51_sub_add8p(&t1, a_re, a_im);
     fp8_51_mul(&r->im, a_re, a_im);
@@ -1491,7 +1477,6 @@ fp2_51_mul4x2x1_1rdc(fp8_51 *r, const fp8_51 *a, const fp8_51 *b)
 void
 fp2_51_mul4x2x1(fp8_51 *r, const fp8_51 *a, const fp8_51 *b)
 {
-    fp8_51 a_red = *a, b_red = *b;
     fp8_51 a0_both, a1_both, b_swapped;
     __m512i p0, p1, h0, h1, diff, sum;
     __m512i z0, z1, z2, z3, z4;
@@ -1501,11 +1486,6 @@ fp2_51_mul4x2x1(fp8_51 *r, const fp8_51 *a, const fp8_51 *b)
     __m512i z20, z21, z22, z23, z24;
     __m512i z25, z26, z27, z28, z29;
     __m512i z30, z31, z32, z33, z34;
-
-    fp8_51_cond_sub4p(&a_red, &a_red);
-    fp8_51_cond_sub4p(&b_red, &b_red);
-    a = &a_red;
-    b = &b_red;
 
     fp8_broadcast_low_half_4x2x1w(&a0_both, a);
     fp8_broadcast_high_half_4x2x1w(&a1_both, a);
@@ -2260,12 +2240,7 @@ fp2_51_mul4x2x1(fp8_51 *r, const fp8_51 *a, const fp8_51 *b)
 void
 fp2_51_sqr4x2x1(fp8_51 *r, const fp8_51 *a)
 {
-    fp8_51 a_red = *a;
     fp8_51 re_both, im_both, sum_mix, diff_mix, product, product_double;
-
-    /* Accept lazy inputs below 8p; trim to 4p before widening fp8_51_mul inputs. */
-    fp8_51_cond_sub4p(&a_red, &a_red);
-    a = &a_red;
 
     fp8_broadcast_low_half_4x2x1w(&re_both, a);
     fp8_broadcast_high_half_4x2x1w(&im_both, a);

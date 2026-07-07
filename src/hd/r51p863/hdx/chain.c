@@ -4,6 +4,13 @@
 #include "fp863_vec.h"
 
 static void
+theta_chain_reduce_8x1x1w_lt8p_to_lt4p(vfp2_t *r)
+{
+    fp8_cond_sub_4p(&r->re, &r->re);
+    fp8_cond_sub_4p(&r->im, &r->im);
+}
+
+static void
 theta_chain_change_matrix_2x_from_4x(vfp2_t out[THETA_MATRIX_COLUMNS],
                                      const vfp2_t in[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS])
 {
@@ -113,7 +120,10 @@ theta_chain_apply_splitting_slot_2x51(theta_point_2x51_t *out,
     const __mmask8 row_mask[4] = { 0x88, 0x44, 0x22, 0x11 };
     uint64_t neg_one[FP51_LIMBS];
     uint64_t borrow = 0;
+    vfp2_t Pwork = P->c;
     vfp2_t L, prod, pair, sum, cross, row_sum;
+
+    theta_chain_reduce_8x1x1w_lt8p_to_lt4p(&Pwork);
 
     for (int i = 0; i < FP51_LIMBS; i++) {
         const uint64_t pi = P51[i];
@@ -145,7 +155,7 @@ theta_chain_apply_splitting_slot_2x51(theta_point_2x51_t *out,
             L.im.limb[i] = VSET(im[0], im[1], im[2], im[3], im[0], im[1], im[2], im[3]);
         }
 
-        fp2_mul_8x1x1w(&prod, &L, &P->c);           // prod = mij * Pj for both packed points.
+        fp2_mul_8x1x1w(&prod, &L, &Pwork);          // prod = mij * Pj for both packed points.
         for (int i = 0; i < FP51_LIMBS; i++) {
             pair.re.limb[i] = VPERMV(pair_swap, prod.re.limb[i]);
             pair.im.limb[i] = VPERMV(pair_swap, prod.im.limb[i]);
@@ -268,6 +278,7 @@ theta_chain_first_gluing_state_2x51(theta_point_2x51_t *current_null,
         fp2_mul_8x1x1w(&pre_hadamard.c, &numv, &mulv);
         theta_chain_hadamard_2x51(current_null, &pre_hadamard);
         theta_chain_keep_high_half_2x51(current_null, current_null);
+        theta_chain_reduce_8x1x1w_lt8p_to_lt4p(&current_null->c);
         {
             fp8_51 A4, null4, dual4;
             const __m512i re_idx = VSET(6, 4, 2, 0, 6, 4, 2, 0);
@@ -332,6 +343,7 @@ theta_chain_first_gluing_state_2x51(theta_point_2x51_t *current_null,
     vfp2_pack_logical_8x1x1w(&pre_hadamard.c, null_coord);
     theta_chain_hadamard_2x51(current_null, &pre_hadamard);
     theta_chain_keep_high_half_2x51(current_null, current_null);
+    theta_chain_reduce_8x1x1w_lt8p_to_lt4p(&current_null->c);
     {
         fp8_51 A4, null4, dual4;
         const __m512i re_idx = VSET(6, 4, 2, 0, 6, 4, 2, 0);
@@ -958,6 +970,7 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
         }
 
         theta_chain_keep_high_half_2x51(&current_null_work, &BI);
+        theta_chain_reduce_8x1x1w_lt8p_to_lt4p(&current_null_work.c);
         if (round + 1 < e - 1) {
             // Refresh null/dual products from the new high-half null point.
             fp8_51 A4, null4, dual4;
