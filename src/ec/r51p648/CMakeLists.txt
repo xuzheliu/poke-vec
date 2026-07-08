@@ -45,5 +45,5 @@ target_include_directories(${LIB_EC_${SVARIANT_UPPER}} PRIVATE
 target_link_libraries(${LIB_EC_${SVARIANT_UPPER}} ${LIB_PRECOMP_${SVARIANT_UPPER}} ${LIB_GF_${SVARIANT_UPPER}})
 
 if(ENABLE_TESTS)
-    add_subdirectory(${SVARIANT}/test)
+    add_subdirectory(test)
 endif()

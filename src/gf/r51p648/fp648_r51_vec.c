@@ -1591,7 +1591,9 @@ fp4_51_unpack(fp51_t arr[4], const fp4_51 *a)
 }
 
 void
-fp4_51_product(__m512i z[FP51_PRODUCT_LIMBS], const fp4_51 *a, const fp4_51 *b)
+fp4_51_product_raw(__m512i z[FP51_PRODUCT_LIMBS],
+                  __m512i h[FP51_PRODUCT_HIGH_LIMBS],
+                  const fp4_51 *a, const fp4_51 *b)
 {
     const __m512i pair_idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
     __m512i a0, a1, a2, a3, a4, a5, a6, a7;
@@ -1834,31 +1836,31 @@ fp4_51_product(__m512i z[FP51_PRODUCT_LIMBS], const fp4_51 *a, const fp4_51 *b)
 
     z24 = VMACLO(z24, a12, b12);  h24 = VMACHI51(h24, a12, b12);
 
-    z1 = VADD(z1, h0);
-    z2 = VADD(z2, h1);
-    z3 = VADD(z3, h2);
-    z4 = VADD(z4, h3);
-    z5 = VADD(z5, h4);
-    z6 = VADD(z6, h5);
-    z7 = VADD(z7, h6);
-    z8 = VADD(z8, h7);
-    z9 = VADD(z9, h8);
-    z10 = VADD(z10, h9);
-    z11 = VADD(z11, h10);
-    z12 = VADD(z12, h11);
-    z13 = VADD(z13, h12);
-    z14 = VADD(z14, h13);
-    z15 = VADD(z15, h14);
-    z16 = VADD(z16, h15);
-    z17 = VADD(z17, h16);
-    z18 = VADD(z18, h17);
-    z19 = VADD(z19, h18);
-    z20 = VADD(z20, h19);
-    z21 = VADD(z21, h20);
-    z22 = VADD(z22, h21);
-    z23 = VADD(z23, h22);
-    z24 = VADD(z24, h23);
-    z25 = VADD(z25, h24);
+    h[0] = h0;
+    h[1] = h1;
+    h[2] = h2;
+    h[3] = h3;
+    h[4] = h4;
+    h[5] = h5;
+    h[6] = h6;
+    h[7] = h7;
+    h[8] = h8;
+    h[9] = h9;
+    h[10] = h10;
+    h[11] = h11;
+    h[12] = h12;
+    h[13] = h13;
+    h[14] = h14;
+    h[15] = h15;
+    h[16] = h16;
+    h[17] = h17;
+    h[18] = h18;
+    h[19] = h19;
+    h[20] = h20;
+    h[21] = h21;
+    h[22] = h22;
+    h[23] = h23;
+    h[24] = h24;
 
     z[0] = z0;
     z[1] = z1;
@@ -1890,7 +1892,21 @@ fp4_51_product(__m512i z[FP51_PRODUCT_LIMBS], const fp4_51 *a, const fp4_51 *b)
 }
 
 void
-fp4_51_sqr_product(__m512i z[FP51_PRODUCT_LIMBS], const fp4_51 *a)
+fp4_51_product(__m512i z[FP51_PRODUCT_LIMBS], const fp4_51 *a, const fp4_51 *b)
+{
+    __m512i h[FP51_PRODUCT_HIGH_LIMBS];
+
+    fp4_51_product_raw(z, h, a, b);
+    for (int i = 0; i < FP51_PRODUCT_HIGH_LIMBS; i++) {
+        z[i + 1] = VADD(z[i + 1], h[i]);
+    }
+}
+
+
+void
+fp4_51_sqr_product_raw(__m512i z[FP51_PRODUCT_LIMBS],
+                      __m512i h[FP51_PRODUCT_HIGH_LIMBS],
+                      const fp4_51 *a)
 {
     const __m512i pair_idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
     __m512i a0, a1, a2, a3, a4, a5, a6, a7;
@@ -2106,31 +2122,31 @@ fp4_51_sqr_product(__m512i z[FP51_PRODUCT_LIMBS], const fp4_51 *a)
 
     z24 = VMACLO(z24, a12, a12);  h24 = VMACHI51(h24, a12, a12);
 
-    z1 = VADD(z1, h0);
-    z2 = VADD(z2, h1);
-    z3 = VADD(z3, h2);
-    z4 = VADD(z4, h3);
-    z5 = VADD(z5, h4);
-    z6 = VADD(z6, h5);
-    z7 = VADD(z7, h6);
-    z8 = VADD(z8, h7);
-    z9 = VADD(z9, h8);
-    z10 = VADD(z10, h9);
-    z11 = VADD(z11, h10);
-    z12 = VADD(z12, h11);
-    z13 = VADD(z13, h12);
-    z14 = VADD(z14, h13);
-    z15 = VADD(z15, h14);
-    z16 = VADD(z16, h15);
-    z17 = VADD(z17, h16);
-    z18 = VADD(z18, h17);
-    z19 = VADD(z19, h18);
-    z20 = VADD(z20, h19);
-    z21 = VADD(z21, h20);
-    z22 = VADD(z22, h21);
-    z23 = VADD(z23, h22);
-    z24 = VADD(z24, h23);
-    z25 = VADD(z25, h24);
+    h[0] = h0;
+    h[1] = h1;
+    h[2] = h2;
+    h[3] = h3;
+    h[4] = h4;
+    h[5] = h5;
+    h[6] = h6;
+    h[7] = h7;
+    h[8] = h8;
+    h[9] = h9;
+    h[10] = h10;
+    h[11] = h11;
+    h[12] = h12;
+    h[13] = h13;
+    h[14] = h14;
+    h[15] = h15;
+    h[16] = h16;
+    h[17] = h17;
+    h[18] = h18;
+    h[19] = h19;
+    h[20] = h20;
+    h[21] = h21;
+    h[22] = h22;
+    h[23] = h23;
+    h[24] = h24;
 
     z[0] = z0;
     z[1] = z1;
@@ -2160,6 +2176,18 @@ fp4_51_sqr_product(__m512i z[FP51_PRODUCT_LIMBS], const fp4_51 *a)
     z[25] = z25;
     z[26] = z26;
 }
+
+void
+fp4_51_sqr_product(__m512i z[FP51_PRODUCT_LIMBS], const fp4_51 *a)
+{
+    __m512i h[FP51_PRODUCT_HIGH_LIMBS];
+
+    fp4_51_sqr_product_raw(z, h, a);
+    for (int i = 0; i < FP51_PRODUCT_HIGH_LIMBS; i++) {
+        z[i + 1] = VADD(z[i + 1], h[i]);
+    }
+}
+
 
 void
 fp4_51_redc(fp4_51 *r, const __m512i in[FP51_PRODUCT_LIMBS])
@@ -2701,8 +2729,12 @@ void
 fp4_51_mul(fp4_51 *r, const fp4_51 *a, const fp4_51 *b)
 {
     __m512i z[FP51_PRODUCT_LIMBS];
+    __m512i h[FP51_PRODUCT_HIGH_LIMBS];
 
-    fp4_51_product(z, a, b);
+    fp4_51_product_raw(z, h, a, b);
+    for (int i = 0; i < FP51_PRODUCT_HIGH_LIMBS; i++) {
+        z[i + 1] = VADD(z[i + 1], h[i]);
+    }
     fp4_51_redc(r, z);
 }
 
@@ -2710,8 +2742,12 @@ void
 fp4_51_sqr(fp4_51 *r, const fp4_51 *a)
 {
     __m512i z[FP51_PRODUCT_LIMBS];
+    __m512i h[FP51_PRODUCT_HIGH_LIMBS];
 
-    fp4_51_sqr_product(z, a);
+    fp4_51_sqr_product_raw(z, h, a);
+    for (int i = 0; i < FP51_PRODUCT_HIGH_LIMBS; i++) {
+        z[i + 1] = VADD(z[i + 1], h[i]);
+    }
     fp4_51_redc(r, z);
 }
 

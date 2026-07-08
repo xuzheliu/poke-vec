@@ -1,6 +1,6 @@
 set(GF_REF_DIR ${PROJECT_SOURCE_DIR}/src/gf/ref)
 set(GFX_DIR ${GF_REF_DIR}/gfx)
-set(GF_OPT_DIR ${PROJECT_SOURCE_DIR}/src/gf/opt)
+set(GF_OPT_DIR ${PROJECT_SOURCE_DIR}/src/gf/r52p431)
 set(INC_GF ${GF_REF_DIR}/include CACHE INTERNAL "Reference GF public include directory")
 set(INC_GF_OPT ${GF_OPT_DIR}/include CACHE INTERNAL "Optimized field helper include directory")
 set(INC_GF_R51_OPT ${CMAKE_CURRENT_SOURCE_DIR} CACHE INTERNAL "POKE lvl5 RADIX-51 field include directory")

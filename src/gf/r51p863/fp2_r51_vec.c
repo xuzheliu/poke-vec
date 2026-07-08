@@ -2431,18 +2431,25 @@ fp2_51_mul2x2x2(fp4_51 *r, const fp4_51 *a, const fp4_51 *b)
 {
     fp4_51 t1, t2, t3;
     __m512i tt1[FP51_PRODUCT_LIMBS], tt2[FP51_PRODUCT_LIMBS];
+    __m512i hh1[FP51_PRODUCT_HIGH_LIMBS], hh2[FP51_PRODUCT_HIGH_LIMBS];
     const __mmask8 M_SUM = 0xCC;
 
     fp4_repeat_low_pair_2x2x2w(&t1, a);
     fp4_repeat_high_pair_2x2x2w(&t2, a);
     fp4_swap_pairs_2x2x2w(&t3, b);
-    fp4_51_product(tt1, &t1, b);
-    fp4_51_product(tt2, &t2, &t3);
+    fp4_51_product_raw(tt1, hh1, &t1, b);
+    fp4_51_product_raw(tt2, hh2, &t2, &t3);
 
     for (int i = 0; i < FP51_PRODUCT_LIMBS; i++) {
         const __m512i r0 = VSUB(tt1[i], tt2[i]);
         const __m512i r1 = VADD(tt1[i], tt2[i]);
         tt1[i] = VMBLEND(M_SUM, r0, r1);
+    }
+    for (int i = 0; i < FP51_PRODUCT_HIGH_LIMBS; i++) {
+        const __m512i r0 = VSUB(hh1[i], hh2[i]);
+        const __m512i r1 = VADD(hh1[i], hh2[i]);
+        hh1[i] = VMBLEND(M_SUM, r0, r1);
+        tt1[i + 1] = VADD(tt1[i + 1], hh1[i]);
     }
     fp4_51_rdcsgn(r, tt1);
 }

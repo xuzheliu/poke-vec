@@ -1,5 +1,5 @@
 set(GFX_DIR ${CMAKE_CURRENT_SOURCE_DIR}/gfx)
-set(GF_OPT_DIR ${PROJECT_SOURCE_DIR}/src/gf/opt)
+set(GF_OPT_DIR ${PROJECT_SOURCE_DIR}/src/gf/r52p431)
 set(GFX_OPT_DIR ${GF_OPT_DIR}/gfx)
 set(GF_R51_OPT_DIR ${PROJECT_SOURCE_DIR}/src/gf/r51p431)
 set(INC_GF_OPT ${GF_OPT_DIR}/include CACHE INTERNAL "Optimized field helper include directory")

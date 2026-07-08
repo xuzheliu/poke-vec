@@ -33,7 +33,7 @@ endif()
 
 if(ENABLE_TESTS AND DEFINED LIB_HD_POKE_LVL1)
     add_executable(hd-gluing-step.test_poke_lvl1
-        ${HDX_OPT_DIR}/test/gluing-step-test.c
+        ${HD_OPT_DIR}/test/gluing-step-test.c
     )
     target_include_directories(hd-gluing-step.test_poke_lvl1 PRIVATE
         ${INC_HD_OPT}
@@ -67,7 +67,7 @@ if(ENABLE_TESTS AND DEFINED LIB_HD_POKE_LVL1)
     )
 
     add_executable(hd-generic-step.test_poke_lvl1
-        ${HDX_OPT_DIR}/test/generic-step-test.c
+        ${HD_OPT_DIR}/test/generic-step-test.c
     )
     target_include_directories(hd-generic-step.test_poke_lvl1 PRIVATE
         ${INC_HD_OPT}

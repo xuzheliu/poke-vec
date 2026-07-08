@@ -1,16 +1,17 @@
 # poke-vec
 
-C99 implementation work for vectorized POKE. The main optimized build targets
-POKE levels 1, 3, and 5 in one build tree:
+C99 implementation work for vectorized POKE. Optimized implementations are
+selected by explicit implementation-family build types:
 
 ```text
-poke_lvl1 -> r51p431
-poke_lvl3 -> r51p648
-poke_lvl5 -> r51p863
+poke_lvl1 RADIX-52 -> r52p431
+poke_lvl1 RADIX-51 -> r51p431
+poke_lvl3 RADIX-51 -> r51p648
+poke_lvl5 RADIX-51 -> r51p863
 ```
 
 The reference implementation is kept in a separate build tree so protocol KATs
-and benchmark comparisons are direct `ref` vs `opt` runs.
+and benchmark comparisons are direct `ref` vs vector-family runs.
 
 ## Requirements
 
@@ -29,18 +30,30 @@ the AVX-512 code generation flags configured by CMake.
 
 ## Build
 
-Use two build trees from the repository root.
+Use separate build trees from the repository root.
 
-Optimized vectorized POKE:
+RADIX-52 P431 vectorized POKE:
 
 ```bash
-cmake -S . -B build-opt \
+cmake -S . -B build-r52p431 \
   -DCMAKE_C_COMPILER=clang \
   -DCMAKE_BUILD_TYPE=Release \
-  -DPOKE_BUILD_TYPE=opt \
-  -DPOKE_ACTIVE_VARIANTS="poke_lvl1;poke_lvl3;poke_lvl5"
+  -DPOKE_BUILD_TYPE=r52p431 \
+  -DPOKE_ACTIVE_VARIANTS=poke_lvl1
 
-cmake --build build-opt
+cmake --build build-r52p431
+```
+
+RADIX-51 P431 vectorized POKE:
+
+```bash
+cmake -S . -B build-r51p431 \
+  -DCMAKE_C_COMPILER=clang \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DPOKE_BUILD_TYPE=r51p431 \
+  -DPOKE_ACTIVE_VARIANTS=poke_lvl1
+
+cmake --build build-r51p431
 ```
 
 Reference baseline:
@@ -67,7 +80,7 @@ For the current lvl1 RADIX-51 constants used by the optimized build, run the
 registered CTest check:
 
 ```bash
-ctest --test-dir build-opt --output-on-failure -R radix51_constants
+ctest --test-dir build-r51p431 --output-on-failure -R radix51_constants
 ```
 
 ## KAT
@@ -82,18 +95,16 @@ src/kat/vectors/poke_lvl3_pke_kat.h
 src/kat/vectors/poke_lvl5_pke_kat.h
 ```
 
-Run all optimized POKE PKE KATs:
+Run the lvl1 RADIX-52 POKE PKE KAT:
 
 ```bash
-ctest --test-dir build-opt --output-on-failure -R "^poke-pke-kat_poke_lvl[135]$"
+ctest --test-dir build-r52p431 --output-on-failure -R "^poke-pke-kat_poke_lvl1$"
 ```
 
-Direct optimized KAT entry points:
+Direct optimized KAT entry point:
 
 ```bash
-./build-opt/src/kat/poke-pke-kat_poke_lvl1
-./build-opt/src/kat/poke-pke-kat_poke_lvl3
-./build-opt/src/kat/poke-pke-kat_poke_lvl5
+./build-r52p431/src/kat/poke-pke-kat_poke_lvl1
 ```
 
 Reference KAT checks:
@@ -126,21 +137,21 @@ Level 1:
 
 ```bash
 taskset -c 8 ./build-ref/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100
-taskset -c 8 ./build-opt/src/poke/opt/r51p431/poke_lvl1/test/poke-test_poke_lvl1 100
+taskset -c 8 ./build-r51p431/src/poke/r51p431/test/poke-test_poke_lvl1 100
 ```
 
 Level 3:
 
 ```bash
 taskset -c 8 ./build-ref/src/poke/ref/poke_lvl3/test/poke-test_poke_lvl3 20
-taskset -c 8 ./build-opt/src/poke/opt/r51p648/poke_lvl3/test/poke-test_poke_lvl3 20
+taskset -c 8 ./build-r51p648/src/poke/r51p648/test/poke-test_poke_lvl3 20
 ```
 
 Level 5:
 
 ```bash
 taskset -c 8 ./build-ref/src/poke/ref/poke_lvl5/test/poke-test_poke_lvl5 20
-taskset -c 8 ./build-opt/src/poke/opt/r51p863/poke_lvl5/test/poke-test_poke_lvl5 20
+taskset -c 8 ./build-r51p863/src/poke/r51p863/test/poke-test_poke_lvl5 20
 ```
 
 For publishable numbers, record the date, CPU pinning, loop count, build type,
@@ -151,20 +162,21 @@ exact command, and median rows in [performance.md](performance.md).
 List registered tests:
 
 ```bash
-ctest --test-dir build-opt -N
+ctest --test-dir build-r52p431 -N
+ctest --test-dir build-r51p431 -N
 ctest --test-dir build-ref -N
 ```
 
-Run all optimized tests:
+Run all lvl1 RADIX-52 tests:
 
 ```bash
-ctest --test-dir build-opt --output-on-failure
+ctest --test-dir build-r52p431 --output-on-failure
 ```
 
-Run the main optimized smoke set:
+Run the main lvl1 RADIX-52 smoke set:
 
 ```bash
-ctest --test-dir build-opt --output-on-failure -R "^(poke-test_poke_lvl[135]|poke-pke-kat_poke_lvl[135]|vec-ec\.test_poke_lvl[135]|hd-generic-step\.test_poke_lvl[135]|hd-gluing-step\.test_poke_lvl[135])$"
+ctest --test-dir build-r52p431 --output-on-failure -R "^(poke-test_poke_lvl1|poke-pke-kat_poke_lvl1|vec-ec\.test_poke_lvl1|hd-generic-step\.test_poke_lvl1|hd-gluing-step\.test_poke_lvl1)$"
 ```
 
 The reference tree currently also registers lower-level reference EC tests. If
@@ -185,19 +197,19 @@ prints the relevant ref and opt rows.
 Correctness:
 
 ```bash
-ctest --test-dir build-opt --output-on-failure -R "^(cubical-ladder2x-weil\.test_poke_lvl[135]|cubical-ladder8x\.test_poke_lvl[135]|dlog-weil-parallel\.test_poke_lvl[135])$"
+ctest --test-dir build-r52p431 --output-on-failure -R "^(cubical-ladder2x-weil\.test_poke_lvl1|cubical-ladder8x\.test_poke_lvl1|dlog-weil-parallel\.test_poke_lvl1)$"
 ```
 
 Benchmarks:
 
 ```bash
-taskset -c 8 ./build-opt/src/ec/opt/r51p431/poke_lvl1/test/cubical-ladder2x-bench_poke_lvl1 30 50
-taskset -c 8 ./build-opt/src/ec/opt/r51p648/poke_lvl3/test/cubical-ladder2x-bench_poke_lvl3 30 50
-taskset -c 8 ./build-opt/src/ec/opt/r51p863/poke_lvl5/test/cubical-ladder2x-bench_poke_lvl5 30 50
+taskset -c 8 ./build-r51p431/src/ec/r51p431/test/cubical-ladder2x-bench_poke_lvl1 30 50
+taskset -c 8 ./build-r51p648/src/ec/r51p648/test/cubical-ladder2x-bench_poke_lvl3 30 50
+taskset -c 8 ./build-r51p863/src/ec/r51p863/test/cubical-ladder2x-bench_poke_lvl5 30 50
 
-taskset -c 8 ./build-opt/src/ec/opt/r51p431/poke_lvl1/test/dlog-weil-parallel-bench_poke_lvl1 20 30
-taskset -c 8 ./build-opt/src/ec/opt/r51p648/poke_lvl3/test/dlog-weil-parallel-bench_poke_lvl3 20 30
-taskset -c 8 ./build-opt/src/ec/opt/r51p863/poke_lvl5/test/dlog-weil-parallel-bench_poke_lvl5 20 30
+taskset -c 8 ./build-r51p431/src/ec/r51p431/test/dlog-weil-parallel-bench_poke_lvl1 20 30
+taskset -c 8 ./build-r51p648/src/ec/r51p648/test/dlog-weil-parallel-bench_poke_lvl3 20 30
+taskset -c 8 ./build-r51p863/src/ec/r51p863/test/dlog-weil-parallel-bench_poke_lvl5 20 30
 ```
 
 Source:
@@ -218,16 +230,16 @@ prepare/writeback, strategy comparison, and full-prepare timing rows.
 Correctness:
 
 ```bash
-ctest --test-dir build-opt --output-on-failure -R "^hd-generic-step\.test_poke_lvl[135]$"
-ctest --test-dir build-opt --output-on-failure -R "^hd-gluing-step\.test_poke_lvl[135]$"
+ctest --test-dir build-r52p431 --output-on-failure -R "^hd-generic-step\.test_poke_lvl1$"
+ctest --test-dir build-r52p431 --output-on-failure -R "^hd-gluing-step\.test_poke_lvl1$"
 ```
 
 Benchmarks:
 
 ```bash
-taskset -c 8 ./build-opt/src/hd/opt/r51p431/hd-generic-step.test_poke_lvl1 400 100
-taskset -c 8 ./build-opt/src/hd/opt/r51p648/hd-generic-step.test_poke_lvl3 400 100
-taskset -c 8 ./build-opt/src/hd/opt/r51p863/hd-generic-step.test_poke_lvl5 200 20
+taskset -c 8 ./build-r51p431/src/hd/r51p431/hd-generic-step.test_poke_lvl1 400 100
+taskset -c 8 ./build-r51p648/src/hd/r51p648/hd-generic-step.test_poke_lvl3 400 100
+taskset -c 8 ./build-r51p863/src/hd/r51p863/hd-generic-step.test_poke_lvl5 200 20
 ```
 
 Source:
@@ -247,23 +259,23 @@ three-point ladder, and `xDBLMUL` / biscalar variants.
 Correctness:
 
 ```bash
-ctest --test-dir build-opt --output-on-failure -R "^(vec-ec\.test_poke_lvl[135]|ladder3pt-compare\.test_poke_lvl[135]|xdbmul-small\.test_poke_lvl[135]|xdbmul-4x\.test_poke_lvl[135]|biscalar-8x\.test_poke_lvl[135])$"
+ctest --test-dir build-r52p431 --output-on-failure -R "^(vec-ec\.test_poke_lvl1|ladder3pt-compare\.test_poke_lvl1|xdbmul-small\.test_poke_lvl1|xdbmul-4x\.test_poke_lvl1|biscalar-8x\.test_poke_lvl1)$"
 ```
 
 Benchmarks:
 
 ```bash
-taskset -c 8 ./build-opt/src/ec/opt/r51p431/poke_lvl1/test/xmul-vector-bench_poke_lvl1 20 10
-taskset -c 8 ./build-opt/src/ec/opt/r51p431/poke_lvl1/test/ladder3pt-vector-bench_poke_lvl1 20 10
-taskset -c 8 ./build-opt/src/ec/opt/r51p431/poke_lvl1/test/xdbmul-vector-bench_poke_lvl1 20 10
+taskset -c 8 ./build-r51p431/src/ec/r51p431/test/xmul-vector-bench_poke_lvl1 20 10
+taskset -c 8 ./build-r51p431/src/ec/r51p431/test/ladder3pt-vector-bench_poke_lvl1 20 10
+taskset -c 8 ./build-r51p431/src/ec/r51p431/test/xdbmul-vector-bench_poke_lvl1 20 10
 
-taskset -c 8 ./build-opt/src/ec/opt/r51p648/poke_lvl3/test/xmul-vector-bench_poke_lvl3 20 10
-taskset -c 8 ./build-opt/src/ec/opt/r51p648/poke_lvl3/test/ladder3pt-vector-bench_poke_lvl3 20 10
-taskset -c 8 ./build-opt/src/ec/opt/r51p648/poke_lvl3/test/xdbmul-vector-bench_poke_lvl3 20 10
+taskset -c 8 ./build-r51p648/src/ec/r51p648/test/xmul-vector-bench_poke_lvl3 20 10
+taskset -c 8 ./build-r51p648/src/ec/r51p648/test/ladder3pt-vector-bench_poke_lvl3 20 10
+taskset -c 8 ./build-r51p648/src/ec/r51p648/test/xdbmul-vector-bench_poke_lvl3 20 10
 
-taskset -c 8 ./build-opt/src/ec/opt/r51p863/poke_lvl5/test/xmul-vector-bench_poke_lvl5 20 10
-taskset -c 8 ./build-opt/src/ec/opt/r51p863/poke_lvl5/test/ladder3pt-vector-bench_poke_lvl5 20 10
-taskset -c 8 ./build-opt/src/ec/opt/r51p863/poke_lvl5/test/xdbmul-vector-bench_poke_lvl5 20 10
+taskset -c 8 ./build-r51p863/src/ec/r51p863/test/xmul-vector-bench_poke_lvl5 20 10
+taskset -c 8 ./build-r51p863/src/ec/r51p863/test/ladder3pt-vector-bench_poke_lvl5 20 10
+taskset -c 8 ./build-r51p863/src/ec/r51p863/test/xdbmul-vector-bench_poke_lvl5 20 10
 ```
 
 Source:
@@ -280,15 +292,15 @@ src/ec/r51p863/vec_ecx/
 Correctness:
 
 ```bash
-ctest --test-dir build-opt --output-on-failure -R "^poke_test_gf"
+ctest --test-dir build-r52p431 --output-on-failure -R "^poke_test_gf"
 ```
 
 Benchmarks:
 
 ```bash
-taskset -c 8 ./build-opt/src/gf/opt/ref-poke_lvl1/test/poke_bench_gf__fp2_51_vec 100000
-taskset -c 8 ./build-opt/src/gf/opt/r51p648/poke_bench_gf_poke_lvl3_fp2_51_vec 100000
-taskset -c 8 ./build-opt/src/gf/opt/r51p863/poke_bench_gf_poke_lvl5_fp2_51_vec 100000
+taskset -c 8 ./build-r51p431/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_51_vec 100000
+taskset -c 8 ./build-r51p648/src/gf/r51p648/poke_bench_gf_poke_lvl3_fp2_51_vec 100000
+taskset -c 8 ./build-r51p863/src/gf/r51p863/poke_bench_gf_poke_lvl5_fp2_51_vec 100000
 ```
 
 Source:
@@ -313,12 +325,3 @@ src/poke/r51p*/  Optimized POKE protocol paths
 src/kat/         PKE KAT harness and frozen vectors
 performance.md   Benchmark records
 ```
-
-## Notes
-
-- Do not compare limbs directly across scalar and vector representations.
-- Scalar reference code generally uses RADIX-64.
-- Optimized r51 code uses RADIX-51 vector backends.
-- Use canonical encode/decode or the existing test helpers for scalar-vs-vector
-  equality checks.
-- `git diff --check` is the cheap final hygiene check before committing.

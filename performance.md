@@ -5,7 +5,7 @@
 | units | cycles |
 | refreshed | 2026-07-07 |
 | refresh scope | LV5 r51p863 HD chain and Layer 3 protocol rerun for the current opt tree; LV1/LV3 protocol rows retained from 2026-07-06 |
-| finite-field RADIX-52 build | `build-opt` |
+| finite-field RADIX-52 build | `build-r52p431` |
 | finite-field RADIX-51 / upper-layer builds | `build-r51p431`, `build-r51p648`, `build-r51p863` |
 | scalar/ref protocol builds | `build-ref`, `build-ref-lvl3`, `build-ref-lvl5` |
 | pinned core | `taskset -c 8` |
@@ -17,8 +17,8 @@
 | RADIX-64 ref `fp` baseline | `taskset -c 8 ./build-ref/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp_interfaces 100000 20` | scalar rows only |
 | RADIX-64 ref `fp2` baseline | `taskset -c 8 ./build-ref/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_interfaces 100000 32` | scalar rows only |
 | RADIX-51 `fp`/`fp2` | `taskset -c 8 ./build-r51p431/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_51_vec 100000` | median of 5 runs |
-| RADIX-52 `fp` | `taskset -c 8 ./build-opt/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp_interfaces 100000 20` | benchmark median |
-| RADIX-52 `fp2` | `taskset -c 8 ./build-opt/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_interfaces 100000 32` | benchmark median |
+| RADIX-52 `fp` | `taskset -c 8 ./build-r52p431/src/gf/r52p431/ref-poke_lvl1/test/poke_bench_gf__fp_interfaces 100000 20` | benchmark median |
+| RADIX-52 `fp2` | `taskset -c 8 ./build-r52p431/src/gf/r52p431/ref-poke_lvl1/test/poke_bench_gf__fp2_interfaces 100000 32` | benchmark median |
 
 | field | ref op | interface shape | lanes | ref per op | RADIX-51 call | RADIX-51 per elem | speedup vs ref | RADIX-52 call | RADIX-52 per elem | speedup vs ref |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -39,10 +39,10 @@
 
 | benchmark | command |
 |---|---|
-| cubical ladder | `taskset -c 8 ./build-r51p431/src/ec/r51p431/poke_lvl1/test/cubical-ladder2x-bench_poke_lvl1 30 50` |
-| xMUL | `taskset -c 8 ./build-r51p431/src/ec/r51p431/poke_lvl1/test/xmul-vector-bench_poke_lvl1 20 10` |
-| ladder3pt | `taskset -c 8 ./build-r51p431/src/ec/r51p431/poke_lvl1/test/ladder3pt-vector-bench_poke_lvl1 20 10` |
-| xDBLMUL | `taskset -c 8 ./build-r51p431/src/ec/r51p431/poke_lvl1/test/xdbmul-vector-bench_poke_lvl1 20 10` |
+| cubical ladder | `taskset -c 8 ./build-r51p431/src/ec/r51p431/test/cubical-ladder2x-bench_poke_lvl1 30 50` |
+| xMUL | `taskset -c 8 ./build-r51p431/src/ec/r51p431/test/xmul-vector-bench_poke_lvl1 20 10` |
+| ladder3pt | `taskset -c 8 ./build-r51p431/src/ec/r51p431/test/ladder3pt-vector-bench_poke_lvl1 20 10` |
+| xDBLMUL | `taskset -c 8 ./build-r51p431/src/ec/r51p431/test/xdbmul-vector-bench_poke_lvl1 20 10` |
 
 ### Cubical Ladder
 
@@ -150,9 +150,9 @@
 
 | variant | ref command | vector command | loops | sample rule |
 |---|---|---|---:|---|
-| `poke_lvl1` | `taskset -c 8 ./build-ref/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100` | `taskset -c 8 ./build-r51p431/src/poke/r51p431/poke_lvl1/test/poke-test_poke_lvl1 100` | 100 | median of 3 binary-reported medians |
-| `poke_lvl3` | `taskset -c 8 ./build-ref-lvl3/src/poke/ref/poke_lvl3/test/poke-test_poke_lvl3 20` | `taskset -c 8 ./build-r51p648/src/poke/r51p648/poke_lvl3/test/poke-test_poke_lvl3 20` | 20 | median of 3 binary-reported medians |
-| `poke_lvl5` | `taskset -c 8 ./build-ref-lvl5/src/poke/ref/poke_lvl5/test/poke-test_poke_lvl5 20` | `taskset -c 8 ./build-r51p863/src/poke/r51p863/poke_lvl5/test/poke-test_poke_lvl5 20` | 20 | median of 3 binary-reported medians |
+| `poke_lvl1` | `taskset -c 8 ./build-ref/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100` | `taskset -c 8 ./build-r51p431/src/poke/r51p431/test/poke-test_poke_lvl1 100` | 100 | median of 3 binary-reported medians |
+| `poke_lvl3` | `taskset -c 8 ./build-ref-lvl3/src/poke/ref/poke_lvl3/test/poke-test_poke_lvl3 20` | `taskset -c 8 ./build-r51p648/src/poke/r51p648/test/poke-test_poke_lvl3 20` | 20 | median of 3 binary-reported medians |
+| `poke_lvl5` | `taskset -c 8 ./build-ref-lvl5/src/poke/ref/poke_lvl5/test/poke-test_poke_lvl5 20` | `taskset -c 8 ./build-r51p863/src/poke/r51p863/test/poke-test_poke_lvl5 20` | 20 | median of 3 binary-reported medians |
 
 | variant | operation | scalar/ref cycles/op | vector backend | vector cycles/op | speedup vs scalar/ref |
 |---|---|---:|---|---:|---:|

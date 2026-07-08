@@ -8,7 +8,7 @@ add_subdirectory(gf)
 if(POKE_LVL1_GF_BACKEND STREQUAL "modarith52" OR
    (POKE_LVL1_GF_BACKEND STREQUAL "r51p431" AND
     NOT POKE_BUILD_TYPE STREQUAL "r51p431" AND
-    NOT POKE_BUILD_TYPE STREQUAL "opt"))
+    NOT POKE_BUILD_TYPE STREQUAL "r52p431"))
     message(STATUS "POKE_LVL1_GF_BACKEND=${POKE_LVL1_GF_BACKEND} is currently GF-only; skipping EC, id2iso, HD, and protocol targets.")
     return()
 endif()

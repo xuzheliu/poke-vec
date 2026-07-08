@@ -17,5 +17,5 @@ target_link_libraries(${LIB_POKE_${SVARIANT_UPPER}} PRIVATE ${LIB_EC_${SVARIANT_
 target_compile_options(${LIB_POKE_${SVARIANT_UPPER}} PRIVATE ${C_OPT_FLAGS})
 
 if(ENABLE_TESTS)
-    add_subdirectory(${SVARIANT}/test)
+    add_subdirectory(test)
 endif()

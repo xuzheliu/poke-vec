@@ -24,7 +24,7 @@ foreach(SVARIANT ${SVARIANT_S})
 
     set(KAT_INC_GF_VEC ${INC_GF_VEC_${SVARIANT_UPPER}})
     if(SVARIANT_LOWER STREQUAL "poke_lvl1")
-        set(KAT_INC_GF_VEC ${PROJECT_SOURCE_DIR}/src/gf/opt/poke_lvl1)
+        set(KAT_INC_GF_VEC ${PROJECT_SOURCE_DIR}/src/gf/r52p431)
     endif()
 
     set(KAT_INCS

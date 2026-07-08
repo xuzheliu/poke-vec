@@ -24,7 +24,7 @@ else()
         ${GFX_DIR}/fp2.c
         ${GFX_DIR}/mp.c
         ${POKE_LVL1_GF_SOURCE}
-        ${PROJECT_SOURCE_DIR}/src/gf/opt/poke_lvl1/fp431_vec.c
+        ${PROJECT_SOURCE_DIR}/src/gf/r52p431/fp431_vec.c
         ${GFX_OPT_DIR}/fp2_52.c
         ${GFX_OPT_DIR}/fp2_vec.c
     )

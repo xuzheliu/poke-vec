@@ -2,9 +2,11 @@
 #define FP863_R51_VEC_H
 
 #include "fp863_r51_vec_params.h"
-#include "../opt/include/internal.h"
+#include "../r52p431/include/internal.h"
 
 #include <stdint.h>
+
+#define FP51_PRODUCT_HIGH_LIMBS (FP51_PRODUCT_LIMBS - 2)
 
 #define VMACHI51(X, Y, Z) VADD(VMACHI((X), (Y), (Z)), VMACHI(VZERO, (Y), (Z)))
 
@@ -22,7 +24,13 @@ void fp8_51_sqr(fp8_51 *r, const fp8_51 *a);
 void fp4_51_load(fp4_51 *r, const uint64_t scalar[FP51_LIMBS]);
 void fp4_51_pack(fp4_51 *r, const fp51_t arr[4]);
 void fp4_51_unpack(fp51_t arr[4], const fp4_51 *a);
+void fp4_51_product_raw(__m512i z[FP51_PRODUCT_LIMBS],
+                        __m512i h[FP51_PRODUCT_HIGH_LIMBS],
+                        const fp4_51 *a, const fp4_51 *b);
 void fp4_51_product(__m512i z[FP51_PRODUCT_LIMBS], const fp4_51 *a, const fp4_51 *b);
+void fp4_51_sqr_product_raw(__m512i z[FP51_PRODUCT_LIMBS],
+                            __m512i h[FP51_PRODUCT_HIGH_LIMBS],
+                            const fp4_51 *a);
 void fp4_51_sqr_product(__m512i z[FP51_PRODUCT_LIMBS], const fp4_51 *a);
 void fp4_51_redc(fp4_51 *r, const __m512i in[FP51_PRODUCT_LIMBS]);
 void fp4_51_rdc(fp4_51 *r, const __m512i in[FP51_PRODUCT_LIMBS]);

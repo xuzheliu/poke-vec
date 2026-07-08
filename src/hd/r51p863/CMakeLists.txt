@@ -29,7 +29,7 @@ target_include_directories(${LIB_HD_${SVARIANT_UPPER}} PRIVATE
 
 if(ENABLE_TESTS)
     add_executable(hd-gluing-step.test_poke_lvl5
-        ${HDX_OPT_DIR}/test/gluing-step-test.c
+        ${HD_OPT_DIR}/test/gluing-step-test.c
     )
     target_include_directories(hd-gluing-step.test_poke_lvl5 PRIVATE
         ${INC_HD_OPT}
@@ -63,7 +63,7 @@ if(ENABLE_TESTS)
     )
 
     add_executable(hd-boundary.test_poke_lvl5
-        ${HDX_OPT_DIR}/test/boundary-test.c
+        ${HD_OPT_DIR}/test/boundary-test.c
     )
     target_include_directories(hd-boundary.test_poke_lvl5 PRIVATE
         ${INC_HD_OPT}
@@ -96,7 +96,7 @@ if(ENABLE_TESTS)
     )
 
     add_executable(hd-reduction-contract.test_poke_lvl5
-        ${HDX_OPT_DIR}/test/reduction-contract-test.c
+        ${HD_OPT_DIR}/test/reduction-contract-test.c
     )
     add_test(NAME hd-reduction-contract.test_poke_lvl5
         COMMAND hd-reduction-contract.test_poke_lvl5
@@ -108,7 +108,7 @@ if(ENABLE_TESTS)
     )
 
     add_executable(hd-generic-step.test_poke_lvl5
-        ${HDX_OPT_DIR}/test/generic-step-test.c
+        ${HD_OPT_DIR}/test/generic-step-test.c
     )
     target_include_directories(hd-generic-step.test_poke_lvl5 PRIVATE
         ${INC_HD_OPT}

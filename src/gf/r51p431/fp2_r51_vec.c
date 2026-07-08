@@ -855,7 +855,7 @@ fp8_51_mp_mixaddsub_8x1w(__m512i r[19], const __m512i a[19], const __m512i b[19]
 
 void fp2_51_mul4x2x1_1rdc(fp8_51 *r, const fp8_51 *a, const fp8_51 *b) {
     fp8_51 t1, t2, t3;
-    __m512i tt1[19], tt2[19];
+    __m512i tt1[FP51_PRODUCT_LIMBS], tt2[FP51_PRODUCT_LIMBS];
 
     // AVXSIKE fp2mul_mont_4x2x1w shape, adapted to P431/RADIX-51.
     fp8_broadcast_low_half_4x2x1w(&t1, a);  // t1 = a0 | a0, inputs [8p]
@@ -1349,20 +1349,27 @@ static void fp4_move_high_pair_to_low_2x2x2w(fp4_51 *r ,const fp4_51 *a)
 // Assume inputs a and b are in the format of <a1 | a0> and <b1 | b0>.
 void fp2_51_mul2x2x2(fp4_51 *r, const fp4_51 *a, const fp4_51 *b){
     fp4_51 t1, t2, t3;
-    __m512i tt1[19], tt2[19];
+    __m512i tt1[FP51_PRODUCT_LIMBS], tt2[FP51_PRODUCT_LIMBS];
+    __m512i hh1[FP51_PRODUCT_HIGH_LIMBS], hh2[FP51_PRODUCT_HIGH_LIMBS];
     const __mmask8 M_SUM = 0xCC; // lanes 2,3,6,7 -> fp2 imaginary elements 1 and 3
 
     fp4_repeat_low_pair_2x2x2w(&t1, a);   // t1 = a0 | a0, inputs [4p]
     fp4_repeat_high_pair_2x2x2w(&t2, a);  // t2 = a1 | a1, inputs [4p]
     fp4_swap_pairs_2x2x2w(&t3, b);        // t3 = b0 | b1, inputs [4p]
-    fp4_51_product(tt1, &t1, b);     // tt1 = a0*b1 | a0*b0
-    fp4_51_product(tt2, &t2, &t3);   // tt2 = a1*b0 | a1*b1
+    fp4_51_product_raw(tt1, hh1, &t1, b);     // tt1 = a0*b1 | a0*b0
+    fp4_51_product_raw(tt2, hh2, &t2, &t3);   // tt2 = a1*b0 | a1*b1
 
-    // tt1 = a0b1 + a1b0 | a0b0 - a1b1, product-domain [4p] expression.
-    for (int i = 0; i < 19; i++) {
+    // tt1/hh1 = a0b1 + a1b0 | a0b0 - a1b1, product-domain [4p] expression.
+    for (int i = 0; i < FP51_PRODUCT_LIMBS; i++) {
         __m512i r0 = VSUB(tt1[i], tt2[i]);
         __m512i r1 = VADD(tt1[i], tt2[i]);
         tt1[i] = VMBLEND(M_SUM, r0, r1);
+    }
+    for (int i = 0; i < FP51_PRODUCT_HIGH_LIMBS; i++) {
+        __m512i r0 = VSUB(hh1[i], hh2[i]);
+        __m512i r1 = VADD(hh1[i], hh2[i]);
+        hh1[i] = VMBLEND(M_SUM, r0, r1);
+        tt1[i + 1] = VADD(tt1[i + 1], hh1[i]);
     }
     fp4_51_rdcsgn(r, tt1); // r = r1 | r0 in the lazy REDC range below 2p
 }
