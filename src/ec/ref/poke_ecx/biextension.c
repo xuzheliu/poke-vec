@@ -1,5 +1,6 @@
 #include "curve_extras.h"
 #include <ec_params.h>
+#include <poke_ref_profile.h>
 #include <assert.h>
 
 /*
@@ -246,7 +247,8 @@ ratio(fp2_t *r, ec_point_t const *PnQ, ec_point_t const *nQ, ec_point_t const *P
     assert(is_point_equal(PnQ, P));
 
     fp2_mul(r, &nQ->x, &P->z);
-    fp2_inv(r);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_RATIO_INV,
+                          fp2_inv(r));
     fp2_mul(r, r, &PnQ->z);
 }
 
@@ -362,7 +364,8 @@ monodromy_impl(fp2_t *r,
                int qq4_reference)
 {
     ec_point_t PnQ, nQ;
-    biext_ladder_impl(n, n_bitlen, &PnQ, &nQ, Q, P, PQ, ixQ, ixP, ixPQ, A24, qq4_reference);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_BIEXT_LADDER,
+                          biext_ladder_impl(n, n_bitlen, &PnQ, &nQ, Q, P, PQ, ixQ, ixP, ixPQ, A24, qq4_reference));
     ratio(r, &PnQ, &nQ, P);
 }
 
@@ -490,10 +493,13 @@ weil_odd_impl(fp2_t *r, const digit_t* n, const int n_bitlen, ec_point_t *P, ec_
     fp2_t ixP, ixQ, ixPQ;
     fp2_t r1, r2;
     to_cubical_odd_i(P, Q, PQ, &ixP, &ixQ, &ixPQ);
-    monodromy_impl(&r1, n, n_bitlen, PQ, P, Q, &ixQ, &ixP, &ixPQ, A24, qq4_reference);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_MONODROMY,
+                          monodromy_impl(&r1, n, n_bitlen, PQ, P, Q, &ixQ, &ixP, &ixPQ, A24, qq4_reference));
     to_cubical_odd_i(P, Q, PQ, &ixP, &ixQ, &ixPQ);
-    monodromy_impl(&r2, n, n_bitlen, PQ, Q, P, &ixP, &ixQ, &ixPQ, A24, qq4_reference);
-    fp2_inv(&r2);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_MONODROMY,
+                          monodromy_impl(&r2, n, n_bitlen, PQ, Q, P, &ixP, &ixQ, &ixPQ, A24, qq4_reference));
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_RATIO_INV,
+                          fp2_inv(&r2));
     fp2_mul(r, &r1, &r2);
 }
 
@@ -1040,10 +1046,15 @@ void ec_dlog_weil_5(digit_t *scalarP1,
     A24_from_AC(&A24, &AC);
 
     // lifting the two basis points
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_LIFT_BASIS,
+    {
     lift_basis(&xyP, &xyQ, PQ5, curve);
     lift_basis(&xyP1, &xyP2, basis, curve);
+    });
 
     // computation of the differences
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_DIFFERENCES,
+    {
     jac_neg(&temp, &xyP1);
     ADD(&temp, &temp, &xyP, curve);
     jac_to_xz(&PmP1, &temp);
@@ -1056,21 +1067,31 @@ void ec_dlog_weil_5(digit_t *scalarP1,
     jac_neg(&temp, &xyQ);
     ADD(&temp, &temp, &xyP2, curve);
     jac_to_xz(&P2mQ, &temp);
+    });
 
     // computation of the reference weil pairing
-    weil_odd(&w0, FIVEpF, FIVEpF_bitlen, &PQ5->P, &PQ5->Q, &PQ5->PmQ, &A24);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_WEIL_ODD,
+                          weil_odd(&w0, FIVEpF, FIVEpF_bitlen, &PQ5->P, &PQ5->Q, &PQ5->PmQ, &A24));
     // e(P,P1) = w0^scalarQ1
-    weil_odd(&w, FIVEpF, FIVEpF_bitlen, &PQ5->P, &basis->P, &PmP1, &A24);
-    fp2_dlog_5e(scalarQ1, &w, &w0, POWER_OF_5);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_WEIL_ODD,
+                          weil_odd(&w, FIVEpF, FIVEpF_bitlen, &PQ5->P, &basis->P, &PmP1, &A24));
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_FP2_DLOG,
+                          fp2_dlog_5e(scalarQ1, &w, &w0, POWER_OF_5));
     // e(P1,Q) = w0^scalarP1
-    weil_odd(&w, FIVEpF, FIVEpF_bitlen, &basis->P, &PQ5->Q, &P1mQ, &A24);
-    fp2_dlog_5e(scalarP1, &w, &w0, POWER_OF_5);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_WEIL_ODD,
+                          weil_odd(&w, FIVEpF, FIVEpF_bitlen, &basis->P, &PQ5->Q, &P1mQ, &A24));
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_FP2_DLOG,
+                          fp2_dlog_5e(scalarP1, &w, &w0, POWER_OF_5));
     // e(P,P2) = w0^scalarQ2
-    weil_odd(&w, FIVEpF, FIVEpF_bitlen, &PQ5->P, &basis->Q, &PmP2, &A24);
-    fp2_dlog_5e(scalarQ2, &w, &w0, POWER_OF_5);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_WEIL_ODD,
+                          weil_odd(&w, FIVEpF, FIVEpF_bitlen, &PQ5->P, &basis->Q, &PmP2, &A24));
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_FP2_DLOG,
+                          fp2_dlog_5e(scalarQ2, &w, &w0, POWER_OF_5));
     // e(P2,Q) = w0^scalarP2
-    weil_odd(&w, FIVEpF, FIVEpF_bitlen, &basis->Q, &PQ5->Q, &P2mQ, &A24);
-    fp2_dlog_5e(scalarP2, &w, &w0, POWER_OF_5);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_WEIL_ODD,
+                          weil_odd(&w, FIVEpF, FIVEpF_bitlen, &basis->Q, &PQ5->Q, &P2mQ, &A24));
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_FP2_DLOG,
+                          fp2_dlog_5e(scalarP2, &w, &w0, POWER_OF_5));
 
 #ifndef NDEBUG
     ec_point_t test_comput;
@@ -1103,10 +1124,15 @@ void ec_dlog_weil_35(digit_t *scalarP1,
     A24_from_AC(&A24, &AC);
 
     // lifting the two basis points
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_LIFT_BASIS,
+    {
     lift_basis(&xyP, &xyQ, PQ35, curve);
     lift_basis(&xyP1, &xyP2, basis, curve);
+    });
 
     // computation of the differences
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_DIFFERENCES,
+    {
     jac_neg(&temp, &xyP1);
     ADD(&temp, &temp, &xyP, curve);
     jac_to_xz(&PmP1, &temp);
@@ -1119,21 +1145,31 @@ void ec_dlog_weil_35(digit_t *scalarP1,
     jac_neg(&temp, &xyQ);
     ADD(&temp, &temp, &xyP2, curve);
     jac_to_xz(&P2mQ, &temp);
+    });
 
     // computation of the reference weil pairing
-    weil_odd(&w0, THREE_FIVE_pF, THREE_FIVE_bitlen, &PQ35->P, &PQ35->Q, &PQ35->PmQ, &A24);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_WEIL_ODD,
+                          weil_odd(&w0, THREE_FIVE_pF, THREE_FIVE_bitlen, &PQ35->P, &PQ35->Q, &PQ35->PmQ, &A24));
     // e(P,P1) = w0^scalarQ1
-    weil_odd(&w, THREE_FIVE_pF, THREE_FIVE_bitlen, &PQ35->P, &basis->P, &PmP1, &A24);
-    fp2_dlog_35(scalarQ1, &w, &w0);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_WEIL_ODD,
+                          weil_odd(&w, THREE_FIVE_pF, THREE_FIVE_bitlen, &PQ35->P, &basis->P, &PmP1, &A24));
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_FP2_DLOG,
+                          fp2_dlog_35(scalarQ1, &w, &w0));
     // e(P1,Q) = w0^scalarP1
-    weil_odd(&w, THREE_FIVE_pF, THREE_FIVE_bitlen, &basis->P, &PQ35->Q, &P1mQ, &A24);
-    fp2_dlog_35(scalarP1, &w, &w0);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_WEIL_ODD,
+                          weil_odd(&w, THREE_FIVE_pF, THREE_FIVE_bitlen, &basis->P, &PQ35->Q, &P1mQ, &A24));
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_FP2_DLOG,
+                          fp2_dlog_35(scalarP1, &w, &w0));
     // e(P,P2) = w0^scalarQ2
-    weil_odd(&w, THREE_FIVE_pF, THREE_FIVE_bitlen, &PQ35->P, &basis->Q, &PmP2, &A24);
-    fp2_dlog_35(scalarQ2, &w, &w0);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_WEIL_ODD,
+                          weil_odd(&w, THREE_FIVE_pF, THREE_FIVE_bitlen, &PQ35->P, &basis->Q, &PmP2, &A24));
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_FP2_DLOG,
+                          fp2_dlog_35(scalarQ2, &w, &w0));
     // e(P2,Q) = w0^scalarP2
-    weil_odd(&w, THREE_FIVE_pF, THREE_FIVE_bitlen, &basis->Q, &PQ35->Q, &P2mQ, &A24);
-    fp2_dlog_35(scalarP2, &w, &w0);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_WEIL_ODD,
+                          weil_odd(&w, THREE_FIVE_pF, THREE_FIVE_bitlen, &basis->Q, &PQ35->Q, &P2mQ, &A24));
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_FP2_DLOG,
+                          fp2_dlog_35(scalarP2, &w, &w0));
 
 #ifndef NDEBUG
     ec_point_t test_comput;

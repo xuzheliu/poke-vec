@@ -28,7 +28,11 @@ cpucycles(void)
 #if (defined(TARGET_AMD64) || defined(TARGET_X86))
     unsigned int hi, lo;
 
-    asm volatile("rdtsc" : "=a"(lo), "=d"(hi));
+    asm volatile("lfence\n\t"
+                 "rdtsc"
+                 : "=a"(lo), "=d"(hi)
+                 :
+                 : "memory");
     return ((int64_t)lo) | (((int64_t)hi) << 32);
 #elif (defined(TARGET_S390X))
     uint64_t tod;

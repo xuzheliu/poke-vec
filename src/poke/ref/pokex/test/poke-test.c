@@ -6,6 +6,14 @@
 #include <rng.h>
 #include <bench.h>
 
+#if POWER_OF_2 <= 128
+#define POKE_TEST_DEFAULT_LOOPS 1000
+#elif POWER_OF_2 <= 192
+#define POKE_TEST_DEFAULT_LOOPS 200
+#else
+#define POKE_TEST_DEFAULT_LOOPS 100
+#endif
+
 static int
 bytes_all_zero(const unsigned char *buf, size_t len)
 {
@@ -141,7 +149,7 @@ test_poke(int bench_loops)
 int
 main(int argc, char* argv[])
 {
-    int loops = 10;
+    int loops = POKE_TEST_DEFAULT_LOOPS;
     if (argc > 1) {
         loops = atoi(argv[1]);
     }

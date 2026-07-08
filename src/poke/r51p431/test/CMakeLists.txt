@@ -53,7 +53,7 @@ function(poke_lvl1_set_test_labels TEST_NAME LABELS)
     set_tests_properties(${TEST_NAME}_${SVARIANT_LOWER} PROPERTIES LABELS "${LABELS}")
 endfunction()
 
-poke_lvl1_add_ref_test(poke-test poke-test.c 100)
+poke_lvl1_add_ref_test(poke-test poke-test.c)
 poke_lvl1_set_test_labels(poke-test "poke;poke_lvl1;smoke;opt")
 
 poke_lvl1_add_ref_test(poke-kem-test poke-kem-test.c 100)
@@ -98,6 +98,79 @@ poke_lvl1_set_test_labels(poke-encrypt-full-diff.test "poke;poke_lvl1;vector;ful
 # Test helper self-check used by the protocol-shaped vector tests.
 poke_lvl1_add_opt_test(poke-encrypt-comparison.test poke-encrypt-comparison.c 1)
 poke_lvl1_set_test_labels(poke-encrypt-comparison.test "poke;poke_lvl1;test-helper;opt")
+
+set(POKE_LVL1_PROFILE_LIBS
+    ${LIB_EC_${SVARIANT_UPPER}}
+    ${LIB_GF_${SVARIANT_UPPER}}
+    ${LIB_ID2ISO_${SVARIANT_UPPER}}
+    ${LIB_HD_${SVARIANT_UPPER}}
+    ${LIB_INTBIG}
+    ${LIB_KLPT_${SVARIANT_UPPER}}
+    ${LIB_QUATERNION}
+    ${GMP}
+    poke_common_sys
+)
+
+add_executable(poke-r51-profile_${SVARIANT_LOWER}
+    ${POKEX_OPT_DIR}/poke_profiling.c
+)
+target_include_directories(poke-r51-profile_${SVARIANT_LOWER} PRIVATE
+    ${POKE_LVL1_TEST_INCLUDE_DIRS}
+    ${INC_HD_OPT}
+    ${INC_KLPT}
+)
+target_link_libraries(poke-r51-profile_${SVARIANT_LOWER}
+    ${POKE_LVL1_PROFILE_LIBS}
+)
+if(NOT MSVC)
+    target_link_options(poke-r51-profile_${SVARIANT_LOWER} PRIVATE
+        -Wl,--wrap=ibz_init
+        -Wl,--wrap=ibz_finalize
+        -Wl,--wrap=ibz_vec_4_init
+        -Wl,--wrap=ibz_vec_4_finalize
+        -Wl,--wrap=ibz_mat_2x2_init
+        -Wl,--wrap=ibz_mat_2x2_finalize
+        -Wl,--wrap=ibz_set
+        -Wl,--wrap=ibz_copy
+        -Wl,--wrap=ibz_to_digits
+        -Wl,--wrap=ibz_copy_digits
+        -Wl,--wrap=ibz_get
+        -Wl,--wrap=ibz_add
+        -Wl,--wrap=ibz_sub
+        -Wl,--wrap=ibz_mul
+        -Wl,--wrap=ibz_div
+        -Wl,--wrap=ibz_div_2exp
+        -Wl,--wrap=ibz_mod
+        -Wl,--wrap=ibz_gcd
+        -Wl,--wrap=ibz_pow
+        -Wl,--wrap=ibz_is_one
+        -Wl,--wrap=ibz_divides
+        -Wl,--wrap=ibz_rand_interval
+        -Wl,--wrap=ibz_rand_interval_with_state
+        -Wl,--wrap=ibz_invmod
+        -Wl,--wrap=represent_integer
+        -Wl,--wrap=ec_curve_to_basis_5
+        -Wl,--wrap=ec_curve_to_basis_35
+        -Wl,--wrap=lift_basis
+        -Wl,--wrap=fp2_sqrt
+        -Wl,--wrap=fp2_51_sqrt
+        -Wl,--wrap=fp2_51_batched_inv
+        -Wl,--wrap=SHAKE256
+        -Wl,--wrap=shake256_absorb
+        -Wl,--wrap=shake256_squeezeblocks
+        -Wl,--wrap=shake256_ctx_release
+        -Wl,--wrap=theta_chain_compute1x
+        -Wl,--wrap=ec_dlog_weil_35_pairing_parallel_51
+        -Wl,--wrap=ec_dlog_weil_5_pairing_parallel_51
+        -Wl,--wrap=xDBLMUL_2x4x1x1w
+        -Wl,--wrap=xDBLMUL_1x4x2x1w_package
+        -Wl,--wrap=xDBLMUL_1x4x2x1w
+        -Wl,--wrap=xMUL_2x4x1x1w
+        -Wl,--wrap=xMUL_4x2x1x1w
+        -Wl,--wrap=xMUL_8x1x1x1w
+        -Wl,--wrap=vec_biscalar_8x1w
+    )
+endif()
 
 set(VEC3ISOG_COMPARE_RENAMES
     "xDBL_4x2x1x1w=xDBL_4x2x1x1w_ecx_compare"

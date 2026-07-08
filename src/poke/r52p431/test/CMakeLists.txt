@@ -52,7 +52,7 @@ function(poke_lvl1_set_test_labels TEST_NAME LABELS)
     set_tests_properties(${TEST_NAME}_${SVARIANT_LOWER} PROPERTIES LABELS "${LABELS}")
 endfunction()
 
-poke_lvl1_add_ref_test(poke-test poke-test.c 100)
+poke_lvl1_add_ref_test(poke-test poke-test.c)
 poke_lvl1_set_test_labels(poke-test "poke;poke_lvl1;smoke;opt")
 
 poke_lvl1_add_ref_test(poke-kem-test poke-kem-test.c 100)
