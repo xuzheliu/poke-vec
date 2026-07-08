@@ -8,6 +8,7 @@
 
 static const char *const poke_ref_profile_op_names[POKE_REF_PROFILE_OP_COUNT] = {
     "keygen",
+    "encrypt",
     "decrypt"
 };
 
@@ -29,6 +30,9 @@ static const char *const poke_ref_profile_stage_names[POKE_REF_PROFILE_STAGE_COU
     "lift_basis_23C",
     "pubkey_PQxy_PQ3_projection",
     "delta_hash_finalize",
+    "encrypt_scalar_mask_derivation",
+    "encrypt_bounded_biscalar",
+    "encrypt_hash_finalize",
     "dlog_lift_basis",
     "dlog_difference_points",
     "dlog_weil_odd",
@@ -61,6 +65,9 @@ static const unsigned char poke_ref_profile_primary[POKE_REF_PROFILE_STAGE_COUNT
     1, /* lift_basis_23C */
     1, /* pubkey_PQxy_PQ3_projection */
     1, /* delta_hash_finalize */
+    1, /* encrypt_scalar_mask_derivation */
+    1, /* encrypt_bounded_biscalar */
+    1, /* encrypt_hash_finalize */
     0, /* dlog_lift_basis */
     0, /* dlog_difference_points */
     0, /* dlog_weil_odd */
@@ -167,8 +174,9 @@ poke_ref_profile_report_one(poke_ref_profile_op_t op)
 static void
 poke_ref_profile_report(void)
 {
-    poke_ref_profile_report_one(POKE_REF_PROFILE_OP_KEYGEN);
-    poke_ref_profile_report_one(POKE_REF_PROFILE_OP_DECRYPT);
+    for (int op = 0; op < POKE_REF_PROFILE_OP_COUNT; op++) {
+        poke_ref_profile_report_one((poke_ref_profile_op_t)op);
+    }
 }
 
 static void

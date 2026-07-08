@@ -423,6 +423,8 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     digit_t beta_scalar[NWORDS_ORDER] = {0}, omega_scalar[NWORDS_ORDER] = {0}, omega_inv_scalar[NWORDS_ORDER] = {0}, one_scalar[NWORDS_ORDER] = {1};
     digit_t mask_xy_scalar[6][NWORDS_ORDER] = {0};
 
+    POKE_REF_PROFILE_BEGIN(POKE_REF_PROFILE_OP_ENCRYPT);
+
     ibz_init(&beta);
     ibz_init(&omega);
     ibz_init(&omega_inv);
@@ -430,33 +432,35 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     ibz_init(&A);
     ibz_mat_2x2_init(&mask_xy);
 
-    ibz_div_2exp(&A, &TORSION_PLUS_2POWER, 2);
-    if (seed != NULL) {
-        shake256_absorb(&state, seed, seed_len);
-        ibz_random_unit(&beta, &TORSION_PLUS_3POWER, &state);
-        ibz_random_unit(&omega, &A, &state);
-        ibz_random_matrix(mask_xy, &TORSION_PLUS_CPOWER, &state);
-        shake256_ctx_release(&state);
-    }
-    else {
-        ibz_random_unit(&beta, &TORSION_PLUS_3POWER, NULL);
-        ibz_random_unit(&omega, &A, NULL);
-        ibz_random_matrix(mask_xy, &TORSION_PLUS_CPOWER, NULL);
-    }
-    ibz_invmod(&omega_inv, &omega, &A);
-    ibz_to_digits(omega_scalar, &omega);
-    ibz_to_digits(omega_inv_scalar, &omega_inv);
-    ibz_to_digits(beta_scalar, &beta);
-   
-    for(int i = 0; i < 4; i++) {
-        ibz_to_digits(mask_xy_scalar[i], &mask_xy[i / 2][i % 2]);
-    }
-    ibz_sub(&TT, &mask_xy[0][0], &mask_xy[1][0]);
-    ibz_mod(&TT, &TT, &TORSION_PLUS_CPOWER);
-    ibz_to_digits(mask_xy_scalar[4], &TT);
-    ibz_sub(&TT, &mask_xy[0][1], &mask_xy[1][1]);
-    ibz_mod(&TT, &TT, &TORSION_PLUS_CPOWER);
-    ibz_to_digits(mask_xy_scalar[5], &TT);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_ENCRYPT_SCALAR_MASKS,
+        ibz_div_2exp(&A, &TORSION_PLUS_2POWER, 2);
+        if (seed != NULL) {
+            shake256_absorb(&state, seed, seed_len);
+            ibz_random_unit(&beta, &TORSION_PLUS_3POWER, &state);
+            ibz_random_unit(&omega, &A, &state);
+            ibz_random_matrix(mask_xy, &TORSION_PLUS_CPOWER, &state);
+            shake256_ctx_release(&state);
+        }
+        else {
+            ibz_random_unit(&beta, &TORSION_PLUS_3POWER, NULL);
+            ibz_random_unit(&omega, &A, NULL);
+            ibz_random_matrix(mask_xy, &TORSION_PLUS_CPOWER, NULL);
+        }
+        ibz_invmod(&omega_inv, &omega, &A);
+        ibz_to_digits(omega_scalar, &omega);
+        ibz_to_digits(omega_inv_scalar, &omega_inv);
+        ibz_to_digits(beta_scalar, &beta);
+
+        for(int i = 0; i < 4; i++) {
+            ibz_to_digits(mask_xy_scalar[i], &mask_xy[i / 2][i % 2]);
+        }
+        ibz_sub(&TT, &mask_xy[0][0], &mask_xy[1][0]);
+        ibz_mod(&TT, &TT, &TORSION_PLUS_CPOWER);
+        ibz_to_digits(mask_xy_scalar[4], &TT);
+        ibz_sub(&TT, &mask_xy[0][1], &mask_xy[1][1]);
+        ibz_mod(&TT, &TT, &TORSION_PLUS_CPOWER);
+        ibz_to_digits(mask_xy_scalar[5], &TT);
+    );
 
     copy_point(&E0_two.P, &BASIS_EVEN.P);
     copy_point(&E0_two.Q, &BASIS_EVEN.Q);
@@ -480,25 +484,33 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     }
     ec_set_zero(&isogB.ker_minus);
     // kernel = P + beta * Q
-    ec_biscalar_mul_bounded(&isogB.ker_plus, &isogB.curve, one_scalar, beta_scalar, &BASIS_THREE, TORSION_3POWER_BYTES * 8);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_ENCRYPT_BOUNDED_BISCALAR,
+                          ec_biscalar_mul_bounded(&isogB.ker_plus, &isogB.curve, one_scalar, beta_scalar, &BASIS_THREE, TORSION_3POWER_BYTES * 8));
     
     eval_basis[0] = E0_two;
     eval_basis[1] = E0_xy;
-    ec_eval_three(&EB, &isogB, (ec_point_t*)eval_basis, 6);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_THREE_ISOG_CHAIN,
+                          ec_eval_three(&EB, &isogB, (ec_point_t*)eval_basis, 6));
     E0_two = eval_basis[0];
     E0_xy = eval_basis[1];
 
     ct->EB = EB;
 
     // Masking evaluated basis points
-    xMUL(&ct->PQ2_B.P, &E0_two.P, omega_scalar, &EB);
-    xMUL(&ct->PQ2_B.Q, &E0_two.Q, omega_inv_scalar, &EB);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR_MUL_DIGIT,
+                          xMUL(&ct->PQ2_B.P, &E0_two.P, omega_scalar, &EB));
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR_MUL_DIGIT,
+                          xMUL(&ct->PQ2_B.Q, &E0_two.Q, omega_inv_scalar, &EB));
     xADD(&E0_two.PmQ, &E0_two.P, &E0_two.Q, &E0_two.PmQ);
-    ec_biscalar_mul_bounded(&ct->PQ2_B.PmQ, &EB, omega_scalar, omega_inv_scalar, &E0_two, TORSION_2POWER_BYTES * 8);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_BISCALAR_2TORSION,
+                          ec_biscalar_mul_bounded(&ct->PQ2_B.PmQ, &EB, omega_scalar, omega_inv_scalar, &E0_two, TORSION_2POWER_BYTES * 8));
 
-    ec_biscalar_mul_bounded(&ct->PQxy_B.P, &EB, mask_xy_scalar[0], mask_xy_scalar[1], &E0_xy, TORSION_2POWER_BYTES * 8);
-    ec_biscalar_mul_bounded(&ct->PQxy_B.Q, &EB, mask_xy_scalar[2], mask_xy_scalar[3], &E0_xy, TORSION_2POWER_BYTES * 8);
-    ec_biscalar_mul_bounded(&ct->PQxy_B.PmQ, &EB, mask_xy_scalar[4], mask_xy_scalar[5], &E0_xy, TORSION_2POWER_BYTES * 8);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_ENCRYPT_BOUNDED_BISCALAR,
+                          ec_biscalar_mul_bounded(&ct->PQxy_B.P, &EB, mask_xy_scalar[0], mask_xy_scalar[1], &E0_xy, TORSION_2POWER_BYTES * 8));
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_ENCRYPT_BOUNDED_BISCALAR,
+                          ec_biscalar_mul_bounded(&ct->PQxy_B.Q, &EB, mask_xy_scalar[2], mask_xy_scalar[3], &E0_xy, TORSION_2POWER_BYTES * 8));
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_ENCRYPT_BOUNDED_BISCALAR,
+                          ec_biscalar_mul_bounded(&ct->PQxy_B.PmQ, &EB, mask_xy_scalar[4], mask_xy_scalar[5], &E0_xy, TORSION_2POWER_BYTES * 8));
 
     // Compute the isogeny EA -> EAB
     isogB_prime.curve = pk->EA;
@@ -508,50 +520,59 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     }
     ec_set_zero(&isogB_prime.ker_minus);
     // kernel = P + beta * Q
-    ec_biscalar_mul_bounded(&isogB_prime.ker_plus, &isogB_prime.curve, one_scalar, beta_scalar, &pk->PQ3, TORSION_3POWER_BYTES * 8);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_ENCRYPT_BOUNDED_BISCALAR,
+                          ec_biscalar_mul_bounded(&isogB_prime.ker_plus, &isogB_prime.curve, one_scalar, beta_scalar, &pk->PQ3, TORSION_3POWER_BYTES * 8));
 
     eval_basis[0] = EA_two;
     eval_basis[1] = EA_xy;
-    ec_eval_three(&EAB, &isogB_prime, (ec_point_t*)eval_basis, 6);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_THREE_ISOG_CHAIN,
+                          ec_eval_three(&EAB, &isogB_prime, (ec_point_t*)eval_basis, 6));
     EA_two = eval_basis[0];
     EA_xy = eval_basis[1];
 
     ct->EAB = EAB;
 
     // Masking evaluated basis points
-    xMUL(&ct->PQ2_AB.P, &EA_two.P, omega_scalar, &EAB);
-    xMUL(&ct->PQ2_AB.Q, &EA_two.Q, omega_inv_scalar, &EAB);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR_MUL_DIGIT,
+                          xMUL(&ct->PQ2_AB.P, &EA_two.P, omega_scalar, &EAB));
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR_MUL_DIGIT,
+                          xMUL(&ct->PQ2_AB.Q, &EA_two.Q, omega_inv_scalar, &EAB));
     xADD(&EA_two.PmQ, &EA_two.P, &EA_two.Q, &EA_two.PmQ);
-    ec_biscalar_mul_bounded(&ct->PQ2_AB.PmQ, &EAB, omega_scalar, omega_inv_scalar, &EA_two, TORSION_2POWER_BYTES * 8);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_BISCALAR_2TORSION,
+                          ec_biscalar_mul_bounded(&ct->PQ2_AB.PmQ, &EAB, omega_scalar, omega_inv_scalar, &EA_two, TORSION_2POWER_BYTES * 8));
 
-    ec_biscalar_mul_bounded(&EAB_xy.P, &EAB, mask_xy_scalar[0], mask_xy_scalar[1], &EA_xy, TORSION_CPOWER_BYTES * 8);
-    ec_biscalar_mul_bounded(&EAB_xy.Q, &EAB, mask_xy_scalar[2], mask_xy_scalar[3], &EA_xy, TORSION_CPOWER_BYTES * 8);
-    ec_biscalar_mul_bounded(&EAB_xy.PmQ, &EAB, mask_xy_scalar[4], mask_xy_scalar[5], &EA_xy, TORSION_CPOWER_BYTES * 8);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_ENCRYPT_BOUNDED_BISCALAR,
+                          ec_biscalar_mul_bounded(&EAB_xy.P, &EAB, mask_xy_scalar[0], mask_xy_scalar[1], &EA_xy, TORSION_CPOWER_BYTES * 8));
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_ENCRYPT_BOUNDED_BISCALAR,
+                          ec_biscalar_mul_bounded(&EAB_xy.Q, &EAB, mask_xy_scalar[2], mask_xy_scalar[3], &EA_xy, TORSION_CPOWER_BYTES * 8));
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_ENCRYPT_BOUNDED_BISCALAR,
+                          ec_biscalar_mul_bounded(&EAB_xy.PmQ, &EAB, mask_xy_scalar[4], mask_xy_scalar[5], &EA_xy, TORSION_CPOWER_BYTES * 8));
 
     // TODO : ct <- SHA256(EAB_xy.P || EAB_xy.Q) xor m
     unsigned char hash_input[4 * NWORDS_FIELD * RADIX / 8] = {0};
     unsigned char hash_output[32] = {0};
 
-    ec_normalize_point(&EAB_xy.P);
-    ec_normalize_point(&EAB_xy.Q);
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_ENCRYPT_HASH_FINALIZE,
+        ec_normalize_point(&EAB_xy.P);
+        ec_normalize_point(&EAB_xy.Q);
 
-    memcpy(hash_input, &EAB_xy.P.x.re[0], NWORDS_FIELD * RADIX / 8);
-    memcpy(hash_input + NWORDS_FIELD * RADIX / 8, &EAB_xy.P.x.im[0], NWORDS_FIELD * RADIX / 8);
-    memcpy(hash_input + 2 * NWORDS_FIELD * RADIX / 8, &EAB_xy.Q.x.re[0], NWORDS_FIELD * RADIX / 8);
-    memcpy(hash_input + 3 * NWORDS_FIELD * RADIX / 8, &EAB_xy.Q.x.im[0], NWORDS_FIELD * RADIX / 8);
-    
+        memcpy(hash_input, &EAB_xy.P.x.re[0], NWORDS_FIELD * RADIX / 8);
+        memcpy(hash_input + NWORDS_FIELD * RADIX / 8, &EAB_xy.P.x.im[0], NWORDS_FIELD * RADIX / 8);
+        memcpy(hash_input + 2 * NWORDS_FIELD * RADIX / 8, &EAB_xy.Q.x.re[0], NWORDS_FIELD * RADIX / 8);
+        memcpy(hash_input + 3 * NWORDS_FIELD * RADIX / 8, &EAB_xy.Q.x.im[0], NWORDS_FIELD * RADIX / 8);
 
-    SHAKE256(hash_output, sizeof(hash_output), hash_input, sizeof(hash_input));
+        SHAKE256(hash_output, sizeof(hash_output), hash_input, sizeof(hash_input));
 
-    // ct->ct = m xor hash_output
-    memset(ct->ct, 0, sizeof(ct->ct));
-    for (size_t i = 0; i < 32; i++) {
-        if (i >= m_len) {
-            ct->ct[i] = hash_output[i];
-        } else {
-            ct->ct[i] = m[i] ^ hash_output[i];
+        // ct->ct = m xor hash_output
+        memset(ct->ct, 0, sizeof(ct->ct));
+        for (size_t i = 0; i < 32; i++) {
+            if (i >= m_len) {
+                ct->ct[i] = hash_output[i];
+            } else {
+                ct->ct[i] = m[i] ^ hash_output[i];
+            }
         }
-    }
+    );
 
     ibz_mat_2x2_finalize(&mask_xy);
     ibz_finalize(&TT);
@@ -559,6 +580,7 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     ibz_finalize(&beta);
     ibz_finalize(&omega);
     ibz_finalize(&omega_inv);
+    POKE_REF_PROFILE_END(POKE_REF_PROFILE_OP_ENCRYPT);
     return 1;
 }
 
