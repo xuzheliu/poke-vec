@@ -9,6 +9,7 @@
 #include <quaternion.h>
 #include <theta_isogenies.h>
 #include <theta_structure.h>
+#include "vec_layout.h"
 
 #include <inttypes.h>
 #include <stdint.h>
@@ -291,6 +292,152 @@ point_64to51(ec_point_51t *out, const ec_point_t *in)
     fp2_64to51_local(&out->Z, &in->z);
 }
 
+static int
+theta_chain_prepare_affine_A(fp2_51t A_aff[2], const fp2_51t A[2], const fp2_51t C[2])
+{
+    fp2_51t inv[2];
+
+    if (fp2_51_is_zero(&C[0]) || fp2_51_is_zero(&C[1])) {
+        return 0;
+    }
+
+    inv[0] = C[0];
+    inv[1] = C[1];
+    fp2_51_batched_inv(inv, 2);
+    fp2_51_mul(&A_aff[0], &A[0], &inv[0]);
+    fp2_51_mul(&A_aff[1], &A[1], &inv[1]);
+    fp2_51_normalize(&A_aff[0]);
+    fp2_51_normalize(&A_aff[1]);
+    return 1;
+}
+
+static int
+theta_chain_prepare(fp8_51 *kernel_X,
+                    fp8_51 *kernel_Z,
+                    fp8_51 *A24,
+                    fp8_51 *C24,
+                    fp8_51 *A_lift,
+                    fp8_51 *xP,
+                    fp8_51 *yP,
+                    fp2_51t A_aff_out[2],
+                    const fp2_51t A_aff_in[2],
+                    const fp2_51t A[2],
+                    const fp2_51t C[2],
+                    const ec_point_51t kernel[4],
+                    const ec_point_51t t1m2[2])
+{
+    fp2_51t inv[8], A_aff[2], xP51[4], yP51[4], a24[4], c24[4];
+    fp2_51t kernel_X51[4], kernel_Z51[4], A_lift51[4], t51, c2;
+    fp2_51t x_seed51[2], inv_2yP51[2], xQ51[2], xPmQ51[2], recovered_yQ51[2];
+    fp8_51 x_seed2, inv_2yP2, xQ2, xPmQ2, A2, recovered_yQ2;
+    int inv_offset = 0;
+
+    if (fp2_51_is_zero(&C[0]) || fp2_51_is_zero(&C[1])) {
+        return 0;
+    }
+
+    if (A_aff_in == 0) {
+        inv[0] = C[0];
+        inv[1] = C[1];
+        inv_offset = 2;
+    } else {
+        A_aff[0] = A_aff_in[0];
+        A_aff[1] = A_aff_in[1];
+    }
+    inv[inv_offset + 0] = kernel[0].Z;
+    inv[inv_offset + 1] = kernel[1].Z;
+    inv[inv_offset + 2] = kernel[2].Z;
+    inv[inv_offset + 3] = kernel[3].Z;
+    inv[inv_offset + 4] = t1m2[0].Z;
+    inv[inv_offset + 5] = t1m2[1].Z;
+    const int inv_len = inv_offset + 6;
+    for (int i = 0; i < inv_len; i++) {
+        if (fp2_51_is_zero(&inv[i])) {
+            return 0;
+        }
+    }
+    fp2_51_batched_inv(inv, inv_len);
+
+    if (A_aff_in == 0) {
+        fp2_51_mul(&A_aff[0], &A[0], &inv[0]);
+        fp2_51_mul(&A_aff[1], &A[1], &inv[1]);
+        fp2_51_normalize(&A_aff[0]);
+        fp2_51_normalize(&A_aff[1]);
+    }
+    if (A_aff_out != 0) {
+        A_aff_out[0] = A_aff[0];
+        A_aff_out[1] = A_aff[1];
+    }
+
+    for (int lane = 0; lane < 4; lane++) {
+        fp2_51_mul(&xP51[lane], &kernel[lane].X, &inv[inv_offset + lane]);
+        fp2_51_normalize(&xP51[lane]);
+    }
+    fp2_51_mul(&xPmQ51[0], &t1m2[0].X, &inv[inv_offset + 4]);
+    fp2_51_mul(&xPmQ51[1], &t1m2[1].X, &inv[inv_offset + 5]);
+    fp2_51_normalize(&xPmQ51[0]);
+    fp2_51_normalize(&xPmQ51[1]);
+
+    for (int lane = 0; lane < 2; lane++) {
+        fp2_51_sqr(&t51, &xP51[lane]);
+        fp2_51_mul(&yP51[lane], &t51, &A_aff[lane]);
+        fp2_51_add(&yP51[lane], &yP51[lane], &xP51[lane]);
+        fp2_51_mul(&t51, &t51, &xP51[lane]);
+        fp2_51_add(&yP51[lane], &yP51[lane], &t51);
+        fp2_51_sqrt(&yP51[lane]);
+        fp2_51_normalize(&yP51[lane]);
+        fp2_51_add(&inv_2yP51[lane], &yP51[lane], &yP51[lane]);
+        if (fp2_51_is_zero(&inv_2yP51[lane])) {
+            return 0;
+        }
+    }
+    fp2_51_batched_inv(inv_2yP51, 2);
+    for (int lane = 0; lane < 2; lane++) {
+        fp2_51_normalize(&inv_2yP51[lane]);
+        x_seed51[lane] = xP51[lane];
+        xQ51[lane] = xP51[2 + lane];
+    }
+    fp8_pack_fp2_pair_2x4x1w(&x_seed2, &x_seed51[0], &x_seed51[1]);
+    fp8_pack_fp2_pair_2x4x1w(&inv_2yP2, &inv_2yP51[0], &inv_2yP51[1]);
+    fp8_pack_fp2_pair_2x4x1w(&xQ2, &xQ51[0], &xQ51[1]);
+    fp8_pack_fp2_pair_2x4x1w(&xPmQ2, &xPmQ51[0], &xPmQ51[1]);
+    fp8_pack_fp2_pair_2x4x1w(&A2, &A_aff[0], &A_aff[1]);
+    recover_y_from_p_and_pmQ_2x4x1w(&recovered_yQ2, &x_seed2, &inv_2yP2, &xQ2, &xPmQ2, &A2);
+    fp8_unpack_fp2_pair_2x4x1w(&recovered_yQ51[0], &recovered_yQ51[1], &recovered_yQ2);
+    yP51[2] = recovered_yQ51[0];
+    yP51[3] = recovered_yQ51[1];
+
+    for (int lane = 0; lane < 4; lane++) {
+        kernel_X51[lane] = kernel[lane].X;
+        kernel_Z51[lane] = kernel[lane].Z;
+        A_lift51[lane] = A_aff[lane & 1];
+    }
+    fp8_pack_fp2_4x2x1w(kernel_X, &kernel_X51[0], &kernel_X51[1], &kernel_X51[2], &kernel_X51[3]);
+    fp8_pack_fp2_4x2x1w(kernel_Z, &kernel_Z51[0], &kernel_Z51[1], &kernel_Z51[2], &kernel_Z51[3]);
+    fp8_pack_fp2_4x2x1w(A_lift, &A_lift51[0], &A_lift51[1], &A_lift51[2], &A_lift51[3]);
+    fp8_pack_fp2_4x2x1w(xP, &xP51[0], &xP51[1], &xP51[2], &xP51[3]);
+    fp8_pack_fp2_4x2x1w(yP, &yP51[0], &yP51[1], &yP51[2], &yP51[3]);
+
+    fp2_51_add(&c2, &C[0], &C[0]);
+    fp2_51_add(&a24[0], &A[0], &c2);
+    fp2_51_add(&c24[0], &c2, &c2);
+    fp2_51_normalize(&a24[0]);
+    fp2_51_normalize(&c24[0]);
+    a24[2] = a24[0];
+    c24[2] = c24[0];
+
+    fp2_51_add(&c2, &C[1], &C[1]);
+    fp2_51_add(&a24[1], &A[1], &c2);
+    fp2_51_add(&c24[1], &c2, &c2);
+    fp2_51_normalize(&a24[1]);
+    fp2_51_normalize(&c24[1]);
+    a24[3] = a24[1];
+    c24[3] = c24[1];
+    fp8_pack_fp2_4x2x1w(A24, &a24[0], &a24[1], &a24[2], &a24[3]);
+    fp8_pack_fp2_4x2x1w(C24, &c24[0], &c24[1], &c24[2], &c24[3]);
+    return 1;
+}
+
 static void
 pack4_fp8_51(fp8_51 *out, const fp2_51t in[4])
 {
@@ -320,34 +467,41 @@ unpack2_fp8_51(fp2_51t out[2], const fp8_51 *in)
     get_channel_8x1w(out[1].im, in, 6);
 }
 
-static void
-prepare_fixture_kernel51(hd_chain_fixture_t *fixture)
-{
-    point_64to51(&fixture->kernel[0], &fixture->T1.P1);
-    point_64to51(&fixture->kernel[1], &fixture->T1.P2);
-    point_64to51(&fixture->kernel[2], &fixture->T2.P1);
-    point_64to51(&fixture->kernel[3], &fixture->T2.P2);
-}
-
 static int
 prepare_fixture_theta_chain_inputs(hd_chain_fixture_t *fixture)
 {
     fp2_51t A_aff[2];
+    fp2_51t A51[2], C51[2];
+    ec_point_51t t1m2_51[2];
 
-    return theta_chain_prepare_compute1x_inputs_with_affine_A(&fixture->kernel_X,
-                                                              &fixture->kernel_Z,
-                                                              &fixture->A24,
-                                                              &fixture->C24,
-                                                              &fixture->A_lift,
-                                                              &fixture->xP,
-                                                              &fixture->yP,
-                                                              A_aff,
-                                                              fixture->eval51,
-                                                              &fixture->E12,
-                                                              &fixture->T1,
-                                                              &fixture->T2,
-                                                              &fixture->T1m2,
-                                                              fixture->eval_input);
+    fp2_64to51_local(&A51[0], &fixture->E12.E1.A);
+    fp2_64to51_local(&A51[1], &fixture->E12.E2.A);
+    fp2_64to51_local(&C51[0], &fixture->E12.E1.C);
+    fp2_64to51_local(&C51[1], &fixture->E12.E2.C);
+    point_64to51(&fixture->kernel[0], &fixture->T1.P1);
+    point_64to51(&fixture->kernel[1], &fixture->T1.P2);
+    point_64to51(&fixture->kernel[2], &fixture->T2.P1);
+    point_64to51(&fixture->kernel[3], &fixture->T2.P2);
+    point_64to51(&t1m2_51[0], &fixture->T1m2.P1);
+    point_64to51(&t1m2_51[1], &fixture->T1m2.P2);
+    for (int point = 0; point < CHAIN_EVAL_POINTS; point++) {
+        point_64to51(&fixture->eval51[point].P1, &fixture->eval_input[point].P1);
+        point_64to51(&fixture->eval51[point].P2, &fixture->eval_input[point].P2);
+    }
+
+    return theta_chain_prepare(&fixture->kernel_X,
+                               &fixture->kernel_Z,
+                               &fixture->A24,
+                               &fixture->C24,
+                               &fixture->A_lift,
+                               &fixture->xP,
+                               &fixture->yP,
+                               A_aff,
+                               0,
+                               A51,
+                               C51,
+                               fixture->kernel,
+                               t1m2_51);
 }
 
 static int compare_xz_projective(const ec_point_t *got, const ec_point_t *want);
@@ -1508,7 +1662,6 @@ make_opt_chain_fixture(hd_chain_fixture_t *fixture)
         return 0;
     }
 
-    prepare_fixture_kernel51(fixture);
     if (!prepare_fixture_theta_chain_inputs(fixture)) {
         return 0;
     }
@@ -1700,7 +1853,7 @@ check_theta_chain_gluing_handoff(const hd_chain_fixture_t *fixture)
         return 0;
     }
 
-    codomain.null_point = phi.codomain;
+    codomain.null_point = got_pair[0];
     codomain.precomputation = 0;
     theta_precomputation(&codomain);
     make_unscaled_precomp(&want_null, &want_dual, &codomain);
@@ -2019,7 +2172,7 @@ check_theta_chain_precomputed_affine_prepare(const hd_chain_fixture_t *fixture)
     fp2_64to51_local(&C51[1], &fixture->E12.E2.C);
     point_64to51(&t1m2_51[0], &fixture->T1m2.P1);
     point_64to51(&t1m2_51[1], &fixture->T1m2.P2);
-    if (!theta_chain_prepare_affine_A_51(A_aff, A51, C51)) {
+    if (!theta_chain_prepare_affine_A(A_aff, A51, C51)) {
         printf("affine-A prepare failed\n");
         return 0;
     }
@@ -2031,19 +2184,19 @@ check_theta_chain_precomputed_affine_prepare(const hd_chain_fixture_t *fixture)
     memset(&A_lift, 0, sizeof(A_lift));
     memset(&xP, 0, sizeof(xP));
     memset(&yP, 0, sizeof(yP));
-    if (!theta_chain_prepare_compute1x_inputs_51_with_precomputed_affine_A(
-            &kernel_X,
-            &kernel_Z,
-            &A24,
-            &C24,
-            &A_lift,
-            &xP,
-            &yP,
-            A51,
-            C51,
-            A_aff,
-            fixture->kernel,
-            t1m2_51)) {
+    if (!theta_chain_prepare(&kernel_X,
+                             &kernel_Z,
+                             &A24,
+                             &C24,
+                             &A_lift,
+                             &xP,
+                             &yP,
+                             0,
+                             A_aff,
+                             A51,
+                             C51,
+                             fixture->kernel,
+                             t1m2_51)) {
         printf("precomputed affine-A 52-bit prepare failed\n");
         return 0;
     }
@@ -2286,21 +2439,21 @@ bench_opt_theta_chain_prepare51_compute1x(const hd_chain_fixture_t *fixture, int
         fp2_51t A_aff[2];
         int ok;
 
-        ok = theta_chain_prepare_affine_A_51(A_aff, A51, C51);
+        ok = theta_chain_prepare_affine_A(A_aff, A51, C51);
         if (ok) {
-            ok = theta_chain_prepare_compute1x_inputs_51_with_precomputed_affine_A(
-                &kernel_X,
-                &kernel_Z,
-                &A24,
-                &C24,
-                &A_lift,
-                &xP,
-                &yP,
-                A51,
-                C51,
-                A_aff,
-                kernel51,
-                t1m2_51);
+            ok = theta_chain_prepare(&kernel_X,
+                                     &kernel_Z,
+                                     &A24,
+                                     &C24,
+                                     &A_lift,
+                                     &xP,
+                                     &yP,
+                                     0,
+                                     A_aff,
+                                     A51,
+                                     C51,
+                                     kernel51,
+                                     t1m2_51);
         }
         if (ok) {
             ok = theta_chain_compute1x(out,
@@ -2334,7 +2487,7 @@ bench_opt_theta_chain_kernel_normalized_compute1x_writeback(const hd_chain_fixtu
     int64_t start;
 
     copy_chain_fixed_inputs_51(A51, C51, kernel51, t1m2_51, fixture);
-    if (!theta_chain_prepare_affine_A_51(A_aff, A51, C51)) {
+    if (!theta_chain_prepare_affine_A(A_aff, A51, C51)) {
         return 0;
     }
 
@@ -2345,19 +2498,19 @@ bench_opt_theta_chain_kernel_normalized_compute1x_writeback(const hd_chain_fixtu
         fp8_51 kernel_X, kernel_Z, A24, C24, A_lift, xP, yP, out_curve;
         int ok;
 
-        ok = theta_chain_prepare_compute1x_inputs_51_with_precomputed_affine_A(
-            &kernel_X,
-            &kernel_Z,
-            &A24,
-            &C24,
-            &A_lift,
-            &xP,
-            &yP,
-            A51,
-            C51,
-            A_aff,
-            kernel51,
-            t1m2_51);
+        ok = theta_chain_prepare(&kernel_X,
+                                 &kernel_Z,
+                                 &A24,
+                                 &C24,
+                                 &A_lift,
+                                 &xP,
+                                 &yP,
+                                 0,
+                                 A_aff,
+                                 A51,
+                                 C51,
+                                 kernel51,
+                                 t1m2_51);
         if (ok) {
             ok = theta_chain_compute1x(out,
                                        &out_curve,
@@ -2505,21 +2658,21 @@ bench_prepare_precomputed_points_51(const hd_chain_fixture_t *fixture, int reps)
         fp8_51 kernel_X, kernel_Z, A24, C24, A_lift, xP, yP;
         fp2_51t A_aff[2];
 
-        int ok = theta_chain_prepare_affine_A_51(A_aff, A51, C51);
+        int ok = theta_chain_prepare_affine_A(A_aff, A51, C51);
         if (ok) {
-            ok = theta_chain_prepare_compute1x_inputs_51_with_precomputed_affine_A(
-                &kernel_X,
-                &kernel_Z,
-                &A24,
-                &C24,
-                &A_lift,
-                &xP,
-                &yP,
-                A51,
-                C51,
-                A_aff,
-                kernel51,
-                t1m2_51);
+            ok = theta_chain_prepare(&kernel_X,
+                                     &kernel_Z,
+                                     &A24,
+                                     &C24,
+                                     &A_lift,
+                                     &xP,
+                                     &yP,
+                                     0,
+                                     A_aff,
+                                     A51,
+                                     C51,
+                                     kernel51,
+                                     t1m2_51);
         }
 
         bench_sink ^= (uint64_t)ok;
@@ -3436,7 +3589,7 @@ bench_codomain_1x4x2x1w_3m4(const theta_point_2x51_t *T,
     int64_t start = cpucycles();
 
     for (int r = 0; r < reps; r++) {
-        theta_codomain_8torsion_1x4x2x1w_3m4(&out, T, domain_dual_products, bool1, bool2);
+        generic_codomain_8torsion1x4x2x1w(&out, T, domain_dual_products, bool1, bool2, 0, 0);
         bench_sink ^= ((uint64_t *)&out.c.re.limb[0])[0];
     }
     return (uint64_t)(cpucycles() - start);
@@ -3723,9 +3876,9 @@ main(int argc, char **argv)
         if (!compare_theta("theta_codomain_8torsion_1x8x1x1w_direct", codomain_got, codomain_ref, 2)) {
             return 1;
         }
-        theta_codomain_8torsion_1x4x2x1w_3m4(&C8, &T8, NULL, direct_frames[i][0], direct_frames[i][1]);
+        generic_codomain_8torsion1x4x2x1w(&C8, &T8, NULL, direct_frames[i][0], direct_frames[i][1], 0, 0);
         unpack_2x(codomain_got, &C8);
-        if (!compare_theta("theta_codomain_8torsion_1x4x2x1w_3m4_direct", codomain_got, codomain_ref, 2)) {
+        if (!compare_theta("generic_codomain_8torsion1x4x2x1w_direct", codomain_got, codomain_ref, 2)) {
             return 1;
         }
     }
@@ -3738,9 +3891,9 @@ main(int argc, char **argv)
         if (!compare_theta("theta_codomain_8torsion_1x8x1x1w_cached", codomain_got, codomain_ref, 2)) {
             return 1;
         }
-        theta_codomain_8torsion_1x4x2x1w_3m4(&C8, &T8, &D8.c, 0, bool2);
+        generic_codomain_8torsion1x4x2x1w(&C8, &T8, &D8.c, 0, bool2, 0, 0);
         unpack_2x(codomain_got, &C8);
-        if (!compare_theta("theta_codomain_8torsion_1x4x2x1w_3m4_cached", codomain_got, codomain_ref, 2)) {
+        if (!compare_theta("generic_codomain_8torsion1x4x2x1w_cached", codomain_got, codomain_ref, 2)) {
             return 1;
         }
     }

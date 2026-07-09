@@ -89,7 +89,7 @@ check_lane(int lane, const ec_point_52t *QnP52, const ec_point_52t *nP52, const 
     ec52to64(&QnP, QnP52);
     ec52to64(&nP, nP52);
     ok = xz_projective_equal(&QnP, ref_QnP) && xz_projective_equal(&nP, ref_nP);
-    printf("cubical_ladder8x lane=%d result=%s\n", lane, ok ? "PASS" : "FAIL");
+    printf("ladder_8x1x1x1w lane=%d result=%s\n", lane, ok ? "PASS" : "FAIL");
     return ok;
 }
 
@@ -155,7 +155,7 @@ run_weil_ratio_case(const char *label, const ec_basis_t *basis, const digit_t *n
                      &curve.A24);
     }
 
-    cubical_ladder8x_8x1x1x1w(QnP, nP, P, Q, PQ, ixP, ixQ, ixPQ, A24, n, n_bitlen);
+    ladder_8x1x1x1w(QnP, nP, P, Q, PQ, ixP, ixQ, ixPQ, A24, n, n_bitlen);
 
     for (int i = 0; i < 4; i++) {
         fp2_t expected;
@@ -177,11 +177,55 @@ run_weil_ratio_case(const char *label, const ec_basis_t *basis, const digit_t *n
                               &cubical_P,
                               &cubical_Q);
         if (!fp2_is_equal(&actual, &expected)) {
-            printf("cubical_ladder8x %s pair=%d weil-ratio=FAIL\n", label, i);
+            printf("ladder_8x1x1x1w %s pair=%d weil-ratio=FAIL\n", label, i);
             ok = 0;
         } else {
-            printf("cubical_ladder8x %s pair=%d weil-ratio=PASS\n", label, i);
+            printf("ladder_8x1x1x1w %s pair=%d weil-ratio=PASS\n", label, i);
         }
+    }
+
+    return ok;
+}
+
+static int
+run_cladder4x_case(const ec_basis_t *basis, const digit_t *n, int n_bitlen)
+{
+    ec_curve_t curve = CURVE_E0;
+    ec_point_52t P[4];
+    ec_point_52t Q[4];
+    ec_point_52t PQ[4];
+    ec_point_52t QnP[4];
+    ec_point_52t nP[4];
+    ec_point_t ref_QnP[4];
+    ec_point_t ref_nP[4];
+    fp2_52t ixP[4];
+    fp2_52t ixQ[4];
+    fp2_52t ixPQ[4];
+    fp2_52t A24[4];
+    int ok = 1;
+
+    ec_curve_normalize_A24(&curve);
+    for (int i = 0; i < 4; i++) {
+        prepare_lane(&P[i],
+                     &Q[i],
+                     &PQ[i],
+                     &ixP[i],
+                     &ixQ[i],
+                     &ixPQ[i],
+                     &A24[i],
+                     &ref_QnP[i],
+                     &ref_nP[i],
+                     basis,
+                     i & 1,
+                     n,
+                     n_bitlen,
+                     &curve.A24);
+    }
+
+    cladder_4x1x2x1w(QnP, nP, P, Q, PQ, ixP, ixQ, ixPQ, A24, n, n_bitlen);
+
+    for (int i = 0; i < 4; i++) {
+        ok &= check_lane(i, &QnP[i], &nP[i], &ref_QnP[i], &ref_nP[i]);
     }
 
     return ok;
@@ -223,7 +267,7 @@ main(void)
                      &curve.A24);
     }
 
-    cubical_ladder8x_8x1x1x1w(QnP, nP, P, Q, PQ, ixP, ixQ, ixPQ, A24, THREEpF, THREEpF_bitlen);
+    ladder_8x1x1x1w(QnP, nP, P, Q, PQ, ixP, ixQ, ixPQ, A24, THREEpF, THREEpF_bitlen);
 
     for (int i = 0; i < 8; i++) {
         ok &= check_lane(i, &QnP[i], &nP[i], &ref_QnP[i], &ref_nP[i]);
@@ -232,6 +276,7 @@ main(void)
     ok &= run_weil_ratio_case("THREEpF", &BASIS_THREE, THREEpF, THREEpF_bitlen);
     ok &= run_weil_ratio_case("FIVEpF", &BASIS_C, FIVEpF, FIVEpF_bitlen);
     ok &= run_weil_ratio_case("THREE_FIVE_pF", &BASIS_CHALLENGE, THREE_FIVE_pF, THREE_FIVE_bitlen);
+    ok &= run_cladder4x_case(&BASIS_CHALLENGE, THREE_FIVE_pF, THREE_FIVE_bitlen);
 
     return ok ? 0 : 1;
 }

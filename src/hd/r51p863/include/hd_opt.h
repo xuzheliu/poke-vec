@@ -241,36 +241,6 @@ void theta_product_point_to_montgomery_4x2x1w_lazy(fp8_51 out[THETA_MONT_COORDS]
 void theta_product_point_to_montgomery_8x(vfp2_t out[THETA_MONT_COORDS],
                                           const vfp2_t P[THETA_COORDS],
                                           const vfp2_t A[THETA_COORDS]);
-int theta_chain_prepare_affine_A_51(fp2_51t A_aff[2],
-                                    const fp2_51t A[2],
-                                    const fp2_51t C[2]);
-int theta_chain_prepare_compute1x_inputs_51_with_precomputed_affine_A(
-    fp8_51 *kernel_X,
-    fp8_51 *kernel_Z,
-    fp8_51 *A24,
-    fp8_51 *C24,
-    fp8_51 *A_lift,
-    fp8_51 *xP,
-    fp8_51 *yP,
-    const fp2_51t A[2],
-    const fp2_51t C[2],
-    const fp2_51t A_aff[2],
-    const ec_point_51t kernel[4],
-    const ec_point_51t t1m2[2]);
-int theta_chain_prepare_compute1x_inputs_with_affine_A(fp8_51 *kernel_X,
-                                                       fp8_51 *kernel_Z,
-                                                       fp8_51 *A24,
-                                                       fp8_51 *C24,
-                                                       fp8_51 *A_lift,
-                                                       fp8_51 *xP,
-                                                       fp8_51 *yP,
-                                                       fp2_51t A_aff_out[2],
-                                                       theta_chain_eval_point_51t eval51[6],
-                                                       const theta_couple_curve_t *E12,
-                                                       const theta_couple_point_t *T1,
-                                                       const theta_couple_point_t *T2,
-                                                       const theta_couple_point_t *T1m2,
-                                                       const theta_couple_point_t eval_input[6]);
 int theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
                           fp8_51 *out_curve,
                           const fp8_51 *kernel_X,
@@ -304,11 +274,13 @@ void theta_codomain_8torsion_1x8x1x1w(theta_point_2x51_t *out,
                                       const vfp2_t *domain_dual_products,
                                       int bool1,
                                       int bool2);
-void theta_codomain_8torsion_1x4x2x1w_3m4(theta_point_2x51_t *out,
+void generic_codomain_8torsion1x4x2x1w(theta_point_2x51_t *out,
                                           const theta_point_2x51_t *T,
                                           const vfp2_t *domain_dual_products,
                                           int bool1,
-                                          int bool2);
+                                          int bool2,
+                                          theta_point_2x51_t *I2,
+                                          fp8_51 *A4);
 // Compute the ten splitting-index zero-test candidates for one theta-null point.
 // C0 channels 7..0 = U00 | U10 | U20 | U30 | 2U01 | 2U21 | 2U02 | 2U12.
 // C1 channels 7..6 = 2U03 | 2U33; lower lanes are unused.

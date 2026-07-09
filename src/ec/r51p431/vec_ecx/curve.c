@@ -54,20 +54,22 @@ static inline digit_t scalar_getbit_7x64(const digit_t k[7], unsigned i)
 }
 
 // -----------------------------------------------------------------------------
-// xDBL_4x2x1x1w: 4-way projective point doubling over fp8_51.
+// xDBL_4x1x2x1w: 4-way projective point doubling over fp8_51.
 //
 // Each projective coordinate is one fp8_51 holding four fp2 values, matching
 // pack_fp2_4x2x1_local: lanes 7..0 = < P0.im | P0.re | P1.im | P1.re | P2.im | P2.re | P3.im | P3.re >.
 // This path intentionally uses the fp2_*_4x2x1w primitive family, whose fp8_51
 // ABI stores real parts in even lanes and imaginary parts in odd lanes.
-void xDBL_4x2x1x1w(fp8_51 *QX, fp8_51 *QZ,
+void xDBL_4x1x2x1w(fp8_51 *QX, fp8_51 *QZ,
                    const fp8_51 *PX, const fp8_51 *PZ,
                    const fp8_51 *A24, const fp8_51 *C24)
 {
     fp8_51 t0, t1, t2, t3;
+    const fp8_51 inX = *PX;
+    const fp8_51 inZ = *PZ;
 
-    fp2_add_4x2x1w_raw(&t0, PX, PZ);     // t0 = X+Z [4p], consumed by sqr
-    fp2_sub_4x2x1w_add2p(&t1, PX, PZ);   // t1 = X-Z [4p], consumed by sqr
+    fp2_add_4x2x1w_raw(&t0, &inX, &inZ); // t0 = X+Z [4p], consumed by sqr
+    fp2_sub_4x2x1w_add2p(&t1, &inX, &inZ); // t1 = X-Z [4p], consumed by sqr
     fp2_sqr_4x2x1w(QX, &t0);             // QX = (X+Z)^2 [2p]
     fp2_sqr_4x2x1w(QZ, &t1);             // QZ = (X-Z)^2 [2p]
     fp2_sub_4x2x1w_add2p(&t2, QX, QZ);   // t2 = (X+Z)^2-(X-Z)^2 [4p], consumed by mul
@@ -115,13 +117,13 @@ void xDBLADD_4x2x1x1w(fp8_51 *R0X, fp8_51 *R0Z,
 }
 
 // -----------------------------------------------------------------------------
-// xADD_4x2x1x1w: 4-way differential addition over fp8_51.
+// xADD_4x1x2x1w: 4-way differential addition over fp8_51.
 //
 // INPUT  P,Q,D : four projective x-only points in 4x2x1w fp2 layout.
 // OUTPUT R     : R = P + Q, using D = P - Q.
 //   lanes 7..0 = < P0.im | P0.re | P1.im | P1.re | P2.im | P2.re | P3.im | P3.re >.
 void
-xADD_4x2x1x1w(fp8_51 *RX, fp8_51 *RZ,
+xADD_4x1x2x1w(fp8_51 *RX, fp8_51 *RZ,
               const fp8_51 *PX, const fp8_51 *PZ,
               const fp8_51 *QX, const fp8_51 *QZ,
               const fp8_51 *XD, const fp8_51 *ZD)
@@ -267,22 +269,6 @@ ec_point_51_has_zero_coordinate(const ec_point_51t *P)
     return fp2_51_is_zero_raw(&P->X) || fp2_51_is_zero_raw(&P->Z);
 }
 
-static int
-xdbmul4_any_zero_coordinate(const xdbmul4_point_t *P)
-{
-    ec_point_51t unpacked[XDBLMUL4_LANES];
-
-    xdbmul4_unpack_point(unpacked, P);
-    for (int lane = 0; lane < XDBLMUL4_LANES; lane++) {
-        ec_point_51_normalize_boundary(&unpacked[lane]);
-        if (ec_point_51_has_zero_coordinate(&unpacked[lane])) {
-            return 1;
-        }
-    }
-
-    return 0;
-}
-
 static void
 xdbmul4_clear_tail_bits(digit_t scalar[XDBLMUL4_SCALAR_WORDS], unsigned kbits)
 {
@@ -399,53 +385,6 @@ xdbmul4_recode(uint8_t r_table[XDBLMUL4_LANES][2 * XDBLMUL4_SCALAR_MAXBITS],
             }
         }
     }
-}
-
-// INPUT  P, Q, D : four packed x-only points in 4x2x1w fp2 layout.
-// OUTPUT R       : R = P + Q, using D = P - Q.
-static void
-xdbmul4_xadd(xdbmul4_point_t *R,
-             const xdbmul4_point_t *P,
-             const xdbmul4_point_t *Q,
-             const xdbmul4_point_t *D)
-{
-    fp8_51 t0, t1, t2, t3;
-
-    fp2_add_4x2x1w_raw(&t0, &P->X, &P->Z);     // t0 = XP+ZP [4p], consumed by mul
-    fp2_sub_4x2x1w_add2p(&t1, &Q->X, &Q->Z);   // t1 = XQ-ZQ [4p], consumed by mul
-    fp2_mul_4x2x1w(&t0, &t0, &t1);      // t0 = (XP+ZP)(XQ-ZQ) [2p]
-    fp2_sub_4x2x1w_add2p(&t1, &P->X, &P->Z);   // t1 = XP-ZP [4p], consumed by mul
-    fp2_add_4x2x1w_raw(&t2, &Q->X, &Q->Z);     // t2 = XQ+ZQ [4p], consumed by mul
-    fp2_mul_4x2x1w(&t1, &t1, &t2);      // t1 = (XP-ZP)(XQ+ZQ) [2p]
-    fp2_add_4x2x1w_raw(&t2, &t0, &t1);         // t2 = u+v [4p], consumed by sqr
-    fp2_sub_4x2x1w_add2p(&t3, &t0, &t1);       // t3 = u-v [4p], consumed by sqr
-    fp2_sqr_4x2x1w(&t2, &t2);           // t2 = (u+v)^2 [2p]
-    fp2_sqr_4x2x1w(&t3, &t3);           // t3 = (u-v)^2 [2p]
-    fp2_mul_4x2x1w(&R->X, &D->Z, &t2);  // X(P+Q) = ZD*(u+v)^2 [2p]
-    fp2_mul_4x2x1w(&R->Z, &D->X, &t3);  // Z(P+Q) = XD*(u-v)^2 [2p]
-}
-
-// INPUT  P          : four packed x-only points in 4x2x1w fp2 layout.
-// INPUT  A24plus,C24: packed curve constants, A24plus=A+2C and C24=4C.
-// OUTPUT Q          : Q = 2P.
-static void
-xdbmul4_xdbl(xdbmul4_point_t *Q,
-             const xdbmul4_point_t *P,
-             const fp8_51 *A24plus,
-             const fp8_51 *C24)
-{
-    fp8_51 t0, t1, t2, t3;
-
-    fp2_add_4x2x1w_raw(&t0, &P->X, &P->Z);      // t0 = X+Z [4p], consumed by sqr
-    fp2_sub_4x2x1w_add2p(&t1, &P->X, &P->Z);    // t1 = X-Z [4p], consumed by sqr
-    fp2_sqr_4x2x1w(&t0, &t0);               // t0 = (X+Z)^2 [2p]
-    fp2_sqr_4x2x1w(&t1, &t1);               // t1 = (X-Z)^2 [2p]
-    fp2_sub_4x2x1w_add2p(&t2, &t0, &t1);    // t2 = (X+Z)^2 - (X-Z)^2 [4p], consumed by mul
-    fp2_mul_4x2x1w(&Q->Z, C24, &t1);        // QZ = C24*(X-Z)^2 [2p]
-    fp2_mul_4x2x1w(&Q->X, &t0, &Q->Z);      // QX = C24*(X-Z)^2*(X+Z)^2 [2p]
-    fp2_mul_4x2x1w(&t3, A24plus, &t2);      // t3 = A24plus*((X+Z)^2-(X-Z)^2) [2p]
-    fp2_add_4x2x1w_raw(&t3, &t3, &Q->Z);    // t3 = A24plus*t2 + C24*(X-Z)^2 [4p], consumed by mul
-    fp2_mul_4x2x1w(&Q->Z, &t3, &t2);        // QZ = t3*t2 [2p]
 }
 
 static void
@@ -684,9 +623,18 @@ xDBLMUL_4x_4x2x1w(ec_point_51t S[XDBLMUL4_LANES],
 
     DIFF1a = R[1];
     DIFF1b = R[2];
-    xdbmul4_xadd(&R[2], &R[2], &R[1], &vPmQ);    // R2 = R1+R2 using P-Q
-    if (xdbmul4_any_zero_coordinate(&R[2])) {
-        return 0;
+    xADD_4x1x2x1w(&R[2].X, &R[2].Z, &R[2].X, &R[2].Z,
+                  &R[1].X, &R[1].Z, &vPmQ.X, &vPmQ.Z); // R2 = R1+R2 using P-Q
+    {
+        ec_point_51t R2_lane[XDBLMUL4_LANES];
+
+        xdbmul4_unpack_point(R2_lane, &R[2]);
+        for (int lane = 0; lane < XDBLMUL4_LANES; lane++) {
+            ec_point_51_normalize_boundary(&R2_lane[lane]);
+            if (ec_point_51_has_zero_coordinate(&R2_lane[lane])) {
+                return 0;
+            }
+        }
     }
     DIFF2a = R[2];                               // DIFF2a = P+Q
     DIFF2b = vPmQ;                               // DIFF2b = P-Q
@@ -709,14 +657,16 @@ xDBLMUL_4x_4x2x1w(ec_point_51t S[XDBLMUL4_LANES],
 
         xdbmul4_select_point(&T[0], &R[0], &R[1], mask_h_bit0);
         xdbmul4_select_point(&T[0], &T[0], &R[2], mask_h_bit1);
-        xdbmul4_xdbl(&T[0], &T[0], &vA24plus, &vC24);
+        xDBL_4x1x2x1w(&T[0].X, &T[0].Z, &T[0].X, &T[0].Z, &vA24plus, &vC24);
 
         xdbmul4_select_point(&T[1], &R[0], &R[1], mask_r_odd);
         xdbmul4_select_point(&T[2], &R[1], &R[2], mask_r_odd);
 
         xdbmul4_swap_points(&DIFF1a, &DIFF1b, mask_r_odd);
-        xdbmul4_xadd(&T[1], &T[1], &T[2], &DIFF1a);
-        xdbmul4_xadd(&T[2], &R[0], &R[2], &DIFF2a);
+        xADD_4x1x2x1w(&T[1].X, &T[1].Z, &T[1].X, &T[1].Z,
+                      &T[2].X, &T[2].Z, &DIFF1a.X, &DIFF1a.Z);
+        xADD_4x1x2x1w(&T[2].X, &T[2].Z, &R[0].X, &R[0].Z,
+                      &R[2].X, &R[2].Z, &DIFF2a.X, &DIFF2a.Z);
         xdbmul4_swap_points(&DIFF2a, &DIFF2b, mask_h_bit0);
 
         R[0] = T[0];

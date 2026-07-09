@@ -232,7 +232,7 @@ main(void)
 
     ok &= run_weil_case("cubical_ladder2x_weil_odd", cubical_ladder2x_2x4x1x1w, 1, 0);
     ok &= run_weil_case("cubical_ladder2x_fused_weil_odd", cubical_ladder2x_fused_2x4x1x1w, 1, 0);
-    ok &= run_weil_case("cubical_ladder2x_direct_weil_odd", cubical_ladder2x_direct_2x4x1w, 0, 1);
+    ok &= run_weil_case("ladder2x_direct_2x1x4x1w_weil_odd", ladder2x_direct_2x1x4x1w, 0, 1);
 
     return ok ? 0 : 1;
 }

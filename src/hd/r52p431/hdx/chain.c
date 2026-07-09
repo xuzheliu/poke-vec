@@ -191,37 +191,23 @@ theta_chain_first_gluing_state_2x52(theta_point_2x52_t *current_null,
                                     theta_point_2x52_t *gluing_I,
                                     const vfp2_t *L)
 {
-    fp2_52t alpha, beta, gamma, inv[3], one, zero;
-    fp2_52t null_num[8], null_mul[8], I_num[8], I_mul[8];
+    fp2_52t null_coord[8], I_coord[8], zero;
     theta_point_2x52_t pre_hadamard;
-    vfp2_t numv, mulv;
 
-    vfp2_get_logical_channel_8x1x1w(&alpha, L, 0);
-    vfp2_get_logical_channel_8x1x1w(&beta, L, 1);
-    vfp2_get_logical_channel_8x1x1w(&gamma, L, 2);
-    // L = alpha | beta | gamma | eta | alpha_i | gamma | beta | 0.
-    // The first 0A uses H(1, beta/alpha, gamma/alpha, 0);
-    // the gluing frame uses I=(1, alpha/beta, alpha/gamma, 0).
-    inv[0] = alpha;
-    inv[1] = beta;
-    inv[2] = gamma;
-    fp2_52_batched_inv(inv, 3);
-    fp2_52_set_one(&one);
     fp2_52_set_zero(&zero);
 
     // First gluing codomain has zero_idx = 3:
-    // pre-H null = (1, beta/alpha, gamma/alpha, 0).
-    null_num[0] = one;   null_mul[0] = one;
-    null_num[1] = beta;  null_mul[1] = inv[0];
-    null_num[2] = gamma; null_mul[2] = inv[0];
-    null_num[3] = zero;  null_mul[3] = one;
-    for (int i = 4; i < 8; i++) {
-        null_num[i] = zero;
-        null_mul[i] = one;
+    // L = alpha | beta | gamma | eta | alpha_inv | gamma | beta | 0.
+    // pre-H null D = (alpha, beta, gamma, 0), and the special gluing
+    // eval frame is the projective inverse-dual I = (alpha_inv, gamma, beta, 0).
+    for (int i = 0; i < 3; i++) {
+        vfp2_get_logical_channel_8x1x1w(&null_coord[i], L, i);
     }
-    vfp2_pack_logical_8x1x1w(&numv, null_num);
-    vfp2_pack_logical_8x1x1w(&mulv, null_mul);
-    fp2_mul_8x1x1w(&pre_hadamard.c, &numv, &mulv);
+    null_coord[3] = zero;
+    for (int i = 4; i < 8; i++) {
+        null_coord[i] = zero;
+    }
+    vfp2_pack_logical_8x1x1w(&pre_hadamard.c, null_coord);
     theta_chain_hadamard_2x52(current_null, &pre_hadamard);
     theta_chain_keep_high_half_2x52(current_null, current_null);
     {
@@ -239,18 +225,14 @@ theta_chain_first_gluing_state_2x52(theta_point_2x52_t *current_null,
         }
     }
 
-    // Special gluing eval uses I = (1, alpha/beta, alpha/gamma, 0), duplicated.
-    I_num[0] = one;   I_mul[0] = one;
-    I_num[1] = alpha; I_mul[1] = inv[1];
-    I_num[2] = alpha; I_mul[2] = inv[2];
-    I_num[3] = zero;  I_mul[3] = one;
+    // Special gluing eval consumes I directly from the second half of L.
     for (int i = 4; i < 8; i++) {
-        I_num[i] = I_num[i - 4];
-        I_mul[i] = I_mul[i - 4];
+        vfp2_get_logical_channel_8x1x1w(&I_coord[i - 4], L, i);
     }
-    vfp2_pack_logical_8x1x1w(&numv, I_num);
-    vfp2_pack_logical_8x1x1w(&mulv, I_mul);
-    fp2_mul_8x1x1w(&gluing_I->c, &numv, &mulv);
+    for (int i = 4; i < 8; i++) {
+        I_coord[i] = I_coord[i - 4];
+    }
+    vfp2_pack_logical_8x1x1w(&gluing_I->c, I_coord);
 }
 
 int

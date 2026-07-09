@@ -47,14 +47,18 @@
 
 ### Cubical Ladder
 
+Rows below use the median of three pinned runs of the listed command. Each run reports the median over 30 outer buckets with 50 inner repetitions.
+
 | path | batch shape | batch median | per ladder | per ladder bit | speedup |
 |---|---|---:|---:|---:|---:|
-| `ref_biext_2x` | 5 Weil pairs / 10 ladders | 33925321.56 | 3392532.16 | 11346.26 | 1.000x |
-| `cladder2x` | 5 Weil pairs / 10 ladders | 4988690.92 | 498869.09 | 1668.46 | 6.800x |
-| `cladder2x_fused` | 5 Weil pairs / 10 ladders | 5029800.08 | 502980.01 | 1682.21 | 6.745x |
-| `cladder2x_direct` | 5 Weil pairs / 10 ladders | 8578793.76 | 857879.38 | 2869.16 | 3.955x |
-| `ref_biext_8x` | 4 Weil pairs / 8 ladders | 27211853.96 | 3401481.75 | 11376.19 | 1.000x |
-| `cladder8x` | 4 Weil pairs / 8 ladders | 2752667.56 | 344083.45 | 1150.78 | 9.886x |
+| `ref_biext_2x` | 5 Weil pairs / 10 ladders | 22883064.12 | 2288306.41 | 7653.20 | 1.000x |
+| `cladder2x` (`2x4x1x1w`) | 5 Weil pairs / 10 ladders | 3347423.04 | 334742.30 | 1119.54 | 6.836x |
+| `cladder2x_fused` (`2x4x1x1w`) | 5 Weil pairs / 10 ladders | 3928281.04 | 392828.10 | 1313.81 | 5.825x |
+| `cladder2x_direct` (`2x1x4x1w`) | 5 Weil pairs / 10 ladders | 5981691.72 | 598169.17 | 2000.57 | 3.826x |
+| `ref_biext_4x` | 2 Weil pairs / 4 ladders | 9159856.68 | 2289964.17 | 7658.74 | 1.000x |
+| `cladder4x` (`4x1x2x1w`) | 2 Weil pairs / 4 ladders | 1473583.86 | 368395.97 | 1232.09 | 6.216x |
+| `ref_biext_8x` | 4 Weil pairs / 8 ladders | 18301591.18 | 2287698.90 | 7651.17 | 1.000x |
+| `cladder8x` (`8x1x1x1w`) | 4 Weil pairs / 8 ladders | 1854678.18 | 231834.77 | 775.37 | 9.868x |
 
 ### 3-Isogeny Chain
 

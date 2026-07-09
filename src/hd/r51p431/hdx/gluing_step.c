@@ -141,8 +141,8 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
     fp2_51_set_one(&one);
 
     // K8 -> K4 -> K2 with two packed xDBL calls, then derive the ProductToTheta matrix.
-    xDBL_4x2x1x1w(&K4X, &K4Z, K8X, K8Z, A24, C24);
-    xDBL_4x2x1x1w(&K2X, &K2Z, &K4X, &K4Z, A24, C24);
+    xDBL_4x1x2x1w(&K4X, &K4Z, K8X, K8Z, A24, C24);
+    xDBL_4x1x2x1w(&K2X, &K2Z, &K4X, &K4Z, A24, C24);
 
     fp8_unpack_fp2_slot_4x2x1w(&x[0], &K4X, 0);
     fp8_unpack_fp2_slot_4x2x1w(&x[1], &K4X, 1);
@@ -422,7 +422,7 @@ gluing_product_to_theta_2x(theta_point_2x51_t *out,
 // INPUT  P              : ProductToTheta 2x operands, indexed by THETA_PRODUCT_*.
 // INPUT  N              : change-of-basis columns for ProductToTheta2x.
 // OUTPUT out            : channels 7..0 =
-//                         alpha | beta | gamma | eta | alpha_i | gamma | beta | 0.
+//                         alpha | beta | gamma | eta | alpha_inv | gamma | beta | 0.
 void
 gluing_codomain_lowlat_1x8x1x1w(vfp2_t *out,
                                 const vfp2_t P[THETA_PRODUCT_2X_WORDS],
@@ -478,7 +478,7 @@ gluing_codomain_lowlat_1x8x1x1w(vfp2_t *out,
         t4.im.limb[i] = VMBLEND(0x01, t4.im.limb[i], t0.im.limb[i]);
         t5.re.limb[i] = VMBLEND(0x01, t5.re.limb[i], t0.re.limb[i]);
         t5.im.limb[i] = VMBLEND(0x01, t5.im.limb[i], t0.im.limb[i]);
-    }                                                // t4/t5 = operands for alpha|beta|gamma|eta|alpha_i|gamma|beta|0
+    }                                                // t4/t5 = operands for alpha|beta|gamma|eta|alpha_inv|gamma|beta|0
     fp2_mul_8x1x1w(out, &t4, &t5);                   // out = L
 }
 

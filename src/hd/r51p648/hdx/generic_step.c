@@ -433,16 +433,22 @@ theta_codomain_8torsion_1x8x1x1w(theta_point_2x51_t *out,
 // INPUT  T : channels 7..0 = T1.x | T1.y | T1.z | T1.t | T2.x | T2.y | T2.z | T2.t
 // OUTPUT out : channels 7..0 = B.x | B.y | B.z | B.t | I.x | I.y | I.z | I.t
 void
-theta_codomain_8torsion_1x4x2x1w_3m4(theta_point_2x51_t *out,
+generic_codomain_8torsion1x4x2x1w(theta_point_2x51_t *out,
                                      const theta_point_2x51_t *T,
                                      const vfp2_t *domain_dual_products,
                                      int bool1,
-                                     int bool2)
+                                     int bool2,
+                                     theta_point_2x51_t *I2,
+                                     fp8_51 *A4)
 {
     theta_point_2x51_t Twork_storage, U, V;
     const theta_point_2x51_t *Twork = T;
     fp8_51 t1, t2, t3, t4, t5, t6;
     vfp2_t M;
+    const __m512i ab_cd_pair = VSET(5, 4, 7, 6, 1, 0, 3, 2);
+    const __m512i pair_seed = VSET(7, 6, 7, 6, 3, 2, 3, 2);
+    const __m512i cross_seed = VSET(3, 2, 1, 0, 7, 6, 5, 4);
+    const __m512i u_seed = VSET(7, 6, 5, 4, 7, 6, 5, 4);
     const __m512i seed_l_re = VSET(7, 7, 6, 6, 1, 1, 0, 0);
     const __m512i seed_r_re = VSET(2, 2, 3, 3, 0, 0, 0, 0);
     const __m512i seed_b_l = VSET(7, 6, 5, 4, 7, 6, 5, 4);
@@ -502,18 +508,52 @@ theta_codomain_8torsion_1x4x2x1w_3m4(theta_point_2x51_t *out,
     fp2_mul_4x2x1w(&t5, &t1, &t2);                    // t5 = V(I.x, I.y, I.z, I.t), direct or cached
 
     for (int i = 0; i < FP51_LIMBS; i++) {
-        t1.limb[i] = VPERMV(c_re, t4.limb[i]);
         t2.limb[i] = VPERMV(c_re, t5.limb[i]);
-        M.re.limb[i] = VMBLEND(0x0f, t1.limb[i], t2.limb[i]);
-        t1.limb[i] = VPERMV(c_im, t4.limb[i]);
+        if (I2 != 0) {
+            I2->c.re.limb[i] = t2.limb[i];
+        }
+        if (out != 0) {
+            t1.limb[i] = VPERMV(c_re, t4.limb[i]);
+            M.re.limb[i] = VMBLEND(0x0f, t1.limb[i], t2.limb[i]);
+        }
         t2.limb[i] = VPERMV(c_im, t5.limb[i]);
-        M.im.limb[i] = VMBLEND(0x0f, t1.limb[i], t2.limb[i]);
+        if (I2 != 0) {
+            I2->c.im.limb[i] = t2.limb[i];
+        }
+        if (out != 0) {
+            t1.limb[i] = VPERMV(c_im, t4.limb[i]);
+            M.im.limb[i] = VMBLEND(0x0f, t1.limb[i], t2.limb[i]);
+        }
     }
 
-    if (bool2) {
-        theta_lazy_hadamard_high_8x1x1w(&out->c, &M); // out = H(B) [4p] | I
-    } else {
-        out->c = M;                                   // out = B | I
+    if (A4 != 0) {
+        // A4 = H4(V(B.x, B.y, B.z, B.t)) in 4x2x1w layout.
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            t1.limb[i] = VPERMV(ab_cd_pair, t4.limb[i]);
+        }
+        fp2_add_4x2x1w_raw(&t2, &t4, &t1);
+        fp2_sub_4x2x1w_add2p(&t3, &t4, &t1);
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            t1.limb[i] = VPERMV(pair_seed, t2.limb[i]);
+            t6.limb[i] = VPERMV(pair_seed, t3.limb[i]);
+            t2.limb[i] = VMBLEND(0x33, t1.limb[i], t6.limb[i]);
+            t3.limb[i] = VPERMV(cross_seed, t2.limb[i]);
+        }
+        fp2_add_4x2x1w_raw(&t1, &t2, &t3);
+        fp2_sub_4x2x1w_add4p(&t3, &t2, &t3);
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            t2.limb[i] = VPERMV(u_seed, t1.limb[i]);
+            t6.limb[i] = VPERMV(u_seed, t3.limb[i]);
+            A4->limb[i] = VMBLEND(0x0f, t2.limb[i], t6.limb[i]);
+        }
+    }
+
+    if (out != 0) {
+        if (bool2) {
+            theta_lazy_hadamard_high_8x1x1w(&out->c, &M); // out = H(B) [4p] | I
+        } else {
+            out->c = M;                                   // out = B | I
+        }
     }
 }
 

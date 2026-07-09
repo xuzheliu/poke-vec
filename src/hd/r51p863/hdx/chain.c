@@ -195,445 +195,17 @@ theta_chain_keep_high_half_2x51(theta_point_2x51_t *out, const theta_point_2x51_
 }
 
 static int
-theta_chain_first_gluing_state_2x51(theta_point_2x51_t *current_null,
-                                    vfp2_t *current_dual_products,
-                                    vfp2_t *current_null_products,
-                                    theta_point_2x51_t *gluing_I,
-                                    vfp2_t *yyxx,
-                                    theta_chain_gluing_debug_t *debug,
-                                    const vfp2_t kernel_product[THETA_PRODUCT_2X_WORDS],
-                                    const vfp2_t N[THETA_MATRIX_COLUMNS])
-{
-    const int ch[2][4] = { { 7, 6, 5, 4 }, { 3, 2, 1, 0 } };
-    fp2_51t T[2][4], inv[4], one, zero, yy, xx;
-    fp2_51t null_coord[8], I_coord[8];
-    theta_point_2x51_t theta, squared, pre_hadamard;
-    int zero_idx = -1;
-    int forced_default_zero_idx = 0;
-    uint8_t zero_mask[2] = { 0, 0 };
-
-    gluing_product_to_theta_2x(&theta, kernel_product, N);
-    fp2_sqr_8x1x1w(&squared.c, &theta.c);
-    theta_chain_hadamard_2x51(&squared, &squared);
-    if (debug != 0) {
-        debug->first_squared_theta = squared;
-    }
-    for (int point = 0; point < 2; point++) {
-        for (int coord = 0; coord < 4; coord++) {
-            get_channel_8x1w(T[point][coord].re, &squared.c.re, ch[point][coord]);
-            get_channel_8x1w(T[point][coord].im, &squared.c.im, ch[point][coord]);
-            fp2_51_normalize(&T[point][coord]);
-            if (fp2_51_is_zero(&T[point][coord])) {
-                zero_mask[point] |= (uint8_t)(1u << coord);
-            }
-        }
-    }
-    for (int coord = 0; coord < 4; coord++) {
-        if (((zero_mask[0] & zero_mask[1]) & (uint8_t)(1u << coord)) != 0) {
-            zero_idx = coord;
-            break;
-        }
-    }
-    if (zero_idx < 0) {
-        zero_idx = 3;
-        forced_default_zero_idx = 1;
-    }
-    if (debug != 0) {
-        debug->first_zero_idx = zero_idx;
-        debug->first_forced_default_zero_idx = forced_default_zero_idx;
-    }
-
-    if (zero_idx == 3 && !forced_default_zero_idx) {
-        fp2_51t alpha, beta, gamma, eta, old_inv[3];
-        fp2_51t null_num[8], null_mul[8], I_num[8], I_mul[8];
-        vfp2_t L, numv, mulv;
-
-        gluing_codomain_lowlat_1x8x1x1w(&L, kernel_product, N);
-        vfp2_get_logical_channel_8x1x1w(&alpha, &L, 0);
-        vfp2_get_logical_channel_8x1x1w(&beta, &L, 1);
-        vfp2_get_logical_channel_8x1x1w(&gamma, &L, 2);
-        vfp2_get_logical_channel_8x1x1w(&eta, &L, 3);
-        old_inv[0] = alpha;
-        old_inv[1] = beta;
-        old_inv[2] = gamma;
-        for (int i = 0; i < 3; i++) {
-            if (fp2_51_is_zero(&old_inv[i])) {
-                return 0;
-            }
-        }
-        fp2_51_batched_inv(old_inv, 3);
-        fp2_51_set_one(&one);
-        fp2_51_set_zero(&zero);
-
-        null_num[0] = one;   null_mul[0] = one;
-        null_num[1] = beta;  null_mul[1] = old_inv[0];
-        null_num[2] = gamma; null_mul[2] = old_inv[0];
-        null_num[3] = zero;  null_mul[3] = one;
-        for (int i = 4; i < 8; i++) {
-            null_num[i] = zero;
-            null_mul[i] = one;
-        }
-        vfp2_pack_logical_8x1x1w(&numv, null_num);
-        vfp2_pack_logical_8x1x1w(&mulv, null_mul);
-        fp2_mul_8x1x1w(&pre_hadamard.c, &numv, &mulv);
-        theta_chain_hadamard_2x51(current_null, &pre_hadamard);
-        theta_chain_keep_high_half_2x51(current_null, current_null);
-        theta_chain_reduce_8x1x1w_lt8p_to_lt4p(&current_null->c);
-        {
-            fp8_51 A4, null4, dual4;
-            const __m512i re_idx = VSET(6, 4, 2, 0, 6, 4, 2, 0);
-            const __m512i im_idx = VSET(7, 5, 3, 1, 7, 5, 3, 1);
-
-            theta_chain_high_half_to_1x4x2x1w(&A4, current_null);
-            theta_precomp_1x4x2x1w_3m1s(&null4, &dual4, &A4);
-            for (int i = 0; i < FP51_LIMBS; i++) {
-                current_null_products->re.limb[i] = VPERMV(re_idx, null4.limb[i]);
-                current_null_products->im.limb[i] = VPERMV(im_idx, null4.limb[i]);
-                current_dual_products->re.limb[i] = VPERMV(re_idx, dual4.limb[i]);
-                current_dual_products->im.limb[i] = VPERMV(im_idx, dual4.limb[i]);
-            }
-        }
-
-        I_num[0] = one;   I_mul[0] = one;
-        I_num[1] = alpha; I_mul[1] = old_inv[1];
-        I_num[2] = alpha; I_mul[2] = old_inv[2];
-        I_num[3] = zero;  I_mul[3] = one;
-        for (int i = 4; i < 8; i++) {
-            I_num[i] = I_num[i - 4];
-            I_mul[i] = I_mul[i - 4];
-        }
-        vfp2_pack_logical_8x1x1w(&numv, I_num);
-        vfp2_pack_logical_8x1x1w(&mulv, I_mul);
-        fp2_mul_8x1x1w(&gluing_I->c, &numv, &mulv);
-
-        for (int i = 0; i < FP51_LIMBS; i++) {
-            yyxx->re.limb[i] = VSET(eta.re[i], eta.re[i], gamma.re[i], gamma.re[i],
-                                    eta.re[i], eta.re[i], gamma.re[i], gamma.re[i]);
-            yyxx->im.limb[i] = VSET(eta.im[i], eta.im[i], gamma.im[i], gamma.im[i],
-                                    eta.im[i], eta.im[i], gamma.im[i], gamma.im[i]);
-        }
-        return 1;
-    }
-
-    // Ref gluing_comput indexes the nonzero slots relative to zero_idx.
-    inv[0] = T[1][3 ^ zero_idx];
-    inv[1] = T[0][3 ^ zero_idx];
-    inv[2] = T[1][1 ^ zero_idx];
-    inv[3] = T[0][2 ^ zero_idx];
-    for (int i = 0; i < 4; i++) {
-        if (fp2_51_is_zero(&inv[i])) {
-            return 0;
-        }
-    }
-    fp2_51_batched_inv(inv, 4);
-    fp2_51_set_one(&one);
-    fp2_51_set_zero(&zero);
-
-    for (int i = 0; i < 8; i++) {
-        null_coord[i] = zero;
-        I_coord[i] = zero;
-    }
-    null_coord[0 ^ zero_idx] = zero;
-    fp2_51_mul(&null_coord[1 ^ zero_idx], &T[1][1 ^ zero_idx], &inv[0]);
-    fp2_51_mul(&null_coord[2 ^ zero_idx], &T[0][2 ^ zero_idx], &inv[1]);
-    null_coord[3 ^ zero_idx] = one;
-    for (int i = 4; i < 8; i++) {
-        null_coord[i] = null_coord[i - 4];
-    }
-    vfp2_pack_logical_8x1x1w(&pre_hadamard.c, null_coord);
-    theta_chain_hadamard_2x51(current_null, &pre_hadamard);
-    theta_chain_keep_high_half_2x51(current_null, current_null);
-    theta_chain_reduce_8x1x1w_lt8p_to_lt4p(&current_null->c);
-    {
-        fp8_51 A4, null4, dual4;
-        const __m512i re_idx = VSET(6, 4, 2, 0, 6, 4, 2, 0);
-        const __m512i im_idx = VSET(7, 5, 3, 1, 7, 5, 3, 1);
-
-        theta_chain_high_half_to_1x4x2x1w(&A4, current_null);
-        theta_precomp_1x4x2x1w_3m1s(&null4, &dual4, &A4);
-        for (int i = 0; i < FP51_LIMBS; i++) {
-            current_null_products->re.limb[i] = VPERMV(re_idx, null4.limb[i]);
-            current_null_products->im.limb[i] = VPERMV(im_idx, null4.limb[i]);
-            current_dual_products->re.limb[i] = VPERMV(re_idx, dual4.limb[i]);
-            current_dual_products->im.limb[i] = VPERMV(im_idx, dual4.limb[i]);
-        }
-    }
-
-    I_coord[0 ^ zero_idx] = zero;
-    fp2_51_mul(&I_coord[1 ^ zero_idx], &T[1][3 ^ zero_idx], &inv[2]);
-    fp2_51_mul(&I_coord[2 ^ zero_idx], &T[0][3 ^ zero_idx], &inv[3]);
-    I_coord[3 ^ zero_idx] = one;
-    for (int i = 4; i < 8; i++) {
-        I_coord[i] = I_coord[i - 4];
-    }
-    vfp2_pack_logical_8x1x1w(&gluing_I->c, I_coord);
-
-    fp2_51_mul(&yy, &T[0][1 ^ zero_idx], &T[1][3 ^ zero_idx]);
-    fp2_51_mul(&xx, &T[0][3 ^ zero_idx], &T[1][1 ^ zero_idx]);
-    fp2_51_normalize(&yy);
-    fp2_51_normalize(&xx);
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        yyxx->re.limb[i] = VSET(yy.re[i], yy.re[i], xx.re[i], xx.re[i],
-                                yy.re[i], yy.re[i], xx.re[i], xx.re[i]);
-        yyxx->im.limb[i] = VSET(yy.im[i], yy.im[i], xx.im[i], xx.im[i],
-                                yy.im[i], yy.im[i], xx.im[i], xx.im[i]);
-    }
-    return 1;
-}
-
-int
-theta_chain_prepare_affine_A_51(fp2_51t A_aff[2],
-                                const fp2_51t A[2],
-                                const fp2_51t C[2])
-{
-    fp2_51t inv[2];
-
-    if (A_aff == 0 || A == 0 || C == 0 ||
-        fp2_51_is_zero(&C[0]) || fp2_51_is_zero(&C[1])) {
-        return 0;
-    }
-
-    inv[0] = C[0];
-    inv[1] = C[1];
-    fp2_51_batched_inv(inv, 2);
-    fp2_51_mul(&A_aff[0], &A[0], &inv[0]);
-    fp2_51_mul(&A_aff[1], &A[1], &inv[1]);
-    fp2_51_normalize(&A_aff[0]);
-    fp2_51_normalize(&A_aff[1]);
-    return 1;
-}
-
-static int
-theta_chain_prepare_compute1x_inputs_51_core(fp8_51 *kernel_X,
-                                             fp8_51 *kernel_Z,
-                                             fp8_51 *A24,
-                                             fp8_51 *C24,
-                                             fp8_51 *A_lift,
-                                             fp8_51 *xP,
-                                             fp8_51 *yP,
-                                             fp2_51t A_aff_out[2],
-                                             const fp2_51t A_aff_in[2],
-                                             const fp2_51t A[2],
-                                             const fp2_51t C[2],
-                                             const ec_point_51t kernel[4],
-                                             const ec_point_51t t1m2[2])
-{
-    fp2_51t inv[8], A_aff[2], xP51[4], yP51[4], a24[4], c24[4];
-    fp2_51t kernel_X51[4], kernel_Z51[4], A_lift51[4], t51, c2;
-    fp2_51t x_seed51[2], inv_2yP51[2], xQ51[2], xPmQ51[2], recovered_yQ51[2];
-    fp8_51 x_seed2, inv_2yP2, xQ2, xPmQ2, A2, recovered_yQ2;
-    int inv_offset = 0;
-    int inv_len;
-
-    if (kernel_X == 0 || kernel_Z == 0 || A24 == 0 || C24 == 0 ||
-        A_lift == 0 || xP == 0 || yP == 0 || A == 0 || C == 0 ||
-        kernel == 0 || t1m2 == 0 ||
-        fp2_51_is_zero(&C[0]) || fp2_51_is_zero(&C[1])) {
-        return 0;
-    }
-
-    if (A_aff_in == 0) {
-        inv[0] = C[0];
-        inv[1] = C[1];
-        inv_offset = 2;
-    } else {
-        A_aff[0] = A_aff_in[0];
-        A_aff[1] = A_aff_in[1];
-    }
-    inv[inv_offset + 0] = kernel[0].Z;
-    inv[inv_offset + 1] = kernel[1].Z;
-    inv[inv_offset + 2] = kernel[2].Z;
-    inv[inv_offset + 3] = kernel[3].Z;
-    inv[inv_offset + 4] = t1m2[0].Z;
-    inv[inv_offset + 5] = t1m2[1].Z;
-    inv_len = inv_offset + 6;
-    // Batch inversion covers optional C values, all four kernel Zs, and both T1m2.Z values.
-    for (int i = 0; i < inv_len; i++) {
-        if (fp2_51_is_zero(&inv[i])) {
-            return 0;
-        }
-    }
-    fp2_51_batched_inv(inv, inv_len);
-
-    if (A_aff_in == 0) {
-        fp2_51_mul(&A_aff[0], &A[0], &inv[0]);
-        fp2_51_mul(&A_aff[1], &A[1], &inv[1]);
-        fp2_51_normalize(&A_aff[0]);
-        fp2_51_normalize(&A_aff[1]);
-    }
-    if (A_aff_out != 0) {
-        A_aff_out[0] = A_aff[0];
-        A_aff_out[1] = A_aff[1];
-    }
-    // Normalize kernel x-coordinates; lanes 0/1 are P seeds and 2/3 are Q seeds.
-    for (int lane = 0; lane < 4; lane++) {
-        fp2_51_mul(&xP51[lane], &kernel[lane].X, &inv[inv_offset + lane]);
-        fp2_51_normalize(&xP51[lane]);
-    }
-    fp2_51_mul(&xPmQ51[0], &t1m2[0].X, &inv[inv_offset + 4]);
-    fp2_51_mul(&xPmQ51[1], &t1m2[1].X, &inv[inv_offset + 5]);
-    fp2_51_normalize(&xPmQ51[0]);
-    fp2_51_normalize(&xPmQ51[1]);
-
-    // Recover y(P) by sqrt for the two seed points, then recover y(Q) from
-    // x(P), y(P), x(Q), and x(P-Q) using the Okeya-Sakurai-style helper.
-    for (int lane = 0; lane < 2; lane++) {
-        fp2_51_sqr(&t51, &xP51[lane]);
-        fp2_51_mul(&yP51[lane], &t51, &A_aff[lane]);
-        fp2_51_add(&yP51[lane], &yP51[lane], &xP51[lane]);
-        fp2_51_mul(&t51, &t51, &xP51[lane]);
-        fp2_51_add(&yP51[lane], &yP51[lane], &t51);
-        fp2_51_sqrt(&yP51[lane]);
-        fp2_51_normalize(&yP51[lane]);
-        fp2_51_add(&inv_2yP51[lane], &yP51[lane], &yP51[lane]);
-        if (fp2_51_is_zero(&inv_2yP51[lane])) {
-            return 0;
-        }
-    }
-    fp2_51_batched_inv(inv_2yP51, 2);
-    for (int lane = 0; lane < 2; lane++) {
-        fp2_51_normalize(&inv_2yP51[lane]);
-        x_seed51[lane] = xP51[lane];
-        xQ51[lane] = xP51[2 + lane];
-    }
-    fp8_pack_fp2_pair_2x4x1w(&x_seed2, &x_seed51[0], &x_seed51[1]);
-    fp8_pack_fp2_pair_2x4x1w(&inv_2yP2, &inv_2yP51[0], &inv_2yP51[1]);
-    fp8_pack_fp2_pair_2x4x1w(&xQ2, &xQ51[0], &xQ51[1]);
-    fp8_pack_fp2_pair_2x4x1w(&xPmQ2, &xPmQ51[0], &xPmQ51[1]);
-    fp8_pack_fp2_pair_2x4x1w(&A2, &A_aff[0], &A_aff[1]);
-    recover_y_from_p_and_pmQ_2x4x1w(&recovered_yQ2, &x_seed2, &inv_2yP2, &xQ2, &xPmQ2, &A2);
-    fp8_unpack_fp2_pair_2x4x1w(&recovered_yQ51[0], &recovered_yQ51[1], &recovered_yQ2);
-    yP51[2] = recovered_yQ51[0];
-    yP51[3] = recovered_yQ51[1];
-
-    for (int lane = 0; lane < 4; lane++) {
-        kernel_X51[lane] = kernel[lane].X;
-        kernel_Z51[lane] = kernel[lane].Z;
-        A_lift51[lane] = A_aff[lane & 1];
-    }
-    // Pack kernel_X/Z, affine A_lift, and recovered xP/yP into 4x2x1w lanes.
-    fp8_pack_fp2_4x2x1w(kernel_X, &kernel_X51[0], &kernel_X51[1], &kernel_X51[2], &kernel_X51[3]);
-    fp8_pack_fp2_4x2x1w(kernel_Z, &kernel_Z51[0], &kernel_Z51[1], &kernel_Z51[2], &kernel_Z51[3]);
-    fp8_pack_fp2_4x2x1w(A_lift, &A_lift51[0], &A_lift51[1], &A_lift51[2], &A_lift51[3]);
-    fp8_pack_fp2_4x2x1w(xP, &xP51[0], &xP51[1], &xP51[2], &xP51[3]);
-    fp8_pack_fp2_4x2x1w(yP, &yP51[0], &yP51[1], &yP51[2], &yP51[3]);
-
-    // Pack A24=A+2C and C24=4C as E1|E2|E1|E2 for the curve-side kernels.
-    fp2_51_add(&c2, &C[0], &C[0]);
-    fp2_51_add(&a24[0], &A[0], &c2);
-    fp2_51_add(&c24[0], &c2, &c2);
-    fp2_51_normalize(&a24[0]);
-    fp2_51_normalize(&c24[0]);
-    a24[2] = a24[0];
-    c24[2] = c24[0];
-
-    fp2_51_add(&c2, &C[1], &C[1]);
-    fp2_51_add(&a24[1], &A[1], &c2);
-    fp2_51_add(&c24[1], &c2, &c2);
-    fp2_51_normalize(&a24[1]);
-    fp2_51_normalize(&c24[1]);
-    a24[3] = a24[1];
-    c24[3] = c24[1];
-    fp8_pack_fp2_4x2x1w(A24, &a24[0], &a24[1], &a24[2], &a24[3]);
-    fp8_pack_fp2_4x2x1w(C24, &c24[0], &c24[1], &c24[2], &c24[3]);
-    return 1;
-}
-
-int
-theta_chain_prepare_compute1x_inputs_51_with_precomputed_affine_A(
-    fp8_51 *kernel_X,
-    fp8_51 *kernel_Z,
-    fp8_51 *A24,
-    fp8_51 *C24,
-    fp8_51 *A_lift,
-    fp8_51 *xP,
-    fp8_51 *yP,
-    const fp2_51t A[2],
-    const fp2_51t C[2],
-    const fp2_51t A_aff[2],
-    const ec_point_51t kernel[4],
-    const ec_point_51t t1m2[2])
-{
-    return theta_chain_prepare_compute1x_inputs_51_core(kernel_X,
-                                                        kernel_Z,
-                                                        A24,
-                                                        C24,
-                                                        A_lift,
-                                                        xP,
-                                                        yP,
-                                                        0,
-                                                        A_aff,
-                                                        A,
-                                                        C,
-                                                        kernel,
-                                                        t1m2);
-}
-
-int
-theta_chain_prepare_compute1x_inputs_with_affine_A(fp8_51 *kernel_X,
-                                                   fp8_51 *kernel_Z,
-                                                   fp8_51 *A24,
-                                                   fp8_51 *C24,
-                                                   fp8_51 *A_lift,
-                                                   fp8_51 *xP,
-                                                   fp8_51 *yP,
-                                                   fp2_51t A_aff_out[2],
-                                                   theta_chain_eval_point_51t eval51[6],
-                                                   const theta_couple_curve_t *E12,
-                                                   const theta_couple_point_t *T1,
-                                                   const theta_couple_point_t *T2,
-                                                   const theta_couple_point_t *T1m2,
-                                                   const theta_couple_point_t eval_input[6])
-{
-    fp2_51t A[2], C[2];
-    ec_point_51t kernel[4], t1m2[2];
-
-    if (eval51 == 0 || E12 == 0 || T1 == 0 || T2 == 0 || T1m2 == 0 || eval_input == 0) {
-        return 0;
-    }
-
-    fp2_to51_vec_boundary(&A[0], &E12->E1.A);
-    fp2_to51_vec_boundary(&A[1], &E12->E2.A);
-    fp2_to51_vec_boundary(&C[0], &E12->E1.C);
-    fp2_to51_vec_boundary(&C[1], &E12->E2.C);
-    ec64to51(&kernel[0], &T1->P1);
-    ec64to51(&kernel[1], &T1->P2);
-    ec64to51(&kernel[2], &T2->P1);
-    ec64to51(&kernel[3], &T2->P2);
-    ec64to51(&t1m2[0], &T1m2->P1);
-    ec64to51(&t1m2[1], &T1m2->P2);
-    for (int point = 0; point < 6; point++) {
-        ec64to51(&eval51[point].P1, &eval_input[point].P1);
-        ec64to51(&eval51[point].P2, &eval_input[point].P2);
-    }
-
-    return theta_chain_prepare_compute1x_inputs_51_core(kernel_X,
-                                                        kernel_Z,
-                                                        A24,
-                                                        C24,
-                                                        A_lift,
-                                                        xP,
-                                                        yP,
-                                                        A_aff_out,
-                                                        0,
-                                                        A,
-                                                        C,
-                                                        kernel,
-                                                        t1m2);
-}
-
-static int
-theta_chain_prepare_gluing_handoff(theta_chain_gluing_debug_t *debug,
-                                   const fp8_51 *kernel_X,
-                                   const fp8_51 *kernel_Z,
-                                   const fp8_51 *A24,
-                                   const fp8_51 *C24,
-                                   const fp8_51 *A_lift,
-                                   const fp8_51 *xP,
-                                   const fp8_51 *yP,
-                                   const theta_chain_eval_point_51t eval[6],
-                                   int e,
-                                   const int *strategy)
+gluingisogeny(theta_chain_gluing_debug_t *debug,
+              const fp8_51 *kernel_X,
+              const fp8_51 *kernel_Z,
+              const fp8_51 *A24,
+              const fp8_51 *C24,
+              const fp8_51 *A_lift,
+              const fp8_51 *xP,
+              const fp8_51 *yP,
+              const theta_chain_eval_point_51t eval[6],
+              int e,
+              const int *strategy)
 {
     vfp2_t N4[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS];
     vfp2_t N[THETA_MATRIX_COLUMNS];
@@ -661,7 +233,7 @@ theta_chain_prepare_gluing_handoff(theta_chain_gluing_debug_t *debug,
     // This chain body consumes packed RADIX-51 inputs only.
     stack_X[0] = *kernel_X;
     stack_Z[0] = *kernel_Z;
-    xDBL_4x2x1x1w(&stack_Xp[0], &stack_Zp[0], kernel_X, kernel_Z, A24, C24);
+    xDBL_4x1x2x1w(&stack_Xp[0], &stack_Zp[0], kernel_X, kernel_Z, A24, C24);
     level_work[0] = 0;
     // Build the x-only strategy stack in packed 4x2x1w form.  Each entry also
     // keeps its adjacent successor stack_Xp/Zp for later y-lifting.
@@ -716,15 +288,92 @@ theta_chain_prepare_gluing_handoff(theta_chain_gluing_debug_t *debug,
     theta_chain_product_point_from_4x2x1w(kernel_product,
                                           &stack_X[gluing_stack_len - 1],
                                           &stack_Z[gluing_stack_len - 1]);
-    if (!theta_chain_first_gluing_state_2x51(&current_null,
-                                             &current_dual_products,
-                                             &current_null_products,
-                                             &gluing_I,
-                                             &yyxx,
-                                             debug,
-                                             kernel_product,
-                                             N)) {
-        return 0;
+    {
+        const int ch[2][4] = { { 7, 6, 5, 4 }, { 3, 2, 1, 0 } };
+        fp2_51t T[2][4], zero;
+        fp2_51t null_coord[8], I_coord[8];
+        theta_point_2x51_t theta, squared, pre_hadamard;
+        int zero_idx = -1;
+        int forced_default_zero_idx = 0;
+        uint8_t zero_mask[2] = { 0, 0 };
+
+        gluing_product_to_theta_2x(&theta, kernel_product, N);
+        fp2_sqr_8x1x1w(&squared.c, &theta.c);
+        theta_chain_hadamard_2x51(&squared, &squared);
+        debug->first_squared_theta = squared;
+        for (int point = 0; point < 2; point++) {
+            for (int coord = 0; coord < 4; coord++) {
+                get_channel_8x1w(T[point][coord].re, &squared.c.re, ch[point][coord]);
+                get_channel_8x1w(T[point][coord].im, &squared.c.im, ch[point][coord]);
+                fp2_51_normalize(&T[point][coord]);
+                if (fp2_51_is_zero(&T[point][coord])) {
+                    zero_mask[point] |= (uint8_t)(1u << coord);
+                }
+            }
+        }
+        for (int coord = 0; coord < 4; coord++) {
+            if (((zero_mask[0] & zero_mask[1]) & (uint8_t)(1u << coord)) != 0) {
+                zero_idx = coord;
+                break;
+            }
+        }
+        if (zero_idx < 0) {
+            zero_idx = 3;
+            forced_default_zero_idx = 1;
+        }
+        debug->first_zero_idx = zero_idx;
+        debug->first_forced_default_zero_idx = forced_default_zero_idx;
+        if (zero_idx != 3 || forced_default_zero_idx) {
+            return 0;
+        }
+
+        fp2_51t gamma, eta;
+        vfp2_t L;
+
+        gluing_codomain_lowlat_1x8x1x1w(&L, kernel_product, N);
+        for (int i = 0; i < 3; i++) {
+            vfp2_get_logical_channel_8x1x1w(&null_coord[i], &L, i);
+        }
+        vfp2_get_logical_channel_8x1x1w(&gamma, &L, 2);
+        vfp2_get_logical_channel_8x1x1w(&eta, &L, 3);
+        fp2_51_set_zero(&zero);
+        null_coord[3] = zero;
+        for (int i = 4; i < 8; i++) {
+            null_coord[i] = zero;
+        }
+        vfp2_pack_logical_8x1x1w(&pre_hadamard.c, null_coord);
+        theta_chain_hadamard_2x51(&current_null, &pre_hadamard);
+        theta_chain_keep_high_half_2x51(&current_null, &current_null);
+        theta_chain_reduce_8x1x1w_lt8p_to_lt4p(&current_null.c);
+        {
+            fp8_51 A4, null4, dual4;
+            const __m512i re_idx = VSET(6, 4, 2, 0, 6, 4, 2, 0);
+            const __m512i im_idx = VSET(7, 5, 3, 1, 7, 5, 3, 1);
+
+            theta_chain_high_half_to_1x4x2x1w(&A4, &current_null);
+            theta_precomp_1x4x2x1w_3m1s(&null4, &dual4, &A4);
+            for (int i = 0; i < FP51_LIMBS; i++) {
+                current_null_products.re.limb[i] = VPERMV(re_idx, null4.limb[i]);
+                current_null_products.im.limb[i] = VPERMV(im_idx, null4.limb[i]);
+                current_dual_products.re.limb[i] = VPERMV(re_idx, dual4.limb[i]);
+                current_dual_products.im.limb[i] = VPERMV(im_idx, dual4.limb[i]);
+            }
+        }
+
+        for (int i = 4; i < 8; i++) {
+            vfp2_get_logical_channel_8x1x1w(&I_coord[i - 4], &L, i);
+        }
+        for (int i = 4; i < 8; i++) {
+            I_coord[i] = I_coord[i - 4];
+        }
+        vfp2_pack_logical_8x1x1w(&gluing_I.c, I_coord);
+
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            yyxx.re.limb[i] = VSET(eta.re[i], eta.re[i], gamma.re[i], gamma.re[i],
+                                   eta.re[i], eta.re[i], gamma.re[i], gamma.re[i]);
+            yyxx.im.limb[i] = VSET(eta.im[i], eta.im[i], gamma.im[i], gamma.im[i],
+                                   eta.im[i], eta.im[i], gamma.im[i], gamma.im[i]);
+        }
     }
 
     // Fixed six eval points enter through gluing_eval_special_2x in three 2x batches.
@@ -846,17 +495,17 @@ theta_chain_debug_gluing_handoff(theta_chain_gluing_debug_t *debug,
                                      int e,
                                      const int *strategy)
 {
-    return theta_chain_prepare_gluing_handoff(debug,
-                                             kernel_X,
-                                             kernel_Z,
-                                             A24,
-                                             C24,
-                                             A_lift,
-                                             xP,
-                                             yP,
-                                             eval,
-                                             e,
-                                             strategy);
+    return gluingisogeny(debug,
+                         kernel_X,
+                         kernel_Z,
+                         A24,
+                         C24,
+                         A_lift,
+                         xP,
+                         yP,
+                         eval,
+                         e,
+                         strategy);
 }
 
 int
@@ -882,17 +531,17 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
     if (out == 0 || out_curve == 0) {
         return 0;
     }
-    if (!theta_chain_prepare_gluing_handoff(&handoff,
-                                            kernel_X,
-                                            kernel_Z,
-                                            A24,
-                                            C24,
-                                            A_lift,
-                                            xP,
-                                            yP,
-                                            eval,
-                                            e,
-                                            strategy)) {
+    if (!gluingisogeny(&handoff,
+                       kernel_X,
+                       kernel_Z,
+                       A24,
+                       C24,
+                       A_lift,
+                       xP,
+                       yP,
+                       eval,
+                       e,
+                       strategy)) {
         return 0;
     }
     current_null_work = handoff.current_null;
@@ -942,25 +591,20 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
 
         theta_point_2x51_t T8 = handoff.slots[HD_OPT_CHAIN_FIXED_SLOTS + stack - 1];
         theta_point_2x51_t BI, I2;
+        fp8_51 A4;
 
         const int input_is_dual_frame = 0;
         const int output_has_hadamard = (round < e - 2);
         // Compute the next codomain B and frame I; final round skips the trailing H.
-        theta_codomain_8torsion_1x4x2x1w_3m4(&BI,
-                                             &T8,
-                                             &current_dual_products_work,
-                                             input_is_dual_frame,
-                                             output_has_hadamard);
+        generic_codomain_8torsion1x4x2x1w(output_has_hadamard ? 0 : &BI,
+                                          &T8,
+                                          &current_dual_products_work,
+                                          input_is_dual_frame,
+                                          output_has_hadamard,
+                                          &I2,
+                                          output_has_hadamard ? &A4 : 0);
 
         stack--;
-        {
-            const __m512i low_to_both = VSET(3, 2, 1, 0, 3, 2, 1, 0);
-
-            for (int i = 0; i < FP51_LIMBS; i++) {
-                I2.c.re.limb[i] = VPERMV(low_to_both, BI.c.re.limb[i]);
-                I2.c.im.limb[i] = VPERMV(low_to_both, BI.c.im.limb[i]);
-            }
-        }
         const size_t active_slots = HD_OPT_CHAIN_FIXED_SLOTS + stack;
         // Evaluate fixed slots plus remaining stack slots under the new frame.
         if (output_has_hadamard) {
@@ -969,15 +613,13 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
             generic_eval_hp_no_h(handoff.slots, 2 * active_slots, &I2);
         }
 
-        theta_chain_keep_high_half_2x51(&current_null_work, &BI);
-        theta_chain_reduce_8x1x1w_lt8p_to_lt4p(&current_null_work.c);
         if (round + 1 < e - 1) {
             // Refresh null/dual products from the new high-half null point.
-            fp8_51 A4, null4, dual4;
+            fp8_51 null4, dual4;
             const __m512i re_idx = VSET(6, 4, 2, 0, 6, 4, 2, 0);
             const __m512i im_idx = VSET(7, 5, 3, 1, 7, 5, 3, 1);
 
-            theta_chain_high_half_to_1x4x2x1w(&A4, &current_null_work);
+            fp8_cond_sub_4p(&A4, &A4);
             theta_precomp_1x4x2x1w_3m1s(&null4, &dual4, &A4);
             for (int i = 0; i < FP51_LIMBS; i++) {
                 current_null_products_work.re.limb[i] = VPERMV(re_idx, null4.limb[i]);
@@ -985,6 +627,9 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
                 current_dual_products_work.re.limb[i] = VPERMV(re_idx, dual4.limb[i]);
                 current_dual_products_work.im.limb[i] = VPERMV(im_idx, dual4.limb[i]);
             }
+        } else {
+            theta_chain_keep_high_half_2x51(&current_null_work, &BI);
+            theta_chain_reduce_8x1x1w_lt8p_to_lt4p(&current_null_work.c);
         }
     }
 

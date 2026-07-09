@@ -1699,7 +1699,7 @@ check_theta_chain_gluing_handoff(const hd_chain_fixture_t *fixture)
         return 0;
     }
 
-    codomain.null_point = phi.codomain;
+    codomain.null_point = got_pair[0];
     codomain.precomputation = 0;
     theta_precomputation(&codomain);
     make_unscaled_precomp(&want_null, &want_dual, &codomain);

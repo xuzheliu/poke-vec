@@ -1186,7 +1186,7 @@ run_vector_ladders(ec_point_52t QnP[5],
         A248[i] = in->A2452;
     }
 
-    cubical_ladder8x_8x1x1x1w(QnP8, nP8, P8, Q8, PQ8, ixP8, ixQ8, ixPQ8, A248, n, n_bitlen);
+    ladder_8x1x1x1w(QnP8, nP8, P8, Q8, PQ8, ixP8, ixQ8, ixPQ8, A248, n, n_bitlen);
 
     for (int i = 0; i < 4; i++) {
         QnP[i] = QnP8[2 * i];

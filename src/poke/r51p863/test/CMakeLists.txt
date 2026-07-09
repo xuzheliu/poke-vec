@@ -126,8 +126,8 @@ if(NOT MSVC)
 endif()
 
 set(VEC3ISOG_COMPARE_RENAMES
-    "xDBL_4x2x1x1w=xDBL_4x2x1x1w_ecx_compare"
-    "xADD_4x2x1x1w=xADD_4x2x1x1w_ecx_compare"
+    "xDBL_4x1x2x1w=xDBL_4x1x2x1w_ecx_compare"
+    "xADD_4x1x2x1w=xADD_4x1x2x1w_ecx_compare"
     "xMUL_4x2x1x1w=xMUL_4x2x1x1w_ecx_compare"
     "xMULv3_4x2x1x1w=xMULv3_4x2x1x1w_ecx_compare"
     "xDBLADD_4x2x1x1w=xDBLADD_4x2x1x1w_ecx_compare"
