@@ -34,14 +34,15 @@ Environment:
 - branch: `r51p431-gf`
 - worktree: `.worktrees/r51p431-gf`
 - date: 2026-07-01
-- build: `build-r51p431`
+- build: `build-opt` configured with `-DPOKE_BUILD_TYPE=opt
+  -DPOKE_OPT_LVL1_BACKEND=r51p431`
 - benchmark command:
-  `taskset -c 8 build-r51p431/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_51_vec 100000`
+  `taskset -c 8 build-opt/src/gf/ref-poke_lvl1/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_51_vec 100000`
 
 Correctness baseline:
 
 ```text
-ctest --test-dir build-r51p431 --output-on-failure -R "fp8_51|fp4_51|fp2_51|radix51"
+ctest --test-dir build-opt --output-on-failure -R "fp8_51|fp4_51|fp2_51|radix51"
 6/6 tests passed
 ```
 

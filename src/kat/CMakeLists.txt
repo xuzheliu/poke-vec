@@ -24,7 +24,12 @@ foreach(SVARIANT ${SVARIANT_S})
 
     set(KAT_INC_GF_VEC ${INC_GF_VEC_${SVARIANT_UPPER}})
     if(SVARIANT_LOWER STREQUAL "poke_lvl1")
-        set(KAT_INC_GF_VEC ${PROJECT_SOURCE_DIR}/src/gf/r52p431)
+        if(POKE_BUILD_TYPE STREQUAL "r51p431" OR
+           (POKE_BUILD_TYPE STREQUAL "opt" AND POKE_OPT_LVL1_BACKEND STREQUAL "r51p431"))
+            set(KAT_INC_GF_VEC ${PROJECT_SOURCE_DIR}/src/gf/r51p431)
+        else()
+            set(KAT_INC_GF_VEC ${PROJECT_SOURCE_DIR}/src/gf/r52p431)
+        endif()
     endif()
 
     set(KAT_INCS
@@ -58,13 +63,15 @@ foreach(SVARIANT ${SVARIANT_S})
         poke_common_test
     )
 
-    set(KAT_TARGET poke-pke-kat_${SVARIANT_LOWER})
-    add_executable(${KAT_TARGET} poke_pke_kat.c)
-    target_compile_definitions(${KAT_TARGET} PRIVATE POKE_KAT_LVL=${KAT_LVL})
-    target_include_directories(${KAT_TARGET} PRIVATE ${KAT_INCS})
-    target_link_libraries(${KAT_TARGET} ${KAT_LIBS})
-    add_test(NAME ${KAT_TARGET} COMMAND ${KAT_TARGET})
-    set_tests_properties(${KAT_TARGET} PROPERTIES LABELS "kat;poke;${SVARIANT_LOWER};pke")
+    if(NOT POKE_BUILD_TYPE STREQUAL "ref")
+        set(KAT_TARGET poke-pke-kat_${SVARIANT_LOWER})
+        add_executable(${KAT_TARGET} poke_pke_kat.c)
+        target_compile_definitions(${KAT_TARGET} PRIVATE POKE_KAT_LVL=${KAT_LVL})
+        target_include_directories(${KAT_TARGET} PRIVATE ${KAT_INCS})
+        target_link_libraries(${KAT_TARGET} ${KAT_LIBS})
+        add_test(NAME ${KAT_TARGET} COMMAND ${KAT_TARGET})
+        set_tests_properties(${KAT_TARGET} PROPERTIES LABELS "kat;poke;${SVARIANT_LOWER};pke")
+    endif()
 
     if(POKE_BUILD_TYPE STREQUAL "ref")
         set(GEN_TARGET poke-pke-kat-generate_${SVARIANT_LOWER})
