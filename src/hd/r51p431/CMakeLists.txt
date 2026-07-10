@@ -32,44 +32,8 @@ if(DEFINED LIB_HD_POKE_LVL1)
 endif()
 
 if(ENABLE_TESTS AND DEFINED LIB_HD_POKE_LVL1)
-    add_executable(hd-gluing-step.test_poke_lvl1
-        ${HD_OPT_DIR}/test/gluing-step-test.c
-    )
-    target_include_directories(hd-gluing-step.test_poke_lvl1 PRIVATE
-        ${INC_HD_OPT}
-        ${INC_HD}
-        ${HD_REF_DIR}/hdx
-        ${INC_EC}
-        ${INC_EC_VEC}
-        ${INC_GF}
-        ${INC_GF_POKE_LVL1}
-        ${INC_GF_R51_OPT}
-        ${INC_GF_OPT}
-        ${INC_GF_VEC_POKE_LVL1}
-        ${INC_INTBIG}
-        ${INC_COMMON}
-        ${INC_PRECOMP_POKE_LVL1}
-        ${INC_PUBLIC}
-    )
-    target_link_libraries(hd-gluing-step.test_poke_lvl1
-        ${LIB_HD_POKE_LVL1}
-        ${LIB_EC_POKE_LVL1}
-        ${LIB_GF_POKE_LVL1}
-        ${LIB_INTBIG}
-        ${GMP}
-        poke_common_sys
-    )
-    add_test(NAME hd-gluing-step.test_poke_lvl1
-        COMMAND hd-gluing-step.test_poke_lvl1
-    )
-    set_tests_properties(hd-gluing-step.test_poke_lvl1 PROPERTIES
-        LABELS "hd;poke_lvl1;vector;gluing;product-to-theta;opt"
-    )
-
-    add_executable(hd-generic-step.test_poke_lvl1
-        ${HD_OPT_DIR}/test/generic-step-test.c
-    )
-    target_include_directories(hd-generic-step.test_poke_lvl1 PRIVATE
+    include(${PROJECT_SOURCE_DIR}/src/hd/test/HDVectorTests.cmake)
+    set(HD_R51P431_TEST_INCLUDE_DIRS
         ${INC_HD_OPT}
         ${INC_HD}
         ${HD_REF_DIR}/hdx
@@ -88,7 +52,7 @@ if(ENABLE_TESTS AND DEFINED LIB_HD_POKE_LVL1)
         ${INC_PRECOMP_POKE_LVL1}
         ${INC_PUBLIC}
     )
-    target_link_libraries(hd-generic-step.test_poke_lvl1
+    set(HD_R51P431_TEST_LIBRARIES
         ${LIB_HD_POKE_LVL1}
         ${LIB_EC_POKE_LVL1}
         ${LIB_GF_POKE_LVL1}
@@ -99,10 +63,12 @@ if(ENABLE_TESTS AND DEFINED LIB_HD_POKE_LVL1)
         ${GMP}
         poke_common_sys
     )
-    add_test(NAME hd-generic-step.test_poke_lvl1
-        COMMAND hd-generic-step.test_poke_lvl1 400
-    )
-    set_tests_properties(hd-generic-step.test_poke_lvl1 PROPERTIES
-        LABELS "hd;poke_lvl1;vector;generic-step;theta-dbl;generic-eval;opt"
+    poke_add_hd_vector_tests(
+        VARIANT poke_lvl1
+        SOURCES
+            ${HD_OPT_DIR}/test/generic-step-test.c
+            ${HD_OPT_DIR}/test/gluing-step-test.c
+        INCLUDE_DIRS ${HD_R51P431_TEST_INCLUDE_DIRS}
+        LIBRARIES ${HD_R51P431_TEST_LIBRARIES}
     )
 endif()

@@ -99,6 +99,19 @@ poke_lvl1_set_test_labels(poke-encrypt-full-diff.test "poke;poke_lvl1;vector;ful
 poke_lvl1_add_opt_test(poke-encrypt-comparison.test poke-encrypt-comparison.c 1)
 poke_lvl1_set_test_labels(poke-encrypt-comparison.test "poke;poke_lvl1;test-helper;opt")
 
+add_executable(poke-r51-profile-stats.test_${SVARIANT_LOWER}
+    poke-profile-stats-test.c
+    ${POKEX_OPT_DIR}/poke_profile_stats.c
+)
+target_include_directories(poke-r51-profile-stats.test_${SVARIANT_LOWER} PRIVATE
+    ${POKE_LVL1_TEST_INCLUDE_DIRS}
+    ${POKEX_OPT_DIR}
+)
+add_test(NAME poke-r51-profile-stats.test_${SVARIANT_LOWER}
+    COMMAND poke-r51-profile-stats.test_${SVARIANT_LOWER}
+)
+poke_lvl1_set_test_labels(poke-r51-profile-stats.test "poke;poke_lvl1;profile;opt")
+
 set(POKE_LVL1_PROFILE_LIBS
     ${LIB_EC_${SVARIANT_UPPER}}
     ${LIB_GF_${SVARIANT_UPPER}}
@@ -113,6 +126,7 @@ set(POKE_LVL1_PROFILE_LIBS
 
 add_executable(poke-r51-profile_${SVARIANT_LOWER}
     ${POKEX_OPT_DIR}/poke_profiling.c
+    ${POKEX_OPT_DIR}/poke_profile_stats.c
 )
 target_include_directories(poke-r51-profile_${SVARIANT_LOWER} PRIVATE
     ${POKE_LVL1_TEST_INCLUDE_DIRS}
@@ -157,11 +171,14 @@ if(NOT MSVC)
         -Wl,--wrap=fp2_51_batched_inv
         -Wl,--wrap=SHAKE256
         -Wl,--wrap=shake256_absorb
-        -Wl,--wrap=shake256_squeezeblocks
         -Wl,--wrap=shake256_ctx_release
         -Wl,--wrap=theta_chain_compute1x
         -Wl,--wrap=ec_dlog_weil_35_pairing_parallel_51
         -Wl,--wrap=ec_dlog_weil_5_pairing_parallel_51
+        -Wl,--wrap=vec_3isog_strategy
+        -Wl,--wrap=ec_normalize_point
+        -Wl,--wrap=ladder_8x1x1x1w
+        -Wl,--wrap=cubical_ladder2x_2x4x1x1w
         -Wl,--wrap=xDBLMUL_2x4x1x1w
         -Wl,--wrap=xDBLMUL_1x4x2x1w_package
         -Wl,--wrap=xDBLMUL_1x4x2x1w

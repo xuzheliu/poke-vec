@@ -28,6 +28,50 @@ target_include_directories(${LIB_HD_${SVARIANT_UPPER}} PRIVATE
 )
 
 if(ENABLE_TESTS)
+    include(${PROJECT_SOURCE_DIR}/src/hd/test/HDVectorTests.cmake)
+    poke_add_hd_vector_tests(
+        LVL5_CONTRACTS
+        VARIANT poke_lvl5
+        SOURCES
+            ${HD_OPT_DIR}/test/generic-step-test.c
+            ${HD_OPT_DIR}/test/gluing-step-test.c
+        CONTRACT_SOURCES
+            ${HD_OPT_DIR}/test/boundary-test.c
+            ${HD_OPT_DIR}/test/reduction-contract-test.c
+        CONTRACT_DEFINITIONS
+            HD_REDUCTION_CONTRACT_CHAIN_PATH=\"${HDX_OPT_DIR}/chain.c\"
+            HD_REDUCTION_CONTRACT_POKE_PATH=\"${PROJECT_SOURCE_DIR}/src/poke/r51p863/pokex/poke.c\"
+        INCLUDE_DIRS
+            ${INC_HD_OPT}
+            ${INC_HD}
+            ${HD_REF_DIR}/hdx
+            ${INC_EC}
+            ${INC_EC_VEC}
+            ${INC_GF}
+            ${INC_GF_POKE_LVL5}
+            ${INC_GF_R51_OPT}
+            ${INC_GF_OPT}
+            ${INC_GF_VEC_POKE_LVL1}
+            ${INC_INTBIG}
+            ${INC_QUATERNION}
+            ${INC_KLPT}
+            ${INC_ID2ISO}
+            ${INC_COMMON}
+            ${INC_PRECOMP_POKE_LVL5}
+            ${INC_PUBLIC}
+        LIBRARIES
+            ${LIB_HD_POKE_LVL5}
+            ${LIB_EC_POKE_LVL5}
+            ${LIB_GF_POKE_LVL5}
+            ${LIB_ID2ISO_POKE_LVL5}
+            ${LIB_KLPT_POKE_LVL5}
+            ${LIB_QUATERNION}
+            ${LIB_INTBIG}
+            ${GMP}
+            poke_common_sys
+    )
+    return()
+
     add_executable(hd-gluing-step.test_poke_lvl5
         ${HD_OPT_DIR}/test/gluing-step-test.c
     )

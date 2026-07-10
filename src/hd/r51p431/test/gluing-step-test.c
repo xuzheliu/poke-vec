@@ -5,6 +5,7 @@
 #include <hd_opt.h>
 #include <theta_isogenies.h>
 #include <ec_params.h>
+#include "hd-test-interface.h"
 
 #include <inttypes.h>
 #include <stdint.h>
@@ -1563,10 +1564,17 @@ make_special_product_points(theta_couple_point_t T[2], int round)
     fp2_set_zero(&T[1].P1.z);
 }
 
+#ifdef HD_TEST_BENCH
 int
-main(int argc, char **argv)
+hd_gluing_bench(int reps)
+#else
+int
+hd_gluing_correctness(void)
+#endif
 {
-    int reps = argc > 1 ? atoi(argv[1]) : 20000;
+#ifndef HD_TEST_BENCH
+    const int reps = 1;
+#endif
     theta_gluing_t phi;
     theta_couple_point_t T[4];
     theta_point_t want[4], got[4];
@@ -1584,6 +1592,7 @@ main(int argc, char **argv)
     vfp2_t packed_codomain_l;
     fp2_t want_codomain_l[8];
 
+#ifndef HD_TEST_BENCH
     if (!check_jac_addcomponents_4x2x1w()) {
         return 1;
     }
@@ -1709,7 +1718,8 @@ main(int argc, char **argv)
         }
     }
     printf("hd gluing ProductToTheta2x/4x matches ref base_change\n");
-
+    return 0;
+#else
     make_matrix(&phi, 0);
     make_precomputation(&phi, 0);
     make_product_points(T, 0);
@@ -1906,4 +1916,5 @@ main(int argc, char **argv)
            reps,
            bench_sink);
     return 0;
+#endif
 }

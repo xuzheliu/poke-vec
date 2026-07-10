@@ -47,20 +47,12 @@ function(add_r51_gf_test TEST_NAME TEST_SOURCE)
         ${INC_PRECOMP_${SVARIANT_UPPER}}
         ${INC_PUBLIC}
     )
-    if(TEST_NAME STREQUAL "fp2_51_lazy_range")
-        target_compile_definitions(poke_test_gf_${SVARIANT_LOWER}_${TEST_NAME} PRIVATE
-            FP2_R51_VEC_SOURCE="${CMAKE_CURRENT_SOURCE_DIR}/fp2_r51_vec.c")
-    endif()
     add_test(poke_test_gf_${SVARIANT_LOWER}_${TEST_NAME}
         poke_test_gf_${SVARIANT_LOWER}_${TEST_NAME} 32)
 endfunction()
 
 add_r51_gf_test(fp8_51_vec_scalar test_fp8_51_vec_scalar.c)
-add_r51_gf_test(fp8_51_rdcsgn test_fp8_51_rdcsgn.c)
-add_r51_gf_test(fp4_51_rdcsgn test_fp4_51_rdcsgn.c)
 add_r51_gf_test(fp2_51_vec_scalar test_fp2_51_vec_scalar.c)
-add_r51_gf_test(fp2_51_scalar test_fp2_51_scalar.c)
-add_r51_gf_test(fp2_51_lazy_range test_fp2_51_lazy_range.c)
 
 add_executable(poke_bench_gf_${SVARIANT_LOWER}_fp2_51_vec
     ${GF_R51_TEST_DIR}/bench_fp2_51_vec.c)

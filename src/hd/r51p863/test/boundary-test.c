@@ -531,7 +531,7 @@ check_product_to_theta_2x_lazy_square_contract(void)
 }
 
 int
-main(void)
+hd_boundary_correctness(void)
 {
     if (!check_lt4p_consumer_contract()) {
         return 1;

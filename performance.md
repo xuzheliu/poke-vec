@@ -39,11 +39,11 @@
 
 | benchmark | command |
 |---|---|
-| cubical ladder | `taskset -c 7 ./build-r51p431/src/ec/r51p431/test/cubical-ladder2x-bench_poke_lvl1 30 50` |
-| 3-isogeny chain | `taskset -c 7 ./build-r51p431/src/ec/r51p431/test/vec3isog-bench_poke_lvl1 30 50` |
-| xMUL | `taskset -c 7 ./build-r51p431/src/ec/r51p431/test/xmul-vector-bench_poke_lvl1 20 10` |
-| ladder3pt | `taskset -c 7 ./build-r51p431/src/ec/r51p431/test/ladder3pt-vector-bench_poke_lvl1 20 10` |
-| xDBLMUL | `taskset -c 7 ./build-r51p431/src/ec/r51p431/test/xdbmul-vector-bench_poke_lvl1 20 10` |
+| cubical ladder | `taskset -c 7 ./build-r51p431/src/ec/r51p431/test/curve-bench_poke_lvl1 --case cubical 30 50` |
+| 3-isogeny chain | `taskset -c 7 ./build-r51p431/src/ec/r51p431/test/curve-bench_poke_lvl1 --case vec3isog 30 50` |
+| xMUL | `taskset -c 7 ./build-r51p431/src/ec/r51p431/test/curve-bench_poke_lvl1 --case xmul 20 10` |
+| ladder3pt | `taskset -c 7 ./build-r51p431/src/ec/r51p431/test/curve-bench_poke_lvl1 --case ladder3pt 20 10` |
+| xDBLMUL | `taskset -c 7 ./build-r51p431/src/ec/r51p431/test/curve-bench_poke_lvl1 --case xdbmul 20 10` |
 
 ### Cubical Ladder
 
@@ -108,37 +108,32 @@ per-iteration input copies so every call starts from the same input.
 
 | benchmark | command |
 |---|---|
-| packed chain and stages | `taskset -c 7 ./build-r51p431/src/hd/r51p431/hd-generic-step.test_poke_lvl1 400 100` |
+| theta-chain core | `taskset -c 7 ./build-r51p431/src/hd/r51p431/hd-bench_poke_lvl1 --case theta-chain-core 400 20` |
+| theta-chain same-input | `taskset -c 7 ./build-r51p431/src/hd/r51p431/hd-bench_poke_lvl1 --case theta-chain-same-input 400 20` |
 
-### Packed Chain Boundary
+Five Release runs pinned to core 7 were collected for each row; the values
+below are the median samples.
+
+### Theta-Chain Core
+
+This row times only packed `theta_chain_compute1x`; its inputs are already
+prepared, so it is not compared to the scalar path.
+
+| path | cycles/op |
+|---|---:|
+| vector `theta_chain_compute1x` | 3191595.30 |
+
+### Theta-Chain Same-Input Boundary
+
+Both paths start from the same curve, kernel, strategy, and six mathematical
+evaluation inputs. The vector row includes vector-only conversion, packing,
+normalization/recovery, `theta_chain_compute1x`, and production writeback;
+common fixture construction is outside both timers.
 
 | path | cycles/op | speedup vs ref |
 |---|---:|---:|
-| ref `strategy + 6 eval` | 27746509.40 | 1.00x |
-| opt `theta_chain_compute1x` + writeback | 3489555.58 | 7.95x |
-| opt prepare51 + `theta_chain_compute1x` | 4894901.92 | 5.67x |
-| opt kernel-normalize + chain + writeback | 4847793.38 | 5.72x |
-| opt full prepare + chain + writeback | 4940944.68 | 5.62x |
-
-### Strategy22 Comparison
-
-| strategy | compute only | compute + writeback | speedup compute | speedup compute + writeback |
-|---|---:|---:|---:|---:|
-| ref-derived `strategies[2]` | 3501813.24 | 3489555.58 | 1.0000x | 1.0000x |
-| vector-cost `stragey22` | 3484980.76 | 3413988.40 | 1.0048x | 1.0221x |
-
-### Stage Split
-
-| stage | cycles/op |
-|---|---:|
-| prepare64 full inputs | 1130940.42 |
-| prepare51 inputs | 1250999.74 |
-| `theta_chain_compute1x` | 3501813.24 |
-| writeback | 310.46 |
-| staged fullprep estimate | 4633064.12 |
-| measured compute + writeback | 3489555.58 |
-| measured fullprep + compute + writeback | 4940944.68 |
-| staged vs measured delta | -6.23% |
+| ref `strategy + 6 eval` | 27989443.40 | 1.00x |
+| vector prepare + compute + writeback | 4378126.30 | 6.39x |
 
 ## Layer 3: POKE Protocol
 
@@ -169,237 +164,184 @@ This is a profiling-only executable built from `src/poke/r51p431/pokex/poke_prof
 
 | item | value |
 |---|---|
-| build | `build-r51p431` |
-| configure | `cmake -S . -B build-r51p431 -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DPOKE_BUILD_TYPE=r51p431 -DPOKE_ACTIVE_VARIANTS=poke_lvl1` |
+| build | `build-opt` |
+| configure | `cmake -S . -B build-opt -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DPOKE_BUILD_TYPE=opt -DPOKE_ACTIVE_VARIANTS=poke_lvl1 -DPOKE_OPT_LVL1_BACKEND=r51p431` |
 | profiling target | `poke-r51-profile_poke_lvl1` |
-| command | `taskset -c 7 ./build-r51p431/src/poke/r51p431/test/poke-r51-profile_poke_lvl1 100` |
-| note | `nonvector-stage` rows are outer scalar/ref stages; `nonvector-uncovered` rows are primitive costs not already included in a measured upper stage |
+| command | `taskset -c 7 ./build-opt/src/poke/r51p431/test/poke-r51-profile_poke_lvl1 100` |
+| aggregation | one sample per protocol operation per round; reported values are medians of 100 samples |
+| note | main-table rows time disjoint protocol-direct helpers; nested calls are suppressed by measured-stage depth |
 
 ### Phase Totals
 
-| operation | cycles/op | full protocol pct |
+| operation | median cycles/op | full protocol share |
 |---|---:|---:|
-| keygen | 53219540.70 | 64.06% |
-| encrypt | 9669099.78 | 11.64% |
-| decrypt | 20191753.36 | 24.30% |
-| keygen+encrypt+decrypt | 83080393.84 | 100.00% |
+| keygen | 48433890.50 | 64.30% |
+| encrypt | 8615816.00 | 11.44% |
+| decrypt | 18271217.00 | 24.26% |
+| keygen+encrypt+decrypt | 75320923.50 | 100.00% |
 
-### Nonvector Total by Phase
+### Level-1 R51 Baseline Profile
 
-The nonvector total is the disjoint sum of `nonvector-stage` rows and `nonvector-uncovered` rows for that phase. It excludes vector stages and excludes primitive work already covered by a measured upper stage.
+Percentages are relative to the corresponding operation-total median. The
+covered subtotal is formed inside each sample and then reduced to a median, so
+it is not the sum of the independently reduced category medians. The
+`recover_y_from_p_and_pmQ_2x4x1w` helper, theta packing, and theta writeback are
+not assigned to an additive category.
 
-| phase | nonvector cycles/op | phase pct |
-|---|---:|---:|
-| keygen | 29789208.17 | 55.97% |
-| encrypt | 89928.14 | 0.93% |
-| decrypt | 12521826.29 | 62.01% |
-
-### Nonvector Work by Phase
-
-`big_integer_total` excludes the internals of `represent_integer`, because `represent_integer` is timed as its own algorithmic bucket. `torsion_basis` and `lift_basis` are outer nonvector stages and include their internal radix64 square-root work, so there is no separate radix64 square-root row when all such calls are covered by those upper stages. The `*_uncovered` rows below only count inverse, square-root, and SHAKE/XOF calls that are not already inside a measured upper stage. In encryption, the measured nonvector work is only big-integer scalar/mask derivation plus SHAKE/XOF; EC and HD work in that phase is vectorized.
-
-| phase | nonvector bucket | cycles/op | phase pct |
+| phase | category | median cycles/op | share |
 |---|---|---:|---:|
-| keygen | big integer total | 175540.19 | 0.33% |
-| keygen | big integer invmod uncovered | 29689.40 | 0.06% |
-| keygen | represent_integer | 15305613.53 | 28.76% |
-| keygen | torsion basis | 10741012.73 | 20.18% |
-| keygen | lift_basis | 1991193.77 | 3.74% |
-| keygen | fp2_51_sqrt uncovered | 888629.68 | 1.67% |
-| keygen | fp2_51_batched_inv uncovered | 657528.87 | 1.24% |
-| encrypt | big integer scalar/mask derivation | 58568.26 | 0.61% |
-| encrypt | big integer invmod uncovered | 6112.30 | 0.06% |
-| encrypt | SHAKE/XOF uncovered | 25247.58 | 0.26% |
-| decrypt | big integer total | 28571.06 | 0.14% |
-| decrypt | big integer invmod uncovered | 23998.52 | 0.12% |
-| decrypt | torsion basis | 10994310.30 | 54.45% |
-| decrypt | fp2_51_sqrt uncovered | 864782.32 | 4.28% |
-| decrypt | fp2_51_batched_inv uncovered | 603075.19 | 2.99% |
-| decrypt | SHAKE256 finalization uncovered | 7088.90 | 0.04% |
+| **KeyGen** | integer representation | 10733290.00 | 22.16% |
+|  | 3-isogeny chain | 2691122.00 | 5.56% |
+|  | (2,2)-isogeny chain | 3192266.00 | 6.59% |
+|  | torsion-basis generation | 9069612.00 | 18.73% |
+|  | Weil-pairing discrete logarithms | 7431866.50 | 15.34% |
+|  | double-scalar multiplication | 4248704.00 | 8.77% |
+|  | scalar multiplication | 3836983.50 | 7.92% |
+|  | lift-basis computation | 2512085.00 | 5.19% |
+|  | point normalization/inversion | 707199.00 | 1.46% |
+|  | integer modular inversion | 25973.00 | 0.05% |
+|  | *Covered subtotal* | 47987466.50 | 99.08% |
+|  | *Other/uninstrumented median* | 418038.00 | 0.86% |
+| **Encrypt** | 3-isogeny chain | 5758368.00 | 66.83% |
+|  | double-scalar multiplication | 1354263.00 | 15.72% |
+|  | scalar multiplication | 497021.00 | 5.77% |
+|  | point normalization/inversion | 282492.00 | 3.28% |
+|  | integer modular inversion | 6004.00 | 0.07% |
+|  | hash/XOF | 9557.00 | 0.11% |
+|  | *Covered subtotal* | 7999140.00 | 92.84% |
+|  | *Other/uninstrumented median* | 617937.00 | 7.17% |
+| **Decrypt** | (2,2)-isogeny chain | 3149516.00 | 17.24% |
+|  | torsion-basis generation | 9260393.50 | 50.68% |
+|  | Weil-pairing discrete logarithms | 2101837.00 | 11.50% |
+|  | double-scalar multiplication | 462137.00 | 2.53% |
+|  | scalar multiplication | 806968.00 | 4.42% |
+|  | lift-basis computation | 744952.00 | 4.08% |
+|  | point normalization/inversion | 802598.00 | 4.39% |
+|  | integer modular inversion | 15029.00 | 0.08% |
+|  | hash/XOF | 6498.00 | 0.04% |
+|  | *Covered subtotal* | 18161150.00 | 99.40% |
+|  | *Other/uninstrumented median* | 105032.00 | 0.57% |
 
-### Vector Primitive Context
+### Level-1 R51 EC Weil-DLog Internal Profile
 
-These rows are the active vector stages in the same profiling run. Nested vector primitive calls that occur inside a measured upper stage are not counted again here.
+This nested table is separate from the additive baseline table. The ten logical
+biextension ladders combine the protocol's packed 8-way ladder and packed 2-way
+ladder calls. The remaining lift, difference-point, pairing assembly, and
+finite-field discrete-log work lives in the same EC object, so the portion that
+cannot be isolated by the standalone link wrappers is reported as an explicit
+residual rather than adding profiling hooks to production EC code.
 
-| phase | vector bucket | cycles/op | phase pct |
-|---|---|---:|---:|
-| keygen | theta_chain_compute1x | 3516789.94 | 6.61% |
-| keygen | ec_dlog_weil_35_pairing_parallel_51 | 7654655.52 | 14.38% |
-| keygen | xDBLMUL_2x4x1x1w | 3785024.24 | 7.11% |
-| keygen | xDBLMUL_1x4x2x1w package | 29247.85 | 0.05% |
-| keygen | xDBLMUL_1x4x2x1w | 850754.67 | 1.60% |
-| keygen | xMUL_2x4x1x1w | 822598.35 | 1.55% |
-| keygen | xMUL_8x1x1x1w | 3299673.29 | 6.20% |
-| encrypt | xMUL_4x2x1x1w | 576900.96 | 5.97% |
-| encrypt | vec_biscalar_8x1w | 1614984.41 | 16.70% |
-| decrypt | theta_chain_compute1x | 3496138.64 | 17.31% |
-| decrypt | ec_dlog_weil_5_pairing_parallel_51 | 2286274.42 | 11.32% |
-| decrypt | xDBLMUL_2x4x1x1w | 182838.76 | 0.91% |
-| decrypt | xDBLMUL_1x4x2x1w package | 11035.20 | 0.05% |
-| decrypt | xDBLMUL_1x4x2x1w | 345985.37 | 1.71% |
-| decrypt | xMUL_2x4x1x1w | 944101.29 | 4.68% |
+| phase | component | median cycles/op |
+|---|---|---:|
+| **KeyGen** | `ec_dlog_weil_35_pairing_parallel_51` total | 7431866.50 |
+|  | lift-basis sqrt/inversion helpers | 857451.00 |
+|  | input normalization/inversion | 150385.00 |
+|  | 10 biextension ladders | 3687938.00 |
+|  | ratio/inversion | 114969.00 |
+|  | other DLog work, including finite-field dlog | 2379541.00 |
+| **Decrypt** | `ec_dlog_weil_5_pairing_parallel_51` total | 2101837.00 |
+|  | lift-basis sqrt/inversion helpers | 856748.00 |
+|  | input normalization/inversion | 150404.00 |
+|  | 10 biextension ladders | 493715.00 |
+|  | ratio/inversion | 107084.00 |
+|  | other DLog work, including finite-field dlog | 438406.00 |
 
 ## Scalar Ref Profiling
+
+The Level-1 profiler is a standalone implementation in
+`src/poke/ref/pokex/poke_profile.c`. The normal
+`src/poke/ref/pokex/poke.c` contains no profiling hooks, so the regular
+`poke-test_poke_lvl1` benchmark is built from an uninstrumented protocol
+translation unit. The profiler includes that same protocol source and times
+only helper calls made directly by the protocol translation unit; helper
+internals are not re-attributed to scalar or double-scalar multiplication.
 
 | item | value |
 |---|---|
 | build | `build-ref-profile` |
-| configure | `cmake -S . -B build-ref-profile -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DPOKE_BUILD_TYPE=ref -DPOKE_ACTIVE_VARIANTS="poke_lvl1;poke_lvl3;poke_lvl5" -DPOKE_REF_PROFILE=ON` |
-| note | primary buckets are disjoint at the protocol level; internal overlap buckets break down work inside those primary buckets and should not be summed with them |
+| configure | `cmake -S . -B build-ref-profile -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DPOKE_BUILD_TYPE=ref -DPOKE_ACTIVE_VARIANTS=poke_lvl1 -DPOKE_REF_PROFILE=ON` |
+| profiling target | `poke-profile_poke_lvl1` |
+| command | `taskset -c 7 ./build-ref-profile/src/poke/ref/poke_lvl1/test/poke-profile_poke_lvl1 100` |
+| sample rule | one pinned run; 100 complete samples per operation; every reported row is a median |
 
-| variant | profiling command |
-|---|---|
-| `poke_lvl1` | `taskset -c 7 ./build-ref-profile/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100` |
-| `poke_lvl3` | `taskset -c 7 ./build-ref-profile/src/poke/ref/poke_lvl3/test/poke-test_poke_lvl3 10` |
-| `poke_lvl5` | `taskset -c 7 ./build-ref-profile/src/poke/ref/poke_lvl5/test/poke-test_poke_lvl5 5` |
+### Level-1 Operation Totals
 
-### Three-Stage Totals
+These are the medians recorded inside the standalone profiler. They exclude
+the outer benchmark harness calls around each operation.
 
-| variant | loops | keygen | keygen pct | encrypt | encrypt pct | decrypt | decrypt pct |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| `poke_lvl1` | 100 | 264343959.83 | 63.23% | 62889859.45 | 15.04% | 90826777.50 | 21.73% |
-| `poke_lvl3` | 10 | 949271687.50 | 61.79% | 230848161.90 | 15.03% | 356254088.00 | 23.19% |
-| `poke_lvl5` | 5 | 1949495833.40 | 62.39% | 465718278.40 | 14.90% | 709604906.60 | 22.71% |
+| operation | median cycles/op |
+|---|---:|
+| keygen | 254524608.00 |
+| encrypt | 62012223.50 |
+| decrypt | 89223724.50 |
 
-### Keygen, Encrypt, and Decrypt Primary Buckets
+### Level-1 Baseline Protocol Categories
 
-The primary rows are disjoint function-stage buckets. `pubkey_PQxy_PQ3 scalar multiplication projections` is the keygen tail that derives public `PQxy` and `PQ3` from `imPQ23x`: it is six cofactor multiplications and six secret-scalar multiplications (`delta`/`gamma`) through the scalar-multiplication path, not a separate EC primitive. `scalar multiplication total` merges the old `scalar_mul_ibz` and `scalar_mul_digit` rows, so total scalar-multiplication work in keygen is this row plus the public-key scalar-multiplication projection row. `theta image bounded biscalar`, `2-torsion PmQ bounded biscalar`, and `encrypt bounded biscalar` are bounded double-scalar multiplications at different protocol sites. The two endomorphism rows are whole basis-action stages; their lower-level EC primitive work is attributed separately in the overlap table below.
+Percentages are relative to the corresponding operation-total median.
+`scalar multiplication` combines every protocol-direct `ec_mul_ibz`, `ec_mul`,
+and `xMUL` call, including the public-key `PQxy/PQ3` projections and the
+decrypt delta multiplications. `double-scalar multiplication` combines the
+two endomorphism basis actions and every protocol-direct bounded biscalar
+call. `(2,2)-isogeny chain` combines `theta_chain_comput_strategy` and the six
+`theta_chain_eval_special_case` calls.
 
-| variant | op | bucket | cycles/op | op pct |
-|---|---|---|---:|---:|
-| `poke_lvl1` | keygen | represent_integer | 17443517.55 | 6.60% |
-| `poke_lvl1` | keygen | endomorphism action on 3-basis | 25360511.31 | 9.59% |
-| `poke_lvl1` | keygen | endomorphism action on 2-basis | 4881065.05 | 1.85% |
-| `poke_lvl1` | keygen | 3_isog_chain | 10759921.07 | 4.07% |
-| `poke_lvl1` | keygen | theta_chain_strategy | 26307984.78 | 9.95% |
-| `poke_lvl1` | keygen | theta_eval_special_6calls | 5000578.24 | 1.89% |
-| `poke_lvl1` | keygen | torsion_basis_35 | 11326259.90 | 4.28% |
-| `poke_lvl1` | keygen | ec_dlog_weil_35 | 61906554.52 | 23.42% |
-| `poke_lvl1` | keygen | theta image bounded biscalar | 13394622.76 | 5.07% |
-| `poke_lvl1` | keygen | 2-torsion PmQ bounded biscalar | 2101450.54 | 0.79% |
-| `poke_lvl1` | keygen | scalar multiplication total | 36001056.08 | 13.62% |
-| `poke_lvl1` | keygen | lift_basis_23C | 2015998.20 | 0.76% |
-| `poke_lvl1` | keygen | pubkey_PQxy_PQ3 scalar multiplication projections | 47586789.37 | 18.00% |
-| `poke_lvl1` | encrypt | 3_isog_chain | 26188750.97 | 41.64% |
-| `poke_lvl1` | encrypt | 2-torsion PmQ bounded biscalar | 4269822.50 | 6.79% |
-| `poke_lvl1` | encrypt | scalar multiplication total | 15759413.35 | 25.06% |
-| `poke_lvl1` | encrypt | encrypt scalar/mask derivation | 80349.91 | 0.13% |
-| `poke_lvl1` | encrypt | encrypt bounded biscalar | 16238701.12 | 25.82% |
-| `poke_lvl1` | encrypt | encrypt hash finalize | 325320.62 | 0.52% |
-| `poke_lvl1` | decrypt | theta_chain_strategy | 26089563.96 | 28.73% |
-| `poke_lvl1` | decrypt | theta_eval_special_6calls | 5008555.42 | 5.51% |
-| `poke_lvl1` | decrypt | torsion_basis_5 | 10106413.21 | 11.13% |
-| `poke_lvl1` | decrypt | ec_dlog_weil_5 | 13415287.71 | 14.77% |
-| `poke_lvl1` | decrypt | theta image bounded biscalar | 2547123.30 | 2.80% |
-| `poke_lvl1` | decrypt | 2-torsion PmQ bounded biscalar | 2099901.77 | 2.31% |
-| `poke_lvl1` | decrypt | scalar multiplication total | 19400686.70 | 21.36% |
-| `poke_lvl1` | decrypt | delta_hash_finalize | 11749518.40 | 12.94% |
-| `poke_lvl3` | keygen | represent_integer | 30841339.10 | 3.25% |
-| `poke_lvl3` | keygen | endomorphism action on 3-basis | 98709574.40 | 10.40% |
-| `poke_lvl3` | keygen | endomorphism action on 2-basis | 17590482.50 | 1.85% |
-| `poke_lvl3` | keygen | 3_isog_chain | 40639722.30 | 4.28% |
-| `poke_lvl3` | keygen | theta_chain_strategy | 98963126.70 | 10.43% |
-| `poke_lvl3` | keygen | theta_eval_special_6calls | 18086420.30 | 1.91% |
-| `poke_lvl3` | keygen | torsion_basis_35 | 39803436.60 | 4.19% |
-| `poke_lvl3` | keygen | ec_dlog_weil_35 | 234092309.70 | 24.66% |
-| `poke_lvl3` | keygen | theta image bounded biscalar | 49186868.40 | 5.18% |
-| `poke_lvl3` | keygen | 2-torsion PmQ bounded biscalar | 7795290.00 | 0.82% |
-| `poke_lvl3` | keygen | scalar multiplication total | 132805825.50 | 13.99% |
-| `poke_lvl3` | keygen | lift_basis_23C | 11168202.70 | 1.18% |
-| `poke_lvl3` | keygen | pubkey_PQxy_PQ3 scalar multiplication projections | 169123615.90 | 17.82% |
-| `poke_lvl3` | encrypt | 3_isog_chain | 98433116.40 | 42.64% |
-| `poke_lvl3` | encrypt | 2-torsion PmQ bounded biscalar | 16265918.50 | 7.05% |
-| `poke_lvl3` | encrypt | scalar multiplication total | 54973972.60 | 23.81% |
-| `poke_lvl3` | encrypt | encrypt scalar/mask derivation | 83729.20 | 0.04% |
-| `poke_lvl3` | encrypt | encrypt bounded biscalar | 58958827.20 | 25.54% |
-| `poke_lvl3` | encrypt | encrypt hash finalize | 2069012.50 | 0.90% |
-| `poke_lvl3` | decrypt | theta_chain_strategy | 96217591.10 | 27.01% |
-| `poke_lvl3` | decrypt | theta_eval_special_6calls | 16485802.90 | 4.63% |
-| `poke_lvl3` | decrypt | torsion_basis_5 | 48141305.90 | 13.51% |
-| `poke_lvl3` | decrypt | ec_dlog_weil_5 | 62855365.40 | 17.64% |
-| `poke_lvl3` | decrypt | theta image bounded biscalar | 9565356.30 | 2.68% |
-| `poke_lvl3` | decrypt | 2-torsion PmQ bounded biscalar | 7721162.10 | 2.17% |
-| `poke_lvl3` | decrypt | scalar multiplication total | 69528673.00 | 19.52% |
-| `poke_lvl3` | decrypt | delta_hash_finalize | 43733336.10 | 12.28% |
-| `poke_lvl5` | keygen | represent_integer | 52733292.00 | 2.70% |
-| `poke_lvl5` | keygen | endomorphism action on 3-basis | 199959608.20 | 10.26% |
-| `poke_lvl5` | keygen | endomorphism action on 2-basis | 34915729.40 | 1.79% |
-| `poke_lvl5` | keygen | 3_isog_chain | 81846906.40 | 4.20% |
-| `poke_lvl5` | keygen | theta_chain_strategy | 207468101.80 | 10.64% |
-| `poke_lvl5` | keygen | theta_eval_special_6calls | 37434576.60 | 1.92% |
-| `poke_lvl5` | keygen | torsion_basis_35 | 87463494.00 | 4.49% |
-| `poke_lvl5` | keygen | ec_dlog_weil_35 | 506559395.00 | 25.98% |
-| `poke_lvl5` | keygen | theta image bounded biscalar | 96938022.60 | 4.97% |
-| `poke_lvl5` | keygen | 2-torsion PmQ bounded biscalar | 15737585.60 | 0.81% |
-| `poke_lvl5` | keygen | scalar multiplication total | 268050345.80 | 13.75% |
-| `poke_lvl5` | keygen | lift_basis_23C | 25374201.80 | 1.30% |
-| `poke_lvl5` | keygen | pubkey_PQxy_PQ3 scalar multiplication projections | 334344444.20 | 17.15% |
-| `poke_lvl5` | encrypt | 3_isog_chain | 195941657.40 | 42.07% |
-| `poke_lvl5` | encrypt | 2-torsion PmQ bounded biscalar | 31466975.40 | 6.76% |
-| `poke_lvl5` | encrypt | scalar multiplication total | 114039278.40 | 24.49% |
-| `poke_lvl5` | encrypt | encrypt scalar/mask derivation | 99339.60 | 0.02% |
-| `poke_lvl5` | encrypt | encrypt bounded biscalar | 120156893.00 | 25.80% |
-| `poke_lvl5` | encrypt | encrypt hash finalize | 3947361.00 | 0.85% |
-| `poke_lvl5` | decrypt | theta_chain_strategy | 204350797.40 | 28.80% |
-| `poke_lvl5` | decrypt | theta_eval_special_6calls | 38637518.20 | 5.44% |
-| `poke_lvl5` | decrypt | torsion_basis_5 | 77692677.80 | 10.95% |
-| `poke_lvl5` | decrypt | ec_dlog_weil_5 | 131464859.40 | 18.53% |
-| `poke_lvl5` | decrypt | theta image bounded biscalar | 20338708.20 | 2.87% |
-| `poke_lvl5` | decrypt | 2-torsion PmQ bounded biscalar | 15087498.20 | 2.13% |
-| `poke_lvl5` | decrypt | scalar multiplication total | 134843946.20 | 19.00% |
-| `poke_lvl5` | decrypt | delta_hash_finalize | 83423459.20 | 11.76% |
+Each category is disjoint within an individual sample. Category medians are
+not generally additive, so `Covered subtotal` is computed by first summing
+the covered categories within each sample and then taking the median of those
+100 per-sample subtotals.
 
-### Scalar and Bounded-Biscalar Attribution
+| phase | category | median cycles/op | share |
+|---|---|---:|---:|
+| **KeyGen** | integer representation | 10861122.00 | 4.27% |
+|  | 3-isogeny chain | 10755824.00 | 4.23% |
+|  | (2,2)-isogeny chain | 30685985.50 | 12.06% |
+|  | torsion-basis generation | 9593499.00 | 3.77% |
+|  | Weil-pairing discrete logarithms | 60873570.50 | 23.92% |
+|  | double-scalar multiplication | 45071926.00 | 17.71% |
+|  | scalar multiplication | 82283103.00 | 32.33% |
+|  | lift-basis computation | 1756569.00 | 0.69% |
+|  | integer modular inversion | 41762.00 | 0.02% |
+|  | *Covered subtotal* | 254343785.00 | 99.93% |
+| **Encrypt** | 3-isogeny chain | 25514684.50 | 41.14% |
+|  | double-scalar multiplication | 19943036.50 | 32.16% |
+|  | scalar multiplication | 15314900.00 | 24.70% |
+|  | point normalization/inversion | 281124.00 | 0.45% |
+|  | integer modular inversion | 6954.00 | 0.01% |
+|  | hash/XOF | 11571.00 | 0.02% |
+|  | *Covered subtotal* | 61926153.50 | 99.86% |
+| **Decrypt** | (2,2)-isogeny chain | 30972061.50 | 34.71% |
+|  | torsion-basis generation | 9644552.00 | 10.81% |
+|  | Weil-pairing discrete logarithms | 13001802.00 | 14.57% |
+|  | double-scalar multiplication | 4225395.50 | 4.74% |
+|  | scalar multiplication | 30602920.00 | 34.30% |
+|  | point normalization/inversion | 282112.00 | 0.32% |
+|  | integer modular inversion | 21071.00 | 0.02% |
+|  | hash/XOF | 11058.00 | 0.01% |
+|  | *Covered subtotal* | 89197276.50 | 99.97% |
 
-This table makes the scalar/biscalar split explicit. `ordinary scalar total` is `scalar_mul_ibz_ec_mul + scalar_mul_digit_xmul`. The site-biscalar column is the protocol-site bucket: theta-image biscalar in keygen/decrypt and encrypt mask/kernel biscalar in encrypt. `bounded xDBLMUL primitive overlap` is the lower-level bounded-double-scalar primitive timer across its callers, including contributions from basis-action stages where applicable; it overlaps with the primary rows and is not additive.
+### Level-1 EC Weil-DLog Internal Profile
 
-| variant | op | ordinary scalar total | public-key scalar multiplication projections | site bounded biscalar | 2-torsion PmQ biscalar | bounded xDBLMUL primitive overlap |
-|---|---|---:|---:|---:|---:|---:|
-| `poke_lvl1` | keygen | 36001056.08 | 47586789.37 | 13394622.76 | 2101450.54 | 19674038.02 |
-| `poke_lvl1` | encrypt | 15759413.35 | - | 16238701.12 | 4269822.50 | 18985234.65 |
-| `poke_lvl1` | decrypt | 19400686.70 | - | 2547123.30 | 2099901.77 | 4017902.26 |
-| `poke_lvl3` | keygen | 132805825.50 | 169123615.90 | 49186868.40 | 7795290.00 | 70765024.50 |
-| `poke_lvl3` | encrypt | 54973972.60 | - | 58958827.20 | 16265918.50 | 66744484.90 |
-| `poke_lvl3` | decrypt | 69528673.00 | - | 9565356.30 | 7721162.10 | 13286538.60 |
-| `poke_lvl5` | keygen | 268050345.80 | 334344444.20 | 96938022.60 | 15737585.60 | 140453972.80 |
-| `poke_lvl5` | encrypt | 114039278.40 | - | 120156893.00 | 31466975.40 | 133732822.60 |
-| `poke_lvl5` | decrypt | 134843946.20 | - | 20338708.20 | 15087498.20 | 27704560.60 |
+This is a separate nested profile of the two protocol-direct
+`ec_dlog_weil_*` calls. It is not part of the additive baseline-category
+table above. Each call computes five `weil_odd` pairings containing ten
+monodromy calls and ten scalar biextension ladders; final scalar extraction is
+four finite-field discrete-log calls.
 
-### Dlog and `(2,2)` Share
-
-The theta row is the ref `(2,2)` isogeny boundary `theta_chain_strategy + 6 * theta_chain_eval_special_case`.
-
-| variant | keygen+decrypt | keygen_dlog35 | decrypt_dlog5 | dlog pct | keygen theta | decrypt theta | theta pct | dlog/theta |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `poke_lvl1` | 355164793.75 | 61906554.52 | 13415287.71 | 21.21% | 31308563.02 | 31098119.38 | 17.57% | 1.21x |
-| `poke_lvl3` | 1305518867.10 | 234092309.70 | 62855365.40 | 22.75% | 117049547.00 | 112703394.00 | 17.60% | 1.29x |
-| `poke_lvl5` | 2659089530.00 | 506559395.00 | 131464859.40 | 23.99% | 244902678.40 | 242988315.60 | 18.35% | 1.31x |
-
-### Dlog Internal Overlap
-
-Each `ec_dlog_weil_*` call computes 5 `weil_odd` pairings; those contain 10 monodromy calls and 10 scalar biextension ladder calls. The final scalar extraction is 4 `fp2_dlog_5e` or 4 `fp2_dlog_35` calls.
-
-| variant | op | dlog routine | dlog total | lift_basis | difference points | 5 weil_odd | 10 monodromy | 10 biext ladders | ratio/inv | fp2_dlog |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `poke_lvl1` | keygen | `ec_dlog_weil_35` | 61906554.52 | 1917162.78 | 112328.15 | 38864394.15 | 36119505.09 | 34435229.05 | 2626999.12 | 20850661.57 |
-| `poke_lvl1` | decrypt | `ec_dlog_weil_5` | 13415287.71 | 1937388.04 | 123422.41 | 9099680.71 | 6493969.21 | 4839523.90 | 2435388.99 | 2087922.78 |
-| `poke_lvl3` | keygen | `ec_dlog_weil_35` | 234092309.70 | 10639647.10 | 266604.20 | 142144784.50 | 128168572.20 | 119154791.40 | 13677188.50 | 80103283.80 |
-| `poke_lvl3` | decrypt | `ec_dlog_weil_5` | 62855365.40 | 11917416.60 | 283362.20 | 40068412.00 | 25622745.30 | 16927094.00 | 13371389.90 | 9535094.10 |
-| `poke_lvl5` | keygen | `ec_dlog_weil_35` | 506559395.00 | 23759614.00 | 540785.60 | 304634763.40 | 274215022.20 | 255171944.00 | 28893652.20 | 175817575.20 |
-| `poke_lvl5` | decrypt | `ec_dlog_weil_5` | 131464859.40 | 24680984.20 | 441888.00 | 83641014.60 | 53487399.60 | 35002530.20 | 28281595.60 | 20019943.40 |
-
-### EC Wrapper Overlap
-
-These rows attribute protocol work to common EC wrappers. They overlap with primary buckets such as endomorphism action, public-key scalar multiplication projections, ordinary scalar multiplication, dlog setup, theta-image biscalar multiplication, encryption bounded-biscalar work, and 2-torsion PmQ biscalar multiplication. In this ref POKE keygen/encrypt/decrypt path, the active double-scalar primitive is bounded xDBLMUL; unbounded `ec_biscalar_mul` and `ec_ladder3pt` did not register nonzero protocol-profile time. Treat this as primitive attribution, not extra time to add to the primary buckets.
-
-| variant | op | bounded xDBLMUL via biscalar | lift_basis wrapper | xMUL wrapper |
-|---|---|---:|---:|---:|
-| `poke_lvl1` | keygen | 19674038.02 | 8935401.01 | 83530438.21 |
-| `poke_lvl1` | encrypt | 18985234.65 | - | - |
-| `poke_lvl1` | decrypt | 4017902.26 | 3902774.12 | 11551714.01 |
-| `poke_lvl3` | keygen | 70765024.50 | 48737098.10 | 301878662.00 |
-| `poke_lvl3` | encrypt | 66744484.90 | - | - |
-| `poke_lvl3` | decrypt | 13286538.60 | 22939339.20 | 41509153.50 |
-| `poke_lvl5` | keygen | 140453972.80 | 107129231.60 | 602319071.20 |
-| `poke_lvl5` | encrypt | 133732822.60 | - | - |
-| `poke_lvl5` | decrypt | 27704560.60 | 48381366.60 | 81788719.40 |
+| phase | component | median cycles/op |
+|---|---|---:|
+| **KeyGen** | `ec_dlog_weil_35` total | 60873570.50 |
+|  | lift basis | 1761034.00 |
+|  | difference points | 96672.00 |
+|  | 5 Weil pairings | 38002334.50 |
+|  | 10 monodromy calls | 35373996.00 |
+|  | 10 biextension ladders | 33699827.50 |
+|  | ratio/inversion | 2253571.00 |
+|  | finite-field dlog | 20212093.00 |
+| **Decrypt** | `ec_dlog_weil_5` total | 13001802.00 |
+|  | lift basis | 1718455.00 |
+|  | difference points | 96900.00 |
+|  | 5 Weil pairings | 8698224.00 |
+|  | 10 monodromy calls | 6100178.00 |
+|  | 10 biextension ladders | 4478639.50 |
+|  | ratio/inversion | 2219656.00 |
+|  | finite-field dlog | 1885066.00 |

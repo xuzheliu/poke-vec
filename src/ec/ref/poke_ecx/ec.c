@@ -1,6 +1,5 @@
 #include "curve_extras.h"
 #include <ec_params.h>
-#include <poke_ref_profile.h>
 #include <assert.h>
 #include <stdio.h>
 
@@ -710,9 +709,6 @@ ec_ladder3pt(ec_point_t *R,
              ec_point_t const *PQ,
              ec_curve_t const *A)
 {
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_EC_LADDER3PT,
-    {
-
     // Curve constant in the form A24=(A+2C:4C)
     // ec_point_t A24;
     // fp2_add(&A24.z, &A->C, &A->C);
@@ -736,7 +732,6 @@ ec_ladder3pt(ec_point_t *R,
         };
     };
     copy_point(R, &X1);
-    });
 }
 
 void
@@ -2782,8 +2777,6 @@ lift_point_from_y_and_next(jac_point_t *S,
 void
 lift_basis(jac_point_t *P, jac_point_t *Q, ec_basis_t *B, ec_curve_t *E)
 {
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_EC_LIFT_BASIS,
-    {
     fp2_t inverses[2];
     fp2_copy(&inverses[0], &B->P.z);
     // fp2_copy(&inverses[1],&B->Q.z);
@@ -2829,7 +2822,6 @@ lift_basis(jac_point_t *P, jac_point_t *Q, ec_basis_t *B, ec_curve_t *E)
     fp2_sqr(&v1, &Q->z);
     fp2_mul(&Q->y, &Q->y, &v1);
     fp2_mul(&Q->x, &Q->x, &Q->z);
-    });
 }
 
 // WRAPPERS
@@ -2866,8 +2858,7 @@ ec_dbl_iter(ec_point_t *res, int n, ec_curve_t *curve, const ec_point_t *P)
 void
 ec_mul(ec_point_t *res, const ec_curve_t *curve, const digit_t *scalar, const ec_point_t *P)
 {
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_EC_MUL_XMUL,
-                          xMUL(res, P, scalar, curve));
+    xMUL(res, P, scalar, curve);
 }
 void
 ec_biscalar_mul(ec_point_t *res,
@@ -2876,8 +2867,7 @@ ec_biscalar_mul(ec_point_t *res,
                 const digit_t *scalarQ,
                 const ec_basis_t *PQ)
 {
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_EC_BISCALAR_XDBLMUL,
-                          xDBLMUL(res, &PQ->P, scalarP, &PQ->Q, scalarQ, &PQ->PmQ, curve));
+    xDBLMUL(res, &PQ->P, scalarP, &PQ->Q, scalarQ, &PQ->PmQ, curve);
 }
 
 int
@@ -2921,8 +2911,7 @@ ec_biscalar_mul_bounded(ec_point_t *res,
             ec_curve_normalize_A24(&E);
         }
         int ok;
-        POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_EC_BISCALAR_BOUNDED_XDBLMUL,
-                              ok = xDBLMUL_bounded(res, &PQ->P, scalarP, &PQ->Q, scalarQ, &PQ->PmQ, (const ec_curve_t *)&E, kbits));
+        ok = xDBLMUL_bounded(res, &PQ->P, scalarP, &PQ->Q, scalarQ, &PQ->PmQ, (const ec_curve_t *)&E, kbits);
         return ok;
     }
 }

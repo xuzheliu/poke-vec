@@ -9,6 +9,7 @@
 #include <quaternion.h>
 #include <theta_isogenies.h>
 #include <theta_structure.h>
+#include "hd-test-interface.h"
 #include <vec_layout.h>
 
 #include <inttypes.h>
@@ -3803,11 +3804,18 @@ bench_8x_from_2x_slots(const theta_point_2x51_t P[4], const theta_point_2x51_t I
     return (uint64_t)(cpucycles() - start);
 }
 
+#ifdef HD_TEST_BENCH
 int
-main(int argc, char **argv)
+hd_generic_bench(hd_bench_case_t which, int reps, int chain_reps)
+#else
+int
+hd_generic_correctness(void)
+#endif
 {
-    int reps = argc > 1 ? atoi(argv[1]) : 400;
-    int chain_reps = argc > 2 ? atoi(argv[2]) : (reps < 10 ? reps : 10);
+#ifndef HD_TEST_BENCH
+    const int reps = 1;
+    int chain_reps = 1;
+#endif
     theta_point_t P[EVAL_POINTS], I[EVAL_POINTS], ref[EVAL_POINTS], got[EVAL_POINTS];
     theta_couple_point_t mont_ref[EVAL_POINTS], mont_got[EVAL_POINTS];
     theta_point_t dbl_ref[4];
@@ -3846,6 +3854,7 @@ main(int argc, char **argv)
     pack_2x(&T8, T);
     pack_1x8(&D8, &D);
 
+#ifndef HD_TEST_BENCH
     pack_1x8(&N1, &A[0].null_point);
     if (!check_get_index_splitting_1x(&N1, &A[0].null_point)) {
         return 1;
@@ -4072,6 +4081,52 @@ main(int argc, char **argv)
     unpack_8x(got, O8);
     if (!compare_theta("8x", got, ref, EVAL_POINTS)) {
         return 1;
+    }
+
+#else
+    pack_1x8(&N1, &A[0].null_point);
+    pack_1x4(&N4, &A[0].null_point);
+    for (int batch = 0; batch < 4; batch++) {
+        pack_2x(&P2[batch], &P[2 * batch]);
+        pack_2x(&I2[batch], &I[2 * batch]);
+    }
+    for (int batch = 0; batch < 2; batch++) {
+        pack_4x(P4[batch], &P[4 * batch]);
+        pack_4x(I4[batch], &I[4 * batch]);
+        pack_4x2x1w(P4d[batch], &P[4 * batch]);
+        pack_4x2x1w(I4d[batch], &I[4 * batch]);
+    }
+    pack_8x(P8, P);
+    pack_8x(I8, I);
+    pack_dbl_precomp_2x(&A2_dual[0], &A2_null[0], &A[0]);
+    pack_dbl_precomp_2x(&A2_dual[1], &A2_null[1], &A[2]);
+    if (!make_opt_chain_fixture(&chain_fixture)) {
+        fprintf(stderr, "theta-chain benchmark fixture setup failed\n");
+        return 1;
+    }
+#endif
+
+#ifndef HD_TEST_BENCH
+    return 0;
+#else
+    if (which == HD_BENCH_THETA_CHAIN_CORE) {
+        const uint64_t cycles = bench_opt_theta_chain_compute1x(&chain_fixture, chain_reps);
+        printf("hd theta-chain-core avg %s: vector_compute1x=%.2f chain_reps=%d sink=%" PRIu64 "\n",
+               BENCH_UNITS, (double)cycles / (double)chain_reps, chain_reps, bench_sink);
+        return 0;
+    }
+    if (which == HD_BENCH_THETA_CHAIN_SAME_INPUT) {
+        const uint64_t ref_cycles = bench_ref_chain_strategy_six_eval(&chain_fixture, chain_reps);
+        const uint64_t vector_cycles =
+            bench_opt_theta_chain_prepare_compute1x_writeback(&chain_fixture, chain_reps);
+        const double ref_average = (double)ref_cycles / (double)chain_reps;
+        const double vector_average = (double)vector_cycles / (double)chain_reps;
+        printf("hd theta-chain-same-input avg %s: ref_strategy_6eval=%.2f vector_prepare_compute_writeback=%.2f speedup=%.2fx chain_reps=%d sink=%" PRIu64 "\n",
+               BENCH_UNITS, ref_average, vector_average, ref_average / vector_average, chain_reps, bench_sink);
+        return 0;
+    }
+    if (which != HD_BENCH_GENERIC) {
+        return 2;
     }
 
     uint64_t scalar_cycles = bench_scalar(P, I, reps);
@@ -4312,6 +4367,9 @@ main(int argc, char **argv)
            (double)codomain_1x4_3m4_cached_cycles / (double)codomain_1x8_cached_cycles,
            codomain_reps,
            bench_sink);
+    return 0;
+#endif
+#if 0
     printf("hd chain_compute avg %s: ref_strategy_6eval=%.2f opt_radix51_chain_plus_writeback=%.2f speedup_vs_ref_strategy_6eval=%.2fx chain_reps=%d sink=%" PRIu64 "\n",
            BENCH_UNITS,
            ref_chain_strategy_six_eval_avg,
@@ -4403,4 +4461,5 @@ main(int argc, char **argv)
            prepare_breakdown_reps,
            bench_sink);
     return 0;
+#endif
 }

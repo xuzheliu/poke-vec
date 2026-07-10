@@ -10,7 +10,6 @@
 #include <id2iso.h>
 #include <biextension.h>
 #include <fips202.h>
-#include <poke_ref_profile.h>
 
 int ibz_random_matrix(ibz_mat_2x2_t mat22, const ibz_t *modulus, shake256ctx *state) {
     ibz_t gcd, det;
@@ -65,47 +64,39 @@ int eval_dimtwo_isog(theta_chain_t *phi, ibz_t *q, ec_basis_t *evalPQ, ec_basis_
 
     input_points.P1 = PQ->P;
     ec_set_zero(&input_points.P2);
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_THETA_EVAL_SPECIAL,
-                          theta_chain_eval_special_case(&output_points, phi, &input_points, E01));
+    theta_chain_eval_special_case(&output_points, phi, &input_points, E01);
     copy_point(&imP, &output_points.P1);
 
     input_points.P1 = PQ->Q;
     ec_set_zero(&input_points.P2);
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_THETA_EVAL_SPECIAL,
-                          theta_chain_eval_special_case(&output_points, phi, &input_points, E01));
+    theta_chain_eval_special_case(&output_points, phi, &input_points, E01);
     copy_point(&imQ, &output_points.P1);
 
     input_points.P1 = PQ->PmQ;
     ec_set_zero(&input_points.P2);
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_THETA_EVAL_SPECIAL,
-                          theta_chain_eval_special_case(&output_points, phi, &input_points, E01));
+    theta_chain_eval_special_case(&output_points, phi, &input_points, E01);
     copy_point(&imPQ, &output_points.P1);
 
     ec_basis_t RS;
     if (is_five) {
-        POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_TORSION_BASIS_5,
-                              ec_curve_to_basis_5(&RS, &E01->E2));
+        ec_curve_to_basis_5(&RS, &E01->E2);
     } else {
-        POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_TORSION_BASIS_35,
-                              ec_curve_to_basis_35(&RS, &E01->E2));
+        ec_curve_to_basis_35(&RS, &E01->E2);
     }
 
     input_points.P2 = RS.P;
     ec_set_zero(&input_points.P1);
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_THETA_EVAL_SPECIAL,
-                          theta_chain_eval_special_case(&output_points, phi, &input_points, E01));
+    theta_chain_eval_special_case(&output_points, phi, &input_points, E01);
     copy_point(&imR, &output_points.P1);
 
     input_points.P2 = RS.Q;
     ec_set_zero(&input_points.P1);
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_THETA_EVAL_SPECIAL,
-                          theta_chain_eval_special_case(&output_points, phi, &input_points, E01));
+    theta_chain_eval_special_case(&output_points, phi, &input_points, E01);
     copy_point(&imS, &output_points.P1);
 
     input_points.P2 = RS.PmQ;
     ec_set_zero(&input_points.P1);
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_THETA_EVAL_SPECIAL,
-                          theta_chain_eval_special_case(&output_points, phi, &input_points, E01));
+    theta_chain_eval_special_case(&output_points, phi, &input_points, E01);
     copy_point(&imRS, &output_points.P1);
 
     ec_basis_t imRS_basis;
@@ -125,12 +116,9 @@ int eval_dimtwo_isog(theta_chain_t *phi, ibz_t *q, ec_basis_t *evalPQ, ec_basis_
 
     if (is_five) {
         const int nwords = (TORSION_CPOWER_BYTES * 8 + RADIX) / RADIX;
-        POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_WEIL_5,
-                              ec_dlog_weil_5(x1, x2, x3, x4, &imRS_basis, &imPQ_basis, &phi->codomain.E1));
-        POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_BISCALAR_DIMTWO,
-                              ec_biscalar_mul_bounded(&evalPQ->P, &E01->E2, x1, x2, &RS, TORSION_CPOWER_BYTES * 8));
-        POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_BISCALAR_DIMTWO,
-                              ec_biscalar_mul_bounded(&evalPQ->Q, &E01->E2, x3, x4, &RS, TORSION_CPOWER_BYTES * 8));
+        ec_dlog_weil_5(x1, x2, x3, x4, &imRS_basis, &imPQ_basis, &phi->codomain.E1);
+        ec_biscalar_mul_bounded(&evalPQ->P, &E01->E2, x1, x2, &RS, TORSION_CPOWER_BYTES * 8);
+        ec_biscalar_mul_bounded(&evalPQ->Q, &E01->E2, x3, x4, &RS, TORSION_CPOWER_BYTES * 8);
         mp_add(x5, x1, FIVEpF, nwords);
         mp_sub(t, x5, x3, nwords);
         if (mp_compare(t, FIVEpF, nwords) != -1) {
@@ -146,17 +134,13 @@ int eval_dimtwo_isog(theta_chain_t *phi, ibz_t *q, ec_basis_t *evalPQ, ec_basis_
         } else {
             memcpy(x6, t, NWORDS_ORDER * RADIX / 8);
         }
-        POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_BISCALAR_DIMTWO,
-                              ec_biscalar_mul_bounded(&evalPQ->PmQ, &E01->E2, x5, x6, &RS, TORSION_CPOWER_BYTES * 8));
+        ec_biscalar_mul_bounded(&evalPQ->PmQ, &E01->E2, x5, x6, &RS, TORSION_CPOWER_BYTES * 8);
 
     } else {
         const int nwords = (TORSION_3CPOWER_BYTES * 8 + RADIX) / RADIX;
-        POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_WEIL_35,
-                              ec_dlog_weil_35(x1, x2, x3, x4, &imRS_basis, &imPQ_basis, &phi->codomain.E1));
-        POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_BISCALAR_DIMTWO,
-                              ec_biscalar_mul_bounded(&evalPQ->P, &E01->E2, x1, x2, &RS, TORSION_3CPOWER_BYTES * 8));
-        POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_BISCALAR_DIMTWO,
-                              ec_biscalar_mul_bounded(&evalPQ->Q, &E01->E2, x3, x4, &RS, TORSION_3CPOWER_BYTES * 8));
+        ec_dlog_weil_35(x1, x2, x3, x4, &imRS_basis, &imPQ_basis, &phi->codomain.E1);
+        ec_biscalar_mul_bounded(&evalPQ->P, &E01->E2, x1, x2, &RS, TORSION_3CPOWER_BYTES * 8);
+        ec_biscalar_mul_bounded(&evalPQ->Q, &E01->E2, x3, x4, &RS, TORSION_3CPOWER_BYTES * 8);
         mp_add(x5, x1, THREE_FIVE_pF, nwords);
         mp_sub(t, x5, x3, nwords);
         
@@ -174,8 +158,7 @@ int eval_dimtwo_isog(theta_chain_t *phi, ibz_t *q, ec_basis_t *evalPQ, ec_basis_
             memcpy(x6, t, NWORDS_ORDER * RADIX / 8);
         }
 
-        POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_BISCALAR_DIMTWO,
-                              ec_biscalar_mul_bounded(&evalPQ->PmQ, &E01->E2, x5, x6, &RS, TORSION_3CPOWER_BYTES * 8));
+        ec_biscalar_mul_bounded(&evalPQ->PmQ, &E01->E2, x5, x6, &RS, TORSION_3CPOWER_BYTES * 8);
     }
 
     return 1;
@@ -185,8 +168,6 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ibz_t q, alpha, beta, gamma, delta, rhs, deg;
     ibz_t A, q_bound;
     ec_point_t pointT;
-
-    POKE_REF_PROFILE_BEGIN(POKE_REF_PROFILE_OP_KEYGEN);
 
     ibz_init(&q); ibz_init(&alpha); ibz_init(&beta);
     ibz_init(&gamma); ibz_init(&delta); ibz_init(&rhs); ibz_init(&deg);
@@ -223,12 +204,8 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
 
     quat_alg_elem_t tau;
     quat_alg_elem_init(&tau);
-    int represent_ok;
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_REPRESENT_INTEGER,
-                          represent_ok = represent_integer(&tau, &rhs, &QUATALG_PINFTY));
-    if(represent_ok == 0) {
+    if(represent_integer(&tau, &rhs, &QUATALG_PINFTY) == 0) {
         printf("Failed to represent integer in non-diagonal form\n");
-        POKE_REF_PROFILE_CANCEL();
         return 1;
     }
     ec_basis_t E0_two, E0_three, E0_five;
@@ -239,10 +216,8 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     copy_point(&E0_three.Q, &BASIS_THREE.Q);
     copy_point(&E0_three.PmQ, &BASIS_THREE.PmQ);
 
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_ENDOMORPHISM_THREE_BASIS,
-                          endomorphism_application_three_basis(&E0_three, &curve, &tau, POWER_OF_3));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_ENDOMORPHISM_EVEN_BASIS,
-                          endomorphism_application_even_basis(&E0_two, &curve, &tau, POWER_OF_2));
+    endomorphism_application_three_basis(&E0_three, &curve, &tau, POWER_OF_3);
+    endomorphism_application_even_basis(&E0_two, &curve, &tau, POWER_OF_2);
     quat_alg_elem_finalize(&tau);
 
     ec_point_t kernel_point;
@@ -254,14 +229,11 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ibz_init(&remainder);
     ibz_div(&three_m1_order, &remainder, &TORSION_PLUS_3POWER, &ibz_const_three);
     ec_point_t test_point;
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR_MUL_IBZ,
-                          ec_mul_ibz(&test_point, &curve, &three_m1_order, &E0_three.P));
+    ec_mul_ibz(&test_point, &curve, &three_m1_order, &E0_three.P);
     if (ec_is_zero(&test_point)) {
-        POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR_MUL_IBZ,
-                              ec_mul_ibz(&test_point, &curve, &three_m1_order, &E0_three.Q));
+        ec_mul_ibz(&test_point, &curve, &three_m1_order, &E0_three.Q);
         if (ec_is_zero(&test_point)) {
             printf("invalid 3^b-torsion points\n");
-            POKE_REF_PROFILE_CANCEL();
             return 1;
         }
         copy_point(&isog.ker_plus, &E0_three.Q);
@@ -277,8 +249,7 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     }
     ec_curve_t E1;
 
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_THREE_ISOG_CHAIN,
-                          ec_eval_three(&E1, &isog, (ec_point_t *)&E0_two, 3));
+    ec_eval_three(&E1, &isog, (ec_point_t *)&E0_two, 3);
 
     // Evaluating the theta-based 2-dim isogeny
     theta_couple_curve_t E01;
@@ -290,30 +261,23 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     copy_point(&T1.P1, &BASIS_EVEN.P);
     copy_point(&T2.P1, &BASIS_EVEN.Q);
     copy_point(&T1m2.P1, &BASIS_EVEN.PmQ);
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR_MUL_IBZ,
-                          ec_mul_ibz(&T1.P1, &curve, &q, &T1.P1));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR_MUL_IBZ,
-                          ec_mul_ibz(&T2.P1, &curve, &q, &T2.P1));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR_MUL_IBZ,
-                          ec_mul_ibz(&T1m2.P1, &curve, &q, &T1m2.P1));
+    ec_mul_ibz(&T1.P1, &curve, &q, &T1.P1);
+    ec_mul_ibz(&T2.P1, &curve, &q, &T2.P1);
+    ec_mul_ibz(&T1m2.P1, &curve, &q, &T1m2.P1);
 
     ibz_t inverse;
     ibz_init(&inverse);
     ibz_invmod(&inverse, &TORSION_PLUS_3POWER, &TORSION_PLUS_2POWER);
 
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR_MUL_IBZ,
-                          ec_mul_ibz(&E0_two.P, &E1, &inverse, &E0_two.P));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR_MUL_IBZ,
-                          ec_mul_ibz(&E0_two.Q, &E1, &inverse, &E0_two.Q));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR_MUL_IBZ,
-                          ec_mul_ibz(&E0_two.PmQ, &E1, &inverse, &E0_two.PmQ));
+    ec_mul_ibz(&E0_two.P, &E1, &inverse, &E0_two.P);
+    ec_mul_ibz(&E0_two.Q, &E1, &inverse, &E0_two.Q);
+    ec_mul_ibz(&E0_two.PmQ, &E1, &inverse, &E0_two.PmQ);
 
     T1.P2 = E0_two.P;
     T2.P2 = E0_two.Q;
     T1m2.P2 = E0_two.PmQ;
 
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_THETA_CHAIN_STRATEGY,
-                          theta_chain_comput_strategy(&hd_isog, POWER_OF_2 - 2, &E01, &T1, &T2, &T1m2, strategies[2], 1));
+    theta_chain_comput_strategy(&hd_isog, POWER_OF_2 - 2, &E01, &T1, &T2, &T1m2, strategies[2], 1);
 
     // Point evaluation via 2-dim isogeny
     jac_point_t P, Q, R, S, X, Y, T;
@@ -330,10 +294,8 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     copy_point(&E0_five.PmQ, &BASIS_C.PmQ);
 
     // lift_basis(&P, &Q, &E0_two, &curve);
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_LIFT_BASIS_23C,
-                          lift_basis(&R, &S, &E0_three, &curve));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_LIFT_BASIS_23C,
-                          lift_basis(&X, &Y, &E0_five, &curve));
+    lift_basis(&R, &S, &E0_three, &curve);
+    lift_basis(&X, &Y, &E0_five, &curve);
 
     // P23x = R + X and Q23x = S + Y //这部分是否可以直接保存六个点 不算R+X S+Y的像点 直接算R,S,X,Y的像点 可以省掉两次fp2_sqrt的成本大约1M cycles
     jac_point_t P23x, Q23x, PmQ23x;
@@ -354,43 +316,28 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ibz_init(&cofactor);
     ibz_invmod(&cofactor, &TORSION_PLUS_23POWER, &TORSION_PLUS_CPOWER);
     ibz_mul(&cofactor, &cofactor, &TORSION_PLUS_23POWER);
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_PUBKEY_PROJECTIONS,
-                          ec_mul_ibz(&pk->PQxy.P, &E01.E2, &cofactor, &imPQ23x.P));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_PUBKEY_PROJECTIONS,
-                          ec_mul_ibz(&pk->PQxy.P, &E01.E2, &delta, &pk->PQxy.P));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_PUBKEY_PROJECTIONS,
-                          ec_mul_ibz(&pk->PQxy.Q, &E01.E2, &cofactor, &imPQ23x.Q));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_PUBKEY_PROJECTIONS,
-                          ec_mul_ibz(&pk->PQxy.Q, &E01.E2, &delta, &pk->PQxy.Q));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_PUBKEY_PROJECTIONS,
-                          ec_mul_ibz(&pk->PQxy.PmQ, &E01.E2, &cofactor, &imPQ23x.PmQ));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_PUBKEY_PROJECTIONS,
-                          ec_mul_ibz(&pk->PQxy.PmQ, &E01.E2, &delta, &pk->PQxy.PmQ));
+    ec_mul_ibz(&pk->PQxy.P, &E01.E2, &cofactor, &imPQ23x.P);
+    ec_mul_ibz(&pk->PQxy.P, &E01.E2, &delta, &pk->PQxy.P);
+    ec_mul_ibz(&pk->PQxy.Q, &E01.E2, &cofactor, &imPQ23x.Q);
+    ec_mul_ibz(&pk->PQxy.Q, &E01.E2, &delta, &pk->PQxy.Q);
+    ec_mul_ibz(&pk->PQxy.PmQ, &E01.E2, &cofactor, &imPQ23x.PmQ);
+    ec_mul_ibz(&pk->PQxy.PmQ, &E01.E2, &delta, &pk->PQxy.PmQ);
 
     // Compute P2, Q2
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR_MUL_DIGIT,
-                          ec_mul(&pk->PQ2.P, &E01.E2, sk->alpha, &tmp_basis.P));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR_MUL_DIGIT,
-                          ec_mul(&pk->PQ2.Q, &E01.E2, sk->beta, &tmp_basis.Q));
+    ec_mul(&pk->PQ2.P, &E01.E2, sk->alpha, &tmp_basis.P);
+    ec_mul(&pk->PQ2.Q, &E01.E2, sk->beta, &tmp_basis.Q);
     xADD(&tmp_basis.PmQ, &tmp_basis.P, &tmp_basis.Q, &tmp_basis.PmQ);
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_BISCALAR_2TORSION,
-                          ec_biscalar_mul_bounded(&pk->PQ2.PmQ, &E01.E2, sk->alpha, sk->beta, &tmp_basis, TORSION_2POWER_BYTES * 8));
+    ec_biscalar_mul_bounded(&pk->PQ2.PmQ, &E01.E2, sk->alpha, sk->beta, &tmp_basis, TORSION_2POWER_BYTES * 8);
 
     // Compute P3, Q3
     ibz_invmod(&cofactor, &TORSION_PLUS_2CPOWER, &TORSION_PLUS_3POWER);
     ibz_mul(&cofactor, &cofactor, &TORSION_PLUS_2CPOWER);
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_PUBKEY_PROJECTIONS,
-                          ec_mul_ibz(&pk->PQ3.P, &E01.E2, &cofactor, &imPQ23x.P));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_PUBKEY_PROJECTIONS,
-                          ec_mul_ibz(&pk->PQ3.P, &E01.E2, &gamma, &pk->PQ3.P));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_PUBKEY_PROJECTIONS,
-                          ec_mul_ibz(&pk->PQ3.Q, &E01.E2, &cofactor, &imPQ23x.Q));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_PUBKEY_PROJECTIONS,
-                          ec_mul_ibz(&pk->PQ3.Q, &E01.E2, &gamma, &pk->PQ3.Q));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_PUBKEY_PROJECTIONS,
-                          ec_mul_ibz(&pk->PQ3.PmQ, &E01.E2, &cofactor, &imPQ23x.PmQ));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_PUBKEY_PROJECTIONS,
-                          ec_mul_ibz(&pk->PQ3.PmQ, &E01.E2, &gamma, &pk->PQ3.PmQ));
+    ec_mul_ibz(&pk->PQ3.P, &E01.E2, &cofactor, &imPQ23x.P);
+    ec_mul_ibz(&pk->PQ3.P, &E01.E2, &gamma, &pk->PQ3.P);
+    ec_mul_ibz(&pk->PQ3.Q, &E01.E2, &cofactor, &imPQ23x.Q);
+    ec_mul_ibz(&pk->PQ3.Q, &E01.E2, &gamma, &pk->PQ3.Q);
+    ec_mul_ibz(&pk->PQ3.PmQ, &E01.E2, &cofactor, &imPQ23x.PmQ);
+    ec_mul_ibz(&pk->PQ3.PmQ, &E01.E2, &gamma, &pk->PQ3.PmQ);
 
     pk->EA = E01.E2;
 
@@ -407,7 +354,6 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ibz_finalize(&deg);
     ibz_finalize(&A);
     ibz_finalize(&q_bound);
-    POKE_REF_PROFILE_END(POKE_REF_PROFILE_OP_KEYGEN);
     return 1; 
 }
 
@@ -423,8 +369,6 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     digit_t beta_scalar[NWORDS_ORDER] = {0}, omega_scalar[NWORDS_ORDER] = {0}, omega_inv_scalar[NWORDS_ORDER] = {0}, one_scalar[NWORDS_ORDER] = {1};
     digit_t mask_xy_scalar[6][NWORDS_ORDER] = {0};
 
-    POKE_REF_PROFILE_BEGIN(POKE_REF_PROFILE_OP_ENCRYPT);
-
     ibz_init(&beta);
     ibz_init(&omega);
     ibz_init(&omega_inv);
@@ -432,35 +376,33 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     ibz_init(&A);
     ibz_mat_2x2_init(&mask_xy);
 
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_ENCRYPT_SCALAR_MASKS,
-        ibz_div_2exp(&A, &TORSION_PLUS_2POWER, 2);
-        if (seed != NULL) {
-            shake256_absorb(&state, seed, seed_len);
-            ibz_random_unit(&beta, &TORSION_PLUS_3POWER, &state);
-            ibz_random_unit(&omega, &A, &state);
-            ibz_random_matrix(mask_xy, &TORSION_PLUS_CPOWER, &state);
-            shake256_ctx_release(&state);
-        }
-        else {
-            ibz_random_unit(&beta, &TORSION_PLUS_3POWER, NULL);
-            ibz_random_unit(&omega, &A, NULL);
-            ibz_random_matrix(mask_xy, &TORSION_PLUS_CPOWER, NULL);
-        }
-        ibz_invmod(&omega_inv, &omega, &A);
-        ibz_to_digits(omega_scalar, &omega);
-        ibz_to_digits(omega_inv_scalar, &omega_inv);
-        ibz_to_digits(beta_scalar, &beta);
+    ibz_div_2exp(&A, &TORSION_PLUS_2POWER, 2);
+    if (seed != NULL) {
+        shake256_absorb(&state, seed, seed_len);
+        ibz_random_unit(&beta, &TORSION_PLUS_3POWER, &state);
+        ibz_random_unit(&omega, &A, &state);
+        ibz_random_matrix(mask_xy, &TORSION_PLUS_CPOWER, &state);
+        shake256_ctx_release(&state);
+    }
+    else {
+        ibz_random_unit(&beta, &TORSION_PLUS_3POWER, NULL);
+        ibz_random_unit(&omega, &A, NULL);
+        ibz_random_matrix(mask_xy, &TORSION_PLUS_CPOWER, NULL);
+    }
+    ibz_invmod(&omega_inv, &omega, &A);
+    ibz_to_digits(omega_scalar, &omega);
+    ibz_to_digits(omega_inv_scalar, &omega_inv);
+    ibz_to_digits(beta_scalar, &beta);
 
-        for(int i = 0; i < 4; i++) {
-            ibz_to_digits(mask_xy_scalar[i], &mask_xy[i / 2][i % 2]);
-        }
-        ibz_sub(&TT, &mask_xy[0][0], &mask_xy[1][0]);
-        ibz_mod(&TT, &TT, &TORSION_PLUS_CPOWER);
-        ibz_to_digits(mask_xy_scalar[4], &TT);
-        ibz_sub(&TT, &mask_xy[0][1], &mask_xy[1][1]);
-        ibz_mod(&TT, &TT, &TORSION_PLUS_CPOWER);
-        ibz_to_digits(mask_xy_scalar[5], &TT);
-    );
+    for(int i = 0; i < 4; i++) {
+        ibz_to_digits(mask_xy_scalar[i], &mask_xy[i / 2][i % 2]);
+    }
+    ibz_sub(&TT, &mask_xy[0][0], &mask_xy[1][0]);
+    ibz_mod(&TT, &TT, &TORSION_PLUS_CPOWER);
+    ibz_to_digits(mask_xy_scalar[4], &TT);
+    ibz_sub(&TT, &mask_xy[0][1], &mask_xy[1][1]);
+    ibz_mod(&TT, &TT, &TORSION_PLUS_CPOWER);
+    ibz_to_digits(mask_xy_scalar[5], &TT);
 
     copy_point(&E0_two.P, &BASIS_EVEN.P);
     copy_point(&E0_two.Q, &BASIS_EVEN.Q);
@@ -484,33 +426,25 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     }
     ec_set_zero(&isogB.ker_minus);
     // kernel = P + beta * Q
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_ENCRYPT_BOUNDED_BISCALAR,
-                          ec_biscalar_mul_bounded(&isogB.ker_plus, &isogB.curve, one_scalar, beta_scalar, &BASIS_THREE, TORSION_3POWER_BYTES * 8));
+    ec_biscalar_mul_bounded(&isogB.ker_plus, &isogB.curve, one_scalar, beta_scalar, &BASIS_THREE, TORSION_3POWER_BYTES * 8);
     
     eval_basis[0] = E0_two;
     eval_basis[1] = E0_xy;
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_THREE_ISOG_CHAIN,
-                          ec_eval_three(&EB, &isogB, (ec_point_t*)eval_basis, 6));
+    ec_eval_three(&EB, &isogB, (ec_point_t*)eval_basis, 6);
     E0_two = eval_basis[0];
     E0_xy = eval_basis[1];
 
     ct->EB = EB;
 
     // Masking evaluated basis points
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR_MUL_DIGIT,
-                          xMUL(&ct->PQ2_B.P, &E0_two.P, omega_scalar, &EB));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR_MUL_DIGIT,
-                          xMUL(&ct->PQ2_B.Q, &E0_two.Q, omega_inv_scalar, &EB));
+    xMUL(&ct->PQ2_B.P, &E0_two.P, omega_scalar, &EB);
+    xMUL(&ct->PQ2_B.Q, &E0_two.Q, omega_inv_scalar, &EB);
     xADD(&E0_two.PmQ, &E0_two.P, &E0_two.Q, &E0_two.PmQ);
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_BISCALAR_2TORSION,
-                          ec_biscalar_mul_bounded(&ct->PQ2_B.PmQ, &EB, omega_scalar, omega_inv_scalar, &E0_two, TORSION_2POWER_BYTES * 8));
+    ec_biscalar_mul_bounded(&ct->PQ2_B.PmQ, &EB, omega_scalar, omega_inv_scalar, &E0_two, TORSION_2POWER_BYTES * 8);
 
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_ENCRYPT_BOUNDED_BISCALAR,
-                          ec_biscalar_mul_bounded(&ct->PQxy_B.P, &EB, mask_xy_scalar[0], mask_xy_scalar[1], &E0_xy, TORSION_2POWER_BYTES * 8));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_ENCRYPT_BOUNDED_BISCALAR,
-                          ec_biscalar_mul_bounded(&ct->PQxy_B.Q, &EB, mask_xy_scalar[2], mask_xy_scalar[3], &E0_xy, TORSION_2POWER_BYTES * 8));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_ENCRYPT_BOUNDED_BISCALAR,
-                          ec_biscalar_mul_bounded(&ct->PQxy_B.PmQ, &EB, mask_xy_scalar[4], mask_xy_scalar[5], &E0_xy, TORSION_2POWER_BYTES * 8));
+    ec_biscalar_mul_bounded(&ct->PQxy_B.P, &EB, mask_xy_scalar[0], mask_xy_scalar[1], &E0_xy, TORSION_2POWER_BYTES * 8);
+    ec_biscalar_mul_bounded(&ct->PQxy_B.Q, &EB, mask_xy_scalar[2], mask_xy_scalar[3], &E0_xy, TORSION_2POWER_BYTES * 8);
+    ec_biscalar_mul_bounded(&ct->PQxy_B.PmQ, &EB, mask_xy_scalar[4], mask_xy_scalar[5], &E0_xy, TORSION_2POWER_BYTES * 8);
 
     // Compute the isogeny EA -> EAB
     isogB_prime.curve = pk->EA;
@@ -520,59 +454,49 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     }
     ec_set_zero(&isogB_prime.ker_minus);
     // kernel = P + beta * Q
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_ENCRYPT_BOUNDED_BISCALAR,
-                          ec_biscalar_mul_bounded(&isogB_prime.ker_plus, &isogB_prime.curve, one_scalar, beta_scalar, &pk->PQ3, TORSION_3POWER_BYTES * 8));
+    ec_biscalar_mul_bounded(&isogB_prime.ker_plus, &isogB_prime.curve, one_scalar, beta_scalar, &pk->PQ3, TORSION_3POWER_BYTES * 8);
 
     eval_basis[0] = EA_two;
     eval_basis[1] = EA_xy;
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_THREE_ISOG_CHAIN,
-                          ec_eval_three(&EAB, &isogB_prime, (ec_point_t*)eval_basis, 6));
+    ec_eval_three(&EAB, &isogB_prime, (ec_point_t*)eval_basis, 6);
     EA_two = eval_basis[0];
     EA_xy = eval_basis[1];
 
     ct->EAB = EAB;
 
     // Masking evaluated basis points
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR_MUL_DIGIT,
-                          xMUL(&ct->PQ2_AB.P, &EA_two.P, omega_scalar, &EAB));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR_MUL_DIGIT,
-                          xMUL(&ct->PQ2_AB.Q, &EA_two.Q, omega_inv_scalar, &EAB));
+    xMUL(&ct->PQ2_AB.P, &EA_two.P, omega_scalar, &EAB);
+    xMUL(&ct->PQ2_AB.Q, &EA_two.Q, omega_inv_scalar, &EAB);
     xADD(&EA_two.PmQ, &EA_two.P, &EA_two.Q, &EA_two.PmQ);
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_BISCALAR_2TORSION,
-                          ec_biscalar_mul_bounded(&ct->PQ2_AB.PmQ, &EAB, omega_scalar, omega_inv_scalar, &EA_two, TORSION_2POWER_BYTES * 8));
+    ec_biscalar_mul_bounded(&ct->PQ2_AB.PmQ, &EAB, omega_scalar, omega_inv_scalar, &EA_two, TORSION_2POWER_BYTES * 8);
 
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_ENCRYPT_BOUNDED_BISCALAR,
-                          ec_biscalar_mul_bounded(&EAB_xy.P, &EAB, mask_xy_scalar[0], mask_xy_scalar[1], &EA_xy, TORSION_CPOWER_BYTES * 8));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_ENCRYPT_BOUNDED_BISCALAR,
-                          ec_biscalar_mul_bounded(&EAB_xy.Q, &EAB, mask_xy_scalar[2], mask_xy_scalar[3], &EA_xy, TORSION_CPOWER_BYTES * 8));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_ENCRYPT_BOUNDED_BISCALAR,
-                          ec_biscalar_mul_bounded(&EAB_xy.PmQ, &EAB, mask_xy_scalar[4], mask_xy_scalar[5], &EA_xy, TORSION_CPOWER_BYTES * 8));
+    ec_biscalar_mul_bounded(&EAB_xy.P, &EAB, mask_xy_scalar[0], mask_xy_scalar[1], &EA_xy, TORSION_CPOWER_BYTES * 8);
+    ec_biscalar_mul_bounded(&EAB_xy.Q, &EAB, mask_xy_scalar[2], mask_xy_scalar[3], &EA_xy, TORSION_CPOWER_BYTES * 8);
+    ec_biscalar_mul_bounded(&EAB_xy.PmQ, &EAB, mask_xy_scalar[4], mask_xy_scalar[5], &EA_xy, TORSION_CPOWER_BYTES * 8);
 
     // TODO : ct <- SHA256(EAB_xy.P || EAB_xy.Q) xor m
     unsigned char hash_input[4 * NWORDS_FIELD * RADIX / 8] = {0};
     unsigned char hash_output[32] = {0};
 
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_ENCRYPT_HASH_FINALIZE,
-        ec_normalize_point(&EAB_xy.P);
-        ec_normalize_point(&EAB_xy.Q);
+    ec_normalize_point(&EAB_xy.P);
+    ec_normalize_point(&EAB_xy.Q);
 
-        memcpy(hash_input, &EAB_xy.P.x.re[0], NWORDS_FIELD * RADIX / 8);
-        memcpy(hash_input + NWORDS_FIELD * RADIX / 8, &EAB_xy.P.x.im[0], NWORDS_FIELD * RADIX / 8);
-        memcpy(hash_input + 2 * NWORDS_FIELD * RADIX / 8, &EAB_xy.Q.x.re[0], NWORDS_FIELD * RADIX / 8);
-        memcpy(hash_input + 3 * NWORDS_FIELD * RADIX / 8, &EAB_xy.Q.x.im[0], NWORDS_FIELD * RADIX / 8);
+    memcpy(hash_input, &EAB_xy.P.x.re[0], NWORDS_FIELD * RADIX / 8);
+    memcpy(hash_input + NWORDS_FIELD * RADIX / 8, &EAB_xy.P.x.im[0], NWORDS_FIELD * RADIX / 8);
+    memcpy(hash_input + 2 * NWORDS_FIELD * RADIX / 8, &EAB_xy.Q.x.re[0], NWORDS_FIELD * RADIX / 8);
+    memcpy(hash_input + 3 * NWORDS_FIELD * RADIX / 8, &EAB_xy.Q.x.im[0], NWORDS_FIELD * RADIX / 8);
 
-        SHAKE256(hash_output, sizeof(hash_output), hash_input, sizeof(hash_input));
+    SHAKE256(hash_output, sizeof(hash_output), hash_input, sizeof(hash_input));
 
-        // ct->ct = m xor hash_output
-        memset(ct->ct, 0, sizeof(ct->ct));
-        for (size_t i = 0; i < 32; i++) {
-            if (i >= m_len) {
-                ct->ct[i] = hash_output[i];
-            } else {
-                ct->ct[i] = m[i] ^ hash_output[i];
-            }
+    // ct->ct = m xor hash_output
+    memset(ct->ct, 0, sizeof(ct->ct));
+    for (size_t i = 0; i < 32; i++) {
+        if (i >= m_len) {
+            ct->ct[i] = hash_output[i];
+        } else {
+            ct->ct[i] = m[i] ^ hash_output[i];
         }
-    );
+    }
 
     ibz_mat_2x2_finalize(&mask_xy);
     ibz_finalize(&TT);
@@ -580,7 +504,6 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     ibz_finalize(&beta);
     ibz_finalize(&omega);
     ibz_finalize(&omega_inv);
-    POKE_REF_PROFILE_END(POKE_REF_PROFILE_OP_ENCRYPT);
     return 1;
 }
 
@@ -594,8 +517,6 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
     ec_basis_t eval_points, PQ2_AB;
     ibz_t alpha_inv, beta_inv, deg, A;
     ec_point_t pointT;
-
-    POKE_REF_PROFILE_BEGIN(POKE_REF_PROFILE_OP_DECRYPT);
 
     ibz_init(&alpha_inv);
     ibz_init(&beta_inv);
@@ -615,27 +536,17 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
     EBAB.E1 = ct->EB;
     EBAB.E2 = ct->EAB;
 
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR_MUL_IBZ,
-                          ec_mul_ibz(&T1.P1, &EBAB.E1, &deg, &ct->PQ2_B.P));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR_MUL_IBZ,
-                          ec_mul_ibz(&T2.P1, &EBAB.E1, &deg, &ct->PQ2_B.Q));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR_MUL_IBZ,
-                          ec_mul_ibz(&T1m2.P1, &EBAB.E1, &deg, &ct->PQ2_B.PmQ));
+    ec_mul_ibz(&T1.P1, &EBAB.E1, &deg, &ct->PQ2_B.P);
+    ec_mul_ibz(&T2.P1, &EBAB.E1, &deg, &ct->PQ2_B.Q);
+    ec_mul_ibz(&T1m2.P1, &EBAB.E1, &deg, &ct->PQ2_B.PmQ);
     ibz_to_digits(T1_scalar, &alpha_inv);
     ibz_to_digits(T2_scalar, &beta_inv);
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR_MUL_DIGIT,
-                          xMUL(&T1.P2, &ct->PQ2_AB.P, T1_scalar, &EBAB.E2));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR_MUL_DIGIT,
-                          xMUL(&T2.P2, &ct->PQ2_AB.Q, T2_scalar, &EBAB.E2));
+    xMUL(&T1.P2, &ct->PQ2_AB.P, T1_scalar, &EBAB.E2);
+    xMUL(&T2.P2, &ct->PQ2_AB.Q, T2_scalar, &EBAB.E2);
     xADD(&PQ2_AB.PmQ, &PQ2_AB.P, &PQ2_AB.Q, &PQ2_AB.PmQ);
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_BISCALAR_2TORSION,
-                          ec_biscalar_mul_bounded(&T1m2.P2, &EBAB.E2, T1_scalar, T2_scalar, &PQ2_AB, TORSION_2POWER_BYTES * 8));
+    ec_biscalar_mul_bounded(&T1m2.P2, &EBAB.E2, T1_scalar, T2_scalar, &PQ2_AB, TORSION_2POWER_BYTES * 8);
 
-    int theta_ok;
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_THETA_CHAIN_STRATEGY,
-                          theta_ok = theta_chain_comput_strategy(&hd_isog, POWER_OF_2 - 2, &EBAB, &T1, &T2, &T1m2, strategies[2], 1));
-    if(!theta_ok) {
-        POKE_REF_PROFILE_CANCEL();
+    if(!theta_chain_comput_strategy(&hd_isog, POWER_OF_2 - 2, &EBAB, &T1, &T2, &T1m2, strategies[2], 1)) {
         return 0;
     }
 
@@ -645,16 +556,12 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
     ibz_sub(&deg, &A, &deg);
     if (!eval_dimtwo_isog(&hd_isog, &deg, &eval_points, &eval_points, &EBAB, true)) {
         printf("Failed to evaluate the 2-dim isogeny\n");
-        POKE_REF_PROFILE_CANCEL();
         return 0;
     }
 
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DELTA_HASH,
-                          xMUL(&eval_points.P, &eval_points.P, sk->delta, &EBAB.E2));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DELTA_HASH,
-                          xMUL(&eval_points.Q, &eval_points.Q, sk->delta, &EBAB.E2));
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DELTA_HASH,
-                          xMUL(&eval_points.PmQ, &eval_points.PmQ, sk->delta, &EBAB.E2));
+    xMUL(&eval_points.P, &eval_points.P, sk->delta, &EBAB.E2);
+    xMUL(&eval_points.Q, &eval_points.Q, sk->delta, &EBAB.E2);
+    xMUL(&eval_points.PmQ, &eval_points.PmQ, sk->delta, &EBAB.E2);
 
     ec_normalize_point(&eval_points.P);
     ec_normalize_point(&eval_points.Q);
@@ -664,8 +571,7 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
     memcpy(hash_input + 2 * NWORDS_FIELD * RADIX / 8, &eval_points.Q.x.re[0], NWORDS_FIELD * RADIX / 8);
     memcpy(hash_input + 3 * NWORDS_FIELD * RADIX / 8, &eval_points.Q.x.im[0], NWORDS_FIELD * RADIX / 8);
 
-    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DELTA_HASH,
-                          SHAKE256(hash_output, sizeof(hash_output), hash_input, sizeof(hash_input)));
+    SHAKE256(hash_output, sizeof(hash_output), hash_input, sizeof(hash_input));
 
     // m = ct->ct xor hash_output
     memset(m, 0, sizeof(hash_output));
@@ -678,7 +584,6 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
     ibz_finalize(&beta_inv);
     ibz_finalize(&deg);
     ibz_finalize(&A);
-    POKE_REF_PROFILE_END(POKE_REF_PROFILE_OP_DECRYPT);
     return 1;
 }
 

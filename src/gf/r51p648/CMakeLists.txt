@@ -52,10 +52,7 @@ function(add_r51_gf_test TEST_NAME TEST_SOURCE)
 endfunction()
 
 add_r51_gf_test(fp8_51_vec_scalar test_fp8_51_vec_scalar.c)
-add_r51_gf_test(fp8_51_rdcsgn test_fp8_51_rdcsgn.c)
-add_r51_gf_test(fp4_51_rdcsgn test_fp4_51_rdcsgn.c)
 add_r51_gf_test(fp2_51_vec_scalar test_fp2_51_vec_scalar.c)
-add_r51_gf_test(fp2_51_scalar test_fp2_51_scalar.c)
 
 add_executable(poke_bench_gf_${SVARIANT_LOWER}_fp2_51_vec
     ${GF_R51_TEST_DIR}/bench_fp2_51_vec.c)

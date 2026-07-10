@@ -54,27 +54,26 @@ reject_snippet(const char *path, const char *text, const char *snippet)
 }
 
 int
-main(int argc, char **argv)
+hd_reduction_contract_correctness(void)
 {
     int ok = 1;
+    const char *paths[] = {
+        HD_REDUCTION_CONTRACT_CHAIN_PATH,
+        HD_REDUCTION_CONTRACT_POKE_PATH,
+    };
 
-    if (argc != 3) {
-        printf("usage: %s <hd-chain.c> <poke.c>\n", argv[0]);
-        return 1;
-    }
-
-    for (int i = 1; i < argc; i++) {
-        char *text = read_file(argv[i]);
+    for (size_t i = 0; i < sizeof(paths) / sizeof(paths[0]); i++) {
+        char *text = read_file(paths[i]);
 
         if (text == NULL) {
             return 1;
         }
-        ok &= reject_snippet(argv[i], text, "kernel_norm");
-        ok &= reject_snippet(argv[i], text, "t1m2_norm");
-        ok &= reject_snippet(argv[i], text, "theta_chain_point_51_normalize_boundary(&kernel_norm[lane])");
-        ok &= reject_snippet(argv[i], text, "theta_chain_point_51_normalize_boundary(&t1m2_norm[lane])");
-        ok &= reject_snippet(argv[i], text, "point51_normalize_boundary_local(&kernel_norm[lane])");
-        ok &= reject_snippet(argv[i], text, "point51_normalize_boundary_local(&t1m2_norm[lane])");
+        ok &= reject_snippet(paths[i], text, "kernel_norm");
+        ok &= reject_snippet(paths[i], text, "t1m2_norm");
+        ok &= reject_snippet(paths[i], text, "theta_chain_point_51_normalize_boundary(&kernel_norm[lane])");
+        ok &= reject_snippet(paths[i], text, "theta_chain_point_51_normalize_boundary(&t1m2_norm[lane])");
+        ok &= reject_snippet(paths[i], text, "point51_normalize_boundary_local(&kernel_norm[lane])");
+        ok &= reject_snippet(paths[i], text, "point51_normalize_boundary_local(&t1m2_norm[lane])");
         free(text);
     }
 

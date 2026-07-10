@@ -79,11 +79,11 @@ them only after changing parameters or generation scripts:
 cmake --build build-ref --target precomp
 ```
 
-For the current lvl1 RADIX-51 constants used by the optimized build, run the
-registered CTest check:
+For the current RADIX-51 finite-field checks used by the optimized build, run
+the registered CTest checks:
 
 ```bash
-ctest --test-dir build-opt --output-on-failure -R radix51_constants
+ctest --test-dir build-opt --output-on-failure -R "fp8_51_vec_scalar|fp2_51_vec_scalar"
 ```
 
 ## KAT
@@ -174,10 +174,10 @@ Run all enabled optimized tests:
 ctest --test-dir build-opt --output-on-failure
 ```
 
-Run the main lvl1 RADIX-52 smoke set:
+Run the main lvl1 optimized smoke set:
 
 ```bash
-ctest --test-dir build-opt --output-on-failure -R "^(poke-test_poke_lvl1|poke-pke-kat_poke_lvl1|vec-ec\.test_poke_lvl1|hd-generic-step\.test_poke_lvl1|hd-gluing-step\.test_poke_lvl1)$"
+ctest --test-dir build-opt --output-on-failure -R "^(poke-test_poke_lvl1|poke-pke-kat_poke_lvl1|curve-correctness\.test_poke_lvl1|hd-correctness\.test_poke_lvl1)$"
 ```
 
 The reference tree currently also registers lower-level reference EC tests. If
@@ -198,23 +198,23 @@ prints the relevant ref and opt rows.
 Correctness:
 
 ```bash
-ctest --test-dir build-opt --output-on-failure -R "^(cubical-ladder2x-weil\.test_poke_lvl1|cubical-ladder8x\.test_poke_lvl1|dlog-weil-parallel\.test_poke_lvl1)$"
+ctest --test-dir build-opt --output-on-failure -R "^curve-correctness\.test_poke_lvl1$"
 ```
 
 Benchmarks:
 
 ```bash
-taskset -c "$PIN" ./build-opt/src/ec/r52p431/test/cubical-ladder2x-bench_poke_lvl1 30 50
-taskset -c "$PIN" ./build-opt/src/ec/r51p648/test/cubical-ladder2x-bench_poke_lvl3 30 50
-taskset -c "$PIN" ./build-opt/src/ec/r51p863/test/cubical-ladder2x-bench_poke_lvl5 30 50
+taskset -c "$PIN" ./build-opt/src/ec/r52p431/test/curve-bench_poke_lvl1 --case cubical 30 50
+taskset -c "$PIN" ./build-opt/src/ec/r51p648/test/curve-bench_poke_lvl3 --case cubical 30 50
+taskset -c "$PIN" ./build-opt/src/ec/r51p863/test/curve-bench_poke_lvl5 --case cubical 30 50
 
-taskset -c "$PIN" ./build-opt/src/ec/r52p431/test/dlog-weil-parallel-bench_poke_lvl1 20 30
-taskset -c "$PIN" ./build-opt/src/ec/r51p648/test/dlog-weil-parallel-bench_poke_lvl3 20 30
-taskset -c "$PIN" ./build-opt/src/ec/r51p863/test/dlog-weil-parallel-bench_poke_lvl5 20 30
+taskset -c "$PIN" ./build-opt/src/ec/r52p431/test/curve-bench_poke_lvl1 --case dlog 20 30
+taskset -c "$PIN" ./build-opt/src/ec/r51p648/test/curve-bench_poke_lvl3 --case dlog 20 30
+taskset -c "$PIN" ./build-opt/src/ec/r51p863/test/curve-bench_poke_lvl5 --case dlog 20 30
 
 # after reconfiguring with -DPOKE_OPT_LVL1_BACKEND=r51p431:
-taskset -c "$PIN" ./build-opt/src/ec/r51p431/test/cubical-ladder2x-bench_poke_lvl1 30 50
-taskset -c "$PIN" ./build-opt/src/ec/r51p431/test/dlog-weil-parallel-bench_poke_lvl1 20 30
+taskset -c "$PIN" ./build-opt/src/ec/r51p431/test/curve-bench_poke_lvl1 --case cubical 30 50
+taskset -c "$PIN" ./build-opt/src/ec/r51p431/test/curve-bench_poke_lvl1 --case dlog 20 30
 ```
 
 Source:
@@ -229,26 +229,27 @@ src/ec/r51p863/vec_ecx/
 
 ### HD `(2,2)` Isogeny Chain
 
-`hd-generic-step.test_poke_lvl*` is both the correctness and benchmark-style
-entry point for the packed `(2,2)` chain. It reports chain compute, staged
-prepare/writeback, strategy comparison, and full-prepare timing rows.
+Each vector backend exposes a CTest-only correctness executable and a separate
+benchmark executable. The benchmark has two chain boundaries: the packed
+`theta_chain_compute1x` body, and the same-input ref comparison that includes
+all vector-only input preparation plus production writeback.
 
 Correctness:
 
 ```bash
-ctest --test-dir build-opt --output-on-failure -R "^hd-generic-step\.test_poke_lvl1$"
-ctest --test-dir build-opt --output-on-failure -R "^hd-gluing-step\.test_poke_lvl1$"
+ctest --test-dir build-opt --output-on-failure -R "^hd-correctness\.test_poke_lvl1$"
 ```
 
 Benchmarks:
 
 ```bash
-taskset -c "$PIN" ./build-opt/src/hd/r52p431/hd-generic-step.test_poke_lvl1 400 100
-taskset -c "$PIN" ./build-opt/src/hd/r51p648/hd-generic-step.test_poke_lvl3 400 100
-taskset -c "$PIN" ./build-opt/src/hd/r51p863/hd-generic-step.test_poke_lvl5 200 20
+taskset -c "$PIN" ./build-opt/src/hd/r52p431/hd-bench_poke_lvl1 --case theta-chain-core 400 100
+taskset -c "$PIN" ./build-opt/src/hd/r51p648/hd-bench_poke_lvl3 --case theta-chain-same-input 400 100
+taskset -c "$PIN" ./build-opt/src/hd/r51p863/hd-bench_poke_lvl5 --case theta-chain-same-input 200 20
 
 # after reconfiguring with -DPOKE_OPT_LVL1_BACKEND=r51p431:
-taskset -c "$PIN" ./build-opt/src/hd/r51p431/hd-generic-step.test_poke_lvl1 400 100
+taskset -c "$PIN" ./build-opt/src/hd/r51p431/hd-bench_poke_lvl1 --case theta-chain-core 400 100
+taskset -c "$PIN" ./build-opt/src/hd/r51p431/hd-bench_poke_lvl1 --case theta-chain-same-input 400 100
 ```
 
 Source:
@@ -269,28 +270,28 @@ three-point ladder, and `xDBLMUL` / biscalar variants.
 Correctness:
 
 ```bash
-ctest --test-dir build-opt --output-on-failure -R "^(vec-ec\.test_poke_lvl1|ladder3pt-compare\.test_poke_lvl1|xdbmul-small\.test_poke_lvl1|xdbmul-4x\.test_poke_lvl1|biscalar-8x\.test_poke_lvl1)$"
+ctest --test-dir build-opt --output-on-failure -R "^curve-correctness\.test_poke_lvl1$"
 ```
 
 Benchmarks:
 
 ```bash
-taskset -c "$PIN" ./build-opt/src/ec/r52p431/test/xmul-vector-bench_poke_lvl1 20 10
-taskset -c "$PIN" ./build-opt/src/ec/r52p431/test/ladder3pt-vector-bench_poke_lvl1 20 10
-taskset -c "$PIN" ./build-opt/src/ec/r52p431/test/xdbmul-vector-bench_poke_lvl1 20 10
+taskset -c "$PIN" ./build-opt/src/ec/r52p431/test/curve-bench_poke_lvl1 --case xmul 20 10
+taskset -c "$PIN" ./build-opt/src/ec/r52p431/test/curve-bench_poke_lvl1 --case ladder3pt 20 10
+taskset -c "$PIN" ./build-opt/src/ec/r52p431/test/curve-bench_poke_lvl1 --case xdbmul 20 10
 
-taskset -c "$PIN" ./build-opt/src/ec/r51p648/test/xmul-vector-bench_poke_lvl3 20 10
-taskset -c "$PIN" ./build-opt/src/ec/r51p648/test/ladder3pt-vector-bench_poke_lvl3 20 10
-taskset -c "$PIN" ./build-opt/src/ec/r51p648/test/xdbmul-vector-bench_poke_lvl3 20 10
+taskset -c "$PIN" ./build-opt/src/ec/r51p648/test/curve-bench_poke_lvl3 --case xmul 20 10
+taskset -c "$PIN" ./build-opt/src/ec/r51p648/test/curve-bench_poke_lvl3 --case ladder3pt 20 10
+taskset -c "$PIN" ./build-opt/src/ec/r51p648/test/curve-bench_poke_lvl3 --case xdbmul 20 10
 
-taskset -c "$PIN" ./build-opt/src/ec/r51p863/test/xmul-vector-bench_poke_lvl5 20 10
-taskset -c "$PIN" ./build-opt/src/ec/r51p863/test/ladder3pt-vector-bench_poke_lvl5 20 10
-taskset -c "$PIN" ./build-opt/src/ec/r51p863/test/xdbmul-vector-bench_poke_lvl5 20 10
+taskset -c "$PIN" ./build-opt/src/ec/r51p863/test/curve-bench_poke_lvl5 --case xmul 20 10
+taskset -c "$PIN" ./build-opt/src/ec/r51p863/test/curve-bench_poke_lvl5 --case ladder3pt 20 10
+taskset -c "$PIN" ./build-opt/src/ec/r51p863/test/curve-bench_poke_lvl5 --case xdbmul 20 10
 
 # after reconfiguring with -DPOKE_OPT_LVL1_BACKEND=r51p431:
-taskset -c "$PIN" ./build-opt/src/ec/r51p431/test/xmul-vector-bench_poke_lvl1 20 10
-taskset -c "$PIN" ./build-opt/src/ec/r51p431/test/ladder3pt-vector-bench_poke_lvl1 20 10
-taskset -c "$PIN" ./build-opt/src/ec/r51p431/test/xdbmul-vector-bench_poke_lvl1 20 10
+taskset -c "$PIN" ./build-opt/src/ec/r51p431/test/curve-bench_poke_lvl1 --case xmul 20 10
+taskset -c "$PIN" ./build-opt/src/ec/r51p431/test/curve-bench_poke_lvl1 --case ladder3pt 20 10
+taskset -c "$PIN" ./build-opt/src/ec/r51p431/test/curve-bench_poke_lvl1 --case xdbmul 20 10
 ```
 
 Source:
