@@ -184,8 +184,23 @@ theta_chain_keep_high_half_2x51(theta_point_2x51_t *out, const theta_point_2x51_
     }
 }
 
+typedef struct {
+    vfp2_t current_dual_products;
+    vfp2_t current_null_products;
+    theta_point_2x51_t slots[HD_OPT_CHAIN_FIXED_SLOTS + HD_OPT_CHAIN_MAX_STACK];
+    uint16_t level[HD_OPT_CHAIN_MAX_STACK];
+    size_t generic_stack_len;
+    int strategy_index;
+} theta_chain_handoff_51t;
+
+typedef struct {
+    theta_point_2x51_t current_null;
+    theta_point_2x51_t gluing_I;
+} theta_chain_gluing_trace_51t;
+
 static int
-gluingisogeny(theta_chain_gluing_debug_t *debug,
+gluingisogeny(theta_chain_handoff_51t *handoff,
+              theta_chain_gluing_trace_51t *trace,
               const fp8_51 *kernel_X,
               const fp8_51 *kernel_Z,
               const fp8_51 *A24,
@@ -201,20 +216,17 @@ gluingisogeny(theta_chain_gluing_debug_t *debug,
     vfp2_t N[THETA_MATRIX_COLUMNS];
     vfp2_t fixed_eval[HD_OPT_CHAIN_FIXED_SLOTS][THETA_PRODUCT_2X_WORDS];
     vfp2_t kernel_product[THETA_PRODUCT_2X_WORDS];
-    theta_point_2x51_t slots[HD_OPT_CHAIN_FIXED_SLOTS + HD_OPT_CHAIN_MAX_STACK];
     theta_point_2x51_t current_null, gluing_I;
-    vfp2_t current_dual_products, current_null_products;
     fp8_51 stack_X[HD_OPT_CHAIN_MAX_STACK], stack_Z[HD_OPT_CHAIN_MAX_STACK];
     fp8_51 stack_Xp[HD_OPT_CHAIN_MAX_STACK], stack_Zp[HD_OPT_CHAIN_MAX_STACK];
     fp8_51 K8JX, K8JY, K8JZ, K1JX, K1JY, K1JZ;
-    uint16_t level_work[HD_OPT_CHAIN_MAX_STACK] = { 0 };
     vfp2_t L;
     vfp2_t yyxx;
     size_t gluing_stack_len = 1;
     int level_sum = 0;
     int strategy_index = 0;
 
-    if (debug == 0 || kernel_X == 0 || kernel_Z == 0 ||
+    if (handoff == 0 || kernel_X == 0 || kernel_Z == 0 ||
         A24 == 0 || C24 == 0 || A_lift == 0 || xP == 0 || yP == 0 || eval == 0 ||
         e < 2 || strategy == 0) {
         return 0;
@@ -225,7 +237,7 @@ gluingisogeny(theta_chain_gluing_debug_t *debug,
     stack_X[0] = *kernel_X;
     stack_Z[0] = *kernel_Z;
     xDBL_4x1x2x1w(&stack_Xp[0], &stack_Zp[0], kernel_X, kernel_Z, A24, C24);
-    level_work[0] = 0;
+    handoff->level[0] = 0;
     // Build the x-only strategy stack in packed 4x2x1w form.  Each entry also
     // keeps its adjacent successor stack_Xp/Zp for later y-lifting.
     while (level_sum != e - 1) {
@@ -251,7 +263,7 @@ gluingisogeny(theta_chain_gluing_debug_t *debug,
                               A24,
                               C24);
         }
-        level_work[gluing_stack_len] = (uint16_t)d;
+        handoff->level[gluing_stack_len] = (uint16_t)d;
         level_sum += d;
         strategy_index++;
         gluing_stack_len++;
@@ -299,10 +311,10 @@ gluingisogeny(theta_chain_gluing_debug_t *debug,
             theta_chain_high_half_to_1x4x2x1w(&A4, &current_null);
             theta_precomp_1x4x2x1w_3m1s(&null4, &dual4, &A4);
             for (int i = 0; i < FP51_LIMBS; i++) {
-                current_null_products.re.limb[i] = VPERMV(re_idx, null4.limb[i]);
-                current_null_products.im.limb[i] = VPERMV(im_idx, null4.limb[i]);
-                current_dual_products.re.limb[i] = VPERMV(re_idx, dual4.limb[i]);
-                current_dual_products.im.limb[i] = VPERMV(im_idx, dual4.limb[i]);
+                handoff->current_null_products.re.limb[i] = VPERMV(re_idx, null4.limb[i]);
+                handoff->current_null_products.im.limb[i] = VPERMV(im_idx, null4.limb[i]);
+                handoff->current_dual_products.re.limb[i] = VPERMV(re_idx, dual4.limb[i]);
+                handoff->current_dual_products.im.limb[i] = VPERMV(im_idx, dual4.limb[i]);
             }
         }
 
@@ -364,7 +376,7 @@ gluingisogeny(theta_chain_gluing_debug_t *debug,
         }
     }
     for (int slot = 0; slot < HD_OPT_CHAIN_FIXED_SLOTS; slot++) {
-        gluing_eval_special_2x(&slots[slot], fixed_eval[slot], &gluing_I, N);
+        gluing_eval_special_2x(&handoff->slots[slot], fixed_eval[slot], &gluing_I, N);
     }
 
     // Lift the top stack entry once; it is the second argument for ordinary gluing eval.
@@ -407,7 +419,7 @@ gluingisogeny(theta_chain_gluing_debug_t *debug,
                                           &stack_Xp[slot],
                                           &stack_Zp[slot],
                                           A_lift);
-        gluing_eval_2x(&slots[HD_OPT_CHAIN_FIXED_SLOTS + slot],
+        gluing_eval_2x(&handoff->slots[HD_OPT_CHAIN_FIXED_SLOTS + slot],
                        &PX,
                        &PY,
                        &PZ,
@@ -419,19 +431,12 @@ gluingisogeny(theta_chain_gluing_debug_t *debug,
                        N);
     }
 
-    // Store the complete handoff so compute_glued can continue the generic chain.
-    debug->current_null = current_null;
-    debug->current_dual_products = current_dual_products;
-    debug->current_null_products = current_null_products;
-    debug->gluing_I = gluing_I;
-    for (size_t slot = 0; slot < HD_OPT_CHAIN_FIXED_SLOTS + generic_stack_len; slot++) {
-        debug->slots[slot] = slots[slot];
+    handoff->generic_stack_len = generic_stack_len;
+    handoff->strategy_index = strategy_index;
+    if (trace != 0) {
+        trace->current_null = current_null;
+        trace->gluing_I = gluing_I;
     }
-    for (size_t slot = 0; slot < generic_stack_len; slot++) {
-        debug->level[slot] = level_work[slot];
-    }
-    debug->generic_stack_len = generic_stack_len;
-    debug->strategy_index = strategy_index;
     return 1;
 }
 int
@@ -447,17 +452,29 @@ theta_chain_debug_gluing_handoff(theta_chain_gluing_debug_t *debug,
                                      int e,
                                      const int *strategy)
 {
-    return gluingisogeny(debug,
-                         kernel_X,
-                         kernel_Z,
-                         A24,
-                         C24,
-                         A_lift,
-                         xP,
-                         yP,
-                         eval,
-                         e,
-                         strategy);
+    theta_chain_handoff_51t handoff;
+    theta_chain_gluing_trace_51t trace;
+
+    if (debug == 0 || !gluingisogeny(&handoff, &trace,
+                                     kernel_X, kernel_Z, A24, C24, A_lift,
+                                     xP, yP, eval, e, strategy)) {
+        return 0;
+    }
+    debug->current_null = trace.current_null;
+    debug->current_dual_products = handoff.current_dual_products;
+    debug->current_null_products = handoff.current_null_products;
+    debug->gluing_I = trace.gluing_I;
+    for (size_t slot = 0;
+         slot < HD_OPT_CHAIN_FIXED_SLOTS + handoff.generic_stack_len;
+         slot++) {
+        debug->slots[slot] = handoff.slots[slot];
+    }
+    for (size_t slot = 0; slot < handoff.generic_stack_len; slot++) {
+        debug->level[slot] = handoff.level[slot];
+    }
+    debug->generic_stack_len = handoff.generic_stack_len;
+    debug->strategy_index = handoff.strategy_index;
+    return 1;
 }
 
 int
@@ -474,16 +491,15 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
                       int e,
                       const int *strategy)
 {
-    theta_chain_gluing_debug_t handoff;
+    theta_chain_handoff_51t handoff;
     theta_point_2x51_t current_null_work;
-    vfp2_t current_dual_products_work, current_null_products_work;
     size_t stack;
     int strategy_pos;
 
     if (out == 0 || out_curve == 0) {
         return 0;
     }
-    if (!gluingisogeny(&handoff,
+    if (!gluingisogeny(&handoff, 0,
                        kernel_X,
                        kernel_Z,
                        A24,
@@ -496,9 +512,6 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
                        strategy)) {
         return 0;
     }
-    current_null_work = handoff.current_null;
-    current_dual_products_work = handoff.current_dual_products;
-    current_null_products_work = handoff.current_null_products;
     stack = handoff.generic_stack_len;
     strategy_pos = handoff.strategy_index;
 
@@ -531,13 +544,13 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
 
             theta_dbl_2x(next,
                          top,
-                         &current_dual_products_work,
-                         &current_null_products_work);
+                         &handoff.current_dual_products,
+                         &handoff.current_null_products);
             for (int j = 1; j < d; j++) {
                 theta_dbl_2x(next,
                              next,
-                             &current_dual_products_work,
-                             &current_null_products_work);
+                             &handoff.current_dual_products,
+                             &handoff.current_null_products);
             }
             handoff.level[stack] = (uint16_t)d;
             level_sum += d;
@@ -558,7 +571,7 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
         // Compute the next codomain B and frame I; final round skips the trailing H.
         generic_codomain_8torsion1x4x2x1w(output_has_hadamard ? 0 : &BI,
                                           T8,
-                                          &current_dual_products_work,
+                                          &handoff.current_dual_products,
                                           input_is_dual_frame,
                                           output_has_hadamard,
                                           &I2,
@@ -581,10 +594,10 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
 
             theta_precomp_1x4x2x1w_3m1s(&null4, &dual4, &A4);
             for (int i = 0; i < FP51_LIMBS; i++) {
-                current_null_products_work.re.limb[i] = VPERMV(re_idx, null4.limb[i]);
-                current_null_products_work.im.limb[i] = VPERMV(im_idx, null4.limb[i]);
-                current_dual_products_work.re.limb[i] = VPERMV(re_idx, dual4.limb[i]);
-                current_dual_products_work.im.limb[i] = VPERMV(im_idx, dual4.limb[i]);
+                handoff.current_null_products.re.limb[i] = VPERMV(re_idx, null4.limb[i]);
+                handoff.current_null_products.im.limb[i] = VPERMV(im_idx, null4.limb[i]);
+                handoff.current_dual_products.re.limb[i] = VPERMV(re_idx, dual4.limb[i]);
+                handoff.current_dual_products.im.limb[i] = VPERMV(im_idx, dual4.limb[i]);
             }
         } else {
             theta_chain_keep_high_half_2x51(&current_null_work, &BI);

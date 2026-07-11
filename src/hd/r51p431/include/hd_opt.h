@@ -143,6 +143,8 @@ typedef struct theta_chain_eval_point_51t {
     ec_point_51t P2;
 } theta_chain_eval_point_51t;
 
+/* Diagnostic snapshot written by theta_chain_debug_gluing_handoff; this is
+ * not the production theta-chain workspace ABI. */
 typedef struct theta_chain_gluing_debug_t {
     theta_point_2x51_t current_null;
     vfp2_t current_dual_products;
