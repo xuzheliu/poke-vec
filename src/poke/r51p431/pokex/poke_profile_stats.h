@@ -5,6 +5,14 @@
 #include <stdint.h>
 
 double poke_r51_profile_median(const uint64_t *samples, size_t count);
+double poke_r51_profile_share_median(const uint64_t *numerators,
+                                     const uint64_t *denominators,
+                                     size_t count);
+uint64_t poke_r51_profile_disjoint_cycles(uint64_t total, uint64_t nested);
+uint64_t poke_r51_profile_scalar_cycles(uint64_t xmul_2x4,
+                                        uint64_t xmul_4x,
+                                        uint64_t xmul_8x,
+                                        uint64_t ladder3pt_2x);
 double poke_r51_profile_row_sum_median(const uint64_t *samples,
                                        size_t rows,
                                        size_t columns,

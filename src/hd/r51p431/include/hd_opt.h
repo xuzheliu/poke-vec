@@ -143,18 +143,19 @@ typedef struct theta_chain_eval_point_51t {
     ec_point_51t P2;
 } theta_chain_eval_point_51t;
 
-/* Diagnostic snapshot written by theta_chain_debug_gluing_handoff; this is
- * not the production theta-chain workspace ABI. */
-typedef struct theta_chain_gluing_debug_t {
-    theta_point_2x51_t current_null;
+typedef struct theta_chain_handoff_51t {
     vfp2_t current_dual_products;
     vfp2_t current_null_products;
-    theta_point_2x51_t gluing_I;
     theta_point_2x51_t slots[HD_OPT_CHAIN_FIXED_SLOTS + HD_OPT_CHAIN_MAX_STACK];
     uint16_t level[HD_OPT_CHAIN_MAX_STACK];
     size_t generic_stack_len;
     int strategy_index;
-} theta_chain_gluing_debug_t;
+} theta_chain_handoff_51t;
+
+typedef struct theta_chain_gluing_trace_51t {
+    theta_point_2x51_t current_null;
+    theta_point_2x51_t gluing_I;
+} theta_chain_gluing_trace_51t;
 
 void gluing_product_to_theta_2x(theta_point_2x51_t *out,
                                 const vfp2_t P[THETA_PRODUCT_2X_WORDS],
@@ -249,17 +250,18 @@ int theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
                           const theta_chain_eval_point_51t eval[6],
                           int e,
                           const int *strategy);
-int theta_chain_debug_gluing_handoff(theta_chain_gluing_debug_t *debug,
-                                     const fp8_51 *kernel_X,
-                                     const fp8_51 *kernel_Z,
-                                     const fp8_51 *A24,
-                                     const fp8_51 *C24,
-                                     const fp8_51 *A_lift,
-                                     const fp8_51 *xP,
-                                     const fp8_51 *yP,
-                                     const theta_chain_eval_point_51t eval[6],
-                                     int e,
-                                     const int *strategy);
+int gluingisogeny(theta_chain_handoff_51t *handoff,
+                  theta_chain_gluing_trace_51t *trace,
+                  const fp8_51 *kernel_X,
+                  const fp8_51 *kernel_Z,
+                  const fp8_51 *A24,
+                  const fp8_51 *C24,
+                  const fp8_51 *A_lift,
+                  const fp8_51 *xP,
+                  const fp8_51 *yP,
+                  const theta_chain_eval_point_51t eval[6],
+                  int e,
+                  const int *strategy);
 void theta_chain_writeback_ec_point_51(ec_point_51t out_curve[2],
                                        ec_point_51t out_point1[6],
                                        ec_point_51t out_point2[6],

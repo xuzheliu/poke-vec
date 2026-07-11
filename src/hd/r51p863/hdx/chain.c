@@ -1,5 +1,4 @@
 #include <curve.h>
-#include "vec_layout.h"
 #include "hd_opt.h"
 #include "fp863_vec.h"
 
@@ -194,8 +193,8 @@ theta_chain_keep_high_half_2x51(theta_point_2x51_t *out, const theta_point_2x51_
     }
 }
 
-static int
-gluingisogeny(theta_chain_gluing_debug_t *debug,
+int
+gluingisogeny(theta_chain_handoff_51t *handoff,
               const fp8_51 *kernel_X,
               const fp8_51 *kernel_Z,
               const fp8_51 *A24,
@@ -223,7 +222,7 @@ gluingisogeny(theta_chain_gluing_debug_t *debug,
     int level_sum = 0;
     int strategy_index = 0;
 
-    if (debug == 0 || kernel_X == 0 || kernel_Z == 0 ||
+    if (handoff == 0 || kernel_X == 0 || kernel_Z == 0 ||
         A24 == 0 || C24 == 0 || A_lift == 0 || xP == 0 || yP == 0 || eval == 0 ||
         e < 2 || strategy == 0) {
         return 0;
@@ -272,8 +271,8 @@ gluingisogeny(theta_chain_gluing_debug_t *debug,
 
     // Top 8-torsion point: build N, ProductToTheta input, lowlat L, then the
     // first theta null point 0A and the special eval frame I.
-    debug->first_top_X = stack_X[gluing_stack_len - 1];
-    debug->first_top_Z = stack_Z[gluing_stack_len - 1];
+    handoff->first_top_X = stack_X[gluing_stack_len - 1];
+    handoff->first_top_Z = stack_Z[gluing_stack_len - 1];
     gluing_changeofbasis_packed_1x8x1x1w(N4,
                                           &stack_X[gluing_stack_len - 1],
                                           &stack_Z[gluing_stack_len - 1],
@@ -281,7 +280,7 @@ gluingisogeny(theta_chain_gluing_debug_t *debug,
                                           C24);
     for (int row = 0; row < THETA_MATRIX_4X_ROWS; row++) {
         for (int col = 0; col < THETA_MATRIX_COLUMNS; col++) {
-            debug->first_N4[row][col] = N4[row][col];
+            handoff->first_N4[row][col] = N4[row][col];
         }
     }
     theta_chain_change_matrix_2x_from_4x(N, N4);
@@ -300,7 +299,7 @@ gluingisogeny(theta_chain_gluing_debug_t *debug,
         gluing_product_to_theta_2x(&theta, kernel_product, N);
         fp2_sqr_8x1x1w(&squared.c, &theta.c);
         theta_chain_hadamard_2x51(&squared, &squared);
-        debug->first_squared_theta = squared;
+        handoff->first_squared_theta = squared;
         for (int point = 0; point < 2; point++) {
             for (int coord = 0; coord < 4; coord++) {
                 get_channel_8x1w(T[point][coord].re, &squared.c.re, ch[point][coord]);
@@ -321,8 +320,8 @@ gluingisogeny(theta_chain_gluing_debug_t *debug,
             zero_idx = 3;
             forced_default_zero_idx = 1;
         }
-        debug->first_zero_idx = zero_idx;
-        debug->first_forced_default_zero_idx = forced_default_zero_idx;
+        handoff->first_zero_idx = zero_idx;
+        handoff->first_forced_default_zero_idx = forced_default_zero_idx;
         if (zero_idx != 3 || forced_default_zero_idx) {
             return 0;
         }
@@ -332,16 +331,40 @@ gluingisogeny(theta_chain_gluing_debug_t *debug,
 
         gluing_codomain_lowlat_1x8x1x1w(&L, kernel_product, N);
         for (int i = 0; i < 3; i++) {
-            vfp2_get_logical_channel_8x1x1w(&null_coord[i], &L, i);
+            {
+                // Extract logical channel i from the preceding 8x1x1w result.
+                const int physical_channel = 7 - (i);
+                get_channel_8x1w((&null_coord[i])->re, &(&L)->re, physical_channel);
+                get_channel_8x1w((&null_coord[i])->im, &(&L)->im, physical_channel);
+            }
         }
-        vfp2_get_logical_channel_8x1x1w(&gamma, &L, 2);
-        vfp2_get_logical_channel_8x1x1w(&eta, &L, 3);
+        {
+            // Extract logical channel 2 from the preceding 8x1x1w result.
+            const int physical_channel = 7 - (2);
+            get_channel_8x1w((&gamma)->re, &(&L)->re, physical_channel);
+            get_channel_8x1w((&gamma)->im, &(&L)->im, physical_channel);
+        }
+        {
+            // Extract logical channel 3 from the preceding 8x1x1w result.
+            const int physical_channel = 7 - (3);
+            get_channel_8x1w((&eta)->re, &(&L)->re, physical_channel);
+            get_channel_8x1w((&eta)->im, &(&L)->im, physical_channel);
+        }
         fp2_51_set_zero(&zero);
         null_coord[3] = zero;
         for (int i = 4; i < 8; i++) {
             null_coord[i] = zero;
         }
-        vfp2_pack_logical_8x1x1w(&pre_hadamard.c, null_coord);
+        {
+            // Pack logical channels 0..7 for the next 8x1x1w kernel:
+            // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
+            for (int i = 0; i < FP51_LIMBS; i++) {
+                (&pre_hadamard.c)->re.limb[i] = VSET((null_coord)[0].re[i], (null_coord)[1].re[i], (null_coord)[2].re[i], (null_coord)[3].re[i],
+                                              (null_coord)[4].re[i], (null_coord)[5].re[i], (null_coord)[6].re[i], (null_coord)[7].re[i]);
+                (&pre_hadamard.c)->im.limb[i] = VSET((null_coord)[0].im[i], (null_coord)[1].im[i], (null_coord)[2].im[i], (null_coord)[3].im[i],
+                                              (null_coord)[4].im[i], (null_coord)[5].im[i], (null_coord)[6].im[i], (null_coord)[7].im[i]);
+            }
+        }
         theta_chain_hadamard_2x51(&current_null, &pre_hadamard);
         theta_chain_keep_high_half_2x51(&current_null, &current_null);
         theta_chain_reduce_8x1x1w_lt8p_to_lt4p(&current_null.c);
@@ -361,12 +384,26 @@ gluingisogeny(theta_chain_gluing_debug_t *debug,
         }
 
         for (int i = 4; i < 8; i++) {
-            vfp2_get_logical_channel_8x1x1w(&I_coord[i - 4], &L, i);
+            {
+                // Extract logical channel i from the preceding 8x1x1w result.
+                const int physical_channel = 7 - (i);
+                get_channel_8x1w((&I_coord[i - 4])->re, &(&L)->re, physical_channel);
+                get_channel_8x1w((&I_coord[i - 4])->im, &(&L)->im, physical_channel);
+            }
         }
         for (int i = 4; i < 8; i++) {
             I_coord[i] = I_coord[i - 4];
         }
-        vfp2_pack_logical_8x1x1w(&gluing_I.c, I_coord);
+        {
+            // Pack logical channels 0..7 for the next 8x1x1w kernel:
+            // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
+            for (int i = 0; i < FP51_LIMBS; i++) {
+                (&gluing_I.c)->re.limb[i] = VSET((I_coord)[0].re[i], (I_coord)[1].re[i], (I_coord)[2].re[i], (I_coord)[3].re[i],
+                                              (I_coord)[4].re[i], (I_coord)[5].re[i], (I_coord)[6].re[i], (I_coord)[7].re[i]);
+                (&gluing_I.c)->im.limb[i] = VSET((I_coord)[0].im[i], (I_coord)[1].im[i], (I_coord)[2].im[i], (I_coord)[3].im[i],
+                                              (I_coord)[4].im[i], (I_coord)[5].im[i], (I_coord)[6].im[i], (I_coord)[7].im[i]);
+            }
+        }
 
         for (int i = 0; i < FP51_LIMBS; i++) {
             yyxx.re.limb[i] = VSET(eta.re[i], eta.re[i], gamma.re[i], gamma.re[i],
@@ -468,44 +505,19 @@ gluingisogeny(theta_chain_gluing_debug_t *debug,
     }
 
     // Store the complete handoff so compute_glued can continue the generic chain.
-    debug->current_null = current_null;
-    debug->current_dual_products = current_dual_products;
-    debug->current_null_products = current_null_products;
-    debug->gluing_I = gluing_I;
+    handoff->current_null = current_null;
+    handoff->current_dual_products = current_dual_products;
+    handoff->current_null_products = current_null_products;
+    handoff->gluing_I = gluing_I;
     for (size_t slot = 0; slot < HD_OPT_CHAIN_FIXED_SLOTS + generic_stack_len; slot++) {
-        debug->slots[slot] = slots[slot];
+        handoff->slots[slot] = slots[slot];
     }
     for (size_t slot = 0; slot < generic_stack_len; slot++) {
-        debug->level[slot] = level_work[slot];
+        handoff->level[slot] = level_work[slot];
     }
-    debug->generic_stack_len = generic_stack_len;
-    debug->strategy_index = strategy_index;
+    handoff->generic_stack_len = generic_stack_len;
+    handoff->strategy_index = strategy_index;
     return 1;
-}
-int
-theta_chain_debug_gluing_handoff(theta_chain_gluing_debug_t *debug,
-                                     const fp8_51 *kernel_X,
-                                     const fp8_51 *kernel_Z,
-                                     const fp8_51 *A24,
-                                     const fp8_51 *C24,
-                                     const fp8_51 *A_lift,
-                                     const fp8_51 *xP,
-                                     const fp8_51 *yP,
-                                     const theta_chain_eval_point_51t eval[6],
-                                     int e,
-                                     const int *strategy)
-{
-    return gluingisogeny(debug,
-                         kernel_X,
-                         kernel_Z,
-                         A24,
-                         C24,
-                         A_lift,
-                         xP,
-                         yP,
-                         eval,
-                         e,
-                         strategy);
 }
 
 int
@@ -522,7 +534,7 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
                       int e,
                       const int *strategy)
 {
-    theta_chain_gluing_debug_t handoff;
+    theta_chain_handoff_51t handoff;
     theta_point_2x51_t current_null_work;
     vfp2_t current_dual_products_work, current_null_products_work;
     size_t stack;

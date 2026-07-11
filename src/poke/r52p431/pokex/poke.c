@@ -15,7 +15,6 @@
 #include <stdio.h>
 #include <string.h>
 #include "curve.h"
-#include "vec_layout.h"
 #include "fp431_vec.h"
 #include "fp2_52.h"
 
@@ -143,13 +142,54 @@ theta_chain_run52(ec_point_52t out_curve[2],
         x_seed52[lane] = xP52[lane];
         xQ52[lane] = xP52[2 + lane];
     }
-    fp8_pack_fp2_pair_2x4x1w(&x_seed2, &x_seed52[0], &x_seed52[1]);
-    fp8_pack_fp2_pair_2x4x1w(&inv_2yP2, &inv_2yP52[0], &inv_2yP52[1]);
-    fp8_pack_fp2_pair_2x4x1w(&xQ2, &xQ52[0], &xQ52[1]);
-    fp8_pack_fp2_pair_2x4x1w(&xPmQ2, &xPmQ52[0], &xPmQ52[1]);
-    fp8_pack_fp2_pair_2x4x1w(&A2, &A_aff[0], &A_aff[1]);
+    {
+        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
+        // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&x_seed2)->limb[i] = VSET(0, (&x_seed52[1])->im[i], 0, (&x_seed52[1])->re[i],
+                                      0, (&x_seed52[0])->im[i], 0, (&x_seed52[0])->re[i]);
+        }
+    }
+    {
+        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
+        // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&inv_2yP2)->limb[i] = VSET(0, (&inv_2yP52[1])->im[i], 0, (&inv_2yP52[1])->re[i],
+                                      0, (&inv_2yP52[0])->im[i], 0, (&inv_2yP52[0])->re[i]);
+        }
+    }
+    {
+        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
+        // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&xQ2)->limb[i] = VSET(0, (&xQ52[1])->im[i], 0, (&xQ52[1])->re[i],
+                                      0, (&xQ52[0])->im[i], 0, (&xQ52[0])->re[i]);
+        }
+    }
+    {
+        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
+        // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&xPmQ2)->limb[i] = VSET(0, (&xPmQ52[1])->im[i], 0, (&xPmQ52[1])->re[i],
+                                      0, (&xPmQ52[0])->im[i], 0, (&xPmQ52[0])->re[i]);
+        }
+    }
+    {
+        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
+        // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&A2)->limb[i] = VSET(0, (&A_aff[1])->im[i], 0, (&A_aff[1])->re[i],
+                                      0, (&A_aff[0])->im[i], 0, (&A_aff[0])->re[i]);
+        }
+    }
     recover_y_from_p_and_pmQ_2x4x1w(&recovered_yQ2, &x_seed2, &inv_2yP2, &xQ2, &xPmQ2, &A2);
-    fp8_unpack_fp2_pair_2x4x1w(&recovered_yQ52[0], &recovered_yQ52[1], &recovered_yQ2);
+    {
+        // Extract the low/high fp2 pair from 2x4x1w lanes 0/2 and 4/6.
+        get_channel_8x1w((&recovered_yQ52[0])->re, (&recovered_yQ2), 0);
+        get_channel_8x1w((&recovered_yQ52[0])->im, (&recovered_yQ2), 2);
+        get_channel_8x1w((&recovered_yQ52[1])->re, (&recovered_yQ2), 4);
+        get_channel_8x1w((&recovered_yQ52[1])->im, (&recovered_yQ2), 6);
+    }
     yP52[2] = recovered_yQ52[0];
     yP52[3] = recovered_yQ52[1];
 
@@ -158,11 +198,56 @@ theta_chain_run52(ec_point_52t out_curve[2],
         kernel_Z52[lane] = kernel[lane].Z;
         A_lift52[lane] = A_aff[lane & 1];
     }
-    fp8_pack_fp2_4x2x1w(&kernel_X8, &kernel_X52[0], &kernel_X52[1], &kernel_X52[2], &kernel_X52[3]);
-    fp8_pack_fp2_4x2x1w(&kernel_Z8, &kernel_Z52[0], &kernel_Z52[1], &kernel_Z52[2], &kernel_Z52[3]);
-    fp8_pack_fp2_4x2x1w(&A_lift8, &A_lift52[0], &A_lift52[1], &A_lift52[2], &A_lift52[3]);
-    fp8_pack_fp2_4x2x1w(&xP8, &xP52[0], &xP52[1], &xP52[2], &xP52[3]);
-    fp8_pack_fp2_4x2x1w(&yP8, &yP52[0], &yP52[1], &yP52[2], &yP52[3]);
+    {
+        // Pack four fp2 values for the next 4x2x1w kernel:
+        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&kernel_X8)->limb[i] = VSET((&kernel_X52[0])->im[i], (&kernel_X52[0])->re[i],
+                                      (&kernel_X52[1])->im[i], (&kernel_X52[1])->re[i],
+                                      (&kernel_X52[2])->im[i], (&kernel_X52[2])->re[i],
+                                      (&kernel_X52[3])->im[i], (&kernel_X52[3])->re[i]);
+        }
+    }
+    {
+        // Pack four fp2 values for the next 4x2x1w kernel:
+        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&kernel_Z8)->limb[i] = VSET((&kernel_Z52[0])->im[i], (&kernel_Z52[0])->re[i],
+                                      (&kernel_Z52[1])->im[i], (&kernel_Z52[1])->re[i],
+                                      (&kernel_Z52[2])->im[i], (&kernel_Z52[2])->re[i],
+                                      (&kernel_Z52[3])->im[i], (&kernel_Z52[3])->re[i]);
+        }
+    }
+    {
+        // Pack four fp2 values for the next 4x2x1w kernel:
+        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&A_lift8)->limb[i] = VSET((&A_lift52[0])->im[i], (&A_lift52[0])->re[i],
+                                      (&A_lift52[1])->im[i], (&A_lift52[1])->re[i],
+                                      (&A_lift52[2])->im[i], (&A_lift52[2])->re[i],
+                                      (&A_lift52[3])->im[i], (&A_lift52[3])->re[i]);
+        }
+    }
+    {
+        // Pack four fp2 values for the next 4x2x1w kernel:
+        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&xP8)->limb[i] = VSET((&xP52[0])->im[i], (&xP52[0])->re[i],
+                                      (&xP52[1])->im[i], (&xP52[1])->re[i],
+                                      (&xP52[2])->im[i], (&xP52[2])->re[i],
+                                      (&xP52[3])->im[i], (&xP52[3])->re[i]);
+        }
+    }
+    {
+        // Pack four fp2 values for the next 4x2x1w kernel:
+        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&yP8)->limb[i] = VSET((&yP52[0])->im[i], (&yP52[0])->re[i],
+                                      (&yP52[1])->im[i], (&yP52[1])->re[i],
+                                      (&yP52[2])->im[i], (&yP52[2])->re[i],
+                                      (&yP52[3])->im[i], (&yP52[3])->re[i]);
+        }
+    }
 
     // A24=A+2C and C24=4C are packed as E1|E2|E1|E2 for 4x2x1w kernels.
     fp2_52_add(&c2, &C[0], &C[0]);
@@ -180,8 +265,26 @@ theta_chain_run52(ec_point_52t out_curve[2],
     fp2_52_normalize(&c24[1]);
     a24[3] = a24[1];
     c24[3] = c24[1];
-    fp8_pack_fp2_4x2x1w(&A248, &a24[0], &a24[1], &a24[2], &a24[3]);
-    fp8_pack_fp2_4x2x1w(&C248, &c24[0], &c24[1], &c24[2], &c24[3]);
+    {
+        // Pack four fp2 values for the next 4x2x1w kernel:
+        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&A248)->limb[i] = VSET((&a24[0])->im[i], (&a24[0])->re[i],
+                                      (&a24[1])->im[i], (&a24[1])->re[i],
+                                      (&a24[2])->im[i], (&a24[2])->re[i],
+                                      (&a24[3])->im[i], (&a24[3])->re[i]);
+        }
+    }
+    {
+        // Pack four fp2 values for the next 4x2x1w kernel:
+        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&C248)->limb[i] = VSET((&c24[0])->im[i], (&c24[0])->re[i],
+                                      (&c24[1])->im[i], (&c24[1])->re[i],
+                                      (&c24[2])->im[i], (&c24[2])->re[i],
+                                      (&c24[3])->im[i], (&c24[3])->re[i]);
+        }
+    }
 
     if (!theta_chain_compute1x(chain_out,
                                &product_curve52,
@@ -768,10 +871,26 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     copy_point(&chain_eval_input[4].P2, &RS.Q);
     copy_point(&chain_eval_input[5].P2, &RS.PmQ);
 
-    fp2_to52_vec_boundary(&chain_A52[0], &E01.E1.A);
-    fp2_to52_vec_boundary(&chain_A52[1], &E01.E2.A);
-    fp2_to52_vec_boundary(&chain_C52[0], &E01.E1.C);
-    fp2_to52_vec_boundary(&chain_C52[1], &E01.E2.C);
+    {
+        // Convert this scalar fp2 boundary into radix-52 limbs for the vector path.
+        mp_64to52(&(&chain_A52[0])->re, &(&E01.E1.A)->re);
+        mp_64to52(&(&chain_A52[0])->im, &(&E01.E1.A)->im);
+    }
+    {
+        // Convert this scalar fp2 boundary into radix-52 limbs for the vector path.
+        mp_64to52(&(&chain_A52[1])->re, &(&E01.E2.A)->re);
+        mp_64to52(&(&chain_A52[1])->im, &(&E01.E2.A)->im);
+    }
+    {
+        // Convert this scalar fp2 boundary into radix-52 limbs for the vector path.
+        mp_64to52(&(&chain_C52[0])->re, &(&E01.E1.C)->re);
+        mp_64to52(&(&chain_C52[0])->im, &(&E01.E1.C)->im);
+    }
+    {
+        // Convert this scalar fp2 boundary into radix-52 limbs for the vector path.
+        mp_64to52(&(&chain_C52[1])->re, &(&E01.E2.C)->re);
+        mp_64to52(&(&chain_C52[1])->im, &(&E01.E2.C)->im);
+    }
     ec64to52(&chain_kernel52[0], &T1.P1);
     ec64to52(&chain_kernel52[1], &T1.P2);
     ec64to52(&chain_kernel52[2], &T2.P1);

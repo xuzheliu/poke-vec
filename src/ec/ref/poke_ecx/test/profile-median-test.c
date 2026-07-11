@@ -26,11 +26,14 @@ main(void)
         0, 10, 0,
         0, 0, 10
     };
+    const uint64_t stage_cycles[] = { 1, 2, 100 };
+    const uint64_t operation_cycles[] = { 2, 100, 101 };
 
     if (!expect_median("odd", odd, 5, 5.0) ||
         !expect_median("even", even, 4, 5.0) ||
         !expect_median("one", one, 1, 11.0) ||
-        poke_ref_profile_row_sum_median(disjoint_rows, 3, 3, 3) != 10.0) {
+        poke_ref_profile_row_sum_median(disjoint_rows, 3, 3, 3) != 10.0 ||
+        poke_ref_profile_share_median(stage_cycles, operation_cycles, 3) != 50.0) {
         return 1;
     }
 

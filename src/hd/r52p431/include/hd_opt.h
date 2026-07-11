@@ -143,7 +143,7 @@ typedef struct theta_chain_eval_point_52t {
     ec_point_52t P2;
 } theta_chain_eval_point_52t;
 
-typedef struct theta_chain_gluing_debug_t {
+typedef struct theta_chain_handoff_52t {
     theta_point_2x52_t current_null;
     vfp2_t current_dual_products;
     vfp2_t current_null_products;
@@ -152,7 +152,7 @@ typedef struct theta_chain_gluing_debug_t {
     uint16_t level[HD_OPT_CHAIN_MAX_STACK];
     size_t generic_stack_len;
     int strategy_index;
-} theta_chain_gluing_debug_t;
+} theta_chain_handoff_52t;
 
 void gluing_product_to_theta_2x(theta_point_2x52_t *out,
                                 const vfp2_t P[THETA_PRODUCT_2X_WORDS],
@@ -277,7 +277,7 @@ int theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
                           const theta_chain_eval_point_52t eval[6],
                           int e,
                           const int *strategy);
-int theta_chain_debug_gluing_handoff(theta_chain_gluing_debug_t *debug,
+int gluingisogeny(theta_chain_handoff_52t *handoff,
                                      const fp8_52 *kernel_X,
                                      const fp8_52 *kernel_Z,
                                      const fp8_52 *A24,

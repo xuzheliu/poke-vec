@@ -1,6 +1,6 @@
 #include "curve.h"
-#include "vec_layout.h"
 #include "fp431_vec.h"
+#include "fp2_52.h"
 
 #include <string.h>
 
@@ -41,16 +41,46 @@ typedef struct point4x_4x2x1w_t
 static void
 point_pack_4x2x1w(point4x_4x2x1w_t *r, const ec_point_52t P[4])
 {
-    fp8_pack_fp2_4x2x1w(&r->X, &P[0].X, &P[1].X, &P[2].X, &P[3].X);
-    fp8_pack_fp2_4x2x1w(&r->Z, &P[0].Z, &P[1].Z, &P[2].Z, &P[3].Z);
+    {
+        // Pack four fp2 values for the next 4x2x1w kernel:
+        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&r->X)->limb[i] = VSET((&P[0].X)->im[i], (&P[0].X)->re[i],
+                                      (&P[1].X)->im[i], (&P[1].X)->re[i],
+                                      (&P[2].X)->im[i], (&P[2].X)->re[i],
+                                      (&P[3].X)->im[i], (&P[3].X)->re[i]);
+        }
+    }
+    {
+        // Pack four fp2 values for the next 4x2x1w kernel:
+        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&r->Z)->limb[i] = VSET((&P[0].Z)->im[i], (&P[0].Z)->re[i],
+                                      (&P[1].Z)->im[i], (&P[1].Z)->re[i],
+                                      (&P[2].Z)->im[i], (&P[2].Z)->re[i],
+                                      (&P[3].Z)->im[i], (&P[3].Z)->re[i]);
+        }
+    }
 }
 
 static void
 point_unpack_4x2x1w(ec_point_52t out[4], const point4x_4x2x1w_t *packed)
 {
     for (unsigned i = 0; i < 4; i++) {
-        fp8_unpack_fp2_slot_4x2x1w(&out[i].X, &packed->X, i);
-        fp8_unpack_fp2_slot_4x2x1w(&out[i].Z, &packed->Z, i);
+        {
+            // Extract fp2 slot i from the preceding 4x2x1w result (im | re per slot).
+            const int re_lane = 6 - 2 * (int)(i);
+            const int im_lane = re_lane + 1;
+            get_channel_8x1w((&out[i].X)->re, (&packed->X), re_lane);
+            get_channel_8x1w((&out[i].X)->im, (&packed->X), im_lane);
+        }
+        {
+            // Extract fp2 slot i from the preceding 4x2x1w result (im | re per slot).
+            const int re_lane = 6 - 2 * (int)(i);
+            const int im_lane = re_lane + 1;
+            get_channel_8x1w((&out[i].Z)->re, (&packed->Z), re_lane);
+            get_channel_8x1w((&out[i].Z)->im, (&packed->Z), im_lane);
+        }
     }
 }
 
@@ -61,22 +91,66 @@ point_set_zero_4x2x1w(point4x_4x2x1w_t *P)
 
     fp2_52_set_one(&one);
     fp2_52_set_zero(&zero);
-    fp8_pack_fp2_4x2x1w(&P->X, &one, &one, &one, &one);
-    fp8_pack_fp2_4x2x1w(&P->Z, &zero, &zero, &zero, &zero);
+    {
+        // Pack four fp2 values for the next 4x2x1w kernel:
+        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&P->X)->limb[i] = VSET((&one)->im[i], (&one)->re[i],
+                                      (&one)->im[i], (&one)->re[i],
+                                      (&one)->im[i], (&one)->re[i],
+                                      (&one)->im[i], (&one)->re[i]);
+        }
+    }
+    {
+        // Pack four fp2 values for the next 4x2x1w kernel:
+        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&P->Z)->limb[i] = VSET((&zero)->im[i], (&zero)->re[i],
+                                      (&zero)->im[i], (&zero)->re[i],
+                                      (&zero)->im[i], (&zero)->re[i],
+                                      (&zero)->im[i], (&zero)->re[i]);
+        }
+    }
 }
 
 static void
 point_pack_2x4x1w(point2x_2x4x1w_t *r, const ec_point_52t *low, const ec_point_52t *high)
 {
-    fp8_pack_fp2_pair_2x4x1w(&r->X, &low->X, &high->X);
-    fp8_pack_fp2_pair_2x4x1w(&r->Z, &low->Z, &high->Z);
+    {
+        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
+        // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&r->X)->limb[i] = VSET(0, (&high->X)->im[i], 0, (&high->X)->re[i],
+                                      0, (&low->X)->im[i], 0, (&low->X)->re[i]);
+        }
+    }
+    {
+        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
+        // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&r->Z)->limb[i] = VSET(0, (&high->Z)->im[i], 0, (&high->Z)->re[i],
+                                      0, (&low->Z)->im[i], 0, (&low->Z)->re[i]);
+        }
+    }
 }
 
 static void
 point_unpack_2x4x1w(ec_point_52t *low, ec_point_52t *high, const point2x_2x4x1w_t *packed)
 {
-    fp8_unpack_fp2_pair_2x4x1w(&low->X, &high->X, &packed->X);
-    fp8_unpack_fp2_pair_2x4x1w(&low->Z, &high->Z, &packed->Z);
+    {
+        // Extract the low/high fp2 pair from 2x4x1w lanes 0/2 and 4/6.
+        get_channel_8x1w((&low->X)->re, (&packed->X), 0);
+        get_channel_8x1w((&low->X)->im, (&packed->X), 2);
+        get_channel_8x1w((&high->X)->re, (&packed->X), 4);
+        get_channel_8x1w((&high->X)->im, (&packed->X), 6);
+    }
+    {
+        // Extract the low/high fp2 pair from 2x4x1w lanes 0/2 and 4/6.
+        get_channel_8x1w((&low->Z)->re, (&packed->Z), 0);
+        get_channel_8x1w((&low->Z)->im, (&packed->Z), 2);
+        get_channel_8x1w((&high->Z)->re, (&packed->Z), 4);
+        get_channel_8x1w((&high->Z)->im, (&packed->Z), 6);
+    }
 }
 
 static void
@@ -86,8 +160,22 @@ point_set_zero_2x4x1w(point2x_2x4x1w_t *P)
 
     fp2_52_set_one(&one);
     fp2_52_set_zero(&zero);
-    fp8_pack_fp2_pair_2x4x1w(&P->X, &one, &one);
-    fp8_pack_fp2_pair_2x4x1w(&P->Z, &zero, &zero);
+    {
+        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
+        // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&P->X)->limb[i] = VSET(0, (&one)->im[i], 0, (&one)->re[i],
+                                      0, (&one)->im[i], 0, (&one)->re[i]);
+        }
+    }
+    {
+        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
+        // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&P->Z)->limb[i] = VSET(0, (&zero)->im[i], 0, (&zero)->re[i],
+                                      0, (&zero)->im[i], 0, (&zero)->re[i]);
+        }
+    }
 }
 
 static void
@@ -214,12 +302,74 @@ ladder_8x1x1x1w(ec_point_52t QnP[8],
     (void)PQ;
 
     vpoint_set_zero_8x1x1x1w(&S0);
-    vpoint_pack_physical_8x1x1x1w(&S1, P);
-    vpoint_pack_physical_8x1x1x1w(&T, Q);
-    vfp2_pack_physical_8x1x1x1w(&vixP, ixP);
-    vfp2_pack_physical_8x1x1x1w(&vixQ, ixQ);
-    vfp2_pack_physical_8x1x1x1w(&vixPQ, ixPQ);
-    vfp2_pack_physical_8x1x1x1w(&vA24, A24);
+    {
+        // Pack eight projective points in physical lane order for the vector kernel:
+        // lanes 7..0 = in[7] | in[6] | ... | in[0].
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&S1)->X.re.limb[i] = VSET((P)[7].X.re[i], (P)[6].X.re[i], (P)[5].X.re[i], (P)[4].X.re[i],
+                                               (P)[3].X.re[i], (P)[2].X.re[i], (P)[1].X.re[i], (P)[0].X.re[i]);
+            (&S1)->X.im.limb[i] = VSET((P)[7].X.im[i], (P)[6].X.im[i], (P)[5].X.im[i], (P)[4].X.im[i],
+                                               (P)[3].X.im[i], (P)[2].X.im[i], (P)[1].X.im[i], (P)[0].X.im[i]);
+            (&S1)->Z.re.limb[i] = VSET((P)[7].Z.re[i], (P)[6].Z.re[i], (P)[5].Z.re[i], (P)[4].Z.re[i],
+                                               (P)[3].Z.re[i], (P)[2].Z.re[i], (P)[1].Z.re[i], (P)[0].Z.re[i]);
+            (&S1)->Z.im.limb[i] = VSET((P)[7].Z.im[i], (P)[6].Z.im[i], (P)[5].Z.im[i], (P)[4].Z.im[i],
+                                               (P)[3].Z.im[i], (P)[2].Z.im[i], (P)[1].Z.im[i], (P)[0].Z.im[i]);
+        }
+    }
+    {
+        // Pack eight projective points in physical lane order for the vector kernel:
+        // lanes 7..0 = in[7] | in[6] | ... | in[0].
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&T)->X.re.limb[i] = VSET((Q)[7].X.re[i], (Q)[6].X.re[i], (Q)[5].X.re[i], (Q)[4].X.re[i],
+                                               (Q)[3].X.re[i], (Q)[2].X.re[i], (Q)[1].X.re[i], (Q)[0].X.re[i]);
+            (&T)->X.im.limb[i] = VSET((Q)[7].X.im[i], (Q)[6].X.im[i], (Q)[5].X.im[i], (Q)[4].X.im[i],
+                                               (Q)[3].X.im[i], (Q)[2].X.im[i], (Q)[1].X.im[i], (Q)[0].X.im[i]);
+            (&T)->Z.re.limb[i] = VSET((Q)[7].Z.re[i], (Q)[6].Z.re[i], (Q)[5].Z.re[i], (Q)[4].Z.re[i],
+                                               (Q)[3].Z.re[i], (Q)[2].Z.re[i], (Q)[1].Z.re[i], (Q)[0].Z.re[i]);
+            (&T)->Z.im.limb[i] = VSET((Q)[7].Z.im[i], (Q)[6].Z.im[i], (Q)[5].Z.im[i], (Q)[4].Z.im[i],
+                                               (Q)[3].Z.im[i], (Q)[2].Z.im[i], (Q)[1].Z.im[i], (Q)[0].Z.im[i]);
+        }
+    }
+    {
+        // Pack eight fp2 values in physical lane order for the next 8x1x1x1w kernel:
+        // lanes 7..0 = in[7] | in[6] | ... | in[0].
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&vixP)->re.limb[i] = VSET((ixP)[7].re[i], (ixP)[6].re[i], (ixP)[5].re[i], (ixP)[4].re[i],
+                                          (ixP)[3].re[i], (ixP)[2].re[i], (ixP)[1].re[i], (ixP)[0].re[i]);
+            (&vixP)->im.limb[i] = VSET((ixP)[7].im[i], (ixP)[6].im[i], (ixP)[5].im[i], (ixP)[4].im[i],
+                                          (ixP)[3].im[i], (ixP)[2].im[i], (ixP)[1].im[i], (ixP)[0].im[i]);
+        }
+    }
+    {
+        // Pack eight fp2 values in physical lane order for the next 8x1x1x1w kernel:
+        // lanes 7..0 = in[7] | in[6] | ... | in[0].
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&vixQ)->re.limb[i] = VSET((ixQ)[7].re[i], (ixQ)[6].re[i], (ixQ)[5].re[i], (ixQ)[4].re[i],
+                                          (ixQ)[3].re[i], (ixQ)[2].re[i], (ixQ)[1].re[i], (ixQ)[0].re[i]);
+            (&vixQ)->im.limb[i] = VSET((ixQ)[7].im[i], (ixQ)[6].im[i], (ixQ)[5].im[i], (ixQ)[4].im[i],
+                                          (ixQ)[3].im[i], (ixQ)[2].im[i], (ixQ)[1].im[i], (ixQ)[0].im[i]);
+        }
+    }
+    {
+        // Pack eight fp2 values in physical lane order for the next 8x1x1x1w kernel:
+        // lanes 7..0 = in[7] | in[6] | ... | in[0].
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&vixPQ)->re.limb[i] = VSET((ixPQ)[7].re[i], (ixPQ)[6].re[i], (ixPQ)[5].re[i], (ixPQ)[4].re[i],
+                                          (ixPQ)[3].re[i], (ixPQ)[2].re[i], (ixPQ)[1].re[i], (ixPQ)[0].re[i]);
+            (&vixPQ)->im.limb[i] = VSET((ixPQ)[7].im[i], (ixPQ)[6].im[i], (ixPQ)[5].im[i], (ixPQ)[4].im[i],
+                                          (ixPQ)[3].im[i], (ixPQ)[2].im[i], (ixPQ)[1].im[i], (ixPQ)[0].im[i]);
+        }
+    }
+    {
+        // Pack eight fp2 values in physical lane order for the next 8x1x1x1w kernel:
+        // lanes 7..0 = in[7] | in[6] | ... | in[0].
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&vA24)->re.limb[i] = VSET((A24)[7].re[i], (A24)[6].re[i], (A24)[5].re[i], (A24)[4].re[i],
+                                          (A24)[3].re[i], (A24)[2].re[i], (A24)[1].re[i], (A24)[0].re[i]);
+            (&vA24)->im.limb[i] = VSET((A24)[7].im[i], (A24)[6].im[i], (A24)[5].im[i], (A24)[4].im[i],
+                                          (A24)[3].im[i], (A24)[2].im[i], (A24)[1].im[i], (A24)[0].im[i]);
+        }
+    }
 
     // Direct 8x cubical ladder recurrence:
     // S0=nP, S1=(n+1)P, T=Q+nP.  Each bit updates T and doubles the selected S.
@@ -239,8 +389,24 @@ ladder_8x1x1x1w(ec_point_52t QnP[8],
         }
     }
 
-    vpoint_unpack_physical_8x1x1x1w(QnP, &T);
-    vpoint_unpack_physical_8x1x1x1w(nP, &S0);
+    {
+        // Extract physical lanes 0..7 from the vector result into scalar projective points.
+        for (int lane = 0; lane < 8; lane++) {
+            get_channel_8x1w((QnP)[lane].X.re, &(&T)->X.re, lane);
+            get_channel_8x1w((QnP)[lane].X.im, &(&T)->X.im, lane);
+            get_channel_8x1w((QnP)[lane].Z.re, &(&T)->Z.re, lane);
+            get_channel_8x1w((QnP)[lane].Z.im, &(&T)->Z.im, lane);
+        }
+    }
+    {
+        // Extract physical lanes 0..7 from the vector result into scalar projective points.
+        for (int lane = 0; lane < 8; lane++) {
+            get_channel_8x1w((nP)[lane].X.re, &(&S0)->X.re, lane);
+            get_channel_8x1w((nP)[lane].X.im, &(&S0)->X.im, lane);
+            get_channel_8x1w((nP)[lane].Z.re, &(&S0)->Z.re, lane);
+            get_channel_8x1w((nP)[lane].Z.im, &(&S0)->Z.im, lane);
+        }
+    }
 }
 
 void
@@ -264,10 +430,46 @@ cladder_4x1x2x1w(ec_point_52t QnP[4],
     point_set_zero_4x2x1w(&S0);
     point_pack_4x2x1w(&S1, P);
     point_pack_4x2x1w(&T, Q);
-    fp8_pack_fp2_4x2x1w(&vixP, &ixP[0], &ixP[1], &ixP[2], &ixP[3]);
-    fp8_pack_fp2_4x2x1w(&vixQ, &ixQ[0], &ixQ[1], &ixQ[2], &ixQ[3]);
-    fp8_pack_fp2_4x2x1w(&vixPQ, &ixPQ[0], &ixPQ[1], &ixPQ[2], &ixPQ[3]);
-    fp8_pack_fp2_4x2x1w(&vA24, &A24[0], &A24[1], &A24[2], &A24[3]);
+    {
+        // Pack four fp2 values for the next 4x2x1w kernel:
+        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&vixP)->limb[i] = VSET((&ixP[0])->im[i], (&ixP[0])->re[i],
+                                      (&ixP[1])->im[i], (&ixP[1])->re[i],
+                                      (&ixP[2])->im[i], (&ixP[2])->re[i],
+                                      (&ixP[3])->im[i], (&ixP[3])->re[i]);
+        }
+    }
+    {
+        // Pack four fp2 values for the next 4x2x1w kernel:
+        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&vixQ)->limb[i] = VSET((&ixQ[0])->im[i], (&ixQ[0])->re[i],
+                                      (&ixQ[1])->im[i], (&ixQ[1])->re[i],
+                                      (&ixQ[2])->im[i], (&ixQ[2])->re[i],
+                                      (&ixQ[3])->im[i], (&ixQ[3])->re[i]);
+        }
+    }
+    {
+        // Pack four fp2 values for the next 4x2x1w kernel:
+        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&vixPQ)->limb[i] = VSET((&ixPQ[0])->im[i], (&ixPQ[0])->re[i],
+                                      (&ixPQ[1])->im[i], (&ixPQ[1])->re[i],
+                                      (&ixPQ[2])->im[i], (&ixPQ[2])->re[i],
+                                      (&ixPQ[3])->im[i], (&ixPQ[3])->re[i]);
+        }
+    }
+    {
+        // Pack four fp2 values for the next 4x2x1w kernel:
+        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&vA24)->limb[i] = VSET((&A24[0])->im[i], (&A24[0])->re[i],
+                                      (&A24[1])->im[i], (&A24[1])->re[i],
+                                      (&A24[2])->im[i], (&A24[2])->re[i],
+                                      (&A24[3])->im[i], (&A24[3])->re[i]);
+        }
+    }
 
     // Direct 4x cubical ladder recurrence over fp2_*_4x2x1w slots.
     for (size_t i = mbitlen; i > 0; i--) {
@@ -313,10 +515,38 @@ ladder2x_direct_2x1x4x1w(ec_point_52t *QnP,
     point_set_zero_2x4x1w(&S0);
     point_pack_2x4x1w(&S1, P, Q);
     point_pack_2x4x1w(&T, Q, P);
-    fp8_pack_fp2_pair_2x4x1w(&vixP, ixP, ixQ);
-    fp8_pack_fp2_pair_2x4x1w(&vixQ, ixQ, ixP);
-    fp8_pack_fp2_pair_2x4x1w(&vixPQ, ixPQ, ixPQ);
-    fp8_pack_fp2_pair_2x4x1w(&vA24, A24, A24);
+    {
+        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
+        // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&vixP)->limb[i] = VSET(0, (ixQ)->im[i], 0, (ixQ)->re[i],
+                                      0, (ixP)->im[i], 0, (ixP)->re[i]);
+        }
+    }
+    {
+        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
+        // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&vixQ)->limb[i] = VSET(0, (ixP)->im[i], 0, (ixP)->re[i],
+                                      0, (ixQ)->im[i], 0, (ixQ)->re[i]);
+        }
+    }
+    {
+        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
+        // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&vixPQ)->limb[i] = VSET(0, (ixPQ)->im[i], 0, (ixPQ)->re[i],
+                                      0, (ixPQ)->im[i], 0, (ixPQ)->re[i]);
+        }
+    }
+    {
+        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
+        // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
+        for (int i = 0; i < FP52_LIMBS; i++) {
+            (&vA24)->limb[i] = VSET(0, (A24)->im[i], 0, (A24)->re[i],
+                                      0, (A24)->im[i], 0, (A24)->re[i]);
+        }
+    }
 
     // Direct 2x comparison path.  Low half computes (P,Q), high half computes
     // the reverse direction (Q,P) for the same Weil ratio.

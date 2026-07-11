@@ -3,47 +3,47 @@
 | item | value |
 |---|---|
 | units | cycles |
-| refreshed | 2026-07-08 |
+| refreshed | 2026-07-11 |
 | refresh scope | Layer 1 field, Layer 2 EC, Layer 2.5 HD, Layer 3 protocol, and profiling rerun |
 | finite-field RADIX-52 build | `build-r52p431` |
-| finite-field RADIX-51 / upper-layer builds | `build-r51p431`, `build-r51p648`, `build-r51p863` |
-| scalar/ref protocol builds | `build-ref-lvl1`, `build-ref-lvl3`, `build-ref-lvl5` |
+| finite-field RADIX-51 / upper-layer build | `build-opt` |
+| scalar/ref protocol build | `build` |
 | pinned core | `taskset -c 7`; the current cpuset is `0-7`, so core 8 is invalid in this environment |
 
 ## Layer 1: Finite Field Vector Kernels
 
 | backend | command | sample rule |
 |---|---|---|
-| RADIX-64 ref `fp` baseline | `taskset -c 7 ./build-ref-lvl1/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp_interfaces 100000 20` | scalar rows only |
-| RADIX-64 ref `fp2` baseline | `taskset -c 7 ./build-ref-lvl1/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_interfaces 100000 32` | scalar rows only |
-| RADIX-51 `fp`/`fp2` | `taskset -c 7 ./build-r51p431/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_51_vec 100000` | single 100000-loop run, cycles/call |
+| RADIX-64 ref `fp` baseline | `taskset -c 7 ./build/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp_interfaces 100000 20` | scalar rows only |
+| RADIX-64 ref `fp2` baseline | `taskset -c 7 ./build/src/gf/ref/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_interfaces 100000 32` | scalar rows only |
+| RADIX-51 `fp`/`fp2` | `taskset -c 7 ./build-opt/src/gf/ref-poke_lvl1/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_51_vec 100000` | single 100000-loop run, cycles/call |
 | RADIX-52 `fp` | `taskset -c 7 ./build-r52p431/src/gf/r52p431/ref-poke_lvl1/test/poke_bench_gf__fp_interfaces 100000 20` | benchmark median |
 | RADIX-52 `fp2` | `taskset -c 7 ./build-r52p431/src/gf/r52p431/ref-poke_lvl1/test/poke_bench_gf__fp2_interfaces 100000 32` | benchmark median |
 
 | field | ref op | interface shape | lanes | ref per op | RADIX-51 call | RADIX-51 per elem | speedup vs ref | RADIX-52 call | RADIX-52 per elem | speedup vs ref |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| `fp` | `fp_mul` | `fp8` | 8 | 210.34 | 185.59 | 23.20 | 9.07x | 288.59 | 36.07 | 5.83x |
-| `fp` | `fp_frommont` | `fp8_rdc` | 8 | 123.59 | 91.76 | 11.47 | 10.78x | 214.84 | 26.85 | 4.60x |
-| `fp` | `fp_mul` | `fp4` | 4 | 210.34 | 305.66 | 76.42 | 2.75x | 322.46 | 80.61 | 2.61x |
-| `fp` | `fp_frommont` | `fp4_rdc` | 4 | 123.59 | 117.51 | 29.38 | 4.21x | 213.68 | 53.42 | 2.31x |
-| `fp2` | `fp2_mul` | `8x1x1w` | 8 | 808.76 | 596.64 | 74.58 | 10.84x | 850.48 | 106.31 | 7.61x |
-| `fp2` | `fp2_mul` | `8x1x1w_2rdc` | 8 | 808.76 | 996.96 | 124.62 | 6.49x | 1345.69 | 168.21 | 4.81x |
-| `fp2` | `fp2_sqr` | `8x1x1w` | 8 | 555.60 | 453.83 | 56.73 | 9.79x | 708.05 | 88.51 | 6.28x |
-| `fp2` | `fp2_mul` | `4x2x1w` | 4 | 808.76 | 426.53 | 106.63 | 7.58x | 451.40 | 112.85 | 7.17x |
-| `fp2` | `fp2_mul` | `4x2x1w_1rdc` | 4 | 808.76 | 718.30 | 179.57 | 4.50x | 822.57 | 205.64 | 3.93x |
-| `fp2` | `fp2_sqr` | `4x2x1w` | 4 | 555.60 | 360.72 | 90.18 | 6.16x | 432.39 | 108.10 | 5.14x |
-| `fp2` | `fp2_mul` | `2x2x2w` | 2 | 808.76 | 551.30 | 275.65 | 2.93x | 558.35 | 279.18 | 2.90x |
-| `fp2` | `fp2_sqr` | `2x2x2w` | 2 | 555.60 | 483.95 | 241.97 | 2.30x | 523.81 | 261.90 | 2.12x |
+| `fp` | `fp_mul` | `fp8` | 8 | 207.49 | 187.59 | 23.45 | 8.85x | 294.07 | 36.76 | 5.64x |
+| `fp` | `fp_frommont` | `fp8_rdc` | 8 | 127.68 | 122.55 | 15.32 | 8.33x | 213.61 | 26.70 | 4.78x |
+| `fp` | `fp_mul` | `fp4` | 4 | 207.49 | 308.35 | 77.09 | 2.69x | 321.86 | 80.47 | 2.58x |
+| `fp` | `fp_frommont` | `fp4_rdc` | 4 | 127.68 | 116.86 | 29.22 | 4.37x | 209.22 | 52.30 | 2.44x |
+| `fp2` | `fp2_mul` | `8x1x1w` | 8 | 759.01 | 605.29 | 75.66 | 10.03x | 797.56 | 99.69 | 7.61x |
+| `fp2` | `fp2_mul` | `8x1x1w_2rdc` | 8 | 759.01 | 1139.28 | 142.41 | 5.33x | 1283.84 | 160.48 | 4.73x |
+| `fp2` | `fp2_sqr` | `8x1x1w` | 8 | 516.59 | 481.72 | 60.22 | 8.58x | 688.86 | 86.11 | 6.00x |
+| `fp2` | `fp2_mul` | `4x2x1w` | 4 | 759.01 | 397.09 | 99.27 | 7.65x | 424.75 | 106.19 | 7.15x |
+| `fp2` | `fp2_mul` | `4x2x1w_1rdc` | 4 | 759.01 | 736.68 | 184.17 | 4.12x | 778.39 | 194.60 | 3.90x |
+| `fp2` | `fp2_sqr` | `4x2x1w` | 4 | 516.59 | 332.35 | 83.09 | 6.22x | 429.41 | 107.35 | 4.81x |
+| `fp2` | `fp2_mul` | `2x2x2w` | 2 | 759.01 | 540.32 | 270.16 | 2.81x | 545.78 | 272.89 | 2.78x |
+| `fp2` | `fp2_sqr` | `2x2x2w` | 2 | 516.59 | 499.86 | 249.93 | 2.07x | 539.06 | 269.53 | 1.92x |
 
 ## Layer 2: EC Vector Interfaces (RADIX-51)
 
 | benchmark | command |
 |---|---|
-| cubical ladder | `taskset -c 7 ./build-r51p431/src/ec/r51p431/test/curve-bench_poke_lvl1 --case cubical 30 50` |
-| 3-isogeny chain | `taskset -c 7 ./build-r51p431/src/ec/r51p431/test/curve-bench_poke_lvl1 --case vec3isog 30 50` |
-| xMUL | `taskset -c 7 ./build-r51p431/src/ec/r51p431/test/curve-bench_poke_lvl1 --case xmul 20 10` |
-| ladder3pt | `taskset -c 7 ./build-r51p431/src/ec/r51p431/test/curve-bench_poke_lvl1 --case ladder3pt 20 10` |
-| xDBLMUL | `taskset -c 7 ./build-r51p431/src/ec/r51p431/test/curve-bench_poke_lvl1 --case xdbmul 20 10` |
+| cubical ladder | `taskset -c 7 ./build-opt/src/ec/r51p431/test/curve-bench_poke_lvl1 --case cubical 30 50` |
+| 3-isogeny chain | `taskset -c 7 ./build-opt/src/ec/r51p431/test/curve-bench_poke_lvl1 --case vec3isog 30 50` |
+| xMUL | `taskset -c 7 ./build-opt/src/ec/r51p431/test/curve-bench_poke_lvl1 --case xmul 20 10` |
+| ladder3pt | `taskset -c 7 ./build-opt/src/ec/r51p431/test/curve-bench_poke_lvl1 --case ladder3pt 20 10` |
+| xDBLMUL | `taskset -c 7 ./build-opt/src/ec/r51p431/test/curve-bench_poke_lvl1 --case xdbmul 20 10` |
 
 ### Cubical Ladder
 
@@ -51,14 +51,14 @@ Rows below use the median of three pinned runs of the listed command. Each run r
 
 | path | batch shape | batch median | per ladder | per ladder bit | speedup |
 |---|---|---:|---:|---:|---:|
-| `ref_biext_2x` | 5 Weil pairs / 10 ladders | 22883064.12 | 2288306.41 | 7653.20 | 1.000x |
-| `cladder2x` (`2x4x1x1w`) | 5 Weil pairs / 10 ladders | 3347423.04 | 334742.30 | 1119.54 | 6.836x |
-| `cladder2x_fused` (`2x4x1x1w`) | 5 Weil pairs / 10 ladders | 3928281.04 | 392828.10 | 1313.81 | 5.825x |
-| `cladder2x_direct` (`2x1x4x1w`) | 5 Weil pairs / 10 ladders | 5981691.72 | 598169.17 | 2000.57 | 3.826x |
-| `ref_biext_4x` | 2 Weil pairs / 4 ladders | 9159856.68 | 2289964.17 | 7658.74 | 1.000x |
-| `cladder4x` (`4x1x2x1w`) | 2 Weil pairs / 4 ladders | 1473583.86 | 368395.97 | 1232.09 | 6.216x |
-| `ref_biext_8x` | 4 Weil pairs / 8 ladders | 18301591.18 | 2287698.90 | 7651.17 | 1.000x |
-| `cladder8x` (`8x1x1x1w`) | 4 Weil pairs / 8 ladders | 1854678.18 | 231834.77 | 775.37 | 9.868x |
+| `ref_biext_2x` | 5 Weil pairs / 10 ladders | 33673443.88 | 3367344.39 | 11262.02 | 1.000x |
+| `cladder2x` (`2x4x1x1w`) | 5 Weil pairs / 10 ladders | 4775041.90 | 477504.19 | 1597.00 | 7.052x |
+| `cladder2x_fused` (`2x4x1x1w`) | 5 Weil pairs / 10 ladders | 4879768.44 | 487976.84 | 1632.03 | 6.901x |
+| `cladder2x_direct` (`2x1x4x1w`) | 5 Weil pairs / 10 ladders | 8696706.54 | 869670.65 | 2908.60 | 3.872x |
+| `ref_biext_4x` | 2 Weil pairs / 4 ladders | 13522111.46 | 3380527.87 | 11306.11 | 1.000x |
+| `cladder4x` (`4x1x2x1w`) | 2 Weil pairs / 4 ladders | 1691725.80 | 422931.45 | 1414.49 | 7.993x |
+| `ref_biext_8x` | 4 Weil pairs / 8 ladders | 26871462.12 | 3358932.77 | 11233.89 | 1.000x |
+| `cladder8x` (`8x1x1x1w`) | 4 Weil pairs / 8 ladders | 2662174.42 | 332771.80 | 1112.95 | 10.094x |
 
 ### 3-Isogeny Chain
 
@@ -67,49 +67,49 @@ per-iteration input copies so every call starts from the same input.
 
 | interface | eval points | median total | average total | median/point | average/point | speedup vs `ec_eval_three` |
 |---|---:|---:|---:|---:|---:|---:|
-| `ec_eval_three` | 6 | 12640863.52 | 12779761.61 | 2106810.59 | 2129960.27 | 1.000x |
-| `vec_3isog` | 6 | 52864150.60 | 52160263.13 | 8810691.77 | 8693377.19 | 0.239x |
-| `vec_3isog_strategy` | 6 | 3321823.30 | 3306006.66 | 553637.22 | 551001.11 | 3.805x |
+| `ec_eval_three` | 6 | 12511452.88 | 12502663.38 | 2085242.15 | 2083777.23 | 1.000x |
+| `vec_3isog` | 6 | 50752668.52 | 50684866.08 | 8458778.09 | 8447477.68 | 0.247x |
+| `vec_3isog_strategy` | 6 | 3036735.74 | 3041514.43 | 506122.62 | 506919.07 | 4.120x |
 
 ### xMUL
 
 | interface | logical points/call | median total | average total | median/point | average/point | speedup vs scalar 1x |
 |---|---:|---:|---:|---:|---:|---:|
-| `scalar_xMULv2_1x` | 1 | 1178315.40 | 1222368.99 | 1178315.40 | 1222368.99 | 1.00x |
-| `xMUL_2x4x1x1w` | 2 | 253631.00 | 285874.19 | 126815.50 | 142937.10 | 9.29x |
-| `xMUL_4x2x1x1w` | 4 | 530490.90 | 589126.38 | 132622.73 | 147281.60 | 8.88x |
-| `xMUL_8x1x1x1w` | 8 | 880266.20 | 912532.54 | 110033.27 | 114066.57 | 10.71x |
-| `xMULv3_4x2x1x1w+succ` | 4 | 521360.00 | 579807.04 | 130340.00 | 144951.76 | 9.04x |
+| `scalar_xMULv2_1x` | 1 | 1124344.00 | 1112565.33 | 1124344.00 | 1112565.33 | 1.00x |
+| `xMUL_2x4x1x1w` | 2 | 263279.20 | 269847.53 | 131639.60 | 134923.76 | 8.54x |
+| `xMUL_4x2x1x1w` | 4 | 517318.80 | 551138.89 | 129329.70 | 137784.72 | 8.69x |
+| `xMUL_8x1x1x1w` | 8 | 944722.30 | 937869.54 | 118090.29 | 117233.69 | 9.52x |
+| `xMULv3_4x2x1x1w+succ` | 4 | 547864.80 | 580999.77 | 136966.20 | 145249.94 | 8.21x |
 
 ### Three-Point Ladder
 
 | interface | logical outputs/call | median total | average total | median/output | average/output | speedup vs scalar 1x |
 |---|---:|---:|---:|---:|---:|---:|
-| `ec_ladder3pt_1x` | 1 | 3720370.60 | 3694863.28 | 3720370.60 | 3694863.28 | 1.00x |
-| `ec_ladder3pt_2calls` | 2 | 7586456.80 | 7506120.27 | 3793228.40 | 3753060.13 | 0.98x |
-| `ladder3pt_2x4x1x1w` | 2 | 993126.60 | 1012356.29 | 496563.30 | 506178.14 | 7.49x |
+| `ec_ladder3pt_1x` | 1 | 3670104.60 | 3627859.98 | 3670104.60 | 3627859.98 | 1.00x |
+| `ec_ladder3pt_2calls` | 2 | 7169725.50 | 7220311.33 | 3584862.75 | 3610155.67 | 1.02x |
+| `ladder3pt_2x4x1x1w` | 2 | 900884.80 | 951508.60 | 450442.40 | 475754.30 | 8.15x |
 
 ### xDBLMUL
 
 | interface | logical outputs/call | median total | average total | median/output | average/output | speedup vs scalar 1x |
 |---|---:|---:|---:|---:|---:|---:|
-| `scalar_xDBLMUL_1x` | 1 | 1650711.80 | 1647584.03 | 1650711.80 | 1647584.03 | 1.00x |
-| `scalar_xDBLMUL_2x` | 2 | 3377998.60 | 3320102.02 | 1688999.30 | 1660051.01 | 0.98x |
-| `xDBLMUL_1x_4x2x1w` | 1 | 336417.80 | 358494.44 | 336417.80 | 358494.44 | 4.91x |
-| `xDBLMUL_1x4x2x1w` | 1 | 271464.40 | 281655.62 | 271464.40 | 281655.62 | 6.08x |
-| `xDBLMUL_2x_4x2x1w` | 2 | 727111.00 | 719601.44 | 363555.50 | 359800.72 | 4.54x |
-| `xDBLMUL_2x4x1x1w` | 2 | 402594.40 | 433888.59 | 201297.20 | 216944.30 | 8.20x |
-| `xDBLMUL_4x_active1` | 1 | 888371.60 | 900324.69 | 888371.60 | 900324.69 | 1.86x |
-| `xDBLMUL_4x_active2` | 2 | 943118.20 | 913854.56 | 471559.10 | 456927.28 | 3.50x |
-| `xDBLMUL_4x` | 4 | 970512.80 | 977986.43 | 242628.20 | 244496.61 | 6.80x |
-| `xDBLMUL_8x1x1x1w` (`vec_biscalar_8x1w`) | 8 | 1619681.60 | 1647211.46 | 202460.20 | 205901.43 | 8.15x |
+| `scalar_xDBLMUL_1x` | 1 | 1586262.40 | 1603194.94 | 1586262.40 | 1603194.94 | 1.00x |
+| `scalar_xDBLMUL_2x` | 2 | 3033961.80 | 3080194.69 | 1516980.90 | 1540097.34 | 1.05x |
+| `xDBLMUL_1x_4x2x1w` | 1 | 340529.40 | 345036.59 | 340529.40 | 345036.59 | 4.66x |
+| `xDBLMUL_1x4x2x1w` | 1 | 244875.80 | 262086.56 | 244875.80 | 262086.56 | 6.48x |
+| `xDBLMUL_2x_4x2x1w` | 2 | 688214.20 | 709303.25 | 344107.10 | 354651.62 | 4.61x |
+| `xDBLMUL_2x4x1x1w` | 2 | 409944.00 | 429445.41 | 204972.00 | 214722.70 | 7.74x |
+| `xDBLMUL_4x_active1` | 1 | 939485.20 | 955859.22 | 939485.20 | 955859.22 | 1.69x |
+| `xDBLMUL_4x_active2` | 2 | 923426.30 | 935776.60 | 461713.15 | 467888.30 | 3.44x |
+| `xDBLMUL_4x` | 4 | 874927.20 | 905854.83 | 218731.80 | 226463.71 | 7.25x |
+| `xDBLMUL_8x1x1x1w` (`vec_biscalar_8x1w`) | 8 | 1461156.80 | 1514279.08 | 182644.60 | 189284.89 | 8.69x |
 
 ## Layer 2.5: HD `(2,2)` Chain (RADIX-51)
 
 | benchmark | command |
 |---|---|
-| theta-chain core | `taskset -c 7 ./build-r51p431/src/hd/r51p431/hd-bench_poke_lvl1 --case theta-chain-core 400 20` |
-| theta-chain same-input | `taskset -c 7 ./build-r51p431/src/hd/r51p431/hd-bench_poke_lvl1 --case theta-chain-same-input 400 20` |
+| theta-chain core | `taskset -c 7 ./build-opt/src/hd/r51p431/hd-bench_poke_lvl1 --case theta-chain-core 400 20` |
+| theta-chain same-input | `taskset -c 7 ./build-opt/src/hd/r51p431/hd-bench_poke_lvl1 --case theta-chain-same-input 400 20` |
 
 Five Release runs pinned to core 7 were collected for each row; the values
 below are the median samples.
@@ -121,7 +121,7 @@ prepared, so it is not compared to the scalar path.
 
 | path | cycles/op |
 |---|---:|
-| vector `theta_chain_compute1x` | 3191595.30 |
+| vector `theta_chain_compute1x` | 3355586.20 |
 
 ### Theta-Chain Same-Input Boundary
 
@@ -132,31 +132,31 @@ common fixture construction is outside both timers.
 
 | path | cycles/op | speedup vs ref |
 |---|---:|---:|
-| ref `strategy + 6 eval` | 27989443.40 | 1.00x |
-| vector prepare + compute + writeback | 4378126.30 | 6.39x |
+| ref `strategy + 6 eval` | 28070860.30 | 1.00x |
+| vector prepare + compute + writeback | 4470857.85 | 6.28x |
 
 ## Layer 3: POKE Protocol
 
 | variant | ref command | vector command | loops | sample rule |
 |---|---|---|---:|---|
-| `poke_lvl1` | `taskset -c 7 ./build-ref-lvl1/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1` | `taskset -c 7 ./build-r51p431/src/poke/r51p431/test/poke-test_poke_lvl1` | 1000 | single run, source-default loops, binary-reported per-iteration median |
-| `poke_lvl3` | `taskset -c 7 ./build-ref-lvl3/src/poke/ref/poke_lvl3/test/poke-test_poke_lvl3` | `taskset -c 7 ./build-r51p648/src/poke/r51p648/test/poke-test_poke_lvl3` | 200 | single run, source-default loops, binary-reported per-iteration median |
-| `poke_lvl5` | `taskset -c 7 ./build-ref-lvl5/src/poke/ref/poke_lvl5/test/poke-test_poke_lvl5` | `taskset -c 7 ./build-r51p863/src/poke/r51p863/test/poke-test_poke_lvl5` | 100 | single run, source-default loops, binary-reported per-iteration median |
+| `poke_lvl1` | `taskset -c 7 ./build/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1` | `taskset -c 7 ./build-opt/src/poke/r51p431/test/poke-test_poke_lvl1` | 1000 | single run, source-default loops, binary-reported per-iteration median |
+| `poke_lvl3` | `taskset -c 7 ./build/src/poke/ref/poke_lvl3/test/poke-test_poke_lvl3` | `taskset -c 7 ./build-opt/src/poke/r51p648/test/poke-test_poke_lvl3` | 200 | single run, source-default loops, binary-reported per-iteration median |
+| `poke_lvl5` | `taskset -c 7 ./build/src/poke/ref/poke_lvl5/test/poke-test_poke_lvl5` | `taskset -c 7 ./build-opt/src/poke/r51p863/test/poke-test_poke_lvl5` | 100 | single run, source-default loops, binary-reported per-iteration median |
 
 | variant | operation | scalar/ref cycles/op | vector backend | vector cycles/op | speedup vs scalar/ref |
 |---|---|---:|---|---:|---:|
-| `poke_lvl1` | keygen | 250376889.00 | `r51p431` | 49651692.50 | 5.04x |
-| `poke_lvl1` | encrypt | 59976787.00 | `r51p431` | 8943737.00 | 6.71x |
-| `poke_lvl1` | decrypt | 88352701.00 | `r51p431` | 18262906.50 | 4.84x |
-| `poke_lvl1` | keygen+encrypt+decrypt | 400078155.00 | `r51p431` | 78148159.00 | 5.12x |
-| `poke_lvl3` | keygen | 926573697.50 | `r51p648` | 183313215.50 | 5.05x |
-| `poke_lvl3` | encrypt | 220536920.50 | `r51p648` | 38158771.50 | 5.78x |
-| `poke_lvl3` | decrypt | 333157113.00 | `r51p648` | 65521745.50 | 5.08x |
-| `poke_lvl3` | keygen+encrypt+decrypt | 1482739096.00 | `r51p648` | 291248359.00 | 5.09x |
-| `poke_lvl5` | keygen | 1983372792.00 | `r51p863` | 433674087.00 | 4.57x |
-| `poke_lvl5` | encrypt | 470988510.50 | `r51p863` | 92030367.00 | 5.12x |
-| `poke_lvl5` | decrypt | 703968281.00 | `r51p863` | 146687107.50 | 4.80x |
-| `poke_lvl5` | keygen+encrypt+decrypt | 3161562447.50 | `r51p863` | 682853144.00 | 4.63x |
+| `poke_lvl1` | keygen | 246301314.00 | `r51p431` | 48822287.00 | 5.05x |
+| `poke_lvl1` | encrypt | 58747221.00 | `r51p431` | 8510880.50 | 6.90x |
+| `poke_lvl1` | decrypt | 86165163.50 | `r51p431` | 18060507.00 | 4.77x |
+| `poke_lvl1` | keygen+encrypt+decrypt | 392980932.50 | `r51p431` | 76800337.50 | 5.12x |
+| `poke_lvl3` | keygen | 902283151.50 | `r51p648` | 168103706.00 | 5.37x |
+| `poke_lvl3` | encrypt | 213244695.00 | `r51p648` | 37631001.00 | 5.67x |
+| `poke_lvl3` | decrypt | 327038602.00 | `r51p648` | 64548355.50 | 5.07x |
+| `poke_lvl3` | keygen+encrypt+decrypt | 1451606802.00 | `r51p648` | 273414973.00 | 5.31x |
+| `poke_lvl5` | keygen | 1974742748.50 | `r51p863` | 455731036.50 | 4.33x |
+| `poke_lvl5` | encrypt | 465817221.50 | `r51p863` | 95201097.50 | 4.89x |
+| `poke_lvl5` | decrypt | 713787897.00 | `r51p863` | 157602948.00 | 4.53x |
+| `poke_lvl5` | keygen+encrypt+decrypt | 3154742596.00 | `r51p863` | 711468433.00 | 4.43x |
 
 ## R51 lvl1 Vector Implementation Profiling
 
@@ -165,62 +165,67 @@ This is a profiling-only executable built from `src/poke/r51p431/pokex/poke_prof
 | item | value |
 |---|---|
 | build | `build-opt` |
-| configure | `cmake -S . -B build-opt -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DPOKE_BUILD_TYPE=opt -DPOKE_ACTIVE_VARIANTS=poke_lvl1 -DPOKE_OPT_LVL1_BACKEND=r51p431` |
+| configure | `cmake -S . -B build-opt -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DPOKE_BUILD_TYPE=opt -DPOKE_ACTIVE_VARIANTS='poke_lvl1;poke_lvl3;poke_lvl5' -DPOKE_OPT_LVL1_BACKEND=r51p431` |
 | profiling target | `poke-r51-profile_poke_lvl1` |
 | command | `taskset -c 7 ./build-opt/src/poke/r51p431/test/poke-r51-profile_poke_lvl1 100` |
-| aggregation | one sample per protocol operation per round; reported values are medians of 100 samples |
+| aggregation | one sample per protocol operation per round; cycle columns are medians of 100 samples and shares are medians of 100 paired per-sample ratios |
 | note | main-table rows time disjoint protocol-direct helpers; nested calls are suppressed by measured-stage depth |
 
 ### Phase Totals
 
 | operation | median cycles/op | full protocol share |
 |---|---:|---:|
-| keygen | 48433890.50 | 64.30% |
-| encrypt | 8615816.00 | 11.44% |
-| decrypt | 18271217.00 | 24.26% |
-| keygen+encrypt+decrypt | 75320923.50 | 100.00% |
+| keygen | 51043985.50 | 64.48% |
+| encrypt | 9083100.00 | 11.60% |
+| decrypt | 19621347.00 | 23.14% |
+| keygen+encrypt+decrypt | 81836421.50 | 100.00% |
 
-### Level-1 R51 Baseline Profile
+### Level-1 R51 Optimized Protocol Profile
 
-Percentages are relative to the corresponding operation-total median. The
-covered subtotal is formed inside each sample and then reduced to a median, so
-it is not the sum of the independently reduced category medians. The
-`recover_y_from_p_and_pmQ_2x4x1w` helper, theta packing, and theta writeback are
-not assigned to an additive category.
+Each share is formed inside its sample against the corresponding operation
+total and then reduced to a median. Category share medians are therefore not
+generally additive. The covered subtotal is also formed and divided inside
+each sample before reduction. `scalar multiplication` includes the encryption
+`ladder3pt_2x4x1x1w` kernel-generation call. RADIX conversion, point assembly,
+theta packing/writeback, hash-buffer preparation, and profiler bookkeeping
+remain in `Other/uninstrumented`.
 
 | phase | category | median cycles/op | share |
 |---|---|---:|---:|
-| **KeyGen** | integer representation | 10733290.00 | 22.16% |
-|  | 3-isogeny chain | 2691122.00 | 5.56% |
-|  | (2,2)-isogeny chain | 3192266.00 | 6.59% |
-|  | torsion-basis generation | 9069612.00 | 18.73% |
-|  | Weil-pairing discrete logarithms | 7431866.50 | 15.34% |
-|  | double-scalar multiplication | 4248704.00 | 8.77% |
-|  | scalar multiplication | 3836983.50 | 7.92% |
-|  | lift-basis computation | 2512085.00 | 5.19% |
-|  | point normalization/inversion | 707199.00 | 1.46% |
-|  | integer modular inversion | 25973.00 | 0.05% |
-|  | *Covered subtotal* | 47987466.50 | 99.08% |
-|  | *Other/uninstrumented median* | 418038.00 | 0.86% |
-| **Encrypt** | 3-isogeny chain | 5758368.00 | 66.83% |
-|  | double-scalar multiplication | 1354263.00 | 15.72% |
-|  | scalar multiplication | 497021.00 | 5.77% |
-|  | point normalization/inversion | 282492.00 | 3.28% |
-|  | integer modular inversion | 6004.00 | 0.07% |
-|  | hash/XOF | 9557.00 | 0.11% |
-|  | *Covered subtotal* | 7999140.00 | 92.84% |
-|  | *Other/uninstrumented median* | 617937.00 | 7.17% |
-| **Decrypt** | (2,2)-isogeny chain | 3149516.00 | 17.24% |
-|  | torsion-basis generation | 9260393.50 | 50.68% |
-|  | Weil-pairing discrete logarithms | 2101837.00 | 11.50% |
-|  | double-scalar multiplication | 462137.00 | 2.53% |
-|  | scalar multiplication | 806968.00 | 4.42% |
-|  | lift-basis computation | 744952.00 | 4.08% |
-|  | point normalization/inversion | 802598.00 | 4.39% |
-|  | integer modular inversion | 15029.00 | 0.08% |
-|  | hash/XOF | 6498.00 | 0.04% |
-|  | *Covered subtotal* | 18161150.00 | 99.40% |
-|  | *Other/uninstrumented median* | 105032.00 | 0.57% |
+| **KeyGen** | big-integer scalar/mask derivation | 140429.00 | 0.28% |
+|  | integer representation | 13265553.00 | 23.68% |
+|  | 3-isogeny chain | 2661197.00 | 5.28% |
+|  | (2,2)-isogeny chain | 3193557.00 | 6.57% |
+|  | torsion-basis generation | 9926606.00 | 19.31% |
+|  | Weil-pairing discrete logarithms | 7804060.00 | 15.17% |
+|  | double-scalar multiplication | 4561441.50 | 8.94% |
+|  | scalar multiplication | 3926178.00 | 8.05% |
+|  | lift-basis computation | 2554987.00 | 5.15% |
+|  | point normalization/inversion | 710942.00 | 1.44% |
+|  | integer modular inversion | 30381.00 | 0.06% |
+|  | *Covered subtotal* | 50187304.00 | 99.39% |
+|  | *Other/uninstrumented median* | 305615.00 | 0.61% |
+| **Encrypt** | big-integer scalar/mask derivation | 47044.00 | 0.52% |
+|  | 3-isogeny chain | 5572016.00 | 65.52% |
+|  | double-scalar multiplication | 1529310.00 | 17.69% |
+|  | scalar multiplication, including ladder3pt | 1016120.00 | 12.00% |
+|  | point normalization/inversion | 282587.00 | 3.31% |
+|  | integer modular inversion | 5966.00 | 0.06% |
+|  | hash/XOF | 10013.00 | 0.10% |
+|  | *Covered subtotal* | 9022206.00 | 99.46% |
+|  | *Other/uninstrumented median* | 47975.00 | 0.54% |
+| **Decrypt** | big-integer scalar/mask derivation | 4788.00 | 0.02% |
+|  | (2,2)-isogeny chain | 3294771.00 | 19.22% |
+|  | torsion-basis generation | 9418662.00 | 49.45% |
+|  | Weil-pairing discrete logarithms | 2100982.00 | 11.78% |
+|  | double-scalar multiplication | 460959.00 | 2.55% |
+|  | scalar multiplication | 854278.00 | 4.73% |
+|  | lift-basis computation | 744401.00 | 4.28% |
+|  | point normalization/inversion | 806265.00 | 4.73% |
+|  | integer modular inversion | 16302.00 | 0.09% |
+|  | hash/XOF | 7505.00 | 0.04% |
+|  | *Covered subtotal* | 19504364.00 | 99.42% |
+|  | *Other/uninstrumented median* | 107806.00 | 0.58% |
 
 ### Level-1 R51 EC Weil-DLog Internal Profile
 
@@ -233,18 +238,18 @@ residual rather than adding profiling hooks to production EC code.
 
 | phase | component | median cycles/op |
 |---|---|---:|
-| **KeyGen** | `ec_dlog_weil_35_pairing_parallel_51` total | 7431866.50 |
-|  | lift-basis sqrt/inversion helpers | 857451.00 |
-|  | input normalization/inversion | 150385.00 |
-|  | 10 biextension ladders | 3687938.00 |
-|  | ratio/inversion | 114969.00 |
-|  | other DLog work, including finite-field dlog | 2379541.00 |
-| **Decrypt** | `ec_dlog_weil_5_pairing_parallel_51` total | 2101837.00 |
-|  | lift-basis sqrt/inversion helpers | 856748.00 |
-|  | input normalization/inversion | 150404.00 |
-|  | 10 biextension ladders | 493715.00 |
-|  | ratio/inversion | 107084.00 |
-|  | other DLog work, including finite-field dlog | 438406.00 |
+| **KeyGen** | `ec_dlog_weil_35_pairing_parallel_51` total | 7804060.00 |
+|  | lift-basis sqrt/inversion helpers | 855437.00 |
+|  | input normalization/inversion | 150062.00 |
+|  | 10 biextension ladders | 3598572.00 |
+|  | ratio/inversion | 115159.00 |
+|  | other DLog work, including finite-field dlog | 2416667.00 |
+| **Decrypt** | `ec_dlog_weil_5_pairing_parallel_51` total | 2100982.00 |
+|  | lift-basis sqrt/inversion helpers | 855798.00 |
+|  | input normalization/inversion | 150442.00 |
+|  | 10 biextension ladders | 501448.00 |
+|  | ratio/inversion | 106742.00 |
+|  | other DLog work, including finite-field dlog | 436050.00 |
 
 ## Scalar Ref Profiling
 
@@ -262,22 +267,24 @@ internals are not re-attributed to scalar or double-scalar multiplication.
 | configure | `cmake -S . -B build-ref-profile -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DPOKE_BUILD_TYPE=ref -DPOKE_ACTIVE_VARIANTS=poke_lvl1 -DPOKE_REF_PROFILE=ON` |
 | profiling target | `poke-profile_poke_lvl1` |
 | command | `taskset -c 7 ./build-ref-profile/src/poke/ref/poke_lvl1/test/poke-profile_poke_lvl1 100` |
-| sample rule | one pinned run; 100 complete samples per operation; every reported row is a median |
+| sample rule | one pinned run; 100 complete samples per operation; cycle columns are medians and shares are medians of paired per-sample ratios |
 
 ### Level-1 Operation Totals
 
 These are the medians recorded inside the standalone profiler. They exclude
 the outer benchmark harness calls around each operation.
 
-| operation | median cycles/op |
-|---|---:|
-| keygen | 254524608.00 |
-| encrypt | 62012223.50 |
-| decrypt | 89223724.50 |
+| operation | median cycles/op | full protocol share |
+|---|---:|---:|
+| keygen | 253810075.00 | 62.93% |
+| encrypt | 61094121.50 | 15.06% |
+| decrypt | 87536685.50 | 21.65% |
+| keygen+encrypt+decrypt | 405321186.00 | 100.00% |
 
 ### Level-1 Baseline Protocol Categories
 
-Percentages are relative to the corresponding operation-total median.
+Each share is formed inside its sample against the corresponding operation
+total and then reduced to a median.
 `scalar multiplication` combines every protocol-direct `ec_mul_ibz`, `ec_mul`,
 and `xMUL` call, including the public-key `PQxy/PQ3` projections and the
 decrypt delta multiplications. `double-scalar multiplication` combines the
@@ -285,39 +292,42 @@ two endomorphism basis actions and every protocol-direct bounded biscalar
 call. `(2,2)-isogeny chain` combines `theta_chain_comput_strategy` and the six
 `theta_chain_eval_special_case` calls.
 
-Each category is disjoint within an individual sample. Category medians are
-not generally additive, so `Covered subtotal` is computed by first summing
-the covered categories within each sample and then taking the median of those
-100 per-sample subtotals.
+Each category is disjoint within an individual sample. Category cycle and
+share medians are not generally additive. `Covered subtotal` is computed by
+first summing the covered categories and dividing by the operation total
+inside each sample, then taking the respective medians.
 
 | phase | category | median cycles/op | share |
 |---|---|---:|---:|
-| **KeyGen** | integer representation | 10861122.00 | 4.27% |
-|  | 3-isogeny chain | 10755824.00 | 4.23% |
-|  | (2,2)-isogeny chain | 30685985.50 | 12.06% |
-|  | torsion-basis generation | 9593499.00 | 3.77% |
-|  | Weil-pairing discrete logarithms | 60873570.50 | 23.92% |
-|  | double-scalar multiplication | 45071926.00 | 17.71% |
-|  | scalar multiplication | 82283103.00 | 32.33% |
-|  | lift-basis computation | 1756569.00 | 0.69% |
-|  | integer modular inversion | 41762.00 | 0.02% |
-|  | *Covered subtotal* | 254343785.00 | 99.93% |
-| **Encrypt** | 3-isogeny chain | 25514684.50 | 41.14% |
-|  | double-scalar multiplication | 19943036.50 | 32.16% |
-|  | scalar multiplication | 15314900.00 | 24.70% |
-|  | point normalization/inversion | 281124.00 | 0.45% |
-|  | integer modular inversion | 6954.00 | 0.01% |
-|  | hash/XOF | 11571.00 | 0.02% |
-|  | *Covered subtotal* | 61926153.50 | 99.86% |
-| **Decrypt** | (2,2)-isogeny chain | 30972061.50 | 34.71% |
-|  | torsion-basis generation | 9644552.00 | 10.81% |
-|  | Weil-pairing discrete logarithms | 13001802.00 | 14.57% |
-|  | double-scalar multiplication | 4225395.50 | 4.74% |
-|  | scalar multiplication | 30602920.00 | 34.30% |
-|  | point normalization/inversion | 282112.00 | 0.32% |
-|  | integer modular inversion | 21071.00 | 0.02% |
-|  | hash/XOF | 11058.00 | 0.01% |
-|  | *Covered subtotal* | 89197276.50 | 99.97% |
+| **KeyGen** | integer representation | 10699224.00 | 4.34% |
+|  | 3-isogeny chain | 10299691.00 | 4.05% |
+|  | (2,2)-isogeny chain | 29569074.00 | 11.44% |
+|  | torsion-basis generation | 9562984.00 | 3.81% |
+|  | Weil-pairing discrete logarithms | 60473580.00 | 23.79% |
+|  | double-scalar multiplication | 44587698.00 | 17.59% |
+|  | scalar multiplication | 81205108.00 | 32.36% |
+|  | lift-basis computation | 1746518.00 | 0.70% |
+|  | integer modular inversion | 46303.00 | 0.02% |
+|  | *Covered subtotal* | 253596325.00 | 99.93% |
+|  | *Other/uninstrumented median* | 180120.00 | 0.07% |
+| **Encrypt** | 3-isogeny chain | 25066598.50 | 41.25% |
+|  | double-scalar multiplication | 20133732.00 | 33.14% |
+|  | scalar multiplication | 15255215.00 | 25.08% |
+|  | point normalization/inversion | 280250.00 | 0.46% |
+|  | integer modular inversion | 7030.00 | 0.01% |
+|  | hash/XOF | 12160.00 | 0.02% |
+|  | *Covered subtotal* | 60988329.50 | 99.86% |
+|  | *Other/uninstrumented median* | 89870.00 | 0.14% |
+| **Decrypt** | (2,2)-isogeny chain | 29413385.50 | 33.00% |
+|  | torsion-basis generation | 9501122.00 | 10.53% |
+|  | Weil-pairing discrete logarithms | 13041465.50 | 14.76% |
+|  | double-scalar multiplication | 4223076.50 | 4.93% |
+|  | scalar multiplication | 30463299.00 | 34.56% |
+|  | point normalization/inversion | 281580.00 | 0.33% |
+|  | integer modular inversion | 21622.00 | 0.02% |
+|  | hash/XOF | 11533.00 | 0.01% |
+|  | *Covered subtotal* | 87510237.50 | 99.97% |
+|  | *Other/uninstrumented median* | 29127.00 | 0.03% |
 
 ### Level-1 EC Weil-DLog Internal Profile
 
@@ -329,19 +339,19 @@ four finite-field discrete-log calls.
 
 | phase | component | median cycles/op |
 |---|---|---:|
-| **KeyGen** | `ec_dlog_weil_35` total | 60873570.50 |
-|  | lift basis | 1761034.00 |
-|  | difference points | 96672.00 |
-|  | 5 Weil pairings | 38002334.50 |
-|  | 10 monodromy calls | 35373996.00 |
-|  | 10 biextension ladders | 33699827.50 |
-|  | ratio/inversion | 2253571.00 |
-|  | finite-field dlog | 20212093.00 |
-| **Decrypt** | `ec_dlog_weil_5` total | 13001802.00 |
-|  | lift basis | 1718455.00 |
-|  | difference points | 96900.00 |
-|  | 5 Weil pairings | 8698224.00 |
-|  | 10 monodromy calls | 6100178.00 |
-|  | 10 biextension ladders | 4478639.50 |
-|  | ratio/inversion | 2219656.00 |
-|  | finite-field dlog | 1885066.00 |
+| **KeyGen** | `ec_dlog_weil_35` total | 60473580.00 |
+|  | lift basis | 1747088.00 |
+|  | difference points | 96292.00 |
+|  | 5 Weil pairings | 38300932.00 |
+|  | 10 monodromy calls | 35742318.50 |
+|  | 10 biextension ladders | 33962018.50 |
+|  | ratio/inversion | 2202651.00 |
+|  | finite-field dlog | 20320701.00 |
+| **Decrypt** | `ec_dlog_weil_5` total | 13041465.50 |
+|  | lift basis | 1749235.00 |
+|  | difference points | 96482.00 |
+|  | 5 Weil pairings | 8916791.50 |
+|  | 10 monodromy calls | 6350805.50 |
+|  | 10 biextension ladders | 4650685.50 |
+|  | ratio/inversion | 2226800.00 |
+|  | finite-field dlog | 1872089.00 |

@@ -176,6 +176,7 @@ if(NOT MSVC)
         -Wl,--wrap=ec_dlog_weil_35_pairing_parallel_51
         -Wl,--wrap=ec_dlog_weil_5_pairing_parallel_51
         -Wl,--wrap=vec_3isog_strategy
+        -Wl,--wrap=ladder3pt_2x4x1x1w
         -Wl,--wrap=ec_normalize_point
         -Wl,--wrap=ladder_8x1x1x1w
         -Wl,--wrap=cubical_ladder2x_2x4x1x1w

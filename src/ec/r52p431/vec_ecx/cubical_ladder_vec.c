@@ -1,6 +1,5 @@
 #include "curve.h"
 #include "curve_extras.h"
-#include "vec_layout.h"
 #include "fp.h"
 #include "fp431_vec.h"
 #include <immintrin.h>

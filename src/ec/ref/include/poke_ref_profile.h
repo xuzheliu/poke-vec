@@ -48,6 +48,9 @@ void poke_ref_profile_cancel(void);
 int poke_ref_profile_is_active(void);
 void poke_ref_profile_add(poke_ref_profile_stage_t stage, uint64_t cycles);
 double poke_ref_profile_median(const uint64_t *samples, size_t count);
+double poke_ref_profile_share_median(const uint64_t *numerators,
+                                     const uint64_t *denominators,
+                                     size_t count);
 double poke_ref_profile_row_sum_median(const uint64_t *samples,
                                        size_t rows,
                                        size_t columns,

@@ -1583,7 +1583,7 @@ check_theta_chain_gluing_handoff(const hd_chain_fixture_t *fixture)
 {
     const int n = POWER_OF_2 - 2;
     const int *strategy = strategies[2];
-    theta_chain_gluing_debug_t debug;
+    theta_chain_handoff_52t handoff;
     theta_couple_curve_t E12 = fixture->E12;
     theta_couple_jac_point_t xyT1, xyT2, xyK1, xyK2;
     theta_couple_jac_point_t points1[HD_OPT_CHAIN_MAX_STACK];
@@ -1605,7 +1605,7 @@ check_theta_chain_gluing_handoff(const hd_chain_fixture_t *fixture)
     size_t len_list;
     size_t ref_stack_len;
 
-    if (!theta_chain_debug_gluing_handoff(&debug,
+    if (!gluingisogeny(&handoff,
                                           &fixture->kernel_X,
                                           &fixture->kernel_Z,
                                           &fixture->A24,
@@ -1616,7 +1616,7 @@ check_theta_chain_gluing_handoff(const hd_chain_fixture_t *fixture)
                                           fixture->eval52,
                                           n,
                                           strategy)) {
-        printf("theta_chain_debug_gluing_handoff returned failure\n");
+        printf("gluingisogeny returned failure\n");
         return 0;
     }
 
@@ -1670,29 +1670,29 @@ check_theta_chain_gluing_handoff(const hd_chain_fixture_t *fixture)
     gluing_comput(&phi, &E12, &xyK1, &xyK2);
 
     ref_stack_len = len_list - 1;
-    if (debug.generic_stack_len != ref_stack_len) {
+    if (handoff.generic_stack_len != ref_stack_len) {
         printf("gluing handoff stack_len mismatch got=%zu want=%zu\n",
-               debug.generic_stack_len,
+               handoff.generic_stack_len,
                ref_stack_len);
         return 0;
     }
-    if (debug.strategy_index != index) {
+    if (handoff.strategy_index != index) {
         printf("gluing handoff strategy_index mismatch got=%d want=%d\n",
-               debug.strategy_index,
+               handoff.strategy_index,
                index);
         return 0;
     }
     for (size_t i = 0; i < ref_stack_len; i++) {
-        if (debug.level[i] != (uint16_t)level[i]) {
+        if (handoff.level[i] != (uint16_t)level[i]) {
             printf("gluing handoff level mismatch slot=%zu got=%u want=%d\n",
                    i,
-                   (unsigned)debug.level[i],
+                   (unsigned)handoff.level[i],
                    level[i]);
             return 0;
         }
     }
 
-    unpack_2x(got_pair, &debug.current_null);
+    unpack_2x(got_pair, &handoff.current_null);
     if (!compare_theta_point_projective("gluing handoff current_null",
                                         &got_pair[0],
                                         &phi.codomain,
@@ -1704,9 +1704,9 @@ check_theta_chain_gluing_handoff(const hd_chain_fixture_t *fixture)
     codomain.precomputation = 0;
     theta_precomputation(&codomain);
     make_unscaled_precomp(&want_null, &want_dual, &codomain);
-    packed_precomp.c = debug.current_null_products;
+    packed_precomp.c = handoff.current_null_products;
     unpack_2x(got_null, &packed_precomp);
-    packed_precomp.c = debug.current_dual_products;
+    packed_precomp.c = handoff.current_dual_products;
     unpack_2x(got_dual, &packed_precomp);
     for (int point = 0; point < 2; point++) {
         char label[96];
@@ -1717,7 +1717,7 @@ check_theta_chain_gluing_handoff(const hd_chain_fixture_t *fixture)
         }
     }
 
-    unpack_2x(got_pair, &debug.gluing_I);
+    unpack_2x(got_pair, &handoff.gluing_I);
     want_pair[0] = phi.precomputation;
     want_pair[1] = phi.precomputation;
     if (!compare_theta_pair_projective("gluing handoff gluing_I", got_pair, want_pair)) {
@@ -1731,7 +1731,7 @@ check_theta_chain_gluing_handoff(const hd_chain_fixture_t *fixture)
         gluing_eval_point_special_case(&want_pair[1], &fixture->eval_input[2 * batch + 1], &phi);
         fixed[2 * batch] = want_pair[0];
         fixed[2 * batch + 1] = want_pair[1];
-        unpack_2x(got_pair, &debug.slots[batch]);
+        unpack_2x(got_pair, &handoff.slots[batch]);
         snprintf(label, sizeof(label), "gluing handoff special slot=%d", batch);
         if (!compare_theta_pair_projective(label, got_pair, want_pair)) {
             return 0;
@@ -1744,7 +1744,7 @@ check_theta_chain_gluing_handoff(const hd_chain_fixture_t *fixture)
         gluing_eval_basis(&want_pair[0], &want_pair[1], &points1[slot], &points2[slot], &E12, &phi);
         Q1[slot] = want_pair[0];
         Q2[slot] = want_pair[1];
-        unpack_2x(got_pair, &debug.slots[HD_OPT_CHAIN_FIXED_SLOTS + slot]);
+        unpack_2x(got_pair, &handoff.slots[HD_OPT_CHAIN_FIXED_SLOTS + slot]);
         snprintf(label, sizeof(label), "gluing handoff stack slot=%zu", slot);
         if (!compare_theta_pair_projective(label, got_pair, want_pair)) {
             return 0;
@@ -1752,12 +1752,12 @@ check_theta_chain_gluing_handoff(const hd_chain_fixture_t *fixture)
     }
 
     {
-        theta_point_2x52_t current_null = debug.current_null;
-        vfp2_t current_dual_products = debug.current_dual_products;
-        vfp2_t current_null_products = debug.current_null_products;
-        size_t opt_stack = debug.generic_stack_len;
+        theta_point_2x52_t current_null = handoff.current_null;
+        vfp2_t current_dual_products = handoff.current_dual_products;
+        vfp2_t current_null_products = handoff.current_null_products;
+        size_t opt_stack = handoff.generic_stack_len;
         size_t scalar_stack = ref_stack_len;
-        int opt_index = debug.strategy_index;
+        int opt_index = handoff.strategy_index;
         int scalar_index = index;
 
         for (int round = 0; round < n - 1; round++) {
@@ -1768,7 +1768,7 @@ check_theta_chain_gluing_handoff(const hd_chain_fixture_t *fixture)
             const int bool2 = (round < n - 2);
 
             for (size_t slot = 0; slot < opt_stack; slot++) {
-                opt_len_count += debug.level[slot];
+                opt_len_count += handoff.level[slot];
             }
             while (opt_len_count != target) {
                 if (opt_index >= n + 10 || opt_stack >= HD_OPT_CHAIN_MAX_STACK) {
@@ -1788,15 +1788,15 @@ check_theta_chain_gluing_handoff(const hd_chain_fixture_t *fixture)
                            target);
                     return 0;
                 }
-                debug.slots[HD_OPT_CHAIN_FIXED_SLOTS + opt_stack] =
-                    debug.slots[HD_OPT_CHAIN_FIXED_SLOTS + opt_stack - 1];
+                handoff.slots[HD_OPT_CHAIN_FIXED_SLOTS + opt_stack] =
+                    handoff.slots[HD_OPT_CHAIN_FIXED_SLOTS + opt_stack - 1];
                 for (int j = 0; j < d; j++) {
-                    theta_dbl_2x(&debug.slots[HD_OPT_CHAIN_FIXED_SLOTS + opt_stack],
-                                 &debug.slots[HD_OPT_CHAIN_FIXED_SLOTS + opt_stack],
+                    theta_dbl_2x(&handoff.slots[HD_OPT_CHAIN_FIXED_SLOTS + opt_stack],
+                                 &handoff.slots[HD_OPT_CHAIN_FIXED_SLOTS + opt_stack],
                                  &current_dual_products,
                                  &current_null_products);
                 }
-                debug.level[opt_stack] = (uint16_t)d;
+                handoff.level[opt_stack] = (uint16_t)d;
                 opt_len_count += d;
                 opt_index++;
                 opt_stack++;
@@ -1845,7 +1845,7 @@ check_theta_chain_gluing_handoff(const hd_chain_fixture_t *fixture)
                 return 0;
             }
 
-            unpack_2x(got_pair, &debug.slots[HD_OPT_CHAIN_FIXED_SLOTS + opt_stack - 1]);
+            unpack_2x(got_pair, &handoff.slots[HD_OPT_CHAIN_FIXED_SLOTS + opt_stack - 1]);
             want_pair[0] = Q1[scalar_stack - 1];
             want_pair[1] = Q2[scalar_stack - 1];
             {
@@ -1858,7 +1858,7 @@ check_theta_chain_gluing_handoff(const hd_chain_fixture_t *fixture)
 
             theta_isogeny_comput(&step, &codomain, &Q1[scalar_stack - 1], &Q2[scalar_stack - 1], bool1, bool2);
             theta_codomain_8torsion_1x8x1x1w(&BI,
-                                             &debug.slots[HD_OPT_CHAIN_FIXED_SLOTS + opt_stack - 1],
+                                             &handoff.slots[HD_OPT_CHAIN_FIXED_SLOTS + opt_stack - 1],
                                              &current_dual_products,
                                              bool1,
                                              bool2);
@@ -1878,9 +1878,9 @@ check_theta_chain_gluing_handoff(const hd_chain_fixture_t *fixture)
             scalar_stack--;
             test_chain_broadcast_eval_I_2x52(&I2, &BI);
             if (bool2) {
-                generic_eval_hp(debug.slots, 2 * (HD_OPT_CHAIN_FIXED_SLOTS + opt_stack), &I2);
+                generic_eval_hp(handoff.slots, 2 * (HD_OPT_CHAIN_FIXED_SLOTS + opt_stack), &I2);
             } else {
-                generic_eval_hp_no_h(debug.slots, 2 * (HD_OPT_CHAIN_FIXED_SLOTS + opt_stack), &I2);
+                generic_eval_hp_no_h(handoff.slots, 2 * (HD_OPT_CHAIN_FIXED_SLOTS + opt_stack), &I2);
             }
 
             for (int point = 0; point < CHAIN_EVAL_POINTS; point++) {
@@ -1896,7 +1896,7 @@ check_theta_chain_gluing_handoff(const hd_chain_fixture_t *fixture)
 
                 want_pair[0] = fixed[2 * batch];
                 want_pair[1] = fixed[2 * batch + 1];
-                unpack_2x(got_pair, &debug.slots[batch]);
+                unpack_2x(got_pair, &handoff.slots[batch]);
                 snprintf(label, sizeof(label), "generic trace fixed round=%d slot=%d", round, batch);
                 if (!compare_theta_pair_projective(label, got_pair, want_pair)) {
                     return 0;
@@ -1907,7 +1907,7 @@ check_theta_chain_gluing_handoff(const hd_chain_fixture_t *fixture)
 
                 want_pair[0] = Q1[slot];
                 want_pair[1] = Q2[slot];
-                unpack_2x(got_pair, &debug.slots[HD_OPT_CHAIN_FIXED_SLOTS + slot]);
+                unpack_2x(got_pair, &handoff.slots[HD_OPT_CHAIN_FIXED_SLOTS + slot]);
                 snprintf(label, sizeof(label), "generic trace stack round=%d slot=%zu", round, slot);
                 if (!compare_theta_pair_projective(label, got_pair, want_pair)) {
                     return 0;
