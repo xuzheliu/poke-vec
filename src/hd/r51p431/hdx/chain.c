@@ -524,11 +524,18 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
                 return 0;
             }
 
-            handoff.slots[HD_OPT_CHAIN_FIXED_SLOTS + stack] =
-                handoff.slots[HD_OPT_CHAIN_FIXED_SLOTS + stack - 1];
-            for (int j = 0; j < d; j++) {
-                theta_dbl_2x(&handoff.slots[HD_OPT_CHAIN_FIXED_SLOTS + stack],
-                             &handoff.slots[HD_OPT_CHAIN_FIXED_SLOTS + stack],
+            theta_point_2x51_t *next =
+                &handoff.slots[HD_OPT_CHAIN_FIXED_SLOTS + stack];
+            const theta_point_2x51_t *top =
+                &handoff.slots[HD_OPT_CHAIN_FIXED_SLOTS + stack - 1];
+
+            theta_dbl_2x(next,
+                         top,
+                         &current_dual_products_work,
+                         &current_null_products_work);
+            for (int j = 1; j < d; j++) {
+                theta_dbl_2x(next,
+                             next,
                              &current_dual_products_work,
                              &current_null_products_work);
             }
@@ -541,7 +548,8 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
             return 0;
         }
 
-        theta_point_2x51_t T8 = handoff.slots[HD_OPT_CHAIN_FIXED_SLOTS + stack - 1];
+        const theta_point_2x51_t *T8 =
+            &handoff.slots[HD_OPT_CHAIN_FIXED_SLOTS + stack - 1];
         theta_point_2x51_t BI, I2;
         fp8_51 A4;
 
@@ -549,7 +557,7 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
         const int output_has_hadamard = (round < e - 2);
         // Compute the next codomain B and frame I; final round skips the trailing H.
         generic_codomain_8torsion1x4x2x1w(output_has_hadamard ? 0 : &BI,
-                                          &T8,
+                                          T8,
                                           &current_dual_products_work,
                                           input_is_dual_frame,
                                           output_has_hadamard,
