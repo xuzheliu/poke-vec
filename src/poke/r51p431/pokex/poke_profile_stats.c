@@ -3,6 +3,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+typedef struct {
+    uint64_t cycles;
+    size_t index;
+} profile_ranked_sample_t;
+
 static int
 compare_u64(const void *left, const void *right)
 {
@@ -19,6 +24,41 @@ compare_double(const void *left, const void *right)
     const double b = *(const double *)right;
 
     return (a > b) - (a < b);
+}
+
+static int
+compare_ranked_sample(const void *left, const void *right)
+{
+    const profile_ranked_sample_t *a = left;
+    const profile_ranked_sample_t *b = right;
+
+    if (a->cycles != b->cycles) {
+        return (a->cycles > b->cycles) - (a->cycles < b->cycles);
+    }
+    return (a->index > b->index) - (a->index < b->index);
+}
+
+size_t
+poke_r51_profile_lower_median_index(const uint64_t *samples, size_t count)
+{
+    profile_ranked_sample_t *ranked;
+    size_t selected;
+
+    if (count == 0) {
+        return SIZE_MAX;
+    }
+    ranked = malloc(count * sizeof(*ranked));
+    if (ranked == NULL) {
+        return SIZE_MAX;
+    }
+    for (size_t i = 0; i < count; i++) {
+        ranked[i].cycles = samples[i];
+        ranked[i].index = i;
+    }
+    qsort(ranked, count, sizeof(*ranked), compare_ranked_sample);
+    selected = ranked[(count - 1) / 2].index;
+    free(ranked);
+    return selected;
 }
 
 double
@@ -79,10 +119,45 @@ poke_r51_profile_share_median(const uint64_t *numerators,
     return median;
 }
 
+double
+poke_r51_profile_difference_median(const uint64_t *totals,
+                                   const uint64_t *nested,
+                                   size_t count)
+{
+    uint64_t *differences;
+    double median;
+
+    if (count == 0) {
+        return 0.0;
+    }
+    differences = malloc(count * sizeof(*differences));
+    if (differences == NULL) {
+        return 0.0;
+    }
+    for (size_t i = 0; i < count; i++) {
+        differences[i] = poke_r51_profile_disjoint_cycles(totals[i], nested[i]);
+    }
+    median = poke_r51_profile_median(differences, count);
+    free(differences);
+    return median;
+}
+
 uint64_t
 poke_r51_profile_disjoint_cycles(uint64_t total, uint64_t nested)
 {
     return total > nested ? total - nested : 0;
+}
+
+int
+poke_r51_profile_accounting_other(uint64_t total,
+                                  uint64_t covered,
+                                  uint64_t *other)
+{
+    if (covered > total) {
+        return 0;
+    }
+    *other = total - covered;
+    return 1;
 }
 
 uint64_t

@@ -282,11 +282,21 @@ void generic_codomain_8torsion1x4x2x1w(theta_point_2x51_t *out,
 void get_index_splitting_candidates_1x(vfp2_t *C0,
                                        vfp2_t *C1,
                                        const theta_point_2x51_t *A);
+// Candidates are in [0, 2p). Return a ten-bit mask in reference order.
+uint32_t get_index_splitting_zero_mask_1x(const theta_point_2x51_t *A);
+void theta_chain_select_splitting_matrix_2x51(vfp2_t matrix[4],
+                                              uint32_t selector);
 // Return 1 if a zero candidate is found, and write the first (i,j) in the
 // reference even-index order. Return 0 if none of the ten candidates is zero.
 int get_index_splitting_1x(int *out_i,
                            int *out_j,
                            const theta_point_2x51_t *A);
+#ifndef NDEBUG
+// Detect an unexpected zero among the six required nonzero coordinates of
+// H(S(T1)) | H(S(T2)); input lanes are lazy in [0, 8p).
+int splittingdection(const theta_point_2x51_t *HS);
+int get_index_splitting_is_unique_1x(const theta_point_2x51_t *A);
+#endif
 void theta_generic_eval_2x(theta_point_2x51_t *out,
                            const theta_point_2x51_t *P,
                            const theta_point_2x51_t *I);

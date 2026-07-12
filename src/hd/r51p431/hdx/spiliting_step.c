@@ -330,53 +330,35 @@ theta_product_point_to_montgomery_8x(vfp2_t out[THETA_MONT_COORDS],
 #define HD_OPT_MAYBE_UNUSED
 #endif
 
-static int
-fp51_is_zero_splitting_boundary(const fp51_t a)
-{
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        if (a[i] != 0) {
-            return 0;
-        }
-    }
-    return 1;
-}
-
-// Lazy-reduction zero test for splitting candidates.  This is a selection
-// boundary, so unpack and canonicalize before building the physical zero mask
-// instead of forcing strict reduction inside the producer kernels.
+// Splitting candidates are in [0, 2p). Canonicalize all eight lanes once, then
+// intersect the nine fixed limb comparisons to obtain the physical zero mask.
 static HD_OPT_MAYBE_UNUSED __mmask8
 fp8_zero_mod_p_mask_8x1x1w(const fp8_51 *A)
 {
-    fp51_t lane[8], reduced;
-    __mmask8 mask = 0;
+    fp8_51 reduced;
+    __mmask8 mask = 0xff;
 
-    fp8_unpack_8elements(lane, A);
-    for (int i = 0; i < 8; i++) {
-        fp51_normalize_boundary(reduced, lane[i]);
-        if (fp51_is_zero_splitting_boundary(reduced)) {
-            mask |= (__mmask8)(1u << i);
-        }
+    fp8_cond_sub_p(&reduced, A);
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        mask &= _mm512_cmpeq_epi64_mask(reduced.limb[i], VZERO);
     }
     return mask;
 }
 
-int
-get_index_splitting_1x(int *out_i, int *out_j, const theta_point_2x51_t *A)
+uint32_t
+get_index_splitting_zero_mask_1x(const theta_point_2x51_t *A)
 {
-    static const int even_i[10] = { 0, 0, 0, 0, 1, 1, 2, 2, 3, 3 };
-    static const int even_j[10] = { 0, 1, 2, 3, 0, 2, 0, 1, 0, 3 };
     vfp2_t C0, C1;
 
     get_index_splitting_candidates_1x(&C0, &C1, A);
 
-    // Candidate packing is not the reference order. Build a 10-bit scalar mask
-    // from the lane-zero masks, then use ctz to match splitting_comput()'s
-    // first-zero semantics.
+    // Candidate packing is not the reference order. Build the 10-bit scalar
+    // mask consumed by the debug uniqueness check and first-zero selector.
     const uint32_t c0 = (uint32_t)(fp8_zero_mod_p_mask_8x1x1w(&C0.re) &
                                    fp8_zero_mod_p_mask_8x1x1w(&C0.im));
     const uint32_t c1 = (uint32_t)(fp8_zero_mod_p_mask_8x1x1w(&C1.re) &
                                    fp8_zero_mod_p_mask_8x1x1w(&C1.im)) & 0xc0u;
-    const uint32_t zero_candidates =
+    return
         (((c0 >> 7) & 1u) << 0) |  // U00
         (((c0 >> 3) & 1u) << 1) |  // U01
         (((c0 >> 1) & 1u) << 2) |  // U02
@@ -387,6 +369,14 @@ get_index_splitting_1x(int *out_i, int *out_j, const theta_point_2x51_t *A)
         (((c0 >> 2) & 1u) << 7) |  // U21
         (((c0 >> 4) & 1u) << 8) |  // U30
         (((c1 >> 6) & 1u) << 9);   // U33
+}
+
+int
+get_index_splitting_1x(int *out_i, int *out_j, const theta_point_2x51_t *A)
+{
+    static const int even_i[10] = { 0, 0, 0, 0, 1, 1, 2, 2, 3, 3 };
+    static const int even_j[10] = { 0, 1, 2, 3, 0, 2, 0, 1, 0, 3 };
+    const uint32_t zero_candidates = get_index_splitting_zero_mask_1x(A);
 
     if (zero_candidates == 0) {
         return 0;

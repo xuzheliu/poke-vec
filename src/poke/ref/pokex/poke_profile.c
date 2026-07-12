@@ -88,11 +88,6 @@ poke_profile_theta_chain(theta_chain_t *out,
     POKE_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR, ec_mul(__VA_ARGS__))
 #define xMUL(...) \
     POKE_PROFILE_TIME(POKE_REF_PROFILE_STAGE_SCALAR, xMUL(__VA_ARGS__))
-#define lift_basis(...) \
-    POKE_PROFILE_TIME(POKE_REF_PROFILE_STAGE_LIFT_BASIS, lift_basis(__VA_ARGS__))
-#define ec_normalize_point(...) \
-    POKE_PROFILE_TIME(POKE_REF_PROFILE_STAGE_POINT_NORMALIZATION, \
-                      ec_normalize_point(__VA_ARGS__))
 #define ibz_invmod(...) \
     POKE_PROFILE_TIME(POKE_REF_PROFILE_STAGE_INTEGER_INVERSION, \
                       ibz_invmod(__VA_ARGS__))
@@ -110,8 +105,6 @@ poke_profile_theta_chain(theta_chain_t *out,
 #undef keygen
 #undef SHAKE256
 #undef ibz_invmod
-#undef ec_normalize_point
-#undef lift_basis
 #undef xMUL
 #undef ec_mul
 #undef ec_mul_ibz

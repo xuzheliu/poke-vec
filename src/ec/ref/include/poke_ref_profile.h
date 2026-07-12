@@ -47,6 +47,7 @@ void poke_ref_profile_end(poke_ref_profile_op_t op);
 void poke_ref_profile_cancel(void);
 int poke_ref_profile_is_active(void);
 void poke_ref_profile_add(poke_ref_profile_stage_t stage, uint64_t cycles);
+size_t poke_ref_profile_lower_median_index(const uint64_t *samples, size_t count);
 double poke_ref_profile_median(const uint64_t *samples, size_t count);
 double poke_ref_profile_share_median(const uint64_t *numerators,
                                      const uint64_t *denominators,
@@ -55,6 +56,14 @@ double poke_ref_profile_row_sum_median(const uint64_t *samples,
                                        size_t rows,
                                        size_t columns,
                                        size_t stride);
+int poke_ref_profile_accounting_other(uint64_t total,
+                                      uint64_t covered,
+                                      uint64_t *other);
+
+#define POKE_REF_PROFILE_STAGE_IS_PROTOCOL(stage) \
+    ((stage) < POKE_REF_PROFILE_STAGE_DLOG_LIFT_BASIS && \
+     (stage) != POKE_REF_PROFILE_STAGE_LIFT_BASIS && \
+     (stage) != POKE_REF_PROFILE_STAGE_POINT_NORMALIZATION)
 
 #define POKE_REF_PROFILE_BEGIN(op) poke_ref_profile_begin((op))
 #define POKE_REF_PROFILE_END(op) poke_ref_profile_end((op))
@@ -62,7 +71,8 @@ double poke_ref_profile_row_sum_median(const uint64_t *samples,
 
 #define POKE_REF_PROFILE_TIME(stage, ...) \
     do { \
-        if (poke_ref_profile_is_active()) { \
+        if (POKE_REF_PROFILE_STAGE_IS_PROTOCOL(stage) && \
+            poke_ref_profile_is_active()) { \
             uint64_t poke_ref_profile_stage_start = (uint64_t)cpucycles(); \
             __VA_ARGS__; \
             poke_ref_profile_add((stage), (uint64_t)cpucycles() - poke_ref_profile_stage_start); \

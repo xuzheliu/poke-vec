@@ -1,6 +1,30 @@
 #include "hd_opt.h"
 #include "fp863_vec.h"
 
+#include <assert.h>
+
+#ifndef NDEBUG
+int
+splittingdection(const theta_point_2x51_t *HS)
+{
+    fp8_51 re, im;
+    __mmask8 re_zero = 0xff;
+    __mmask8 im_zero = 0xff;
+
+    // HS has already crossed the backend's existing <4p reduction boundary.
+    // Canonicalize all lanes before checking lanes 7, 6, 3, 2, 1, and 0.
+    fp8_cond_sub_2p(&re, &HS->c.re);
+    fp8_cond_sub_p(&re, &re);
+    fp8_cond_sub_2p(&im, &HS->c.im);
+    fp8_cond_sub_p(&im, &im);
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        re_zero &= _mm512_cmpeq_epi64_mask(re.limb[i], VZERO);
+        im_zero &= _mm512_cmpeq_epi64_mask(im.limb[i], VZERO);
+    }
+    return ((re_zero & im_zero) & 0xcf) != 0;
+}
+#endif
+
 static void
 theta_pair_hadamard_8x1x1w(vfp2_t *r, const vfp2_t *a)
 {
@@ -410,6 +434,9 @@ theta_codomain_8torsion_1x8x1x1w(theta_point_2x51_t *out,
     fp2_sqr_8x1x1w(&U.c, &Twork->c);                  // U = S(Twork)
     theta_lazy_hadamard_2x(&V, &U);                   // V = H(S(T1)) | H(S(T2)), reduced before mul
     theta_reduce_8x1x1w_lt8p_to_lt4p(&V.c);
+#ifndef NDEBUG
+    assert(!splittingdection(&V));
+#endif
 
     for (int i = 0; i < FP51_LIMBS; i++) {
         // A = r1 | r2 | r1 | r2 | s3 | s4 | r2 | r1
@@ -494,6 +521,9 @@ generic_codomain_8torsion1x4x2x1w(theta_point_2x51_t *out,
     fp2_sqr_8x1x1w(&U.c, &Twork->c);                  // U = S(Twork)
     theta_lazy_hadamard_2x(&V, &U);                   // V = H(S(T1)) | H(S(T2)), reduced before mul
     theta_reduce_8x1x1w_lt8p_to_lt4p(&V.c);
+#ifndef NDEBUG
+    assert(!splittingdection(&V));
+#endif
 
     for (int i = 0; i < FP51_LIMBS; i++) {
         // t1 = V(r1, r2, s3, s4) in 4x2x1w layout.

@@ -18,6 +18,7 @@ endforeach()
 if(DEFINED LIB_HD_POKE_LVL1)
     target_sources(${LIB_HD_POKE_LVL1} PRIVATE
         ${HDX_OPT_DIR}/chain.c
+        ${HDX_OPT_DIR}/chain_run.c
         ${HDX_OPT_DIR}/generic_step.c
         ${HDX_OPT_DIR}/gluing_step.c
         ${HDX_OPT_DIR}/spiliting_step.c

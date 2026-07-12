@@ -2,15 +2,15 @@
 
 ## Scope
 
-Change only the standalone Level-1 `r51p431` profiling classification and its
-published `performance.md` values. Preserve the normal protocol behavior and
-the scalar reference profiler. Existing unrelated worktree changes are out of
-scope.
+Change the Level-1 `r51p431` theta handoff into a public HD boundary, use that
+boundary in the standalone profiling classification, and refresh its published
+`performance.md` values. Preserve normal protocol behavior and the scalar
+reference profiler. Existing unrelated worktree changes are out of scope.
 
 ## Main-Table Boundary
 
 The optimized main-table `(2,2)-isogeny chain` category must time one complete
-production `thetachain(...)` call:
+production `theta_chain_run51(...)` call:
 
 1. projective normalization and batched inversion;
 2. two square roots and companion-point recovery;
@@ -34,7 +34,7 @@ the closest semantic baseline for the optimized full production handoff.
 Keep `theta_chain_compute1x` as a nested, non-additive diagnostic rather than an
 additive main-table category. For each protocol sample, retain:
 
-- complete `thetachain` cycles;
+- complete `theta_chain_run51` cycles;
 - nested `theta_chain_compute1x` core cycles;
 - a derived `prepare + writeback residual`, saturated at zero.
 
@@ -49,16 +49,16 @@ the accounting boundary.
 
 ## Implementation Shape
 
-Add a default identity macro around the two production `thetachain(...)` call
-sites. The standalone profiler overrides that macro with a begin/end pair that
-enters one measured semantic stage, records the full call, and returns the
-original success value. The normal library expands the macro to the original
-call and contains no clock reads or profiler state.
+Move the former static protocol-local handoff into
+`src/hd/r51p431/hdx/chain_run.c` as public `theta_chain_run51`, declared beside
+the other theta-chain interfaces in `src/hd/r51p431/include/hd_opt.h`.
+`poke.c` calls this production HD boundary directly and contains no profiling
+macro, clock read, or profiler state.
 
-The existing linker wrapper for `theta_chain_compute1x` continues to measure
-the core, but records it in the nested theta diagnostic even while the outer
-theta stage is active. It no longer supplies the additive theta main-table
-bucket.
+The standalone profiler uses linker wrappers for both `theta_chain_run51` and
+`theta_chain_compute1x`. Keeping them in separate HD objects makes both wrapper
+boundaries reliable: the outer run supplies the additive theta main-table row,
+while the inner compute supplies the nested core diagnostic.
 
 ## Validation and Publication
 

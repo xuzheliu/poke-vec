@@ -12,6 +12,7 @@
 
 #include "poke_profile_stats.h"
 
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,10 +29,6 @@ typedef enum {
     PROFILE_BUCKET_BIGINT_INVMOD,
     PROFILE_BUCKET_REPRESENT_INTEGER,
     PROFILE_BUCKET_TORSION_BASIS,
-    PROFILE_BUCKET_LIFT_BASIS,
-    PROFILE_BUCKET_FP2_SQRT_64,
-    PROFILE_BUCKET_FP2_51_SQRT,
-    PROFILE_BUCKET_FP2_51_BATCHED_INV,
     PROFILE_BUCKET_SHAKE256,
     PROFILE_BUCKET_THETA_CHAIN,
     PROFILE_BUCKET_DLOG35,
@@ -45,7 +42,6 @@ typedef enum {
     PROFILE_BUCKET_XMUL_4X,
     PROFILE_BUCKET_XMUL_8X,
     PROFILE_BUCKET_BISCALAR_8X,
-    PROFILE_BUCKET_EC_NORMALIZE,
     PROFILE_BUCKET_COUNT
 } profile_bucket_id_t;
 
@@ -58,21 +54,10 @@ typedef enum {
     PROFILE_STAGE_WEIL_DLOG,
     PROFILE_STAGE_DOUBLE_SCALAR,
     PROFILE_STAGE_SCALAR,
-    PROFILE_STAGE_LIFT_BASIS,
-    PROFILE_STAGE_POINT_NORMALIZATION,
     PROFILE_STAGE_INTEGER_INVERSION,
     PROFILE_STAGE_HASH_XOF,
     PROFILE_STAGE_COUNT
 } profile_stage_t;
-
-typedef enum {
-    PROFILE_DLOG_LIFT_BASIS = 0,
-    PROFILE_DLOG_INPUT_NORMALIZATION,
-    PROFILE_DLOG_LADDERS,
-    PROFILE_DLOG_RATIO_INVERSION,
-    PROFILE_DLOG_RESIDUAL,
-    PROFILE_DLOG_COUNT
-} profile_dlog_stage_t;
 
 typedef struct {
     uint64_t calls;
@@ -82,7 +67,6 @@ typedef struct {
 typedef struct {
     uint64_t total;
     uint64_t stages[PROFILE_STAGE_COUNT];
-    uint64_t dlog[PROFILE_DLOG_COUNT];
 } profile_sample_t;
 
 static const char *const phase_names[PROFILE_PHASE_COUNT] = {
@@ -100,29 +84,17 @@ static const char *const stage_names[PROFILE_STAGE_COUNT] = {
     "Weil-pairing discrete logarithms",
     "double-scalar multiplication",
     "scalar multiplication",
-    "lift-basis computation",
-    "point normalization/inversion",
     "integer modular inversion",
     "hash/XOF"
 };
 
-static const char *const dlog_stage_names[PROFILE_DLOG_COUNT] = {
-    "dlog lift-basis sqrt/inversion helpers",
-    "dlog input normalization/inversion",
-    "10 biextension ladders",
-    "ratio/inversion",
-    "other DLog work (including finite-field dlog)"
-};
-
 static profile_bucket_t current_buckets[PROFILE_BUCKET_COUNT];
-static uint64_t current_dlog[PROFILE_DLOG_COUNT];
 static profile_sample_t *samples[PROFILE_PHASE_COUNT];
 static size_t sample_counts[PROFILE_PHASE_COUNT];
 static size_t sample_capacities[PROFILE_PHASE_COUNT];
 static int phase_active;
 static int represent_integer_depth;
 static int measured_stage_depth;
-static int dlog_depth;
 
 static void
 profile_add(profile_bucket_id_t bucket, uint64_t start)
@@ -132,14 +104,6 @@ profile_add(profile_bucket_id_t bucket, uint64_t start)
     }
     current_buckets[bucket].calls++;
     current_buckets[bucket].cycles += (uint64_t)cpucycles() - start;
-}
-
-static void
-profile_add_dlog(profile_dlog_stage_t stage, uint64_t start)
-{
-    if (phase_active && dlog_depth != 0) {
-        current_dlog[stage] += (uint64_t)cpucycles() - start;
-    }
 }
 
 static void
@@ -364,58 +328,6 @@ __wrap_ec_curve_to_basis_35(ec_basis_t *PQ35, const ec_curve_t *curve)
     profile_add_uncovered(PROFILE_BUCKET_TORSION_BASIS, start);
 }
 
-void __real_lift_basis(jac_point_t *P, jac_point_t *Q, ec_basis_t *B, ec_curve_t *E);
-void
-__wrap_lift_basis(jac_point_t *P, jac_point_t *Q, ec_basis_t *B, ec_curve_t *E)
-{
-    const uint64_t start = (uint64_t)cpucycles();
-
-    profile_enter_measured_stage();
-    __real_lift_basis(P, Q, B, E);
-    profile_leave_measured_stage();
-    if (dlog_depth != 0) {
-        profile_add_dlog(PROFILE_DLOG_LIFT_BASIS, start);
-    }
-    profile_add_uncovered(PROFILE_BUCKET_LIFT_BASIS, start);
-}
-
-void __real_fp2_sqrt(fp2_t *x);
-void
-__wrap_fp2_sqrt(fp2_t *x)
-{
-    const uint64_t start = (uint64_t)cpucycles();
-    __real_fp2_sqrt(x);
-    profile_add_uncovered(PROFILE_BUCKET_FP2_SQRT_64, start);
-}
-
-void __real_fp2_51_sqrt(fp2_51t *x);
-void
-__wrap_fp2_51_sqrt(fp2_51t *x)
-{
-    const uint64_t start = (uint64_t)cpucycles();
-    __real_fp2_51_sqrt(x);
-    profile_add_dlog(PROFILE_DLOG_LIFT_BASIS, start);
-    profile_add_uncovered(PROFILE_BUCKET_FP2_51_SQRT, start);
-}
-
-void __real_fp2_51_batched_inv(fp2_51t *x, int len);
-void
-__wrap_fp2_51_batched_inv(fp2_51t *x, int len)
-{
-    const uint64_t start = (uint64_t)cpucycles();
-    __real_fp2_51_batched_inv(x, len);
-    if (dlog_depth != 0) {
-        if (len == 4) {
-            profile_add_dlog(PROFILE_DLOG_LIFT_BASIS, start);
-        } else if (len == 5) {
-            profile_add_dlog(PROFILE_DLOG_RATIO_INVERSION, start);
-        } else {
-            profile_add_dlog(PROFILE_DLOG_INPUT_NORMALIZATION, start);
-        }
-    }
-    profile_add_uncovered(PROFILE_BUCKET_FP2_51_BATCHED_INV, start);
-}
-
 int __real_SHAKE256(unsigned char *output,
                     size_t outputByteLen,
                     const unsigned char *input,
@@ -459,39 +371,39 @@ __wrap_shake256_ctx_release(shake256ctx *state)
     profile_add_uncovered(PROFILE_BUCKET_SHAKE256, start);
 }
 
-int __real_theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
-                                 fp8_51 *out_curve,
-                                 const fp8_51 *kernel_X,
-                                 const fp8_51 *kernel_Z,
-                                 const fp8_51 *A24,
-                                 const fp8_51 *C24,
-                                 const fp8_51 *A_lift,
-                                 const fp8_51 *xP,
-                                 const fp8_51 *yP,
-                                 const theta_chain_eval_point_51t eval[6],
-                                 int e,
-                                 const int *strategy);
-int
-__wrap_theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
-                             fp8_51 *out_curve,
-                             const fp8_51 *kernel_X,
-                             const fp8_51 *kernel_Z,
-                             const fp8_51 *A24,
-                             const fp8_51 *C24,
-                             const fp8_51 *A_lift,
-                             const fp8_51 *xP,
-                             const fp8_51 *yP,
+int __real_theta_chain_run51(ec_point_51t out_curve[2],
+                             ec_point_51t out_point1[6],
+                             ec_point_51t out_point2[6],
+                             fp2_51t A_aff_out[2],
+                             const fp2_51t A_aff_in[2],
+                             const fp2_51t A[2],
+                             const fp2_51t C[2],
+                             const ec_point_51t kernel[4],
+                             const ec_point_51t t1m2[2],
                              const theta_chain_eval_point_51t eval[6],
                              int e,
-                             const int *strategy)
+                             const int *strategy);
+int
+__wrap_theta_chain_run51(ec_point_51t out_curve[2],
+                         ec_point_51t out_point1[6],
+                         ec_point_51t out_point2[6],
+                         fp2_51t A_aff_out[2],
+                         const fp2_51t A_aff_in[2],
+                         const fp2_51t A[2],
+                         const fp2_51t C[2],
+                         const ec_point_51t kernel[4],
+                         const ec_point_51t t1m2[2],
+                         const theta_chain_eval_point_51t eval[6],
+                         int e,
+                         const int *strategy)
 {
     const uint64_t start = (uint64_t)cpucycles();
     int ok;
 
     profile_enter_measured_stage();
-    ok = __real_theta_chain_compute1x(out, out_curve, kernel_X, kernel_Z,
-                                      A24, C24, A_lift, xP, yP, eval,
-                                      e, strategy);
+    ok = __real_theta_chain_run51(out_curve, out_point1, out_point2,
+                                  A_aff_out, A_aff_in, A, C, kernel, t1m2,
+                                  eval, e, strategy);
     profile_leave_measured_stage();
     profile_add_uncovered(PROFILE_BUCKET_THETA_CHAIN, start);
     return ok;
@@ -514,12 +426,10 @@ __wrap_ec_dlog_weil_35_pairing_parallel_51(digit_t *scalarP1,
                                            ec_point_51t *curve)
 {
     const uint64_t start = (uint64_t)cpucycles();
-    dlog_depth++;
     profile_enter_measured_stage();
     __real_ec_dlog_weil_35_pairing_parallel_51(scalarP1, scalarQ1, scalarP2,
                                                scalarQ2, PQ, basis, curve);
     profile_leave_measured_stage();
-    dlog_depth--;
     profile_add_uncovered(PROFILE_BUCKET_DLOG35, start);
 }
 
@@ -540,12 +450,10 @@ __wrap_ec_dlog_weil_5_pairing_parallel_51(digit_t *scalarP1,
                                           ec_point_51t *curve)
 {
     const uint64_t start = (uint64_t)cpucycles();
-    dlog_depth++;
     profile_enter_measured_stage();
     __real_ec_dlog_weil_5_pairing_parallel_51(scalarP1, scalarQ1, scalarP2,
                                               scalarQ2, PQ, basis, curve);
     profile_leave_measured_stage();
-    dlog_depth--;
     profile_add_uncovered(PROFILE_BUCKET_DLOG5, start);
 }
 
@@ -602,84 +510,6 @@ __wrap_ladder3pt_2x4x1x1w(ec_point_51t *R,
                               A, _A, m, mbitlen);
     profile_leave_measured_stage();
     profile_add_uncovered(PROFILE_BUCKET_LADDER3PT_2X, start);
-}
-
-void __real_ec_normalize_point(ec_point_t *P);
-void
-__wrap_ec_normalize_point(ec_point_t *P)
-{
-    const uint64_t start = (uint64_t)cpucycles();
-
-    profile_enter_measured_stage();
-    __real_ec_normalize_point(P);
-    profile_leave_measured_stage();
-    profile_add_uncovered(PROFILE_BUCKET_EC_NORMALIZE, start);
-}
-
-void __real_ladder_8x1x1x1w(ec_point_51t QnP[8],
-                            ec_point_51t nP[8],
-                            const ec_point_51t P[8],
-                            const ec_point_51t Q[8],
-                            const ec_point_51t PQ[8],
-                            const fp2_51t ixP[8],
-                            const fp2_51t ixQ[8],
-                            const fp2_51t ixPQ[8],
-                            const fp2_51t A24[8],
-                            const digit_t *m,
-                            size_t mbitlen);
-void
-__wrap_ladder_8x1x1x1w(ec_point_51t QnP[8],
-                        ec_point_51t nP[8],
-                        const ec_point_51t P[8],
-                        const ec_point_51t Q[8],
-                        const ec_point_51t PQ[8],
-                        const fp2_51t ixP[8],
-                        const fp2_51t ixQ[8],
-                        const fp2_51t ixPQ[8],
-                        const fp2_51t A24[8],
-                        const digit_t *m,
-                        size_t mbitlen)
-{
-    const uint64_t start = (uint64_t)cpucycles();
-
-    __real_ladder_8x1x1x1w(QnP, nP, P, Q, PQ, ixP, ixQ, ixPQ,
-                           A24, m, mbitlen);
-    profile_add_dlog(PROFILE_DLOG_LADDERS, start);
-}
-
-void __real_cubical_ladder2x_2x4x1x1w(ec_point_51t *QnP,
-                                      ec_point_51t *nP,
-                                      ec_point_51t *PnQ,
-                                      ec_point_51t *nQ,
-                                      const ec_point_51t *P,
-                                      const ec_point_51t *Q,
-                                      const ec_point_51t *PQ,
-                                      const fp2_51t *ixP,
-                                      const fp2_51t *ixQ,
-                                      const fp2_51t *ixPQ,
-                                      const fp2_51t *A,
-                                      const digit_t *m,
-                                      size_t mbitlen);
-void
-__wrap_cubical_ladder2x_2x4x1x1w(ec_point_51t *QnP,
-                                  ec_point_51t *nP,
-                                  ec_point_51t *PnQ,
-                                  ec_point_51t *nQ,
-                                  const ec_point_51t *P,
-                                  const ec_point_51t *Q,
-                                  const ec_point_51t *PQ,
-                                  const fp2_51t *ixP,
-                                  const fp2_51t *ixQ,
-                                  const fp2_51t *ixPQ,
-                                  const fp2_51t *A,
-                                  const digit_t *m,
-                                  size_t mbitlen)
-{
-    const uint64_t start = (uint64_t)cpucycles();
-
-    __real_cubical_ladder2x_2x4x1x1w(QnP, nP, PnQ, nQ, P, Q, PQ,
-                                     ixP, ixQ, ixPQ, A, m, mbitlen);
-    profile_add_dlog(PROFILE_DLOG_LADDERS, start);
 }
 
 int __real_xDBLMUL_2x4x1x1w(ec_point_51t S[2],
@@ -938,31 +768,31 @@ profile_make_sample(uint64_t total)
         current_buckets[PROFILE_BUCKET_XMUL_4X].cycles,
         current_buckets[PROFILE_BUCKET_XMUL_8X].cycles,
         current_buckets[PROFILE_BUCKET_LADDER3PT_2X].cycles);
-    sample.stages[PROFILE_STAGE_LIFT_BASIS] =
-        current_buckets[PROFILE_BUCKET_LIFT_BASIS].cycles +
-        current_buckets[PROFILE_BUCKET_FP2_51_SQRT].cycles;
-    sample.stages[PROFILE_STAGE_POINT_NORMALIZATION] =
-        current_buckets[PROFILE_BUCKET_FP2_51_BATCHED_INV].cycles +
-        current_buckets[PROFILE_BUCKET_EC_NORMALIZE].cycles;
     sample.stages[PROFILE_STAGE_INTEGER_INVERSION] =
         current_buckets[PROFILE_BUCKET_BIGINT_INVMOD].cycles;
     sample.stages[PROFILE_STAGE_HASH_XOF] =
         current_buckets[PROFILE_BUCKET_SHAKE256].cycles;
 
-    memcpy(sample.dlog, current_dlog, sizeof(sample.dlog));
-    {
-        uint64_t measured_dlog = 0;
-
-        for (int stage = 0; stage < PROFILE_DLOG_RESIDUAL; stage++) {
-            measured_dlog += sample.dlog[stage];
-        }
-        if (sample.stages[PROFILE_STAGE_WEIL_DLOG] > measured_dlog) {
-            sample.dlog[PROFILE_DLOG_RESIDUAL] =
-                sample.stages[PROFILE_STAGE_WEIL_DLOG] - measured_dlog;
-        }
-    }
-
     return sample;
+}
+
+static int
+profile_validate_sample(profile_phase_t phase, const profile_sample_t *sample)
+{
+    uint64_t covered = 0;
+    uint64_t other;
+
+    for (int stage = 0; stage < PROFILE_STAGE_COUNT; stage++) {
+        covered += sample->stages[stage];
+    }
+    if (!poke_r51_profile_accounting_other(sample->total, covered, &other)) {
+        fprintf(stderr,
+                "r51_profile: %s accounting exceeds total: covered=%" PRIu64
+                " total=%" PRIu64 "\n",
+                phase_names[phase], covered, sample->total);
+        return 0;
+    }
+    return 1;
 }
 
 static int
@@ -970,13 +800,12 @@ profile_run_phase(profile_phase_t phase, int (*fn)(void))
 {
     uint64_t start;
     uint64_t total;
+    profile_sample_t sample;
     int ok;
 
     memset(current_buckets, 0, sizeof(current_buckets));
-    memset(current_dlog, 0, sizeof(current_dlog));
     measured_stage_depth = 0;
     represent_integer_depth = 0;
-    dlog_depth = 0;
 
     start = (uint64_t)cpucycles();
     phase_active = 1;
@@ -987,11 +816,15 @@ profile_run_phase(profile_phase_t phase, int (*fn)(void))
     if (!ok) {
         return 0;
     }
+    sample = profile_make_sample(total);
+    if (!profile_validate_sample(phase, &sample)) {
+        return 0;
+    }
     if (!profile_reserve(phase)) {
         fprintf(stderr, "r51_profile: unable to store sample\n");
         return 0;
     }
-    samples[phase][sample_counts[phase]++] = profile_make_sample(total);
+    samples[phase][sample_counts[phase]++] = sample;
     return 1;
 }
 
@@ -1050,116 +883,9 @@ run_round(void)
 }
 
 static double
-profile_field_median(profile_phase_t phase, int stage, int nested)
+profile_share(uint64_t cycles, uint64_t total)
 {
-    const size_t count = sample_counts[phase];
-    uint64_t *values;
-    double median;
-
-    if (count == 0) {
-        return 0.0;
-    }
-    values = malloc(count * sizeof(*values));
-    if (values == NULL) {
-        return 0.0;
-    }
-    for (size_t i = 0; i < count; i++) {
-        if (stage < 0) {
-            values[i] = samples[phase][i].total;
-        } else if (nested) {
-            values[i] = samples[phase][i].dlog[stage];
-        } else {
-            values[i] = samples[phase][i].stages[stage];
-        }
-    }
-    median = poke_r51_profile_median(values, count);
-    free(values);
-    return median;
-}
-
-static double
-profile_field_share_median(profile_phase_t phase, int stage, int nested)
-{
-    const size_t count = sample_counts[phase];
-    uint64_t *numerators = malloc(count * sizeof(*numerators));
-    uint64_t *denominators = malloc(count * sizeof(*denominators));
-    double median;
-
-    if (numerators == NULL || denominators == NULL) {
-        free(numerators);
-        free(denominators);
-        return 0.0;
-    }
-    for (size_t i = 0; i < count; i++) {
-        if (stage < 0) {
-            numerators[i] = samples[phase][i].total;
-        } else if (nested) {
-            numerators[i] = samples[phase][i].dlog[stage];
-        } else {
-            numerators[i] = samples[phase][i].stages[stage];
-        }
-        denominators[i] = samples[phase][i].total;
-    }
-    median = poke_r51_profile_share_median(numerators, denominators, count);
-    free(numerators);
-    free(denominators);
-    return median;
-}
-
-static double
-profile_uninstrumented_median(profile_phase_t phase)
-{
-    const size_t count = sample_counts[phase];
-    uint64_t *values;
-    double median;
-
-    values = malloc(count * sizeof(*values));
-    if (values == NULL) {
-        return 0.0;
-    }
-    for (size_t i = 0; i < count; i++) {
-        uint64_t covered = 0;
-
-        for (int stage = 0; stage < PROFILE_STAGE_COUNT; stage++) {
-            covered += samples[phase][i].stages[stage];
-        }
-        values[i] = samples[phase][i].total > covered
-                        ? samples[phase][i].total - covered
-                        : 0;
-    }
-    median = poke_r51_profile_median(values, count);
-    free(values);
-    return median;
-}
-
-static double
-profile_derived_share_median(profile_phase_t phase, int uncovered)
-{
-    const size_t count = sample_counts[phase];
-    uint64_t *numerators = malloc(count * sizeof(*numerators));
-    uint64_t *denominators = malloc(count * sizeof(*denominators));
-    double median;
-
-    if (numerators == NULL || denominators == NULL) {
-        free(numerators);
-        free(denominators);
-        return 0.0;
-    }
-    for (size_t i = 0; i < count; i++) {
-        uint64_t covered = 0;
-
-        for (int stage = 0; stage < PROFILE_STAGE_COUNT; stage++) {
-            covered += samples[phase][i].stages[stage];
-        }
-        denominators[i] = samples[phase][i].total;
-        numerators[i] = uncovered
-                            ? (denominators[i] > covered ? denominators[i] - covered : 0)
-                            : covered;
-    }
-    median = poke_r51_profile_share_median(numerators, denominators, count);
-    free(numerators);
-    free(denominators);
-    return median;
+    return total == 0 ? 0.0 : 100.0 * (double)cycles / (double)total;
 }
 
 static void
@@ -1169,68 +895,49 @@ profile_print_line(const char *name, double cycles, double share)
 }
 
 static void
-profile_report_phase(profile_phase_t phase)
+profile_report_phase(profile_phase_t phase, size_t selected)
 {
     const size_t count = sample_counts[phase];
-    double stage_medians[PROFILE_STAGE_COUNT] = { 0 };
-    double dlog_medians[PROFILE_DLOG_COUNT] = { 0 };
-    double total;
-    double covered;
+    const profile_sample_t *sample;
+    uint64_t covered = 0;
+    uint64_t uncovered;
 
-    if (count == 0) {
+    if (selected >= count) {
         return;
     }
-    total = profile_field_median(phase, -1, 0);
-    for (int stage = 0; stage < PROFILE_STAGE_COUNT; stage++) {
-        stage_medians[stage] = profile_field_median(phase, stage, 0);
-    }
-    for (int stage = 0; stage < PROFILE_DLOG_COUNT; stage++) {
-        dlog_medians[stage] = profile_field_median(phase, stage, 1);
-    }
+    sample = &samples[phase][selected];
 
     printf("poke_r51_profile %s samples: %zu\n", phase_names[phase], count);
-    profile_print_line("operation total median", total, 100.0);
+    profile_print_line("operation total (selected round)", sample->total, 100.0);
     printf("  protocol helper categories (disjoint)\n");
     for (int stage = 0; stage < PROFILE_STAGE_COUNT; stage++) {
-        if (stage_medians[stage] != 0.0) {
+        const uint64_t cycles = sample->stages[stage];
+
+        covered += cycles;
+        if (cycles != 0) {
             profile_print_line(stage_names[stage],
-                               stage_medians[stage],
-                               profile_field_share_median(phase, stage, 0));
+                               cycles,
+                               profile_share(cycles, sample->total));
         }
     }
-    covered = poke_r51_profile_row_sum_median(
-        samples[phase][0].stages,
-        count,
-        PROFILE_STAGE_COUNT,
-        sizeof(profile_sample_t) / sizeof(uint64_t));
+    if (!poke_r51_profile_accounting_other(sample->total, covered, &uncovered)) {
+        return;
+    }
     profile_print_line("covered subtotal",
                        covered,
-                       profile_derived_share_median(phase, 0));
-    profile_print_line("other/uninstrumented median",
-                       profile_uninstrumented_median(phase),
-                       profile_derived_share_median(phase, 1));
+                       profile_share(covered, sample->total));
+    profile_print_line("other/uninstrumented",
+                       uncovered,
+                       profile_share(uncovered, sample->total));
 
-    if (dlog_medians[PROFILE_DLOG_LIFT_BASIS] != 0.0 ||
-        dlog_medians[PROFILE_DLOG_LADDERS] != 0.0 ||
-        dlog_medians[PROFILE_DLOG_RESIDUAL] != 0.0) {
-        printf("  EC Weil-DLog internal medians (nested, not additive)\n");
-        for (int stage = 0; stage < PROFILE_DLOG_COUNT; stage++) {
-            if (dlog_medians[stage] != 0.0) {
-                profile_print_line(dlog_stage_names[stage],
-                                   dlog_medians[stage],
-                                   profile_field_share_median(phase, stage, 1));
-            }
-        }
-    }
 }
 
-static void
+static size_t
 profile_report_phase_totals(void)
 {
     size_t count = sample_counts[0];
-    uint64_t *phase_cycles;
     uint64_t *round_cycles;
-    double round_median;
+    size_t selected;
 
     for (int phase = 1; phase < PROFILE_PHASE_COUNT; phase++) {
         if (sample_counts[phase] < count) {
@@ -1238,14 +945,11 @@ profile_report_phase_totals(void)
         }
     }
     if (count == 0) {
-        return;
+        return SIZE_MAX;
     }
-    phase_cycles = malloc(count * sizeof(*phase_cycles));
     round_cycles = malloc(count * sizeof(*round_cycles));
-    if (phase_cycles == NULL || round_cycles == NULL) {
-        free(phase_cycles);
-        free(round_cycles);
-        return;
+    if (round_cycles == NULL) {
+        return SIZE_MAX;
     }
     for (size_t i = 0; i < count; i++) {
         round_cycles[i] = 0;
@@ -1253,34 +957,44 @@ profile_report_phase_totals(void)
             round_cycles[i] += samples[phase][i].total;
         }
     }
-    round_median = poke_r51_profile_median(round_cycles, count);
-    printf("poke_r51_profile protocol-round samples: %zu\n", count);
-    for (int phase = 0; phase < PROFILE_PHASE_COUNT; phase++) {
-        for (size_t i = 0; i < count; i++) {
-            phase_cycles[i] = samples[phase][i].total;
-        }
-        profile_print_line(phase_names[phase],
-                           poke_r51_profile_median(phase_cycles, count),
-                           poke_r51_profile_share_median(phase_cycles,
-                                                         round_cycles,
-                                                         count));
+    selected = poke_r51_profile_lower_median_index(round_cycles, count);
+    if (selected == SIZE_MAX) {
+        free(round_cycles);
+        return SIZE_MAX;
     }
-    profile_print_line("keygen+encrypt+decrypt median", round_median, 100.0);
-    free(phase_cycles);
+    printf("poke_r51_profile protocol-round samples: %zu\n", count);
+    printf("poke_r51_profile selection: lower-median round sample %zu/%zu\n",
+           selected + 1, count);
+    for (int phase = 0; phase < PROFILE_PHASE_COUNT; phase++) {
+        const uint64_t cycles = samples[phase][selected].total;
+
+        profile_print_line(phase_names[phase],
+                           cycles,
+                           profile_share(cycles, round_cycles[selected]));
+    }
+    profile_print_line("keygen+encrypt+decrypt selected round",
+                       round_cycles[selected], 100.0);
     free(round_cycles);
+    return selected;
 }
 
 static void
 print_report(int loops)
 {
-    printf("poke_r51_profile requested_samples=%d units=%s\n", loops, BENCH_UNITS);
-    printf("note=main categories time only protocol-direct helpers and are disjoint.\n");
-    printf("note=EC Weil-DLog internal rows are nested context and are not additive.\n");
-    printf("note=shares are medians of per-sample paired ratios.\n");
+    size_t selected;
 
-    profile_report_phase_totals();
+    printf("poke_r51_profile requested_samples=%d units=%s\n", loops, BENCH_UNITS);
+    printf("note=all reported values use one lower-median protocol round.\n");
+    printf("note=main categories time only protocol-direct helpers and are disjoint.\n");
+    printf("note=covered subtotal plus other/uninstrumented equals each operation total.\n");
+    printf("note=shares use the selected operation total.\n");
+
+    selected = profile_report_phase_totals();
+    if (selected == SIZE_MAX) {
+        return;
+    }
     for (int phase = 0; phase < PROFILE_PHASE_COUNT; phase++) {
-        profile_report_phase((profile_phase_t)phase);
+        profile_report_phase((profile_phase_t)phase, selected);
     }
 }
 

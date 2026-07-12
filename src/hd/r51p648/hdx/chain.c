@@ -2,6 +2,8 @@
 #include "hd_opt.h"
 #include "fp648_vec.h"
 
+#include <assert.h>
+
 static void
 theta_chain_change_matrix_2x_from_4x(vfp2_t out[THETA_MATRIX_COLUMNS],
                                      const vfp2_t in[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS])
@@ -90,10 +92,8 @@ theta_chain_hadamard_2x51(theta_point_2x51_t *out, const theta_point_2x51_t *in)
     }
 }
 
-static void
-theta_chain_apply_splitting_slot_2x51(theta_point_2x51_t *out,
-                                      const theta_point_2x51_t *P,
-                                      int matrix_idx)
+void
+theta_chain_select_splitting_matrix_2x51(vfp2_t matrix[4], uint32_t selector)
 {
     static const int8_t M[10][16] = {
         {  1,  2,  1,  2,   1, -2, -1,  2,   1,  2, -1, -2,  -1,  2, -1,  2 },
@@ -107,12 +107,9 @@ theta_chain_apply_splitting_slot_2x51(theta_point_2x51_t *out,
         {  1,  1,  1,  1,   1, -1,  1, -1,   1,  1, -1, -1,  -1,  1,  1, -1 },
         {  1,  0,  0,  0,   0,  1,  0,  0,   0,  0,  1,  0,   0,  0,  0,  1 }
     };
-    const __m512i pair_swap = VSET(6, 7, 4, 5, 2, 3, 0, 1);
-    const __m512i half_swap = VSET(5, 4, 7, 6, 1, 0, 3, 2);
-    const __mmask8 row_mask[4] = { 0x88, 0x44, 0x22, 0x11 };
     uint64_t neg_one[FP51_LIMBS];
     uint64_t borrow = 0;
-    vfp2_t L, prod, pair, sum, cross, row_sum;
+    vfp2_t candidate_row;
 
     for (int i = 0; i < FP51_LIMBS; i++) {
         const uint64_t pi = P51[i];
@@ -121,30 +118,54 @@ theta_chain_apply_splitting_slot_2x51(theta_point_2x51_t *out,
 
         neg_one[i] = (t0 - borrow) & FP51_MASK;
         borrow = (pi < oi) | (t0 < borrow);
+        for (int row = 0; row < 4; row++) {
+            matrix[row].re.limb[i] = VZERO;
+            matrix[row].im.limb[i] = VZERO;
+        }
+    }
+
+    for (int candidate = 0; candidate < 10; candidate++) {
+        const __mmask8 select_mask = (__mmask8)(0u - ((selector >> candidate) & 1u));
+
+        for (int row = 0; row < 4; row++) {
+            const int coeff[4] = {
+                M[candidate][4 * row + 0], M[candidate][4 * row + 1],
+                M[candidate][4 * row + 2], M[candidate][4 * row + 3]
+            };
+
+            for (int i = 0; i < FP51_LIMBS; i++) {
+                uint64_t re[4], im[4];
+
+                for (int col = 0; col < 4; col++) {
+                    re[col] = coeff[col] == 1 ? ONE_51[i] : coeff[col] == -1 ? neg_one[i] : 0;
+                    im[col] = coeff[col] == 2 ? ONE_51[i] : coeff[col] == -2 ? neg_one[i] : 0;
+                }
+                candidate_row.re.limb[i] = VSET(re[0], re[1], re[2], re[3], re[0], re[1], re[2], re[3]);
+                candidate_row.im.limb[i] = VSET(im[0], im[1], im[2], im[3], im[0], im[1], im[2], im[3]);
+                matrix[row].re.limb[i] = VMBLEND(select_mask, matrix[row].re.limb[i], candidate_row.re.limb[i]);
+                matrix[row].im.limb[i] = VMBLEND(select_mask, matrix[row].im.limb[i], candidate_row.im.limb[i]);
+            }
+        }
+    }
+}
+
+static void
+theta_chain_apply_splitting_slot_2x51(theta_point_2x51_t *out,
+                                      const theta_point_2x51_t *P,
+                                      const vfp2_t matrix[4])
+{
+    const __m512i pair_swap = VSET(6, 7, 4, 5, 2, 3, 0, 1);
+    const __m512i half_swap = VSET(5, 4, 7, 6, 1, 0, 3, 2);
+    const __mmask8 row_mask[4] = { 0x88, 0x44, 0x22, 0x11 };
+    vfp2_t prod, pair, sum, cross, row_sum;
+
+    for (int i = 0; i < FP51_LIMBS; i++) {
         out->c.re.limb[i] = VZERO;
         out->c.im.limb[i] = VZERO;
     }
 
     for (int row = 0; row < 4; row++) {
-        const int c0 = M[matrix_idx][4 * row + 0];
-        const int c1 = M[matrix_idx][4 * row + 1];
-        const int c2 = M[matrix_idx][4 * row + 2];
-        const int c3 = M[matrix_idx][4 * row + 3];
-
-        // L = row(M) | row(M). R = x0|y0|z0|t0|x1|y1|z1|t1.
-        for (int i = 0; i < FP51_LIMBS; i++) {
-            const int coeff[4] = { c0, c1, c2, c3 };
-            uint64_t re[4], im[4];
-
-            for (int col = 0; col < 4; col++) {
-                re[col] = coeff[col] == 1 ? ONE_51[i] : coeff[col] == -1 ? neg_one[i] : 0;
-                im[col] = coeff[col] == 2 ? ONE_51[i] : coeff[col] == -2 ? neg_one[i] : 0;
-            }
-            L.re.limb[i] = VSET(re[0], re[1], re[2], re[3], re[0], re[1], re[2], re[3]);
-            L.im.limb[i] = VSET(im[0], im[1], im[2], im[3], im[0], im[1], im[2], im[3]);
-        }
-
-        fp2_mul_8x1x1w(&prod, &L, &P->c);           // prod = mij * Pj for both packed points.
+        fp2_mul_8x1x1w(&prod, &matrix[row], &P->c); // prod = mij * Pj for both packed points.
         for (int i = 0; i < FP51_LIMBS; i++) {
             pair.re.limb[i] = VPERMV(pair_swap, prod.re.limb[i]);
             pair.im.limb[i] = VPERMV(pair_swap, prod.im.limb[i]);
@@ -595,31 +616,20 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
         }
     }
 
-    int split_i = -1, split_j = -1;
-    const int found = get_index_splitting_1x(&split_i, &split_j, &current_null_work);
-    if (!found) {
-        fprintf(stderr, "theta_chain_compute1x fail: no splitting index\n");
-        return 0;
-    }
-
-    static const int even_i[10] = { 0, 0, 0, 0, 1, 1, 2, 2, 3, 3 };
-    static const int even_j[10] = { 0, 1, 2, 3, 0, 2, 0, 1, 0, 3 };
-    int matrix_idx = -1;
-    for (int i = 0; i < 10; i++) {
-        if (even_i[i] == split_i && even_j[i] == split_j) {
-            matrix_idx = i;
-            break;
-        }
-    }
-    if (matrix_idx < 0) {
-        return 0;
-    }
+    const uint32_t splitting_selector = get_index_splitting_zero_mask_1x(&current_null_work);
+#ifndef NDEBUG
+    assert(splitting_selector != 0 &&
+           (splitting_selector & (splitting_selector - 1u)) == 0);
+#endif
 
     theta_point_2x51_t B0, B0_slot, product_slot;
+    vfp2_t splitting_matrix[4];
     fp8_51 B0_4x;
 
+    theta_chain_select_splitting_matrix_2x51(splitting_matrix, splitting_selector);
+
     // B0 = M * current_null. Only the high half of current_null is live here.
-    theta_chain_apply_splitting_slot_2x51(&B0, &current_null_work, matrix_idx);
+    theta_chain_apply_splitting_slot_2x51(&B0, &current_null_work, splitting_matrix);
     theta_chain_high_half_to_1x4x2x1w(&B0_4x, &B0);
     theta_to_product_1x4x2x1w(out_curve, &B0_4x);
     {
@@ -633,7 +643,7 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
 
     for (int slot = 0; slot < 3; slot++) {
         // P_product = M * P, then write two Montgomery product points in RADIX-51.
-        theta_chain_apply_splitting_slot_2x51(&product_slot, &handoff.slots[slot], matrix_idx);
+        theta_chain_apply_splitting_slot_2x51(&product_slot, &handoff.slots[slot], splitting_matrix);
         theta_product_point_to_montgomery_2x(&out[slot], &product_slot, &B0_slot);
     }
     return 1;

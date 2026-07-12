@@ -12,6 +12,11 @@ typedef struct {
     uint64_t stages[POKE_REF_PROFILE_STAGE_COUNT];
 } poke_ref_profile_sample_t;
 
+typedef struct {
+    uint64_t cycles;
+    size_t index;
+} poke_ref_profile_ranked_sample_t;
+
 static const char *const poke_ref_profile_op_names[POKE_REF_PROFILE_OP_COUNT] = {
     "keygen",
     "encrypt",
@@ -63,6 +68,41 @@ poke_ref_profile_compare_double(const void *left, const void *right)
     const double b = *(const double *)right;
 
     return (a > b) - (a < b);
+}
+
+static int
+poke_ref_profile_compare_ranked_sample(const void *left, const void *right)
+{
+    const poke_ref_profile_ranked_sample_t *a = left;
+    const poke_ref_profile_ranked_sample_t *b = right;
+
+    if (a->cycles != b->cycles) {
+        return (a->cycles > b->cycles) - (a->cycles < b->cycles);
+    }
+    return (a->index > b->index) - (a->index < b->index);
+}
+
+size_t
+poke_ref_profile_lower_median_index(const uint64_t *samples, size_t count)
+{
+    poke_ref_profile_ranked_sample_t *ranked;
+    size_t selected;
+
+    if (count == 0) {
+        return SIZE_MAX;
+    }
+    ranked = malloc(count * sizeof(*ranked));
+    if (ranked == NULL) {
+        return SIZE_MAX;
+    }
+    for (size_t i = 0; i < count; i++) {
+        ranked[i].cycles = samples[i];
+        ranked[i].index = i;
+    }
+    qsort(ranked, count, sizeof(*ranked), poke_ref_profile_compare_ranked_sample);
+    selected = ranked[(count - 1) / 2].index;
+    free(ranked);
+    return selected;
 }
 
 double
@@ -144,101 +184,22 @@ poke_ref_profile_row_sum_median(const uint64_t *samples,
     return median;
 }
 
-static double
-poke_ref_profile_field_median(poke_ref_profile_op_t op, int stage)
+int
+poke_ref_profile_accounting_other(uint64_t total,
+                                  uint64_t covered,
+                                  uint64_t *other)
 {
-    const size_t count = poke_ref_profile_counts[op];
-    uint64_t *values = malloc(count * sizeof(*values));
-    double median;
-
-    if (values == NULL) {
-        return 0.0;
+    if (covered > total) {
+        return 0;
     }
-    for (size_t i = 0; i < count; i++) {
-        values[i] = stage < 0 ? poke_ref_profile_samples[op][i].total
-                              : poke_ref_profile_samples[op][i].stages[stage];
-    }
-    median = poke_ref_profile_median(values, count);
-    free(values);
-    return median;
+    *other = total - covered;
+    return 1;
 }
 
 static double
-poke_ref_profile_field_share_median(poke_ref_profile_op_t op, int stage)
+poke_ref_profile_share(uint64_t cycles, uint64_t total)
 {
-    const size_t count = poke_ref_profile_counts[op];
-    uint64_t *numerators = malloc(count * sizeof(*numerators));
-    uint64_t *denominators = malloc(count * sizeof(*denominators));
-    double median;
-
-    if (numerators == NULL || denominators == NULL) {
-        free(numerators);
-        free(denominators);
-        return 0.0;
-    }
-    for (size_t i = 0; i < count; i++) {
-        numerators[i] = stage < 0 ? poke_ref_profile_samples[op][i].total
-                                  : poke_ref_profile_samples[op][i].stages[stage];
-        denominators[i] = poke_ref_profile_samples[op][i].total;
-    }
-    median = poke_ref_profile_share_median(numerators, denominators, count);
-    free(numerators);
-    free(denominators);
-    return median;
-}
-
-static double
-poke_ref_profile_uncovered_median(poke_ref_profile_op_t op)
-{
-    const size_t count = poke_ref_profile_counts[op];
-    uint64_t *values = malloc(count * sizeof(*values));
-    double median;
-
-    if (values == NULL) {
-        return 0.0;
-    }
-    for (size_t i = 0; i < count; i++) {
-        uint64_t covered = 0;
-        for (int stage = 0; stage < POKE_REF_PROFILE_STAGE_DLOG_LIFT_BASIS; stage++) {
-            covered += poke_ref_profile_samples[op][i].stages[stage];
-        }
-        values[i] = poke_ref_profile_samples[op][i].total > covered
-                        ? poke_ref_profile_samples[op][i].total - covered
-                        : 0;
-    }
-    median = poke_ref_profile_median(values, count);
-    free(values);
-    return median;
-}
-
-static double
-poke_ref_profile_derived_share_median(poke_ref_profile_op_t op, int uncovered)
-{
-    const size_t count = poke_ref_profile_counts[op];
-    uint64_t *numerators = malloc(count * sizeof(*numerators));
-    uint64_t *denominators = malloc(count * sizeof(*denominators));
-    double median;
-
-    if (numerators == NULL || denominators == NULL) {
-        free(numerators);
-        free(denominators);
-        return 0.0;
-    }
-    for (size_t i = 0; i < count; i++) {
-        uint64_t covered = 0;
-
-        for (int stage = 0; stage < POKE_REF_PROFILE_STAGE_DLOG_LIFT_BASIS; stage++) {
-            covered += poke_ref_profile_samples[op][i].stages[stage];
-        }
-        denominators[i] = poke_ref_profile_samples[op][i].total;
-        numerators[i] = uncovered
-                            ? (denominators[i] > covered ? denominators[i] - covered : 0)
-                            : covered;
-    }
-    median = poke_ref_profile_share_median(numerators, denominators, count);
-    free(numerators);
-    free(denominators);
-    return median;
+    return total == 0 ? 0.0 : 100.0 * (double)cycles / (double)total;
 }
 
 static void
@@ -248,66 +209,53 @@ poke_ref_profile_print_line(const char *name, double cycles, double share)
 }
 
 static void
-poke_ref_profile_report_one(poke_ref_profile_op_t op)
+poke_ref_profile_report_one(poke_ref_profile_op_t op, size_t selected)
 {
     const size_t count = poke_ref_profile_counts[op];
-    double stage_medians[POKE_REF_PROFILE_STAGE_COUNT] = { 0 };
-    double covered = 0.0;
-    double total;
+    const poke_ref_profile_sample_t *sample;
+    uint64_t covered = 0;
+    uint64_t uncovered;
 
-    if (count == 0) {
+    if (selected >= count) {
         return;
     }
-
-    total = poke_ref_profile_field_median(op, -1);
-    for (int stage = 0; stage < POKE_REF_PROFILE_STAGE_COUNT; stage++) {
-        stage_medians[stage] = poke_ref_profile_field_median(op, stage);
-    }
+    sample = &poke_ref_profile_samples[op][selected];
 
     printf("poke_ref_profile %s samples: %zu\n", poke_ref_profile_op_names[op], count);
-    poke_ref_profile_print_line("operation total median", total, 100.0);
+    poke_ref_profile_print_line("operation total (selected round)", sample->total, 100.0);
     printf("  protocol helper categories (disjoint)\n");
     for (int stage = 0; stage < POKE_REF_PROFILE_STAGE_DLOG_LIFT_BASIS; stage++) {
-        if (stage_medians[stage] == 0.0) {
+        const uint64_t cycles = sample->stages[stage];
+
+        if (!POKE_REF_PROFILE_STAGE_IS_PROTOCOL(stage)) {
+            continue;
+        }
+        covered += cycles;
+        if (cycles == 0) {
             continue;
         }
         poke_ref_profile_print_line(poke_ref_profile_stage_names[stage],
-                                    stage_medians[stage],
-                                    poke_ref_profile_field_share_median(op, stage));
+                                    cycles,
+                                    poke_ref_profile_share(cycles, sample->total));
     }
-    covered = poke_ref_profile_row_sum_median(
-        poke_ref_profile_samples[op][0].stages,
-        count,
-        POKE_REF_PROFILE_STAGE_DLOG_LIFT_BASIS,
-        sizeof(poke_ref_profile_sample_t) / sizeof(uint64_t));
+    if (!poke_ref_profile_accounting_other(sample->total, covered, &uncovered)) {
+        return;
+    }
     poke_ref_profile_print_line("covered subtotal",
                                 covered,
-                                poke_ref_profile_derived_share_median(op, 0));
-    poke_ref_profile_print_line("other/uninstrumented median",
-                                poke_ref_profile_uncovered_median(op),
-                                poke_ref_profile_derived_share_median(op, 1));
+                                poke_ref_profile_share(covered, sample->total));
+    poke_ref_profile_print_line("other/uninstrumented",
+                                uncovered,
+                                poke_ref_profile_share(uncovered, sample->total));
 
-    if (stage_medians[POKE_REF_PROFILE_STAGE_DLOG_LIFT_BASIS] != 0.0) {
-        printf("  EC Weil-DLog internal medians (nested, not additive)\n");
-        for (int stage = POKE_REF_PROFILE_STAGE_DLOG_LIFT_BASIS;
-             stage < POKE_REF_PROFILE_STAGE_COUNT;
-             stage++) {
-            if (stage_medians[stage] != 0.0) {
-                poke_ref_profile_print_line(poke_ref_profile_stage_names[stage],
-                                            stage_medians[stage],
-                                            poke_ref_profile_field_share_median(op, stage));
-            }
-        }
-    }
 }
 
-static void
+static size_t
 poke_ref_profile_report_phase_totals(void)
 {
     size_t count = poke_ref_profile_counts[0];
-    uint64_t *phase_cycles;
     uint64_t *round_cycles;
-    double round_median;
+    size_t selected;
 
     for (int op = 1; op < POKE_REF_PROFILE_OP_COUNT; op++) {
         if (poke_ref_profile_counts[op] < count) {
@@ -315,14 +263,11 @@ poke_ref_profile_report_phase_totals(void)
         }
     }
     if (count == 0) {
-        return;
+        return SIZE_MAX;
     }
-    phase_cycles = malloc(count * sizeof(*phase_cycles));
     round_cycles = malloc(count * sizeof(*round_cycles));
-    if (phase_cycles == NULL || round_cycles == NULL) {
-        free(phase_cycles);
-        free(round_cycles);
-        return;
+    if (round_cycles == NULL) {
+        return SIZE_MAX;
     }
     for (size_t i = 0; i < count; i++) {
         round_cycles[i] = 0;
@@ -330,29 +275,41 @@ poke_ref_profile_report_phase_totals(void)
             round_cycles[i] += poke_ref_profile_samples[op][i].total;
         }
     }
-    round_median = poke_ref_profile_median(round_cycles, count);
-    printf("poke_ref_profile protocol-round samples: %zu\n", count);
-    for (int op = 0; op < POKE_REF_PROFILE_OP_COUNT; op++) {
-        for (size_t i = 0; i < count; i++) {
-            phase_cycles[i] = poke_ref_profile_samples[op][i].total;
-        }
-        poke_ref_profile_print_line(poke_ref_profile_op_names[op],
-                                    poke_ref_profile_median(phase_cycles, count),
-                                    poke_ref_profile_share_median(phase_cycles,
-                                                                  round_cycles,
-                                                                  count));
+    selected = poke_ref_profile_lower_median_index(round_cycles, count);
+    if (selected == SIZE_MAX) {
+        free(round_cycles);
+        return SIZE_MAX;
     }
-    poke_ref_profile_print_line("keygen+encrypt+decrypt median", round_median, 100.0);
-    free(phase_cycles);
+    printf("poke_ref_profile protocol-round samples: %zu\n", count);
+    printf("poke_ref_profile selection: lower-median round sample %zu/%zu\n",
+           selected + 1, count);
+    for (int op = 0; op < POKE_REF_PROFILE_OP_COUNT; op++) {
+        const uint64_t cycles = poke_ref_profile_samples[op][selected].total;
+
+        poke_ref_profile_print_line(poke_ref_profile_op_names[op],
+                                    cycles,
+                                    poke_ref_profile_share(cycles, round_cycles[selected]));
+    }
+    poke_ref_profile_print_line("keygen+encrypt+decrypt selected round",
+                                round_cycles[selected], 100.0);
     free(round_cycles);
+    return selected;
 }
 
 static void
 poke_ref_profile_report(void)
 {
-    poke_ref_profile_report_phase_totals();
+    size_t selected;
+
+    printf("poke_ref_profile note: all reported values use one lower-median protocol round.\n");
+    printf("poke_ref_profile note: covered subtotal plus other/uninstrumented equals each operation total.\n");
+    printf("poke_ref_profile note: shares use the selected operation total.\n");
+    selected = poke_ref_profile_report_phase_totals();
+    if (selected == SIZE_MAX) {
+        return;
+    }
     for (int op = 0; op < POKE_REF_PROFILE_OP_COUNT; op++) {
-        poke_ref_profile_report_one((poke_ref_profile_op_t)op);
+        poke_ref_profile_report_one((poke_ref_profile_op_t)op, selected);
     }
 }
 
@@ -398,8 +355,27 @@ poke_ref_profile_begin(poke_ref_profile_op_t op)
 void
 poke_ref_profile_end(poke_ref_profile_op_t op)
 {
+    uint64_t covered = 0;
+    uint64_t other;
+
     poke_ref_profile_current.total = (uint64_t)cpucycles() - poke_ref_profile_op_start;
     poke_ref_profile_active_op = POKE_REF_PROFILE_OP_NONE;
+    for (int stage = 0; stage < POKE_REF_PROFILE_STAGE_COUNT; stage++) {
+        if (POKE_REF_PROFILE_STAGE_IS_PROTOCOL(stage)) {
+            covered += poke_ref_profile_current.stages[stage];
+        }
+    }
+    if (!poke_ref_profile_accounting_other(poke_ref_profile_current.total,
+                                           covered,
+                                           &other)) {
+        fprintf(stderr,
+                "poke_ref_profile: %s accounting exceeds total: covered=%" PRIu64
+                " total=%" PRIu64 "\n",
+                poke_ref_profile_op_names[op],
+                covered,
+                poke_ref_profile_current.total);
+        exit(EXIT_FAILURE);
+    }
     if (!poke_ref_profile_reserve(op)) {
         fprintf(stderr, "poke_ref_profile: unable to store sample\n");
         return;
@@ -422,7 +398,8 @@ poke_ref_profile_is_active(void)
 void
 poke_ref_profile_add(poke_ref_profile_stage_t stage, uint64_t cycles)
 {
-    if (poke_ref_profile_active_op != POKE_REF_PROFILE_OP_NONE) {
+    if (poke_ref_profile_active_op != POKE_REF_PROFILE_OP_NONE &&
+        POKE_REF_PROFILE_STAGE_IS_PROTOCOL(stage)) {
         poke_ref_profile_current.stages[stage] += cycles;
     }
 }

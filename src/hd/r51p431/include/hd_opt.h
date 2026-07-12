@@ -157,6 +157,19 @@ typedef struct theta_chain_gluing_trace_51t {
     theta_point_2x51_t gluing_I;
 } theta_chain_gluing_trace_51t;
 
+int theta_chain_run51(ec_point_51t out_curve[2],
+                      ec_point_51t out_point1[6],
+                      ec_point_51t out_point2[6],
+                      fp2_51t A_aff_out[2],
+                      const fp2_51t A_aff_in[2],
+                      const fp2_51t A[2],
+                      const fp2_51t C[2],
+                      const ec_point_51t kernel[4],
+                      const ec_point_51t t1m2[2],
+                      const theta_chain_eval_point_51t eval[6],
+                      int e,
+                      const int *strategy);
+
 void gluing_product_to_theta_2x(theta_point_2x51_t *out,
                                 const vfp2_t P[THETA_PRODUCT_2X_WORDS],
                                 const vfp2_t N[THETA_MATRIX_COLUMNS]);
@@ -286,6 +299,17 @@ void generic_codomain_8torsion1x4x2x1w(theta_point_2x51_t *out,
 void get_index_splitting_candidates_1x(vfp2_t *C0,
                                        vfp2_t *C1,
                                        const theta_point_2x51_t *A);
+// Candidates are in [0, 2p). Return a ten-bit mask in the reference even-index
+// order; bit k is set when candidate k vanishes modulo p.
+uint32_t get_index_splitting_zero_mask_1x(const theta_point_2x51_t *A);
+// Materialize the four packed matrix rows selected by a ten-bit one-hot mask.
+void theta_chain_select_splitting_matrix_2x51(vfp2_t matrix[4],
+                                              uint32_t selector);
+#ifndef NDEBUG
+// Detect an unexpected zero among the six required nonzero coordinates of
+// H(S(T1)) | H(S(T2)); input lanes are lazy in [0, 8p).
+int splittingdection(const theta_point_2x51_t *HS);
+#endif
 // Return 1 if a zero candidate is found, and write the first (i,j) in the
 // reference even-index order. Return 0 if none of the ten candidates is zero.
 int get_index_splitting_1x(int *out_i,

@@ -3493,6 +3493,133 @@ check_get_index_splitting_1x(const theta_point_2x51_t *A51, const theta_point_t 
     return 1;
 }
 
+#ifndef NDEBUG
+static void
+set_splittingdection_nonzero(theta_point_2x51_t *HS)
+{
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        HS->c.re.limb[i] = VSET1(ONE_51[i]);
+        HS->c.im.limb[i] = VSET1(ONE_51[i]);
+    }
+}
+
+static int
+check_splittingdection(void)
+{
+    static const int checked_lanes[6] = { 7, 6, 3, 2, 1, 0 };
+    static const int excluded_lanes[2] = { 5, 4 };
+    theta_point_2x51_t HS;
+
+    set_splittingdection_nonzero(&HS);
+    if (splittingdection(&HS)) {
+        printf("splittingdection rejected nonzero coordinates\n");
+        return 0;
+    }
+    for (int test = 0; test < 6; test++) {
+        const __mmask8 lane_mask = (__mmask8)(1u << checked_lanes[test]);
+
+        set_splittingdection_nonzero(&HS);
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            HS.c.re.limb[i] = VMBLEND(lane_mask, HS.c.re.limb[i], VZERO);
+            HS.c.im.limb[i] = VMBLEND(lane_mask, HS.c.im.limb[i], VZERO);
+        }
+        if (!splittingdection(&HS)) {
+            printf("splittingdection missed checked lane=%d\n", checked_lanes[test]);
+            return 0;
+        }
+    }
+    for (int test = 0; test < 2; test++) {
+        const __mmask8 lane_mask = (__mmask8)(1u << excluded_lanes[test]);
+
+        set_splittingdection_nonzero(&HS);
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            HS.c.re.limb[i] = VMBLEND(lane_mask, HS.c.re.limb[i], VZERO);
+            HS.c.im.limb[i] = VMBLEND(lane_mask, HS.c.im.limb[i], VZERO);
+        }
+        if (splittingdection(&HS)) {
+            printf("splittingdection checked excluded lane=%d\n", excluded_lanes[test]);
+            return 0;
+        }
+    }
+    for (int multiple = 1; multiple < 4; multiple++) {
+        uint64_t zero_mod_p[FP51_LIMBS];
+        uint64_t carry = 0;
+
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            const unsigned __int128 t =
+                (unsigned __int128)P51[i] * (unsigned)multiple + carry;
+
+            zero_mod_p[i] = (uint64_t)t & FP51_MASK;
+            carry = (uint64_t)(t >> FP51_RADIX);
+        }
+        set_splittingdection_nonzero(&HS);
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            const __m512i zero_lane = VSET1(zero_mod_p[i]);
+
+            HS.c.re.limb[i] = VMBLEND(0x80, HS.c.re.limb[i], zero_lane);
+            HS.c.im.limb[i] = VMBLEND(0x80, HS.c.im.limb[i], zero_lane);
+        }
+        if (!splittingdection(&HS)) {
+            printf("splittingdection missed noncanonical zero representative=%d*p\n",
+                   multiple);
+            return 0;
+        }
+    }
+    return 1;
+}
+#endif
+
+static int
+check_splitting_matrix_selection_2x51(void)
+{
+    static const int8_t M[10][16] = {
+        {  1,  2,  1,  2,   1, -2, -1,  2,   1,  2, -1, -2,  -1,  2, -1,  2 },
+        {  1,  0,  0,  0,   0,  0,  0,  1,   0,  0,  1,  0,   0, -1,  0,  0 },
+        {  1,  0,  0,  0,   0,  1,  0,  0,   0,  0,  0,  1,   0,  0, -1,  0 },
+        {  1,  0,  0,  0,   0,  1,  0,  0,   0,  0,  1,  0,   0,  0,  0, -1 },
+        {  1,  1,  1,  1,   1, -1, -1,  1,   1,  1, -1, -1,  -1,  1, -1,  1 },
+        {  1,  0,  0,  0,   0,  1,  0,  0,   0,  0,  0,  1,   0,  0,  1,  0 },
+        {  1,  1,  1,  1,   1, -1,  1, -1,   1, -1, -1,  1,  -1, -1,  1,  1 },
+        {  1,  1,  1,  1,   1, -1,  1, -1,   1, -1, -1,  1,   1,  1, -1, -1 },
+        {  1,  1,  1,  1,   1, -1,  1, -1,   1,  1, -1, -1,  -1,  1,  1, -1 },
+        {  1,  0,  0,  0,   0,  1,  0,  0,   0,  0,  1,  0,   0,  0,  0,  1 }
+    };
+    vfp2_t matrix[4];
+
+    for (int candidate = 0; candidate < 10; candidate++) {
+        theta_chain_select_splitting_matrix_2x51(matrix, 1u << candidate);
+        for (int row = 0; row < 4; row++) {
+            for (int col = 0; col < 4; col++) {
+                fp2_51t got[2], expected, positive;
+                const int coeff = M[candidate][4 * row + col];
+
+                get_channel_8x1w(got[0].re, &matrix[row].re, 7 - col);
+                get_channel_8x1w(got[0].im, &matrix[row].im, 7 - col);
+                get_channel_8x1w(got[1].re, &matrix[row].re, 3 - col);
+                get_channel_8x1w(got[1].im, &matrix[row].im, 3 - col);
+                fp2_51_set_zero(&positive);
+                if (coeff == 1 || coeff == -1) {
+                    memcpy(positive.re, ONE_51, sizeof(positive.re));
+                } else if (coeff == 2 || coeff == -2) {
+                    memcpy(positive.im, ONE_51, sizeof(positive.im));
+                }
+                if (coeff < 0) {
+                    fp2_51_neg(&expected, &positive);
+                } else {
+                    fp2_51_copy(&expected, &positive);
+                }
+                if (!fp2_51_is_equal(&got[0], &expected) ||
+                    !fp2_51_is_equal(&got[1], &expected)) {
+                    printf("splitting matrix selection mismatch candidate=%d row=%d col=%d\n",
+                           candidate, row, col);
+                    return 0;
+                }
+            }
+        }
+    }
+    return 1;
+}
+
 static int
 check_get_index_splitting_1x_index(const theta_point_2x51_t *A51, const theta_point_t *A)
 {
@@ -3970,7 +4097,30 @@ hd_generic_correctness(void)
     pack_1x8(&D8, &D);
 
 #ifndef HD_TEST_BENCH
+    if (!check_splitting_matrix_selection_2x51()) {
+        return 1;
+    }
+#ifndef NDEBUG
+    if (!check_splittingdection()) {
+        return 1;
+    }
+#endif
     pack_1x8(&N1, &A[0].null_point);
+    if (get_index_splitting_zero_mask_1x(&N1) != 0) {
+        printf("ordinary theta null unexpectedly has a zero candidate mask\n");
+        return 1;
+    }
+#ifndef NDEBUG
+    theta_point_2x51_t multiple_zero_candidates = {0};
+    if (get_index_splitting_is_unique_1x(&multiple_zero_candidates)) {
+        printf("multiple splitting candidates unexpectedly accepted as unique\n");
+        return 1;
+    }
+    if (get_index_splitting_is_unique_1x(&N1)) {
+        printf("ordinary theta null unexpectedly has a unique splitting candidate\n");
+        return 1;
+    }
+#endif
     if (!check_get_index_splitting_1x(&N1, &A[0].null_point)) {
         return 1;
     }
@@ -3982,11 +4132,31 @@ hd_generic_correctness(void)
     theta_point_2x51_t split_case51;
     make_splitting_case(&split_case, 1, 2, 3, -6);
     pack_1x8(&split_case51, &split_case);
+    if (__builtin_popcount(get_index_splitting_zero_mask_1x(&split_case51)) != 1) {
+        printf("negative splitting case does not have a one-hot zero mask\n");
+        return 1;
+    }
+#ifndef NDEBUG
+    if (!get_index_splitting_is_unique_1x(&split_case51)) {
+        printf("negative splitting case does not have a unique candidate\n");
+        return 1;
+    }
+#endif
     if (!check_get_index_splitting_1x_index(&split_case51, &split_case)) {
         return 1;
     }
     make_splitting_case(&split_case, 1, 2, 3, 6);
     pack_1x8(&split_case51, &split_case);
+    if (__builtin_popcount(get_index_splitting_zero_mask_1x(&split_case51)) != 1) {
+        printf("positive splitting case does not have a one-hot zero mask\n");
+        return 1;
+    }
+#ifndef NDEBUG
+    if (!get_index_splitting_is_unique_1x(&split_case51)) {
+        printf("positive splitting case does not have a unique candidate\n");
+        return 1;
+    }
+#endif
     if (!check_get_index_splitting_1x_index(&split_case51, &split_case)) {
         return 1;
     }
