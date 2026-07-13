@@ -242,26 +242,32 @@ internals are not re-attributed to scalar or double-scalar multiplication.
 | configure | `cmake -S . -B build-ref-profile -DCMAKE_C_COMPILER=clang -DCMAKE_BUILD_TYPE=Release -DPOKE_BUILD_TYPE=ref -DPOKE_ACTIVE_VARIANTS=poke_lvl1 -DPOKE_REF_PROFILE=ON` |
 | profiling target | `poke-profile_poke_lvl1` |
 | command | `taskset -c 7 ./build-ref-profile/src/poke/ref/poke_lvl1/test/poke-profile_poke_lvl1 100` |
-| sample rule | one pinned run with 100 complete protocol rounds; select the 50th ordered real round by combined `keygen + encrypt + decrypt` cycles and report every value from that round |
-| selected round | original sample 99/100; combined runtime 416103766 cycles |
+| sample rule | one pinned run with 100 complete protocol rounds; for each operation independently, select the 50th ordered real sample by that operation's total cycles and report its total and categories from that sample |
+| selected keygen sample | original sample 63/100; 255450650 cycles |
+| selected encrypt sample | original sample 26/100; 62174460 cycles |
+| selected decrypt sample | original sample 37/100; 91521480 cycles |
+| aggregate rule | arithmetic sum of the three independently selected operation totals; not one real protocol round |
 
 ### Level-1 Operation Totals
 
-These values come from the selected lower-median protocol round recorded inside
-the standalone profiler. They exclude the outer benchmark harness calls around
-each operation.
+These values come from the three independently selected lower-median operation
+samples recorded inside the standalone profiler. They exclude the outer
+benchmark harness calls around each operation. The aggregate is the arithmetic
+sum of those three representative operation totals, and each full-protocol
+share uses that sum.
 
 | operation | representative cycles/op | full protocol share |
 |---|---:|---:|
-| keygen | 259939536.00 | 62.47% |
-| encrypt | 65073970.00 | 15.64% |
-| decrypt | 91090260.00 | 21.89% |
-| keygen+encrypt+decrypt | 416103766.00 | 100.00% |
+| keygen | 255450650.00 | 62.43% |
+| encrypt | 62174460.00 | 15.20% |
+| decrypt | 91521480.00 | 22.37% |
+| keygen+encrypt+decrypt | 409146590.00 | 100.00% |
 
 ### Level-1 Baseline Protocol Categories
 
-All cycle counts and shares below come from the same selected lower-median
-protocol round. Each share uses the corresponding selected operation total.
+The cycle counts and shares for each operation below come from that operation's
+own selected lower-median sample. Each share uses the corresponding selected
+operation total.
 `scalar multiplication` combines every protocol-direct `ec_mul_ibz`, `ec_mul`,
 and `xMUL` call, including the public-key `PQxy/PQ3` projections and the
 decrypt delta multiplications. `double-scalar multiplication` combines the
@@ -278,29 +284,29 @@ exactly.
 
 | phase | category | representative cycles/op | share |
 |---|---|---:|---:|
-| **KeyGen** | integer representation | 11037408.00 | 4.25% |
-|  | 3-isogeny chain | 11917479.00 | 4.58% |
-|  | (2,2)-isogeny chain | 34091206.00 | 13.12% |
-|  | torsion-basis generation | 8137358.00 | 3.13% |
-|  | Weil-pairing discrete logarithms | 60162926.00 | 23.14% |
-|  | double-scalar multiplication | 43614956.00 | 16.78% |
-|  | scalar multiplication | 88986167.00 | 34.23% |
-|  | integer modular inversion | 54150.00 | 0.02% |
-|  | *Covered subtotal* | 258001650.00 | 99.25% |
-|  | *Other/uninstrumented* | 1937886.00 | 0.75% |
-| **Encrypt** | 3-isogeny chain | 25369636.00 | 38.99% |
-|  | double-scalar multiplication | 21397305.00 | 32.88% |
-|  | scalar multiplication | 17889333.00 | 27.49% |
-|  | integer modular inversion | 7562.00 | 0.01% |
-|  | hash/XOF | 11970.00 | 0.02% |
-|  | *Covered subtotal* | 64675806.00 | 99.39% |
-|  | *Other/uninstrumented* | 398164.00 | 0.61% |
-| **Decrypt** | (2,2)-isogeny chain | 31269672.00 | 34.33% |
-|  | torsion-basis generation | 9397928.00 | 10.32% |
-|  | Weil-pairing discrete logarithms | 14583530.00 | 16.01% |
-|  | double-scalar multiplication | 5157816.00 | 5.66% |
-|  | scalar multiplication | 30335514.00 | 33.30% |
-|  | integer modular inversion | 25992.00 | 0.03% |
-|  | hash/XOF | 10868.00 | 0.01% |
-|  | *Covered subtotal* | 90781320.00 | 99.66% |
-|  | *Other/uninstrumented* | 308940.00 | 0.34% |
+| **KeyGen** | integer representation | 7688084.00 | 3.01% |
+|  | 3-isogeny chain | 11893372.00 | 4.66% |
+|  | (2,2)-isogeny chain | 30904488.00 | 12.10% |
+|  | torsion-basis generation | 10784324.00 | 4.22% |
+|  | Weil-pairing discrete logarithms | 65905667.00 | 25.80% |
+|  | double-scalar multiplication | 42121422.00 | 16.49% |
+|  | scalar multiplication | 84138229.00 | 32.94% |
+|  | integer modular inversion | 58786.00 | 0.02% |
+|  | *Covered subtotal* | 253494372.00 | 99.23% |
+|  | *Other/uninstrumented* | 1956278.00 | 0.77% |
+| **Encrypt** | 3-isogeny chain | 25958446.00 | 41.75% |
+|  | double-scalar multiplication | 19497268.00 | 31.36% |
+|  | scalar multiplication | 16303254.00 | 26.22% |
+|  | integer modular inversion | 6612.00 | 0.01% |
+|  | hash/XOF | 8094.00 | 0.01% |
+|  | *Covered subtotal* | 61773674.00 | 99.36% |
+|  | *Other/uninstrumented* | 400786.00 | 0.64% |
+| **Decrypt** | (2,2)-isogeny chain | 31393548.00 | 34.30% |
+|  | torsion-basis generation | 9682742.00 | 10.58% |
+|  | Weil-pairing discrete logarithms | 14241906.00 | 15.56% |
+|  | double-scalar multiplication | 4142304.00 | 4.53% |
+|  | scalar multiplication | 31651834.00 | 34.58% |
+|  | integer modular inversion | 14706.00 | 0.02% |
+|  | hash/XOF | 6954.00 | 0.01% |
+|  | *Covered subtotal* | 91133994.00 | 99.58% |
+|  | *Other/uninstrumented* | 387486.00 | 0.42% |
