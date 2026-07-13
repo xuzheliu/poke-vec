@@ -1134,7 +1134,7 @@ ec_dlog_2_step(digit_t *x,
     int i, j;
     digit_t value = 1;
     jac_point_t P, Q, TT, SS, PQp, T[(POWER_OF_2 - 1) / 2],
-        Re[(POWER_OF_2 - 1) / 2]; // Storage could be reduced to e1 points
+        Re[POWER_OF_2 / 2]; // Storage could be reduced to e1 points
 
     *x = 0;
     *y = 0;
