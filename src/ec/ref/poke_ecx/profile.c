@@ -105,6 +105,21 @@ poke_ref_profile_lower_median_index(const uint64_t *samples, size_t count)
     return selected;
 }
 
+int
+poke_ref_profile_select_operation_medians(
+    const uint64_t *const samples[POKE_REF_PROFILE_OP_COUNT],
+    const size_t counts[POKE_REF_PROFILE_OP_COUNT],
+    size_t selected[POKE_REF_PROFILE_OP_COUNT])
+{
+    for (int op = 0; op < POKE_REF_PROFILE_OP_COUNT; op++) {
+        selected[op] = poke_ref_profile_lower_median_index(samples[op], counts[op]);
+        if (selected[op] == SIZE_MAX) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 double
 poke_ref_profile_median(const uint64_t *samples, size_t count)
 {
@@ -222,7 +237,7 @@ poke_ref_profile_report_one(poke_ref_profile_op_t op, size_t selected)
     sample = &poke_ref_profile_samples[op][selected];
 
     printf("poke_ref_profile %s samples: %zu\n", poke_ref_profile_op_names[op], count);
-    poke_ref_profile_print_line("operation total (selected round)", sample->total, 100.0);
+    poke_ref_profile_print_line("operation total (selected sample)", sample->total, 100.0);
     printf("  protocol helper categories (disjoint)\n");
     for (int stage = 0; stage < POKE_REF_PROFILE_STAGE_DLOG_LIFT_BASIS; stage++) {
         const uint64_t cycles = sample->stages[stage];
@@ -250,66 +265,73 @@ poke_ref_profile_report_one(poke_ref_profile_op_t op, size_t selected)
 
 }
 
-static size_t
-poke_ref_profile_report_phase_totals(void)
+static int
+poke_ref_profile_report_phase_totals(
+    size_t selected[POKE_REF_PROFILE_OP_COUNT])
 {
-    size_t count = poke_ref_profile_counts[0];
-    uint64_t *round_cycles;
-    size_t selected;
+    uint64_t *operation_cycles[POKE_REF_PROFILE_OP_COUNT] = { NULL };
+    const uint64_t *operation_samples[POKE_REF_PROFILE_OP_COUNT];
+    uint64_t aggregate = 0;
+    int ok = 0;
 
-    for (int op = 1; op < POKE_REF_PROFILE_OP_COUNT; op++) {
-        if (poke_ref_profile_counts[op] < count) {
-            count = poke_ref_profile_counts[op];
-        }
-    }
-    if (count == 0) {
-        return SIZE_MAX;
-    }
-    round_cycles = malloc(count * sizeof(*round_cycles));
-    if (round_cycles == NULL) {
-        return SIZE_MAX;
-    }
-    for (size_t i = 0; i < count; i++) {
-        round_cycles[i] = 0;
-        for (int op = 0; op < POKE_REF_PROFILE_OP_COUNT; op++) {
-            round_cycles[i] += poke_ref_profile_samples[op][i].total;
-        }
-    }
-    selected = poke_ref_profile_lower_median_index(round_cycles, count);
-    if (selected == SIZE_MAX) {
-        free(round_cycles);
-        return SIZE_MAX;
-    }
-    printf("poke_ref_profile protocol-round samples: %zu\n", count);
-    printf("poke_ref_profile selection: lower-median round sample %zu/%zu\n",
-           selected + 1, count);
     for (int op = 0; op < POKE_REF_PROFILE_OP_COUNT; op++) {
-        const uint64_t cycles = poke_ref_profile_samples[op][selected].total;
+        const size_t count = poke_ref_profile_counts[op];
+
+        if (count == 0) {
+            goto cleanup;
+        }
+        operation_cycles[op] = malloc(count * sizeof(*operation_cycles[op]));
+        if (operation_cycles[op] == NULL) {
+            goto cleanup;
+        }
+        for (size_t i = 0; i < count; i++) {
+            operation_cycles[op][i] = poke_ref_profile_samples[op][i].total;
+        }
+        operation_samples[op] = operation_cycles[op];
+    }
+    if (!poke_ref_profile_select_operation_medians(operation_samples,
+                                                   poke_ref_profile_counts,
+                                                   selected)) {
+        goto cleanup;
+    }
+    for (int op = 0; op < POKE_REF_PROFILE_OP_COUNT; op++) {
+        aggregate += poke_ref_profile_samples[op][selected[op]].total;
+        printf("poke_ref_profile %s selection: lower-median sample %zu/%zu\n",
+               poke_ref_profile_op_names[op], selected[op] + 1,
+               poke_ref_profile_counts[op]);
+    }
+    for (int op = 0; op < POKE_REF_PROFILE_OP_COUNT; op++) {
+        const uint64_t cycles = poke_ref_profile_samples[op][selected[op]].total;
 
         poke_ref_profile_print_line(poke_ref_profile_op_names[op],
                                     cycles,
-                                    poke_ref_profile_share(cycles, round_cycles[selected]));
+                                    poke_ref_profile_share(cycles, aggregate));
     }
-    poke_ref_profile_print_line("keygen+encrypt+decrypt selected round",
-                                round_cycles[selected], 100.0);
-    free(round_cycles);
-    return selected;
+    poke_ref_profile_print_line("keygen+encrypt+decrypt independent selections",
+                                aggregate, 100.0);
+    ok = 1;
+
+cleanup:
+    for (int op = 0; op < POKE_REF_PROFILE_OP_COUNT; op++) {
+        free(operation_cycles[op]);
+    }
+    return ok;
 }
 
 static void
 poke_ref_profile_report(void)
 {
-    size_t selected;
+    size_t selected[POKE_REF_PROFILE_OP_COUNT];
 
-    printf("poke_ref_profile note: all reported values use one lower-median protocol round.\n");
+    printf("poke_ref_profile note: each operation uses its own lower-median sample.\n");
+    printf("poke_ref_profile note: aggregate total is the sum of independently selected operation totals.\n");
     printf("poke_ref_profile note: covered subtotal plus other/uninstrumented equals each operation total.\n");
-    printf("poke_ref_profile note: shares use the selected operation total.\n");
-    selected = poke_ref_profile_report_phase_totals();
-    if (selected == SIZE_MAX) {
+    printf("poke_ref_profile note: category shares use the selected operation total.\n");
+    if (!poke_ref_profile_report_phase_totals(selected)) {
         return;
     }
     for (int op = 0; op < POKE_REF_PROFILE_OP_COUNT; op++) {
-        poke_ref_profile_report_one((poke_ref_profile_op_t)op, selected);
+        poke_ref_profile_report_one((poke_ref_profile_op_t)op, selected[op]);
     }
 }
 

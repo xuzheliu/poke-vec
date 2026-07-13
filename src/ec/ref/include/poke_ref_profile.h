@@ -48,6 +48,10 @@ void poke_ref_profile_cancel(void);
 int poke_ref_profile_is_active(void);
 void poke_ref_profile_add(poke_ref_profile_stage_t stage, uint64_t cycles);
 size_t poke_ref_profile_lower_median_index(const uint64_t *samples, size_t count);
+int poke_ref_profile_select_operation_medians(
+    const uint64_t *const samples[POKE_REF_PROFILE_OP_COUNT],
+    const size_t counts[POKE_REF_PROFILE_OP_COUNT],
+    size_t selected[POKE_REF_PROFILE_OP_COUNT]);
 double poke_ref_profile_median(const uint64_t *samples, size_t count);
 double poke_ref_profile_share_median(const uint64_t *numerators,
                                      const uint64_t *denominators,
