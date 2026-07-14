@@ -150,8 +150,8 @@ export PIN=0
 taskset -c "$PIN" ./build-ref/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100
 taskset -c "$PIN" ./build-opt/src/poke/r51p431/test/poke-test_poke_lvl1 100
 
-taskset -c "$PIN" ./build-ref/src/poke/ref/poke_lvl3/test/poke-test_poke_lvl3 20
-taskset -c "$PIN" ./build-opt/src/poke/r51p648/test/poke-test_poke_lvl3 20
+taskset -c "$PIN" ./build-ref/src/poke/ref/poke_lvl3/test/poke-test_poke_lvl3 50
+taskset -c "$PIN" ./build-opt/src/poke/r51p648/test/poke-test_poke_lvl3 50
 
 taskset -c "$PIN" ./build-ref/src/poke/ref/poke_lvl5/test/poke-test_poke_lvl5 20
 taskset -c "$PIN" ./build-opt/src/poke/r51p863/test/poke-test_poke_lvl5 20
@@ -161,26 +161,6 @@ If `build-opt` selects `r52p431`, use
 `build-opt/src/poke/r52p431/test/poke-test_poke_lvl1` for lvl1. Record the
 configuration, pin, loop count, command, and median rows in `performance.md`
 when publishing results.
-
-### Optimized lvl1 profiling
-
-The `r51p431` build also provides a standalone protocol profiler. It reports
-one lower-median protocol round across key generation, encryption, and
-decryption, then breaks each operation into disjoint helper categories. The
-normal `poke-test_poke_lvl1` benchmark remains the protocol timing entry point;
-use this profiler only for stage attribution:
-
-```bash
-ctest --test-dir build-opt --output-on-failure \
-  -R "^poke-r51-profile-stats\.test_poke_lvl1$"
-
-taskset -c "$PIN" \
-  ./build-opt/src/poke/r51p431/test/poke-r51-profile_poke_lvl1 100
-```
-
-The profiler sources and reporting helpers are under
-`src/poke/r51p431/pokex/`. The detailed boundary definitions and current
-profile results live in `performance.md`.
 
 ## Kernel Tests and Benchmarks
 
