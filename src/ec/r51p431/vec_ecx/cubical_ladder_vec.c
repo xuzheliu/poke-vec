@@ -382,6 +382,134 @@ static void CDBL2CADD_fused_2x4x1x1w(vfp2_t *state_l_next,
   }
 }
 
+// INPUT  state_l lanes 7..0:
+//   < S0.X | S0.Z | S0.X | S0.Z | S0'.X | S0'.Z | S0'.X | S0'.Z >
+// INPUT  state_r lanes 7..0:
+//   < S1.X | S1.Z | T.X  | T.Z  | S1'.X | S1'.Z | T'.X  | T'.Z  >
+// MIXED  cDBL(S0) + cADD(S0,S1); SECONDARY cADD(S0,T).
+// OUTPUT state_l_next/state_r_next keep the same raw packed-state boundary layout.
+static void CDBL2CADD_mixed_2x4x1x1w(vfp2_t *state_l_next,
+                                      vfp2_t *state_r_next,
+                                      const vfp2_t *state_l,
+                                      const vfp2_t *state_r,
+                                      const vfp2_t m1_l_base[2],
+                                      int bit)
+{
+  const vfp2_t *base = &m1_l_base[bit];
+  const __mmask8 pair_second_slots = 0x55;
+  const __mmask8 fp8_second_slots = CUBICAL_FP2_LANE1_MASK | CUBICAL_FP2_LANE3_MASK;
+  const __mmask8 fp8_im_slots = 0xaa;
+  const __m512i secondary_l_idx = VSET(7, 7, 6, 6, 3, 3, 2, 2);
+  const __m512i secondary_r_idx = VSET(4, 4, 5, 5, 0, 0, 1, 1);
+  const __m512i secondary_plus_re_idx = VSET(6, 6, 6, 6, 2, 2, 2, 2);
+  const __m512i secondary_plus_im_idx = VSET(7, 7, 7, 7, 3, 3, 3, 3);
+  const __m512i mixed_final_idx = VSET(7, 7, 4, 4, 3, 3, 0, 0);
+  const __m512i mixed_eps_idx = VSET(4, 4, 4, 4, 0, 0, 0, 0);
+  const __m512i dbl_idx = VSET(5, 5, 5, 5, 1, 1, 1, 1);
+  const __m512i add_x_idx = VSET(7, 7, 6, 6, 3, 3, 2, 2);
+  const __m512i primary_z_idx = VSET(6, 6, 6, 6, 2, 2, 2, 2);
+  const __m512i secondary_z_re_idx = VSET(4, 4, 4, 4, 0, 0, 0, 0);
+  const __m512i secondary_z_im_idx = VSET(5, 5, 5, 5, 1, 1, 1, 1);
+  vfp2_t left_h, right_h, right_pair;
+  vfp2_t mixed_l, mixed_r, mixed_products, mixed_pm, mixed_squares;
+  vfp2_t final_l, final_r, final_products, final_pair;
+  vfp2_t dbl_x_pair, dbl_m_twice, dbl_z_pair;
+  fp8_51 secondary_l, secondary_r, secondary_products, secondary_pair;
+  fp8_51 secondary_plus, secondary_diff, secondary_diff_pair, secondary_pm, secondary_squares;
+
+  mp2_hadamard_8x1x1w(&left_h, state_l);          // S0+ | S0- pairs [4p]
+  mp2_hadamard_8x1x1w(&right_h, state_r);         // S1+ | S1- | T+ | T- pairs [4p]
+
+  for (int i = 0; i < FP51_LIMBS; i++) {
+    const __m512i secondary_l_re = VPERMV(secondary_l_idx, left_h.re.limb[i]);
+    const __m512i secondary_l_im = VPERMV(secondary_l_idx, left_h.im.limb[i]);
+    const __m512i secondary_r_re = VPERMV(secondary_r_idx, right_h.re.limb[i]);
+    const __m512i secondary_r_im = VPERMV(secondary_r_idx, right_h.im.limb[i]);
+
+    secondary_l.limb[i] = VMBLEND(fp8_im_slots, secondary_l_re, secondary_l_im);
+    secondary_r.limb[i] = VMBLEND(fp8_im_slots, secondary_r_re, secondary_r_im);
+  }                                                 // (S0+)(T-) | (S0-)(T+) for both ladders [4p]
+  fp2_mul_4x2x1w(&secondary_products, &secondary_l, &secondary_r);
+
+  for (int i = 0; i < FP51_LIMBS; i++) {
+    secondary_pair.limb[i] = VPERM(secondary_products.limb[i], 0x4e);
+  }
+  fp2_add_4x2x1w_raw(&secondary_plus, &secondary_products, &secondary_pair);
+  fp2_sub_4x2x1w_add2p(&secondary_diff, &secondary_products, &secondary_pair);
+  for (int i = 0; i < FP51_LIMBS; i++) {
+    secondary_diff_pair.limb[i] = VPERM(secondary_diff.limb[i], 0x4e);
+    secondary_pm.limb[i] = VMBLEND(fp8_second_slots,
+                                   secondary_plus.limb[i],
+                                   secondary_diff_pair.limb[i]);
+  }                                                 // secondary_pm = plus0 | minus0 | plus1 | minus1 [4p]
+  fp2_sqr_4x2x1w(&secondary_squares, &secondary_pm);
+
+  mixed_l = left_h;
+  for (int i = 0; i < FP51_LIMBS; i++) {
+    right_pair.re.limb[i] = VPERM(right_h.re.limb[i], 0xb1);
+    right_pair.im.limb[i] = VPERM(right_h.im.limb[i], 0xb1);
+    mixed_r.re.limb[i] = VMBLEND(0x33, right_pair.re.limb[i], left_h.re.limb[i]);
+    mixed_r.im.limb[i] = VMBLEND(0x33, right_pair.im.limb[i], left_h.im.limb[i]);
+  }                                                 // S1- | S1+ | S0+ | S0- for both ladders [4p]
+  fp2_mul_8x1x1w(&mixed_products, &mixed_l, &mixed_r);
+  mp2_hadamard_8x1x1w(&mixed_pm, &mixed_products); // primary plus/minus | sigma/eps [4p]
+  fp2_sqr_8x1x1w(&mixed_squares, &mixed_pm);       // primary squares | sigma^2/eps^2 [2p]
+
+  final_l = *base;
+  for (int i = 0; i < FP51_LIMBS; i++) {
+    __m512i secondary_plus_re = VPERMV(secondary_plus_re_idx, secondary_squares.limb[i]);
+    __m512i secondary_plus_im = VPERMV(secondary_plus_im_idx, secondary_squares.limb[i]);
+    __m512i mixed_eps_re = VPERMV(mixed_eps_idx, mixed_pm.re.limb[i]);
+    __m512i mixed_eps_im = VPERMV(mixed_eps_idx, mixed_pm.im.limb[i]);
+
+    final_l.re.limb[i] = _mm512_mask_mov_epi64(final_l.re.limb[i], 0x22,
+                                                mixed_pm.re.limb[i]);
+    final_l.im.limb[i] = _mm512_mask_mov_epi64(final_l.im.limb[i], 0x22,
+                                                mixed_pm.im.limb[i]);
+    final_r.re.limb[i] = VPERMV(mixed_final_idx, mixed_squares.re.limb[i]);
+    final_r.im.limb[i] = VPERMV(mixed_final_idx, mixed_squares.im.limb[i]);
+    final_r.re.limb[i] = _mm512_mask_mov_epi64(final_r.re.limb[i], 0x44,
+                                                secondary_plus_re);
+    final_r.im.limb[i] = _mm512_mask_mov_epi64(final_r.im.limb[i], 0x44,
+                                                secondary_plus_im);
+    final_r.re.limb[i] = _mm512_mask_mov_epi64(final_r.re.limb[i], 0x22,
+                                                mixed_eps_re);
+    final_r.im.limb[i] = _mm512_mask_mov_epi64(final_r.im.limb[i], 0x22,
+                                                mixed_eps_im);
+  }                                                 // primary X | secondary X | sigma*eps | A*eps^2 operands
+  fp2_mul_8x1x1w(&final_products, &final_l, &final_r);
+
+  for (int i = 0; i < FP51_LIMBS; i++) {
+    final_pair.re.limb[i] = VPERM(final_products.re.limb[i], 0xb1);
+    final_pair.im.limb[i] = VPERM(final_products.im.limb[i], 0xb1);
+    right_pair.re.limb[i] = VPERM(mixed_squares.re.limb[i], 0xb1);
+    right_pair.im.limb[i] = VPERM(mixed_squares.im.limb[i], 0xb1);
+  }
+  fp2_sub_8x1x1w(&dbl_x_pair, &mixed_squares, &right_pair); // sigma^2 - eps^2 in lanes 5 and 1 [2p]
+  fp2_add_8x1x1w(&dbl_m_twice, &final_products, &final_products);
+  fp2_add_8x1x1w(&dbl_z_pair, &dbl_m_twice, &final_pair);   // 2*sigma*eps + A*eps^2 in lanes 5 and 1 [2p]
+
+  for (int i = 0; i < FP51_LIMBS; i++) {
+    __m512i dbl_x_re = VPERMV(dbl_idx, dbl_x_pair.re.limb[i]);
+    __m512i dbl_x_im = VPERMV(dbl_idx, dbl_x_pair.im.limb[i]);
+    __m512i dbl_z_re = VPERMV(dbl_idx, dbl_z_pair.re.limb[i]);
+    __m512i dbl_z_im = VPERMV(dbl_idx, dbl_z_pair.im.limb[i]);
+    __m512i add_x_re = VPERMV(add_x_idx, final_products.re.limb[i]);
+    __m512i add_x_im = VPERMV(add_x_idx, final_products.im.limb[i]);
+    __m512i add_z_re = VPERMV(primary_z_idx, mixed_squares.re.limb[i]);
+    __m512i add_z_im = VPERMV(primary_z_idx, mixed_squares.im.limb[i]);
+    __m512i secondary_z_re = VPERMV(secondary_z_re_idx, secondary_squares.limb[i]);
+    __m512i secondary_z_im = VPERMV(secondary_z_im_idx, secondary_squares.limb[i]);
+
+    add_z_re = VMBLEND(0x33, add_z_re, secondary_z_re);
+    add_z_im = VMBLEND(0x33, add_z_im, secondary_z_im);
+    state_l_next->re.limb[i] = VMBLEND(pair_second_slots, dbl_x_re, dbl_z_re);
+    state_l_next->im.limb[i] = VMBLEND(pair_second_slots, dbl_x_im, dbl_z_im);
+    state_r_next->re.limb[i] = VMBLEND(0xaa, add_z_re, add_x_re);
+    state_r_next->im.limb[i] = VMBLEND(0xaa, add_z_im, add_x_im);
+  }
+}
+
 static void cubical_swap_ladder2x_8x1x1w(vfp2_t *state_l, vfp2_t *state_r, int swap)
 {
   vfp2_t old_l, old_r;
@@ -521,6 +649,58 @@ void cubical_ladder2x_fused_2x4x1x1w(ec_point_51t *QnP,
     prevbit = bit;
     cubical_swap_ladder2x_8x1x1w(&state_l, &state_r, swap);
     CDBL2CADD_fused_2x4x1x1w(&state_l, &state_r, &state_l, &state_r, m1_l_base, bit);
+  }
+
+  cubical_swap_ladder2x_8x1x1w(&state_l, &state_r, prevbit);
+
+  get_channel_8x1w(QnP->X.re, &state_r.re, 5);
+  get_channel_8x1w(QnP->X.im, &state_r.im, 5);
+  get_channel_8x1w(QnP->Z.re, &state_r.re, 4);
+  get_channel_8x1w(QnP->Z.im, &state_r.im, 4);
+  get_channel_8x1w(nP->X.re, &state_l.re, 7);
+  get_channel_8x1w(nP->X.im, &state_l.im, 7);
+  get_channel_8x1w(nP->Z.re, &state_l.re, 6);
+  get_channel_8x1w(nP->Z.im, &state_l.im, 6);
+  get_channel_8x1w(PnQ->X.re, &state_r.re, 1);
+  get_channel_8x1w(PnQ->X.im, &state_r.im, 1);
+  get_channel_8x1w(PnQ->Z.re, &state_r.re, 0);
+  get_channel_8x1w(PnQ->Z.im, &state_r.im, 0);
+  get_channel_8x1w(nQ->X.re, &state_l.re, 3);
+  get_channel_8x1w(nQ->X.im, &state_l.im, 3);
+  get_channel_8x1w(nQ->Z.re, &state_l.re, 2);
+  get_channel_8x1w(nQ->Z.im, &state_l.im, 2);
+}
+
+void cubical_ladder2x_mixed_2x4x1x1w(ec_point_51t *QnP,
+                                     ec_point_51t *nP,
+                                     ec_point_51t *PnQ,
+                                     ec_point_51t *nQ,
+                                     const ec_point_51t *P,
+                                     const ec_point_51t *Q,
+                                     const ec_point_51t *PQ,
+                                     const fp2_51t *ixP,
+                                     const fp2_51t *ixQ,
+                                     const fp2_51t *ixPQ,
+                                     const fp2_51t *A,
+                                     const digit_t *m,
+                                     size_t mbitlen)
+{
+  ec_point_51t zero;
+  vfp2_t state_l, state_r, m1_l_base[2];
+  int prevbit = 0;
+
+  (void)PQ;
+  ec_point_51_set_infty(&zero);
+  cubical_pack_ladder2x_8x1x1w(&state_l, &state_r, &zero, P, Q, &zero, Q, P);
+  cubical_pack_m1_l_base_8x1x1w(m1_l_base, ixP, ixQ, ixPQ, A);
+
+  for (size_t i = mbitlen; i > 0; i--) {
+    int bit = (m[(i - 1) >> 6] >> ((i - 1) & (RADIX - 1))) & 1;
+    int swap = bit ^ prevbit;
+
+    prevbit = bit;
+    cubical_swap_ladder2x_8x1x1w(&state_l, &state_r, swap);
+    CDBL2CADD_mixed_2x4x1x1w(&state_l, &state_r, &state_l, &state_r, m1_l_base, bit);
   }
 
   cubical_swap_ladder2x_8x1x1w(&state_l, &state_r, prevbit);
