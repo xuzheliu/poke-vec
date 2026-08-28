@@ -59,6 +59,23 @@ poke_lvl3_set_test_labels(poke-test "poke;poke_lvl3;smoke;opt")
 poke_lvl3_add_ref_test(poke-kem-test poke-kem-test.c 100)
 poke_lvl3_set_test_labels(poke-kem-test "poke;poke_lvl3;kem;opt")
 
+if(NOT MSVC)
+    poke_lvl3_add_ref_test(poke-vector-benefit-bench
+        poke-vector-benefit-bench.c 1)
+    target_include_directories(
+        poke-vector-benefit-bench_${SVARIANT_LOWER} PRIVATE ${INC_KLPT})
+    target_compile_definitions(
+        poke-vector-benefit-bench_${SVARIANT_LOWER} PRIVATE
+        POKE_BENCH_IMPL="vector"
+        POKE_BENCH_LEVEL="${SVARIANT_LOWER}")
+    target_link_options(poke-vector-benefit-bench_${SVARIANT_LOWER} PRIVATE
+        -Wl,--wrap=represent_integer
+        -Wl,--wrap=ec_curve_to_basis_5
+        -Wl,--wrap=ec_curve_to_basis_35)
+    poke_lvl3_set_test_labels(poke-vector-benefit-bench
+        "poke;poke_lvl3;benchmark;vector;opt")
+endif()
+
 # Protocol-shaped vector regression tests with scalar oracles.
 poke_lvl3_add_opt_test(xmul-4way-protocol.test xmul-4way-protocol-test.c 1)
 poke_lvl3_set_test_labels(xmul-4way-protocol.test "poke;poke_lvl3;vector;ec-protocol-shaped;opt")
@@ -91,6 +108,26 @@ if(NOT MSVC)
     )
 endif()
 poke_lvl3_set_test_labels(cubical-postmix-protocol-input.test "poke;poke_lvl3;vector;ec-protocol-shaped;opt")
+
+if(NOT MSVC)
+    set(TATE_DLOG_BENCH tate-dlog-bench_${SVARIANT_LOWER})
+    set(TATE_DLOG_BENCH_LIBS ${POKE_LVL3_TEST_LIBS})
+    list(REMOVE_ITEM TATE_DLOG_BENCH_LIBS poke_common_sys)
+    list(APPEND TATE_DLOG_BENCH_LIBS poke_common_test)
+    add_executable(${TATE_DLOG_BENCH}
+        ${PROJECT_SOURCE_DIR}/src/poke/opt/test/tate-dlog-bench.c
+    )
+    target_include_directories(${TATE_DLOG_BENCH} PRIVATE ${POKE_LVL3_TEST_INCLUDE_DIRS})
+    target_link_libraries(${TATE_DLOG_BENCH} ${TATE_DLOG_BENCH_LIBS})
+    target_link_options(${TATE_DLOG_BENCH} PRIVATE
+        -Wl,--wrap=ec_dlog_weil_5_pairing_parallel_51
+        -Wl,--wrap=ec_dlog_weil_35_pairing_parallel_51
+    )
+    add_test(NAME ${TATE_DLOG_BENCH} COMMAND ${TATE_DLOG_BENCH} 3)
+    set_tests_properties(${TATE_DLOG_BENCH} PROPERTIES
+        LABELS "poke;poke_lvl3;vector;pairing-dlog;benchmark;opt"
+    )
+endif()
 
 poke_lvl3_add_opt_test(poke-encrypt-full-diff.test poke-encrypt-full-diff.c 1)
 poke_lvl3_set_test_labels(poke-encrypt-full-diff.test "poke;poke_lvl3;vector;full-differential;opt")

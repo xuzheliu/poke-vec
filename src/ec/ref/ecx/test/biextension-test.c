@@ -27,6 +27,93 @@ compare_words(digit_t *a, digit_t *b, unsigned int nwords)
     return 0;
 }
 
+static int
+reduced_tate_bilinearity_test(void)
+{
+    ec_curve_t curve = CURVE_E0;
+    ec_basis_t basis;
+    ec_point_t curve_ac;
+    ec_point_t curve_a24;
+    ec_point_t twice_p;
+    ec_point_t twice_q;
+    ec_point_t twice_p_minus_q;
+    ec_point_t p_minus_twice_q;
+    ec_point_t p;
+    ec_point_t q;
+    ec_point_t p_minus_q;
+    jac_point_t affine_p;
+    jac_point_t affine_q;
+    jac_point_t affine_twice_p;
+    jac_point_t affine_twice_q;
+    jac_point_t difference;
+    fp2_t pairing;
+    fp2_t pairing_twice_first;
+    fp2_t pairing_twice_second;
+    fp2_t pairing_squared;
+    fp2_t order_check;
+
+    fp2_copy(&curve_ac.x, &curve.A);
+    fp2_copy(&curve_ac.z, &curve.C);
+    A24_from_AC(&curve_a24, &curve_ac);
+    ec_curve_to_basis_35(&basis, &curve);
+    lift_basis(&affine_p, &affine_q, &basis, &curve);
+
+    DBL(&affine_twice_p, &affine_p, &curve);
+    jac_to_xz(&twice_p, &affine_twice_p);
+    DBL(&affine_twice_q, &affine_q, &curve);
+    jac_to_xz(&twice_q, &affine_twice_q);
+    jac_neg(&difference, &affine_q);
+    ADD(&difference, &difference, &affine_twice_p, &curve);
+    jac_to_xz(&twice_p_minus_q, &difference);
+    jac_neg(&difference, &affine_twice_q);
+    ADD(&difference, &difference, &affine_p, &curve);
+    jac_to_xz(&p_minus_twice_q, &difference);
+
+    copy_point(&p, &basis.P);
+    copy_point(&q, &basis.Q);
+    copy_point(&p_minus_q, &basis.PmQ);
+    tate_odd(&pairing,
+             THREE_FIVE_pF,
+             THREE_FIVE_bitlen,
+             &p,
+             &q,
+             &p_minus_q,
+             &curve_a24);
+    fp2_pow_vartime(&order_check,
+                    &pairing,
+                    THREE_FIVE_pF,
+                    (THREE_FIVE_bitlen + RADIX - 1) / RADIX);
+    copy_point(&p, &twice_p);
+    copy_point(&q, &basis.Q);
+    copy_point(&p_minus_q, &twice_p_minus_q);
+    tate_odd(&pairing_twice_first,
+             THREE_FIVE_pF,
+             THREE_FIVE_bitlen,
+             &p,
+             &q,
+             &p_minus_q,
+             &curve_a24);
+    copy_point(&p, &basis.P);
+    copy_point(&q, &twice_q);
+    copy_point(&p_minus_q, &p_minus_twice_q);
+    tate_odd(&pairing_twice_second,
+             THREE_FIVE_pF,
+             THREE_FIVE_bitlen,
+             &p,
+             &q,
+             &p_minus_q,
+             &curve_a24);
+    fp2_sqr(&pairing_squared, &pairing);
+
+    if (!fp2_is_one(&order_check) ||
+        !fp2_is_equal(&pairing_squared, &pairing_twice_first) ||
+        !fp2_is_equal(&pairing_squared, &pairing_twice_second)) {
+        printf("reduced_tate_bilinearity_test failed\n");
+        return 1;
+    }
+    return 0;
+}
+
 int dlog_2_test() {
     ec_curve_t E0 = CURVE_E0;
     ec_basis_t even_basis = BASIS_EVEN;
@@ -149,6 +236,10 @@ int main (int argc, char* argv[]) {
     int test_num = 1;
     if (argc > 1) {
         test_num = atoi(argv[1]);
+    }
+    for (int i = 0; i < test_num; i++){
+        if (reduced_tate_bilinearity_test())
+            return 1;
     }
     for (int i = 0; i < test_num; i++){
         if (dlog_2_test())

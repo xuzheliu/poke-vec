@@ -59,6 +59,57 @@ poke_lvl1_set_test_labels(poke-test "poke;poke_lvl1;smoke;opt")
 poke_lvl1_add_ref_test(poke-kem-test poke-kem-test.c 100)
 poke_lvl1_set_test_labels(poke-kem-test "poke;poke_lvl1;kem;opt")
 
+if(NOT MSVC)
+    poke_lvl1_add_ref_test(poke-vector-benefit-bench
+        poke-vector-benefit-bench.c 1)
+    target_include_directories(
+        poke-vector-benefit-bench_${SVARIANT_LOWER} PRIVATE ${INC_KLPT})
+    target_compile_definitions(
+        poke-vector-benefit-bench_${SVARIANT_LOWER} PRIVATE
+        POKE_BENCH_IMPL="vector"
+        POKE_BENCH_LEVEL="${SVARIANT_LOWER}")
+    target_link_options(poke-vector-benefit-bench_${SVARIANT_LOWER} PRIVATE
+        -Wl,--wrap=represent_integer
+        -Wl,--wrap=ec_curve_to_basis_5
+        -Wl,--wrap=ec_curve_to_basis_35)
+    poke_lvl1_set_test_labels(poke-vector-benefit-bench
+        "poke;poke_lvl1;benchmark;vector;opt")
+endif()
+
+if(POKE_COMPONENT_PROFILE AND NOT MSVC)
+    poke_lvl1_add_ref_test(poke-component-profile
+        poke-component-profile.c 1)
+    target_include_directories(
+        poke-component-profile_${SVARIANT_LOWER} PRIVATE ${INC_KLPT} ${INC_HD_OPT})
+    target_compile_definitions(
+        poke-component-profile_${SVARIANT_LOWER} PRIVATE
+        POKE_COMPONENT_PROFILE=1
+        POKE_COMPONENT_PROFILE_VECTOR=1
+        POKE_COMPONENT_PROFILE_LVL1=1
+        POKE_COMPONENT_PROFILE_IMPL="vector"
+        POKE_COMPONENT_PROFILE_LEVEL="${SVARIANT_LOWER}")
+    target_link_options(poke-component-profile_${SVARIANT_LOWER} PRIVATE
+        -Wl,--wrap=represent_integer
+        -Wl,--wrap=vec_3isog_strategy
+        -Wl,--wrap=theta_chain_run51
+        -Wl,--wrap=ec_curve_to_basis_5
+        -Wl,--wrap=ec_curve_to_basis_35
+        -Wl,--wrap=ec_dlog_weil_5_pairing_parallel_51
+        -Wl,--wrap=ec_dlog_weil_35_pairing_parallel_51
+        -Wl,--wrap=xMUL_2x4x1x1w
+        -Wl,--wrap=xMUL_4x2x1x1w
+        -Wl,--wrap=xMUL_8x1x1x1w
+        -Wl,--wrap=xDBLMUL_1x4x2x1w_package
+        -Wl,--wrap=xDBLMUL_1x4x2x1w
+        -Wl,--wrap=xDBLMUL_2x4x1x1w
+        -Wl,--wrap=vec_biscalar_8x1w
+        -Wl,--wrap=ladder3pt_2x4x1x1w
+        -Wl,--wrap=ibz_invmod
+        -Wl,--wrap=SHAKE256)
+    poke_lvl1_set_test_labels(poke-component-profile
+        "poke;poke_lvl1;benchmark;component-profile;vector;opt")
+endif()
+
 # Protocol-shaped vector regression tests with scalar oracles.
 poke_lvl1_add_opt_test(xmul-4way-protocol.test xmul-4way-protocol-test.c 1)
 poke_lvl1_set_test_labels(xmul-4way-protocol.test "poke;poke_lvl1;vector;ec-protocol-shaped;opt")
@@ -92,6 +143,26 @@ if(NOT MSVC)
 endif()
 poke_lvl1_set_test_labels(cubical-postmix-protocol-input.test "poke;poke_lvl1;vector;ec-protocol-shaped;opt")
 
+if(NOT MSVC)
+    set(TATE_DLOG_BENCH tate-dlog-bench_${SVARIANT_LOWER})
+    set(TATE_DLOG_BENCH_LIBS ${POKE_LVL1_TEST_LIBS})
+    list(REMOVE_ITEM TATE_DLOG_BENCH_LIBS poke_common_sys)
+    list(APPEND TATE_DLOG_BENCH_LIBS poke_common_test)
+    add_executable(${TATE_DLOG_BENCH}
+        ${PROJECT_SOURCE_DIR}/src/poke/opt/test/tate-dlog-bench.c
+    )
+    target_include_directories(${TATE_DLOG_BENCH} PRIVATE ${POKE_LVL1_TEST_INCLUDE_DIRS})
+    target_link_libraries(${TATE_DLOG_BENCH} ${TATE_DLOG_BENCH_LIBS})
+    target_link_options(${TATE_DLOG_BENCH} PRIVATE
+        -Wl,--wrap=ec_dlog_weil_5_pairing_parallel_51
+        -Wl,--wrap=ec_dlog_weil_35_pairing_parallel_51
+    )
+    add_test(NAME ${TATE_DLOG_BENCH} COMMAND ${TATE_DLOG_BENCH} 3)
+    set_tests_properties(${TATE_DLOG_BENCH} PROPERTIES
+        LABELS "poke;poke_lvl1;vector;pairing-dlog;benchmark;opt"
+    )
+endif()
+
 poke_lvl1_add_opt_test(poke-encrypt-full-diff.test poke-encrypt-full-diff.c 1)
 poke_lvl1_set_test_labels(poke-encrypt-full-diff.test "poke;poke_lvl1;vector;full-differential;opt")
 
@@ -102,10 +173,13 @@ poke_lvl1_set_test_labels(poke-encrypt-comparison.test "poke;poke_lvl1;test-help
 set(VEC3ISOG_COMPARE_RENAMES
     "xDBL_4x1x2x1w=xDBL_4x1x2x1w_ecx_compare"
     "xADD_4x1x2x1w=xADD_4x1x2x1w_ecx_compare"
+    "xADD_4x2x1x1w=xADD_4x2x1x1w_ecx_compare"
+    "xDBL_4x2x1x1w=xDBL_4x2x1x1w_ecx_compare"
     "xMUL_4x2x1x1w=xMUL_4x2x1x1w_ecx_compare"
     "xMULv3_4x2x1x1w=xMULv3_4x2x1x1w_ecx_compare"
     "xDBLADD_4x2x1x1w=xDBLADD_4x2x1x1w_ecx_compare"
     "xDBLMUL_4x_4x2x1w=xDBLMUL_4x_4x2x1w_ecx_compare"
+    "xDBLMUL_4x2x1x1w=xDBLMUL_4x2x1x1w_ecx_compare"
     "xADD_8x1x1x1w=xADD_8x1x1x1w_ecx_compare"
     "xDBL_8x1x1x1w=xDBL_8x1x1x1w_ecx_compare"
     "xDBLMUL_8x1x1x1w=xDBLMUL_8x1x1x1w_ecx_compare"

@@ -39,6 +39,23 @@ void gluing_eval_2x(theta_point_2x51_t *out,
 	                    const vfp2_t *yyxx,
 	                    const vfp2_t N[THETA_MATRIX_COLUMNS]);
 
+void gluing_eval_components_sqisign_2x(theta_point_2x51_t *out,
+                                       const fp8_51 *add_u,
+                                       const fp8_51 *add_v,
+                                       const fp8_51 *add_w,
+                                       const vfp2_t *yyxx,
+                                       const vfp2_t N[THETA_MATRIX_COLUMNS]);
+void gluing_eval_sqisign_2x(theta_point_2x51_t *out,
+                            const fp8_51 *PX,
+                            const fp8_51 *PY,
+                            const fp8_51 *PZ,
+                            const fp8_51 *QX,
+                            const fp8_51 *QY,
+                            const fp8_51 *QZ,
+                            const fp8_51 *A,
+                            const vfp2_t *yyxx,
+                            const vfp2_t N[THETA_MATRIX_COLUMNS]);
+
 static void ref_change_of_basis_fragment(theta_gluing_t *phi);
 extern const ec_basis_t BASIS_EVEN;
 extern const ec_curve_t CURVE_E0;
@@ -715,6 +732,62 @@ ref_gluing_eval_components(theta_point_t out[2],
     }
 }
 
+// Independent scalar transcription of SQIsign-on-ARM Algorithm 13.  Unlike
+// ref_gluing_eval_components(), this keeps U and V separate through N and
+// forms S(N*U)-S(N*V).
+static void
+ref_gluing_eval_components_sqisign(theta_point_t out[2],
+                                   const add_components_t comp[4],
+                                   const fp2_t yy[2],
+                                   const fp2_t xx[2],
+                                   const theta_gluing_t *phi)
+{
+    fp2_t cross1, cross2, U_in[4], V_in[4];
+    theta_point_t NU, NV, D, T;
+
+    for (int point = 0; point < 2; point++) {
+        const add_components_t *c1 = &comp[2 * point];
+        const add_components_t *c2 = &comp[2 * point + 1];
+
+        fp2_mul(&U_in[0], &c1->u, &c2->u);
+        fp2_mul(&cross1, &c1->v, &c2->v);
+        fp2_add(&U_in[0], &U_in[0], &cross1);
+        fp2_mul(&U_in[1], &c1->u, &c2->w);
+        fp2_mul(&U_in[2], &c1->w, &c2->u);
+        fp2_mul(&U_in[3], &c1->w, &c2->w);
+
+        fp2_add(&cross1, &c1->u, &c1->v);
+        fp2_add(&cross2, &c2->u, &c2->v);
+        fp2_mul(&V_in[0], &cross1, &cross2);
+        fp2_sub(&V_in[0], &V_in[0], &U_in[0]);
+        fp2_mul(&V_in[1], &c1->v, &c2->w);
+        fp2_mul(&V_in[2], &c1->w, &c2->v);
+        fp2_set_zero(&V_in[3]);
+
+        apply_change_matrix(&NU, phi, U_in);
+        apply_change_matrix(&NV, phi, V_in);
+        fp2_sqr(&D.x, &NU.x);
+        fp2_sqr(&D.y, &NU.y);
+        fp2_sqr(&D.z, &NU.z);
+        fp2_sqr(&D.t, &NU.t);
+        fp2_sqr(&T.x, &NV.x);
+        fp2_sqr(&T.y, &NV.y);
+        fp2_sqr(&T.z, &NV.z);
+        fp2_sqr(&T.t, &NV.t);
+        fp2_sub(&D.x, &D.x, &T.x);
+        fp2_sub(&D.y, &D.y, &T.y);
+        fp2_sub(&D.z, &D.z, &T.z);
+        fp2_sub(&D.t, &D.t, &T.t);
+
+        hadamard(&T, &D);
+        fp2_mul(&T.x, &T.x, &yy[point]);
+        fp2_mul(&T.y, &T.y, &yy[point]);
+        fp2_mul(&T.z, &T.z, &xx[point]);
+        fp2_mul(&T.t, &T.t, &xx[point]);
+        hadamard(&out[point], &T);
+    }
+}
+
 static void
 pack_yyxx_2x(vfp2_t *out, const fp2_t yy[2], const fp2_t xx[2])
 {
@@ -1218,6 +1291,25 @@ bench_gluing_eval_components_2x(const fp8_51 *U,
     return (uint64_t)(cpucycles() - start);
 }
 
+static uint64_t
+bench_gluing_eval_components_sqisign_2x(const fp8_51 *U,
+                                        const fp8_51 *V,
+                                        const fp8_51 *W,
+                                        const vfp2_t *yyxx,
+                                        const vfp2_t N[THETA_MATRIX_COLUMNS],
+                                        int reps)
+{
+    theta_point_2x51_t out;
+    int64_t start = cpucycles();
+
+    for (int r = 0; r < reps; r++) {
+        gluing_eval_components_sqisign_2x(&out, U, V, W, yyxx, N);
+        bench_sink ^= ((uint64_t *)&out.c.re.limb[0])[0];
+        bench_sink ^= ((uint64_t *)&out.c.im.limb[0])[0];
+    }
+    return (uint64_t)(cpucycles() - start);
+}
+
 static int
 check_gluing_eval_components_2x(void)
 {
@@ -1257,6 +1349,71 @@ check_gluing_eval_components_2x(void)
 
         if (!compare_theta_pair(got, want)) {
             printf("gluing_eval_components_2x round=%d\n", round);
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int
+check_gluing_eval_sqisign_2x(void)
+{
+    theta_gluing_t phi;
+    vfp2_t packed_N[THETA_MATRIX_COLUMNS];
+    theta_point_2x51_t packed_out, packed_full, packed_poke;
+    theta_point_t got[2], full[2], poke[2], want[2];
+    ec_curve_t curve;
+    jac_point_t P[4], Q[4];
+    add_components_t comp[4];
+    fp2_t A[4], yy[2], xx[2];
+    fp8_51 PX, PY, PZ, QX, QY, QZ, Av, U, V, W;
+    vfp2_t yyxx;
+
+    for (int round = 0; round < 6; round++) {
+        make_matrix(&phi, round + 9);
+        make_jac_addcomponents_fixture(&curve, P, Q);
+        fp2_set_pair(&yy[0], (digit_t)(401 + round), (digit_t)(409 + round));
+        fp2_set_pair(&xx[0], (digit_t)(419 + round), (digit_t)(421 + round));
+        fp2_set_pair(&yy[1], (digit_t)(431 + round), (digit_t)(433 + round));
+        fp2_set_pair(&xx[1], (digit_t)(439 + round), (digit_t)(443 + round));
+
+        for (int lane = 0; lane < 4; lane++) {
+            jac_to_xz_add_components(&comp[lane], &P[lane], &Q[lane], &curve);
+            fp2_copy(&A[lane], &curve.A);
+        }
+
+        ref_gluing_eval_components_sqisign(want, comp, yy, xx, &phi);
+        pack_jac_4x2x1w(&PX, &PY, &PZ, P);
+        pack_jac_4x2x1w(&QX, &QY, &QZ, Q);
+        pack_fp2_4x2x1w(&Av, A);
+        jac_addcomponents_4x2x1w(&U, &V, &W, &PX, &PY, &PZ, &QX, &QY, &QZ, &Av);
+        pack_change_matrix_2x(packed_N, &phi);
+        pack_yyxx_2x(&yyxx, yy, xx);
+
+        gluing_eval_components_sqisign_2x(&packed_out, &U, &V, &W, &yyxx, packed_N);
+        unpack_2x(got, &packed_out);
+        if (!compare_theta_pair(got, want)) {
+            printf("gluing_eval_components_sqisign_2x round=%d\n", round);
+            return 0;
+        }
+        gluing_eval_components_2x(&packed_poke, &U, &V, &W, &yyxx, packed_N);
+        unpack_2x(poke, &packed_poke);
+        if (!compare_theta_pair(got, poke)) {
+            printf("SQIsign U/V vs POKE U+V/U-V components round=%d\n", round);
+            return 0;
+        }
+
+        gluing_eval_sqisign_2x(&packed_full,
+                               &PX, &PY, &PZ,
+                               &QX, &QY, &QZ,
+                               &Av, &yyxx, packed_N);
+        unpack_2x(full, &packed_full);
+        if (!compare_theta_pair(full, want)) {
+            printf("gluing_eval_sqisign_2x round=%d\n", round);
+            return 0;
+        }
+        if (!compare_theta_pair(full, poke)) {
+            printf("SQIsign U/V full vs POKE U+V/U-V components round=%d\n", round);
             return 0;
         }
     }
@@ -1362,6 +1519,67 @@ bench_vec_legacy_gluing_eval_2x(const fp8_51 *PX,
     return (uint64_t)(cpucycles() - start);
 }
 
+static uint64_t
+bench_vec_sqisign_gluing_eval_2x(const fp8_51 *PX,
+                                 const fp8_51 *PY,
+                                 const fp8_51 *PZ,
+                                 const fp8_51 *QX,
+                                 const fp8_51 *QY,
+                                 const fp8_51 *QZ,
+                                 const fp8_51 *Av,
+                                 const vfp2_t *yyxx,
+                                 const vfp2_t N[THETA_MATRIX_COLUMNS],
+                                 int reps)
+{
+    theta_point_2x51_t out;
+    int64_t start = cpucycles();
+
+    for (int r = 0; r < reps; r++) {
+        gluing_eval_sqisign_2x(&out, PX, PY, PZ, QX, QY, QZ, Av, yyxx, N);
+        bench_sink ^= ((uint64_t *)&out.c.re.limb[0])[0];
+        bench_sink ^= ((uint64_t *)&out.c.im.limb[0])[0];
+    }
+    return (uint64_t)(cpucycles() - start);
+}
+
+static int
+compare_u64_ascending(const void *left, const void *right)
+{
+    uint64_t a = *(const uint64_t *)left;
+    uint64_t b = *(const uint64_t *)right;
+
+    return (a > b) - (a < b);
+}
+
+static int
+compare_double_ascending(const void *left, const void *right)
+{
+    double a = *(const double *)left;
+    double b = *(const double *)right;
+
+    return (a > b) - (a < b);
+}
+
+static double
+median_u64_samples(uint64_t *samples, int count)
+{
+    qsort(samples, (size_t)count, sizeof(*samples), compare_u64_ascending);
+    if ((count & 1) != 0) {
+        return (double)samples[count / 2];
+    }
+    return ((double)samples[count / 2 - 1] + (double)samples[count / 2]) / 2.0;
+}
+
+static double
+median_double_samples(double *samples, int count)
+{
+    qsort(samples, (size_t)count, sizeof(*samples), compare_double_ascending);
+    if ((count & 1) != 0) {
+        return samples[count / 2];
+    }
+    return (samples[count / 2 - 1] + samples[count / 2]) / 2.0;
+}
+
 static int
 make_real_gluing_eval_fixture(theta_gluing_t *phi, jac_point_t P[4], jac_point_t K[4], fp2_t A[4], fp2_t yy[2], fp2_t xx[2])
 {
@@ -1425,8 +1643,8 @@ check_gluing_eval_components_vs_legacy_ref(void)
 {
     theta_gluing_t phi;
     vfp2_t packed_N[THETA_MATRIX_COLUMNS];
-    theta_point_2x51_t packed_out;
-    theta_point_t got[2], want[2];
+    theta_point_2x51_t packed_out, packed_sqisign;
+    theta_point_t got[2], sqisign[2], want[2];
     jac_point_t P[4], K[4];
     add_components_t comp[4];
     fp2_t A[4], yy[2], xx[2];
@@ -1459,6 +1677,17 @@ check_gluing_eval_components_vs_legacy_ref(void)
         return 0;
     }
 
+    gluing_eval_components_sqisign_2x(&packed_sqisign, &U, &V, &W, &yyxx, packed_N);
+    unpack_2x(sqisign, &packed_sqisign);
+    if (!compare_theta_pair(sqisign, got)) {
+        printf("SQIsign U/V vs POKE U+V/U-V components real fixture zero_idx=%d\n", phi.zero_idx);
+        return 0;
+    }
+    if (!compare_theta_pair_projective(sqisign, want)) {
+        printf("gluing_eval_components_sqisign_2x vs legacy gluing_eval_point real fixture zero_idx=%d\n", phi.zero_idx);
+        return 0;
+    }
+
     gluing_eval_2x(&packed_out, &PX, &PY, &PZ, &QX, &QY, &QZ, &Av, &yyxx, packed_N);
     theta_point_t wrapped[2];
     unpack_2x(wrapped, &packed_out);
@@ -1468,6 +1697,22 @@ check_gluing_eval_components_vs_legacy_ref(void)
     }
     if (!compare_theta_pair_projective(wrapped, want)) {
         printf("gluing_eval_2x wrapper vs legacy gluing_eval_point real fixture zero_idx=%d\n", phi.zero_idx);
+        return 0;
+    }
+
+    gluing_eval_sqisign_2x(&packed_sqisign, &PX, &PY, &PZ, &QX, &QY, &QZ, &Av, &yyxx, packed_N);
+    theta_point_t sqisign_wrapped[2];
+    unpack_2x(sqisign_wrapped, &packed_sqisign);
+    if (!compare_theta_pair(sqisign_wrapped, sqisign)) {
+        printf("gluing_eval_sqisign_2x wrapper mismatch against split vector path real fixture zero_idx=%d\n", phi.zero_idx);
+        return 0;
+    }
+    if (!compare_theta_pair(sqisign_wrapped, wrapped)) {
+        printf("SQIsign U/V vs POKE U+V/U-V full real fixture zero_idx=%d\n", phi.zero_idx);
+        return 0;
+    }
+    if (!compare_theta_pair_projective(sqisign_wrapped, want)) {
+        printf("gluing_eval_sqisign_2x wrapper vs legacy gluing_eval_point real fixture zero_idx=%d\n", phi.zero_idx);
         return 0;
     }
     return 1;
@@ -1597,6 +1842,9 @@ hd_gluing_correctness(void)
         return 1;
     }
     if (!check_gluing_eval_components_2x()) {
+        return 1;
+    }
+    if (!check_gluing_eval_sqisign_2x()) {
         return 1;
     }
     if (!check_gluing_eval_components_vs_legacy_ref()) {
@@ -1795,6 +2043,7 @@ hd_gluing_correctness(void)
     jac_point_t legacy_P[4], legacy_K[4];
     fp2_t legacy_A[4], legacy_yy[2], legacy_xx[2];
     fp8_51 legacy_PX, legacy_PY, legacy_PZ, legacy_QX, legacy_QY, legacy_QZ, legacy_Av;
+    fp8_51 legacy_U, legacy_V, legacy_W;
     vfp2_t legacy_yyxx;
     vfp2_t legacy_N2[THETA_MATRIX_COLUMNS];
     if (!make_real_gluing_eval_fixture(&legacy_phi, legacy_P, legacy_K, legacy_A, legacy_yy, legacy_xx)) {
@@ -1805,6 +2054,16 @@ hd_gluing_correctness(void)
     pack_fp2_4x2x1w(&legacy_Av, legacy_A);
     pack_yyxx_2x(&legacy_yyxx, legacy_yy, legacy_xx);
     pack_change_matrix_2x(legacy_N2, &legacy_phi);
+    jac_addcomponents_4x2x1w(&legacy_U,
+                             &legacy_V,
+                             &legacy_W,
+                             &legacy_PX,
+                             &legacy_PY,
+                             &legacy_PZ,
+                             &legacy_QX,
+                             &legacy_QY,
+                             &legacy_QZ,
+                             &legacy_Av);
 
     uint64_t ref_jac_add_cycles = bench_ref_jac_addcomponents_4x2x1w(&jac_add_curve, jac_add_P, jac_add_Q, reps);
     uint64_t vec_jac_add_cycles = bench_jac_addcomponents_4x2x1w(&jac_add_curve, jac_add_P, jac_add_Q, reps);
@@ -1827,6 +2086,155 @@ hd_gluing_correctness(void)
                                                                       &legacy_yyxx,
                                                                       legacy_N2,
                                                                       reps);
+    // Matched real-fixture boundaries, measured as adjacent one-call pairs.
+    // Even pairs run POKE then SQIsign; odd pairs reverse the order.  Core
+    // starts after ADDComponents; full includes the same ADDComponents call.
+    uint64_t *poke_core_samples = malloc((size_t)reps * sizeof(*poke_core_samples));
+    uint64_t *sqisign_core_samples = malloc((size_t)reps * sizeof(*sqisign_core_samples));
+    uint64_t *poke_full_samples = malloc((size_t)reps * sizeof(*poke_full_samples));
+    uint64_t *sqisign_full_samples = malloc((size_t)reps * sizeof(*sqisign_full_samples));
+    double *core_ratio_samples = malloc((size_t)reps * sizeof(*core_ratio_samples));
+    double *full_ratio_samples = malloc((size_t)reps * sizeof(*full_ratio_samples));
+    int poke_core_wins = 0, sqisign_core_wins = 0, core_ties = 0;
+    int poke_full_wins = 0, sqisign_full_wins = 0, full_ties = 0;
+    theta_point_2x51_t compare_warmup_out;
+
+    if (poke_core_samples == NULL || sqisign_core_samples == NULL ||
+        poke_full_samples == NULL || sqisign_full_samples == NULL ||
+        core_ratio_samples == NULL || full_ratio_samples == NULL) {
+        fprintf(stderr, "failed to allocate paired gluing benchmark samples\n");
+        free(poke_core_samples);
+        free(sqisign_core_samples);
+        free(poke_full_samples);
+        free(sqisign_full_samples);
+        free(core_ratio_samples);
+        free(full_ratio_samples);
+        return 1;
+    }
+
+    // Warm both full paths equally; this also warms both component kernels.
+    for (int pair = 0; pair < 4; pair++) {
+        if ((pair & 1) == 0) {
+            gluing_eval_2x(&compare_warmup_out,
+                           &legacy_PX, &legacy_PY, &legacy_PZ,
+                           &legacy_QX, &legacy_QY, &legacy_QZ,
+                           &legacy_Av, &legacy_yyxx, legacy_N2);
+            gluing_eval_sqisign_2x(&compare_warmup_out,
+                                   &legacy_PX, &legacy_PY, &legacy_PZ,
+                                   &legacy_QX, &legacy_QY, &legacy_QZ,
+                                   &legacy_Av, &legacy_yyxx, legacy_N2);
+        } else {
+            gluing_eval_sqisign_2x(&compare_warmup_out,
+                                   &legacy_PX, &legacy_PY, &legacy_PZ,
+                                   &legacy_QX, &legacy_QY, &legacy_QZ,
+                                   &legacy_Av, &legacy_yyxx, legacy_N2);
+            gluing_eval_2x(&compare_warmup_out,
+                           &legacy_PX, &legacy_PY, &legacy_PZ,
+                           &legacy_QX, &legacy_QY, &legacy_QZ,
+                           &legacy_Av, &legacy_yyxx, legacy_N2);
+        }
+    }
+    bench_sink ^= ((uint64_t *)&compare_warmup_out.c.re.limb[0])[0];
+    bench_sink ^= ((uint64_t *)&compare_warmup_out.c.im.limb[0])[0];
+
+    for (int pair = 0; pair < reps; pair++) {
+        uint64_t poke_pair_cycles, sqisign_pair_cycles;
+
+        if ((pair & 1) == 0) {
+            poke_pair_cycles = bench_gluing_eval_components_2x(&legacy_U,
+                                                                &legacy_V,
+                                                                &legacy_W,
+                                                                &legacy_yyxx,
+                                                                legacy_N2,
+                                                                1);
+            sqisign_pair_cycles = bench_gluing_eval_components_sqisign_2x(&legacy_U,
+                                                                           &legacy_V,
+                                                                           &legacy_W,
+                                                                           &legacy_yyxx,
+                                                                           legacy_N2,
+                                                                           1);
+        } else {
+            sqisign_pair_cycles = bench_gluing_eval_components_sqisign_2x(&legacy_U,
+                                                                           &legacy_V,
+                                                                           &legacy_W,
+                                                                           &legacy_yyxx,
+                                                                           legacy_N2,
+                                                                           1);
+            poke_pair_cycles = bench_gluing_eval_components_2x(&legacy_U,
+                                                                &legacy_V,
+                                                                &legacy_W,
+                                                                &legacy_yyxx,
+                                                                legacy_N2,
+                                                                1);
+        }
+        poke_core_samples[pair] = poke_pair_cycles;
+        sqisign_core_samples[pair] = sqisign_pair_cycles;
+        core_ratio_samples[pair] = (double)sqisign_pair_cycles / (double)poke_pair_cycles;
+        if (poke_pair_cycles < sqisign_pair_cycles) {
+            poke_core_wins++;
+        } else if (sqisign_pair_cycles < poke_pair_cycles) {
+            sqisign_core_wins++;
+        } else {
+            core_ties++;
+        }
+    }
+    for (int pair = 0; pair < reps; pair++) {
+        uint64_t poke_pair_cycles, sqisign_pair_cycles;
+
+        if ((pair & 1) == 0) {
+            poke_pair_cycles = bench_vec_legacy_gluing_eval_2x(&legacy_PX,
+                                                                &legacy_PY,
+                                                                &legacy_PZ,
+                                                                &legacy_QX,
+                                                                &legacy_QY,
+                                                                &legacy_QZ,
+                                                                &legacy_Av,
+                                                                &legacy_yyxx,
+                                                                legacy_N2,
+                                                                1);
+            sqisign_pair_cycles = bench_vec_sqisign_gluing_eval_2x(&legacy_PX,
+                                                                    &legacy_PY,
+                                                                    &legacy_PZ,
+                                                                    &legacy_QX,
+                                                                    &legacy_QY,
+                                                                    &legacy_QZ,
+                                                                    &legacy_Av,
+                                                                    &legacy_yyxx,
+                                                                    legacy_N2,
+                                                                    1);
+        } else {
+            sqisign_pair_cycles = bench_vec_sqisign_gluing_eval_2x(&legacy_PX,
+                                                                    &legacy_PY,
+                                                                    &legacy_PZ,
+                                                                    &legacy_QX,
+                                                                    &legacy_QY,
+                                                                    &legacy_QZ,
+                                                                    &legacy_Av,
+                                                                    &legacy_yyxx,
+                                                                    legacy_N2,
+                                                                    1);
+            poke_pair_cycles = bench_vec_legacy_gluing_eval_2x(&legacy_PX,
+                                                                &legacy_PY,
+                                                                &legacy_PZ,
+                                                                &legacy_QX,
+                                                                &legacy_QY,
+                                                                &legacy_QZ,
+                                                                &legacy_Av,
+                                                                &legacy_yyxx,
+                                                                legacy_N2,
+                                                                1);
+        }
+        poke_full_samples[pair] = poke_pair_cycles;
+        sqisign_full_samples[pair] = sqisign_pair_cycles;
+        full_ratio_samples[pair] = (double)sqisign_pair_cycles / (double)poke_pair_cycles;
+        if (poke_pair_cycles < sqisign_pair_cycles) {
+            poke_full_wins++;
+        } else if (sqisign_pair_cycles < poke_pair_cycles) {
+            sqisign_full_wins++;
+        } else {
+            full_ties++;
+        }
+    }
     double scalar_batch = (double)scalar_cycles / (double)reps;
     double ref_basis_full_batch = (double)ref_basis_full_cycles / (double)reps;
     double packed_basis_batch = (double)packed_basis_cycles / (double)reps;
@@ -1843,6 +2251,39 @@ hd_gluing_correctness(void)
     double ref_oracle_eval_batch = (double)ref_oracle_eval_cycles / (double)reps;
     double ref_legacy_eval_batch = (double)ref_legacy_eval_cycles / (double)reps;
     double vec_legacy_eval_batch = (double)vec_legacy_eval_cycles / (double)reps;
+    double poke_core_median = median_u64_samples(poke_core_samples, reps);
+    double sqisign_core_median = median_u64_samples(sqisign_core_samples, reps);
+    double core_ratio_median = median_double_samples(core_ratio_samples, reps);
+    double poke_full_median = median_u64_samples(poke_full_samples, reps);
+    double sqisign_full_median = median_u64_samples(sqisign_full_samples, reps);
+    double full_ratio_median = median_double_samples(full_ratio_samples, reps);
+
+    printf("hd gluing_eval algorithm-compare core paired median %s: boundary=addcomponents_4x2x1w+yyxx+N->packed_theta2x fixture=real poke_uplusminus=%.2f sqisign_uv=%.2f paired_sqisign_over_poke=%.4fx warmup=paired-both warmup_pairs=4 order=paired-AB/BA pairs=%d poke_wins=%d sqisign_wins=%d ties=%d sink=%" PRIu64 "\n",
+           BENCH_UNITS,
+           poke_core_median,
+           sqisign_core_median,
+           core_ratio_median,
+           reps,
+           poke_core_wins,
+           sqisign_core_wins,
+           core_ties,
+           bench_sink);
+    printf("hd gluing_eval algorithm-compare full paired median %s: boundary=packed_PQZA+yyxx+N->packed_theta2x fixture=real poke_uplusminus=%.2f sqisign_uv=%.2f paired_sqisign_over_poke=%.4fx warmup=paired-both warmup_pairs=4 order=paired-AB/BA pairs=%d poke_wins=%d sqisign_wins=%d ties=%d sink=%" PRIu64 "\n",
+           BENCH_UNITS,
+           poke_full_median,
+           sqisign_full_median,
+           full_ratio_median,
+           reps,
+           poke_full_wins,
+           sqisign_full_wins,
+           full_ties,
+           bench_sink);
+    free(poke_core_samples);
+    free(sqisign_core_samples);
+    free(poke_full_samples);
+    free(sqisign_full_samples);
+    free(core_ratio_samples);
+    free(full_ratio_samples);
 
     printf("hd gluing_eval_components_2x core avg %s: ref_scalar_2point_batch=%.2f ref_scalar_point=%.2f vector_2x_batch=%.2f vector_point=%.2f speedup=%.2fx reps=%d sink=%" PRIu64 "\n",
            BENCH_UNITS,

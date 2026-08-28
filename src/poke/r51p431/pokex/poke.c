@@ -11,6 +11,7 @@
 #include <id2iso.h>
 #include <biextension.h>
 #include <fips202.h>
+#include <poke_component_profile.h>
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -206,6 +207,7 @@ endomorphism_apply_basis(ec_basis_t *three_basis,
     ec_point_t *three_out[3] = { &three_basis->P, &three_basis->Q, &three_basis->PmQ };
     ec_point_t *even_out[3] = { &even_basis->P, &even_basis->Q, &even_basis->PmQ };
     int ok = 1;
+    POKE_COMPONENT_PROFILE_SCOPE_BEGIN(profile_endomorphism);
 
     ibz_mat_2x2_init(&mat);
     ibz_init(&pow_three);
@@ -252,6 +254,8 @@ cleanup:
     ibz_finalize(&pow_two);
     ibz_finalize(&pow_three);
     ibz_mat_2x2_finalize(&mat);
+    POKE_COMPONENT_PROFILE_SCOPE_END(profile_endomorphism,
+                                     POKE_COMPONENT_STAGE_DOUBLE_SCALAR);
     return ok;
 }
 

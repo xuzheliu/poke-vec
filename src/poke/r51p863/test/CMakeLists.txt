@@ -59,6 +59,23 @@ poke_lvl5_set_test_labels(poke-test "poke;poke_lvl5;smoke;opt")
 poke_lvl5_add_ref_test(poke-kem-test poke-kem-test.c 100)
 poke_lvl5_set_test_labels(poke-kem-test "poke;poke_lvl5;kem;opt")
 
+if(NOT MSVC)
+    poke_lvl5_add_ref_test(poke-vector-benefit-bench
+        poke-vector-benefit-bench.c 1)
+    target_include_directories(
+        poke-vector-benefit-bench_${SVARIANT_LOWER} PRIVATE ${INC_KLPT})
+    target_compile_definitions(
+        poke-vector-benefit-bench_${SVARIANT_LOWER} PRIVATE
+        POKE_BENCH_IMPL="vector"
+        POKE_BENCH_LEVEL="${SVARIANT_LOWER}")
+    target_link_options(poke-vector-benefit-bench_${SVARIANT_LOWER} PRIVATE
+        -Wl,--wrap=represent_integer
+        -Wl,--wrap=ec_curve_to_basis_5
+        -Wl,--wrap=ec_curve_to_basis_35)
+    poke_lvl5_set_test_labels(poke-vector-benefit-bench
+        "poke;poke_lvl5;benchmark;vector;opt")
+endif()
+
 # Protocol-shaped vector regression tests with scalar oracles.
 poke_lvl5_add_opt_test(xmul-4way-protocol.test xmul-4way-protocol-test.c 1)
 poke_lvl5_set_test_labels(xmul-4way-protocol.test "poke;poke_lvl5;vector;ec-protocol-shaped;opt")

@@ -1491,6 +1491,91 @@ static int test_vxadd_2x(int round)
 }
 
 // ============================================================================
+// Test 3b: 4x2x1x1w xADD/xDBL kernels vs scalar formulas
+// ============================================================================
+
+static int test_xadd_4x2x1x1w(int round)
+{
+    ec_point_t scalar[4], input_p[4], input_q[4], input_d[4], vector[4];
+    const ec_point_t AC = { CURVE_E0.A, CURVE_E0.C };
+    ec_point_51t p51[4], q51[4], d51[4], r51[4];
+    vfp2_t p, q, d, r;
+    int pass = 1;
+
+    (void)round;
+    input_p[0] = BASIS_EVEN.P; input_q[0] = BASIS_EVEN.Q; input_d[0] = BASIS_EVEN.PmQ;
+    input_p[1] = BASIS_C.P;    input_q[1] = BASIS_C.Q;    input_d[1] = BASIS_C.PmQ;
+    xDBL(&input_p[2], &BASIS_EVEN.P, &AC);
+    xDBL(&input_q[2], &BASIS_EVEN.Q, &AC);
+    xDBL(&input_d[2], &BASIS_EVEN.PmQ, &AC);
+    xDBL(&input_p[3], &BASIS_C.P, &AC);
+    xDBL(&input_q[3], &BASIS_C.Q, &AC);
+    xDBL(&input_d[3], &BASIS_C.PmQ, &AC);
+
+    for (int i = 0; i < 4; i++) {
+        xADD(&scalar[i], &input_p[i], &input_q[i], &input_d[i]);
+        ec64to51(&p51[i], &input_p[i]);
+        ec64to51(&q51[i], &input_q[i]);
+        ec64to51(&d51[i], &input_d[i]);
+    }
+    pack_eval4_local(&p, p51);
+    pack_eval4_local(&q, q51);
+    pack_eval4_local(&d, d51);
+    xADD_4x2x1x1w(&r, &p, &q, &d);
+    unpack_eval4_local(r51, &r);
+
+    for (int i = 0; i < 4; i++) {
+        ec51to64(&vector[i], &r51[i]);
+        if (!cmp_point(&scalar[i], &vector[i])) {
+            printf("FAIL (xADD lane %d mismatch)\n", i);
+            pass = 0;
+        }
+    }
+    if (pass) {
+        printf("  Testing xADD_4x2x1x1w vs xADD... PASS\n");
+    }
+    return pass;
+}
+
+static int test_xdbl_4x2x1x1w(int round)
+{
+    ec_point_t scalar[4], input[4], vector[4], A24;
+    const ec_point_t AC = { CURVE_E0.A, CURVE_E0.C };
+    ec_point_51t p51[4], q51[4], A24_51[4];
+    vfp2_t p, q, A24plus_C24;
+    int pass = 1;
+
+    (void)round;
+    input[0] = BASIS_EVEN.P;
+    input[1] = BASIS_EVEN.Q;
+    input[2] = BASIS_C.P;
+    input[3] = BASIS_C.Q;
+    AC_to_A24(&A24, &CURVE_E0); // A24 = (A+2C : 4C)
+
+    for (int i = 0; i < 4; i++) {
+        xDBL(&scalar[i], &input[i], &AC);
+        ec64to51(&p51[i], &input[i]);
+        ec64to51(&A24_51[i], &A24);
+    }
+    pack_eval4_local(&p, p51);
+    pack_eval4_local(&A24plus_C24, A24_51);
+    xDBL_4x2x1x1w(&q, &p, &A24plus_C24);
+    unpack_eval4_local(q51, &q);
+
+    for (int i = 0; i < 4; i++) {
+        ec51to64(&vector[i], &q51[i]);
+        if (!cmp_point(&scalar[i], &vector[i])) {
+            printf("FAIL (xDBL lane %d mismatch)\n", i);
+            pass = 0;
+        }
+    }
+    if (pass) {
+        printf("  Testing xDBL_4x2x1x1w vs xDBL... PASS\n");
+    }
+    return pass;
+}
+
+// ============================================================================
 // Test 4: ladder3pt_2x4x1x1w vs ec_ladder3pt
 // ============================================================================
 
@@ -1679,7 +1764,7 @@ int main(int argc, char *argv[])
     printf("\n");
 
     int all_pass = conv_pass && pack_pass && strategy_pass && eval_width_pass;
-    int test_results[7] = {0};
+    int test_results[9] = {0};
 
     for (int round = 0; round < loops; round++) {
         printf("--- Round %d/%d ---\n", round + 1, loops);
@@ -1691,6 +1776,8 @@ int main(int argc, char *argv[])
         if (test_lift_point_from_y_and_next_4x2x1w(round)) test_results[4]++;
         if (test_recover_y_from_p_and_pmQ_2x4x1w(round)) test_results[5]++;
         if (test_3isog(round)) test_results[6]++;
+        if (test_xadd_4x2x1x1w(round)) test_results[7]++;
+        if (test_xdbl_4x2x1x1w(round)) test_results[8]++;
 
         printf("\n");
     }
@@ -1705,9 +1792,11 @@ int main(int argc, char *argv[])
     printf("  lift_point_from_y_and_next_4x2x1w: %d/%d passed\n", test_results[4], loops);
     printf("  recover_y_from_p_and_pmQ_2x4x1w: %d/%d passed\n", test_results[5], loops);
     printf("  vec_3isog:           %d/%d passed\n", test_results[6], loops);
+    printf("  xADD_4x2x1x1w:       %d/%d passed\n", test_results[7], loops);
+    printf("  xDBL_4x2x1x1w:       %d/%d passed\n", test_results[8], loops);
     printf("============================================================\n");
 
-    for (int i = 0; i < 7; i++) {
+    for (int i = 0; i < 9; i++) {
         if (test_results[i] != loops) {
             all_pass = 0;
             break;
@@ -2616,6 +2705,8 @@ main(void)
 #define run_direct_pow_chains_4x_case dlog_run_direct_pow_chains_4x_case
 #define run_is_one_mask_4x_case dlog_run_is_one_mask_4x_case
 #define run_pairing_51_case dlog_run_pairing_51_case
+#define run_tate_51_case dlog_run_tate_51_case
+#define tate_coordinates_match dlog_tate_coordinates_match
 #define run_root_inverse_case dlog_run_root_inverse_case
 #define scalar_mod_sub dlog_scalar_mod_sub
 #define scalars_equal dlog_scalars_equal
@@ -3303,6 +3394,119 @@ run_pairing_51_case(const char *label,
     return 1;
 }
 
+static int
+tate_coordinates_match(const digit_t *p1,
+                       const digit_t *q1,
+                       const digit_t *p2,
+                       const digit_t *q2,
+                       const ec_basis_t *source,
+                       const ec_basis_t *target,
+                       const ec_curve_t *curve,
+                       const digit_t *order)
+{
+    digit_t p1_minus_p2[NWORDS_ORDER];
+    digit_t q1_minus_q2[NWORDS_ORDER];
+    ec_point_t reconstructed;
+
+    ec_biscalar_mul(&reconstructed, curve, p1, q1, source);
+    if (!ec_is_equal(&reconstructed, &target->P)) {
+        return 0;
+    }
+
+    ec_biscalar_mul(&reconstructed, curve, p2, q2, source);
+    if (!ec_is_equal(&reconstructed, &target->Q)) {
+        return 0;
+    }
+
+    scalar_mod_sub(p1_minus_p2, p1, p2, order);
+    scalar_mod_sub(q1_minus_q2, q1, q2, order);
+    ec_biscalar_mul(&reconstructed, curve, p1_minus_p2, q1_minus_q2, source);
+    return ec_is_equal(&reconstructed, &target->PmQ);
+}
+
+static int
+run_tate_51_case(const char *label,
+                 const digit_t *order,
+                 bool is_5_power)
+{
+    const tate_ladder_layout_t layouts[2] = {
+        TATE_LADDER_8X,
+        TATE_LADDER_4X2X
+    };
+    ec_basis_t source;
+    ec_basis_t pq;
+    ec_basis_t target;
+    ec_curve_t curve = CURVE_E0;
+
+    if (is_5_power) {
+        ec_curve_to_basis_5(&source, &curve);
+    } else {
+        ec_curve_to_basis_35(&source, &curve);
+    }
+    make_dlog_input(&pq, &target, &curve, &source, order);
+
+    for (size_t i = 0; i < sizeof(layouts) / sizeof(layouts[0]); i++) {
+        digit_t p1[NWORDS_ORDER] = { 0 };
+        digit_t q1[NWORDS_ORDER] = { 0 };
+        digit_t p2[NWORDS_ORDER] = { 0 };
+        digit_t q2[NWORDS_ORDER] = { 0 };
+        ec_basis_51t pq51;
+        ec_basis_51t target51;
+        ec_point_51t curve51;
+        tate_dlog_profile_t profile;
+        bool ok;
+
+        ec_basis_64to51_local(&pq51, &pq);
+        ec_basis_64to51_local(&target51, &target);
+        curve_64to51_local(&curve51, &curve);
+
+        if (is_5_power) {
+            ok = ec_dlog_tate_5_51(p1, q1, p2, q2,
+                                   &pq51, &target51, &curve51,
+                                   layouts[i], &profile);
+        } else {
+            ok = ec_dlog_tate_35_51(p1, q1, p2, q2,
+                                    &pq51, &target51, &curve51,
+                                    layouts[i], &profile);
+        }
+
+        if (!ok) {
+            printf("%s layout=%s result=FAIL stage=%s\n",
+                   label,
+                   layouts[i] == TATE_LADDER_8X ? "8x" : "4x2x",
+                   profile.recovery == 0 ? "field-dlog" : "recovery");
+            return 0;
+        }
+        if (!tate_coordinates_match(p1, q1, p2, q2,
+                                    &pq, &target, &curve, order)) {
+            digit_t expected_p1[NWORDS_ORDER];
+            digit_t expected_q1[NWORDS_ORDER];
+            digit_t expected_p2[NWORDS_ORDER];
+            digit_t expected_q2[NWORDS_ORDER];
+
+            printf("%s layout=%s result=FAIL stage=reconstruction\n",
+                   label,
+                   layouts[i] == TATE_LADDER_8X ? "8x" : "4x2x");
+            set_order_minus_small(expected_p1, order, 7);
+            set_order_minus_small(expected_q1, order, 17);
+            set_order_minus_small(expected_p2, order, 103);
+            set_order_minus_small(expected_q2, order, 409);
+            print_scalar_hex("expected_p1", expected_p1);
+            print_scalar_hex("got_p1", p1);
+            print_scalar_hex("expected_q1", expected_q1);
+            print_scalar_hex("got_q1", q1);
+            print_scalar_hex("expected_p2", expected_p2);
+            print_scalar_hex("got_p2", p2);
+            print_scalar_hex("expected_q2", expected_q2);
+            print_scalar_hex("got_q2", q2);
+            return 0;
+        }
+    }
+
+    printf("%s result=PASS\n", label);
+    return 1;
+}
+
 int
 main(void)
 {
@@ -3337,6 +3541,12 @@ main(void)
                               ec_dlog_weil_35_pairing_parallel,
                               ec_dlog_weil_35_pairing_parallel_51,
                               1);
+    ok &= run_tate_51_case("ec_dlog_tate_5_51",
+                           FIVEpF,
+                           true);
+    ok &= run_tate_51_case("ec_dlog_tate_35_51",
+                           THREE_FIVE_pF,
+                           false);
 
     return ok ? 0 : 1;
 }
@@ -3366,6 +3576,8 @@ main(void)
 #undef run_direct_pow_chains_4x_case
 #undef run_is_one_mask_4x_case
 #undef run_pairing_51_case
+#undef run_tate_51_case
+#undef tate_coordinates_match
 #undef run_root_inverse_case
 #undef scalar_mod_sub
 #undef scalars_equal
@@ -3800,10 +4012,11 @@ run_case(const char *name,
 {
     ec_curve_t curve[XDBLMUL4_LANES];
     ec_point_t P[XDBLMUL4_LANES], Q[XDBLMUL4_LANES], PmQ[XDBLMUL4_LANES];
-    ec_point_t scalar_R[XDBLMUL4_LANES], vector_R64[XDBLMUL4_LANES];
+    ec_point_t scalar_R[XDBLMUL4_LANES], vector_R64[XDBLMUL4_LANES], packed_R64[XDBLMUL4_LANES];
     ec_point_51t P51[XDBLMUL4_LANES], Q51[XDBLMUL4_LANES], PmQ51[XDBLMUL4_LANES];
-    ec_point_51t vector_R51[XDBLMUL4_LANES];
+    ec_point_51t vector_R51[XDBLMUL4_LANES], packed_R51[XDBLMUL4_LANES], A24_51[XDBLMUL4_LANES];
     fp2_51t A24plus[XDBLMUL4_LANES], C24[XDBLMUL4_LANES];
+    vfp2_t vP, vQ, vxPQ, vA24plus_C24, vS;
 
     prepare_vectors(P, Q, PmQ, P51, Q51, PmQ51, A24plus, C24, curve);
 
@@ -3821,9 +4034,25 @@ run_case(const char *name,
     }
 
     for (int lane = 0; lane < XDBLMUL4_LANES; lane++) {
+        A24_51[lane].X = A24plus[lane];
+        A24_51[lane].Z = C24[lane];
+    }
+    vec_ec_pack_eval4_local(&vP, P51);
+    vec_ec_pack_eval4_local(&vQ, Q51);
+    vec_ec_pack_eval4_local(&vxPQ, PmQ51);
+    vec_ec_pack_eval4_local(&vA24plus_C24, A24_51);
+    xDBLMUL_4x2x1x1w(&vS, &vP, k, &vQ, l, &vxPQ, kbits, &vA24plus_C24);
+    vec_ec_unpack_eval4_local(packed_R51, &vS);
+
+    for (int lane = 0; lane < XDBLMUL4_LANES; lane++) {
         ec51to64(&vector_R64[lane], &vector_R51[lane]);
         if (!ec_is_equal(&scalar_R[lane], &vector_R64[lane])) {
             printf("case %s lane %d: mismatch\n", name, lane);
+            return 0;
+        }
+        ec51to64(&packed_R64[lane], &packed_R51[lane]);
+        if (!ec_is_equal(&scalar_R[lane], &packed_R64[lane])) {
+            printf("case %s packed lane %d: mismatch\n", name, lane);
             return 0;
         }
     }
@@ -3891,7 +4120,7 @@ main(int argc, char **argv)
         return 1;
     }
 
-    printf("xDBLMUL_4x_4x2x1w correctness: PASS (%u random rounds)\n", loops);
+    printf("xDBLMUL_4x_4x2x1w / xDBLMUL_4x2x1x1w correctness: PASS (%u random rounds)\n", loops);
     return 0;
 }
 

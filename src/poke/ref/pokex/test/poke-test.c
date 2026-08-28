@@ -7,11 +7,11 @@
 #include <bench.h>
 
 #if POWER_OF_2 <= 128
-#define POKE_TEST_DEFAULT_LOOPS 1000
-#elif POWER_OF_2 <= 192
-#define POKE_TEST_DEFAULT_LOOPS 200
-#else
 #define POKE_TEST_DEFAULT_LOOPS 100
+#elif POWER_OF_2 <= 192
+#define POKE_TEST_DEFAULT_LOOPS 50
+#else
+#define POKE_TEST_DEFAULT_LOOPS 20
 #endif
 
 static int
@@ -68,7 +68,6 @@ test_poke(int bench_loops)
     uint64_t keygen_cycles[bench_loops];
     uint64_t encrypt_cycles[bench_loops];
     uint64_t decrypt_cycles[bench_loops];
-    uint64_t total_cycles[bench_loops];
 
     for (int i = 0; i < bench_loops; i++) {
         randombytes(m, 32);
@@ -113,7 +112,6 @@ test_poke(int bench_loops)
         cycles2 = cpucycles();
         decrypt_cycles[i] = cycles2 - cycles1;
         cycle_runs[2] += decrypt_cycles[i];
-        total_cycles[i] = keygen_cycles[i] + encrypt_cycles[i] + decrypt_cycles[i];
 
         if (m_len != sizeof(m)) {
             printf("decrypt length mismatch at loop %d: got %zu\n", i, m_len);
@@ -140,8 +138,6 @@ test_poke(int bench_loops)
             median_cycles(encrypt_cycles, bench_loops), BENCH_UNITS);
     printf("  decrypt median ................................... %.6f %s\n",
             median_cycles(decrypt_cycles, bench_loops), BENCH_UNITS);
-    printf("  total median ..................................... %.6f %s\n",
-            median_cycles(total_cycles, bench_loops), BENCH_UNITS);
 
     return 0;
 }

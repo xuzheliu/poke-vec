@@ -11,6 +11,7 @@
 #include <id2iso.h>
 #include <biextension.h>
 #include <fips202.h>
+#include <poke_component_profile.h>
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -503,6 +504,7 @@ endomorphism_apply_basis(ec_basis_t *three_basis,
     ec_point_t *three_out[3] = { &three_basis->P, &three_basis->Q, &three_basis->PmQ };
     ec_point_t *even_out[3] = { &even_basis->P, &even_basis->Q, &even_basis->PmQ };
     int ok = 1;
+    POKE_COMPONENT_PROFILE_SCOPE_BEGIN(profile_endomorphism);
 
     ibz_mat_2x2_init(&mat);
     ibz_init(&pow_three);
@@ -561,6 +563,8 @@ cleanup:
     ibz_finalize(&pow_two);
     ibz_finalize(&pow_three);
     ibz_mat_2x2_finalize(&mat);
+    POKE_COMPONENT_PROFILE_SCOPE_END(profile_endomorphism,
+                                     POKE_COMPONENT_STAGE_DOUBLE_SCALAR);
     return ok;
 }
 
@@ -845,18 +849,23 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
         ec64to51(&eval51[point].P2, &chain_eval_input[point].P2);
     }
 
-    if (!thetachain(out_curve51,
-                           out_point1_51,
-                           out_point2_51,
-                           chain_A_aff,
-                           0,
-                           chain_A51,
-                           chain_C51,
-                           chain_kernel51,
-                           chain_t1m2_51,
-                           eval51,
-                           POWER_OF_2 - 2,
-                           strategies[2])) {
+    int theta_ok;
+    POKE_COMPONENT_PROFILE_CALL(
+        POKE_COMPONENT_STAGE_TWO_TWO_ISOGENY_CHAIN,
+        theta_ok,
+        thetachain(out_curve51,
+                   out_point1_51,
+                   out_point2_51,
+                   chain_A_aff,
+                   0,
+                   chain_A51,
+                   chain_C51,
+                   chain_kernel51,
+                   chain_t1m2_51,
+                   eval51,
+                   POWER_OF_2 - 2,
+                   strategies[2]));
+    if (!theta_ok) {
         fprintf(stderr, "decrypt fail: theta_chain\n");
         return 0;
     }
@@ -1372,18 +1381,23 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
         ec64to51(&eval51[point].P2, &chain_eval_input[point].P2);
     }
 
-    if (!thetachain(out_curve51,
-                           out_point1_51,
-                           out_point2_51,
-                           0,
-                           EBAB_A_aff,
-                           EBAB_A51,
-                           EBAB_C51,
-                           kernel51,
-                           t1m2_51,
-                           eval51,
-                           POWER_OF_2 - 2,
-                           strategies[2])) {
+    int theta_ok;
+    POKE_COMPONENT_PROFILE_CALL(
+        POKE_COMPONENT_STAGE_TWO_TWO_ISOGENY_CHAIN,
+        theta_ok,
+        thetachain(out_curve51,
+                   out_point1_51,
+                   out_point2_51,
+                   0,
+                   EBAB_A_aff,
+                   EBAB_A51,
+                   EBAB_C51,
+                   kernel51,
+                   t1m2_51,
+                   eval51,
+                   POWER_OF_2 - 2,
+                   strategies[2]));
+    if (!theta_ok) {
         return 0;
     }
 

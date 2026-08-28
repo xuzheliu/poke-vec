@@ -25,6 +25,13 @@ enum {
     DLOG_POINT_COUNT
 };
 
+typedef struct jac_point_51t
+{
+    fp2_51t x;
+    fp2_51t y;
+    fp2_51t z;
+} jac_point_51t;
+
 typedef struct dlog_pairing_job_t
 {
     int p_idx;
@@ -39,18 +46,31 @@ typedef struct dlog_pairing_input_t
     fp2_51t ix51[DLOG_POINT_COUNT];
     fp2_51t A51;
     fp2_51t A2451;
+    jac_point_51t source_xy[2];
+    jac_point_51t target_xy[2];
     ec_point_t PmP1;
     ec_point_t P1mQ;
     ec_point_t PmP2;
     ec_point_t P2mQ;
 } dlog_pairing_input_t;
 
-typedef struct jac_point_51t
+typedef struct tate_dlog_params_t
 {
-    fp2_51t x;
-    fp2_51t y;
-    fp2_51t z;
-} jac_point_51t;
+    const digit_t *order;
+    int order_bits;
+    int five_exponent;
+    bool five_only;
+    int recovery_order;
+} tate_dlog_params_t;
+
+enum {
+    TATE_TWO_EXPONENT = 128,
+    TATE_5_EXPONENT = POWER_OF_5,
+    TATE_35_EXPONENT_3 = POWER_OF_3 - 2,
+    TATE_35_EXPONENT_5 = POWER_OF_5,
+    TATE_35_RECOVERY_ORDER = 9,
+    TATE_35_RECOVERY_BITS = 4
+};
 
 static const dlog_pairing_job_t dlog_jobs[10] = {
     // Five Weil ratios are evaluated as ten directed cubical ladder jobs:
@@ -66,6 +86,17 @@ static const dlog_pairing_job_t dlog_jobs[10] = {
     { DLOG_POINT_P2, DLOG_POINT_P, DLOG_POINT_PMP2 },
     { DLOG_POINT_P2, DLOG_POINT_Q, DLOG_POINT_P2MQ },
     { DLOG_POINT_Q, DLOG_POINT_P2, DLOG_POINT_P2MQ },
+};
+
+static const dlog_pairing_job_t tate_jobs[5] = {
+    // A reduced Tate DLOG needs one reference value and four target values.
+    // When the reference value loses a small prime-power factor, recovery is
+    // handled separately on the curve.
+    { DLOG_POINT_P, DLOG_POINT_Q, DLOG_POINT_PMQ },
+    { DLOG_POINT_P, DLOG_POINT_P1, DLOG_POINT_PMP1 },
+    { DLOG_POINT_P1, DLOG_POINT_Q, DLOG_POINT_P1MQ },
+    { DLOG_POINT_P, DLOG_POINT_P2, DLOG_POINT_PMP2 },
+    { DLOG_POINT_P2, DLOG_POINT_Q, DLOG_POINT_P2MQ },
 };
 
 static const int dlog_pair_p[5] = {
@@ -89,6 +120,50 @@ fp2_64to51_local(fp2_51t *dst, const fp2_t *src)
 {
     mp_64to51(&dst->re, &src->re);
     mp_64to51(&dst->im, &src->im);
+}
+
+static void
+pack_fp2_8x51(vfp2_t *packed, const fp2_51t values[8])
+{
+    fp51_t re[8];
+    fp51_t im[8];
+
+    for (int lane = 0; lane < 8; lane++) {
+        memcpy(re[lane], values[lane].re, sizeof(fp51_t));
+        memcpy(im[lane], values[lane].im, sizeof(fp51_t));
+    }
+    fp8_pack_8elements(&packed->re, re);
+    fp8_pack_8elements(&packed->im, im);
+}
+
+static void
+unpack_fp2_8x51(fp2_51t values[8], const vfp2_t *packed)
+{
+    fp51_t re[8];
+    fp51_t im[8];
+
+    fp8_unpack_8elements(re, &packed->re);
+    fp8_unpack_8elements(im, &packed->im);
+    for (int lane = 0; lane < 8; lane++) {
+        memcpy(values[lane].re, re[lane], sizeof(fp51_t));
+        memcpy(values[lane].im, im[lane], sizeof(fp51_t));
+    }
+}
+
+static bool
+divide_order_by_small(digit_t quotient[NWORDS_ORDER],
+                      const digit_t value[NWORDS_ORDER],
+                      digit_t divisor)
+{
+    digit_t remainder = 0;
+
+    for (int word = NWORDS_ORDER - 1; word >= 0; word--) {
+        const __uint128_t numerator = ((__uint128_t)remainder << 64) | value[word];
+
+        quotient[word] = (digit_t)(numerator / divisor);
+        remainder = (digit_t)(numerator % divisor);
+    }
+    return remainder == 0;
 }
 
 typedef struct mp4_64_t
@@ -202,6 +277,18 @@ fp2_pack_4x2x1w_51(fp8_51 *r, const fp2_51t a[4])
                           a[2].re[i],
                           a[3].im[i],
                           a[3].re[i]); // r = im0|re0|im1|re1|im2|re2|im3|re3
+    }
+}
+
+static void
+fp2_unpack_4x2x1w_51(fp2_51t a[4], const fp8_51 *r)
+{
+    for (int lane = 0; lane < 4; lane++) {
+        const int re_lane = 6 - 2 * lane;
+        const int im_lane = re_lane + 1;
+
+        get_channel_8x1w(a[lane].re, r, re_lane);
+        get_channel_8x1w(a[lane].im, r, im_lane);
     }
 }
 
@@ -564,7 +651,8 @@ static void
 mp4_accumulate_base3_digits_and_pow_4x2x1w(mp4_64_t *acc,
                                            fp8_51 *pow_out,
                                            const fp8_51 *base_g,
-                                           uint8_t base3_digits[][4])
+                                           uint8_t base3_digits[][4],
+                                           int exponent_3)
 {
     static const digit_t one[NWORDS_ORDER] = { 1 };
     digit_t weight[NWORDS_ORDER];
@@ -574,7 +662,7 @@ mp4_accumulate_base3_digits_and_pow_4x2x1w(mp4_64_t *acc,
     fp2_set_one_4x2x1w(pow_out);
     base = *base_g;
 
-    for (int i = 0; i < POWER_OF_3; i++) {
+    for (int i = 0; i < exponent_3; i++) {
         digit_t multiples[5][NWORDS_ORDER];
         mp4_64_t term;
         fp8_51 factor;
@@ -586,11 +674,86 @@ mp4_accumulate_base3_digits_and_pow_4x2x1w(mp4_64_t *acc,
         fp2_power_by_digit_4x2x1w(&factor, &base, base3_digits[i], 3); // factor = base^base3_digits[i]
         fp2_mul_4x2x1w(pow_out, pow_out, &factor);                     // pow_out *= factor [2p]
 
-        if (i + 1 < POWER_OF_3) {
+        if (i + 1 < exponent_3) {
             mp_mul3(weight, weight, NWORDS_ORDER);
             fp2_pow3_4x2x1w(&base, &base); // base = g^(3^(i+1))
         }
     }
+}
+
+static inline __attribute__((always_inline)) bool
+fp2_dlog_35e_4x51(digit_t *scal[4],
+                   const fp2_51t f[4],
+                   const fp2_51t *g,
+                   int exponent_3,
+                   int exponent_5,
+                   const digit_t *order_3)
+{
+    fp8_51 f4;
+    fp8_51 g4;
+    fp8_51 f3;
+    fp8_51 g3;
+    fp8_51 f5;
+    fp8_51 g5;
+    fp8_51 g_to_a3;
+    fp8_51 g_to_minus_a3;
+    uint8_t base3_digits[POWER_OF_3][4];
+    uint8_t base5_digits[POWER_OF_5][4];
+    mp4_64_t acc;
+    bool ok3;
+    bool ok5;
+
+    assert(exponent_3 <= POWER_OF_3);
+    assert(exponent_5 <= POWER_OF_5);
+    fp2_pack_4x2x1w_51(&f4, f);     // f4 = f0|f1|f2|f3
+    fp2_broadcast_4x2x1w_51(&g4, g); // g4 = g|g|g|g
+
+    f3 = f4;
+    g3 = g4;
+    for (int i = 0; i < exponent_5; i++) {
+        fp2_pow5_4x2x1w(&f3, &f3);
+        fp2_pow5_4x2x1w(&g3, &g3);
+    }
+
+    g5 = g4;
+    for (int i = 0; i < exponent_3; i++) {
+        fp2_pow3_4x2x1w(&g5, &g5);
+    }
+
+    ok3 = fp2_dlog_pe_digits_4x2x1w(base3_digits, &f3, &g3, exponent_3, 3);
+    mp4_zero(&acc);
+    mp4_accumulate_base3_digits_and_pow_4x2x1w(&acc,
+                                                &g_to_a3,
+                                                &g4,
+                                                base3_digits,
+                                                exponent_3);
+    fp2_conj_4x2x1w(&g_to_minus_a3, &g_to_a3);
+    fp2_mul_4x2x1w(&f5, &f4, &g_to_minus_a3);
+
+    ok5 = fp2_dlog_pe_digits_4x2x1w(base5_digits, &f5, &g5, exponent_5, 5);
+    mp4_add_weighted_digits(&acc, base5_digits, exponent_5, 5, order_3);
+    mp4_store(scal, &acc);
+    return ok3 & ok5;
+}
+
+static bool
+fp2_dlog_tate_35_4x51(digit_t *scal[4],
+                       const fp2_51t f[4],
+                       const fp2_51t *g)
+{
+    digit_t reduced_order_3[NWORDS_ORDER];
+
+    if (!divide_order_by_small(reduced_order_3,
+                               THREEpF,
+                               TATE_35_RECOVERY_ORDER)) {
+        return false;
+    }
+    return fp2_dlog_35e_4x51(scal,
+                             f,
+                             g,
+                             TATE_35_EXPONENT_3,
+                             TATE_35_EXPONENT_5,
+                             reduced_order_3);
 }
 
 bool
@@ -626,49 +789,12 @@ fp2_dlog_5e_4x(digit_t *scal[4], const fp2_t f[4], const fp2_t *g, int e)
 bool
 fp2_dlog_35_4x51(digit_t *scal[4], const fp2_51t f[4], const fp2_51t *g)
 {
-    fp8_51 f4;
-    fp8_51 g4;
-    fp8_51 f3;
-    fp8_51 g3;
-    fp8_51 f5;
-    fp8_51 g5;
-    fp8_51 g_to_a3;
-    fp8_51 g_to_minus_a3;
-    uint8_t base3_digits[POWER_OF_3][4];
-    uint8_t base5_digits[POWER_OF_5][4];
-    mp4_64_t acc;
-    bool ok3;
-    bool ok5;
-
-    fp2_pack_4x2x1w_51(&f4, f);     // f4 = f0|f1|f2|f3
-    fp2_broadcast_4x2x1w_51(&g4, g); // g4 = g|g|g|g
-
-    f3 = f4;
-    for (int i = 0; i < POWER_OF_5; i++) {
-        fp2_pow5_4x2x1w(&f3, &f3); // f3 = f^(5^POWER_OF_5)
-    }
-
-    g3 = g4;
-    for (int i = 0; i < POWER_OF_5; i++) {
-        fp2_pow5_4x2x1w(&g3, &g3); // g3 = g^(5^POWER_OF_5)
-    }
-
-    g5 = g4;
-    for (int i = 0; i < POWER_OF_3; i++) {
-        fp2_pow3_4x2x1w(&g5, &g5); // g5 = g^(3^POWER_OF_3)
-    }
-
-    ok3 = fp2_dlog_pe_digits_4x2x1w(base3_digits, &f3, &g3, POWER_OF_3, 3);
-    mp4_zero(&acc);
-    mp4_accumulate_base3_digits_and_pow_4x2x1w(&acc, &g_to_a3, &g4, base3_digits); // acc += a3, g_to_a3 = g^a3
-    fp2_conj_4x2x1w(&g_to_minus_a3, &g_to_a3);                                  // g_to_minus_a3 = g^-a3
-    fp2_mul_4x2x1w(&f5, &f4, &g_to_minus_a3);                                    // f5 = f * g^-a3 [2p]
-
-    ok5 = fp2_dlog_pe_digits_4x2x1w(base5_digits, &f5, &g5, POWER_OF_5, 5);
-    mp4_add_weighted_digits(&acc, base5_digits, POWER_OF_5, 5, THREEpF);
-    mp4_store(scal, &acc);
-
-    return ok3 & ok5;
+    return fp2_dlog_35e_4x51(scal,
+                             f,
+                             g,
+                             POWER_OF_3,
+                             POWER_OF_5,
+                             THREEpF);
 }
 
 bool
@@ -1062,27 +1188,31 @@ prepare_pairing_input_51(dlog_pairing_input_t *in,
                          ec_basis_51t *basis,
                          ec_point_51t *curve)
 {
-    jac_point_51t xyP;
-    jac_point_51t xyQ;
-    jac_point_51t xyP1;
-    jac_point_51t xyP2;
     jac_point_51t temp;
 
-    lift_two_bases_51(&xyP, &xyQ, &xyP1, &xyP2, PQ, basis, curve, &in->A51, &in->A2451);
+    lift_two_bases_51(&in->source_xy[0],
+                      &in->source_xy[1],
+                      &in->target_xy[0],
+                      &in->target_xy[1],
+                      PQ,
+                      basis,
+                      curve,
+                      &in->A51,
+                      &in->A2451);
 
     // Build the nine x-only points consumed by dlog_jobs:
     // P,Q,P1,P2, P-Q, P-P1, P1-Q, P-P2, P2-Q.
-    jac_neg_51(&temp, &xyP1);
-    ADD_51(&temp, &temp, &xyP, &in->A51);
+    jac_neg_51(&temp, &in->target_xy[0]);
+    ADD_51(&temp, &temp, &in->source_xy[0], &in->A51);
     jac_to_xz_51(&in->point51[DLOG_POINT_PMP1], &temp);
-    jac_neg_51(&temp, &xyP2);
-    ADD_51(&temp, &temp, &xyP, &in->A51);
+    jac_neg_51(&temp, &in->target_xy[1]);
+    ADD_51(&temp, &temp, &in->source_xy[0], &in->A51);
     jac_to_xz_51(&in->point51[DLOG_POINT_PMP2], &temp);
-    jac_neg_51(&temp, &xyQ);
-    ADD_51(&temp, &temp, &xyP1, &in->A51);
+    jac_neg_51(&temp, &in->source_xy[1]);
+    ADD_51(&temp, &temp, &in->target_xy[0], &in->A51);
     jac_to_xz_51(&in->point51[DLOG_POINT_P1MQ], &temp);
-    jac_neg_51(&temp, &xyQ);
-    ADD_51(&temp, &temp, &xyP2, &in->A51);
+    jac_neg_51(&temp, &in->source_xy[1]);
+    ADD_51(&temp, &temp, &in->target_xy[1], &in->A51);
     jac_to_xz_51(&in->point51[DLOG_POINT_P2MQ], &temp);
 
     in->point51[DLOG_POINT_P] = PQ->P;
@@ -1212,6 +1342,185 @@ run_vector_ladders(ec_point_51t QnP[5],
 }
 
 static void
+run_tate_ladders(ec_point_51t QnP[5],
+                 ec_point_51t nP[5],
+                 const dlog_pairing_input_t *in,
+                 const digit_t *n,
+                 int n_bitlen,
+                 tate_ladder_layout_t layout)
+{
+    if (layout == TATE_LADDER_8X) {
+        ec_point_51t P8[8];
+        ec_point_51t Q8[8];
+        ec_point_51t PmQ8[8];
+        ec_point_51t QnP8[8];
+        ec_point_51t nP8[8];
+        fp2_51t ixP8[8];
+        fp2_51t ixQ8[8];
+        fp2_51t ixPmQ8[8];
+        fp2_51t A248[8];
+
+        for (int lane = 0; lane < 8; lane++) {
+            const int job = lane < 5 ? lane : 0;
+
+            P8[lane] = in->point51[tate_jobs[job].p_idx];
+            Q8[lane] = in->point51[tate_jobs[job].q_idx];
+            PmQ8[lane] = in->point51[tate_jobs[job].pmq_idx];
+            ixP8[lane] = in->ix51[tate_jobs[job].p_idx];
+            ixQ8[lane] = in->ix51[tate_jobs[job].q_idx];
+            ixPmQ8[lane] = in->ix51[tate_jobs[job].pmq_idx];
+            A248[lane] = in->A2451;
+        }
+
+        ladder_8x1x1x1w(QnP8, nP8,
+                        P8, Q8, PmQ8,
+                        ixP8, ixQ8, ixPmQ8, A248,
+                        n, n_bitlen);
+        for (int lane = 0; lane < 5; lane++) {
+            QnP[lane] = QnP8[lane];
+            nP[lane] = nP8[lane];
+        }
+        return;
+    }
+
+    assert(layout == TATE_LADDER_4X2X);
+    {
+        ec_point_51t P4[4];
+        ec_point_51t Q4[4];
+        ec_point_51t PmQ4[4];
+        fp2_51t ixP4[4];
+        fp2_51t ixQ4[4];
+        fp2_51t ixPmQ4[4];
+        fp2_51t A244[4];
+        ec_point_51t unused_QnP;
+        ec_point_51t unused_nP;
+
+        for (int lane = 0; lane < 4; lane++) {
+            const int job = lane;
+
+            P4[lane] = in->point51[tate_jobs[job].p_idx];
+            Q4[lane] = in->point51[tate_jobs[job].q_idx];
+            PmQ4[lane] = in->point51[tate_jobs[job].pmq_idx];
+            ixP4[lane] = in->ix51[tate_jobs[job].p_idx];
+            ixQ4[lane] = in->ix51[tate_jobs[job].q_idx];
+            ixPmQ4[lane] = in->ix51[tate_jobs[job].pmq_idx];
+            A244[lane] = in->A2451;
+        }
+        cladder_4x1x2x1w(QnP, nP,
+                         P4, Q4, PmQ4,
+                         ixP4, ixQ4, ixPmQ4, A244,
+                         n, n_bitlen);
+
+        // Only the forward direction is needed from the fastest measured
+        // level-I two-direction kernel.
+        cubical_ladder2x_2x4x1x1w(&QnP[4],
+                                  &nP[4],
+                                  &unused_QnP,
+                                  &unused_nP,
+                                  &in->point51[tate_jobs[4].p_idx],
+                                  &in->point51[tate_jobs[4].q_idx],
+                                  &in->point51[tate_jobs[4].pmq_idx],
+                                  &in->ix51[tate_jobs[4].p_idx],
+                                  &in->ix51[tate_jobs[4].q_idx],
+                                  &in->ix51[tate_jobs[4].pmq_idx],
+                                  &in->A51,
+                                  n,
+                                  n_bitlen);
+    }
+}
+
+static void
+apply_tate_cofactor(vfp2_t *value, bool five_only)
+{
+    vfp2_t base;
+    vfp2_t square;
+
+    for (int i = 0; i < TATE_TWO_EXPONENT; i++) {
+        fp2_sqr_8x1x1w(value, value);
+    }
+    if (five_only) {
+        // The level-I prime contains 3^(POWER_OF_3+2), while the protocol
+        // 3-primary subgroup intentionally stops at 3^POWER_OF_3.
+        for (int i = 0; i < POWER_OF_3 + 2; i++) {
+            base = *value;
+            fp2_sqr_8x1x1w(&square, &base);
+            fp2_mul_8x1x1w(value, &square, &base);
+        }
+
+        // (p + 1) / 5^18 = 2^129 * 3^164.
+        fp2_sqr_8x1x1w(value, value);
+        return;
+    }
+
+    // (p + 1) / (3^162 * 5^18) = 2^128 * 18.
+    // The common 2^128 part is above; finish with 18 = 2 * 3^2.
+    base = *value;
+    fp2_sqr_8x1x1w(&square, &base);
+    fp2_mul_8x1x1w(value, &square, &base); // x^3
+    base = *value;
+    fp2_sqr_8x1x1w(&square, &base);
+    fp2_mul_8x1x1w(value, &square, &base); // x^9
+    fp2_sqr_8x1x1w(value, value);          // x^18
+}
+
+static void
+finish_tate_pairings(fp2_51t pairings[5],
+                     const ec_point_51t QnP[5],
+                     const ec_point_51t nP[5],
+                     const dlog_pairing_input_t *in,
+                     bool five_only)
+{
+    fp2_51t numerator[5];
+    fp2_51t denominator[5];
+    fp2_51t lanes[8];
+    vfp2_t packed;
+
+    for (int i = 0; i < 5; i++) {
+        fp2_51t monodromy_denominator;
+        fp2_51t conjugate_numerator;
+        fp2_51t conjugate_denominator;
+        fp2_51t negative;
+
+        fp2_51_mul(&monodromy_denominator,
+                   &nP[i].X,
+                   &in->point51[tate_jobs[i].q_idx].Z);
+
+        conjugate_numerator = QnP[i].Z;
+        fp2_51_neg(&negative, &QnP[i].Z);
+        memcpy(conjugate_numerator.im, negative.im, sizeof(fp51_t));
+
+        conjugate_denominator = monodromy_denominator;
+        fp2_51_neg(&negative, &monodromy_denominator);
+        memcpy(conjugate_denominator.im, negative.im, sizeof(fp51_t));
+
+        // For f=N/D, f^(p-1)=conj(N)*D/(conj(D)*N).
+        fp2_51_mul(&numerator[i],
+                   &conjugate_numerator,
+                   &monodromy_denominator);
+        fp2_51_mul(&denominator[i],
+                   &conjugate_denominator,
+                   &QnP[i].Z);
+    }
+
+    fp2_51_batched_inv(denominator, 5);
+    for (int i = 0; i < 5; i++) {
+        fp2_51_mul(&lanes[i], &numerator[i], &denominator[i]);
+    }
+    for (int i = 5; i < 8; i++) {
+        fp2_51_set_one(&lanes[i]);
+    }
+
+    pack_fp2_8x51(&packed, lanes);
+    apply_tate_cofactor(&packed, five_only);
+    unpack_fp2_8x51(lanes, &packed);
+
+    for (int i = 0; i < 5; i++) {
+        pairings[i] = lanes[i];
+        fp2_51_normalize(&pairings[i]);
+    }
+}
+
+static void
 assemble_pairings(fp2_t w[5],
                   const ec_point_51t QnP51[5],
                   const ec_point_51t nP51[5],
@@ -1312,6 +1621,556 @@ dlog_pairing_parallel_51(fp2_51t w[5],
     prepare_pairing_input_51(&input, PQ, basis, curve);
     run_vector_ladders(QnP, nP, PnQ, nQ, &input, n, n_bitlen);
     assemble_pairings_51(w, QnP, nP, PnQ, nQ, &input);
+}
+
+static void
+normalize_jacobian_points_51(jac_point_51t points[2])
+{
+    fp2_51t inverse_z[2];
+
+    inverse_z[0] = points[0].z;
+    inverse_z[1] = points[1].z;
+    fp2_51_batched_inv(inverse_z, 2);
+
+    for (int point = 0; point < 2; point++) {
+        fp2_51t inverse_z2;
+        fp2_51t inverse_z3;
+
+        fp2_51_sqr(&inverse_z2, &inverse_z[point]);
+        fp2_51_mul(&inverse_z3, &inverse_z2, &inverse_z[point]);
+        fp2_51_mul(&points[point].x, &points[point].x, &inverse_z2);
+        fp2_51_mul(&points[point].y, &points[point].y, &inverse_z3);
+        fp2_51_set_one(&points[point].z);
+    }
+}
+
+static bool
+recover_tate_coordinates(digit_t *scalarP1,
+                         digit_t *scalarQ1,
+                         digit_t *scalarP2,
+                         digit_t *scalarQ2,
+                         const dlog_pairing_input_t *input,
+                         const tate_dlog_params_t *params,
+                         tate_dlog_profile_t *profile)
+{
+    static const digit_t one[NWORDS_ORDER] = { 1 };
+    digit_t reduced_order[NWORDS_ORDER];
+    digit_t anchor_k[4][NWORDS_ORDER] = {{ 0 }};
+    digit_t anchor_l[4][NWORDS_ORDER] = {{ 0 }};
+    digit_t *p_scalar[2] = { scalarP1, scalarP2 };
+    digit_t *q_scalar[2] = { scalarQ1, scalarQ2 };
+    ec_point_51t anchor_input_p[4];
+    ec_point_51t anchor_input_q[4];
+    ec_point_51t anchor_input_pmq[4];
+    ec_point_51t anchor_x[4];
+    ec_point_51t step_input[4];
+    ec_point_51t step_x[4];
+    ec_point_51t step_next_x[4];
+    fp2_51t A24plus[4];
+    fp2_51t C24[4];
+    fp2_51t packed_value[4];
+    fp8_51 packed_base_x;
+    fp8_51 packed_base_y;
+    fp8_51 packed_x;
+    fp8_51 packed_z;
+    fp8_51 packed_next_x;
+    fp8_51 packed_next_z;
+    fp8_51 packed_A;
+    fp8_51 lifted_x;
+    fp8_51 lifted_y;
+    fp8_51 lifted_z;
+    jac_point_51t source_affine[2] = {
+        input->source_xy[0],
+        input->source_xy[1]
+    };
+    jac_point_51t anchor[2];
+    jac_point_51t step[2];
+    jac_point_51t delta[2];
+    uint64_t stage_start;
+
+    if (params->recovery_order <= 1) {
+        return true;
+    }
+    if (params->recovery_order != TATE_35_RECOVERY_ORDER) {
+        return false;
+    }
+    if (!divide_order_by_small(reduced_order,
+                               params->order,
+                               (digit_t)params->recovery_order)) {
+        return false;
+    }
+
+    stage_start = profile != NULL ? (uint64_t)cpucycles() : 0;
+    normalize_jacobian_points_51(source_affine);
+
+    // Compute each reduced-coordinate anchor and its +P neighbour in one
+    // four-way xDBLMUL.  The neighbouring x-coordinate fixes the y sign when
+    // the two anchors are lifted below.
+    memcpy(anchor_k[0], scalarP1, sizeof(anchor_k[0]));
+    memcpy(anchor_l[0], scalarQ1, sizeof(anchor_l[0]));
+    mp_add(anchor_k[1], anchor_k[0], one, NWORDS_ORDER);
+    memcpy(anchor_l[1], scalarQ1, sizeof(anchor_l[1]));
+    memcpy(anchor_k[2], scalarP2, sizeof(anchor_k[2]));
+    memcpy(anchor_l[2], scalarQ2, sizeof(anchor_l[2]));
+    mp_add(anchor_k[3], anchor_k[2], one, NWORDS_ORDER);
+    memcpy(anchor_l[3], scalarQ2, sizeof(anchor_l[3]));
+
+    for (int lane = 0; lane < 4; lane++) {
+        anchor_input_p[lane] = input->point51[DLOG_POINT_P];
+        anchor_input_q[lane] = input->point51[DLOG_POINT_Q];
+        anchor_input_pmq[lane] = input->point51[DLOG_POINT_PMQ];
+        A24plus[lane] = input->A2451;
+        fp2_51_set_one(&C24[lane]);
+    }
+    if (!xDBLMUL_4x_4x2x1w(anchor_x,
+                           anchor_input_p,
+                           anchor_k,
+                           anchor_input_q,
+                           anchor_l,
+                           anchor_input_pmq,
+                           (unsigned)params->order_bits,
+                           A24plus,
+                           C24)) {
+        return false;
+    }
+
+    for (int lane = 0; lane < 4; lane++) {
+        packed_value[lane] = source_affine[0].x;
+    }
+    fp2_pack_4x2x1w_51(&packed_base_x, packed_value);
+    for (int lane = 0; lane < 4; lane++) {
+        packed_value[lane] = source_affine[0].y;
+    }
+    fp2_pack_4x2x1w_51(&packed_base_y, packed_value);
+    packed_value[0] = anchor_x[0].X;
+    packed_value[1] = anchor_x[0].X;
+    packed_value[2] = anchor_x[2].X;
+    packed_value[3] = anchor_x[2].X;
+    fp2_pack_4x2x1w_51(&packed_x, packed_value);
+    packed_value[0] = anchor_x[0].Z;
+    packed_value[1] = anchor_x[0].Z;
+    packed_value[2] = anchor_x[2].Z;
+    packed_value[3] = anchor_x[2].Z;
+    fp2_pack_4x2x1w_51(&packed_z, packed_value);
+    packed_value[0] = anchor_x[1].X;
+    packed_value[1] = anchor_x[1].X;
+    packed_value[2] = anchor_x[3].X;
+    packed_value[3] = anchor_x[3].X;
+    fp2_pack_4x2x1w_51(&packed_next_x, packed_value);
+    packed_value[0] = anchor_x[1].Z;
+    packed_value[1] = anchor_x[1].Z;
+    packed_value[2] = anchor_x[3].Z;
+    packed_value[3] = anchor_x[3].Z;
+    fp2_pack_4x2x1w_51(&packed_next_z, packed_value);
+    for (int lane = 0; lane < 4; lane++) {
+        packed_value[lane] = input->A51;
+    }
+    fp2_pack_4x2x1w_51(&packed_A, packed_value);
+    lift_point_from_y_and_next_4x2x1w(&lifted_x,
+                                      &lifted_y,
+                                      &lifted_z,
+                                      &packed_base_x,
+                                      &packed_base_y,
+                                      &packed_x,
+                                      &packed_z,
+                                      &packed_next_x,
+                                      &packed_next_z,
+                                      &packed_A);
+    fp2_unpack_4x2x1w_51(packed_value, &lifted_x);
+    anchor[0].x = packed_value[0];
+    anchor[1].x = packed_value[2];
+    fp2_unpack_4x2x1w_51(packed_value, &lifted_y);
+    anchor[0].y = packed_value[0];
+    anchor[1].y = packed_value[2];
+    fp2_unpack_4x2x1w_51(packed_value, &lifted_z);
+    anchor[0].z = packed_value[0];
+    anchor[1].z = packed_value[2];
+    if (profile != NULL) {
+        profile->recovery_anchor = (uint64_t)cpucycles() - stage_start;
+        stage_start = (uint64_t)cpucycles();
+    }
+
+    // Compute [m]P and [m]Q, where m=n/recovery_order, together with their
+    // successors.  The vector lift preserves their signs relative to the
+    // full source basis, so table indices map directly back to scalars.
+    step_input[0] = input->point51[DLOG_POINT_P];
+    step_input[1] = input->point51[DLOG_POINT_Q];
+    step_input[2] = step_input[0];
+    step_input[3] = step_input[1];
+    xMULv3_4x2x1x1w(&step_x[0],
+                     &step_x[1],
+                     &step_x[2],
+                     &step_x[3],
+                     &step_next_x[0],
+                     &step_next_x[1],
+                     &step_next_x[2],
+                     &step_next_x[3],
+                     &step_input[0],
+                     &step_input[1],
+                     &step_input[2],
+                     &step_input[3],
+                     reduced_order,
+                     reduced_order,
+                     (unsigned)params->order_bits,
+                     &input->A2451,
+                     &input->A2451,
+                     &C24[0],
+                     &C24[0]);
+
+    packed_value[0] = source_affine[0].x;
+    packed_value[1] = source_affine[1].x;
+    packed_value[2] = source_affine[0].x;
+    packed_value[3] = source_affine[1].x;
+    fp2_pack_4x2x1w_51(&packed_base_x, packed_value);
+    packed_value[0] = source_affine[0].y;
+    packed_value[1] = source_affine[1].y;
+    packed_value[2] = source_affine[0].y;
+    packed_value[3] = source_affine[1].y;
+    fp2_pack_4x2x1w_51(&packed_base_y, packed_value);
+    for (int lane = 0; lane < 4; lane++) {
+        packed_value[lane] = step_x[lane].X;
+    }
+    fp2_pack_4x2x1w_51(&packed_x, packed_value);
+    for (int lane = 0; lane < 4; lane++) {
+        packed_value[lane] = step_x[lane].Z;
+    }
+    fp2_pack_4x2x1w_51(&packed_z, packed_value);
+    for (int lane = 0; lane < 4; lane++) {
+        packed_value[lane] = step_next_x[lane].X;
+    }
+    fp2_pack_4x2x1w_51(&packed_next_x, packed_value);
+    for (int lane = 0; lane < 4; lane++) {
+        packed_value[lane] = step_next_x[lane].Z;
+    }
+    fp2_pack_4x2x1w_51(&packed_next_z, packed_value);
+    lift_point_from_y_and_next_4x2x1w(&lifted_x,
+                                      &lifted_y,
+                                      &lifted_z,
+                                      &packed_base_x,
+                                      &packed_base_y,
+                                      &packed_x,
+                                      &packed_z,
+                                      &packed_next_x,
+                                      &packed_next_z,
+                                      &packed_A);
+    fp2_unpack_4x2x1w_51(packed_value, &lifted_x);
+    step[0].x = packed_value[0];
+    step[1].x = packed_value[1];
+    fp2_unpack_4x2x1w_51(packed_value, &lifted_y);
+    step[0].y = packed_value[0];
+    step[1].y = packed_value[1];
+    fp2_unpack_4x2x1w_51(packed_value, &lifted_z);
+    step[0].z = packed_value[0];
+    step[1].z = packed_value[1];
+    if (profile != NULL) {
+        profile->recovery_steps = (uint64_t)cpucycles() - stage_start;
+        stage_start = (uint64_t)cpucycles();
+    }
+
+    {
+        jac_point_51t positive_target[2] = {
+            input->target_xy[0],
+            input->target_xy[1]
+        };
+        jac_point_51t negative_target[2];
+        bool orientation_found = false;
+
+        jac_neg_51(&negative_target[0], &positive_target[0]);
+        jac_neg_51(&negative_target[1], &positive_target[1]);
+        for (int sign = 0; sign < 2 && !orientation_found; sign++) {
+            bool valid = true;
+
+            for (int target = 0; target < 2; target++) {
+                const jac_point_51t *oriented_target =
+                    sign == 0 ? &positive_target[target] : &negative_target[target];
+                jac_point_51t negative_anchor;
+                jac_point_51t multiple;
+
+                jac_neg_51(&negative_anchor, &anchor[target]);
+                ADD_51(&delta[target], oriented_target, &negative_anchor, &input->A51);
+                jac_point_51t triple;
+
+                DBL_51(&multiple, &delta[target], &input->A51);
+                ADD_51(&triple, &multiple, &delta[target], &input->A51);
+                DBL_51(&multiple, &triple, &input->A51);
+                ADD_51(&multiple, &multiple, &triple, &input->A51);
+                valid &= fp2_51_is_zero(&multiple.x) &&
+                         fp2_51_is_zero(&multiple.z);
+            }
+            orientation_found = valid;
+        }
+        if (!orientation_found) {
+            return false;
+        }
+    }
+
+    {
+        dlog_pairing_input_t recovery_input;
+        jac_point_51t temp;
+        ec_point_51t recovery_QnP[5];
+        ec_point_51t recovery_nP[5];
+        ec_point_51t recovery_PnQ[5];
+        ec_point_51t recovery_nQ[5];
+        fp2_51t recovery_pairings[5];
+        fp2_51t recovery_targets[4];
+        digit_t correction_p[2][NWORDS_ORDER] = {{ 0 }};
+        digit_t correction_q[2][NWORDS_ORDER] = {{ 0 }};
+        digit_t *corrections[4] = {
+            correction_q[0],
+            correction_p[0],
+            correction_q[1],
+            correction_p[1]
+        };
+        digit_t small_order[NWORDS_ORDER] = { 0 };
+        const int small_order_bits = TATE_35_RECOVERY_BITS;
+
+        recovery_input.A51 = input->A51;
+        recovery_input.A2451 = input->A2451;
+        jac_to_xz_51(&recovery_input.point51[DLOG_POINT_P], &step[0]);
+        jac_to_xz_51(&recovery_input.point51[DLOG_POINT_Q], &step[1]);
+        jac_to_xz_51(&recovery_input.point51[DLOG_POINT_P1], &delta[0]);
+        jac_to_xz_51(&recovery_input.point51[DLOG_POINT_P2], &delta[1]);
+
+        jac_neg_51(&temp, &step[1]);
+        ADD_51(&temp, &temp, &step[0], &input->A51);
+        jac_to_xz_51(&recovery_input.point51[DLOG_POINT_PMQ], &temp);
+        jac_neg_51(&temp, &delta[0]);
+        ADD_51(&temp, &temp, &step[0], &input->A51);
+        jac_to_xz_51(&recovery_input.point51[DLOG_POINT_PMP1], &temp);
+        jac_neg_51(&temp, &step[1]);
+        ADD_51(&temp, &temp, &delta[0], &input->A51);
+        jac_to_xz_51(&recovery_input.point51[DLOG_POINT_P1MQ], &temp);
+        jac_neg_51(&temp, &delta[1]);
+        ADD_51(&temp, &temp, &step[0], &input->A51);
+        jac_to_xz_51(&recovery_input.point51[DLOG_POINT_PMP2], &temp);
+        jac_neg_51(&temp, &step[1]);
+        ADD_51(&temp, &temp, &delta[1], &input->A51);
+        jac_to_xz_51(&recovery_input.point51[DLOG_POINT_P2MQ], &temp);
+
+        normalize_points_i_51(recovery_input.point51,
+                              recovery_input.ix51,
+                              DLOG_POINT_COUNT);
+        small_order[0] = (digit_t)params->recovery_order;
+        run_vector_ladders(recovery_QnP,
+                           recovery_nP,
+                           recovery_PnQ,
+                           recovery_nQ,
+                           &recovery_input,
+                           small_order,
+                           small_order_bits);
+        assemble_pairings_51(recovery_pairings,
+                             recovery_QnP,
+                             recovery_nP,
+                             recovery_PnQ,
+                             recovery_nQ,
+                             &recovery_input);
+        recovery_targets[0] = recovery_pairings[1];
+        recovery_targets[1] = recovery_pairings[2];
+        recovery_targets[2] = recovery_pairings[3];
+        recovery_targets[3] = recovery_pairings[4];
+        {
+            fp8_51 packed_targets;
+            fp8_51 packed_generator;
+            fp8_51 power;
+            uint8_t logarithm[4] = { 0 };
+            unsigned found = 0;
+
+            fp2_pack_4x2x1w_51(&packed_targets, recovery_targets);
+            fp2_broadcast_4x2x1w_51(&packed_generator,
+                                    &recovery_pairings[0]);
+            fp2_set_one_4x2x1w(&power);
+            for (int value = 0; value < params->recovery_order; value++) {
+                fp8_51 reduced_power = power;
+                fp8_51 reduced_target = packed_targets;
+                __mmask8 equal = 0xff;
+
+                fp8_cond_sub_p(&reduced_power, &reduced_power);
+                fp8_cond_sub_p(&reduced_target, &reduced_target);
+                for (int limb = 0; limb < FP51_LIMBS; limb++) {
+                    equal &= _mm512_cmpeq_epi64_mask(reduced_power.limb[limb],
+                                                     reduced_target.limb[limb]);
+                }
+                {
+                    const unsigned match =
+                        dlog_fp2_lane_mask_from_eq(equal) & ~found;
+
+                    for (int lane = 0; lane < 4; lane++) {
+                        logarithm[lane] =
+                            dlog_select_u8(logarithm[lane],
+                                           (uint8_t)value,
+                                           (match >> lane) & 1u);
+                    }
+                    found |= match;
+                }
+                if (value + 1 < params->recovery_order) {
+                    fp2_mul_4x2x1w(&power, &power, &packed_generator);
+                }
+            }
+            if ((found & DLOG_FP2_LOGICAL_ALL) != DLOG_FP2_LOGICAL_ALL) {
+                return false;
+            }
+            for (int lane = 0; lane < 4; lane++) {
+                corrections[lane][0] = logarithm[lane];
+            }
+        }
+
+        for (int target = 0; target < 2; target++) {
+            digit_t multiple[NWORDS_ORDER] = { 0 };
+            digit_t selected[NWORDS_ORDER] = { 0 };
+
+            for (int value = 0; value < params->recovery_order; value++) {
+                if ((digit_t)value == correction_p[target][0]) {
+                    memcpy(selected, multiple, sizeof(selected));
+                }
+                mp_add(multiple, multiple, reduced_order, NWORDS_ORDER);
+            }
+            mp_add(p_scalar[target], p_scalar[target], selected, NWORDS_ORDER);
+
+            memset(multiple, 0, sizeof(multiple));
+            memset(selected, 0, sizeof(selected));
+            for (int value = 0; value < params->recovery_order; value++) {
+                if ((digit_t)value == correction_q[target][0]) {
+                    memcpy(selected, multiple, sizeof(selected));
+                }
+                mp_add(multiple, multiple, reduced_order, NWORDS_ORDER);
+            }
+            mp_add(q_scalar[target], q_scalar[target], selected, NWORDS_ORDER);
+        }
+    }
+    if (profile != NULL) {
+        profile->recovery_solve = (uint64_t)cpucycles() - stage_start;
+    }
+    return true;
+}
+
+static bool
+dlog_tate_51(digit_t *scalarP1,
+             digit_t *scalarQ1,
+             digit_t *scalarP2,
+             digit_t *scalarQ2,
+             ec_basis_51t *PQ,
+             ec_basis_51t *basis,
+             ec_point_51t *curve,
+             tate_ladder_layout_t layout,
+             tate_dlog_profile_t *profile,
+             const tate_dlog_params_t *params)
+{
+    dlog_pairing_input_t input;
+    ec_point_51t QnP[5];
+    ec_point_51t nP[5];
+    fp2_51t pairings[5];
+    fp2_51t targets[4];
+    digit_t *scalars[4] = { scalarQ1, scalarP1, scalarQ2, scalarP2 };
+    uint64_t start;
+    bool ok;
+
+    if (layout != TATE_LADDER_8X && layout != TATE_LADDER_4X2X) {
+        return false;
+    }
+    if (profile != NULL) {
+        memset(profile, 0, sizeof(*profile));
+    }
+
+    start = (uint64_t)cpucycles();
+    prepare_pairing_input_51(&input, PQ, basis, curve);
+    if (profile != NULL) {
+        profile->prepare = (uint64_t)cpucycles() - start;
+    }
+
+    start = (uint64_t)cpucycles();
+    run_tate_ladders(QnP, nP, &input,
+                     params->order, params->order_bits, layout);
+    if (profile != NULL) {
+        profile->ladder = (uint64_t)cpucycles() - start;
+    }
+
+    start = (uint64_t)cpucycles();
+    finish_tate_pairings(pairings, QnP, nP, &input,
+                         params->five_only);
+    if (profile != NULL) {
+        profile->final_exponent = (uint64_t)cpucycles() - start;
+    }
+
+    start = (uint64_t)cpucycles();
+    targets[0] = pairings[1];
+    targets[1] = pairings[2];
+    targets[2] = pairings[3];
+    targets[3] = pairings[4];
+    if (params->five_only) {
+        ok = fp2_dlog_5e_4x51(scalars,
+                               targets,
+                               &pairings[0],
+                               params->five_exponent);
+    } else {
+        ok = fp2_dlog_tate_35_4x51(scalars,
+                                    targets,
+                                    &pairings[0]);
+    }
+    if (profile != NULL) {
+        profile->field_dlog = (uint64_t)cpucycles() - start;
+    }
+    if (!ok) {
+        return false;
+    }
+
+    start = (uint64_t)cpucycles();
+    ok = recover_tate_coordinates(scalarP1,
+                                  scalarQ1,
+                                  scalarP2,
+                                  scalarQ2,
+                                  &input,
+                                  params,
+                                  profile);
+    if (profile != NULL) {
+        profile->recovery = (uint64_t)cpucycles() - start;
+    }
+    return ok;
+}
+
+bool
+ec_dlog_tate_5_51(digit_t *scalarP1,
+                  digit_t *scalarQ1,
+                  digit_t *scalarP2,
+                  digit_t *scalarQ2,
+                  ec_basis_51t *PQ,
+                  ec_basis_51t *basis,
+                  ec_point_51t *curve,
+                  tate_ladder_layout_t layout,
+                  tate_dlog_profile_t *profile)
+{
+    const tate_dlog_params_t params = {
+        FIVEpF,
+        FIVEpF_bitlen,
+        TATE_5_EXPONENT,
+        true,
+        1
+    };
+
+    return dlog_tate_51(scalarP1, scalarQ1, scalarP2, scalarQ2,
+                        PQ, basis, curve, layout, profile, &params);
+}
+
+bool
+ec_dlog_tate_35_51(digit_t *scalarP1,
+                   digit_t *scalarQ1,
+                   digit_t *scalarP2,
+                   digit_t *scalarQ2,
+                   ec_basis_51t *PQ,
+                   ec_basis_51t *basis,
+                   ec_point_51t *curve,
+                   tate_ladder_layout_t layout,
+                   tate_dlog_profile_t *profile)
+{
+    const tate_dlog_params_t params = {
+        THREE_FIVE_pF,
+        THREE_FIVE_bitlen,
+        0,
+        false,
+        TATE_35_RECOVERY_ORDER
+    };
+
+    return dlog_tate_51(scalarP1, scalarQ1, scalarP2, scalarQ2,
+                        PQ, basis, curve, layout, profile, &params);
 }
 
 void

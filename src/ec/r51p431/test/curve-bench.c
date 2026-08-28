@@ -2877,6 +2877,7 @@ main(int argc, char **argv)
 #define main xdbmul_bench_main
 #define median_per_call xdbmul_bench_median_per_call
 #define mix_u64 xdbmul_bench_mix_u64
+#define pack_eval4_local xdbmul_bench_pack_eval4_local
 #define prepare_input xdbmul_bench_prepare_input
 #define run_scalar_1x xdbmul_bench_run_scalar_1x
 #define run_scalar_2x xdbmul_bench_run_scalar_2x
@@ -2886,6 +2887,10 @@ main(int argc, char **argv)
 #define run_xdbmul2 xdbmul_bench_run_xdbmul2
 #define run_xdbmul2_2x4 xdbmul_bench_run_xdbmul2_2x4
 #define run_xdbmul4 xdbmul_bench_run_xdbmul4
+#define run_xdbmul4_4x2 xdbmul_bench_run_xdbmul4_4x2
+#define run_xdbmul6_222 xdbmul_bench_run_xdbmul6_222
+#define run_xdbmul6_42 xdbmul_bench_run_xdbmul6_42
+#define unpack_eval4_local xdbmul_bench_unpack_eval4_local
 #define xdbmul_bench_1x_4x2x1w xdbmul_bench_xdbmul_bench_1x_4x2x1w
 #define xdbmul_bench_2x_4x2x1w xdbmul_bench_xdbmul_bench_2x_4x2x1w
 #define xdbmul_bench_case_t xdbmul_bench_xdbmul_bench_case_t
@@ -2927,12 +2932,16 @@ typedef struct xdbmul_vector_input_t
     ec_point_51t PmQ51[8];
     fp2_51t A24plus[8];
     fp2_51t C24[8];
-    ec_point_51t P_norm2[2];
-    ec_point_51t Q_norm2[2];
-    ec_point_51t PpQ_norm2[2];
-    ec_point_51t PmQ_norm2[2];
-    fp2_51t A_affine2[2];
+    ec_point_51t P_norm6[6];
+    ec_point_51t Q_norm6[6];
+    ec_point_51t PpQ_norm6[6];
+    ec_point_51t PmQ_norm6[6];
+    fp2_51t A_affine6[6];
     xdbmul_1x4x2x1w_package_t pack1x4;
+    vfp2_t P4;
+    vfp2_t Q4;
+    vfp2_t PmQ4;
+    vfp2_t A24plus_C24_4;
     digit_t k[8][7];
     digit_t l[8][7];
 } xdbmul_vector_input_t;
@@ -3061,6 +3070,35 @@ fp2_64to51_local(fp2_51t *dst, const fp2_t *src)
 }
 
 static void
+pack_eval4_local(vfp2_t *packed, const ec_point_51t points[4])
+{
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        packed->re.limb[i] = _SET(points[0].X.re[i], points[0].Z.re[i],
+                                  points[1].X.re[i], points[1].Z.re[i],
+                                  points[2].X.re[i], points[2].Z.re[i],
+                                  points[3].X.re[i], points[3].Z.re[i]);
+        packed->im.limb[i] = _SET(points[0].X.im[i], points[0].Z.im[i],
+                                  points[1].X.im[i], points[1].Z.im[i],
+                                  points[2].X.im[i], points[2].Z.im[i],
+                                  points[3].X.im[i], points[3].Z.im[i]);
+    }
+}
+
+static void
+unpack_eval4_local(ec_point_51t points[4], const vfp2_t *packed)
+{
+    for (int i = 0; i < 4; i++) {
+        const int x_lane = 7 - 2 * i;
+        const int z_lane = x_lane - 1;
+
+        get_channel_8x1w(points[i].X.re, &packed->re, x_lane);
+        get_channel_8x1w(points[i].X.im, &packed->im, x_lane);
+        get_channel_8x1w(points[i].Z.re, &packed->re, z_lane);
+        get_channel_8x1w(points[i].Z.im, &packed->im, z_lane);
+    }
+}
+
+static void
 prepare_input(xdbmul_vector_input_t *in)
 {
     static const uint64_t seeds[16] = {
@@ -3122,11 +3160,29 @@ prepare_input(xdbmul_vector_input_t *in)
         generate_deterministic_scalar_with_bits(in->l[lane], XDBLMUL_BENCH_BITS, seeds[lane + 8]);
     }
 
-    if (!xDBLMUL_2x4x1x1w_prepare(in->P_norm2, in->Q_norm2, in->PpQ_norm2,
-                                  in->PmQ_norm2, in->A_affine2, in->P51,
-                                  in->Q51, in->PmQ51, in->A24plus, in->C24)) {
-        fprintf(stderr, "xDBLMUL_2x4x1x1w_prepare rejected benchmark input\n");
-        abort();
+    {
+        ec_point_51t A24plus_C24[4];
+
+        for (int lane = 0; lane < 4; lane++) {
+            A24plus_C24[lane].X = in->A24plus[lane];
+            A24plus_C24[lane].Z = in->C24[lane];
+        }
+        pack_eval4_local(&in->P4, in->P51);
+        pack_eval4_local(&in->Q4, in->Q51);
+        pack_eval4_local(&in->PmQ4, in->PmQ51);
+        pack_eval4_local(&in->A24plus_C24_4, A24plus_C24);
+    }
+
+    for (int lane = 0; lane < 6; lane += 2) {
+        if (!xDBLMUL_2x4x1x1w_prepare(&in->P_norm6[lane], &in->Q_norm6[lane],
+                                      &in->PpQ_norm6[lane], &in->PmQ_norm6[lane],
+                                      &in->A_affine6[lane], &in->P51[lane],
+                                      &in->Q51[lane], &in->PmQ51[lane],
+                                      &in->A24plus[lane], &in->C24[lane])) {
+            fprintf(stderr, "xDBLMUL_2x4x1x1w_prepare rejected benchmark pair %d\n",
+                    lane / 2);
+            abort();
+        }
     }
     if (!xDBLMUL_1x4x2x1w_prepare(&in->pack1x4, &in->P51[0], in->k[0],
                                   &in->Q51[0], in->l[0], &in->PmQ51[0],
@@ -3187,8 +3243,8 @@ run_xdbmul2_2x4(const xdbmul_vector_input_t *in, ec_point_51t out[8])
 {
     const unsigned kbits[2] = { XDBLMUL_BENCH_BITS, XDBLMUL_BENCH_BITS };
 
-    xDBLMUL_2x4x1x1w(out, in->P_norm2, in->k, in->Q_norm2, in->l,
-                     in->PpQ_norm2, in->PmQ_norm2, kbits, in->A_affine2);
+    xDBLMUL_2x4x1x1w(out, in->P_norm6, in->k, in->Q_norm6, in->l,
+                     in->PpQ_norm6, in->PmQ_norm6, kbits, in->A_affine6);
 }
 
 static void
@@ -3196,6 +3252,16 @@ run_xdbmul4(const xdbmul_vector_input_t *in, ec_point_51t out[8])
 {
     xDBLMUL_4x_4x2x1w(out, in->P51, in->k, in->Q51, in->l, in->PmQ51,
                       XDBLMUL_BENCH_BITS, in->A24plus, in->C24);
+}
+
+static void
+run_xdbmul4_4x2(const xdbmul_vector_input_t *in, ec_point_51t out[8])
+{
+    vfp2_t packed_out;
+
+    xDBLMUL_4x2x1x1w(&packed_out, &in->P4, in->k, &in->Q4, in->l,
+                      &in->PmQ4, XDBLMUL_BENCH_BITS, &in->A24plus_C24_4);
+    unpack_eval4_local(out, &packed_out);
 }
 
 static void
@@ -3207,6 +3273,37 @@ run_vec_biscalar_8x(const xdbmul_vector_input_t *in, ec_point_51t out[8])
                       &in->A24plus[0], &in->C24[0],
                       XDBLMUL_BENCH_BITS,
                       &in->A24plus[4], &in->C24[4]);
+}
+
+// Six independent instances with all input normalization/packing outside timing.
+static void
+run_xdbmul6_222(const xdbmul_vector_input_t *in, ec_point_51t out[8])
+{
+    const unsigned kbits[2] = { XDBLMUL_BENCH_BITS, XDBLMUL_BENCH_BITS };
+
+    xDBLMUL_2x4x1x1w(&out[0], &in->P_norm6[0], &in->k[0],
+                     &in->Q_norm6[0], &in->l[0], &in->PpQ_norm6[0],
+                     &in->PmQ_norm6[0], kbits, &in->A_affine6[0]);
+    xDBLMUL_2x4x1x1w(&out[2], &in->P_norm6[2], &in->k[2],
+                     &in->Q_norm6[2], &in->l[2], &in->PpQ_norm6[2],
+                     &in->PmQ_norm6[2], kbits, &in->A_affine6[2]);
+    xDBLMUL_2x4x1x1w(&out[4], &in->P_norm6[4], &in->k[4],
+                     &in->Q_norm6[4], &in->l[4], &in->PpQ_norm6[4],
+                     &in->PmQ_norm6[4], kbits, &in->A_affine6[4]);
+}
+
+static void
+run_xdbmul6_42(const xdbmul_vector_input_t *in, ec_point_51t out[8])
+{
+    const unsigned kbits[2] = { XDBLMUL_BENCH_BITS, XDBLMUL_BENCH_BITS };
+    vfp2_t packed_out;
+
+    xDBLMUL_4x2x1x1w(&packed_out, &in->P4, in->k, &in->Q4, in->l,
+                      &in->PmQ4, XDBLMUL_BENCH_BITS, &in->A24plus_C24_4);
+    unpack_eval4_local(out, &packed_out);
+    xDBLMUL_2x4x1x1w(&out[4], &in->P_norm6[4], &in->k[4],
+                     &in->Q_norm6[4], &in->l[4], &in->PpQ_norm6[4],
+                     &in->PmQ_norm6[4], kbits, &in->A_affine6[4]);
 }
 
 static int
@@ -3289,7 +3386,10 @@ main(int argc, char **argv)
         { "xDBLMUL_2x4x1x1w", 2, run_xdbmul2_2x4 },
         { "xDBLMUL_4x_active1", 1, run_xdbmul4 },
         { "xDBLMUL_4x_active2", 2, run_xdbmul4 },
-        { "xDBLMUL_4x", 4, run_xdbmul4 },
+        { "xDBLMUL_4x_4x2x1w", 4, run_xdbmul4 },
+        { "xDBLMUL_4x2x1x1w", 4, run_xdbmul4_4x2 },
+        { "xDBLMUL_6x_2+2+2", 6, run_xdbmul6_222 },
+        { "xDBLMUL_6x_4+2", 6, run_xdbmul6_42 },
         { "vec_biscalar_8x1w", 8, run_vec_biscalar_8x },
     };
     enum { NUM_CASES = sizeof(bench_cases) / sizeof(bench_cases[0]) };
@@ -4756,6 +4856,7 @@ xdbmul_bench_2x_4x2x1w(ec_point_51t S[2],
 #undef main
 #undef median_per_call
 #undef mix_u64
+#undef pack_eval4_local
 #undef prepare_input
 #undef run_scalar_1x
 #undef run_scalar_2x
@@ -4765,6 +4866,10 @@ xdbmul_bench_2x_4x2x1w(ec_point_51t S[2],
 #undef run_xdbmul2
 #undef run_xdbmul2_2x4
 #undef run_xdbmul4
+#undef run_xdbmul4_4x2
+#undef run_xdbmul6_222
+#undef run_xdbmul6_42
+#undef unpack_eval4_local
 #undef xdbmul_bench_1x_4x2x1w
 #undef xdbmul_bench_2x_4x2x1w
 #undef xdbmul_bench_case_t

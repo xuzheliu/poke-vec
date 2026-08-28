@@ -1,6 +1,21 @@
-add_library(${LIB_POKE_${SVARIANT_UPPER}} ${POKEX_DIR}/poke.c)
+if(POKE_MATCHED_BASELINE)
+    set(POKE_REF_SOURCES ${POKEX_DIR}/poke_modified.c)
+else()
+    set(POKE_REF_SOURCES ${POKEX_DIR}/poke.c)
+endif()
+add_library(${LIB_POKE_${SVARIANT_UPPER}} ${POKE_REF_SOURCES})
 target_include_directories(${LIB_POKE_${SVARIANT_UPPER}} PRIVATE ${INC_GF} ${INC_COMMON} ${INC_PRECOMP_${SVARIANT_UPPER}} ${INC_HD} ${INC_EC} ${INC_INTBIG} ${INC_PUBLIC} ${INC_QUATERNION} ${INC_KLPT} ${INC_ID2ISO} ${INC_POKE} ${INC_POKE_${SVARIANT_UPPER}})
 target_link_libraries(${LIB_POKE_${SVARIANT_UPPER}} PRIVATE ${LIB_EC_${SVARIANT_UPPER}} ${LIB_HD_${SVARIANT_UPPER}} ${LIB_INTBIG} ${LIB_KLPT_${SVARIANT_UPPER}} ${LIB_QUATERNION} ${LIB_ID2ISO_${SVARIANT_UPPER}})
 target_compile_options(${LIB_POKE_${SVARIANT_UPPER}} PRIVATE ${C_OPT_FLAGS})
+if(POKE_COMPONENT_PROFILE)
+    target_sources(${LIB_POKE_${SVARIANT_UPPER}} PRIVATE
+        ${POKEX_DIR}/poke_component_profile.c)
+    target_compile_definitions(${LIB_POKE_${SVARIANT_UPPER}} PRIVATE
+        POKE_COMPONENT_PROFILE=1)
+endif()
+if(POKE_MATCHED_BASELINE)
+    target_compile_definitions(${LIB_POKE_${SVARIANT_UPPER}} PRIVATE
+        POKE_MODIFIED_EVEN_MATRIX_BITS=POWER_OF_2)
+endif()
 
 add_subdirectory(test)

@@ -2614,6 +2614,8 @@ main(void)
 #define run_direct_pow_chains_4x_case dlog_run_direct_pow_chains_4x_case
 #define run_is_one_mask_4x_case dlog_run_is_one_mask_4x_case
 #define run_pairing_51_case dlog_run_pairing_51_case
+#define run_tate_51_case dlog_run_tate_51_case
+#define tate_coordinates_match dlog_tate_coordinates_match
 #define run_root_inverse_case dlog_run_root_inverse_case
 #define scalar_mod_sub dlog_scalar_mod_sub
 #define scalars_equal dlog_scalars_equal
@@ -3301,6 +3303,119 @@ run_pairing_51_case(const char *label,
     return 1;
 }
 
+static int
+tate_coordinates_match(const digit_t *p1,
+                       const digit_t *q1,
+                       const digit_t *p2,
+                       const digit_t *q2,
+                       const ec_basis_t *source,
+                       const ec_basis_t *target,
+                       const ec_curve_t *curve,
+                       const digit_t *order)
+{
+    digit_t p1_minus_p2[NWORDS_ORDER];
+    digit_t q1_minus_q2[NWORDS_ORDER];
+    ec_point_t reconstructed;
+
+    ec_biscalar_mul(&reconstructed, curve, p1, q1, source);
+    if (!ec_is_equal(&reconstructed, &target->P)) {
+        return 0;
+    }
+
+    ec_biscalar_mul(&reconstructed, curve, p2, q2, source);
+    if (!ec_is_equal(&reconstructed, &target->Q)) {
+        return 0;
+    }
+
+    scalar_mod_sub(p1_minus_p2, p1, p2, order);
+    scalar_mod_sub(q1_minus_q2, q1, q2, order);
+    ec_biscalar_mul(&reconstructed, curve, p1_minus_p2, q1_minus_q2, source);
+    return ec_is_equal(&reconstructed, &target->PmQ);
+}
+
+static int
+run_tate_51_case(const char *label,
+                 const digit_t *order,
+                 bool is_5_power)
+{
+    const tate_ladder_layout_t layouts[2] = {
+        TATE_LADDER_8X,
+        TATE_LADDER_4X2X
+    };
+    ec_basis_t source;
+    ec_basis_t pq;
+    ec_basis_t target;
+    ec_curve_t curve = CURVE_E0;
+
+    if (is_5_power) {
+        ec_curve_to_basis_5(&source, &curve);
+    } else {
+        ec_curve_to_basis_35(&source, &curve);
+    }
+    make_dlog_input(&pq, &target, &curve, &source, order);
+
+    for (size_t i = 0; i < sizeof(layouts) / sizeof(layouts[0]); i++) {
+        digit_t p1[NWORDS_ORDER] = { 0 };
+        digit_t q1[NWORDS_ORDER] = { 0 };
+        digit_t p2[NWORDS_ORDER] = { 0 };
+        digit_t q2[NWORDS_ORDER] = { 0 };
+        ec_basis_51t pq51;
+        ec_basis_51t target51;
+        ec_point_51t curve51;
+        tate_dlog_profile_t profile;
+        bool ok;
+
+        ec_basis_64to51_local(&pq51, &pq);
+        ec_basis_64to51_local(&target51, &target);
+        curve_64to51_local(&curve51, &curve);
+
+        if (is_5_power) {
+            ok = ec_dlog_tate_5_51(p1, q1, p2, q2,
+                                   &pq51, &target51, &curve51,
+                                   layouts[i], &profile);
+        } else {
+            ok = ec_dlog_tate_35_51(p1, q1, p2, q2,
+                                    &pq51, &target51, &curve51,
+                                    layouts[i], &profile);
+        }
+
+        if (!ok) {
+            printf("%s layout=%s result=FAIL stage=%s\n",
+                   label,
+                   layouts[i] == TATE_LADDER_8X ? "8x" : "4x2x",
+                   profile.recovery == 0 ? "field-dlog" : "recovery");
+            return 0;
+        }
+        if (!tate_coordinates_match(p1, q1, p2, q2,
+                                    &pq, &target, &curve, order)) {
+            digit_t expected_p1[NWORDS_ORDER];
+            digit_t expected_q1[NWORDS_ORDER];
+            digit_t expected_p2[NWORDS_ORDER];
+            digit_t expected_q2[NWORDS_ORDER];
+
+            printf("%s layout=%s result=FAIL stage=reconstruction\n",
+                   label,
+                   layouts[i] == TATE_LADDER_8X ? "8x" : "4x2x");
+            set_order_minus_small(expected_p1, order, 7);
+            set_order_minus_small(expected_q1, order, 17);
+            set_order_minus_small(expected_p2, order, 103);
+            set_order_minus_small(expected_q2, order, 409);
+            print_scalar_hex("expected_p1", expected_p1);
+            print_scalar_hex("got_p1", p1);
+            print_scalar_hex("expected_q1", expected_q1);
+            print_scalar_hex("got_q1", q1);
+            print_scalar_hex("expected_p2", expected_p2);
+            print_scalar_hex("got_p2", p2);
+            print_scalar_hex("expected_q2", expected_q2);
+            print_scalar_hex("got_q2", q2);
+            return 0;
+        }
+    }
+
+    printf("%s result=PASS\n", label);
+    return 1;
+}
+
 int
 main(void)
 {
@@ -3335,6 +3450,12 @@ main(void)
                               ec_dlog_weil_35_pairing_parallel,
                               ec_dlog_weil_35_pairing_parallel_51,
                               1);
+    ok &= run_tate_51_case("ec_dlog_tate_5_51",
+                           FIVEpF,
+                           true);
+    ok &= run_tate_51_case("ec_dlog_tate_35_51",
+                           THREE_FIVE_pF,
+                           false);
 
     return ok ? 0 : 1;
 }
@@ -3364,6 +3485,8 @@ main(void)
 #undef run_direct_pow_chains_4x_case
 #undef run_is_one_mask_4x_case
 #undef run_pairing_51_case
+#undef run_tate_51_case
+#undef tate_coordinates_match
 #undef run_root_inverse_case
 #undef scalar_mod_sub
 #undef scalars_equal

@@ -513,20 +513,34 @@ void weil_odd_biextdbl_qq4_reference(fp2_t *r, const digit_t* n, const int n_bit
     weil_odd_impl(r, n, n_bitlen, P, Q, PQ, A24, 1);
 }
 
-// Used in PIKE
+// Reduced odd Tate pairing with final exponent (p^2 - 1) / n.
 void tate_odd(fp2_t *r, const digit_t* n, const int n_bitlen, ec_point_t *P, ec_point_t *Q, ec_point_t *PQ, ec_point_t *A24)
 {
     fp2_t ixP, ixQ, ixPQ;
+    ibz_t order, field_order_minus_one, final_exponent, remainder;
+    digit_t exponent[2 * NWORDS_FIELD] = {0};
+
     to_cubical_odd_i(P, Q, PQ, &ixP, &ixQ, &ixPQ);
-    monodromy(r, n, n_bitlen, PQ, Q, P, &ixP, &ixQ, &ixPQ, A24);
-    fp2_t tmp;
-    fp2_copy(&tmp, r);
-    fp_neg(&tmp.im, &tmp.im);
-    fp2_inv(r);
-    fp2_mul(r, r, &tmp);
-    digit_t exp[NWORDS_ORDER] = {0};
-    ibz_to_digits(exp, &TORSION_PLUS_23POWER);
-    fp2_pow_vartime(r, r, exp, TORSION_PLUS_23POWER->_mp_size);
+    monodromy(r, n, n_bitlen, PQ, P, Q, &ixQ, &ixP, &ixPQ, A24);
+
+    ibz_init(&order);
+    ibz_init(&field_order_minus_one);
+    ibz_init(&final_exponent);
+    ibz_init(&remainder);
+    ibz_copy_digits(&order, n, NWORDS_ORDER);
+    ibz_mul(&field_order_minus_one, &CHARACTERISTIC, &CHARACTERISTIC);
+    ibz_sub(&field_order_minus_one, &field_order_minus_one, &ibz_const_one);
+    ibz_div(&final_exponent, &remainder, &field_order_minus_one, &order);
+    assert(ibz_is_zero(&remainder));
+    ibz_to_digits(exponent, &final_exponent);
+    fp2_pow_vartime(r,
+                    r,
+                    exponent,
+                    (ibz_bitsize(&final_exponent) + RADIX - 1) / RADIX);
+    ibz_finalize(&order);
+    ibz_finalize(&field_order_minus_one);
+    ibz_finalize(&final_exponent);
+    ibz_finalize(&remainder);
 }
 
 
@@ -1168,6 +1182,162 @@ void ec_dlog_weil_35(digit_t *scalarP1,
     // e(P2,Q) = w0^scalarP2
     POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_WEIL_ODD,
                           weil_odd(&w, THREE_FIVE_pF, THREE_FIVE_bitlen, &basis->Q, &PQ35->Q, &P2mQ, &A24));
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_FP2_DLOG,
+                          fp2_dlog_35(scalarP2, &w, &w0));
+
+#ifndef NDEBUG
+    ec_point_t test_comput;
+    ec_biscalar_mul(&test_comput, curve, scalarP1, scalarQ1, PQ35);
+    assert(ec_is_equal(&test_comput, &basis->P));
+    ec_biscalar_mul(&test_comput, curve, scalarP2, scalarQ2, PQ35);
+    assert(ec_is_equal(&test_comput, &basis->Q));
+#endif
+}
+
+void ec_dlog_tate_5(digit_t *scalarP1,
+                    digit_t *scalarQ1,
+                    digit_t *scalarP2,
+                    digit_t *scalarQ2,
+                    ec_basis_t *PQ5,
+                    ec_basis_t *basis,
+                    ec_curve_t *curve)
+{
+
+    fp2_t w0, w;
+    ec_point_t AC, A24;
+    ec_point_t PmP1, P1mQ, PmP2, P2mQ;
+    jac_point_t xyP, xyQ, xyP1, xyP2, temp;
+
+    // Compute the reduced Tate pairings used for coordinate recovery.
+
+    // precomputing the correct curve data
+    fp2_copy(&AC.x, &curve->A);
+    fp2_copy(&AC.z, &curve->C);
+    A24_from_AC(&A24, &AC);
+
+    // lifting the two basis points
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_LIFT_BASIS,
+    {
+    lift_basis(&xyP, &xyQ, PQ5, curve);
+    lift_basis(&xyP1, &xyP2, basis, curve);
+    });
+
+    // computation of the differences
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_DIFFERENCES,
+    {
+    jac_neg(&temp, &xyP1);
+    ADD(&temp, &temp, &xyP, curve);
+    jac_to_xz(&PmP1, &temp);
+    jac_neg(&temp, &xyP2);
+    ADD(&temp, &temp, &xyP, curve);
+    jac_to_xz(&PmP2, &temp);
+    jac_neg(&temp, &xyQ);
+    ADD(&temp, &temp, &xyP1, curve);
+    jac_to_xz(&P1mQ, &temp);
+    jac_neg(&temp, &xyQ);
+    ADD(&temp, &temp, &xyP2, curve);
+    jac_to_xz(&P2mQ, &temp);
+    });
+
+    // computation of the reference reduced Tate pairing
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_TATE_ODD,
+                          tate_odd(&w0, FIVEpF, FIVEpF_bitlen, &PQ5->P, &PQ5->Q, &PQ5->PmQ, &A24));
+    // e(P,P1) = w0^scalarQ1
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_TATE_ODD,
+                          tate_odd(&w, FIVEpF, FIVEpF_bitlen, &PQ5->P, &basis->P, &PmP1, &A24));
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_FP2_DLOG,
+                          fp2_dlog_5e(scalarQ1, &w, &w0, POWER_OF_5));
+    // e(P1,Q) = w0^scalarP1
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_TATE_ODD,
+                          tate_odd(&w, FIVEpF, FIVEpF_bitlen, &basis->P, &PQ5->Q, &P1mQ, &A24));
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_FP2_DLOG,
+                          fp2_dlog_5e(scalarP1, &w, &w0, POWER_OF_5));
+    // e(P,P2) = w0^scalarQ2
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_TATE_ODD,
+                          tate_odd(&w, FIVEpF, FIVEpF_bitlen, &PQ5->P, &basis->Q, &PmP2, &A24));
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_FP2_DLOG,
+                          fp2_dlog_5e(scalarQ2, &w, &w0, POWER_OF_5));
+    // e(P2,Q) = w0^scalarP2
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_TATE_ODD,
+                          tate_odd(&w, FIVEpF, FIVEpF_bitlen, &basis->Q, &PQ5->Q, &P2mQ, &A24));
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_FP2_DLOG,
+                          fp2_dlog_5e(scalarP2, &w, &w0, POWER_OF_5));
+
+#ifndef NDEBUG
+    ec_point_t test_comput;
+    ec_biscalar_mul(&test_comput, curve, scalarP1, scalarQ1, PQ5);
+    assert(ec_is_equal(&test_comput, &basis->P));
+    ec_biscalar_mul(&test_comput, curve, scalarP2, scalarQ2, PQ5);
+    assert(ec_is_equal(&test_comput, &basis->Q));
+#endif
+}
+
+void ec_dlog_tate_35(digit_t *scalarP1,
+                    digit_t *scalarQ1,
+                    digit_t *scalarP2,
+                    digit_t *scalarQ2,
+                    ec_basis_t *PQ35,
+                    ec_basis_t *basis,
+                    ec_curve_t *curve)
+{
+
+    fp2_t w0, w;
+    ec_point_t AC, A24;
+    ec_point_t PmP1, P1mQ, PmP2, P2mQ;
+    jac_point_t xyP, xyQ, xyP1, xyP2, temp;
+
+    // Compute the reduced Tate pairings used for coordinate recovery.
+
+    // precomputing the correct curve data
+    fp2_copy(&AC.x, &curve->A);
+    fp2_copy(&AC.z, &curve->C);
+    A24_from_AC(&A24, &AC);
+
+    // lifting the two basis points
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_LIFT_BASIS,
+    {
+    lift_basis(&xyP, &xyQ, PQ35, curve);
+    lift_basis(&xyP1, &xyP2, basis, curve);
+    });
+
+    // computation of the differences
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_DIFFERENCES,
+    {
+    jac_neg(&temp, &xyP1);
+    ADD(&temp, &temp, &xyP, curve);
+    jac_to_xz(&PmP1, &temp);
+    jac_neg(&temp, &xyP2);
+    ADD(&temp, &temp, &xyP, curve);
+    jac_to_xz(&PmP2, &temp);
+    jac_neg(&temp, &xyQ);
+    ADD(&temp, &temp, &xyP1, curve);
+    jac_to_xz(&P1mQ, &temp);
+    jac_neg(&temp, &xyQ);
+    ADD(&temp, &temp, &xyP2, curve);
+    jac_to_xz(&P2mQ, &temp);
+    });
+
+    // computation of the reference reduced Tate pairing
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_TATE_ODD,
+                          tate_odd(&w0, THREE_FIVE_pF, THREE_FIVE_bitlen, &PQ35->P, &PQ35->Q, &PQ35->PmQ, &A24));
+    // e(P,P1) = w0^scalarQ1
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_TATE_ODD,
+                          tate_odd(&w, THREE_FIVE_pF, THREE_FIVE_bitlen, &PQ35->P, &basis->P, &PmP1, &A24));
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_FP2_DLOG,
+                          fp2_dlog_35(scalarQ1, &w, &w0));
+    // e(P1,Q) = w0^scalarP1
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_TATE_ODD,
+                          tate_odd(&w, THREE_FIVE_pF, THREE_FIVE_bitlen, &basis->P, &PQ35->Q, &P1mQ, &A24));
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_FP2_DLOG,
+                          fp2_dlog_35(scalarP1, &w, &w0));
+    // e(P,P2) = w0^scalarQ2
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_TATE_ODD,
+                          tate_odd(&w, THREE_FIVE_pF, THREE_FIVE_bitlen, &PQ35->P, &basis->Q, &PmP2, &A24));
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_FP2_DLOG,
+                          fp2_dlog_35(scalarQ2, &w, &w0));
+    // e(P2,Q) = w0^scalarP2
+    POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_TATE_ODD,
+                          tate_odd(&w, THREE_FIVE_pF, THREE_FIVE_bitlen, &basis->Q, &PQ35->Q, &P2mQ, &A24));
     POKE_REF_PROFILE_TIME(POKE_REF_PROFILE_STAGE_DLOG_FP2_DLOG,
                           fp2_dlog_35(scalarP2, &w, &w0));
 

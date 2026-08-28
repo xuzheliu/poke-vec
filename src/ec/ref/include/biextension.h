@@ -38,6 +38,22 @@ void ec_dlog_weil_35(digit_t *scalarP1,
                     ec_basis_t *basis,
                     ec_curve_t *curve);
 
+void ec_dlog_tate_5(digit_t *scalarP1,
+                    digit_t *scalarQ1,
+                    digit_t *scalarP2,
+                    digit_t *scalarQ2,
+                    ec_basis_t *PQ5,
+                    ec_basis_t *basis,
+                    ec_curve_t *curve);
+
+void ec_dlog_tate_35(digit_t *scalarP1,
+                    digit_t *scalarQ1,
+                    digit_t *scalarP2,
+                    digit_t *scalarQ2,
+                    ec_basis_t *PQ35,
+                    ec_basis_t *basis,
+                    ec_curve_t *curve);
+
 void ec_dlog_weil_35_batched(digit_t *scalarP1,
                     digit_t *scalarQ1,
                     digit_t *scalarP2,

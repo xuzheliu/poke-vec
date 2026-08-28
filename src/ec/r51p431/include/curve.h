@@ -170,6 +170,25 @@ void eval_3_isog_8x1x1x1w(vpoint_proj_t *Q, const vfp2_t *coeff);
 void xDBLADD_1x4x2x1w(fp8_51 *x3z3x2z2, const fp8_51 *z1x1_A);
 
 // -----------------------------------------------------------------------------
+// (4x2x1x1)-way curve arithmetic (based on (8x1x1)-way Fp2 arithmetic).
+
+void xADD_4x2x1x1w(vfp2_t *R,
+                    const vfp2_t *P,
+                    const vfp2_t *Q,
+                    const vfp2_t *xPQ);
+void xDBL_4x2x1x1w(vfp2_t *Q,
+                    const vfp2_t *P,
+                    const vfp2_t *A24plus_C24);
+void xDBLMUL_4x2x1x1w(vfp2_t *S,
+                       const vfp2_t *P,
+                       const digit_t k[4][7],
+                       const vfp2_t *Q,
+                       const digit_t l[4][7],
+                       const vfp2_t *xPQ,
+                       unsigned kbits,
+                       const vfp2_t *A24plus_C24);
+
+// -----------------------------------------------------------------------------
 // (2x4x1x1)-way curve/isogeny arithmetic.
 
 void xDBLADD_2x4x1x1w(vfp2_t *x3z3x2z2, const vfp2_t *z1x1_A);
@@ -260,6 +279,24 @@ void ladder_8x1x1x1w(ec_point_51t QnP[8],
                                const digit_t *m,
                                size_t mbitlen);
 
+typedef enum tate_ladder_layout_t
+{
+    TATE_LADDER_8X = 0,
+    TATE_LADDER_4X2X = 1
+} tate_ladder_layout_t;
+
+typedef struct tate_dlog_profile_t
+{
+    uint64_t prepare;
+    uint64_t ladder;
+    uint64_t final_exponent;
+    uint64_t field_dlog;
+    uint64_t recovery;
+    uint64_t recovery_anchor;
+    uint64_t recovery_steps;
+    uint64_t recovery_solve;
+} tate_dlog_profile_t;
+
 void ec_dlog_weil_5_pairing_parallel_51(digit_t *scalarP1,
                                         digit_t *scalarQ1,
                                         digit_t *scalarP2,
@@ -274,6 +311,24 @@ void ec_dlog_weil_35_pairing_parallel_51(digit_t *scalarP1,
                                          ec_basis_51t *PQ,
                                          ec_basis_51t *basis,
                                          ec_point_51t *curve);
+bool ec_dlog_tate_5_51(digit_t *scalarP1,
+                       digit_t *scalarQ1,
+                       digit_t *scalarP2,
+                       digit_t *scalarQ2,
+                       ec_basis_51t *PQ,
+                       ec_basis_51t *basis,
+                       ec_point_51t *curve,
+                       tate_ladder_layout_t layout,
+                       tate_dlog_profile_t *profile);
+bool ec_dlog_tate_35_51(digit_t *scalarP1,
+                        digit_t *scalarQ1,
+                        digit_t *scalarP2,
+                        digit_t *scalarQ2,
+                        ec_basis_51t *PQ,
+                        ec_basis_51t *basis,
+                        ec_point_51t *curve,
+                        tate_ladder_layout_t layout,
+                        tate_dlog_profile_t *profile);
 // -----------------------------------------------------------------------------
 // (1x2x2x2)-way curve/isogeny arithmetic.
 void xTPL_1x2x2x2w(const fp4_51 *P, fp4_51 *Q, const fp4_51 *C24_A24plus);
