@@ -16,6 +16,12 @@ option(ENABLE_TESTS  "Enable compilation of tests." ON)
 option(ENABLE_CT_TESTING  "Enable compilation for constant time testing." OFF)
 option(ENABLE_GMP_BUILD "Download and build external version of GMP" OFF)
 option(POKE_REF_PROFILE "Build the standalone Level-1 reference POKE profiler." OFF)
+option(POKE_COMPONENT_PROFILE
+       "Build test-only matched scalar/vector protocol component profilers."
+       OFF)
+option(POKE_MATCHED_BASELINE
+       "Build the scalar POKE baseline with the vector-matched workload."
+       OFF)
 set(POKE_LVL1_GF_BACKEND "fiat64" CACHE STRING "POKE lvl1 scalar GF backend: fiat64, modarith52, or r51p431.")
 set_property(CACHE POKE_LVL1_GF_BACKEND PROPERTY STRINGS fiat64 modarith52 r51p431)
 set(POKE_OPT_LVL1_BACKEND "r52p431" CACHE STRING "POKE_BUILD_TYPE=opt lvl1 backend: r52p431 or r51p431.")
@@ -52,6 +58,11 @@ if(POKE_BUILD_TYPE STREQUAL "opt" AND
     set(POKE_LVL1_GF_BACKEND "r51p431" CACHE STRING
         "POKE lvl1 scalar GF backend: fiat64, modarith52, or r51p431." FORCE)
 endif()
+if(POKE_COMPONENT_PROFILE AND POKE_BUILD_TYPE STREQUAL "ref" AND
+   NOT POKE_MATCHED_BASELINE)
+    message(FATAL_ERROR
+        "POKE_COMPONENT_PROFILE with the scalar reference build requires POKE_MATCHED_BASELINE=ON")
+endif()
 if(POKE_BUILD_TYPE STREQUAL "opt" AND
    POKE_OPT_LVL1_BACKEND STREQUAL "r52p431" AND
    POKE_LVL1_GF_BACKEND STREQUAL "r51p431")
@@ -78,6 +89,12 @@ foreach(SVARIANT ${POKE_ACTIVE_VARIANTS})
     endif()
 endforeach()
 list(FIND POKE_ACTIVE_VARIANTS poke_lvl1 POKE_LVL1_ACTIVE_INDEX)
+if(POKE_COMPONENT_PROFILE AND POKE_BUILD_TYPE STREQUAL "opt" AND
+   NOT POKE_OPT_LVL1_BACKEND STREQUAL "r51p431" AND
+   NOT POKE_LVL1_ACTIVE_INDEX EQUAL -1)
+    message(FATAL_ERROR
+        "POKE_COMPONENT_PROFILE currently requires POKE_OPT_LVL1_BACKEND=r51p431 for the Level-I vector target")
+endif()
 if(POKE_BUILD_TYPE STREQUAL "opt")
     foreach(SVARIANT ${POKE_ACTIVE_VARIANTS})
         if(NOT SVARIANT STREQUAL "poke_lvl1" AND

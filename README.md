@@ -12,8 +12,6 @@ poke_lvl5 RADIX-51 -> r51p863
 
 This README is the entry point for building the project, running KATs and
 protocol benchmarks, and locating the lower-level GF, EC, and HD kernels.
-Published benchmark results and measurement details live in
-[performance.md](performance.md).
 
 ## Requirements
 
@@ -159,7 +157,7 @@ taskset -c "$PIN" ./build-opt/src/poke/r51p863/test/poke-test_poke_lvl5 20
 
 If `build-opt` selects `r52p431`, use
 `build-opt/src/poke/r52p431/test/poke-test_poke_lvl1` for lvl1. Record the
-configuration, pin, loop count, command, and median rows in `performance.md`
+configuration, pin, loop count, command, and median rows in a local benchmark log
 when publishing results.
 
 ## Kernel Tests and Benchmarks
@@ -257,6 +255,4 @@ src/poke/        POKE protocol implementations and benchmarks
 src/kat/         KAT harness, generators, and frozen vectors
 src/precomp/     committed generated precomputations
 scripts/         generators and maintenance helpers
-design/          design notes
-performance.md   benchmark methodology and recorded results
 ```

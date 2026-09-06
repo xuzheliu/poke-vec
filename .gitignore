@@ -10,7 +10,7 @@ scripts/*.sage.py
 .cache/
 .worktrees/
 .sisyphus/
-docs/superpowers/
+/docs/
 .[Oo]pencode/
 .[Vv]scode/
 .[Aa]gents/
@@ -23,6 +23,15 @@ NU_
 [Aa][Gg][Ee][Nn][Tt][Ss].md
 [Pp]aper/
 design/
+
+# Local research notes, measurements, and submission packages
+/performance.md
+/performance-data/
+/supplementary.md
+/anonymous-artifact/
+/anonymous-artifact.zip
+/anonymous-artifact.sha256
+/.codex/
 
 # Local downloaded references
 src/ec/opt/*.pdf
