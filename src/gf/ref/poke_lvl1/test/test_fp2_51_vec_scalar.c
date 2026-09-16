@@ -1,4 +1,5 @@
 #include "test_radix51_common.h"
+#include "fp2_51.h"
 
 #include <stdlib.h>
 
@@ -184,6 +185,25 @@ main(int argc, char **argv)
         for (int lane = 0; lane < 8; lane++) {
             r51_set_fp2(&a[lane], 0x243f6a8885a308d3ULL + i * 17 + lane);
             r51_set_fp2(&b[lane], 0x13198a2e03707344ULL + i * 19 + lane);
+        }
+        /* The ASM boundary must consume lazy residues and unpropagated
+         * radix-51 carries without changing their Montgomery value. */
+        fp2_51t packed;
+        fp2_t restored;
+        fp2_64to51(&packed, &a[0]);
+        fp2_51_add_p_times(&packed, 7);
+        if (packed.re[1] != 0) {
+            packed.re[0] += UINT64_C(1) << FP51_RADIX;
+            packed.re[1]--;
+        }
+        if (packed.im[1] != 0) {
+            packed.im[0] += UINT64_C(1) << FP51_RADIX;
+            packed.im[1]--;
+        }
+        fp2_51to64(&restored, &packed);
+        if (!fp2_is_equal(&restored, &a[0])) {
+            printf("ASM conversion boundary mismatch at %zu\n", i);
+            mismatches++;
         }
         snprintf(label, sizeof(label), "fp2 deterministic-%zu", i);
         mismatches += !run_case(a, b, label);

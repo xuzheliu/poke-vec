@@ -16,8 +16,8 @@ theta_chain_run51(ec_point_51t out_curve[2],
                   int e,
                   const int *strategy)
 {
-    fp2_51t inv[8], A_aff[2], xP51[4], yP51[4], a24[4], c24[4];
-    fp2_51t kernel_X51[4], kernel_Z51[4], A_lift51[4], t51, c2;
+    fp2_51t A_aff[2], xP51[4], yP51[4], a24[4], c24[4];
+    fp2_51t kernel_X51[4], kernel_Z51[4], A_lift51[4];
     fp2_51t x_seed51[2], inv_2yP51[2], xQ51[2], xPmQ51[2], recovered_yQ51[2];
     fp8_51 kernel_X8, kernel_Z8, A248, C248, A_lift8, xP8, yP8, product_curve51;
     fp8_51 x_seed2, inv_2yP2, xQ2, xPmQ2, A2, recovered_yQ2;
@@ -27,71 +27,64 @@ theta_chain_run51(ec_point_51t out_curve[2],
     // Keygen folds C[0/1] into the same batch inversion as the kernel Z values.
     // Decrypt already needs affine A for xMUL, so it supplies A_aff_in and only
     // batches the four kernel Zs plus the two T1m2 Zs here.
+    // Scalar preparation stays in the ASM Montgomery domain until packing.
+    fp2_t inv64[8], a64[2], x64[4], y64[2], iy64[2], t, c;
     if (A_aff_in == 0) {
-        if (fp2_51_is_zero(&C[0]) || fp2_51_is_zero(&C[1])) {
-            return 0;
-        }
-        inv[0] = C[0];
-        inv[1] = C[1];
+        fp2_51to64(&inv64[0], &C[0]);
+        fp2_51to64(&inv64[1], &C[1]);
         inv_offset = 2;
     } else {
-        A_aff[0] = A_aff_in[0];
-        A_aff[1] = A_aff_in[1];
+        fp2_51to64(&a64[0], &A_aff_in[0]);
+        fp2_51to64(&a64[1], &A_aff_in[1]);
     }
-    inv[inv_offset + 0] = kernel[0].Z;
-    inv[inv_offset + 1] = kernel[1].Z;
-    inv[inv_offset + 2] = kernel[2].Z;
-    inv[inv_offset + 3] = kernel[3].Z;
-    inv[inv_offset + 4] = t1m2[0].Z;
-    inv[inv_offset + 5] = t1m2[1].Z;
+    for (int i = 0; i < 4; i++) {
+        fp2_51to64(&inv64[inv_offset + i], &kernel[i].Z);
+    }
+    fp2_51to64(&inv64[inv_offset + 4], &t1m2[0].Z);
+    fp2_51to64(&inv64[inv_offset + 5], &t1m2[1].Z);
     const int inv_len = inv_offset + 6;
     for (int i = 0; i < inv_len; i++) {
-        if (fp2_51_is_zero(&inv[i])) {
+        if (fp2_is_zero(&inv64[i])) {
             return 0;
         }
     }
-    fp2_51_batched_inv(inv, inv_len);
-
-    if (A_aff_in == 0) {
-        fp2_51_mul(&A_aff[0], &A[0], &inv[0]);
-        fp2_51_mul(&A_aff[1], &A[1], &inv[1]);
-        fp2_51_normalize(&A_aff[0]);
-        fp2_51_normalize(&A_aff[1]);
-    }
-    if (A_aff_out != 0) {
-        A_aff_out[0] = A_aff[0];
-        A_aff_out[1] = A_aff[1];
-    }
-
-    // Normalize the x-only kernel points. Lanes 0/1 seed y with sqrt; lanes
-    // 2/3 recover y from the corresponding x(P-Q) relation in t1m2.
-    for (int lane = 0; lane < 4; lane++) {
-        fp2_51_mul(&xP51[lane], &kernel[lane].X, &inv[inv_offset + lane]);
-        fp2_51_normalize(&xP51[lane]);
-    }
-    fp2_51_mul(&xPmQ51[0], &t1m2[0].X, &inv[inv_offset + 4]);
-    fp2_51_mul(&xPmQ51[1], &t1m2[1].X, &inv[inv_offset + 5]);
-    fp2_51_normalize(&xPmQ51[0]);
-    fp2_51_normalize(&xPmQ51[1]);
-
-    for (int lane = 0; lane < 2; lane++) {
-        fp2_51_sqr(&t51, &xP51[lane]);
-        fp2_51_mul(&yP51[lane], &t51, &A_aff[lane]);
-        fp2_51_add(&yP51[lane], &yP51[lane], &xP51[lane]);
-        fp2_51_mul(&t51, &t51, &xP51[lane]);
-        fp2_51_add(&yP51[lane], &yP51[lane], &t51);
-        fp2_51_sqrt(&yP51[lane]);
-        fp2_51_normalize(&yP51[lane]);
-        fp2_51_add(&inv_2yP51[lane], &yP51[lane], &yP51[lane]);
-        if (fp2_51_is_zero(&inv_2yP51[lane])) {
-            return 0;
+    fp2_batched_inv(inv64, inv_len);
+    for (int i = 0; i < 2; i++) {
+        if (A_aff_in == 0) {
+            fp2_51to64(&a64[i], &A[i]);
+            fp2_mul(&a64[i], &a64[i], &inv64[i]);
+        }
+        fp2_64to51(&A_aff[i], &a64[i]);
+        if (A_aff_out != 0) {
+            A_aff_out[i] = A_aff[i];
         }
     }
-    fp2_51_batched_inv(inv_2yP51, 2);
-    for (int lane = 0; lane < 2; lane++) {
-        fp2_51_normalize(&inv_2yP51[lane]);
-        x_seed51[lane] = xP51[lane];
-        xQ51[lane] = xP51[2 + lane];
+    for (int i = 0; i < 4; i++) {
+        fp2_51to64(&x64[i], &kernel[i].X);
+        fp2_mul(&x64[i], &x64[i], &inv64[inv_offset + i]);
+        fp2_64to51(&xP51[i], &x64[i]);
+    }
+    for (int i = 0; i < 2; i++) {
+        fp2_51to64(&t, &t1m2[i].X);
+        fp2_mul(&t, &t, &inv64[inv_offset + 4 + i]);
+        fp2_64to51(&xPmQ51[i], &t);
+        fp2_sqr(&t, &x64[i]);
+        fp2_mul(&y64[i], &t, &a64[i]);
+        fp2_add(&y64[i], &y64[i], &x64[i]);
+        fp2_mul(&t, &t, &x64[i]);
+        fp2_add(&y64[i], &y64[i], &t);
+        fp2_sqrt(&y64[i]);
+        fp2_add(&iy64[i], &y64[i], &y64[i]);
+        if (fp2_is_zero(&iy64[i])) {
+            return 0;
+        }
+        fp2_64to51(&yP51[i], &y64[i]);
+    }
+    fp2_batched_inv(iy64, 2);
+    for (int i = 0; i < 2; i++) {
+        fp2_64to51(&inv_2yP51[i], &iy64[i]);
+        x_seed51[i] = xP51[i];
+        xQ51[i] = xP51[2 + i];
     }
     {
         // Pack the low/high fp2 pair for the next 2x4x1w kernel:
@@ -201,19 +194,23 @@ theta_chain_run51(ec_point_51t out_curve[2],
     }
 
     // A24=A+2C and C24=4C are packed as E1|E2|E1|E2 for 4x2x1w kernels.
-    fp2_51_add(&c2, &C[0], &C[0]);
-    fp2_51_add(&a24[0], &A[0], &c2);
-    fp2_51_add(&c24[0], &c2, &c2);
-    fp2_51_normalize(&a24[0]);
-    fp2_51_normalize(&c24[0]);
+    fp2_51to64(&c, &C[0]);
+    fp2_51to64(&t, &A[0]);
+    fp2_add(&c, &c, &c);
+    fp2_add(&t, &t, &c);
+    fp2_add(&c, &c, &c);
+    fp2_64to51(&a24[0], &t);
+    fp2_64to51(&c24[0], &c);
     a24[2] = a24[0];
     c24[2] = c24[0];
 
-    fp2_51_add(&c2, &C[1], &C[1]);
-    fp2_51_add(&a24[1], &A[1], &c2);
-    fp2_51_add(&c24[1], &c2, &c2);
-    fp2_51_normalize(&a24[1]);
-    fp2_51_normalize(&c24[1]);
+    fp2_51to64(&c, &C[1]);
+    fp2_51to64(&t, &A[1]);
+    fp2_add(&c, &c, &c);
+    fp2_add(&t, &t, &c);
+    fp2_add(&c, &c, &c);
+    fp2_64to51(&a24[1], &t);
+    fp2_64to51(&c24[1], &c);
     a24[3] = a24[1];
     c24[3] = c24[1];
     {

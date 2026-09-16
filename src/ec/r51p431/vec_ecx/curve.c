@@ -1255,11 +1255,14 @@ xmul8_scalar_swap_mask(const digit_t k[8][7], unsigned bit_index, const digit_t 
 
 
 static void
-xdbmul2_normalize_point(ec_point_51t *R, const ec_point_51t *P, const fp2_51t *inv_z)
+xdbmul2_normalize_point(ec_point_51t *R, const ec_point_51t *P, const fp2_t *inv_z)
 {
-    fp2_51_mul(&R->X, &P->X, inv_z);
+    fp2_t x;
+
+    fp2_51to64(&x, &P->X);
+    fp2_mul(&x, &x, inv_z);
+    fp2_64to51(&R->X, &x);
     fp2_51_set_one(&R->Z);
-    fp2_51_normalize(&R->X);
 }
 
 int
@@ -1275,7 +1278,7 @@ xDBLMUL_2x4x1x1w_prepare(ec_point_51t P_norm[2],
                          const fp2_51t C24[2])
 {
     ec_point_51t PpQ[2];
-    fp2_51t inv[10], two;
+    fp2_t inv[10], two, a;
 
     for (int lane = 0; lane < 2; lane++) {
         if (ec_point_51_has_zero_coordinate(&P[lane]) ||
@@ -1295,27 +1298,28 @@ xDBLMUL_2x4x1x1w_prepare(ec_point_51t P_norm[2],
         if (ec_point_51_has_zero_coordinate(&PpQ[lane])) {
             return 0;
         }
-        inv[5 * lane + 0] = P[lane].Z;
-        inv[5 * lane + 1] = Q[lane].Z;
-        inv[5 * lane + 2] = PpQ[lane].Z;
-        inv[5 * lane + 3] = PmQ[lane].Z;
-        inv[5 * lane + 4] = C24[lane];
+        fp2_51to64(&inv[5 * lane + 0], &P[lane].Z);
+        fp2_51to64(&inv[5 * lane + 1], &Q[lane].Z);
+        fp2_51to64(&inv[5 * lane + 2], &PpQ[lane].Z);
+        fp2_51to64(&inv[5 * lane + 3], &PmQ[lane].Z);
+        fp2_51to64(&inv[5 * lane + 4], &C24[lane]);
     }
 
-    fp2_51_batched_inv(inv, 10);
-    fp2_51_set_one(&two);
-    fp2_51_add(&two, &two, &two);
+    fp2_batched_inv(inv, 10);
+    fp2_set_one(&two);
+    fp2_add(&two, &two, &two);
 
     for (int lane = 0; lane < 2; lane++) {
         xdbmul2_normalize_point(&P_norm[lane], &P[lane], &inv[5 * lane + 0]);
         xdbmul2_normalize_point(&Q_norm[lane], &Q[lane], &inv[5 * lane + 1]);
         xdbmul2_normalize_point(&PpQ_norm[lane], &PpQ[lane], &inv[5 * lane + 2]);
         xdbmul2_normalize_point(&PmQ_norm[lane], &PmQ[lane], &inv[5 * lane + 3]);
-        fp2_51_mul(&A_affine[lane], &A24plus[lane], &inv[5 * lane + 4]);
-        fp2_51_add(&A_affine[lane], &A_affine[lane], &A_affine[lane]);
-        fp2_51_add(&A_affine[lane], &A_affine[lane], &A_affine[lane]);
-        fp2_51_sub(&A_affine[lane], &A_affine[lane], &two);
-        fp2_51_normalize(&A_affine[lane]);
+        fp2_51to64(&a, &A24plus[lane]);
+        fp2_mul(&a, &a, &inv[5 * lane + 4]);
+        fp2_add(&a, &a, &a);
+        fp2_add(&a, &a, &a);
+        fp2_sub(&a, &a, &two);
+        fp2_64to51(&A_affine[lane], &a);
     }
 
     return 1;
@@ -1414,7 +1418,8 @@ xDBLMUL_1x4x2x1w_prepare(xdbmul_1x4x2x1w_package_t *pack,
                          const fp2_51t *C24)
 {
     ec_point_51t PpQ, PpQ_dummy, P_norm, Q_norm, PpQ_norm, PmQ_norm;
-    fp2_51t inv[5], A_affine, two;
+    fp2_51t A_affine;
+    fp2_t inv[5], two, a;
 
     if (ec_point_51_has_zero_coordinate(P) ||
         ec_point_51_has_zero_coordinate(Q) ||
@@ -1429,25 +1434,26 @@ xDBLMUL_1x4x2x1w_prepare(xdbmul_1x4x2x1w_package_t *pack,
         return 0;
     }
 
-    inv[0] = P->Z;
-    inv[1] = Q->Z;
-    inv[2] = PpQ.Z;
-    inv[3] = PmQ->Z;
-    inv[4] = *C24;
-    fp2_51_batched_inv(inv, 5);
+    fp2_51to64(&inv[0], &P->Z);
+    fp2_51to64(&inv[1], &Q->Z);
+    fp2_51to64(&inv[2], &PpQ.Z);
+    fp2_51to64(&inv[3], &PmQ->Z);
+    fp2_51to64(&inv[4], C24);
+    fp2_batched_inv(inv, 5);
 
     xdbmul2_normalize_point(&P_norm, P, &inv[0]);
     xdbmul2_normalize_point(&Q_norm, Q, &inv[1]);
     xdbmul2_normalize_point(&PpQ_norm, &PpQ, &inv[2]);
     xdbmul2_normalize_point(&PmQ_norm, PmQ, &inv[3]);
 
-    fp2_51_set_one(&two);
-    fp2_51_add(&two, &two, &two);
-    fp2_51_mul(&A_affine, A24plus, &inv[4]);
-    fp2_51_add(&A_affine, &A_affine, &A_affine);
-    fp2_51_add(&A_affine, &A_affine, &A_affine);
-    fp2_51_sub(&A_affine, &A_affine, &two);
-    fp2_51_normalize(&A_affine);
+    fp2_set_one(&two);
+    fp2_add(&two, &two, &two);
+    fp2_51to64(&a, A24plus);
+    fp2_mul(&a, &a, &inv[4]);
+    fp2_add(&a, &a, &a);
+    fp2_add(&a, &a, &a);
+    fp2_sub(&a, &a, &two);
+    fp2_64to51(&A_affine, &a);
 
     return xDBLMUL_1x4x2x1w_package(pack, &P_norm, k, &Q_norm, l,
                                     &PpQ_norm, &PmQ_norm, kbits, &A_affine);

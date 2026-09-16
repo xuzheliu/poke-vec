@@ -1,4 +1,5 @@
 #include "fp2_r51_vec.h"
+#include "fp2_51.h"
 
 void
 fp2_51_add8x1x1(vfp2_51 *r, const vfp2_51 *a, const vfp2_51 *b)
@@ -2466,4 +2467,176 @@ fp2_51_sqr2x2x2(fp4_51 *r, const fp4_51 *a)
     fp4_move_high_pair_to_low_2x2x2w(&t2, a);
     fp4_sub_add4p_local(&t2, a, &t2);
     fp4_51_mul(r, &t1, &t2);
+}
+
+/* Vector layout boundaries. Scalar arithmetic uses fp_t/fp2_t and ASM. */
+static uint64_t
+fp51_sub_limbs(fp51_t *x, const fp51_t *y, const uint64_t z[FP51_LIMBS])
+{
+    uint64_t borrow = 0;
+
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        const uint64_t yi = (*y)[i];
+        const uint64_t zi = z[i] + borrow;
+        const uint64_t next_borrow = (yi < zi) | ((zi == 0) & borrow);
+
+        (*x)[i] = (yi - zi) & FP51_MASK;
+        borrow = next_borrow;
+    }
+    return borrow;
+}
+
+static void
+fp51_cond_sub_p(fp51_t *x)
+{
+    fp51_t t;
+    const uint64_t borrow = fp51_sub_limbs(&t, x, P51);
+    const uint64_t use_diff = (uint64_t)0 - (borrow ^ 1u);
+
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        (*x)[i] = (t[i] & use_diff) | ((*x)[i] & ~use_diff);
+    }
+}
+
+static void
+fp51_carry(fp51_t *x)
+{
+    __uint128_t carry = 0;
+
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        carry += (*x)[i];
+        (*x)[i] = (uint64_t)carry & FP51_MASK;
+        carry >>= FP51_RADIX;
+    }
+}
+
+static void
+fp51_normalize(fp51_t *x)
+{
+    fp51_carry(x);
+    fp51_cond_sub_p(x);
+    fp51_cond_sub_p(x);
+}
+
+void
+mp_51to64(fp_t *dst, const fp51_t *src)
+{
+    fp51_t t;
+    memcpy(t, *src, sizeof(t));
+    fp51_carry(&t);
+    __uint128_t acc = 0;
+    unsigned acc_bits = 0;
+    unsigned out = 0;
+
+    for (unsigned i = 0; i < FP51_LIMBS; i++) {
+        acc |= ((__uint128_t)t[i]) << acc_bits;
+        acc_bits += FP51_RADIX;
+
+        while (acc_bits >= 64 && out < NWORDS_FIELD) {
+            (*dst)[out++] = (uint64_t)acc;
+            acc >>= 64;
+            acc_bits -= 64;
+        }
+    }
+
+    while (out < NWORDS_FIELD) {
+        (*dst)[out++] = (uint64_t)acc;
+        acc >>= 64;
+    }
+    // Scan the possibly lazy full-width value, with a canonical multiplicand.
+    fp_mul(dst, (const fp_t *)&montRdiv51, dst);
+}
+
+void
+mp_64to51(fp51_t *dst, const fp_t *src)
+{
+    fp_t tmp;
+    __uint128_t acc = 0;
+    unsigned acc_bits = 0;
+    unsigned out = 0;
+
+    fp_mul(&tmp, src, (const fp_t *)&montRmul51);
+    for (unsigned i = 0; i < NWORDS_FIELD; i++) {
+        acc |= ((__uint128_t)tmp[i]) << acc_bits;
+        acc_bits += 64;
+
+        while (acc_bits >= FP51_RADIX && out < FP51_LIMBS) {
+            (*dst)[out++] = (uint64_t)acc & FP51_MASK;
+            acc >>= FP51_RADIX;
+            acc_bits -= FP51_RADIX;
+        }
+    }
+
+    while (out < FP51_LIMBS) {
+        (*dst)[out++] = (uint64_t)acc & FP51_MASK;
+        acc >>= FP51_RADIX;
+    }
+}
+
+void
+fp2_51to64(fp2_t *dst, const fp2_51t *src)
+{
+    mp_51to64(&dst->re, &src->re);
+    mp_51to64(&dst->im, &src->im);
+}
+
+void
+fp2_64to51(fp2_51t *dst, const fp2_t *src)
+{
+    mp_64to51(&dst->re, &src->re);
+    mp_64to51(&dst->im, &src->im);
+}
+
+void
+fp2_51_copy(fp2_51t *x, const fp2_51t *y)
+{
+    memcpy(x, y, sizeof(*x));
+}
+
+void
+fp2_51_set_zero(fp2_51t *x)
+{
+    memset(x, 0, sizeof(*x));
+}
+
+void
+fp2_51_select(fp2_51t *x, const fp2_51t *a, const fp2_51t *b, uint32_t ctl)
+{
+    const uint64_t mask = (uint64_t)0 - (uint64_t)(ctl & 1u);
+
+    for (size_t i = 0; i < FP51_LIMBS; i++) {
+        x->re[i] = a->re[i] ^ ((a->re[i] ^ b->re[i]) & mask);
+        x->im[i] = a->im[i] ^ ((a->im[i] ^ b->im[i]) & mask);
+    }
+}
+
+void
+fp2_51_normalize(fp2_51t *x)
+{
+    fp51_normalize(&x->re);
+    fp51_normalize(&x->im);
+}
+
+void
+fp2_51_set_one(fp2_51t *x)
+{
+    memcpy(x->re, ONE_51, sizeof(x->re));
+    memset(x->im, 0, sizeof(x->im));
+}
+
+uint32_t
+fp2_51_is_zero(const fp2_51t *x)
+{
+    fp2_t a;
+    fp2_51to64(&a, x);
+    return fp2_is_zero(&a);
+}
+
+uint32_t
+fp2_51_is_equal(const fp2_51t *x, const fp2_51t *y)
+{
+    fp2_t a, b;
+    fp2_51to64(&a, x);
+    fp2_51to64(&b, y);
+    return fp2_is_equal(&a, &b);
 }

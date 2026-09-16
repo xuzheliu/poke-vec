@@ -89,6 +89,7 @@ fp_copy(fp_t *out, const fp_t *a)
     memcpy(*out, *a, sizeof(fp_t));
 }
 
+#ifndef POKE_GF_ASM
 void
 fp_neg(fp_t *out, const fp_t *a)
 { // Modular negation, out = -a mod p
@@ -110,6 +111,7 @@ fp_half(fp_t *out, const fp_t *a)
     fp_inv(&inv_two);
     fp_mul(out, a, &inv_two);
 }
+#endif
 
 // Little-endian encoding of a 64-bit integer.
 static inline void

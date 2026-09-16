@@ -97,31 +97,28 @@ static int
 affinize_xz_points51(ec_point_51t **points, int count)
 {
     ec_point_51t *need_inv[8];
-    fp2_51t inv[8];
-    fp2_51t one;
+    fp2_t inv[8], z, x;
     int inv_len = 0;
 
-    fp2_51_set_one(&one);
     for (int i = 0; i < count; i++) {
-        if (fp2_51_is_zero(&points[i]->Z) == 0xffffffffu) {
+        fp2_51to64(&z, &points[i]->Z);
+        if (fp2_is_zero(&z)) {
             return 0;
         }
-        if (fp2_51_is_equal(&points[i]->Z, &one) != 0xffffffffu) {
-            inv[inv_len] = points[i]->Z;
-            need_inv[inv_len] = points[i];
-            inv_len++;
+        if (!fp2_is_one(&z)) {
+            inv[inv_len] = z;
+            need_inv[inv_len++] = points[i];
         }
     }
-
     if (inv_len == 0) {
         return 1;
     }
-
-    fp2_51_batched_inv(inv, inv_len);
+    fp2_batched_inv(inv, inv_len);
     for (int i = 0; i < inv_len; i++) {
-        fp2_51_mul(&need_inv[i]->X, &need_inv[i]->X, &inv[i]);
+        fp2_51to64(&x, &need_inv[i]->X);
+        fp2_mul(&x, &x, &inv[i]);
+        fp2_64to51(&need_inv[i]->X, &x);
         fp2_51_set_one(&need_inv[i]->Z);
-        fp2_51_normalize(&need_inv[i]->X);
     }
     return 1;
 }
@@ -401,9 +398,10 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ec64to51(&E0_two_51[0], &E0_two.P);
     ec64to51(&E0_two_51[1], &E0_two.Q);
     ec64to51(&E0_two_51[2], &E0_two.PmQ);
-    fp2_51_set_one(&curve_A24_51.X);
-    fp2_51_add(&curve_A24_51.X, &curve_A24_51.X, &curve_A24_51.X);
-    fp2_51_add(&curve_A24_51.Z, &curve_A24_51.X, &curve_A24_51.X);
+    fp2_set_one(&E1_A24.x);
+    fp2_add(&E1_A24.x, &E1_A24.x, &E1_A24.x);
+    fp2_add(&E1_A24.z, &E1_A24.x, &E1_A24.x);
+    ec64to51(&curve_A24_51, &E1_A24);
     E1_A24_51 = curve_A24_51;
     vec_3isog_strategy(&isog_kernel_51, &E1_A24_51, E0_two_51, 3, POWER_OF_3);
     ec51to64(&E1_A24, &E1_A24_51);
@@ -630,11 +628,16 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     digit_t pk_mul_k[8][7] = {{0}};
     ibz_t combined_scalar;
     ibz_init(&combined_scalar);
-    fp2_51_set_one(&E2_A24_Z);
-    fp2_51_add(&E2_A24_X, &E2_A24_Z, &E2_A24_Z);
-    fp2_51_add(&E2_A24_Z, &E2_A24_X, &E2_A24_X);
-    fp2_51_add(&E2_A24_X, &chain_A_aff[1], &E2_A24_X);
-    fp2_51_normalize(&E2_A24_X);
+    {
+        fp2_t a, x, z;
+        fp2_51to64(&a, &chain_A_aff[1]);
+        fp2_set_one(&z);
+        fp2_add(&x, &z, &z);
+        fp2_add(&z, &x, &x);
+        fp2_add(&x, &a, &x);
+        fp2_64to51(&E2_A24_X, &x);
+        fp2_64to51(&E2_A24_Z, &z);
+    }
 
     ibz_mul(&combined_scalar, &cofactor, &delta);
     ibz_mod(&combined_scalar, &combined_scalar, &TORSION_PLUS_3CPOWER);
@@ -962,15 +965,14 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
         return 0;
     }
     {
-        fp2_51t inv[2];
+        fp2_t inv[2] = { EBAB.E1.C, EBAB.E2.C };
+        fp2_t a[2];
 
-        inv[0] = EBAB_C51[0];
-        inv[1] = EBAB_C51[1];
-        fp2_51_batched_inv(inv, 2);
-        fp2_51_mul(&EBAB_A_aff[0], &EBAB_A51[0], &inv[0]);
-        fp2_51_mul(&EBAB_A_aff[1], &EBAB_A51[1], &inv[1]);
-        fp2_51_normalize(&EBAB_A_aff[0]);
-        fp2_51_normalize(&EBAB_A_aff[1]);
+        fp2_batched_inv(inv, 2);
+        fp2_mul(&a[0], &EBAB.E1.A, &inv[0]);
+        fp2_mul(&a[1], &EBAB.E2.A, &inv[1]);
+        fp2_64to51(&EBAB_A_aff[0], &a[0]);
+        fp2_64to51(&EBAB_A_aff[1], &a[1]);
     }
 
     ec_point_51t PQ2_B_P, PQ2_B_Q, PQ2_B_PmQ;

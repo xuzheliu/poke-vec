@@ -121,6 +121,7 @@ fp2_neg(fp2_t *x, const fp2_t *y)
     fp_neg(&(x->im), &(y->im));
 }
 
+#ifndef POKE_GF_ASM
 void
 fp2_mul(fp2_t *x, const fp2_t *y, const fp2_t *z)
 {
@@ -147,6 +148,7 @@ fp2_sqr(fp2_t *x, const fp2_t *y)
     fp_add(&(x->im), &(x->im), &(x->im));
     fp_mul(&(x->re), &sum, &diff);
 }
+#endif
 
 void
 fp2_inv(fp2_t *x)

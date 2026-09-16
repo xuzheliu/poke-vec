@@ -1595,7 +1595,6 @@ fp4_51_product_raw(__m512i z[FP51_PRODUCT_LIMBS],
                   __m512i h[FP51_PRODUCT_HIGH_LIMBS],
                   const fp4_51 *a, const fp4_51 *b)
 {
-    const __m512i pair_idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
     __m512i a0, a1, a2, a3, a4, a5, a6, a7;
     __m512i a8, a9, a10, a11, a12;
     __m512i b0, b1, b2, b3, b4, b5, b6, b7;
@@ -1612,33 +1611,34 @@ fp4_51_product_raw(__m512i z[FP51_PRODUCT_LIMBS],
     __m512i h15 = VZERO, h16 = VZERO, h17 = VZERO, h18 = VZERO, h19 = VZERO;
     __m512i h20 = VZERO, h21 = VZERO, h22 = VZERO, h23 = VZERO, h24 = VZERO;
 
-    a0 = _mm512_maskz_mov_epi64(MASK_LO, a->zmm[0]); a0 = VOR(a0, VPERMV(pair_idx, a0));
-    a1 = _mm512_maskz_mov_epi64(MASK_LO, a->zmm[1]); a1 = VOR(a1, VPERMV(pair_idx, a1));
-    a2 = _mm512_maskz_mov_epi64(MASK_LO, a->zmm[2]); a2 = VOR(a2, VPERMV(pair_idx, a2));
-    a3 = _mm512_maskz_mov_epi64(MASK_LO, a->zmm[3]); a3 = VOR(a3, VPERMV(pair_idx, a3));
-    a4 = _mm512_maskz_mov_epi64(MASK_LO, a->zmm[4]); a4 = VOR(a4, VPERMV(pair_idx, a4));
-    a5 = _mm512_maskz_mov_epi64(MASK_LO, a->zmm[5]); a5 = VOR(a5, VPERMV(pair_idx, a5));
-    a6 = _mm512_maskz_mov_epi64(MASK_LO, a->zmm[6]); a6 = VOR(a6, VPERMV(pair_idx, a6));
-    a7 = _mm512_maskz_mov_epi64(MASK_HI, a->zmm[0]); a7 = VOR(a7, VPERMV(pair_idx, a7));
-    a8 = _mm512_maskz_mov_epi64(MASK_HI, a->zmm[1]); a8 = VOR(a8, VPERMV(pair_idx, a8));
-    a9 = _mm512_maskz_mov_epi64(MASK_HI, a->zmm[2]); a9 = VOR(a9, VPERMV(pair_idx, a9));
-    a10 = _mm512_maskz_mov_epi64(MASK_HI, a->zmm[3]); a10 = VOR(a10, VPERMV(pair_idx, a10));
-    a11 = _mm512_maskz_mov_epi64(MASK_HI, a->zmm[4]); a11 = VOR(a11, VPERMV(pair_idx, a11));
-    a12 = _mm512_maskz_mov_epi64(MASK_HI, a->zmm[5]); a12 = VOR(a12, VPERMV(pair_idx, a12));
+    // Duplicate each low/high limb into both lanes of its field-element pair.
+    a0 = VSHUF(a->zmm[0], 0x44);
+    a1 = VSHUF(a->zmm[1], 0x44);
+    a2 = VSHUF(a->zmm[2], 0x44);
+    a3 = VSHUF(a->zmm[3], 0x44);
+    a4 = VSHUF(a->zmm[4], 0x44);
+    a5 = VSHUF(a->zmm[5], 0x44);
+    a6 = VSHUF(a->zmm[6], 0x44);
+    a7 = VSHUF(a->zmm[0], 0xee);
+    a8 = VSHUF(a->zmm[1], 0xee);
+    a9 = VSHUF(a->zmm[2], 0xee);
+    a10 = VSHUF(a->zmm[3], 0xee);
+    a11 = VSHUF(a->zmm[4], 0xee);
+    a12 = VSHUF(a->zmm[5], 0xee);
 
-    b0 = _mm512_maskz_mov_epi64(MASK_LO, b->zmm[0]); b0 = VOR(b0, VPERMV(pair_idx, b0));
-    b1 = _mm512_maskz_mov_epi64(MASK_LO, b->zmm[1]); b1 = VOR(b1, VPERMV(pair_idx, b1));
-    b2 = _mm512_maskz_mov_epi64(MASK_LO, b->zmm[2]); b2 = VOR(b2, VPERMV(pair_idx, b2));
-    b3 = _mm512_maskz_mov_epi64(MASK_LO, b->zmm[3]); b3 = VOR(b3, VPERMV(pair_idx, b3));
-    b4 = _mm512_maskz_mov_epi64(MASK_LO, b->zmm[4]); b4 = VOR(b4, VPERMV(pair_idx, b4));
-    b5 = _mm512_maskz_mov_epi64(MASK_LO, b->zmm[5]); b5 = VOR(b5, VPERMV(pair_idx, b5));
-    b6 = _mm512_maskz_mov_epi64(MASK_LO, b->zmm[6]); b6 = VOR(b6, VPERMV(pair_idx, b6));
-    b7 = _mm512_maskz_mov_epi64(MASK_HI, b->zmm[0]); b7 = VOR(b7, VPERMV(pair_idx, b7));
-    b8 = _mm512_maskz_mov_epi64(MASK_HI, b->zmm[1]); b8 = VOR(b8, VPERMV(pair_idx, b8));
-    b9 = _mm512_maskz_mov_epi64(MASK_HI, b->zmm[2]); b9 = VOR(b9, VPERMV(pair_idx, b9));
-    b10 = _mm512_maskz_mov_epi64(MASK_HI, b->zmm[3]); b10 = VOR(b10, VPERMV(pair_idx, b10));
-    b11 = _mm512_maskz_mov_epi64(MASK_HI, b->zmm[4]); b11 = VOR(b11, VPERMV(pair_idx, b11));
-    b12 = _mm512_maskz_mov_epi64(MASK_HI, b->zmm[5]); b12 = VOR(b12, VPERMV(pair_idx, b12));
+    b0 = VSHUF(b->zmm[0], 0x44);
+    b1 = VSHUF(b->zmm[1], 0x44);
+    b2 = VSHUF(b->zmm[2], 0x44);
+    b3 = VSHUF(b->zmm[3], 0x44);
+    b4 = VSHUF(b->zmm[4], 0x44);
+    b5 = VSHUF(b->zmm[5], 0x44);
+    b6 = VSHUF(b->zmm[6], 0x44);
+    b7 = VSHUF(b->zmm[0], 0xee);
+    b8 = VSHUF(b->zmm[1], 0xee);
+    b9 = VSHUF(b->zmm[2], 0xee);
+    b10 = VSHUF(b->zmm[3], 0xee);
+    b11 = VSHUF(b->zmm[4], 0xee);
+    b12 = VSHUF(b->zmm[5], 0xee);
 
     /* Schoolbook product in the unpacked 4-lane limb view. */
 
@@ -1908,7 +1908,6 @@ fp4_51_sqr_product_raw(__m512i z[FP51_PRODUCT_LIMBS],
                       __m512i h[FP51_PRODUCT_HIGH_LIMBS],
                       const fp4_51 *a)
 {
-    const __m512i pair_idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
     __m512i a0, a1, a2, a3, a4, a5, a6, a7;
     __m512i a8, a9, a10, a11, a12;
     __m512i t0, t1;
@@ -1924,19 +1923,20 @@ fp4_51_sqr_product_raw(__m512i z[FP51_PRODUCT_LIMBS],
     __m512i h15 = VZERO, h16 = VZERO, h17 = VZERO, h18 = VZERO, h19 = VZERO;
     __m512i h20 = VZERO, h21 = VZERO, h22 = VZERO, h23 = VZERO, h24 = VZERO;
 
-    a0 = _mm512_maskz_mov_epi64(MASK_LO, a->zmm[0]); a0 = VOR(a0, VPERMV(pair_idx, a0));
-    a1 = _mm512_maskz_mov_epi64(MASK_LO, a->zmm[1]); a1 = VOR(a1, VPERMV(pair_idx, a1));
-    a2 = _mm512_maskz_mov_epi64(MASK_LO, a->zmm[2]); a2 = VOR(a2, VPERMV(pair_idx, a2));
-    a3 = _mm512_maskz_mov_epi64(MASK_LO, a->zmm[3]); a3 = VOR(a3, VPERMV(pair_idx, a3));
-    a4 = _mm512_maskz_mov_epi64(MASK_LO, a->zmm[4]); a4 = VOR(a4, VPERMV(pair_idx, a4));
-    a5 = _mm512_maskz_mov_epi64(MASK_LO, a->zmm[5]); a5 = VOR(a5, VPERMV(pair_idx, a5));
-    a6 = _mm512_maskz_mov_epi64(MASK_LO, a->zmm[6]); a6 = VOR(a6, VPERMV(pair_idx, a6));
-    a7 = _mm512_maskz_mov_epi64(MASK_HI, a->zmm[0]); a7 = VOR(a7, VPERMV(pair_idx, a7));
-    a8 = _mm512_maskz_mov_epi64(MASK_HI, a->zmm[1]); a8 = VOR(a8, VPERMV(pair_idx, a8));
-    a9 = _mm512_maskz_mov_epi64(MASK_HI, a->zmm[2]); a9 = VOR(a9, VPERMV(pair_idx, a9));
-    a10 = _mm512_maskz_mov_epi64(MASK_HI, a->zmm[3]); a10 = VOR(a10, VPERMV(pair_idx, a10));
-    a11 = _mm512_maskz_mov_epi64(MASK_HI, a->zmm[4]); a11 = VOR(a11, VPERMV(pair_idx, a11));
-    a12 = _mm512_maskz_mov_epi64(MASK_HI, a->zmm[5]); a12 = VOR(a12, VPERMV(pair_idx, a12));
+    // Duplicate each low/high limb into both lanes of its field-element pair.
+    a0 = VSHUF(a->zmm[0], 0x44);
+    a1 = VSHUF(a->zmm[1], 0x44);
+    a2 = VSHUF(a->zmm[2], 0x44);
+    a3 = VSHUF(a->zmm[3], 0x44);
+    a4 = VSHUF(a->zmm[4], 0x44);
+    a5 = VSHUF(a->zmm[5], 0x44);
+    a6 = VSHUF(a->zmm[6], 0x44);
+    a7 = VSHUF(a->zmm[0], 0xee);
+    a8 = VSHUF(a->zmm[1], 0xee);
+    a9 = VSHUF(a->zmm[2], 0xee);
+    a10 = VSHUF(a->zmm[3], 0xee);
+    a11 = VSHUF(a->zmm[4], 0xee);
+    a12 = VSHUF(a->zmm[5], 0xee);
 
     /* Square product with cross terms doubled before the high-half sweep. */
 

@@ -16,10 +16,11 @@ add_library(${LIB_GF_${SVARIANT_UPPER}}
     ${GFX_DIR}/fp.c
     ${GFX_DIR}/fp2.c
     ${GFX_DIR}/mp.c
-    ${GF_REF_DIR}/${SVARIANT}/fp_p648.c
+    ${PROJECT_SOURCE_DIR}/src/gf/asm/${SVARIANT}/fp.S
+    ${PROJECT_SOURCE_DIR}/src/gf/asm/${SVARIANT}/fp2.S
+    ${PROJECT_SOURCE_DIR}/src/gf/asm/${SVARIANT}/constants.c
     fp648_r51_vec.c
     fp2_r51_vec.c
-    fp2_51.c
 )
 target_include_directories(${LIB_GF_${SVARIANT_UPPER}} PRIVATE
     ${INC_COMMON}
@@ -30,6 +31,8 @@ target_include_directories(${LIB_GF_${SVARIANT_UPPER}} PRIVATE
     ${INC_PUBLIC}
 )
 target_compile_options(${LIB_GF_${SVARIANT_UPPER}} PRIVATE ${C_OPT_FLAGS})
+target_compile_definitions(${LIB_GF_${SVARIANT_UPPER}} PRIVATE POKE_GF_ASM=1)
+target_compile_options(${LIB_GF_${SVARIANT_UPPER}} PRIVATE -mbmi2 -madx)
 
 set(GF_R51_TEST_DIR ${GF_REF_DIR}/poke_lvl1/test)
 

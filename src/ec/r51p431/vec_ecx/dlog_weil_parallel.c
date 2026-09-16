@@ -25,12 +25,6 @@ enum {
     DLOG_POINT_COUNT
 };
 
-typedef struct jac_point_51t
-{
-    fp2_51t x;
-    fp2_51t y;
-    fp2_51t z;
-} jac_point_51t;
 
 typedef struct dlog_pairing_job_t
 {
@@ -46,8 +40,8 @@ typedef struct dlog_pairing_input_t
     fp2_51t ix51[DLOG_POINT_COUNT];
     fp2_51t A51;
     fp2_51t A2451;
-    jac_point_51t source_xy[2];
-    jac_point_51t target_xy[2];
+    jac_point_t source_xy[2];
+    jac_point_t target_xy[2];
     ec_point_t PmP1;
     ec_point_t P1mQ;
     ec_point_t PmP2;
@@ -931,255 +925,130 @@ lift_two_bases(jac_point_t *P,
 static void
 normalize_points_i_51(ec_point_51t *points, fp2_51t *ix, int len)
 {
-    fp2_51t t[2 * len];
+    fp2_t t[2 * len], x, z, inverse_x;
 
+    // Keep the whole normalization in the scalar ASM domain.
     for (int i = 0; i < len; i++) {
-        fp2_51_copy(&t[2 * i], &points[i].X);
-        fp2_51_copy(&t[2 * i + 1], &points[i].Z);
+        fp2_51to64(&t[2 * i], &points[i].X);
+        fp2_51to64(&t[2 * i + 1], &points[i].Z);
     }
-    fp2_51_batched_inv(t, 2 * len);
-
+    fp2_batched_inv(t, 2 * len);
     for (int i = 0; i < len; i++) {
-        fp2_51_mul(&ix[i], &points[i].Z, &t[2 * i]);
-        fp2_51_mul(&points[i].X, &points[i].X, &t[2 * i + 1]);
-        fp2_51_normalize(&ix[i]);
-        fp2_51_normalize(&points[i].X);
+        fp2_51to64(&x, &points[i].X);
+        fp2_51to64(&z, &points[i].Z);
+        fp2_mul(&inverse_x, &z, &t[2 * i]);
+        fp2_mul(&x, &x, &t[2 * i + 1]);
+        fp2_64to51(&ix[i], &inverse_x);
+        fp2_64to51(&points[i].X, &x);
         fp2_51_set_one(&points[i].Z);
     }
 }
 
 static void
-recover_y51(fp2_51t *y, const fp2_51t *x, const fp2_51t *A)
+recover_y64(fp2_t *y, const fp2_t *x, const fp2_t *A)
 {
-    fp2_51t t0;
+    fp2_t t0;
 
-    fp2_51_sqr(&t0, x);
-    fp2_51_mul(y, &t0, A);
-    fp2_51_add(y, y, x);
-    fp2_51_mul(&t0, &t0, x);
-    fp2_51_add(y, y, &t0);
-    fp2_51_sqrt(y);
+    fp2_sqr(&t0, x);
+    fp2_mul(y, &t0, A);
+    fp2_add(y, y, x);
+    fp2_mul(&t0, &t0, x);
+    fp2_add(y, y, &t0);
+    fp2_sqrt(y);
 }
 
 static void
-jac_init_51(jac_point_51t *P)
+jac_to_xz_51(ec_point_51t *P, const jac_point_t *xyP)
 {
-    fp2_51_set_zero(&P->x);
-    fp2_51_set_one(&P->y);
-    fp2_51_set_zero(&P->z);
+    fp2_t z;
+
+    fp2_sqr(&z, &xyP->z);
+    fp2_64to51(&P->X, &xyP->x);
+    fp2_64to51(&P->Z, &z);
 }
 
 static void
-copy_jac_point_51(jac_point_51t *P, const jac_point_51t *Q)
-{
-    fp2_51_copy(&P->x, &Q->x);
-    fp2_51_copy(&P->y, &Q->y);
-    fp2_51_copy(&P->z, &Q->z);
-}
-
-static void
-jac_neg_51(jac_point_51t *Q, const jac_point_51t *P)
-{
-    fp2_51_copy(&Q->x, &P->x);
-    fp2_51_neg(&Q->y, &P->y);
-    fp2_51_copy(&Q->z, &P->z);
-}
-
-static bool
-is_jac_equal_51(const jac_point_51t *P, const jac_point_51t *Q)
-{
-    fp2_51t t0, t1, t2, t3;
-
-    fp2_51_sqr(&t0, &Q->z);
-    fp2_51_mul(&t2, &P->x, &t0);
-    fp2_51_sqr(&t1, &P->z);
-    fp2_51_mul(&t3, &Q->x, &t1);
-    fp2_51_sub(&t2, &t2, &t3);
-
-    fp2_51_mul(&t0, &t0, &Q->z);
-    fp2_51_mul(&t0, &P->y, &t0);
-    fp2_51_mul(&t1, &t1, &P->z);
-    fp2_51_mul(&t1, &Q->y, &t1);
-    fp2_51_sub(&t0, &t0, &t1);
-
-    return fp2_51_is_zero(&t0) && fp2_51_is_zero(&t2);
-}
-
-static void
-DBL_51(jac_point_51t *Q, const jac_point_51t *P, const fp2_51t *A)
-{
-    fp2_51t t0, t1, t2, t3;
-
-    if (fp2_51_is_zero(&P->x) && fp2_51_is_zero(&P->z)) {
-        jac_init_51(Q);
-        return;
-    }
-
-    fp2_51_sqr(&t0, &P->x);
-    fp2_51_add(&t1, &t0, &t0);
-    fp2_51_add(&t0, &t0, &t1);
-    fp2_51_sqr(&t1, &P->z);
-    fp2_51_mul(&t2, &P->x, A);
-    fp2_51_add(&t2, &t2, &t2);
-    fp2_51_add(&t2, &t1, &t2);
-    fp2_51_mul(&t2, &t1, &t2);
-    fp2_51_add(&t2, &t0, &t2);
-    fp2_51_mul(&Q->z, &P->y, &P->z);
-    fp2_51_add(&Q->z, &Q->z, &Q->z);
-    fp2_51_sqr(&t0, &Q->z);
-    fp2_51_mul(&t0, &t0, A);
-    fp2_51_sqr(&t1, &P->y);
-    fp2_51_add(&t1, &t1, &t1);
-    fp2_51_add(&t3, &P->x, &P->x);
-    fp2_51_mul(&t3, &t1, &t3);
-    fp2_51_sqr(&Q->x, &t2);
-    fp2_51_sub(&Q->x, &Q->x, &t0);
-    fp2_51_sub(&Q->x, &Q->x, &t3);
-    fp2_51_sub(&Q->x, &Q->x, &t3);
-    fp2_51_sub(&Q->y, &t3, &Q->x);
-    fp2_51_mul(&Q->y, &Q->y, &t2);
-    fp2_51_sqr(&t1, &t1);
-    fp2_51_sub(&Q->y, &Q->y, &t1);
-    fp2_51_sub(&Q->y, &Q->y, &t1);
-}
-
-static void
-ADD_51(jac_point_51t *R, const jac_point_51t *P, const jac_point_51t *Q, const fp2_51t *A)
-{
-    fp2_51t t0, t1, t2, t3, t4, t5, t6;
-    jac_point_51t T;
-
-    if (is_jac_equal_51(P, Q)) {
-        DBL_51(R, P, A);
-        return;
-    }
-    jac_neg_51(&T, P);
-    if (is_jac_equal_51(&T, Q)) {
-        jac_init_51(R);
-        return;
-    }
-    if (fp2_51_is_zero(&P->x) && fp2_51_is_zero(&P->z)) {
-        copy_jac_point_51(R, Q);
-        return;
-    } else if (fp2_51_is_zero(&Q->x) && fp2_51_is_zero(&Q->z)) {
-        copy_jac_point_51(R, P);
-        return;
-    }
-
-    fp2_51_sqr(&t0, &P->z);
-    fp2_51_mul(&t1, &t0, &P->z);
-    fp2_51_sqr(&t2, &Q->z);
-    fp2_51_mul(&t3, &t2, &Q->z);
-    fp2_51_mul(&t1, &t1, &Q->y);
-    fp2_51_mul(&t3, &t3, &P->y);
-    fp2_51_sub(&t1, &t1, &t3);
-    fp2_51_mul(&t0, &t0, &Q->x);
-    fp2_51_mul(&t2, &t2, &P->x);
-    fp2_51_sub(&t4, &t0, &t2);
-    fp2_51_add(&t0, &t0, &t2);
-    fp2_51_mul(&t5, &P->z, &Q->z);
-    fp2_51_mul(&R->z, &t4, &t5);
-    fp2_51_sqr(&t5, &t5);
-    fp2_51_mul(&t5, A, &t5);
-    fp2_51_add(&t0, &t0, &t5);
-    fp2_51_sqr(&t6, &t4);
-    fp2_51_mul(&t5, &t0, &t6);
-    fp2_51_sqr(&R->x, &t1);
-    fp2_51_sub(&R->x, &R->x, &t5);
-    fp2_51_mul(&t3, &t3, &t4);
-    fp2_51_mul(&t3, &t3, &t6);
-    fp2_51_mul(&t2, &t2, &t6);
-    fp2_51_sub(&R->y, &t2, &R->x);
-    fp2_51_mul(&R->y, &R->y, &t1);
-    fp2_51_sub(&R->y, &R->y, &t3);
-}
-
-static void
-jac_to_xz_51(ec_point_51t *P, const jac_point_51t *xyP)
-{
-    fp2_51_copy(&P->X, &xyP->x);
-    fp2_51_copy(&P->Z, &xyP->z);
-    fp2_51_sqr(&P->Z, &P->Z);
-}
-
-static void
-lift_second_point_51(jac_point_51t *Q,
-                     const jac_point_51t *P,
+lift_second_point_51(jac_point_t *Q,
+                     const jac_point_t *P,
                      const ec_point_51t *PmQ,
-                     const fp2_51t *A)
+                     const fp2_t *A)
 {
-    fp2_51t v1, v2, v3, v4;
+    fp2_t v1, v2, v3, v4, dx, dz;
 
-    fp2_51_mul(&v1, &P->x, &Q->z);
-    fp2_51_add(&v2, &Q->x, &v1);
-    fp2_51_sub(&v3, &Q->x, &v1);
-    fp2_51_sqr(&v3, &v3);
-    fp2_51_mul(&v3, &v3, &PmQ->X);
-    fp2_51_add(&v1, A, A);
-    fp2_51_mul(&v1, &v1, &Q->z);
-    fp2_51_add(&v2, &v2, &v1);
-    fp2_51_mul(&v4, &P->x, &Q->x);
-    fp2_51_add(&v4, &v4, &Q->z);
-    fp2_51_mul(&v2, &v2, &v4);
-    fp2_51_mul(&v1, &v1, &Q->z);
-    fp2_51_sub(&v2, &v2, &v1);
-    fp2_51_mul(&v2, &v2, &PmQ->Z);
-    fp2_51_sub(&Q->y, &v3, &v2);
-    fp2_51_add(&v1, &P->y, &P->y);
-    fp2_51_mul(&v1, &v1, &Q->z);
-    fp2_51_mul(&v1, &v1, &PmQ->Z);
-    fp2_51_mul(&Q->x, &Q->x, &v1);
-    fp2_51_mul(&Q->z, &Q->z, &v1);
+    fp2_51to64(&dx, &PmQ->X);
+    fp2_51to64(&dz, &PmQ->Z);
 
-    fp2_51_sqr(&v1, &Q->z);
-    fp2_51_mul(&Q->y, &Q->y, &v1);
-    fp2_51_mul(&Q->x, &Q->x, &Q->z);
+    fp2_mul(&v1, &P->x, &Q->z);
+    fp2_add(&v2, &Q->x, &v1);
+    fp2_sub(&v3, &Q->x, &v1);
+    fp2_sqr(&v3, &v3);
+    fp2_mul(&v3, &v3, &dx);
+    fp2_add(&v1, A, A);
+    fp2_mul(&v1, &v1, &Q->z);
+    fp2_add(&v2, &v2, &v1);
+    fp2_mul(&v4, &P->x, &Q->x);
+    fp2_add(&v4, &v4, &Q->z);
+    fp2_mul(&v2, &v2, &v4);
+    fp2_mul(&v1, &v1, &Q->z);
+    fp2_sub(&v2, &v2, &v1);
+    fp2_mul(&v2, &v2, &dz);
+    fp2_sub(&Q->y, &v3, &v2);
+    fp2_add(&v1, &P->y, &P->y);
+    fp2_mul(&v1, &v1, &Q->z);
+    fp2_mul(&v1, &v1, &dz);
+    fp2_mul(&Q->x, &Q->x, &v1);
+    fp2_mul(&Q->z, &Q->z, &v1);
+
+    fp2_sqr(&v1, &Q->z);
+    fp2_mul(&Q->y, &Q->y, &v1);
+    fp2_mul(&Q->x, &Q->x, &Q->z);
 }
 
 static void
-lift_two_bases_51(jac_point_51t *P,
-                  jac_point_51t *Q,
-                  jac_point_51t *P1,
-                  jac_point_51t *P2,
+lift_two_bases_51(jac_point_t *P,
+                  jac_point_t *Q,
+                  jac_point_t *P1,
+                  jac_point_t *P2,
                   ec_basis_51t *PQ,
                   ec_basis_51t *basis,
                   const ec_point_51t *curve,
                   fp2_51t *A,
                   fp2_51t *A24)
 {
-    fp2_51t inverses[4];
-    fp2_51t twoC;
+    fp2_t inverses[4], twoC, a, a24;
 
-    fp2_51_copy(&inverses[0], &PQ->P.Z);
-    fp2_51_copy(&inverses[1], &basis->P.Z);
-    fp2_51_copy(&inverses[2], &curve->Z);
-    fp2_51_add(&twoC, &curve->Z, &curve->Z);
-    fp2_51_add(A24, &curve->X, &twoC);
-    fp2_51_add(&inverses[3], &twoC, &twoC);
-    fp2_51_batched_inv(inverses, 4);
+    fp2_51to64(&inverses[0], &PQ->P.Z);
+    fp2_51to64(&inverses[1], &basis->P.Z);
+    fp2_51to64(&inverses[2], &curve->Z);
+    fp2_51to64(&a, &curve->X);
+    fp2_add(&twoC, &inverses[2], &inverses[2]);
+    fp2_add(&a24, &a, &twoC);
+    fp2_add(&inverses[3], &twoC, &twoC);
+    fp2_batched_inv(inverses, 4);
 
+    fp2_51to64(&P->x, &PQ->P.X);
+    fp2_51to64(&P1->x, &basis->P.X);
+    fp2_mul(&P->x, &P->x, &inverses[0]);
+    fp2_mul(&P1->x, &P1->x, &inverses[1]);
+    fp2_mul(&a, &a, &inverses[2]);
+    fp2_mul(&a24, &a24, &inverses[3]);
+    fp2_64to51(A, &a);
+    fp2_64to51(A24, &a24);
+    fp2_64to51(&PQ->P.X, &P->x);
+    fp2_64to51(&basis->P.X, &P1->x);
     fp2_51_set_one(&PQ->P.Z);
     fp2_51_set_one(&basis->P.Z);
-    fp2_51_mul(&PQ->P.X, &PQ->P.X, &inverses[0]);
-    fp2_51_mul(&basis->P.X, &basis->P.X, &inverses[1]);
-    fp2_51_mul(A, &curve->X, &inverses[2]);
-    fp2_51_mul(A24, A24, &inverses[3]);
-    fp2_51_normalize(A);
-    fp2_51_normalize(A24);
 
-    fp2_51_copy(&P->x, &PQ->P.X);
-    fp2_51_copy(&Q->x, &PQ->Q.X);
-    fp2_51_copy(&Q->z, &PQ->Q.Z);
-    fp2_51_set_one(&P->z);
-    recover_y51(&P->y, &P->x, A);
-    lift_second_point_51(Q, P, &PQ->PmQ, A);
-
-    fp2_51_copy(&P1->x, &basis->P.X);
-    fp2_51_copy(&P2->x, &basis->Q.X);
-    fp2_51_copy(&P2->z, &basis->Q.Z);
-    fp2_51_set_one(&P1->z);
-    recover_y51(&P1->y, &P1->x, A);
-    lift_second_point_51(P2, P1, &basis->PmQ, A);
+    fp2_51to64(&Q->x, &PQ->Q.X);
+    fp2_51to64(&Q->z, &PQ->Q.Z);
+    fp2_set_one(&P->z);
+    recover_y64(&P->y, &P->x, &a);
+    lift_second_point_51(Q, P, &PQ->PmQ, &a);
+    fp2_51to64(&P2->x, &basis->Q.X);
+    fp2_51to64(&P2->z, &basis->Q.Z);
+    fp2_set_one(&P1->z);
+    recover_y64(&P1->y, &P1->x, &a);
+    lift_second_point_51(P2, P1, &basis->PmQ, &a);
 }
 
 static void
@@ -1188,7 +1057,8 @@ prepare_pairing_input_51(dlog_pairing_input_t *in,
                          ec_basis_51t *basis,
                          ec_point_51t *curve)
 {
-    jac_point_51t temp;
+    jac_point_t temp;
+    ec_curve_t curve64 = {0};
 
     lift_two_bases_51(&in->source_xy[0],
                       &in->source_xy[1],
@@ -1200,19 +1070,22 @@ prepare_pairing_input_51(dlog_pairing_input_t *in,
                       &in->A51,
                       &in->A2451);
 
+    fp2_51to64(&curve64.A, &in->A51);
+    fp2_set_one(&curve64.C);
+
     // Build the nine x-only points consumed by dlog_jobs:
     // P,Q,P1,P2, P-Q, P-P1, P1-Q, P-P2, P2-Q.
-    jac_neg_51(&temp, &in->target_xy[0]);
-    ADD_51(&temp, &temp, &in->source_xy[0], &in->A51);
+    jac_neg(&temp, &in->target_xy[0]);
+    ADD(&temp, &temp, &in->source_xy[0], &curve64);
     jac_to_xz_51(&in->point51[DLOG_POINT_PMP1], &temp);
-    jac_neg_51(&temp, &in->target_xy[1]);
-    ADD_51(&temp, &temp, &in->source_xy[0], &in->A51);
+    jac_neg(&temp, &in->target_xy[1]);
+    ADD(&temp, &temp, &in->source_xy[0], &curve64);
     jac_to_xz_51(&in->point51[DLOG_POINT_PMP2], &temp);
-    jac_neg_51(&temp, &in->source_xy[1]);
-    ADD_51(&temp, &temp, &in->target_xy[0], &in->A51);
+    jac_neg(&temp, &in->source_xy[1]);
+    ADD(&temp, &temp, &in->target_xy[0], &curve64);
     jac_to_xz_51(&in->point51[DLOG_POINT_P1MQ], &temp);
-    jac_neg_51(&temp, &in->source_xy[1]);
-    ADD_51(&temp, &temp, &in->target_xy[1], &in->A51);
+    jac_neg(&temp, &in->source_xy[1]);
+    ADD(&temp, &temp, &in->target_xy[1], &curve64);
     jac_to_xz_51(&in->point51[DLOG_POINT_P2MQ], &temp);
 
     in->point51[DLOG_POINT_P] = PQ->P;
@@ -1470,41 +1343,27 @@ finish_tate_pairings(fp2_51t pairings[5],
                      const dlog_pairing_input_t *in,
                      bool five_only)
 {
-    fp2_51t numerator[5];
-    fp2_51t denominator[5];
+    fp2_t numerator[5], denominator[5], n, d, x, z, cn, cd;
     fp2_51t lanes[8];
     vfp2_t packed;
 
     for (int i = 0; i < 5; i++) {
-        fp2_51t monodromy_denominator;
-        fp2_51t conjugate_numerator;
-        fp2_51t conjugate_denominator;
-        fp2_51t negative;
-
-        fp2_51_mul(&monodromy_denominator,
-                   &nP[i].X,
-                   &in->point51[tate_jobs[i].q_idx].Z);
-
-        conjugate_numerator = QnP[i].Z;
-        fp2_51_neg(&negative, &QnP[i].Z);
-        memcpy(conjugate_numerator.im, negative.im, sizeof(fp51_t));
-
-        conjugate_denominator = monodromy_denominator;
-        fp2_51_neg(&negative, &monodromy_denominator);
-        memcpy(conjugate_denominator.im, negative.im, sizeof(fp51_t));
-
+        fp2_51to64(&x, &nP[i].X);
+        fp2_51to64(&z, &in->point51[tate_jobs[i].q_idx].Z);
+        fp2_mul(&d, &x, &z);
+        fp2_51to64(&n, &QnP[i].Z);
+        cn = n;
+        cd = d;
+        fp_neg(&cn.im, &cn.im);
+        fp_neg(&cd.im, &cd.im);
         // For f=N/D, f^(p-1)=conj(N)*D/(conj(D)*N).
-        fp2_51_mul(&numerator[i],
-                   &conjugate_numerator,
-                   &monodromy_denominator);
-        fp2_51_mul(&denominator[i],
-                   &conjugate_denominator,
-                   &QnP[i].Z);
+        fp2_mul(&numerator[i], &cn, &d);
+        fp2_mul(&denominator[i], &cd, &n);
     }
-
-    fp2_51_batched_inv(denominator, 5);
+    fp2_batched_inv(denominator, 5);
     for (int i = 0; i < 5; i++) {
-        fp2_51_mul(&lanes[i], &numerator[i], &denominator[i]);
+        fp2_mul(&numerator[i], &numerator[i], &denominator[i]);
+        fp2_64to51(&lanes[i], &numerator[i]);
     }
     for (int i = 5; i < 8; i++) {
         fp2_51_set_one(&lanes[i]);
@@ -1565,23 +1424,24 @@ assemble_pairings_51(fp2_51t w[5],
                      const ec_point_51t nQ[5],
                      const dlog_pairing_input_t *in)
 {
-    fp2_51t num[5];
-    fp2_51t den[5];
+    fp2_t num[5], den[5], x, z, den0, den1;
 
     for (int i = 0; i < 5; i++) {
-        fp2_51t den0;
-        fp2_51t den1;
-
-        fp2_51_mul(&den0, &nP[i].X, &in->point51[dlog_pair_q[i]].Z);
-        fp2_51_mul(&den1, &nQ[i].X, &in->point51[dlog_pair_p[i]].Z);
-        fp2_51_mul(&num[i], &QnP[i].Z, &den1); // N = num0 * den1
-        fp2_51_mul(&den[i], &den0, &PnQ[i].Z); // D = den0 * num1
+        fp2_51to64(&x, &nP[i].X);
+        fp2_51to64(&z, &in->point51[dlog_pair_q[i]].Z);
+        fp2_mul(&den0, &x, &z);
+        fp2_51to64(&x, &nQ[i].X);
+        fp2_51to64(&z, &in->point51[dlog_pair_p[i]].Z);
+        fp2_mul(&den1, &x, &z);
+        fp2_51to64(&z, &QnP[i].Z);
+        fp2_mul(&num[i], &z, &den1);
+        fp2_51to64(&z, &PnQ[i].Z);
+        fp2_mul(&den[i], &den0, &z);
     }
-
-    // One batch inversion completes the five Weil ratios w[i] = N_i / D_i.
-    fp2_51_batched_inv(den, 5);
+    fp2_batched_inv(den, 5);
     for (int i = 0; i < 5; i++) {
-        fp2_51_mul(&w[i], &num[i], &den[i]);
+        fp2_mul(&num[i], &num[i], &den[i]);
+        fp2_64to51(&w[i], &num[i]);
     }
 }
 
@@ -1624,23 +1484,23 @@ dlog_pairing_parallel_51(fp2_51t w[5],
 }
 
 static void
-normalize_jacobian_points_51(jac_point_51t points[2])
+normalize_jacobian_points64(jac_point_t points[2])
 {
-    fp2_51t inverse_z[2];
+    fp2_t inverse_z[2];
 
     inverse_z[0] = points[0].z;
     inverse_z[1] = points[1].z;
-    fp2_51_batched_inv(inverse_z, 2);
+    fp2_batched_inv(inverse_z, 2);
 
     for (int point = 0; point < 2; point++) {
-        fp2_51t inverse_z2;
-        fp2_51t inverse_z3;
+        fp2_t inverse_z2;
+        fp2_t inverse_z3;
 
-        fp2_51_sqr(&inverse_z2, &inverse_z[point]);
-        fp2_51_mul(&inverse_z3, &inverse_z2, &inverse_z[point]);
-        fp2_51_mul(&points[point].x, &points[point].x, &inverse_z2);
-        fp2_51_mul(&points[point].y, &points[point].y, &inverse_z3);
-        fp2_51_set_one(&points[point].z);
+        fp2_sqr(&inverse_z2, &inverse_z[point]);
+        fp2_mul(&inverse_z3, &inverse_z2, &inverse_z[point]);
+        fp2_mul(&points[point].x, &points[point].x, &inverse_z2);
+        fp2_mul(&points[point].y, &points[point].y, &inverse_z3);
+        fp2_set_one(&points[point].z);
     }
 }
 
@@ -1679,14 +1539,18 @@ recover_tate_coordinates(digit_t *scalarP1,
     fp8_51 lifted_x;
     fp8_51 lifted_y;
     fp8_51 lifted_z;
-    jac_point_51t source_affine[2] = {
+    jac_point_t source_affine[2] = {
         input->source_xy[0],
         input->source_xy[1]
     };
-    jac_point_51t anchor[2];
-    jac_point_51t step[2];
-    jac_point_51t delta[2];
+    jac_point_t anchor[2];
+    jac_point_t step[2];
+    jac_point_t delta[2];
     uint64_t stage_start;
+    ec_curve_t curve64 = {0};
+
+    fp2_51to64(&curve64.A, &input->A51);
+    fp2_set_one(&curve64.C);
 
     if (params->recovery_order <= 1) {
         return true;
@@ -1701,7 +1565,7 @@ recover_tate_coordinates(digit_t *scalarP1,
     }
 
     stage_start = profile != NULL ? (uint64_t)cpucycles() : 0;
-    normalize_jacobian_points_51(source_affine);
+    normalize_jacobian_points64(source_affine);
 
     // Compute each reduced-coordinate anchor and its +P neighbour in one
     // four-way xDBLMUL.  The neighbouring x-coordinate fixes the y sign when
@@ -1735,11 +1599,11 @@ recover_tate_coordinates(digit_t *scalarP1,
     }
 
     for (int lane = 0; lane < 4; lane++) {
-        packed_value[lane] = source_affine[0].x;
+        fp2_64to51(&packed_value[lane], &source_affine[0].x);
     }
     fp2_pack_4x2x1w_51(&packed_base_x, packed_value);
     for (int lane = 0; lane < 4; lane++) {
-        packed_value[lane] = source_affine[0].y;
+        fp2_64to51(&packed_value[lane], &source_affine[0].y);
     }
     fp2_pack_4x2x1w_51(&packed_base_y, packed_value);
     packed_value[0] = anchor_x[0].X;
@@ -1777,14 +1641,14 @@ recover_tate_coordinates(digit_t *scalarP1,
                                       &packed_next_z,
                                       &packed_A);
     fp2_unpack_4x2x1w_51(packed_value, &lifted_x);
-    anchor[0].x = packed_value[0];
-    anchor[1].x = packed_value[2];
+    fp2_51to64(&anchor[0].x, &packed_value[0]);
+    fp2_51to64(&anchor[1].x, &packed_value[2]);
     fp2_unpack_4x2x1w_51(packed_value, &lifted_y);
-    anchor[0].y = packed_value[0];
-    anchor[1].y = packed_value[2];
+    fp2_51to64(&anchor[0].y, &packed_value[0]);
+    fp2_51to64(&anchor[1].y, &packed_value[2]);
     fp2_unpack_4x2x1w_51(packed_value, &lifted_z);
-    anchor[0].z = packed_value[0];
-    anchor[1].z = packed_value[2];
+    fp2_51to64(&anchor[0].z, &packed_value[0]);
+    fp2_51to64(&anchor[1].z, &packed_value[2]);
     if (profile != NULL) {
         profile->recovery_anchor = (uint64_t)cpucycles() - stage_start;
         stage_start = (uint64_t)cpucycles();
@@ -1817,15 +1681,15 @@ recover_tate_coordinates(digit_t *scalarP1,
                      &C24[0],
                      &C24[0]);
 
-    packed_value[0] = source_affine[0].x;
-    packed_value[1] = source_affine[1].x;
-    packed_value[2] = source_affine[0].x;
-    packed_value[3] = source_affine[1].x;
+    fp2_64to51(&packed_value[0], &source_affine[0].x);
+    fp2_64to51(&packed_value[1], &source_affine[1].x);
+    fp2_64to51(&packed_value[2], &source_affine[0].x);
+    fp2_64to51(&packed_value[3], &source_affine[1].x);
     fp2_pack_4x2x1w_51(&packed_base_x, packed_value);
-    packed_value[0] = source_affine[0].y;
-    packed_value[1] = source_affine[1].y;
-    packed_value[2] = source_affine[0].y;
-    packed_value[3] = source_affine[1].y;
+    fp2_64to51(&packed_value[0], &source_affine[0].y);
+    fp2_64to51(&packed_value[1], &source_affine[1].y);
+    fp2_64to51(&packed_value[2], &source_affine[0].y);
+    fp2_64to51(&packed_value[3], &source_affine[1].y);
     fp2_pack_4x2x1w_51(&packed_base_y, packed_value);
     for (int lane = 0; lane < 4; lane++) {
         packed_value[lane] = step_x[lane].X;
@@ -1854,48 +1718,48 @@ recover_tate_coordinates(digit_t *scalarP1,
                                       &packed_next_z,
                                       &packed_A);
     fp2_unpack_4x2x1w_51(packed_value, &lifted_x);
-    step[0].x = packed_value[0];
-    step[1].x = packed_value[1];
+    fp2_51to64(&step[0].x, &packed_value[0]);
+    fp2_51to64(&step[1].x, &packed_value[1]);
     fp2_unpack_4x2x1w_51(packed_value, &lifted_y);
-    step[0].y = packed_value[0];
-    step[1].y = packed_value[1];
+    fp2_51to64(&step[0].y, &packed_value[0]);
+    fp2_51to64(&step[1].y, &packed_value[1]);
     fp2_unpack_4x2x1w_51(packed_value, &lifted_z);
-    step[0].z = packed_value[0];
-    step[1].z = packed_value[1];
+    fp2_51to64(&step[0].z, &packed_value[0]);
+    fp2_51to64(&step[1].z, &packed_value[1]);
     if (profile != NULL) {
         profile->recovery_steps = (uint64_t)cpucycles() - stage_start;
         stage_start = (uint64_t)cpucycles();
     }
 
     {
-        jac_point_51t positive_target[2] = {
+        jac_point_t positive_target[2] = {
             input->target_xy[0],
             input->target_xy[1]
         };
-        jac_point_51t negative_target[2];
+        jac_point_t negative_target[2];
         bool orientation_found = false;
 
-        jac_neg_51(&negative_target[0], &positive_target[0]);
-        jac_neg_51(&negative_target[1], &positive_target[1]);
+        jac_neg(&negative_target[0], &positive_target[0]);
+        jac_neg(&negative_target[1], &positive_target[1]);
         for (int sign = 0; sign < 2 && !orientation_found; sign++) {
             bool valid = true;
 
             for (int target = 0; target < 2; target++) {
-                const jac_point_51t *oriented_target =
+                const jac_point_t *oriented_target =
                     sign == 0 ? &positive_target[target] : &negative_target[target];
-                jac_point_51t negative_anchor;
-                jac_point_51t multiple;
+                jac_point_t negative_anchor;
+                jac_point_t multiple;
 
-                jac_neg_51(&negative_anchor, &anchor[target]);
-                ADD_51(&delta[target], oriented_target, &negative_anchor, &input->A51);
-                jac_point_51t triple;
+                jac_neg(&negative_anchor, &anchor[target]);
+                ADD(&delta[target], oriented_target, &negative_anchor, &curve64);
+                jac_point_t triple;
 
-                DBL_51(&multiple, &delta[target], &input->A51);
-                ADD_51(&triple, &multiple, &delta[target], &input->A51);
-                DBL_51(&multiple, &triple, &input->A51);
-                ADD_51(&multiple, &multiple, &triple, &input->A51);
-                valid &= fp2_51_is_zero(&multiple.x) &&
-                         fp2_51_is_zero(&multiple.z);
+                DBL(&multiple, &delta[target], &curve64);
+                ADD(&triple, &multiple, &delta[target], &curve64);
+                DBL(&multiple, &triple, &curve64);
+                ADD(&multiple, &multiple, &triple, &curve64);
+                valid &= fp2_is_zero(&multiple.x) &&
+                         fp2_is_zero(&multiple.z);
             }
             orientation_found = valid;
         }
@@ -1906,7 +1770,7 @@ recover_tate_coordinates(digit_t *scalarP1,
 
     {
         dlog_pairing_input_t recovery_input;
-        jac_point_51t temp;
+        jac_point_t temp;
         ec_point_51t recovery_QnP[5];
         ec_point_51t recovery_nP[5];
         ec_point_51t recovery_PnQ[5];
@@ -1931,20 +1795,20 @@ recover_tate_coordinates(digit_t *scalarP1,
         jac_to_xz_51(&recovery_input.point51[DLOG_POINT_P1], &delta[0]);
         jac_to_xz_51(&recovery_input.point51[DLOG_POINT_P2], &delta[1]);
 
-        jac_neg_51(&temp, &step[1]);
-        ADD_51(&temp, &temp, &step[0], &input->A51);
+        jac_neg(&temp, &step[1]);
+        ADD(&temp, &temp, &step[0], &curve64);
         jac_to_xz_51(&recovery_input.point51[DLOG_POINT_PMQ], &temp);
-        jac_neg_51(&temp, &delta[0]);
-        ADD_51(&temp, &temp, &step[0], &input->A51);
+        jac_neg(&temp, &delta[0]);
+        ADD(&temp, &temp, &step[0], &curve64);
         jac_to_xz_51(&recovery_input.point51[DLOG_POINT_PMP1], &temp);
-        jac_neg_51(&temp, &step[1]);
-        ADD_51(&temp, &temp, &delta[0], &input->A51);
+        jac_neg(&temp, &step[1]);
+        ADD(&temp, &temp, &delta[0], &curve64);
         jac_to_xz_51(&recovery_input.point51[DLOG_POINT_P1MQ], &temp);
-        jac_neg_51(&temp, &delta[1]);
-        ADD_51(&temp, &temp, &step[0], &input->A51);
+        jac_neg(&temp, &delta[1]);
+        ADD(&temp, &temp, &step[0], &curve64);
         jac_to_xz_51(&recovery_input.point51[DLOG_POINT_PMP2], &temp);
-        jac_neg_51(&temp, &step[1]);
-        ADD_51(&temp, &temp, &delta[1], &input->A51);
+        jac_neg(&temp, &step[1]);
+        ADD(&temp, &temp, &delta[1], &curve64);
         jac_to_xz_51(&recovery_input.point51[DLOG_POINT_P2MQ], &temp);
 
         normalize_points_i_51(recovery_input.point51,

@@ -1,7 +1,13 @@
 # P431 RADIX-51 GF Experiments
 
-This backend is GF-only and experimental.  It does not change the production
-RADIX-51 EC, HD, or protocol paths.
+Current integration: the production radix-51 vector path uses the shared
+`src/gf/asm/poke_lvl1` scalar kernels. Scalar calculation blocks operate on
+`fp_t`/`fp2_t`; `fp2_r51_vec.c` retains the vector layout conversions and
+boundary operations. The local scalar `fp2_51.c` and modarith sources were
+removed. The experiment log below describes the earlier GF-only work.
+
+The original experiment was GF-only and did not change the production
+RADIX-51 EC, HD, or protocol paths at that time.
 
 ## Method
 

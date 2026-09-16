@@ -6089,38 +6089,48 @@ main(int argc, char **argv)
 void
 bench_fp2_51_sqrt(fp2_51t *x)
 {
-    fp2_51_sqrt(x);
+    fp2_t a;
+    fp2_51to64(&a, x);
+    fp2_sqrt(&a);
+    fp2_64to51(x, &a);
 }
 
 void
 bench_recover_y51(fp2_51t *y, const fp2_51t *x, const fp2_51t *A)
 {
-    fp2_51t t0;
-
-    fp2_51_sqr(&t0, x);
-    fp2_51_mul(y, &t0, A);
-    fp2_51_add(y, y, x);
-    fp2_51_mul(&t0, &t0, x);
-    fp2_51_add(y, y, &t0);
-    fp2_51_sqrt(y);
+    fp2_t a, xx, r, t;
+    fp2_51to64(&a, A);
+    fp2_51to64(&xx, x);
+    fp2_sqr(&t, &xx);
+    fp2_mul(&r, &t, &a);
+    fp2_add(&r, &r, &xx);
+    fp2_mul(&t, &t, &xx);
+    fp2_add(&r, &r, &t);
+    fp2_sqrt(&r);
+    fp2_64to51(y, &r);
 }
 
 void
 bench_rhs51(fp2_51t *rhs, const fp2_51t *x, const fp2_51t *A)
 {
-    fp2_51t t0;
-
-    fp2_51_sqr(&t0, x);
-    fp2_51_mul(rhs, &t0, A);
-    fp2_51_add(rhs, rhs, x);
-    fp2_51_mul(&t0, &t0, x);
-    fp2_51_add(rhs, rhs, &t0);
+    fp2_t a, xx, r, t;
+    fp2_51to64(&a, A);
+    fp2_51to64(&xx, x);
+    fp2_sqr(&t, &xx);
+    fp2_mul(&r, &t, &a);
+    fp2_add(&r, &r, &xx);
+    fp2_mul(&t, &t, &xx);
+    fp2_add(&r, &r, &t);
+    fp2_64to51(rhs, &r);
 }
 
 void
 bench_fp2_51_square(fp2_51t *out, const fp2_51t *in)
 {
-    fp2_51_sqr(out, in);
+    fp2_t a;
+    fp2_51to64(&a, in);
+    fp2_sqr(&a, &a);
+    fp2_64to51(out, &a);
 }
 
 #undef bench_fn_t

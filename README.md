@@ -31,6 +31,7 @@ implementation, and optional instrumented reference profiler:
 ```text
 build-ref/          uninstrumented reference build and KAT generators
 build-opt/          selected vector backends, optimized KATs, and benchmarks
+build-asm/          scalar x64 field assembly with reference C upper layers
 build-ref-profile/  optional instrumented lvl1 reference profiler
 ```
 
@@ -47,6 +48,28 @@ cmake -S . -B build-ref \
 cmake --build build-ref
 ```
 
+### Scalar x64 assembly build
+
+The `asm` backend supports all three POKE levels on Linux x86-64 with BMI2
+and ADX. It replaces the Fp/Fp2 arithmetic kernels and reuses the reference
+C upper layers. Select `POKE_MATCHED_BASELINE=ON` to use `poke_modified.c`:
+
+```bash
+cmake -S . -B build-asm \
+  -DCMAKE_C_COMPILER=clang \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DPOKE_BUILD_TYPE=asm \
+  -DPOKE_ACTIVE_VARIANTS="poke_lvl1;poke_lvl3;poke_lvl5" \
+  -DPOKE_MATCHED_BASELINE=ON
+cmake --build build-asm -j
+ctest --test-dir build-asm --output-on-failure
+```
+
+See [the assembly backend notes](src/gf/asm/README.md) for arithmetic
+contracts, generated sources, tests, and field benchmarks. Publication
+measurements must be collected on native Linux; WSL runs are development
+checks only.
+
 ### Optimized build
 
 `POKE_BUILD_TYPE=opt` builds lvl3/lvl5 with `r51p648`/`r51p863` and selects
@@ -62,6 +85,11 @@ cmake -S . -B build-opt \
   -DPOKE_ACTIVE_VARIANTS="poke_lvl1;poke_lvl3;poke_lvl5"
 cmake --build build-opt
 ```
+
+The three RADIX-51 backends use the same scalar BMI2/ADX kernels as `asm`.
+Scalar calculation blocks use `fp_t`/`fp2_t`; RADIX-51 conversion is confined
+to vector boundaries. Their former local scalar/modarith implementations
+have been removed. See [the shared backend notes](src/gf/asm/README.md).
 
 Use `-DPOKE_OPT_LVL1_BACKEND=r52p431` instead when comparing against the
 RADIX-52 lvl1 backend. Reconfigure and rebuild after changing this selector;

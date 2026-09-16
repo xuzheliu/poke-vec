@@ -371,7 +371,14 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
         get_channel_8x1w((&den[7])->im, &(&detv)->im, physical_channel);
     }
     // Scalar island: invert z_i and det_i together, then return to packed rows.
-    fp2_51_batched_inv(den, 8);
+    fp2_t inverse[8];
+    for (int i = 0; i < 8; i++) {
+        fp2_51to64(&inverse[i], &den[i]);
+    }
+    fp2_batched_inv(inverse, 8);
+    for (int i = 0; i < 8; i++) {
+        fp2_64to51(&den[i], &inverse[i]);
+    }
 
     // q0 = (x*u)*det^-1 | (u*z)*det^-1.
     for (int i = 0; i < FP51_LIMBS; i++) {

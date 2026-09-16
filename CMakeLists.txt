@@ -39,12 +39,23 @@ endif()
 if (NOT DEFINED POKE_BUILD_TYPE)
     set(POKE_BUILD_TYPE "ref")
 endif()
-set(POKE_BUILD_TYPE "${POKE_BUILD_TYPE}" CACHE STRING "Implementation family: ref, opt, r52p431, broadwell, r51p431, r51p648, or r51p863.")
-set_property(CACHE POKE_BUILD_TYPE PROPERTY STRINGS ref opt r52p431 broadwell r51p431 r51p648 r51p863)
-set(POKE_SUPPORTED_BUILD_TYPES ref opt r52p431 broadwell r51p431 r51p648 r51p863)
+set(POKE_BUILD_TYPE "${POKE_BUILD_TYPE}" CACHE STRING "Implementation family: ref, opt, asm, r52p431, broadwell, r51p431, r51p648, or r51p863.")
+set_property(CACHE POKE_BUILD_TYPE PROPERTY STRINGS ref opt asm r52p431 broadwell r51p431 r51p648 r51p863)
+set(POKE_SUPPORTED_BUILD_TYPES ref opt asm r52p431 broadwell r51p431 r51p648 r51p863)
 list(FIND POKE_SUPPORTED_BUILD_TYPES ${POKE_BUILD_TYPE} POKE_BUILD_TYPE_INDEX)
 if(POKE_BUILD_TYPE_INDEX EQUAL -1)
     message(FATAL_ERROR "Unsupported POKE_BUILD_TYPE '${POKE_BUILD_TYPE}'. Supported types: ${POKE_SUPPORTED_BUILD_TYPES}")
+endif()
+if(POKE_BUILD_TYPE MATCHES "^(asm|opt|r51p431|r51p648|r51p863)$" OR
+   POKE_LVL1_GF_BACKEND STREQUAL "r51p431")
+    if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux" OR
+       NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
+        message(FATAL_ERROR "The scalar assembly backend requires Linux x86-64 (SysV ABI), BMI2 and ADX")
+    endif()
+    if(POKE_BUILD_TYPE STREQUAL "asm" AND NOT POKE_LVL1_GF_BACKEND STREQUAL "fiat64")
+        message(FATAL_ERROR "asm uses its own saturated 64-bit GF backend; set POKE_LVL1_GF_BACKEND=fiat64")
+    endif()
+    enable_language(ASM)
 endif()
 if(POKE_BUILD_TYPE STREQUAL "r51p431" AND NOT POKE_LVL1_GF_BACKEND STREQUAL "r51p431")
     message(STATUS "POKE_BUILD_TYPE=r51p431 selects POKE_LVL1_GF_BACKEND=r51p431")
@@ -58,7 +69,8 @@ if(POKE_BUILD_TYPE STREQUAL "opt" AND
     set(POKE_LVL1_GF_BACKEND "r51p431" CACHE STRING
         "POKE lvl1 scalar GF backend: fiat64, modarith52, or r51p431." FORCE)
 endif()
-if(POKE_COMPONENT_PROFILE AND POKE_BUILD_TYPE STREQUAL "ref" AND
+if(POKE_COMPONENT_PROFILE AND
+   (POKE_BUILD_TYPE STREQUAL "ref" OR POKE_BUILD_TYPE STREQUAL "asm") AND
    NOT POKE_MATCHED_BASELINE)
     message(FATAL_ERROR
         "POKE_COMPONENT_PROFILE with the scalar reference build requires POKE_MATCHED_BASELINE=ON")
@@ -72,7 +84,7 @@ if(POKE_BUILD_TYPE STREQUAL "opt" AND
 endif()
 
 set(POKE_SUPPORTED_VARIANTS poke_lvl1 poke_lvl3 poke_lvl5 inke_lvl1 inke_lvl3 inke_lvl5)
-if(POKE_BUILD_TYPE STREQUAL "ref" OR POKE_BUILD_TYPE STREQUAL "opt")
+if(POKE_BUILD_TYPE STREQUAL "ref" OR POKE_BUILD_TYPE STREQUAL "opt" OR POKE_BUILD_TYPE STREQUAL "asm")
     set(POKE_DEFAULT_ACTIVE_VARIANTS "poke_lvl1;poke_lvl3;poke_lvl5")
 else()
     set(POKE_DEFAULT_ACTIVE_VARIANTS "poke_lvl1")
@@ -88,6 +100,13 @@ foreach(SVARIANT ${POKE_ACTIVE_VARIANTS})
         message(FATAL_ERROR "Unsupported variant '${SVARIANT}'. Supported variants: ${POKE_SUPPORTED_VARIANTS}")
     endif()
 endforeach()
+if(POKE_BUILD_TYPE STREQUAL "asm")
+    foreach(SVARIANT ${POKE_ACTIVE_VARIANTS})
+        if(NOT SVARIANT MATCHES "^poke_lvl[135]$")
+            message(FATAL_ERROR "POKE_BUILD_TYPE=asm supports poke_lvl1, poke_lvl3 and poke_lvl5")
+        endif()
+    endforeach()
+endif()
 list(FIND POKE_ACTIVE_VARIANTS poke_lvl1 POKE_LVL1_ACTIVE_INDEX)
 if(POKE_COMPONENT_PROFILE AND POKE_BUILD_TYPE STREQUAL "opt" AND
    NOT POKE_OPT_LVL1_BACKEND STREQUAL "r51p431" AND

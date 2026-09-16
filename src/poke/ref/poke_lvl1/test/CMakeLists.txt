@@ -103,6 +103,9 @@ if(NOT MSVC)
     else()
         set(POKE_BENCH_IMPL scalar_public)
     endif()
+    if(POKE_BUILD_TYPE STREQUAL "asm")
+        set(POKE_BENCH_IMPL "asm_${POKE_BENCH_IMPL}")
+    endif()
     target_compile_definitions(${POKE_VECTOR_BENEFIT_BENCH} PRIVATE
         POKE_BENCH_IMPL="${POKE_BENCH_IMPL}"
         POKE_BENCH_LEVEL="${SVARIANT_LOWER}")
