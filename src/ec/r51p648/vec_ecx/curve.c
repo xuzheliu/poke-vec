@@ -81,111 +81,6 @@ ec_point_51_normalize_boundary(ec_point_51t *P)
     fp2_51_normalize_boundary(&P->Z);
 }
 
-static void
-xDBL_E0_51(ec_point_51t *Q, const ec_point_51t *P);
-
-static __mmask8
-fp8_4x2_slot_mask(unsigned mask4)
-{
-    unsigned mask8 = 0;
-
-    mask8 |= (0u - ((mask4 >> 0) & 1u)) & 0xc0u;
-    mask8 |= (0u - ((mask4 >> 1) & 1u)) & 0x30u;
-    mask8 |= (0u - ((mask4 >> 2) & 1u)) & 0x0cu;
-    mask8 |= (0u - ((mask4 >> 3) & 1u)) & 0x03u;
-    return (__mmask8)mask8;
-}
-
-static unsigned
-fp8_4x2_e0_dbl_mask(const fp8_51 *A24plus, const fp8_51 *C24)
-{
-    unsigned mask = 0;
-
-    for (unsigned lane = 0; lane < 4; lane++) {
-        fp2_51t A, C;
-
-        {
-            // Extract fp2 slot lane from the preceding 4x2x1w result (im | re per slot).
-            const int re_lane = 6 - 2 * (int)(lane);
-            const int im_lane = re_lane + 1;
-            get_channel_8x1w((&A)->re, (A24plus), re_lane);
-            get_channel_8x1w((&A)->im, (A24plus), im_lane);
-        }
-        {
-            // Extract fp2 slot lane from the preceding 4x2x1w result (im | re per slot).
-            const int re_lane = 6 - 2 * (int)(lane);
-            const int im_lane = re_lane + 1;
-            get_channel_8x1w((&C)->re, (C24), re_lane);
-            get_channel_8x1w((&C)->im, (C24), im_lane);
-        }
-        if (fp2_51_is_a0_a24_pair(&A, &C)) {
-            mask |= 1u << lane;
-        }
-    }
-    return mask;
-}
-
-static void
-fp8_4x2_select_slots(fp8_51 *out,
-                     const fp8_51 *generic,
-                     const fp8_51 *e0,
-                     unsigned mask4)
-{
-    const __mmask8 mask8 = fp8_4x2_slot_mask(mask4);
-
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        out->limb[i] = VMBLEND(mask8, generic->limb[i], e0->limb[i]);
-    }
-}
-
-static void
-xDBL_E0_4x2x1x1w(fp8_51 *QX,
-                 fp8_51 *QZ,
-                 const fp8_51 *PX,
-                 const fp8_51 *PZ)
-{
-    ec_point_51t lane[4];
-
-    for (unsigned i = 0; i < 4; i++) {
-        {
-            // Extract fp2 slot i from the preceding 4x2x1w result (im | re per slot).
-            const int re_lane = 6 - 2 * (int)(i);
-            const int im_lane = re_lane + 1;
-            get_channel_8x1w((&lane[i].X)->re, (PX), re_lane);
-            get_channel_8x1w((&lane[i].X)->im, (PX), im_lane);
-        }
-        {
-            // Extract fp2 slot i from the preceding 4x2x1w result (im | re per slot).
-            const int re_lane = 6 - 2 * (int)(i);
-            const int im_lane = re_lane + 1;
-            get_channel_8x1w((&lane[i].Z)->re, (PZ), re_lane);
-            get_channel_8x1w((&lane[i].Z)->im, (PZ), im_lane);
-        }
-        ec_point_51_normalize_boundary(&lane[i]);
-        xDBL_E0_51(&lane[i], &lane[i]);
-    }
-    {
-        // Pack four fp2 values for the next 4x2x1w kernel:
-        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
-        for (int i = 0; i < FP51_LIMBS; i++) {
-            (QX)->limb[i] = VSET((&lane[0].X)->im[i], (&lane[0].X)->re[i],
-                                      (&lane[1].X)->im[i], (&lane[1].X)->re[i],
-                                      (&lane[2].X)->im[i], (&lane[2].X)->re[i],
-                                      (&lane[3].X)->im[i], (&lane[3].X)->re[i]);
-        }
-    }
-    {
-        // Pack four fp2 values for the next 4x2x1w kernel:
-        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
-        for (int i = 0; i < FP51_LIMBS; i++) {
-            (QZ)->limb[i] = VSET((&lane[0].Z)->im[i], (&lane[0].Z)->re[i],
-                                      (&lane[1].Z)->im[i], (&lane[1].Z)->re[i],
-                                      (&lane[2].Z)->im[i], (&lane[2].Z)->re[i],
-                                      (&lane[3].Z)->im[i], (&lane[3].Z)->re[i]);
-        }
-    }
-}
-
 // -----------------------------------------------------------------------------
 // 64-bit-word scalar bit accessor (little-endian words)
 static inline digit_t scalar_getbit_64(const digit_t k[NWORDS_ORDER], unsigned i)
@@ -200,12 +95,13 @@ static inline digit_t scalar_getbit_64(const digit_t k[NWORDS_ORDER], unsigned i
 // pack_fp2_4x2x1_local: lanes 7..0 = < P0.im | P0.re | P1.im | P1.re | P2.im | P2.re | P3.im | P3.re >.
 // This path intentionally uses the fp2_*_4x2x1w primitive family, whose fp8_51
 // ABI stores real parts in even lanes and imaginary parts in odd lanes.
+// The projective formula covers A=0 too; no scalar E0 rescaling is needed.
+// Inputs are carried and below 2p; outputs remain below 2p.
 void xDBL_4x2x1x1w(fp8_51 *QX, fp8_51 *QZ,
                    const fp8_51 *PX, const fp8_51 *PZ,
                    const fp8_51 *A24, const fp8_51 *C24)
 {
     fp8_51 t0, t1, t2, t3;
-    const unsigned e0_dbl_mask = fp8_4x2_e0_dbl_mask(A24, C24);
 
     fp2_add_4x2x1w_raw(&t0, PX, PZ);     // t0 = X+Z [4p], consumed by sqr
     fp2_sub_4x2x1w_add2p(&t1, PX, PZ);   // t1 = X-Z [4p], consumed by sqr
@@ -217,13 +113,6 @@ void xDBL_4x2x1x1w(fp8_51 *QX, fp8_51 *QZ,
     fp2_mul_4x2x1w(&t3, A24, &t2);       // t3 = A24*[(X+Z)^2-(X-Z)^2] [2p]
     fp2_add_4x2x1w_raw(&t3, &t3, QZ);    // t3 = A24*t2 + C24*(X-Z)^2 [4p], consumed by mul
     fp2_mul_4x2x1w(QZ, &t3, &t2);        // QZ = (A24*t2+C24*(X-Z)^2)*t2 [2p]
-    if (e0_dbl_mask != 0) {
-        fp8_51 e0X, e0Z;
-
-        xDBL_E0_4x2x1x1w(&e0X, &e0Z, PX, PZ);
-        fp8_4x2_select_slots(QX, QX, &e0X, e0_dbl_mask);
-        fp8_4x2_select_slots(QZ, QZ, &e0Z, e0_dbl_mask);
-    }
 }
 
 // -----------------------------------------------------------------------------
@@ -233,15 +122,14 @@ void xDBL_4x2x1x1w(fp8_51 *QX, fp8_51 *QZ,
 // pack_fp2_4x2x1_local: lanes 7..0 = < P0.im | P0.re | P1.im | P1.re | P2.im | P2.re | P3.im | P3.re >.
 // This path intentionally uses the fp2_*_4x2x1w primitive family, whose fp8_51
 // ABI stores real parts in even lanes and imaginary parts in odd lanes.
+// The projective formula covers A=0 too; no scalar E0 rescaling is needed.
+// Inputs are carried and below 2p; outputs remain below 2p.
 void xDBLADD_4x2x1x1w(fp8_51 *R0X, fp8_51 *R0Z,
                        fp8_51 *R1X, fp8_51 *R1Z,
                        const fp8_51 *XPQ, const fp8_51 *ZPQ,
                        const fp8_51 *A24, const fp8_51 *C24)
 {
     fp8_51 t0, t1, t2;
-    const fp8_51 P0X = *R0X;
-    const fp8_51 P0Z = *R0Z;
-    const unsigned e0_dbl_mask = fp8_4x2_e0_dbl_mask(A24, C24);
 
     fp2_add_4x2x1w_raw(&t0, R0X, R0Z);    // t0 = X0+Z0 [4p], consumed by sqr/mul
     fp2_sub_4x2x1w_add2p(&t1, R0X, R0Z);  // t1 = X0-Z0 [4p], consumed by sqr/mul
@@ -263,13 +151,6 @@ void xDBLADD_4x2x1x1w(fp8_51 *R0X, fp8_51 *R0Z,
     fp2_sqr_4x2x1w(R1X, R1X);             // R1X = (u+v)^2 [2p]
     fp2_mul_4x2x1w(R1Z, R1Z, XPQ);        // R1Z = XPQ*(u-v)^2 [2p]
     fp2_mul_4x2x1w(R1X, R1X, ZPQ);        // R1X = ZPQ*(u+v)^2 [2p]
-    if (e0_dbl_mask != 0) {
-        fp8_51 e0X, e0Z;
-
-        xDBL_E0_4x2x1x1w(&e0X, &e0Z, &P0X, &P0Z);
-        fp8_4x2_select_slots(R0X, R0X, &e0X, e0_dbl_mask);
-        fp8_4x2_select_slots(R0Z, R0Z, &e0Z, e0_dbl_mask);
-    }
 }
 
 // -----------------------------------------------------------------------------

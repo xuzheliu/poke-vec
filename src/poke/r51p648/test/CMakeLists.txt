@@ -211,3 +211,36 @@ add_test(NAME vec3isog-protocol-diff.test_${SVARIANT_LOWER}
 set_tests_properties(vec3isog-protocol-diff.test_${SVARIANT_LOWER} PROPERTIES
     LABELS "ec;poke_lvl3;vector;protocol-shaped;opt"
 )
+
+if(POKE_COMPONENT_PROFILE AND NOT MSVC)
+    poke_lvl3_add_ref_test(poke-component-profile
+        poke-component-profile.c 1)
+    target_include_directories(
+        poke-component-profile_${SVARIANT_LOWER} PRIVATE ${INC_KLPT})
+    target_compile_definitions(
+        poke-component-profile_${SVARIANT_LOWER} PRIVATE
+        POKE_COMPONENT_PROFILE=1
+        POKE_COMPONENT_PROFILE_VECTOR=1
+        POKE_COMPONENT_PROFILE_LVL1=0
+        POKE_COMPONENT_PROFILE_IMPL="vector"
+        POKE_COMPONENT_PROFILE_LEVEL="${SVARIANT_LOWER}")
+    target_link_options(poke-component-profile_${SVARIANT_LOWER} PRIVATE
+        -Wl,--wrap=represent_integer
+        -Wl,--wrap=vec_3isog_strategy
+        -Wl,--wrap=ec_curve_to_basis_5
+        -Wl,--wrap=ec_curve_to_basis_35
+        -Wl,--wrap=ec_dlog_weil_5_pairing_parallel_51
+        -Wl,--wrap=ec_dlog_weil_35_pairing_parallel_51
+        -Wl,--wrap=xMUL_2x4x1x1w
+        -Wl,--wrap=xMUL_4x2x1x1w
+        -Wl,--wrap=xMUL_8x1x1x1w
+        -Wl,--wrap=xDBLMUL_1x4x2x1w_package
+        -Wl,--wrap=xDBLMUL_1x4x2x1w
+        -Wl,--wrap=xDBLMUL_2x4x1x1w
+        -Wl,--wrap=vec_biscalar_8x1w
+        -Wl,--wrap=ladder3pt_2x4x1x1w
+        -Wl,--wrap=ibz_invmod
+        -Wl,--wrap=SHAKE256)
+    poke_lvl3_set_test_labels(poke-component-profile
+        "poke;poke_lvl3;benchmark;component-profile;vector;opt")
+endif()

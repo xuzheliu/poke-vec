@@ -2,8 +2,9 @@
 """Generate the scalar BMI2/ADX backend for the three POKE primes.
 
 The merged Montgomery loop follows Longa, TCHES 2023, Algorithm 5 (B=1).
-The low zero limbs of p+1 are omitted. Level I keeps its accumulator in
-registers; larger fields move seven-word windows through a fixed stack frame.
+The low zero limbs of p+1 are omitted. Accumulator limbs stay in registers
+where possible; larger fields cache a spilled limb across adjacent products.
+Levels III/V use symmetric squaring with integrated Montgomery reduction.
 No runtime parameter selection or secret-dependent branches are emitted.
 """
 
@@ -43,32 +44,88 @@ def epilogue(name, frame=0, save=False):
 
 
 def mulrow(src, acc):
-    """Add rdx * src to acc. CF/OF are the low/high product carry chains.
-
-    rax/rbx are MULX temporaries, rbp is zero. MOV preserves both chains
-    across window boundaries. On return CF/OF are any carries beyond acc.
-    """
+    """Level-I register row: add rdx * src with separate CF/OF chains."""
+    assert len(acc) == len(src) + 1 and all(not x.startswith("[") for x in acc)
     s = ["    xor ebp, ebp"]
-    count = len(src)
-    memory = acc[0].startswith("[")
-    previous = None
-    for start in range(0, count, 7):
-        width = min(7, count - start)
-        window = REGS[:width + 1] if memory else acc[start:start + width + 1]
-        if memory:
-            for j, reg in enumerate(window):
-                value = previous if j == 0 and previous else acc[start + j]
-                if value != reg:
-                    s.append(f"    mov {reg}, {value}")
-        for j in range(width):
-            s += [f"    mulx rbx, rax, {src[start + j]}",
-                  f"    adcx {window[j]}, rax", f"    adox {window[j + 1]}, rbx"]
-        if start + width == count:
-            s.append(f"    adcx {window[-1]}, rbp")
-        if memory:
-            for j in range(width + (start + width == count)):
-                s.append(f"    mov {acc[start + j]}, {window[j]}")
-        previous = window[-1]
+    for i, word in enumerate(src):
+        s += [f"    mulx rbx, rax, {word}",
+              f"    adcx {acc[i]}, rax", f"    adox {acc[i + 1]}, rbx"]
+    return s + [f"    adcx {acc[-1]}, rbp"]
+
+
+class AccumulatorRows:
+    """Emit rows while tracking the one dirty stack limb cached in rbp.
+
+    Register locations are always current. A stack location may instead live
+    in rbp until another spilled limb is needed. MOV preserves both CF and OF.
+    Unrolled Level-III/V kernels retain this cache between rows; looped Fp2
+    multiplication and direct conversion flush each row.
+    Each Montgomery accumulator owns its emitter, so no state crosses kernels.
+    """
+
+    def __init__(self, n, keep_cache=False):
+        self.n = n
+        self.keep_cache = keep_cache
+        self.cached = None
+
+    def flush(self):
+        if self.cached is None:
+            return []
+        s = [f"    mov {self.cached}, rbp"]
+        self.cached = None
+        return s
+
+    def add(self, op, loc, value):
+        if not loc.startswith("["):
+            return [f"    {op} {loc}, {value}"]
+        s = []
+        if self.cached != loc:
+            s += self.flush() + [f"    mov rbp, {loc}"]
+            self.cached = loc
+        return s + [f"    {op} rbp, {value}"]
+
+    def row(self, src, acc):
+        if self.n == 7:
+            return mulrow(src, acc)
+        s = ["    xor eax, eax"]
+        for i, word in enumerate(src):
+            s += [f"    mulx rbx, rax, {word}"]
+            s += self.add("adcx", acc[i], "rax")
+            s += self.add("adox", acc[i + 1], "rbx")
+        # MOV clears the temporary without changing either carry chain.
+        s += ["    mov eax, 0"] + self.add("adcx", acc[-1], "rax")
+        return s if self.keep_cache else s + self.flush()
+
+    def quotient(self, loc):
+        # A consumed low limb need not be written back to its old stack slot.
+        if self.cached == loc:
+            self.cached = None
+            return ["    mov rdx, rbp"]
+        return [f"    mov rdx, {loc}"]
+
+
+def firstrow(src, acc):
+    """Initialize a zero accumulator directly, without a low-product chain."""
+    if all(not x.startswith("[") for x in acc):
+        s = ["    xor eax, eax", f"    mulx {acc[1]}, {acc[0]}, {src[0]}"]
+        for i in range(1, len(src)):
+            s += [f"    mulx {acc[i+1]}, rbx, {src[i]}", f"    adox {acc[i]}, rbx"]
+        return s + [f"    adox {acc[-1]}, rax"]
+    s = ["    xor eax, eax"]
+    for i, word in enumerate(src):
+        s += [f"    mulx rbx, rax, {word}"]
+        if i == 0:
+            s += [f"    mov {acc[i]}, rax"]
+        elif acc[i].startswith("["):
+            s += [f"    mov rbp, {acc[i]}", "    adox rbp, rax", f"    mov {acc[i]}, rbp"]
+        else:
+            s += [f"    adox {acc[i]}, rax"]
+        s += [f"    mov {acc[i+1]}, rbx"]
+    s += ["    mov eax, 0"]
+    if acc[-1].startswith("["):
+        s += [f"    mov rbp, {acc[-1]}", "    adox rbp, rax", f"    mov {acc[-1]}, rbp"]
+    else:
+        s += [f"    adox {acc[-1]}, rax"]
     return s
 
 
@@ -81,44 +138,70 @@ def montgomery(n, z, rows, base, label=None):
     Final T < pR gives u < 2p. The consumed low word becomes the new zero
     high word; rotating the location list avoids a physical array shift.
     """
-    acc = REGS[:n + 1] if n == 7 else [f"[rsp+{base + 8*i}]" for i in range(n + 1)]
-    s = ["    // Start a new Montgomery accumulator."]
+    # Level III borrows the output pointer register for a ninth resident limb.
+    # Its enclosing frame reserves 16 bytes for the pointer and final spill.
+    extra = n == 11
+    spilled = n + 1 - len(REGS) - int(extra)
+    acc = [f"[rsp+{base+8*i}]" for i in range(spilled)] + REGS + (["rdi"] if extra else [])
+    initial_acc = acc[:]
+    emitter = AccumulatorRows(n, keep_cache=extra)
+    s = []
+    if extra:
+        s += [f"    mov [rsp+{base + 8*(n+1)}], rdi"]
     if label:
-        # Only lvl5 Fp2 multiplication needs a loop to keep its code compact.
-        # Its frame reserves one word after the accumulator for the output.
+        # Two rounds per iteration keep Level-V Fp2 multiplication compact.
         assert n == 14
         s += [f"    mov [rsp+{base + 8*(n+1)}], rdi", "    xor edi, edi"]
-    for word in acc:
-        s.append(f"    mov QWORD PTR {word}, 0" if word.startswith("[") else f"    xor {word}, {word}")
+        for word in acc:
+            s.append(f"    mov QWORD PTR {word}, 0" if word.startswith("[") else f"    xor {word}, {word}")
     h = [f"[rip+fp_h+{8*i}]" for i in range(n - z)]
-    for j in range(1 if label else n):
-        if label:
-            s += [f"\n    // Exactly {n} rounds; rdi is the public limb offset.", label + ":"]
-        else:
-            s.append(f"\n    // Round {j}: add product rows, then fold q*(p+1) and discard q.")
-        for a, b in rows:
-            digit = b[0][:-1] + "+rdi]" if label else b[j]
+    for j in range(2 if label else n):
+        if label and j == 0:
+            s += [label + ":"]
+        for k, (a, b) in enumerate(rows):
+            digit = b[j][:-1] + "+rdi]" if label else b[j]
             s.append(f"    mov rdx, {digit}")
-            s += mulrow(a, acc)
-        s.append(f"    mov rdx, {acc[0]}")
-        if label:
-            for i in range(n):
-                s += [f"    mov r8, {acc[i+1]}", f"    mov {acc[i]}, r8"]
-        else:
-            acc = acc[1:] + acc[:1]
-        if n == 7:
-            s.append(f"    xor {acc[-1]}, {acc[-1]}")
-        else:
-            s.append(f"    mov QWORD PTR {acc[-1]}, 0")
-        s += mulrow(h, acc[z - 1:n])
+            s += firstrow(a, acc) if not label and j == 0 and k == 0 else emitter.row(a, acc)
+        s += emitter.quotient(acc[0])
+        acc = acc[1:] + acc[:1]
+        s.append(f"    mov QWORD PTR {acc[-1]}, 0" if acc[-1].startswith("[") else f"    xor {acc[-1]}, {acc[-1]}")
+        s += emitter.row(h, acc[z - 1:n])
+    s += emitter.flush()
     if label:
-        s += ["    add rdi, 8", f"    cmp rdi, {8*n}", f"    jne {label}",
+        # Restore the loop-entry mapping after the two logical rotations.
+        # Preserve both wraparound limbs before overwriting any source slot.
+        s += [f"    mov rax, {acc[-2]}", f"    mov rbx, {acc[-1]}"]
+        for i, dst in enumerate(initial_acc):
+            src = acc[i] if i < n - 1 else ("rax" if i == n - 1 else "rbx")
+            if src.startswith("[") and dst.startswith("["):
+                s += [f"    mov rbp, {src}", f"    mov {dst}, rbp"]
+            else:
+                s += [f"    mov {dst}, {src}"]
+        acc = initial_acc
+        s += ["    add rdi, 16", f"    cmp rdi, {8*n}", f"    jne {label}",
               f"    mov rdi, [rsp+{base + 8*(n+1)}]"]
+    if extra:
+        if "rdi" in acc[:n]:
+            slot = f"[rsp+{base + 8*spilled}]"
+            s += [f"    mov {slot}, rdi"]
+            acc = [slot if word == "rdi" else word for word in acc]
+        s += [f"    mov rdi, [rsp+{base + 8*(n+1)}]"]
     return s, acc[:n]
 
 
-def normalize(acc, dst):
+def normalize(acc, dst, register_tail=False):
     # u < 2p. Preserve CF from the last SBB through all conditional moves.
+    if register_tail:
+        assert len(acc) == 7 and all(not x.startswith("[") for x in acc)
+        # Inputs are dead in Fp mul/frommont. Keep originals and trial
+        # subtraction results in registers, then store each output only once.
+        temps = [r for r in ["rax", "rbx", "rbp", "rcx", "rdx", "rsi"] + REGS if r not in acc][:7]
+        s = []
+        for i, (word, temp) in enumerate(zip(acc, temps)):
+            s += [f"    mov {temp}, {word}", f"    {'sub' if i == 0 else 'sbb'} {temp}, [rip+p+{8*i}]"]
+        for word, temp, target in zip(acc, temps, dst):
+            s += [f"    cmovc {temp}, {word}", f"    mov {target}, {temp}"]
+        return s
     s = ["\n    // Canonicalize u < 2p; select the original on subtraction borrow."]
     for i, word in enumerate(acc):
         op = "sub" if i == 0 else "sbb"
@@ -130,10 +213,54 @@ def normalize(acc, dst):
     return s
 
 
+def register_addsub(name, n):
+    """Hold Level-I/III sums or differences in registers across correction.
+
+    The last source load consumes rsi itself, so exact input/output aliases
+    remain valid. Original values are saved in the output only after every
+    input has been read. Level III needs four callee-saved registers; Level I
+    is a leaf using only caller-saved registers. Level V keeps the stack path.
+    """
+    assert name in ("fp_add", "fp_sub") and n in (7, 11)
+    saved = [] if n == 7 else ["rbx", "rbp", "r12", "r13"]
+    regs = ["r8", "r9", "r10", "r11", "rax", "rcx"] + saved + ["rsi"]
+    assert len(regs) == n
+    s = prologue(name)
+    depth = 8
+    for reg in saved:
+        depth += 8
+        s += [f"    push {reg}", f"    .cfi_def_cfa_offset {depth}",
+              f"    .cfi_offset {reg}, -{depth}"]
+    s += ["    // All inputs are consumed before the first output store; exact aliases are valid."]
+    for i, reg in enumerate(regs):
+        op = ("add" if i == 0 else "adc") if name == "fp_add" else ("sub" if i == 0 else "sbb")
+        s += [f"    mov {reg}, [rsi+{8*i}]", f"    {op} {reg}, [rdx+{8*i}]"]
+    if name == "fp_sub":
+        s += ["    sbb rdx, rdx"]
+    s += ["    // Preserve the original in output while trial correction stays in registers."]
+    for i, reg in enumerate(regs):
+        s += [f"    mov [rdi+{8*i}], {reg}"]
+    for i, reg in enumerate(regs):
+        op = ("sub" if i == 0 else "sbb") if name == "fp_add" else ("add" if i == 0 else "adc")
+        s += [f"    {op} {reg}, [rip+p+{8*i}]"]
+    if name == "fp_sub":
+        s += ["    test rdx, rdx"]
+    for i, reg in enumerate(regs):
+        s += [f"    {'cmovc' if name == 'fp_add' else 'cmovz'} {reg}, [rdi+{8*i}]",
+              f"    mov [rdi+{8*i}], {reg}"]
+    for reg in reversed(saved):
+        depth -= 8
+        s += [f"    pop {reg}", f"    .cfi_def_cfa_offset {depth}", f"    .cfi_restore {reg}"]
+    return s + ["    ret", "    .cfi_endproc", f".size {name}, .-{name}"]
+
+
 def simple(n):
     s = []
     frame = (8 * n + 15) // 16 * 16
     for name in ["fp_add", "fp_sub", "fp_neg"]:
+        if n in (7, 11) and name in ("fp_add", "fp_sub"):
+            s += register_addsub(name, n)
+            continue
         s += prologue(name, frame)
         s.append("    // Canonical inputs; the unreduced result is saved in the frame.")
         for i in range(n):
@@ -180,25 +307,97 @@ def simple(n):
     return s
 
 
+def symmetric_square(n, z):
+    """Square with one product per unordered pair and integrated REDC.
+
+    At column k<n, q_k is the low word of a^2 + Q*(p+1). Subtracting
+    q_k discards that word without changing the carry to the next column.
+    Since p+1 starts at limb z>=2, all q words needed by a column already
+    exist. Three words hold each column sum and doubled off-diagonal terms.
+    The frame stages both quotient and output words to preserve aliases.
+    """
+    assert n in (11, 14) and z >= 2
+    frame = (16*n + 15) // 16 * 16
+    s = prologue("fp_sqr", frame, True)
+    s += ["    xor r8d, r8d", "    xor r9d, r9d"]
+    for k in range(2*n):
+        s += [f"    // Square/REDC column {k}.", "    xor r10d, r10d"]
+        pairs = [(i, k-i) for i in range(n) if i < k-i < n]
+        if pairs:
+            i, j = pairs[0]
+            s += ["    xor r13d, r13d", f"    mov rdx, [rsi+{8*i}]",
+                  f"    mulx r12, r11, [rsi+{8*j}]"]
+            for i, j in pairs[1:]:
+                s += [f"    mov rdx, [rsi+{8*i}]", f"    mulx rbx, rax, [rsi+{8*j}]",
+                      "    add r11, rax", "    adc r12, rbx", "    adc r13, 0"]
+            s += ["    add r11, r11", "    adc r12, r12", "    adc r13, r13",
+                  "    add r8, r11", "    adc r9, r12", "    adc r10, r13"]
+        if k % 2 == 0 and k // 2 < n:
+            s += [f"    mov rdx, [rsi+{8*(k//2)}]", "    mulx rbx, rax, rdx",
+                  "    add r8, rax", "    adc r9, rbx", "    adc r10, 0"]
+        for j in range(n):
+            hi = k - z - j
+            if 0 <= hi < n - z:
+                s += [f"    mov rdx, [rsp+{8*j}]", f"    mulx rbx, rax, [rip+fp_h+{8*hi}]",
+                      "    add r8, rax", "    adc r9, rbx", "    adc r10, 0"]
+        s += [f"    mov [rsp+{8*k}], r8", "    mov r8, r9", "    mov r9, r10"]
+    s += normalize([f"[rsp+{8*(n+i)}]" for i in range(n)], [f"[rdi+{8*i}]" for i in range(n)])
+    return s + epilogue("fp_sqr", frame, True)
+
+
+def from_montgomery(n, z):
+    """Reduce the input directly, without multiplying it by the integer one.
+
+    All input words are loaded before output stores. For any input T<R,
+    T<pR and n folds give a value below 2p before the final subtraction.
+    This schedule uses eight resident limbs and flushes its cache each row.
+    """
+    frame = 0 if n == 7 else (8*(n+1) + 15) // 16 * 16
+    acc = [f"[rsp+{8*i}]" for i in range(n-7)] + REGS
+    emitter = AccumulatorRows(n)
+    s = prologue("fp_frommont", frame, True)
+    for i, loc in enumerate(acc):
+        if i == n:
+            s += [f"    mov QWORD PTR {loc}, 0" if loc.startswith("[") else f"    xor {loc}, {loc}"]
+        elif loc.startswith("["):
+            s += [f"    mov rax, [rsi+{8*i}]", f"    mov {loc}, rax"]
+        else:
+            s += [f"    mov {loc}, [rsi+{8*i}]"]
+    h = [f"[rip+fp_h+{8*i}]" for i in range(n-z)]
+    for _ in range(n):
+        s += [f"    mov rdx, {acc[0]}"]
+        acc = acc[1:] + acc[:1]
+        s += [f"    mov QWORD PTR {acc[-1]}, 0" if acc[-1].startswith("[") else f"    xor {acc[-1]}, {acc[-1]}"]
+        s += emitter.row(h, acc[z-1:n])
+    s += normalize(acc[:n], [f"[rdi+{8*i}]" for i in range(n)], register_tail=n == 7)
+    return s + epilogue("fp_frommont", frame, True)
+
+
 def prime_field(n, z):
     s = simple(n)
     frame = 0 if n == 7 else (8 * (n + 1) + 15) // 16 * 16
+    if n == 11:
+        frame += 16
     s += prologue("fp_mul", frame, True)
     s += ["    // out=rdi, a=rsi, b=rcx; rdx holds each multiplier limb.", "    mov rcx, rdx"]
     code, acc = montgomery(n, z, [([f"[rsi+{8*i}]" for i in range(n)],
                                    [f"[rcx+{8*i}]" for i in range(n)])], 0)
-    s += code + normalize(acc, [f"[rdi+{8*i}]" for i in range(n)])
+    s += code + normalize(acc, [f"[rdi+{8*i}]" for i in range(n)], register_tail=n == 7)
     s += epilogue("fp_mul", frame, True)
 
-    s += prologue("fp_sqr")
-    s += ["    // The integrated multiply beat the separated symmetric-square candidate.",
-          "    mov rdx, rsi", "    jmp fp_mul", "    .cfi_endproc", ".size fp_sqr, .-fp_sqr"]
+    if n == 7:
+        s += prologue("fp_sqr")
+        s += ["    // The integrated multiply beat the separated symmetric-square candidate.",
+              "    mov rdx, rsi", "    jmp fp_mul", "    .cfi_endproc", ".size fp_sqr, .-fp_sqr"]
+    else:
+        s += symmetric_square(n, z)
 
-    for name, constant in [("fp_tomont", "fp_r2"), ("fp_frommont", "fp_unit")]:
-        s += prologue(name)
-        # Scan the unrestricted input; keep the multiplicand < p so every
-        # intermediate accumulator fits the same n+1-word bound as fp_mul.
-        s += ["    mov rdx, rsi", f"    lea rsi, [rip+{constant}]", "    jmp fp_mul", "    .cfi_endproc", f".size {name}, .-{name}"]
+    s += prologue("fp_tomont")
+    # Scan the unrestricted input; keep the multiplicand < p so every
+    # intermediate accumulator fits the same n+1-word bound as fp_mul.
+    s += ["    mov rdx, rsi", "    lea rsi, [rip+fp_r2]", "    jmp fp_mul",
+          "    .cfi_endproc", ".size fp_tomont, .-fp_tomont"]
+    s += from_montgomery(n, z)
     s += prologue("fp_mont_setone")
     for i in range(n):
         s += [f"    mov rax, [rip+ONE+{8*i}]", f"    mov [rdi+{8*i}], rax"]
@@ -214,6 +413,8 @@ def extension_field(n, z):
         slots = 4 if square else 2
         base = slots * n * 8
         frame = (base + (0 if n == 7 else 8*(n+1)) + (8 if loop else 0) + 15) // 16 * 16
+        if n == 11:
+            frame += 16
         s += prologue(name, frame, True)
         ar = [f"[rsi+{8*i}]" for i in range(n)]
         ai = [f"[rsi+{8*(n+i)}]" for i in range(n)]

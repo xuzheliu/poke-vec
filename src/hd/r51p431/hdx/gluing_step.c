@@ -1011,7 +1011,7 @@ gluing_codomain_lowlat_1x8x1x1w(vfp2_t *out,
     fp2_mul_8x1x1w(out, &t4, &t5);                   // out = L
 }
 
-// SQIsign-on-ARM Algorithm 13 dataflow, adapted to the r51p431 AVX-512
+// SQIsign-on-ARM Algorithm 13 dataflow, adapted to the RADIX-51 AVX-512
 // layout.  The two four-coordinate theta points share each M8/S8 layer.
 // INPUT  add_u/add_v/add_w : logical lanes point0.E1, point0.E2,
 //                            point1.E1, point1.E2 in 4x2x1w form.
@@ -1131,7 +1131,7 @@ gluing_eval_components_sqisign_2x(theta_point_2x51_t *out,
     }
 
     // NU = N*U.  Four column products are full M8 operations; the lazy sum
-    // remains below 8p and is consumed immediately by S8.
+    // remains below 8p; the backend contract governs reduction before S8.
     gluing_broadcast_product_coord_2x(&op0, &U, 0);
     fp2_mul_8x1x1w(&p0, &op0, &N[0]);
     gluing_broadcast_product_coord_2x(&op0, &U, 1);
@@ -1144,7 +1144,8 @@ gluing_eval_components_sqisign_2x(theta_point_2x51_t *out,
     fp2_mul_8x1x1w(&p1, &op0, &N[3]);
     fp2_add_8x1x1w_raw(&NU, &p0, &p1);
 
-    // NV = N*V, with the same two-point M8 column schedule.
+    // NV = N*V.  The official apply_isomorphism_vec_2 skips V.t == 0,
+    // so only three column products are needed (Algorithm 13, lines 11/15).
     gluing_broadcast_product_coord_2x(&op0, &V, 0);
     fp2_mul_8x1x1w(&p0, &op0, &N[0]);
     gluing_broadcast_product_coord_2x(&op0, &V, 1);
@@ -1152,10 +1153,7 @@ gluing_eval_components_sqisign_2x(theta_point_2x51_t *out,
     fp2_add_8x1x1w_raw(&p0, &p0, &p1);
     gluing_broadcast_product_coord_2x(&op0, &V, 2);
     fp2_mul_8x1x1w(&p1, &op0, &N[2]);
-    fp2_add_8x1x1w_raw(&p0, &p0, &p1);
-    gluing_broadcast_product_coord_2x(&op0, &V, 3);
-    fp2_mul_8x1x1w(&p1, &op0, &N[3]);
-    fp2_add_8x1x1w_raw(&NV, &p0, &p1);
+    fp2_add_8x1x1w_raw(&NV, &p0, &p1);            // NV [6p]
 
     fp2_sqr_8x1x1w(&NU, &NU);
     fp2_sqr_8x1x1w(&NV, &NV);
@@ -1363,7 +1361,7 @@ gluing_eval_2x(theta_point_2x51_t *out,
 // Same packed Jacobian input/output boundary as gluing_eval_2x, using the
 // separate U,V schedule from SQIsign-on-ARM Algorithm 13 after ADDComponents.
 void
-gluing_eval_sqisign_2x(theta_point_2x51_t *out,
+VectorizedBatchedGluingEvalBasis(theta_point_2x51_t *out,
                        const fp8_51 *PX,
                        const fp8_51 *PY,
                        const fp8_51 *PZ,
@@ -1378,6 +1376,21 @@ gluing_eval_sqisign_2x(theta_point_2x51_t *out,
 
     jac_addcomponents_4x2x1w(&U, &V, &W, PX, PY, PZ, QX, QY, QZ, A);
     gluing_eval_components_sqisign_2x(out, &U, &V, &W, yyxx, N);
+}
+
+void
+gluing_eval_sqisign_2x(theta_point_2x51_t *out,
+                       const fp8_51 *PX,
+                       const fp8_51 *PY,
+                       const fp8_51 *PZ,
+                       const fp8_51 *QX,
+                       const fp8_51 *QY,
+                       const fp8_51 *QZ,
+                       const fp8_51 *A,
+                       const vfp2_t *yyxx,
+                       const vfp2_t N[THETA_MATRIX_COLUMNS])
+{
+    VectorizedBatchedGluingEvalBasis(out, PX, PY, PZ, QX, QY, QZ, A, yyxx, N);
 }
 
 // INPUT  P              : ProductToTheta 2x operands, indexed by THETA_PRODUCT_*.

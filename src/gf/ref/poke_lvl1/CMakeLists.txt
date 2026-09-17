@@ -16,6 +16,7 @@ if(POKE_LVL1_GF_BACKEND STREQUAL "r51p431")
         ${PROJECT_SOURCE_DIR}/src/gf/asm/poke_lvl1/fp.S
         ${PROJECT_SOURCE_DIR}/src/gf/asm/poke_lvl1/fp2.S
         ${PROJECT_SOURCE_DIR}/src/gf/asm/poke_lvl1/constants.c
+        ${PROJECT_SOURCE_DIR}/src/gf/asm/fp_exp.c
         ${GFX_DIR}/fp.c
         ${GF_R51_OPT_DIR}/fp431_r51_vec.c
         ${GF_R51_OPT_DIR}/fp2_r51_vec.c
@@ -41,7 +42,7 @@ target_include_directories(${LIB_GF_${SVARIANT_UPPER}} PRIVATE ${INC_COMMON} ${I
 target_compile_options(${LIB_GF_${SVARIANT_UPPER}} PRIVATE ${C_OPT_FLAGS})
 target_compile_definitions(${LIB_GF_${SVARIANT_UPPER}} PRIVATE ${POKE_LVL1_GF_COMPILE_DEFS})
 if(POKE_LVL1_GF_BACKEND STREQUAL "r51p431")
-    target_compile_definitions(${LIB_GF_${SVARIANT_UPPER}} PRIVATE POKE_GF_ASM=1)
+    target_compile_definitions(${LIB_GF_${SVARIANT_UPPER}} PRIVATE POKE_GF_ASM=1 POKE_GF_EXP_CHAIN=1)
     target_compile_options(${LIB_GF_${SVARIANT_UPPER}} PRIVATE -mbmi2 -madx)
 endif()
 

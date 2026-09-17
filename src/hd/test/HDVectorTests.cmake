@@ -2,7 +2,7 @@ set(HD_VECTOR_TESTS_DIR "${CMAKE_CURRENT_LIST_DIR}")
 
 function(poke_add_hd_vector_tests)
     cmake_parse_arguments(HD_TEST
-        "LVL5_CONTRACTS"
+        "LVL5_CONTRACTS;RADIX51_SCHEDULES"
         "VARIANT"
         "SOURCES;CONTRACT_SOURCES;INCLUDE_DIRS;LIBRARIES;CONTRACT_DEFINITIONS"
         ${ARGN})
@@ -44,4 +44,23 @@ function(poke_add_hd_vector_tests)
     )
     target_link_libraries(${HD_BENCH_TARGET} ${HD_TEST_LIBRARIES})
     target_compile_definitions(${HD_BENCH_TARGET} PRIVATE HD_TEST_BENCH=1)
+
+    if(HD_TEST_RADIX51_SCHEDULES)
+        set(HD_SCHEDULE_TARGET hd-sqisign-schedule_${HD_TEST_VARIANT})
+        add_executable(${HD_SCHEDULE_TARGET}
+            ${HD_VECTOR_TESTS_DIR}/sqisign-schedule-test.c
+            ${HD_VECTOR_TESTS_DIR}/sqisign_schedule.c
+            ${HD_VECTOR_TESTS_DIR}/poke_packed_doubling.c
+        )
+        target_include_directories(${HD_SCHEDULE_TARGET} PRIVATE
+            ${HD_VECTOR_TESTS_DIR}
+            ${HD_TEST_INCLUDE_DIRS}
+        )
+        target_link_libraries(${HD_SCHEDULE_TARGET} ${HD_TEST_LIBRARIES})
+        add_test(NAME hd-sqisign-schedule.test_${HD_TEST_VARIANT}
+                 COMMAND ${HD_SCHEDULE_TARGET})
+        set_tests_properties(hd-sqisign-schedule.test_${HD_TEST_VARIANT} PROPERTIES
+            LABELS "hd;${HD_TEST_VARIANT};vector;correctness;sqisign-schedule;opt"
+        )
+    endif()
 endfunction()

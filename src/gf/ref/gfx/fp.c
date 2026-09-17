@@ -176,6 +176,11 @@ fp_decode(fp_t *d, const void *src)
     fp_tomont(d, d);
 }
 
+#ifdef POKE_GF_EXP_CHAIN
+/* Private ASM-backend schedule; reference builds retain binary powering. */
+void poke_fp_exp3div4(fp_t *out, const fp_t *a);
+#define fp_exp3div4 poke_fp_exp3div4
+#else
 static void
 fp_exp3div4(fp_t *out, const fp_t *a)
 { // Fixed exponentiation out = a^((p-3)/4) mod p
@@ -200,6 +205,7 @@ fp_exp3div4(fp_t *out, const fp_t *a)
         fp_sqr(&acc, &acc);
     }
 }
+#endif
 
 void
 fp_inv(fp_t *a)

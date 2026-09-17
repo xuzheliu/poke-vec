@@ -88,3 +88,38 @@ if(NOT MSVC)
     add_test(NAME ${POKE_VECTOR_BENEFIT_BENCH}
         COMMAND ${POKE_VECTOR_BENEFIT_BENCH} 1)
 endif()
+
+if(POKE_COMPONENT_PROFILE AND NOT MSVC)
+    set(POKE_COMPONENT_PROFILE_TARGET
+        poke-component-profile_${SVARIANT_LOWER})
+    add_executable(${POKE_COMPONENT_PROFILE_TARGET}
+        ${POKEX_DIR}/test/poke-component-profile.c)
+    target_include_directories(${POKE_COMPONENT_PROFILE_TARGET} PRIVATE
+        ${INC_POKE} ${INC_POKE_${SVARIANT_UPPER}} ${INC_EC} ${INC_GF}
+        ${INC_COMMON} ${INC_PRECOMP_${SVARIANT_UPPER}} ${INC_PUBLIC}
+        ${INC_ID2ISO} ${INC_INTBIG} ${INC_KLPT} ${INC_QUATERNION} ${INC_HD})
+    target_link_libraries(${POKE_COMPONENT_PROFILE_TARGET}
+        ${LIB_POKE_${SVARIANT_UPPER}} ${LIB_ID2ISO_${SVARIANT_UPPER}}
+        ${LIB_HD_${SVARIANT_UPPER}} ${LIB_KLPT_${SVARIANT_UPPER}}
+        ${GMP} ${LIB_QUATERNION} ${LIB_INTBIG} poke_common_sys)
+    target_compile_definitions(${POKE_COMPONENT_PROFILE_TARGET} PRIVATE
+        POKE_COMPONENT_PROFILE=1
+        POKE_COMPONENT_PROFILE_VECTOR=0
+        POKE_COMPONENT_PROFILE_LVL1=0
+        POKE_COMPONENT_PROFILE_IMPL="scalar_matched"
+        POKE_COMPONENT_PROFILE_LEVEL="${SVARIANT_LOWER}")
+    target_link_options(${POKE_COMPONENT_PROFILE_TARGET} PRIVATE
+        -Wl,--wrap=represent_integer
+        -Wl,--wrap=theta_chain_comput_strategy
+        -Wl,--wrap=theta_chain_eval_special_case
+        -Wl,--wrap=ec_eval_three
+        -Wl,--wrap=ec_curve_to_basis_5
+        -Wl,--wrap=ec_curve_to_basis_35
+        -Wl,--wrap=ec_dlog_weil_5
+        -Wl,--wrap=ec_dlog_weil_35
+        -Wl,--wrap=ibz_invmod
+        -Wl,--wrap=SHAKE256)
+    add_test(NAME ${POKE_COMPONENT_PROFILE_TARGET}
+        COMMAND ${POKE_COMPONENT_PROFILE_TARGET} 1)
+
+endif()

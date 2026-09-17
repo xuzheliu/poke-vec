@@ -4,8 +4,9 @@ This backend implements Fp add/subtract/negate/halve/multiply/square,
 Montgomery conversion, and fused Fp2 multiply/square in scalar BMI2/ADX
 assembly. It uses the SysV AMD64 ABI on Linux. It does not require AVX-512.
 Fp2 componentwise operations, inversion, square roots and encoding reuse
-the reference C orchestration over these kernels. EC, HD and protocol code
-are the same C sources as the reference build.
+the reference C orchestration over these kernels. The ASM build selects a
+generated fixed exponent chain for the shared `(p-3)/4` exponentiation.
+EC, HD and protocol code are the same C sources as the reference build.
 
 `POKE_MATCHED_BASELINE=ON` selects `poke_modified.c` at every level; leaving
 it off selects `poke.c`. Use the same setting in a scalar C control build.
@@ -13,7 +14,7 @@ Each build links exactly one GF backend per variant. No runtime dispatch
 or whole-protocol assembly copy is involved.
 
 The current radix-51 vector backends also compile these same per-level
-`fp.S`, `fp2.S` and `constants.c` sources for their scalar field calls.
+`fp.S`, `fp2.S`, `constants.c` and `fp_exp.c` sources for their scalar field calls.
 Scalar calculation blocks use `fp_t`/`fp2_t` throughout; conversion to/from
 `fp2_51t` occurs at vector boundaries. The three former `fp2_51.c` scalar
 implementations and their modarith files have been removed. Existing
@@ -68,20 +69,56 @@ During a merged loop u < 3*p before adding the next rows, and the expanded
 accumulator fits n+1 words. Conversion scans the unrestricted input and
 uses a fixed multiplicand below p, preserving the same accumulator bound.
 
-The Level-I accumulator stays in registers. Levels III/V keep fixed stack
-slots and process seven-word windows. Unrolled kernels consume the low
-word by rotating logical locations. Level-V Fp2 multiplication instead
-uses two fixed 14-round loops with physical shifts, keeping the function
-compact (5.5 KB instead of 43 KB in the initial unrolled version). The
-counters and indexed addresses
-depend only on the public round number. MULX leaves flags
-unchanged; ADCX and ADOX carry the low and high partial products separately.
-The generator emits complete functions with visible round boundaries.
+The Level-I accumulator stays in registers. Levels III/V retain nine/eight
+accumulator words in registers and only spill the remaining words. Level III
+temporarily saves the output pointer to free rdi, and caches one dirty stack
+word in rbp across eligible rows. First product rows initialize the accumulator
+directly. Unrolled kernels rotate logical locations instead of moving limbs.
+Level-V Fp2 multiplication processes two rounds per iteration, then restores
+the loop-entry mapping; each component uses seven public iterations. MULX
+leaves flags unchanged; ADCX and ADOX carry the low and high partial products
+separately. Cache flushes use MOV so neither carry chain is disturbed.
 
-Fp squaring reuses the integrated multiply through a tail jump. An isolated
-symmetric Comba square plus separated reduction used fewer multiplications
-but was slower in local development measurements. Halving uses
+Level-I Fp squaring reuses the integrated multiply through a tail jump.
+Levels III/V use symmetric column squaring with integrated reduction, requiring
+154/245 MULX instructions instead of the multiplier's 209/336. Each column
+uses a three-word accumulator; off-diagonal products are doubled before adding
+the diagonal and reduction contributions. Output is staged until all input
+words have been consumed, preserving aliases.
+
+`fp_frommont` performs only the n Montgomery folds and one conditional
+subtraction, supporting the full-width input interval `[0,R)`. Halving uses
 `(a+(a&1)*p)/2`, without computing an inverse of two.
+
+Level-I/III addition and subtraction keep all result words in registers.
+Both inputs are consumed before any output store. The original result is
+saved to output while the conditional correction remains in registers;
+conditional moves select the canonical value without secret-dependent control
+flow. Level III saves four callee-saved registers for this schedule.
+
+## Fixed exponentiation
+
+`POKE_GF_EXP_CHAIN` selects `fp_exp.c` for ASM and the RADIX-51 backends.
+The reference build retains its original binary exponentiation. Each generated
+schedule computes exactly `(p-3)/4`, including for zero, and serves inversion,
+square roots and the quadratic-residue predicate. An odd-power sliding window
+reuses its all-ones entry to build a longer block for the exponent's trailing
+ones. The generator compares 3-to-6-bit windows and selects by total square and
+multiply count, including precomputation; this is an arithmetic heuristic,
+not a claim of optimal timing on every processor.
+
+| Variant | Original inverse S / M | Current inverse S / M |
+| --- | ---: | ---: |
+| poke_lvl1 | 448 / 285 | 433 / 82 |
+| poke_lvl3 | 704 / 409 | 649 / 108 |
+| poke_lvl5 | 896 / 526 | 864 / 137 |
+
+Here S/M count calls to Fp square/multiply. The plan and all loop bounds/table
+indices depend only on the compile-time prime. Inputs are copied before output
+is written, so exact aliases are supported. An integer-exponent interpreter
+checks every candidate plan without reducing exponents modulo p-1. A separate
+GMP oracle checks field values, zero, aliases, inversion, quadratic character,
+square-root sign and actual S/M call budgets; its linker counters are test-only.
 
 The SQIsign Broadwell implementation is an ABI/scheduling reference, not a
 drop-in prime backend. Its single-nonzero-limb p+1 assumption does not hold
@@ -92,8 +129,8 @@ optimality; repeat the comparisons on the native-Linux publication CPU.
 
 ## Generation and validation
 
-Ordinary builds use the committed `.S` and `constants.c` files; Python and
-Sage are not needed to compile them. With Python 3 available:
+Ordinary builds use the committed `.S`, `constants.c`, and exponent-chain
+headers; Python and Sage are not needed to compile them. With Python 3 available:
 
 ```sh
 cmake --build build-asm --target asm-generate
@@ -102,7 +139,7 @@ ctest --test-dir build-asm --output-on-failure -R '^poke_test_gf_.*_asm$'
 ctest --test-dir build-asm --output-on-failure
 ```
 
-Edit `scripts/gen_fp_asm.py`, then regenerate. Parameter input is the
+Edit `scripts/gen_fp_asm.py` or `scripts/gen_fp_exp.py`, then regenerate. Parameter input is the
 existing `src/precomp/ref/poke_lvl*/poke_parameters.txt`; the precomputation
 sources are not rewritten. The GMP test checks boundary and random inputs,
 Montgomery conversions, canonical residues, exact aliases, inversion,
@@ -113,7 +150,7 @@ The field benchmark reports serialized TSC ticks per call, with dependent
 chains and warmup. Pin externally, for example:
 
 ```sh
-taskset -c 8 build-asm/src/gf/asm/poke_lvl1/poke_bench_gf_poke_lvl1_asm 100000
+taskset -c 7 build-asm/src/gf/asm/poke_lvl1/poke_bench_gf_poke_lvl1_asm 100000
 ```
 
 Use repeated alternating runs of identically built controls and candidates,

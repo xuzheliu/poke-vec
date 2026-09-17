@@ -202,6 +202,17 @@ void gluing_eval_2x(theta_point_2x51_t *out,
                     const fp8_51 *A,
                     const vfp2_t *yyxx,
                     const vfp2_t N[THETA_MATRIX_COLUMNS]);
+// SQIsign-on-ARM Algorithm 13, including shared Algorithm 11 components.
+void VectorizedBatchedGluingEvalBasis(theta_point_2x51_t *out,
+                            const fp8_51 *PX,
+                            const fp8_51 *PY,
+                            const fp8_51 *PZ,
+                            const fp8_51 *QX,
+                            const fp8_51 *QY,
+                            const fp8_51 *QZ,
+                            const fp8_51 *A,
+                            const vfp2_t *yyxx,
+                            const vfp2_t N[THETA_MATRIX_COLUMNS]);
 void gluing_eval_sqisign_2x(theta_point_2x51_t *out,
                             const fp8_51 *PX,
                             const fp8_51 *PY,

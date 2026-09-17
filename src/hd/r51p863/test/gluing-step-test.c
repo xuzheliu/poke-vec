@@ -1564,6 +1564,8 @@ make_special_product_points(theta_couple_point_t T[2], int round)
     fp2_set_zero(&T[1].P1.z);
 }
 
+#include "gluing-sqisign-compare.h"
+
 #ifdef HD_TEST_BENCH
 int
 hd_gluing_bench(int reps)
@@ -1593,6 +1595,9 @@ hd_gluing_correctness(void)
     fp2_t want_codomain_l[8];
 
 #ifndef HD_TEST_BENCH
+    if (!check_VectorizedBatchedGluingEvalBasis()) {
+        return 1;
+    }
     if (!check_jac_addcomponents_4x2x1w()) {
         return 1;
     }
@@ -1916,6 +1921,6 @@ hd_gluing_correctness(void)
            ref_special_batch / gluing_special_2x_batch,
            reps,
            bench_sink);
-    return 0;
+    return bench_VectorizedBatchedGluingEvalBasis(reps) ? 0 : 1;
 #endif
 }

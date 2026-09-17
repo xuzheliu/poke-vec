@@ -30,6 +30,7 @@ target_include_directories(${LIB_HD_${SVARIANT_UPPER}} PRIVATE
 if(ENABLE_TESTS)
     include(${PROJECT_SOURCE_DIR}/src/hd/test/HDVectorTests.cmake)
     poke_add_hd_vector_tests(
+        RADIX51_SCHEDULES
         VARIANT poke_lvl3
         SOURCES
             ${HD_OPT_DIR}/test/generic-step-test.c

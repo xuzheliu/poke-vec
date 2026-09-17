@@ -57,41 +57,22 @@ fp2_mul:
     mov [rsp+48], rax
 
     // Real component; postpone output writes to permit all input aliases.
-    // Start a new Montgomery accumulator.
-    xor r8, r8
-    xor r9, r9
-    xor r10, r10
-    xor r11, r11
-    xor r12, r12
-    xor r13, r13
-    xor r14, r14
-    xor r15, r15
-
-    // Round 0: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rcx+0]
-    xor ebp, ebp
-    mulx rbx, rax, [rsi+0]
-    adcx r8, rax
+    xor eax, eax
+    mulx r9, r8, [rsi+0]
+    mulx r10, rbx, [rsi+8]
     adox r9, rbx
-    mulx rbx, rax, [rsi+8]
-    adcx r9, rax
+    mulx r11, rbx, [rsi+16]
     adox r10, rbx
-    mulx rbx, rax, [rsi+16]
-    adcx r10, rax
+    mulx r12, rbx, [rsi+24]
     adox r11, rbx
-    mulx rbx, rax, [rsi+24]
-    adcx r11, rax
+    mulx r13, rbx, [rsi+32]
     adox r12, rbx
-    mulx rbx, rax, [rsi+32]
-    adcx r12, rax
+    mulx r14, rbx, [rsi+40]
     adox r13, rbx
-    mulx rbx, rax, [rsi+40]
-    adcx r13, rax
+    mulx r15, rbx, [rsi+48]
     adox r14, rbx
-    mulx rbx, rax, [rsi+48]
-    adcx r14, rax
-    adox r15, rbx
-    adcx r15, rbp
+    adox r15, rax
     mov rdx, [rsp+0]
     xor ebp, ebp
     mulx rbx, rax, [rsi+56]
@@ -135,8 +116,6 @@ fp2_mul:
     adcx r14, rax
     adox r15, rbx
     adcx r15, rbp
-
-    // Round 1: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rcx+8]
     xor ebp, ebp
     mulx rbx, rax, [rsi+0]
@@ -204,8 +183,6 @@ fp2_mul:
     adcx r15, rax
     adox r8, rbx
     adcx r8, rbp
-
-    // Round 2: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rcx+16]
     xor ebp, ebp
     mulx rbx, rax, [rsi+0]
@@ -273,8 +250,6 @@ fp2_mul:
     adcx r8, rax
     adox r9, rbx
     adcx r9, rbp
-
-    // Round 3: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rcx+24]
     xor ebp, ebp
     mulx rbx, rax, [rsi+0]
@@ -342,8 +317,6 @@ fp2_mul:
     adcx r9, rax
     adox r10, rbx
     adcx r10, rbp
-
-    // Round 4: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rcx+32]
     xor ebp, ebp
     mulx rbx, rax, [rsi+0]
@@ -411,8 +384,6 @@ fp2_mul:
     adcx r10, rax
     adox r11, rbx
     adcx r11, rbp
-
-    // Round 5: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rcx+40]
     xor ebp, ebp
     mulx rbx, rax, [rsi+0]
@@ -480,8 +451,6 @@ fp2_mul:
     adcx r11, rax
     adox r12, rbx
     adcx r12, rbp
-
-    // Round 6: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rcx+48]
     xor ebp, ebp
     mulx rbx, rax, [rsi+0]
@@ -595,41 +564,22 @@ fp2_mul:
     mov [rsp+104], rax
 
     // Imaginary component; both inputs have been consumed before the store.
-    // Start a new Montgomery accumulator.
-    xor r8, r8
-    xor r9, r9
-    xor r10, r10
-    xor r11, r11
-    xor r12, r12
-    xor r13, r13
-    xor r14, r14
-    xor r15, r15
-
-    // Round 0: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rcx+56]
-    xor ebp, ebp
-    mulx rbx, rax, [rsi+0]
-    adcx r8, rax
+    xor eax, eax
+    mulx r9, r8, [rsi+0]
+    mulx r10, rbx, [rsi+8]
     adox r9, rbx
-    mulx rbx, rax, [rsi+8]
-    adcx r9, rax
+    mulx r11, rbx, [rsi+16]
     adox r10, rbx
-    mulx rbx, rax, [rsi+16]
-    adcx r10, rax
+    mulx r12, rbx, [rsi+24]
     adox r11, rbx
-    mulx rbx, rax, [rsi+24]
-    adcx r11, rax
+    mulx r13, rbx, [rsi+32]
     adox r12, rbx
-    mulx rbx, rax, [rsi+32]
-    adcx r12, rax
+    mulx r14, rbx, [rsi+40]
     adox r13, rbx
-    mulx rbx, rax, [rsi+40]
-    adcx r13, rax
+    mulx r15, rbx, [rsi+48]
     adox r14, rbx
-    mulx rbx, rax, [rsi+48]
-    adcx r14, rax
-    adox r15, rbx
-    adcx r15, rbp
+    adox r15, rax
     mov rdx, [rcx+0]
     xor ebp, ebp
     mulx rbx, rax, [rsi+56]
@@ -673,8 +623,6 @@ fp2_mul:
     adcx r14, rax
     adox r15, rbx
     adcx r15, rbp
-
-    // Round 1: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rcx+64]
     xor ebp, ebp
     mulx rbx, rax, [rsi+0]
@@ -742,8 +690,6 @@ fp2_mul:
     adcx r15, rax
     adox r8, rbx
     adcx r8, rbp
-
-    // Round 2: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rcx+72]
     xor ebp, ebp
     mulx rbx, rax, [rsi+0]
@@ -811,8 +757,6 @@ fp2_mul:
     adcx r8, rax
     adox r9, rbx
     adcx r9, rbp
-
-    // Round 3: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rcx+80]
     xor ebp, ebp
     mulx rbx, rax, [rsi+0]
@@ -880,8 +824,6 @@ fp2_mul:
     adcx r9, rax
     adox r10, rbx
     adcx r10, rbp
-
-    // Round 4: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rcx+88]
     xor ebp, ebp
     mulx rbx, rax, [rsi+0]
@@ -949,8 +891,6 @@ fp2_mul:
     adcx r10, rax
     adox r11, rbx
     adcx r11, rbp
-
-    // Round 5: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rcx+96]
     xor ebp, ebp
     mulx rbx, rax, [rsi+0]
@@ -1018,8 +958,6 @@ fp2_mul:
     adcx r11, rax
     adox r12, rbx
     adcx r12, rbp
-
-    // Round 6: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rcx+104]
     xor ebp, ebp
     mulx rbx, rax, [rsi+0]
@@ -1281,41 +1219,22 @@ fp2_sqr:
     mov [rsp+160], rax
 
     // Real component; postpone output writes to permit all input aliases.
-    // Start a new Montgomery accumulator.
-    xor r8, r8
-    xor r9, r9
-    xor r10, r10
-    xor r11, r11
-    xor r12, r12
-    xor r13, r13
-    xor r14, r14
-    xor r15, r15
-
-    // Round 0: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rsp+56]
-    xor ebp, ebp
-    mulx rbx, rax, [rsp+0]
-    adcx r8, rax
+    xor eax, eax
+    mulx r9, r8, [rsp+0]
+    mulx r10, rbx, [rsp+8]
     adox r9, rbx
-    mulx rbx, rax, [rsp+8]
-    adcx r9, rax
+    mulx r11, rbx, [rsp+16]
     adox r10, rbx
-    mulx rbx, rax, [rsp+16]
-    adcx r10, rax
+    mulx r12, rbx, [rsp+24]
     adox r11, rbx
-    mulx rbx, rax, [rsp+24]
-    adcx r11, rax
+    mulx r13, rbx, [rsp+32]
     adox r12, rbx
-    mulx rbx, rax, [rsp+32]
-    adcx r12, rax
+    mulx r14, rbx, [rsp+40]
     adox r13, rbx
-    mulx rbx, rax, [rsp+40]
-    adcx r13, rax
+    mulx r15, rbx, [rsp+48]
     adox r14, rbx
-    mulx rbx, rax, [rsp+48]
-    adcx r14, rax
-    adox r15, rbx
-    adcx r15, rbp
+    adox r15, rax
     mov rdx, r8
     xor r8, r8
     xor ebp, ebp
@@ -1335,8 +1254,6 @@ fp2_sqr:
     adcx r14, rax
     adox r15, rbx
     adcx r15, rbp
-
-    // Round 1: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rsp+64]
     xor ebp, ebp
     mulx rbx, rax, [rsp+0]
@@ -1380,8 +1297,6 @@ fp2_sqr:
     adcx r15, rax
     adox r8, rbx
     adcx r8, rbp
-
-    // Round 2: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rsp+72]
     xor ebp, ebp
     mulx rbx, rax, [rsp+0]
@@ -1425,8 +1340,6 @@ fp2_sqr:
     adcx r8, rax
     adox r9, rbx
     adcx r9, rbp
-
-    // Round 3: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rsp+80]
     xor ebp, ebp
     mulx rbx, rax, [rsp+0]
@@ -1470,8 +1383,6 @@ fp2_sqr:
     adcx r9, rax
     adox r10, rbx
     adcx r10, rbp
-
-    // Round 4: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rsp+88]
     xor ebp, ebp
     mulx rbx, rax, [rsp+0]
@@ -1515,8 +1426,6 @@ fp2_sqr:
     adcx r10, rax
     adox r11, rbx
     adcx r11, rbp
-
-    // Round 5: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rsp+96]
     xor ebp, ebp
     mulx rbx, rax, [rsp+0]
@@ -1560,8 +1469,6 @@ fp2_sqr:
     adcx r11, rax
     adox r12, rbx
     adcx r12, rbp
-
-    // Round 6: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rsp+104]
     xor ebp, ebp
     mulx rbx, rax, [rsp+0]
@@ -1651,41 +1558,22 @@ fp2_sqr:
     mov [rsp+216], rax
 
     // Imaginary component; both inputs have been consumed before the store.
-    // Start a new Montgomery accumulator.
-    xor r8, r8
-    xor r9, r9
-    xor r10, r10
-    xor r11, r11
-    xor r12, r12
-    xor r13, r13
-    xor r14, r14
-    xor r15, r15
-
-    // Round 0: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rsp+112]
-    xor ebp, ebp
-    mulx rbx, rax, [rsi+56]
-    adcx r8, rax
+    xor eax, eax
+    mulx r9, r8, [rsi+56]
+    mulx r10, rbx, [rsi+64]
     adox r9, rbx
-    mulx rbx, rax, [rsi+64]
-    adcx r9, rax
+    mulx r11, rbx, [rsi+72]
     adox r10, rbx
-    mulx rbx, rax, [rsi+72]
-    adcx r10, rax
+    mulx r12, rbx, [rsi+80]
     adox r11, rbx
-    mulx rbx, rax, [rsi+80]
-    adcx r11, rax
+    mulx r13, rbx, [rsi+88]
     adox r12, rbx
-    mulx rbx, rax, [rsi+88]
-    adcx r12, rax
+    mulx r14, rbx, [rsi+96]
     adox r13, rbx
-    mulx rbx, rax, [rsi+96]
-    adcx r13, rax
+    mulx r15, rbx, [rsi+104]
     adox r14, rbx
-    mulx rbx, rax, [rsi+104]
-    adcx r14, rax
-    adox r15, rbx
-    adcx r15, rbp
+    adox r15, rax
     mov rdx, r8
     xor r8, r8
     xor ebp, ebp
@@ -1705,8 +1593,6 @@ fp2_sqr:
     adcx r14, rax
     adox r15, rbx
     adcx r15, rbp
-
-    // Round 1: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rsp+120]
     xor ebp, ebp
     mulx rbx, rax, [rsi+56]
@@ -1750,8 +1636,6 @@ fp2_sqr:
     adcx r15, rax
     adox r8, rbx
     adcx r8, rbp
-
-    // Round 2: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rsp+128]
     xor ebp, ebp
     mulx rbx, rax, [rsi+56]
@@ -1795,8 +1679,6 @@ fp2_sqr:
     adcx r8, rax
     adox r9, rbx
     adcx r9, rbp
-
-    // Round 3: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rsp+136]
     xor ebp, ebp
     mulx rbx, rax, [rsi+56]
@@ -1840,8 +1722,6 @@ fp2_sqr:
     adcx r9, rax
     adox r10, rbx
     adcx r10, rbp
-
-    // Round 4: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rsp+144]
     xor ebp, ebp
     mulx rbx, rax, [rsi+56]
@@ -1885,8 +1765,6 @@ fp2_sqr:
     adcx r10, rax
     adox r11, rbx
     adcx r11, rbp
-
-    // Round 5: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rsp+152]
     xor ebp, ebp
     mulx rbx, rax, [rsi+56]
@@ -1930,8 +1808,6 @@ fp2_sqr:
     adcx r11, rax
     adox r12, rbx
     adcx r12, rbp
-
-    // Round 6: add product rows, then fold q*(p+1) and discard q.
     mov rdx, [rsp+160]
     xor ebp, ebp
     mulx rbx, rax, [rsi+56]

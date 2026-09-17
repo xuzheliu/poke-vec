@@ -65,6 +65,7 @@ if(ENABLE_TESTS AND DEFINED LIB_HD_POKE_LVL1)
         poke_common_sys
     )
     poke_add_hd_vector_tests(
+        RADIX51_SCHEDULES
         VARIANT poke_lvl1
         SOURCES
             ${HD_OPT_DIR}/test/generic-step-test.c

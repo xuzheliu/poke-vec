@@ -133,12 +133,17 @@ main(void)
         if (case_id == 0) mpz_sub_ui(temp, r, 1);
         if (case_id == 1) mpz_set(temp, prime);
         put(&saved, temp);
+        mpz_mul(want, temp, rinv); mpz_mod(want, want, prime);
+        fp_frommont(&out, &saved); CHECK("frommont full width", &out, want);
+        fp_frommont(&saved, &saved); CHECK("frommont full width alias", &saved, want);
+        put(&saved, temp);
         mpz_mul(want, temp, r); mpz_mod(want, want, prime);
         fp_tomont(&saved, &saved); CHECK("tomont", &saved, want);
         mpz_mod(want, temp, prime);
         fp_frommont(&saved, &saved); CHECK("frommont", &saved, want);
 
-        if (case_id < 32) {
+        /* Include random inputs after the initial limb-boundary fixtures. */
+        if (case_id < 32 || case_id % 64 == 0) {
             fp_tomont(&saved, &x);
             fp_inv(&saved);
             if (!mpz_invert(want, a, prime)) mpz_set_ui(want, 0);
@@ -148,6 +153,12 @@ main(void)
             fp_sqr(&saved, &saved); fp_sqrt(&saved); fp_sqr(&saved, &saved);
             mpz_mul(want, a, a); mpz_mul(want, want, r); mpz_mod(want, want, prime);
             CHECK("sqrt square", &saved, want);
+            fp_tomont(&saved, &x);
+            /* The public predicate reports nonzero quadratic residues. */
+            if ((fp_is_square(&saved) != 0) != (mpz_legendre(a, prime) == 1)) {
+                fprintf(stderr, "square predicate mismatch in case %u\n", case_id);
+                return 1;
+            }
         }
     }
     fp_mont_setone(&out); mpz_mod(want, r, prime); CHECK("one", &out, want);
