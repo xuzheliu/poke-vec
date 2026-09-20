@@ -303,7 +303,6 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
         // pre-H null D = (alpha, beta, gamma, 0).
         for (int i = 0; i < 3; i++) {
             {
-                // Extract logical channel i from the preceding 8x1x1w result.
                 const int physical_channel = 7 - (i);
                 get_channel_8x1w((&null_coord[i])->re, &(&L)->re, physical_channel);
                 get_channel_8x1w((&null_coord[i])->im, &(&L)->im, physical_channel);
@@ -314,7 +313,6 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
             null_coord[i] = zero;
         }
         {
-            // Pack logical channels 0..7 for the next 8x1x1w kernel:
             // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
             for (int i = 0; i < FP51_LIMBS; i++) {
                 (&pre_hadamard.c)->re.limb[i] = VSET((null_coord)[0].re[i], (null_coord)[1].re[i], (null_coord)[2].re[i], (null_coord)[3].re[i],
@@ -343,7 +341,6 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
         // Special gluing eval frame I = (alpha_inv, gamma, beta, 0), duplicated.
         for (int i = 4; i < 8; i++) {
             {
-                // Extract logical channel i from the preceding 8x1x1w result.
                 const int physical_channel = 7 - (i);
                 get_channel_8x1w((&I_coord[i - 4])->re, &(&L)->re, physical_channel);
                 get_channel_8x1w((&I_coord[i - 4])->im, &(&L)->im, physical_channel);
@@ -353,7 +350,6 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
             I_coord[i] = I_coord[i - 4];
         }
         {
-            // Pack logical channels 0..7 for the next 8x1x1w kernel:
             // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
             for (int i = 0; i < FP51_LIMBS; i++) {
                 (&gluing_I.c)->re.limb[i] = VSET((I_coord)[0].re[i], (I_coord)[1].re[i], (I_coord)[2].re[i], (I_coord)[3].re[i],
@@ -435,13 +431,11 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
         fp2_51t gamma, eta;
 
         {
-            // Extract logical channel 2 from the preceding 8x1x1w result.
             const int physical_channel = 7 - (2);
             get_channel_8x1w((&gamma)->re, &(&L)->re, physical_channel);
             get_channel_8x1w((&gamma)->im, &(&L)->im, physical_channel);
         }
         {
-            // Extract logical channel 3 from the preceding 8x1x1w result.
             const int physical_channel = 7 - (3);
             get_channel_8x1w((&eta)->re, &(&L)->re, physical_channel);
             get_channel_8x1w((&eta)->im, &(&L)->im, physical_channel);

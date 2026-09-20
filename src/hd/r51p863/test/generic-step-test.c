@@ -431,7 +431,6 @@ theta_chain_prepare(fp8_51 *kernel_X,
         xQ51[i] = xP51[2 + i];
     }
     {
-        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
         // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&x_seed2)->limb[i] = VSET(0, (&x_seed51[1])->im[i], 0, (&x_seed51[1])->re[i],
@@ -439,7 +438,6 @@ theta_chain_prepare(fp8_51 *kernel_X,
         }
     }
     {
-        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
         // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&inv_2yP2)->limb[i] = VSET(0, (&inv_2yP51[1])->im[i], 0, (&inv_2yP51[1])->re[i],
@@ -447,7 +445,6 @@ theta_chain_prepare(fp8_51 *kernel_X,
         }
     }
     {
-        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
         // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&xQ2)->limb[i] = VSET(0, (&xQ51[1])->im[i], 0, (&xQ51[1])->re[i],
@@ -455,7 +452,6 @@ theta_chain_prepare(fp8_51 *kernel_X,
         }
     }
     {
-        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
         // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&xPmQ2)->limb[i] = VSET(0, (&xPmQ51[1])->im[i], 0, (&xPmQ51[1])->re[i],
@@ -463,7 +459,6 @@ theta_chain_prepare(fp8_51 *kernel_X,
         }
     }
     {
-        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
         // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&A2)->limb[i] = VSET(0, (&A_aff[1])->im[i], 0, (&A_aff[1])->re[i],
@@ -487,7 +482,6 @@ theta_chain_prepare(fp8_51 *kernel_X,
         A_lift51[lane] = A_aff[lane & 1];
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (kernel_X)->limb[i] = VSET((&kernel_X51[0])->im[i], (&kernel_X51[0])->re[i],
@@ -497,7 +491,6 @@ theta_chain_prepare(fp8_51 *kernel_X,
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (kernel_Z)->limb[i] = VSET((&kernel_Z51[0])->im[i], (&kernel_Z51[0])->re[i],
@@ -507,7 +500,6 @@ theta_chain_prepare(fp8_51 *kernel_X,
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (A_lift)->limb[i] = VSET((&A_lift51[0])->im[i], (&A_lift51[0])->re[i],
@@ -517,7 +509,6 @@ theta_chain_prepare(fp8_51 *kernel_X,
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (xP)->limb[i] = VSET((&xP51[0])->im[i], (&xP51[0])->re[i],
@@ -527,7 +518,6 @@ theta_chain_prepare(fp8_51 *kernel_X,
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (yP)->limb[i] = VSET((&yP51[0])->im[i], (&yP51[0])->re[i],
@@ -557,7 +547,6 @@ theta_chain_prepare(fp8_51 *kernel_X,
     a24[3] = a24[1];
     c24[3] = c24[1];
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (A24)->limb[i] = VSET((&a24[0])->im[i], (&a24[0])->re[i],
@@ -567,7 +556,6 @@ theta_chain_prepare(fp8_51 *kernel_X,
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (C24)->limb[i] = VSET((&c24[0])->im[i], (&c24[0])->re[i],
@@ -2016,14 +2004,12 @@ check_theta_chain_gluing_handoff(const hd_chain_fixture_t *fixture)
             ec_point_t got64, want64;
 
             {
-                // Extract fp2 slot (unsigned)lane from the preceding 4x2x1w result (im | re per slot).
                 const int re_lane = 6 - 2 * (int)((unsigned)lane);
                 const int im_lane = re_lane + 1;
                 get_channel_8x1w((&got51.X)->re, (&handoff.first_top_X), re_lane);
                 get_channel_8x1w((&got51.X)->im, (&handoff.first_top_X), im_lane);
             }
             {
-                // Extract fp2 slot (unsigned)lane from the preceding 4x2x1w result (im | re per slot).
                 const int re_lane = 6 - 2 * (int)((unsigned)lane);
                 const int im_lane = re_lane + 1;
                 get_channel_8x1w((&got51.Z)->re, (&handoff.first_top_Z), re_lane);

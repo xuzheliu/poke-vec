@@ -508,22 +508,18 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     copy_point(&chain_eval_input[5].P2, &RS.PmQ);
 
     {
-        // Convert this scalar fp2 boundary into radix-51 limbs for the vector path.
         mp_64to51(&(&chain_A51[0])->re, &(&E01.E1.A)->re);
         mp_64to51(&(&chain_A51[0])->im, &(&E01.E1.A)->im);
     }
     {
-        // Convert this scalar fp2 boundary into radix-51 limbs for the vector path.
         mp_64to51(&(&chain_A51[1])->re, &(&E01.E2.A)->re);
         mp_64to51(&(&chain_A51[1])->im, &(&E01.E2.A)->im);
     }
     {
-        // Convert this scalar fp2 boundary into radix-51 limbs for the vector path.
         mp_64to51(&(&chain_C51[0])->re, &(&E01.E1.C)->re);
         mp_64to51(&(&chain_C51[0])->im, &(&E01.E1.C)->im);
     }
     {
-        // Convert this scalar fp2 boundary into radix-51 limbs for the vector path.
         mp_64to51(&(&chain_C51[1])->re, &(&E01.E2.C)->re);
         mp_64to51(&(&chain_C51[1])->im, &(&E01.E2.C)->im);
     }

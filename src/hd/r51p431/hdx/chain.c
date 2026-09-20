@@ -401,13 +401,11 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
         fp2_51t gamma, eta;
 
         {
-            // Extract logical channel 2 from the preceding 8x1x1w result.
             const int physical_channel = 7 - (2);
             get_channel_8x1w((&gamma)->re, &(&L)->re, physical_channel);
             get_channel_8x1w((&gamma)->im, &(&L)->im, physical_channel);
         }
         {
-            // Extract logical channel 3 from the preceding 8x1x1w result.
             const int physical_channel = 7 - (3);
             get_channel_8x1w((&eta)->re, &(&L)->re, physical_channel);
             get_channel_8x1w((&eta)->im, &(&L)->im, physical_channel);

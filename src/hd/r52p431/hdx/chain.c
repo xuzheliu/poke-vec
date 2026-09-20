@@ -201,7 +201,6 @@ theta_chain_first_gluing_state_2x52(theta_point_2x52_t *current_null,
     // eval frame is the projective inverse-dual I = (alpha_inv, gamma, beta, 0).
     for (int i = 0; i < 3; i++) {
         {
-            // Extract logical channel i from the preceding 8x1x1w result.
             const int physical_channel = 7 - (i);
             get_channel_8x1w((&null_coord[i])->re, &(L)->re, physical_channel);
             get_channel_8x1w((&null_coord[i])->im, &(L)->im, physical_channel);
@@ -212,7 +211,6 @@ theta_chain_first_gluing_state_2x52(theta_point_2x52_t *current_null,
         null_coord[i] = zero;
     }
     {
-        // Pack logical channels 0..7 for the next 8x1x1w kernel:
         // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&pre_hadamard.c)->re.limb[i] = VSET((null_coord)[0].re[i], (null_coord)[1].re[i], (null_coord)[2].re[i], (null_coord)[3].re[i],
@@ -241,7 +239,6 @@ theta_chain_first_gluing_state_2x52(theta_point_2x52_t *current_null,
     // Special gluing eval consumes I directly from the second half of L.
     for (int i = 4; i < 8; i++) {
         {
-            // Extract logical channel i from the preceding 8x1x1w result.
             const int physical_channel = 7 - (i);
             get_channel_8x1w((&I_coord[i - 4])->re, &(L)->re, physical_channel);
             get_channel_8x1w((&I_coord[i - 4])->im, &(L)->im, physical_channel);
@@ -251,7 +248,6 @@ theta_chain_first_gluing_state_2x52(theta_point_2x52_t *current_null,
         I_coord[i] = I_coord[i - 4];
     }
     {
-        // Pack logical channels 0..7 for the next 8x1x1w kernel:
         // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&gluing_I->c)->re.limb[i] = VSET((I_coord)[0].re[i], (I_coord)[1].re[i], (I_coord)[2].re[i], (I_coord)[3].re[i],
@@ -378,7 +374,6 @@ theta_chain_prepare_compute1x_inputs_52_core(fp8_52 *kernel_X,
         xQ52[lane] = xP52[2 + lane];
     }
     {
-        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
         // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&x_seed2)->limb[i] = VSET(0, (&x_seed52[1])->im[i], 0, (&x_seed52[1])->re[i],
@@ -386,7 +381,6 @@ theta_chain_prepare_compute1x_inputs_52_core(fp8_52 *kernel_X,
         }
     }
     {
-        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
         // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&inv_2yP2)->limb[i] = VSET(0, (&inv_2yP52[1])->im[i], 0, (&inv_2yP52[1])->re[i],
@@ -394,7 +388,6 @@ theta_chain_prepare_compute1x_inputs_52_core(fp8_52 *kernel_X,
         }
     }
     {
-        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
         // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&xQ2)->limb[i] = VSET(0, (&xQ52[1])->im[i], 0, (&xQ52[1])->re[i],
@@ -402,7 +395,6 @@ theta_chain_prepare_compute1x_inputs_52_core(fp8_52 *kernel_X,
         }
     }
     {
-        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
         // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&xPmQ2)->limb[i] = VSET(0, (&xPmQ52[1])->im[i], 0, (&xPmQ52[1])->re[i],
@@ -410,7 +402,6 @@ theta_chain_prepare_compute1x_inputs_52_core(fp8_52 *kernel_X,
         }
     }
     {
-        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
         // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&A2)->limb[i] = VSET(0, (&A_aff[1])->im[i], 0, (&A_aff[1])->re[i],
@@ -435,7 +426,6 @@ theta_chain_prepare_compute1x_inputs_52_core(fp8_52 *kernel_X,
     }
     // Pack kernel_X/Z, affine A_lift, and recovered xP/yP into 4x2x1w lanes.
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (kernel_X)->limb[i] = VSET((&kernel_X52[0])->im[i], (&kernel_X52[0])->re[i],
@@ -445,7 +435,6 @@ theta_chain_prepare_compute1x_inputs_52_core(fp8_52 *kernel_X,
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (kernel_Z)->limb[i] = VSET((&kernel_Z52[0])->im[i], (&kernel_Z52[0])->re[i],
@@ -455,7 +444,6 @@ theta_chain_prepare_compute1x_inputs_52_core(fp8_52 *kernel_X,
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (A_lift)->limb[i] = VSET((&A_lift52[0])->im[i], (&A_lift52[0])->re[i],
@@ -465,7 +453,6 @@ theta_chain_prepare_compute1x_inputs_52_core(fp8_52 *kernel_X,
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (xP)->limb[i] = VSET((&xP52[0])->im[i], (&xP52[0])->re[i],
@@ -475,7 +462,6 @@ theta_chain_prepare_compute1x_inputs_52_core(fp8_52 *kernel_X,
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (yP)->limb[i] = VSET((&yP52[0])->im[i], (&yP52[0])->re[i],
@@ -502,7 +488,6 @@ theta_chain_prepare_compute1x_inputs_52_core(fp8_52 *kernel_X,
     a24[3] = a24[1];
     c24[3] = c24[1];
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (A24)->limb[i] = VSET((&a24[0])->im[i], (&a24[0])->re[i],
@@ -512,7 +497,6 @@ theta_chain_prepare_compute1x_inputs_52_core(fp8_52 *kernel_X,
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (C24)->limb[i] = VSET((&c24[0])->im[i], (&c24[0])->re[i],
@@ -578,22 +562,18 @@ theta_chain_prepare_compute1x_inputs_with_affine_A(fp8_52 *kernel_X,
     }
 
     {
-        // Convert this scalar fp2 boundary into radix-52 limbs for the vector path.
         mp_64to52(&(&A[0])->re, &(&E12->E1.A)->re);
         mp_64to52(&(&A[0])->im, &(&E12->E1.A)->im);
     }
     {
-        // Convert this scalar fp2 boundary into radix-52 limbs for the vector path.
         mp_64to52(&(&A[1])->re, &(&E12->E2.A)->re);
         mp_64to52(&(&A[1])->im, &(&E12->E2.A)->im);
     }
     {
-        // Convert this scalar fp2 boundary into radix-52 limbs for the vector path.
         mp_64to52(&(&C[0])->re, &(&E12->E1.C)->re);
         mp_64to52(&(&C[0])->im, &(&E12->E1.C)->im);
     }
     {
-        // Convert this scalar fp2 boundary into radix-52 limbs for the vector path.
         mp_64to52(&(&C[1])->re, &(&E12->E2.C)->re);
         mp_64to52(&(&C[1])->im, &(&E12->E2.C)->im);
     }
@@ -789,13 +769,11 @@ gluingisogeny(theta_chain_handoff_52t *handoff,
         fp2_52t gamma, eta;
 
         {
-            // Extract logical channel 2 from the preceding 8x1x1w result.
             const int physical_channel = 7 - (2);
             get_channel_8x1w((&gamma)->re, &(&L)->re, physical_channel);
             get_channel_8x1w((&gamma)->im, &(&L)->im, physical_channel);
         }
         {
-            // Extract logical channel 3 from the preceding 8x1x1w result.
             const int physical_channel = 7 - (3);
             get_channel_8x1w((&eta)->re, &(&L)->re, physical_channel);
             get_channel_8x1w((&eta)->im, &(&L)->im, physical_channel);

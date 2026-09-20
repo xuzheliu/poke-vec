@@ -28,12 +28,6 @@ else()
     add_definitions(-DTARGET_OS_OTHER)
 endif()
 
-set(C_OPT_FLAGS "")
-
-if ((NOT DEFINED POKE_BUILD_TYPE))
-  set(POKE_BUILD_TYPE opt)
-endif()
-
 if ((NOT DEFINED POKE_TEST_REPS))
   set(POKE_TEST_REPS 1000)
 endif()

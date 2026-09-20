@@ -50,7 +50,6 @@ function(poke_add_hd_vector_tests)
         add_executable(${HD_SCHEDULE_TARGET}
             ${HD_VECTOR_TESTS_DIR}/sqisign-schedule-test.c
             ${HD_VECTOR_TESTS_DIR}/sqisign_schedule.c
-            ${HD_VECTOR_TESTS_DIR}/poke_packed_doubling.c
         )
         target_include_directories(${HD_SCHEDULE_TARGET} PRIVATE
             ${HD_VECTOR_TESTS_DIR}

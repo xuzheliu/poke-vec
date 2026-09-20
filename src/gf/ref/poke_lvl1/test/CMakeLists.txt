@@ -37,7 +37,7 @@ target_include_directories(poke_bench_gf_${SVARIANT_LOWER}_fp2_51_vec PRIVATE
     ${INC_PUBLIC}
 )
 
-elseif(POKE_LVL1_GF_BACKEND STREQUAL "fiat64")
+elseif(POKE_LVL1_GF_BACKEND STREQUAL "r52p431")
 
 add_executable(poke_bench_gf_${SVARIANT_LOWER}_fp_interfaces bench_fp_interfaces.c)
 target_link_libraries(poke_bench_gf_${SVARIANT_LOWER}_fp_interfaces ${LIB_EC_${SVARIANT_UPPER}} ${LIB_INTBIG} ${GMP} poke_common_sys ${LIB_GF_${SVARIANT_UPPER}})

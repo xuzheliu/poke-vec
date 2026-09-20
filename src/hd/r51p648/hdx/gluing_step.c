@@ -108,7 +108,6 @@ gluing_pack_change_matrix_4x(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUM
         zt[4] = M[2][col]; zt[5] = M[3][col];
         zt[6] = M[2][col]; zt[7] = M[3][col];
         {
-            // Pack logical channels 0..7 for the next 8x1x1w kernel:
             // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
             for (int i = 0; i < FP51_LIMBS; i++) {
                 (&out[THETA_MATRIX_XY][col])->re.limb[i] = VSET((xy)[0].re[i], (xy)[1].re[i], (xy)[2].re[i], (xy)[3].re[i],
@@ -118,7 +117,6 @@ gluing_pack_change_matrix_4x(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUM
             }
         }
         {
-            // Pack logical channels 0..7 for the next 8x1x1w kernel:
             // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
             for (int i = 0; i < FP51_LIMBS; i++) {
                 (&out[THETA_MATRIX_ZT][col])->re.limb[i] = VSET((zt)[0].re[i], (zt)[1].re[i], (zt)[2].re[i], (zt)[3].re[i],
@@ -162,112 +160,96 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
     xDBL_4x2x1x1w(&K2X, &K2Z, &K4X, &K4Z, A24, C24);
 
     {
-        // Extract fp2 slot 0 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&x[0])->re, (&K4X), re_lane);
         get_channel_8x1w((&x[0])->im, (&K4X), im_lane);
     }
     {
-        // Extract fp2 slot 1 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(1);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&x[1])->re, (&K4X), re_lane);
         get_channel_8x1w((&x[1])->im, (&K4X), im_lane);
     }
     {
-        // Extract fp2 slot 2 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(2);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&x[2])->re, (&K4X), re_lane);
         get_channel_8x1w((&x[2])->im, (&K4X), im_lane);
     }
     {
-        // Extract fp2 slot 3 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(3);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&x[3])->re, (&K4X), re_lane);
         get_channel_8x1w((&x[3])->im, (&K4X), im_lane);
     }
     {
-        // Extract fp2 slot 0 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&z[0])->re, (&K4Z), re_lane);
         get_channel_8x1w((&z[0])->im, (&K4Z), im_lane);
     }
     {
-        // Extract fp2 slot 1 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(1);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&z[1])->re, (&K4Z), re_lane);
         get_channel_8x1w((&z[1])->im, (&K4Z), im_lane);
     }
     {
-        // Extract fp2 slot 2 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(2);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&z[2])->re, (&K4Z), re_lane);
         get_channel_8x1w((&z[2])->im, (&K4Z), im_lane);
     }
     {
-        // Extract fp2 slot 3 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(3);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&z[3])->re, (&K4Z), re_lane);
         get_channel_8x1w((&z[3])->im, (&K4Z), im_lane);
     }
     {
-        // Extract fp2 slot 0 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&u[0])->re, (&K2X), re_lane);
         get_channel_8x1w((&u[0])->im, (&K2X), im_lane);
     }
     {
-        // Extract fp2 slot 1 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(1);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&u[1])->re, (&K2X), re_lane);
         get_channel_8x1w((&u[1])->im, (&K2X), im_lane);
     }
     {
-        // Extract fp2 slot 2 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(2);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&u[2])->re, (&K2X), re_lane);
         get_channel_8x1w((&u[2])->im, (&K2X), im_lane);
     }
     {
-        // Extract fp2 slot 3 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(3);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&u[3])->re, (&K2X), re_lane);
         get_channel_8x1w((&u[3])->im, (&K2X), im_lane);
     }
     {
-        // Extract fp2 slot 0 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&w[0])->re, (&K2Z), re_lane);
         get_channel_8x1w((&w[0])->im, (&K2Z), im_lane);
     }
     {
-        // Extract fp2 slot 1 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(1);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&w[1])->re, (&K2Z), re_lane);
         get_channel_8x1w((&w[1])->im, (&K2Z), im_lane);
     }
     {
-        // Extract fp2 slot 2 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(2);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&w[2])->re, (&K2Z), re_lane);
         get_channel_8x1w((&w[2])->im, (&K2Z), im_lane);
     }
     {
-        // Extract fp2 slot 3 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(3);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&w[3])->re, (&K2Z), re_lane);
@@ -283,7 +265,6 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
     b[0] = w[0]; b[1] = w[1]; b[2] = w[2]; b[3] = w[3];
     b[4] = z[0]; b[5] = z[1]; b[6] = z[2]; b[7] = z[3];
     {
-        // Pack logical channels 0..7 for the next 8x1x1w kernel:
         // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&q0_l)->re.limb[i] = VSET((a)[0].re[i], (a)[1].re[i], (a)[2].re[i], (a)[3].re[i],
@@ -293,7 +274,6 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
         }
     }
     {
-        // Pack logical channels 0..7 for the next 8x1x1w kernel:
         // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&q0_r)->re.limb[i] = VSET((b)[0].re[i], (b)[1].re[i], (b)[2].re[i], (b)[3].re[i],
@@ -310,7 +290,6 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
     b[0] = u[0]; b[1] = u[1]; b[2] = u[2]; b[3] = u[3];
     b[4] = z[0]; b[5] = z[1]; b[6] = z[2]; b[7] = z[3];
     {
-        // Pack logical channels 0..7 for the next 8x1x1w kernel:
         // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&q0_l)->re.limb[i] = VSET((a)[0].re[i], (a)[1].re[i], (a)[2].re[i], (a)[3].re[i],
@@ -320,7 +299,6 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
         }
     }
     {
-        // Pack logical channels 0..7 for the next 8x1x1w kernel:
         // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&q0_r)->re.limb[i] = VSET((b)[0].re[i], (b)[1].re[i], (b)[2].re[i], (b)[3].re[i],
@@ -340,25 +318,21 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
 
     den[0] = z[0]; den[1] = z[1]; den[2] = z[2]; den[3] = z[3];
     {
-        // Extract logical channel 0 from the preceding 8x1x1w result.
         const int physical_channel = 7 - (0);
         get_channel_8x1w((&den[4])->re, &(&detv)->re, physical_channel);
         get_channel_8x1w((&den[4])->im, &(&detv)->im, physical_channel);
     }
     {
-        // Extract logical channel 1 from the preceding 8x1x1w result.
         const int physical_channel = 7 - (1);
         get_channel_8x1w((&den[5])->re, &(&detv)->re, physical_channel);
         get_channel_8x1w((&den[5])->im, &(&detv)->im, physical_channel);
     }
     {
-        // Extract logical channel 2 from the preceding 8x1x1w result.
         const int physical_channel = 7 - (2);
         get_channel_8x1w((&den[6])->re, &(&detv)->re, physical_channel);
         get_channel_8x1w((&den[6])->im, &(&detv)->im, physical_channel);
     }
     {
-        // Extract logical channel 3 from the preceding 8x1x1w result.
         const int physical_channel = 7 - (3);
         get_channel_8x1w((&den[7])->re, &(&detv)->re, physical_channel);
         get_channel_8x1w((&den[7])->im, &(&detv)->im, physical_channel);
@@ -381,7 +355,6 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
     a[0] = den[4]; a[1] = den[5]; a[2] = den[6]; a[3] = den[7];
     a[4] = den[4]; a[5] = den[5]; a[6] = den[6]; a[7] = den[7];
     {
-        // Pack logical channels 0..7 for the next 8x1x1w kernel:
         // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&q0_r)->re.limb[i] = VSET((a)[0].re[i], (a)[1].re[i], (a)[2].re[i], (a)[3].re[i],
@@ -395,25 +368,21 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
     // q1 = x*z^-1 | (w*z)*det^-1.
     a[0] = x[0]; a[1] = x[1]; a[2] = x[2]; a[3] = x[3];
     {
-        // Extract logical channel 4 from the preceding 8x1x1w result.
         const int physical_channel = 7 - (4);
         get_channel_8x1w((&a[4])->re, &(&p1)->re, physical_channel);
         get_channel_8x1w((&a[4])->im, &(&p1)->im, physical_channel);
     }
     {
-        // Extract logical channel 5 from the preceding 8x1x1w result.
         const int physical_channel = 7 - (5);
         get_channel_8x1w((&a[5])->re, &(&p1)->re, physical_channel);
         get_channel_8x1w((&a[5])->im, &(&p1)->im, physical_channel);
     }
     {
-        // Extract logical channel 6 from the preceding 8x1x1w result.
         const int physical_channel = 7 - (6);
         get_channel_8x1w((&a[6])->re, &(&p1)->re, physical_channel);
         get_channel_8x1w((&a[6])->im, &(&p1)->im, physical_channel);
     }
     {
-        // Extract logical channel 7 from the preceding 8x1x1w result.
         const int physical_channel = 7 - (7);
         get_channel_8x1w((&a[7])->re, &(&p1)->re, physical_channel);
         get_channel_8x1w((&a[7])->im, &(&p1)->im, physical_channel);
@@ -421,7 +390,6 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
     b[0] = den[0]; b[1] = den[1]; b[2] = den[2]; b[3] = den[3];
     b[4] = den[4]; b[5] = den[5]; b[6] = den[6]; b[7] = den[7];
     {
-        // Pack logical channels 0..7 for the next 8x1x1w kernel:
         // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&q1_l)->re.limb[i] = VSET((a)[0].re[i], (a)[1].re[i], (a)[2].re[i], (a)[3].re[i],
@@ -431,7 +399,6 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
         }
     }
     {
-        // Pack logical channels 0..7 for the next 8x1x1w kernel:
         // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&q1_r)->re.limb[i] = VSET((b)[0].re[i], (b)[1].re[i], (b)[2].re[i], (b)[3].re[i],
@@ -450,25 +417,21 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
     // Extract the four 2x2 component matrices M_i before building rows M[0..3].
     for (int i = 0; i < 4; i++) {
         {
-            // Extract logical channel i from the preceding 8x1x1w result.
             const int physical_channel = 7 - (i);
             get_channel_8x1w((&M10[i])->re, &(&diff)->re, physical_channel);
             get_channel_8x1w((&M10[i])->im, &(&diff)->im, physical_channel);
         }
         {
-            // Extract logical channel 4 + i from the preceding 8x1x1w result.
             const int physical_channel = 7 - (4 + i);
             get_channel_8x1w((&M11[i])->re, &(&q0)->re, physical_channel);
             get_channel_8x1w((&M11[i])->im, &(&q0)->im, physical_channel);
         }
         {
-            // Extract logical channel 4 + i from the preceding 8x1x1w result.
             const int physical_channel = 7 - (4 + i);
             get_channel_8x1w((&M00[i])->re, &(&neg_q0)->re, physical_channel);
             get_channel_8x1w((&M00[i])->im, &(&neg_q0)->im, physical_channel);
         }
         {
-            // Extract logical channel 4 + i from the preceding 8x1x1w result.
             const int physical_channel = 7 - (4 + i);
             get_channel_8x1w((&M01[i])->re, &(&neg_q1)->re, physical_channel);
             get_channel_8x1w((&M01[i])->im, &(&neg_q1)->im, physical_channel);
@@ -482,7 +445,6 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
     b[0] = M00[2]; b[1] = M10[2]; b[2] = M00[2]; b[3] = M10[2];
     b[4] = M00[3]; b[5] = M10[3]; b[6] = M00[3]; b[7] = M10[3];
     {
-        // Pack logical channels 0..7 for the next 8x1x1w kernel:
         // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&term0)->re.limb[i] = VSET((a)[0].re[i], (a)[1].re[i], (a)[2].re[i], (a)[3].re[i],
@@ -492,7 +454,6 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
         }
     }
     {
-        // Pack logical channels 0..7 for the next 8x1x1w kernel:
         // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&term1)->re.limb[i] = VSET((b)[0].re[i], (b)[1].re[i], (b)[2].re[i], (b)[3].re[i],
@@ -508,25 +469,21 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
     }
     fp2_add_8x1x1w(&term2, &term2, &pair);
     {
-        // Extract logical channel 0 from the preceding 8x1x1w result.
         const int physical_channel = 7 - (0);
         get_channel_8x1w((&t001)->re, &(&term2)->re, physical_channel);
         get_channel_8x1w((&t001)->im, &(&term2)->im, physical_channel);
     }
     {
-        // Extract logical channel 2 from the preceding 8x1x1w result.
         const int physical_channel = 7 - (2);
         get_channel_8x1w((&t101)->re, &(&term2)->re, physical_channel);
         get_channel_8x1w((&t101)->im, &(&term2)->im, physical_channel);
     }
     {
-        // Extract logical channel 4 from the preceding 8x1x1w result.
         const int physical_channel = 7 - (4);
         get_channel_8x1w((&t002)->re, &(&term2)->re, physical_channel);
         get_channel_8x1w((&t002)->im, &(&term2)->im, physical_channel);
     }
     {
-        // Extract logical channel 6 from the preceding 8x1x1w result.
         const int physical_channel = 7 - (6);
         get_channel_8x1w((&t102)->re, &(&term2)->re, physical_channel);
         get_channel_8x1w((&t102)->im, &(&term2)->im, physical_channel);
@@ -538,7 +495,6 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
     b[0] = t002; b[1] = t102; b[2] = t002; b[3] = t102;
     b[4] = zero; b[5] = zero; b[6] = zero; b[7] = zero;
     {
-        // Pack logical channels 0..7 for the next 8x1x1w kernel:
         // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&term0)->re.limb[i] = VSET((a)[0].re[i], (a)[1].re[i], (a)[2].re[i], (a)[3].re[i],
@@ -547,7 +503,6 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
                                           (a)[4].im[i], (a)[5].im[i], (a)[6].im[i], (a)[7].im[i]);
         }
     } {
-        // Pack logical channels 0..7 for the next 8x1x1w kernel:
         // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&term1)->re.limb[i] = VSET((b)[0].re[i], (b)[1].re[i], (b)[2].re[i], (b)[3].re[i],
@@ -565,7 +520,6 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
     b[0] = M00[3]; b[1] = M00[1]; b[2] = M10[3]; b[3] = M10[1];
     b[4] = M00[3]; b[5] = M00[1]; b[6] = M10[3]; b[7] = M10[1];
     {
-        // Pack logical channels 0..7 for the next 8x1x1w kernel:
         // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&term0)->re.limb[i] = VSET((a)[0].re[i], (a)[1].re[i], (a)[2].re[i], (a)[3].re[i],
@@ -574,7 +528,6 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
                                           (a)[4].im[i], (a)[5].im[i], (a)[6].im[i], (a)[7].im[i]);
         }
     } {
-        // Pack logical channels 0..7 for the next 8x1x1w kernel:
         // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&term1)->re.limb[i] = VSET((b)[0].re[i], (b)[1].re[i], (b)[2].re[i], (b)[3].re[i],
@@ -599,7 +552,6 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
     a[0] = one; a[1] = zero; a[2] = zero; a[3] = zero;
     a[4] = zero; a[5] = zero; a[6] = zero; a[7] = zero;
     {
-        // Pack logical channels 0..7 for the next 8x1x1w kernel:
         // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&term0)->re.limb[i] = VSET((a)[0].re[i], (a)[1].re[i], (a)[2].re[i], (a)[3].re[i],
@@ -611,7 +563,6 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
     fp2_add_8x1x1w(&acc, &acc, &term0);
     for (int i = 0; i < 4; i++) {
         {
-            // Extract logical channel i from the preceding 8x1x1w result.
             const int physical_channel = 7 - (i);
             get_channel_8x1w((&M[0][i])->re, &(&acc)->re, physical_channel);
             get_channel_8x1w((&M[0][i])->im, &(&acc)->im, physical_channel);
@@ -624,7 +575,6 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
     b[0] = M[0][0]; b[1] = M[0][1]; b[2] = M[0][0]; b[3] = M[0][1];
     b[4] = M[0][2]; b[5] = M[0][3]; b[6] = M[0][2]; b[7] = M[0][3];
     {
-        // Pack logical channels 0..7 for the next 8x1x1w kernel:
         // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&term0)->re.limb[i] = VSET((a)[0].re[i], (a)[1].re[i], (a)[2].re[i], (a)[3].re[i],
@@ -633,7 +583,6 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
                                           (a)[4].im[i], (a)[5].im[i], (a)[6].im[i], (a)[7].im[i]);
         }
     } {
-        // Pack logical channels 0..7 for the next 8x1x1w kernel:
         // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&term1)->re.limb[i] = VSET((b)[0].re[i], (b)[1].re[i], (b)[2].re[i], (b)[3].re[i],
@@ -649,25 +598,21 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
     }
     fp2_add_8x1x1w(&term2, &term2, &pair);
     {
-        // Extract logical channel 0 from the preceding 8x1x1w result.
         const int physical_channel = 7 - (0);
         get_channel_8x1w((&M[1][0])->re, &(&term2)->re, physical_channel);
         get_channel_8x1w((&M[1][0])->im, &(&term2)->im, physical_channel);
     }
     {
-        // Extract logical channel 2 from the preceding 8x1x1w result.
         const int physical_channel = 7 - (2);
         get_channel_8x1w((&M[1][1])->re, &(&term2)->re, physical_channel);
         get_channel_8x1w((&M[1][1])->im, &(&term2)->im, physical_channel);
     }
     {
-        // Extract logical channel 4 from the preceding 8x1x1w result.
         const int physical_channel = 7 - (4);
         get_channel_8x1w((&M[1][2])->re, &(&term2)->re, physical_channel);
         get_channel_8x1w((&M[1][2])->im, &(&term2)->im, physical_channel);
     }
     {
-        // Extract logical channel 6 from the preceding 8x1x1w result.
         const int physical_channel = 7 - (6);
         get_channel_8x1w((&M[1][3])->re, &(&term2)->re, physical_channel);
         get_channel_8x1w((&M[1][3])->im, &(&term2)->im, physical_channel);
@@ -679,7 +624,6 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
     b[0] = M[0][0]; b[1] = M[0][2]; b[2] = M[0][1]; b[3] = M[0][3];
     b[4] = M[0][0]; b[5] = M[0][2]; b[6] = M[0][1]; b[7] = M[0][3];
     {
-        // Pack logical channels 0..7 for the next 8x1x1w kernel:
         // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&term0)->re.limb[i] = VSET((a)[0].re[i], (a)[1].re[i], (a)[2].re[i], (a)[3].re[i],
@@ -688,7 +632,6 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
                                           (a)[4].im[i], (a)[5].im[i], (a)[6].im[i], (a)[7].im[i]);
         }
     } {
-        // Pack logical channels 0..7 for the next 8x1x1w kernel:
         // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&term1)->re.limb[i] = VSET((b)[0].re[i], (b)[1].re[i], (b)[2].re[i], (b)[3].re[i],
@@ -704,25 +647,21 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
     }
     fp2_add_8x1x1w(&term2, &term2, &pair);
     {
-        // Extract logical channel 0 from the preceding 8x1x1w result.
         const int physical_channel = 7 - (0);
         get_channel_8x1w((&M[2][0])->re, &(&term2)->re, physical_channel);
         get_channel_8x1w((&M[2][0])->im, &(&term2)->im, physical_channel);
     }
     {
-        // Extract logical channel 2 from the preceding 8x1x1w result.
         const int physical_channel = 7 - (2);
         get_channel_8x1w((&M[2][1])->re, &(&term2)->re, physical_channel);
         get_channel_8x1w((&M[2][1])->im, &(&term2)->im, physical_channel);
     }
     {
-        // Extract logical channel 4 from the preceding 8x1x1w result.
         const int physical_channel = 7 - (4);
         get_channel_8x1w((&M[2][2])->re, &(&term2)->re, physical_channel);
         get_channel_8x1w((&M[2][2])->im, &(&term2)->im, physical_channel);
     }
     {
-        // Extract logical channel 6 from the preceding 8x1x1w result.
         const int physical_channel = 7 - (6);
         get_channel_8x1w((&M[2][3])->re, &(&term2)->re, physical_channel);
         get_channel_8x1w((&M[2][3])->im, &(&term2)->im, physical_channel);
@@ -734,7 +673,6 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
     b[0] = M[1][0]; b[1] = M[1][2]; b[2] = M[1][1]; b[3] = M[1][3];
     b[4] = M[1][0]; b[5] = M[1][2]; b[6] = M[1][1]; b[7] = M[1][3];
     {
-        // Pack logical channels 0..7 for the next 8x1x1w kernel:
         // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&term0)->re.limb[i] = VSET((a)[0].re[i], (a)[1].re[i], (a)[2].re[i], (a)[3].re[i],
@@ -743,7 +681,6 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
                                           (a)[4].im[i], (a)[5].im[i], (a)[6].im[i], (a)[7].im[i]);
         }
     } {
-        // Pack logical channels 0..7 for the next 8x1x1w kernel:
         // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&term1)->re.limb[i] = VSET((b)[0].re[i], (b)[1].re[i], (b)[2].re[i], (b)[3].re[i],
@@ -759,25 +696,21 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
     }
     fp2_add_8x1x1w(&term2, &term2, &pair);
     {
-        // Extract logical channel 0 from the preceding 8x1x1w result.
         const int physical_channel = 7 - (0);
         get_channel_8x1w((&M[3][0])->re, &(&term2)->re, physical_channel);
         get_channel_8x1w((&M[3][0])->im, &(&term2)->im, physical_channel);
     }
     {
-        // Extract logical channel 2 from the preceding 8x1x1w result.
         const int physical_channel = 7 - (2);
         get_channel_8x1w((&M[3][1])->re, &(&term2)->re, physical_channel);
         get_channel_8x1w((&M[3][1])->im, &(&term2)->im, physical_channel);
     }
     {
-        // Extract logical channel 4 from the preceding 8x1x1w result.
         const int physical_channel = 7 - (4);
         get_channel_8x1w((&M[3][2])->re, &(&term2)->re, physical_channel);
         get_channel_8x1w((&M[3][2])->im, &(&term2)->im, physical_channel);
     }
     {
-        // Extract logical channel 6 from the preceding 8x1x1w result.
         const int physical_channel = 7 - (6);
         get_channel_8x1w((&M[3][3])->re, &(&term2)->re, physical_channel);
         get_channel_8x1w((&M[3][3])->im, &(&term2)->im, physical_channel);
@@ -802,38 +735,30 @@ gluing_changeofbasis_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLU
     fp8_51 K8X, K8Z, A24v, C24v;
 
     {
-        // Convert this scalar fp2 boundary into radix-51 limbs for the vector path.
         mp_64to51(&(&x8[0])->re, &(&K1_8->P1.x)->re);
         mp_64to51(&(&x8[0])->im, &(&K1_8->P1.x)->im);
     } {
-        // Convert this scalar fp2 boundary into radix-51 limbs for the vector path.
         mp_64to51(&(&z8[0])->re, &(&K1_8->P1.z)->re);
         mp_64to51(&(&z8[0])->im, &(&K1_8->P1.z)->im);
     }
     {
-        // Convert this scalar fp2 boundary into radix-51 limbs for the vector path.
         mp_64to51(&(&x8[1])->re, &(&K1_8->P2.x)->re);
         mp_64to51(&(&x8[1])->im, &(&K1_8->P2.x)->im);
     } {
-        // Convert this scalar fp2 boundary into radix-51 limbs for the vector path.
         mp_64to51(&(&z8[1])->re, &(&K1_8->P2.z)->re);
         mp_64to51(&(&z8[1])->im, &(&K1_8->P2.z)->im);
     }
     {
-        // Convert this scalar fp2 boundary into radix-51 limbs for the vector path.
         mp_64to51(&(&x8[2])->re, &(&K2_8->P1.x)->re);
         mp_64to51(&(&x8[2])->im, &(&K2_8->P1.x)->im);
     } {
-        // Convert this scalar fp2 boundary into radix-51 limbs for the vector path.
         mp_64to51(&(&z8[2])->re, &(&K2_8->P1.z)->re);
         mp_64to51(&(&z8[2])->im, &(&K2_8->P1.z)->im);
     }
     {
-        // Convert this scalar fp2 boundary into radix-51 limbs for the vector path.
         mp_64to51(&(&x8[3])->re, &(&K2_8->P2.x)->re);
         mp_64to51(&(&x8[3])->im, &(&K2_8->P2.x)->im);
     } {
-        // Convert this scalar fp2 boundary into radix-51 limbs for the vector path.
         mp_64to51(&(&z8[3])->re, &(&K2_8->P2.z)->re);
         mp_64to51(&(&z8[3])->im, &(&K2_8->P2.z)->im);
     }
@@ -843,11 +768,9 @@ gluing_changeofbasis_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLU
     fp2_add(&a24_64, &E12->E1.A, &c24_64);
     fp2_add(&c24_64, &c24_64, &c24_64);
     {
-        // Convert this scalar fp2 boundary into radix-51 limbs for the vector path.
         mp_64to51(&(&a24[0])->re, &(&a24_64)->re);
         mp_64to51(&(&a24[0])->im, &(&a24_64)->im);
     } {
-        // Convert this scalar fp2 boundary into radix-51 limbs for the vector path.
         mp_64to51(&(&c24[0])->re, &(&c24_64)->re);
         mp_64to51(&(&c24[0])->im, &(&c24_64)->im);
     }
@@ -856,18 +779,15 @@ gluing_changeofbasis_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLU
     fp2_add(&a24_64, &E12->E2.A, &c24_64);
     fp2_add(&c24_64, &c24_64, &c24_64);
     {
-        // Convert this scalar fp2 boundary into radix-51 limbs for the vector path.
         mp_64to51(&(&a24[1])->re, &(&a24_64)->re);
         mp_64to51(&(&a24[1])->im, &(&a24_64)->im);
     } {
-        // Convert this scalar fp2 boundary into radix-51 limbs for the vector path.
         mp_64to51(&(&c24[1])->re, &(&c24_64)->re);
         mp_64to51(&(&c24[1])->im, &(&c24_64)->im);
     }
     a24[3] = a24[1]; c24[3] = c24[1];
 
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&K8X)->limb[i] = VSET((&x8[0])->im[i], (&x8[0])->re[i],
@@ -877,7 +797,6 @@ gluing_changeofbasis_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLU
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&K8Z)->limb[i] = VSET((&z8[0])->im[i], (&z8[0])->re[i],
@@ -887,7 +806,6 @@ gluing_changeofbasis_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLU
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&A24v)->limb[i] = VSET((&a24[0])->im[i], (&a24[0])->re[i],
@@ -897,7 +815,6 @@ gluing_changeofbasis_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLU
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&C24v)->limb[i] = VSET((&c24[0])->im[i], (&c24[0])->re[i],

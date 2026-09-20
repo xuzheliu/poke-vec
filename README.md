@@ -15,7 +15,7 @@ protocol benchmarks, and locating the lower-level GF, EC, and HD kernels.
 
 ## Requirements
 
-- CMake
+- CMake 3.21 or newer
 - Clang
 - GMP development headers and library
 - Python 3 for helper scripts and constant checks
@@ -25,100 +25,123 @@ protocol benchmarks, and locating the lower-level GF, EC, and HD kernels.
 
 ## Build
 
-Use separate out-of-tree builds for the reference implementation, optimized
-implementation, and optional instrumented reference profiler:
+Run these commands from the repository root. The three presets build all three
+POKE security levels with Clang in Release mode:
 
-```text
-build-ref/          uninstrumented reference build and KAT generators
-build-opt/          selected vector backends, optimized KATs, and benchmarks
-build-asm/          scalar x64 field assembly with reference C upper layers
-build-ref-profile/  optional instrumented lvl1 reference profiler
-```
-
-### Reference build
-
-Build all three POKE security levels:
+| Preset | Directory | Implementation | Runtime requirement |
+| --- | --- | --- | --- |
+| `ref` | `build-ref/` | Reference C and KAT generators | No AVX-512 requirement |
+| `asm` | `build-asm/` | Scalar assembly with reference C upper layers | Linux x86-64, BMI2/ADX |
+| `opt` | `build-opt/` | RADIX-51 vector backends, KATs and benchmarks | Linux x86-64, BMI2/ADX and AVX-512 F/DQ/BW/VL/IFMA |
 
 ```bash
-cmake -S . -B build-ref \
-  -DCMAKE_C_COMPILER=clang \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DPOKE_BUILD_TYPE=ref \
-  -DPOKE_ACTIVE_VARIANTS="poke_lvl1;poke_lvl3;poke_lvl5"
-cmake --build build-ref
+cmake --preset ref
+cmake --build --preset ref -j
+
+cmake --preset asm
+cmake --build --preset asm -j
+
+cmake --preset opt
+cmake --build --preset opt -j
 ```
 
-### Scalar x64 assembly build
+Use `ctest --preset ref`, `ctest --preset asm`, or `ctest --preset opt` to run
+registered tests; add `-N` to list them and `-R` to select a subset. Some scalar
+protocol stress tests run 1,000 iterations, so use a focused selection during
+routine development.
 
-The `asm` backend supports all three POKE levels on Linux x86-64 with BMI2
-and ADX. It replaces the Fp/Fp2 arithmetic kernels and reuses the reference
-C upper layers. Select `POKE_MATCHED_BASELINE=ON` to use `poke_modified.c`:
+Only `ref`, `asm` and `opt` are public `POKE_BUILD_TYPE` values. The standalone
+backend aliases (`r51p431`, `r52p431`, `r51p648`, `r51p863`, `broadwell`) and the
+experimental GF-only `POKE_LVL1_GF_BACKEND` selector have been retired. Select a
+level or the alternative lvl1 vector backend with:
 
 ```bash
-cmake -S . -B build-asm \
-  -DCMAKE_C_COMPILER=clang \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DPOKE_BUILD_TYPE=asm \
-  -DPOKE_ACTIVE_VARIANTS="poke_lvl1;poke_lvl3;poke_lvl5" \
-  -DPOKE_MATCHED_BASELINE=ON
-cmake --build build-asm -j
-ctest --test-dir build-asm --output-on-failure
+cmake --preset opt -DPOKE_ACTIVE_VARIANTS=poke_lvl3
+cmake --preset opt -DPOKE_OPT_LVL1_BACKEND=r52p431
 ```
 
-See [the assembly backend notes](src/gf/asm/README.md) for arithmetic
-contracts, generated sources, tests, and field benchmarks. Publication
-measurements must be collected on native Linux; WSL runs are development
-checks only.
+`opt` defaults to `r51p431`, `r51p648`, and `r51p863`. The RADIX-51 backends share
+scalar BMI2/ADX kernels with `asm`; conversion occurs at vector boundaries.
+See [the assembly backend notes](src/gf/asm/README.md) for arithmetic contracts.
+SQIsign schedule tests are ordinary targets of the RADIX-51 opt build, such as
+`hd-sqisign-schedule_poke_lvl1`; they need no separate build directory.
 
-### Optimized build
+The `ref` family also supports INKE, selected through `POKE_ACTIVE_VARIANTS`,
+for example `cmake --preset ref -DPOKE_ACTIVE_VARIANTS=inke_lvl1`.
+Presets restore the standard three-level settings when no override is supplied.
+Rebuild after changing a selector. Use a fresh directory when changing compilers.
 
-`POKE_BUILD_TYPE=opt` builds lvl3/lvl5 with `r51p648`/`r51p863` and selects
-the lvl1 backend with `POKE_OPT_LVL1_BACKEND`. For the current RADIX-51 lvl1
-backend:
-
-```bash
-cmake -S . -B build-opt \
-  -DCMAKE_C_COMPILER=clang \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DPOKE_BUILD_TYPE=opt \
-  -DPOKE_OPT_LVL1_BACKEND=r51p431 \
-  -DPOKE_ACTIVE_VARIANTS="poke_lvl1;poke_lvl3;poke_lvl5"
-cmake --build build-opt
-```
-
-The three RADIX-51 backends use the same scalar BMI2/ADX kernels as `asm`.
-Scalar calculation blocks use `fp_t`/`fp2_t`; RADIX-51 conversion is confined
-to vector boundaries. Their former local scalar/modarith implementations
-have been removed. See [the shared backend notes](src/gf/asm/README.md).
-
-Use `-DPOKE_OPT_LVL1_BACKEND=r52p431` instead when comparing against the
-RADIX-52 lvl1 backend. Reconfigure and rebuild after changing this selector;
-the lvl1 executable paths below change from `r51p431` to `r52p431`.
+Instruction-set options are explicit: only `opt` enables AVX-512, while the asm
+field target enables BMI2/ADX. No preset uses `-march=native`. Compiler support
+is required to compile vector code; compatible CPU/OS support is required to run
+it. On machines without AVX-512, use `ref` or `asm` as appropriate.
 
 The generated sources under `src/precomp/ref/<variant>/` are committed, so an
-ordinary build does not require SageMath. Regenerate them only after changing
-parameters or generator scripts:
+ordinary build does not require SageMath. For intentional regeneration:
 
 ```bash
 cmake --build build-ref --target precomp
 ```
 
-### Reference profiling build
+### Optional performance configurations
 
-Profiling is not required for normal builds. Keep it in a separate build tree
-so instrumentation in shared reference EC code cannot affect ordinary protocol
-benchmark measurements:
+These options still serve distinct experiments and default to OFF:
+
+- `POKE_MATCHED_BASELINE=ON`: select `poke_modified.c` in ref/asm for a scalar
+  workload matched to the vector protocol. It has no effect on opt.
+- `POKE_COMPONENT_PROFILE=ON`: enable component timing; scalar configurations
+  also require `POKE_MATCHED_BASELINE=ON`.
+- `POKE_REF_PROFILE=ON`: enable the standalone lvl1 reference profiler; requires
+  the ref family with `poke_lvl1` enabled.
+
+For a one-off run, enable the needed options in the corresponding standard build,
+rebuild, then restore the preset and rebuild before ordinary measurements. If
+uninstrumented and instrumented binaries must coexist, use a temporary directory
+(e.g. `/tmp/poke-ref-profile`) and record its options with the measurements.
 
 ```bash
-cmake -S . -B build-ref-profile \
-  -DCMAKE_C_COMPILER=clang \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DPOKE_BUILD_TYPE=ref \
-  -DPOKE_ACTIVE_VARIANTS=poke_lvl1 \
-  -DPOKE_REF_PROFILE=ON
-cmake --build build-ref-profile --target poke-profile_poke_lvl1
-taskset -c "$PIN" \
-  ./build-ref-profile/src/poke/ref/poke_lvl1/test/poke-profile_poke_lvl1 100
+cmake --preset ref -DPOKE_REF_PROFILE=ON
+cmake --build build-ref --target poke-profile_poke_lvl1
+# Restore the ordinary reference build after profiling.
+cmake --preset ref
+cmake --build --preset ref -j
+```
+
+### Editor navigation
+
+CMake exports a compilation database in each build directory. After configuring
+the three presets, generate the project-wide database:
+
+```bash
+python3 scripts/update_compile_commands.py --all-backends
+```
+
+The repository `.clangd` uses this root `compile_commands.json`. The command also
+configures metadata under `.cache/clangd/` for RADIX-52, INKE and profiling sources;
+it does not compile those configurations. Re-run it after adding sources or
+changing build options, then restart the clangd language server if needed.
+VS Code users opening the parent workspace can run the task
+`POKE: refresh project index` to configure all three standard presets and refresh
+this database.
+
+Each source gets one command. Shared sources default to the opt configuration,
+with lvl1 chosen before lvl3/lvl5 when all levels are enabled. Backend-specific
+files retain their own headers and flags. To prioritize a different shared-source
+configuration, supply database paths in the desired order, for example:
+
+```bash
+python3 scripts/update_compile_commands.py --all-backends \
+  build-ref/compile_commands.json build-opt/compile_commands.json build-asm/compile_commands.json
+```
+
+Inactive legacy sources without CMake targets are not added to the database;
+clangd may infer their options. Assembly `.S` navigation depends on editor
+assembly support and is not equivalent to C semantic navigation.
+
+Build-selection regression checks can be run without compiling protocol code:
+
+```bash
+python3 scripts/test_build_config.py
 ```
 
 ## KAT

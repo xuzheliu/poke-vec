@@ -3585,7 +3585,6 @@ xdbmul_bench_xadd_pair_4x2x1w(ec_point_52t *R0,
     fp2_52t sx0, sz0, sx1, sz1;
 
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&ax)->limb[i] = VSET((&A0->X)->im[i], (&A0->X)->re[i],
@@ -3595,7 +3594,6 @@ xdbmul_bench_xadd_pair_4x2x1w(ec_point_52t *R0,
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&az)->limb[i] = VSET((&A0->Z)->im[i], (&A0->Z)->re[i],
@@ -3605,7 +3603,6 @@ xdbmul_bench_xadd_pair_4x2x1w(ec_point_52t *R0,
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&bx)->limb[i] = VSET((&B0->X)->im[i], (&B0->X)->re[i],
@@ -3615,7 +3612,6 @@ xdbmul_bench_xadd_pair_4x2x1w(ec_point_52t *R0,
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&bz)->limb[i] = VSET((&B0->Z)->im[i], (&B0->Z)->re[i],
@@ -3640,35 +3636,30 @@ xdbmul_bench_xadd_pair_4x2x1w(ec_point_52t *R0,
     fp2_sqr_4x2x1w(&sq, &sq_in);
 
     {
-        // Extract fp2 slot 0 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&sx0)->re, (&sq), re_lane);
         get_channel_8x1w((&sx0)->im, (&sq), im_lane);
     }
     {
-        // Extract fp2 slot 1 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(1);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&sz0)->re, (&sq), re_lane);
         get_channel_8x1w((&sz0)->im, (&sq), im_lane);
     }
     {
-        // Extract fp2 slot 2 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(2);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&sx1)->re, (&sq), re_lane);
         get_channel_8x1w((&sx1)->im, (&sq), im_lane);
     }
     {
-        // Extract fp2 slot 3 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(3);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&sz1)->re, (&sq), re_lane);
         get_channel_8x1w((&sz1)->im, (&sq), im_lane);
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&left)->limb[i] = VSET((&E0->Z)->im[i], (&E0->Z)->re[i],
@@ -3678,7 +3669,6 @@ xdbmul_bench_xadd_pair_4x2x1w(ec_point_52t *R0,
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&right)->limb[i] = VSET((&sx0)->im[i], (&sx0)->re[i],
@@ -3690,28 +3680,24 @@ xdbmul_bench_xadd_pair_4x2x1w(ec_point_52t *R0,
     fp2_mul_4x2x1w(&out, &left, &right);
 
     {
-        // Extract fp2 slot 0 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&R0->X)->re, (&out), re_lane);
         get_channel_8x1w((&R0->X)->im, (&out), im_lane);
     }
     {
-        // Extract fp2 slot 1 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(1);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&R0->Z)->re, (&out), re_lane);
         get_channel_8x1w((&R0->Z)->im, (&out), im_lane);
     }
     {
-        // Extract fp2 slot 2 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(2);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&R1->X)->re, (&out), re_lane);
         get_channel_8x1w((&R1->X)->im, (&out), im_lane);
     }
     {
-        // Extract fp2 slot 3 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(3);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&R1->Z)->re, (&out), re_lane);
@@ -3741,7 +3727,6 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_52t T[3],
     fp8_52 dbl_sub_a, dbl_sub_b, dbl_sub_r, dbl_add_a, dbl_add_b, dbl_add_r;
 
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&dbl_x)->limb[i] = VSET((&D->X)->im[i], (&D->X)->re[i],
@@ -3751,7 +3736,6 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_52t T[3],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&dbl_z)->limb[i] = VSET((&D->Z)->im[i], (&D->Z)->re[i],
@@ -3769,21 +3753,18 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_52t T[3],
     }
     fp2_sqr_4x2x1w(&dbl_sq, &dbl_sq_in);
     {
-        // Extract fp2 slot 0 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&dbl_aa)->re, (&dbl_sq), re_lane);
         get_channel_8x1w((&dbl_aa)->im, (&dbl_sq), im_lane);
     }
     {
-        // Extract fp2 slot 1 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(1);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&dbl_bb)->re, (&dbl_sq), re_lane);
         get_channel_8x1w((&dbl_bb)->im, (&dbl_sq), im_lane);
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&dbl_sub_a)->limb[i] = VSET((&dbl_aa)->im[i], (&dbl_aa)->re[i],
@@ -3793,7 +3774,6 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_52t T[3],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&dbl_sub_b)->limb[i] = VSET((&dbl_bb)->im[i], (&dbl_bb)->re[i],
@@ -3804,7 +3784,6 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_52t T[3],
     }
     fp2_sub_4x2x1w_add2p(&dbl_sub_r, &dbl_sub_a, &dbl_sub_b);
     {
-        // Extract fp2 slot 0 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&dbl_e)->re, (&dbl_sub_r), re_lane);
@@ -3812,7 +3791,6 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_52t T[3],
     }
 
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&ax)->limb[i] = VSET((&A1->X)->im[i], (&A1->X)->re[i],
@@ -3822,7 +3800,6 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_52t T[3],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&az)->limb[i] = VSET((&A1->Z)->im[i], (&A1->Z)->re[i],
@@ -3832,7 +3809,6 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_52t T[3],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&bx)->limb[i] = VSET((&B1->X)->im[i], (&B1->X)->re[i],
@@ -3842,7 +3818,6 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_52t T[3],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&bz)->limb[i] = VSET((&B1->Z)->im[i], (&B1->Z)->re[i],
@@ -3865,28 +3840,24 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_52t T[3],
     xdbmul_bench_pair_sumdiff_4x2w(&add_sq_in, &uv);
     fp2_sqr_4x2x1w(&add_sq, &add_sq_in);
     {
-        // Extract fp2 slot 0 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&add1_sx)->re, (&add_sq), re_lane);
         get_channel_8x1w((&add1_sx)->im, (&add_sq), im_lane);
     }
     {
-        // Extract fp2 slot 1 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(1);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&add1_sz)->re, (&add_sq), re_lane);
         get_channel_8x1w((&add1_sz)->im, (&add_sq), im_lane);
     }
     {
-        // Extract fp2 slot 2 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(2);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&add2_sx)->re, (&add_sq), re_lane);
         get_channel_8x1w((&add2_sx)->im, (&add_sq), im_lane);
     }
     {
-        // Extract fp2 slot 3 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(3);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&add2_sz)->re, (&add_sq), re_lane);
@@ -3894,7 +3865,6 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_52t T[3],
     }
 
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&m1_left)->limb[i] = VSET((C24)->im[i], (C24)->re[i],
@@ -3904,7 +3874,6 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_52t T[3],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&m1_right)->limb[i] = VSET((&dbl_bb)->im[i], (&dbl_bb)->re[i],
@@ -3915,35 +3884,30 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_52t T[3],
     }
     fp2_mul_4x2x1w(&m1_out, &m1_left, &m1_right);
     {
-        // Extract fp2 slot 0 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&dbl_z0)->re, (&m1_out), re_lane);
         get_channel_8x1w((&dbl_z0)->im, (&m1_out), im_lane);
     }
     {
-        // Extract fp2 slot 1 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(1);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&dbl_t)->re, (&m1_out), re_lane);
         get_channel_8x1w((&dbl_t)->im, (&m1_out), im_lane);
     }
     {
-        // Extract fp2 slot 2 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(2);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&T[1].X)->re, (&m1_out), re_lane);
         get_channel_8x1w((&T[1].X)->im, (&m1_out), im_lane);
     }
     {
-        // Extract fp2 slot 3 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(3);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&T[1].Z)->re, (&m1_out), re_lane);
         get_channel_8x1w((&T[1].Z)->im, (&m1_out), im_lane);
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&dbl_add_a)->limb[i] = VSET((&dbl_t)->im[i], (&dbl_t)->re[i],
@@ -3953,7 +3917,6 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_52t T[3],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&dbl_add_b)->limb[i] = VSET((&dbl_z0)->im[i], (&dbl_z0)->re[i],
@@ -3964,7 +3927,6 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_52t T[3],
     }
     fp2_add_4x2x1w_raw(&dbl_add_r, &dbl_add_a, &dbl_add_b);
     {
-        // Extract fp2 slot 0 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&dbl_t_z0)->re, (&dbl_add_r), re_lane);
@@ -3972,7 +3934,6 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_52t T[3],
     }
 
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&m2_left)->limb[i] = VSET((&dbl_aa)->im[i], (&dbl_aa)->re[i],
@@ -3982,7 +3943,6 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_52t T[3],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&m2_right)->limb[i] = VSET((&dbl_z0)->im[i], (&dbl_z0)->re[i],
@@ -3993,28 +3953,24 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_52t T[3],
     }
     fp2_mul_4x2x1w(&m2_out, &m2_left, &m2_right);
     {
-        // Extract fp2 slot 0 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&T[0].X)->re, (&m2_out), re_lane);
         get_channel_8x1w((&T[0].X)->im, (&m2_out), im_lane);
     }
     {
-        // Extract fp2 slot 1 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(1);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&T[0].Z)->re, (&m2_out), re_lane);
         get_channel_8x1w((&T[0].Z)->im, (&m2_out), im_lane);
     }
     {
-        // Extract fp2 slot 2 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(2);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&T[2].X)->re, (&m2_out), re_lane);
         get_channel_8x1w((&T[2].X)->im, (&m2_out), im_lane);
     }
     {
-        // Extract fp2 slot 3 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(3);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&T[2].Z)->re, (&m2_out), re_lane);
@@ -4048,7 +4004,6 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
     fp2_52t add0_sx[2], add0_sz[2], add1_sx[2], add1_sz[2];
 
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&dbl_x)->limb[i] = VSET((&D[0].X)->im[i], (&D[0].X)->re[i],
@@ -4058,7 +4013,6 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&dbl_z)->limb[i] = VSET((&D[0].Z)->im[i], (&D[0].Z)->re[i],
@@ -4076,35 +4030,30 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
     }
     fp2_sqr_4x2x1w(&dbl_sq, &dbl_sq_in);
     {
-        // Extract fp2 slot 0 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&dbl_aa[0])->re, (&dbl_sq), re_lane);
         get_channel_8x1w((&dbl_aa[0])->im, (&dbl_sq), im_lane);
     }
     {
-        // Extract fp2 slot 1 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(1);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&dbl_bb[0])->re, (&dbl_sq), re_lane);
         get_channel_8x1w((&dbl_bb[0])->im, (&dbl_sq), im_lane);
     }
     {
-        // Extract fp2 slot 2 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(2);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&dbl_aa[1])->re, (&dbl_sq), re_lane);
         get_channel_8x1w((&dbl_aa[1])->im, (&dbl_sq), im_lane);
     }
     {
-        // Extract fp2 slot 3 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(3);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&dbl_bb[1])->re, (&dbl_sq), re_lane);
         get_channel_8x1w((&dbl_bb[1])->im, (&dbl_sq), im_lane);
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&dbl_sub_a)->limb[i] = VSET((&dbl_aa[0])->im[i], (&dbl_aa[0])->re[i],
@@ -4114,7 +4063,6 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&dbl_sub_b)->limb[i] = VSET((&dbl_bb[0])->im[i], (&dbl_bb[0])->re[i],
@@ -4125,14 +4073,12 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
     }
     fp2_sub_4x2x1w_add2p(&dbl_sub_r, &dbl_sub_a, &dbl_sub_b);
     {
-        // Extract fp2 slot 0 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&dbl_e[0])->re, (&dbl_sub_r), re_lane);
         get_channel_8x1w((&dbl_e[0])->im, (&dbl_sub_r), im_lane);
     }
     {
-        // Extract fp2 slot 2 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(2);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&dbl_e[1])->re, (&dbl_sub_r), re_lane);
@@ -4140,7 +4086,6 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
     }
 
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&m0_left)->limb[i] = VSET((&C24[0])->im[i], (&C24[0])->re[i],
@@ -4150,7 +4095,6 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&m0_right)->limb[i] = VSET((&dbl_bb[0])->im[i], (&dbl_bb[0])->re[i],
@@ -4161,35 +4105,30 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
     }
     fp2_mul_4x2x1w(&m0_out, &m0_left, &m0_right);
     {
-        // Extract fp2 slot 0 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&dbl_z0[0])->re, (&m0_out), re_lane);
         get_channel_8x1w((&dbl_z0[0])->im, (&m0_out), im_lane);
     }
     {
-        // Extract fp2 slot 1 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(1);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&dbl_t[0])->re, (&m0_out), re_lane);
         get_channel_8x1w((&dbl_t[0])->im, (&m0_out), im_lane);
     }
     {
-        // Extract fp2 slot 2 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(2);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&dbl_z0[1])->re, (&m0_out), re_lane);
         get_channel_8x1w((&dbl_z0[1])->im, (&m0_out), im_lane);
     }
     {
-        // Extract fp2 slot 3 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(3);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&dbl_t[1])->re, (&m0_out), re_lane);
         get_channel_8x1w((&dbl_t[1])->im, (&m0_out), im_lane);
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&dbl_add_a)->limb[i] = VSET((&dbl_t[0])->im[i], (&dbl_t[0])->re[i],
@@ -4199,7 +4138,6 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&dbl_add_b)->limb[i] = VSET((&dbl_z0[0])->im[i], (&dbl_z0[0])->re[i],
@@ -4210,14 +4148,12 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
     }
     fp2_add_4x2x1w_raw(&dbl_add_r, &dbl_add_a, &dbl_add_b);
     {
-        // Extract fp2 slot 0 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&dbl_t_z0[0])->re, (&dbl_add_r), re_lane);
         get_channel_8x1w((&dbl_t_z0[0])->im, (&dbl_add_r), im_lane);
     }
     {
-        // Extract fp2 slot 2 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(2);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&dbl_t_z0[1])->re, (&dbl_add_r), re_lane);
@@ -4225,7 +4161,6 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
     }
 
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&ax)->limb[i] = VSET((&A0[0].X)->im[i], (&A0[0].X)->re[i],
@@ -4235,7 +4170,6 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&az)->limb[i] = VSET((&A0[0].Z)->im[i], (&A0[0].Z)->re[i],
@@ -4245,7 +4179,6 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&bx)->limb[i] = VSET((&B0[0].X)->im[i], (&B0[0].X)->re[i],
@@ -4255,7 +4188,6 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&bz)->limb[i] = VSET((&B0[0].Z)->im[i], (&B0[0].Z)->re[i],
@@ -4278,28 +4210,24 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
     xdbmul_bench_pair_sumdiff_4x2w(&sq0_in, &uv0);
     fp2_sqr_4x2x1w(&sq0, &sq0_in);
     {
-        // Extract fp2 slot 0 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&add0_sx[0])->re, (&sq0), re_lane);
         get_channel_8x1w((&add0_sx[0])->im, (&sq0), im_lane);
     }
     {
-        // Extract fp2 slot 1 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(1);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&add0_sz[0])->re, (&sq0), re_lane);
         get_channel_8x1w((&add0_sz[0])->im, (&sq0), im_lane);
     }
     {
-        // Extract fp2 slot 2 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(2);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&add1_sx[0])->re, (&sq0), re_lane);
         get_channel_8x1w((&add1_sx[0])->im, (&sq0), im_lane);
     }
     {
-        // Extract fp2 slot 3 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(3);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&add1_sz[0])->re, (&sq0), re_lane);
@@ -4307,7 +4235,6 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
     }
 
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&ax)->limb[i] = VSET((&A0[1].X)->im[i], (&A0[1].X)->re[i],
@@ -4317,7 +4244,6 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&az)->limb[i] = VSET((&A0[1].Z)->im[i], (&A0[1].Z)->re[i],
@@ -4327,7 +4253,6 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&bx)->limb[i] = VSET((&B0[1].X)->im[i], (&B0[1].X)->re[i],
@@ -4337,7 +4262,6 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&bz)->limb[i] = VSET((&B0[1].Z)->im[i], (&B0[1].Z)->re[i],
@@ -4360,28 +4284,24 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
     xdbmul_bench_pair_sumdiff_4x2w(&sq1_in, &uv1);
     fp2_sqr_4x2x1w(&sq1, &sq1_in);
     {
-        // Extract fp2 slot 0 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&add0_sx[1])->re, (&sq1), re_lane);
         get_channel_8x1w((&add0_sx[1])->im, (&sq1), im_lane);
     }
     {
-        // Extract fp2 slot 1 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(1);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&add0_sz[1])->re, (&sq1), re_lane);
         get_channel_8x1w((&add0_sz[1])->im, (&sq1), im_lane);
     }
     {
-        // Extract fp2 slot 2 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(2);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&add1_sx[1])->re, (&sq1), re_lane);
         get_channel_8x1w((&add1_sx[1])->im, (&sq1), im_lane);
     }
     {
-        // Extract fp2 slot 3 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(3);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&add1_sz[1])->re, (&sq1), re_lane);
@@ -4389,7 +4309,6 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
     }
 
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&m3_left)->limb[i] = VSET((&dbl_aa[0])->im[i], (&dbl_aa[0])->re[i],
@@ -4399,7 +4318,6 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&m3_right)->limb[i] = VSET((&dbl_z0[0])->im[i], (&dbl_z0[0])->re[i],
@@ -4410,28 +4328,24 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
     }
     fp2_mul_4x2x1w(&m3_out, &m3_left, &m3_right);
     {
-        // Extract fp2 slot 0 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&T[0][0].X)->re, (&m3_out), re_lane);
         get_channel_8x1w((&T[0][0].X)->im, (&m3_out), im_lane);
     }
     {
-        // Extract fp2 slot 1 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(1);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&T[0][0].Z)->re, (&m3_out), re_lane);
         get_channel_8x1w((&T[0][0].Z)->im, (&m3_out), im_lane);
     }
     {
-        // Extract fp2 slot 2 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(2);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&T[1][0].X)->re, (&m3_out), re_lane);
         get_channel_8x1w((&T[1][0].X)->im, (&m3_out), im_lane);
     }
     {
-        // Extract fp2 slot 3 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(3);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&T[1][0].Z)->re, (&m3_out), re_lane);
@@ -4439,7 +4353,6 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
     }
 
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&m4_left)->limb[i] = VSET((&E0[0].Z)->im[i], (&E0[0].Z)->re[i],
@@ -4449,7 +4362,6 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&m4_right)->limb[i] = VSET((&add0_sx[0])->im[i], (&add0_sx[0])->re[i],
@@ -4460,28 +4372,24 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
     }
     fp2_mul_4x2x1w(&m4_out, &m4_left, &m4_right);
     {
-        // Extract fp2 slot 0 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&T[0][1].X)->re, (&m4_out), re_lane);
         get_channel_8x1w((&T[0][1].X)->im, (&m4_out), im_lane);
     }
     {
-        // Extract fp2 slot 1 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(1);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&T[0][1].Z)->re, (&m4_out), re_lane);
         get_channel_8x1w((&T[0][1].Z)->im, (&m4_out), im_lane);
     }
     {
-        // Extract fp2 slot 2 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(2);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&T[0][2].X)->re, (&m4_out), re_lane);
         get_channel_8x1w((&T[0][2].X)->im, (&m4_out), im_lane);
     }
     {
-        // Extract fp2 slot 3 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(3);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&T[0][2].Z)->re, (&m4_out), re_lane);
@@ -4489,7 +4397,6 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
     }
 
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&m5_left)->limb[i] = VSET((&E0[1].Z)->im[i], (&E0[1].Z)->re[i],
@@ -4499,7 +4406,6 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP52_LIMBS; i++) {
             (&m5_right)->limb[i] = VSET((&add0_sx[1])->im[i], (&add0_sx[1])->re[i],
@@ -4510,28 +4416,24 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_52t T[2][3],
     }
     fp2_mul_4x2x1w(&m5_out, &m5_left, &m5_right);
     {
-        // Extract fp2 slot 0 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&T[1][1].X)->re, (&m5_out), re_lane);
         get_channel_8x1w((&T[1][1].X)->im, (&m5_out), im_lane);
     }
     {
-        // Extract fp2 slot 1 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(1);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&T[1][1].Z)->re, (&m5_out), re_lane);
         get_channel_8x1w((&T[1][1].Z)->im, (&m5_out), im_lane);
     }
     {
-        // Extract fp2 slot 2 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(2);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&T[1][2].X)->re, (&m5_out), re_lane);
         get_channel_8x1w((&T[1][2].X)->im, (&m5_out), im_lane);
     }
     {
-        // Extract fp2 slot 3 from the preceding 4x2x1w result (im | re per slot).
         const int re_lane = 6 - 2 * (int)(3);
         const int im_lane = re_lane + 1;
         get_channel_8x1w((&T[1][2].Z)->re, (&m5_out), re_lane);

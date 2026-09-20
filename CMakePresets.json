@@ -1,0 +1,34 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {"major": 3, "minor": 21, "patch": 0},
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Unix Makefiles",
+      "binaryDir": "${sourceDir}/build-${presetName}",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "clang",
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": true,
+        "POKE_ACTIVE_VARIANTS": "poke_lvl1;poke_lvl3;poke_lvl5",
+        "POKE_MATCHED_BASELINE": false,
+        "POKE_COMPONENT_PROFILE": false,
+        "POKE_REF_PROFILE": false
+      }
+    },
+    {"name": "ref", "inherits": "base", "displayName": "Reference C", "cacheVariables": {"POKE_BUILD_TYPE": "ref"}},
+    {"name": "asm", "inherits": "base", "displayName": "Scalar BMI2/ADX", "cacheVariables": {"POKE_BUILD_TYPE": "asm"}},
+    {"name": "opt", "inherits": "base", "displayName": "AVX-512 RADIX-51", "cacheVariables": {"POKE_BUILD_TYPE": "opt", "POKE_OPT_LVL1_BACKEND": "r51p431"}}
+  ],
+  "buildPresets": [
+    {"name": "ref", "configurePreset": "ref"},
+    {"name": "asm", "configurePreset": "asm"},
+    {"name": "opt", "configurePreset": "opt"}
+  ],
+  "testPresets": [
+    {"name": "ref", "configurePreset": "ref", "output": {"outputOnFailure": true}},
+    {"name": "asm", "configurePreset": "asm", "output": {"outputOnFailure": true}},
+    {"name": "opt", "configurePreset": "opt", "output": {"outputOnFailure": true}}
+  ]
+}

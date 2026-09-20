@@ -2,7 +2,6 @@
 #include <curve.h>
 #include <ec_params.h>
 #include "sqisign_schedule.h"
-#include "poke_packed_doubling.h"
 
 #include <errno.h>
 #include <inttypes.h>
@@ -199,40 +198,54 @@ rescale_points(jac_point_t out[LANES], const fixture_t *fixture, unsigned round)
 }
 
 static void
-to_pairs(sqisign_jac_pair_t out[2], const packed_jacobian_t *in)
+to_pairs(fp8_51 xy[2], fp8_51 tz[2], const packed_jacobian_t *in)
 {
     const __m512i xy0 = _mm512_set_epi64(7, 6, 15, 14, 5, 4, 13, 12);
     const __m512i xy1 = _mm512_set_epi64(3, 2, 11, 10, 1, 0, 9, 8);
     const __m512i z0 = _mm512_set_epi64(0, 0, 7, 6, 0, 0, 5, 4);
     const __m512i z1 = _mm512_set_epi64(0, 0, 3, 2, 0, 0, 1, 0);
     for (int limb = 0; limb < FP51_LIMBS; limb++) {
-        out[0].xy.limb[limb] = _mm512_permutex2var_epi64(in->X.limb[limb], xy0, in->Y.limb[limb]);
-        out[1].xy.limb[limb] = _mm512_permutex2var_epi64(in->X.limb[limb], xy1, in->Y.limb[limb]);
-        out[0].tz.limb[limb] = _mm512_maskz_permutexvar_epi64(0x33, z0, in->Z.limb[limb]);
-        out[1].tz.limb[limb] = _mm512_maskz_permutexvar_epi64(0x33, z1, in->Z.limb[limb]);
+        xy[0].limb[limb] = _mm512_permutex2var_epi64(in->X.limb[limb], xy0, in->Y.limb[limb]);
+        xy[1].limb[limb] = _mm512_permutex2var_epi64(in->X.limb[limb], xy1, in->Y.limb[limb]);
+        tz[0].limb[limb] = _mm512_maskz_permutexvar_epi64(0x33, z0, in->Z.limb[limb]);
+        tz[1].limb[limb] = _mm512_maskz_permutexvar_epi64(0x33, z1, in->Z.limb[limb]);
     }
 }
 
 static void
-from_pairs(packed_jacobian_t *out, const sqisign_jac_pair_t in[2])
+from_pairs(packed_jacobian_t *out, const fp8_51 xy[2], const fp8_51 tz[2])
 {
     const __m512i x = _mm512_set_epi64(7, 6, 3, 2, 15, 14, 11, 10);
     const __m512i yz = _mm512_set_epi64(5, 4, 1, 0, 13, 12, 9, 8);
     for (int limb = 0; limb < FP51_LIMBS; limb++) {
-        out->X.limb[limb] = _mm512_permutex2var_epi64(in[0].xy.limb[limb], x, in[1].xy.limb[limb]);
-        out->Y.limb[limb] = _mm512_permutex2var_epi64(in[0].xy.limb[limb], yz, in[1].xy.limb[limb]);
-        out->Z.limb[limb] = _mm512_permutex2var_epi64(in[0].tz.limb[limb], yz, in[1].tz.limb[limb]);
+        out->X.limb[limb] = _mm512_permutex2var_epi64(xy[0].limb[limb], x, xy[1].limb[limb]);
+        out->Y.limb[limb] = _mm512_permutex2var_epi64(xy[0].limb[limb], yz, xy[1].limb[limb]);
+        out->Z.limb[limb] = _mm512_permutex2var_epi64(tz[0].limb[limb], yz, tz[1].limb[limb]);
     }
 }
 
-typedef void (*double_iter_fn)(sqisign_jac_pair_t *, const sqisign_jac_pair_t *,
-                               const sqisign_curve_pair_t *, unsigned);
+typedef void (*double_iter_fn)(fp8_51 *, fp8_51 *, const fp8_51 *, const fp8_51 *,
+                               const fp8_51 *, const fp8_51 *, const fp8_51 *, unsigned);
 
 static void
-init_curves(sqisign_curve_pair_t curves[2], const fixture_t *fixture)
+init_curves(fp8_51 A[2], fp8_51 *inv3, fp8_51 *one, const fixture_t *fixture)
 {
-    sqisign_schedule_curve_init(&curves[0], &fixture->curve[0].A, &fixture->curve[1].A);
-    sqisign_schedule_curve_init(&curves[1], &fixture->curve[2].A, &fixture->curve[3].A);
+    fp2_t three;
+    fp2_51t third;
+    fp2_set_zero(&three);
+    fp_set_small(&three.re, 3);
+    fp_inv(&three.re);
+    fp2_64to51(&third, &three);
+    for (int i = 0; i < FP51_LIMBS; ++i) {
+        inv3->limb[i] = VSET1(third.re[i]);
+        one->limb[i] = VSET(0, R51[i], 0, R51[i], 0, R51[i], 0, R51[i]);
+    }
+    for (int p = 0; p < 2; ++p) {
+        const fp2_51t values[4] = {
+            fixture->A[2*p], fixture->A[2*p+1], fixture->A[2*p], fixture->A[2*p+1]
+        };
+        pack4(&A[p], values);
+    }
 }
 
 /* Use a+p for each base-field value, retaining normalized limbs and [0,2p). */
@@ -283,11 +296,11 @@ check_doubling(const fixture_t *fixture)
         const unsigned scale = scenario < 3 ? scenario : 1;
         const int special = scenario >= 4;
         const int dirty = scenario == 3 || scenario == 5;
-        sqisign_curve_pair_t curves[2];
+        fp8_51 curve_A[2], inv3, one;
         jac_point_t input[LANES];
         packed_jacobian_t packed, output;
-        sqisign_jac_pair_t pair[2];
-        init_curves(curves, fixture);
+        fp8_51 xy[2], tz[2];
+        init_curves(curve_A, &inv3, &one, fixture);
         rescale_points(input, fixture, scale);
         if (special) {
             /* Two accepted infinity encodings, the rational 2-torsion point,
@@ -303,15 +316,15 @@ check_doubling(const fixture_t *fixture)
             fp2_set_one(&input[2].z);
         }
         pack_jacobian(&packed, input);
-        to_pairs(pair, &packed);
+        to_pairs(xy, tz, &packed);
         if (dirty) {
             for (int p = 0; p < 2; p++) {
-                add_modulus_representative(&pair[p].xy);
-                add_modulus_representative(&pair[p].tz);
-                add_modulus_representative(&curves[p].A);
+                add_modulus_representative(&xy[p]);
+                add_modulus_representative(&tz[p]);
+                add_modulus_representative(&curve_A[p]);
             }
         }
-        from_pairs(&output, pair);
+        from_pairs(&output, xy, tz);
         if (!compare_jacobian("pair packing roundtrip", &output, input, (int)scale)) {
             return 0;
         }
@@ -326,11 +339,15 @@ check_doubling(const fixture_t *fixture)
             }
             for (size_t method = 0; method < sizeof(methods) / sizeof(methods[0]); method++) {
                 for (int alias = 0; alias < 2; alias++) {
-                    sqisign_jac_pair_t result[2] = { pair[0], pair[1] };
+                    fp8_51 result_xy[2] = { xy[0], xy[1] };
+                    fp8_51 result_tz[2] = { tz[0], tz[1] };
                     for (int p = 0; p < 2; p++) {
-                        methods[method](&result[p], alias ? &result[p] : &pair[p], &curves[p], n);
+                        methods[method](&result_xy[p], &result_tz[p],
+                                        alias ? &result_xy[p] : &xy[p],
+                                        alias ? &result_tz[p] : &tz[p],
+                                        &curve_A[p], &inv3, &one, n);
                     }
-                    from_pairs(&output, result);
+                    from_pairs(&output, result_xy, result_tz);
                     if (!compare_jacobian(names[method], &output, want, (int)n)) {
                         fprintf(stderr, "fixture=%s scale=%u alias=%d special=%d dirty=%d\n",
                                 fixture->name, scale, alias, special, dirty);
@@ -380,7 +397,7 @@ compare_xz(const char *label, const fp8_51 *X, const fp8_51 *Z,
  * Scalar Jacobian DBL/ADD independently check both output points, including
  * projective input scales and the full permitted a+p representative range. */
 static int
-check_packed_doubling(const fixture_t *fixture, int production)
+check_production_doubling(const fixture_t *fixture)
 {
     for (int dirty = 0; dirty < 2; dirty++) {
         jac_point_t points[LANES], next[LANES], doubled[LANES], added[LANES];
@@ -407,11 +424,8 @@ check_packed_doubling(const fixture_t *fixture, int production)
         }
         for (int alias = 0; alias < 2; alias++) {
             fp8_51 outX = X, outZ = Z;
-            if (production)
-                STACK_XDBL(&outX, &outZ, alias ? &outX : &X, alias ? &outZ : &Z, &A24, &C24);
-            else
-                PokePackedDBL(&outX, &outZ, alias ? &outX : &X, alias ? &outZ : &Z, &A24, &C24);
-            if (!compare_xz(production ? "production xDBL" : "PokePackedDBL", &outX, &outZ, next, dirty)) {
+            STACK_XDBL(&outX, &outZ, alias ? &outX : &X, alias ? &outZ : &Z, &A24, &C24);
+            if (!compare_xz("production xDBL", &outX, &outZ, next, dirty)) {
                 fprintf(stderr, "fixture=%s alias=%d dirty=%d\n", fixture->name, alias, dirty);
                 return 0;
             }
@@ -421,13 +435,10 @@ check_packed_doubling(const fixture_t *fixture, int production)
                 DBL(&doubled[lane], &points[lane], &fixture->curve[lane]);
                 ADD(&added[lane], &points[lane], &next[lane], &fixture->curve[lane]);
             }
-            if (production)
-                xDBLADD_4x2x1x1w(&X, &Z, &Xnext, &Znext, &XD, &ZD, &A24, &C24);
-            else
-                PokePackedDBLADD(&X, &Z, &Xnext, &Znext, &XD, &ZD, &A24, &C24);
+            xDBLADD_4x2x1x1w(&X, &Z, &Xnext, &Znext, &XD, &ZD, &A24, &C24);
             if (!compare_xz("xDBLADD doubled", &X, &Z, doubled, step) ||
                 !compare_xz("xDBLADD added", &Xnext, &Znext, added, step)) {
-                fprintf(stderr, "fixture=%s dirty=%d production=%d\n", fixture->name, dirty, production);
+                fprintf(stderr, "fixture=%s dirty=%d\n", fixture->name, dirty);
                 return 0;
             }
             memcpy(points, doubled, sizeof(points));
@@ -451,7 +462,7 @@ typedef struct {
     fp8_51 A, A24, C24;
     fp8_51 kernel_X, kernel_Z;
     packed_jacobian_t seed;
-    sqisign_curve_pair_t curves[2];
+    fp8_51 curve_A[2], inv3, one;
 } stack_job_t;
 
 static int
@@ -488,7 +499,7 @@ prepare_job(stack_job_t *job, const fixture_t *fixture, const char *name,
     jac_point_t projective[LANES];
     rescale_points(projective, fixture, 2);
     pack_xz(&job->kernel_X, &job->kernel_Z, projective);
-    init_curves(job->curves, fixture);
+    init_curves(job->curve_A, &job->inv3, &job->one, fixture);
     return 1;
 }
 
@@ -522,51 +533,22 @@ run_poke_stack(packed_jacobian_t out[STACK_CAPACITY], const stack_job_t *job)
     }
 }
 
-/* Keep this schedule identical to run_poke_stack. Only the two doubling
- * kernels change, avoiding scalar E0 detection/recomputation in lvl3/lvl5.
- * Separate direct calls keep dispatch out of the per-doubling hot loop. */
-static void
-run_poke_packed_stack(packed_jacobian_t out[STACK_CAPACITY], const stack_job_t *job)
-{
-    fp8_51 X[STACK_CAPACITY], Z[STACK_CAPACITY];
-    fp8_51 Xnext[STACK_CAPACITY], Znext[STACK_CAPACITY];
-    fp8_51 xP, yP;
-    xP = job->seed.X;
-    yP = job->seed.Y;
-    X[0] = job->kernel_X;
-    Z[0] = job->kernel_Z;
-    PokePackedDBL(&Xnext[0], &Znext[0], &X[0], &Z[0], &job->A24, &job->C24);
-    for (unsigned slot = 1; slot <= job->segments; slot++) {
-        X[slot] = X[slot - 1];
-        Z[slot] = Z[slot - 1];
-        Xnext[slot] = Xnext[slot - 1];
-        Znext[slot] = Znext[slot - 1];
-        for (int j = 0; j < job->strategy[slot - 1]; j++) {
-            PokePackedDBLADD(&X[slot], &Z[slot], &Xnext[slot], &Znext[slot],
-                              &X[0], &Z[0], &job->A24, &job->C24);
-        }
-    }
-    for (unsigned slot = 0; slot <= job->segments; slot++) {
-        lift_point_from_y_and_next_4x2x1w(&out[slot].X, &out[slot].Y, &out[slot].Z,
-                                          &xP, &yP, &X[slot], &Z[slot],
-                                          &Xnext[slot], &Znext[slot], &job->A);
-    }
-}
-
 static void
 run_sqisign_stack(packed_jacobian_t out[STACK_CAPACITY], const stack_job_t *job,
                   double_iter_fn method)
 {
-    sqisign_jac_pair_t stack[STACK_CAPACITY][2];
-    to_pairs(stack[0], &job->seed);
+    fp8_51 xy[STACK_CAPACITY][2], tz[STACK_CAPACITY][2];
+    to_pairs(xy[0], tz[0], &job->seed);
     for (unsigned slot = 1; slot <= job->segments; slot++) {
         for (int pair = 0; pair < 2; pair++) {
-            method(&stack[slot][pair], &stack[slot - 1][pair], &job->curves[pair],
+            method(&xy[slot][pair], &tz[slot][pair],
+                   &xy[slot - 1][pair], &tz[slot - 1][pair],
+                   &job->curve_A[pair], &job->inv3, &job->one,
                    (unsigned)job->strategy[slot - 1]);
         }
     }
     for (unsigned slot = 0; slot <= job->segments; slot++) {
-        from_pairs(&out[slot], stack[slot]);
+        from_pairs(&out[slot], xy[slot], tz[slot]);
     }
 }
 
@@ -574,10 +556,10 @@ static int
 check_stack(const stack_job_t *job)
 {
     const double_iter_fn methods[] = {
-        NULL, NULL, VectorizedBatchedDBLIter, VectorizedBatchedDBLWIter, VectorizedBatchedDoubleIter
+        NULL, VectorizedBatchedDBLIter, VectorizedBatchedDBLWIter, VectorizedBatchedDoubleIter
     };
     const char *names[] = {
-        "POKE xDBLADD+lift", "POKE packed-only xDBLADD+lift", "VectorizedBatchedDBLIter stack",
+        "POKE xDBLADD+lift", "VectorizedBatchedDBLIter stack",
         "VectorizedBatchedDBLWIter stack", "VectorizedBatchedDoubleIter stack"
     };
     packed_jacobian_t output[STACK_CAPACITY];
@@ -586,8 +568,7 @@ check_stack(const stack_job_t *job)
         memcpy(want, job->fixture->affine, sizeof(want));
         if (method == 0) {
             run_poke_stack(output, job);
-        } else if (method == 1) {
-            run_poke_packed_stack(output, job);
+
         } else {
             run_sqisign_stack(output, job, methods[method]);
         }
@@ -655,15 +636,11 @@ median(double *samples, unsigned count)
 
 static uint64_t
 measure_stack(packed_jacobian_t out[STACK_CAPACITY], const stack_job_t *job,
-              double_iter_fn method, int packed_only)
+              double_iter_fn method)
 {
     const uint64_t start = (uint64_t)cpucycles();
     if (method == NULL) {
-        if (packed_only) {
-            run_poke_packed_stack(out, job);
-        } else {
-            run_poke_stack(out, job);
-        }
+        run_poke_stack(out, job);
     } else {
         run_sqisign_stack(out, job, method);
     }
@@ -676,7 +653,7 @@ measure_stack(packed_jacobian_t out[STACK_CAPACITY], const stack_job_t *job,
 
 static int
 benchmark_pair(const stack_job_t *job, const char *name, double_iter_fn method,
-               unsigned pairs, int packed_only)
+               unsigned pairs)
 {
     packed_jacobian_t output[STACK_CAPACITY];
     double *samples = malloc((size_t)pairs * 3 * sizeof(*samples));
@@ -686,20 +663,20 @@ benchmark_pair(const stack_job_t *job, const char *name, double_iter_fn method,
     double *poke = samples, *sqisign = samples + pairs, *ratio = samples + 2 * pairs;
     for (unsigned i = 0; i < 4; i++) {
         if (i & 1U) {
-            measure_stack(output, job, method, packed_only);
-            measure_stack(output, job, NULL, packed_only);
+            measure_stack(output, job, method);
+            measure_stack(output, job, NULL);
         } else {
-            measure_stack(output, job, NULL, packed_only);
-            measure_stack(output, job, method, packed_only);
+            measure_stack(output, job, NULL);
+            measure_stack(output, job, method);
         }
     }
     for (unsigned pair = 0; pair < pairs; pair++) {
         if (pair & 1U) {
-            sqisign[pair] = (double)measure_stack(output, job, method, packed_only);
-            poke[pair] = (double)measure_stack(output, job, NULL, packed_only);
+            sqisign[pair] = (double)measure_stack(output, job, method);
+            poke[pair] = (double)measure_stack(output, job, NULL);
         } else {
-            poke[pair] = (double)measure_stack(output, job, NULL, packed_only);
-            sqisign[pair] = (double)measure_stack(output, job, method, packed_only);
+            poke[pair] = (double)measure_stack(output, job, NULL);
+            sqisign[pair] = (double)measure_stack(output, job, method);
         }
         ratio[pair] = sqisign[pair] / poke[pair];
     }
@@ -707,12 +684,12 @@ benchmark_pair(const stack_job_t *job, const char *name, double_iter_fn method,
     for (unsigned i = 0; i < job->segments; i++) {
         one_segments += (job->strategy[i] == 1);
     }
-    printf("sqisign stack paired median backend=%s fixture=%s strategy=%s algorithm=%s baseline=%s "
+    printf("sqisign stack paired median backend=%s fixture=%s strategy=%s algorithm=%s baseline=current "
            "e=%u lanes=4 stack_len=%u doublings_per_lane=%u one_step_segments=%u "
            "multi_step_segments=%u poke_xDBLADD_lift=%.2f sqisign=%.2f "
            "paired_sqisign_over_poke=%.5f pairs=%u units=%s order=AB/BA warmup_pairs=4\n",
            BACKEND_NAME, job->fixture->name, job->strategy_name, name,
-           packed_only ? "packed_only" : "current", job->e,
+           job->e,
            job->segments + 1, job->doublings, one_segments, job->segments - one_segments,
            median(poke, pairs), median(sqisign, pairs), median(ratio, pairs), pairs, BENCH_UNITS);
     free(samples);
@@ -720,7 +697,7 @@ benchmark_pair(const stack_job_t *job, const char *name, double_iter_fn method,
 }
 
 static int
-benchmark_strategies(const fixture_t *fixture, unsigned pairs, int packed_only)
+benchmark_strategies(const fixture_t *fixture, unsigned pairs)
 {
     const struct {
         const char *name;
@@ -738,9 +715,9 @@ benchmark_strategies(const fixture_t *fixture, unsigned pairs, int packed_only)
             printf("%s%d", slot ? "," : "", job.strategy[slot]);
         printf(" initial_xDBL=1 xDBLADD=%u recoveries=%u SQ_pair_segments=%u\n",
                job.doublings, job.segments + 1, 2 * job.segments);
-        if (!benchmark_pair(&job, "VectorizedBatchedDBL", VectorizedBatchedDBLIter, pairs, packed_only) ||
-            !benchmark_pair(&job, "VectorizedBatchedDBLW", VectorizedBatchedDBLWIter, pairs, packed_only) ||
-            !benchmark_pair(&job, "VectorizedBatchedDoubleIter", VectorizedBatchedDoubleIter, pairs, packed_only)) {
+        if (!benchmark_pair(&job, "VectorizedBatchedDBL", VectorizedBatchedDBLIter, pairs) ||
+            !benchmark_pair(&job, "VectorizedBatchedDBLW", VectorizedBatchedDBLWIter, pairs) ||
+            !benchmark_pair(&job, "VectorizedBatchedDoubleIter", VectorizedBatchedDoubleIter, pairs)) {
             return 0;
         }
     }
@@ -752,11 +729,9 @@ main(int argc, char **argv)
 {
     fixture_t fixtures[2];
     unsigned pairs = 0;
-    int packed_only = 0;
     if (argc > 1) {
-        packed_only = strcmp(argv[1], "--bench-packed") == 0;
-        if ((!packed_only && strcmp(argv[1], "--bench") != 0) || argc > 3) {
-            fprintf(stderr, "usage: %s [{--bench|--bench-packed} [pairs]]\n", argv[0]);
+        if (strcmp(argv[1], "--bench") != 0 || argc > 3) {
+            fprintf(stderr, "usage: %s [--bench [pairs]]\n", argv[0]);
             return 2;
         }
         pairs = 31;
@@ -773,8 +748,7 @@ main(int argc, char **argv)
     }
     for (int i = 0; i < 2; i++) {
         if (!make_fixture(&fixtures[i], i) || !check_doubling(&fixtures[i]) ||
-            !check_packed_doubling(&fixtures[i], 0) ||
-            !check_packed_doubling(&fixtures[i], 1) ||
+            !check_production_doubling(&fixtures[i]) ||
             !check_strategies(&fixtures[i])) {
             return 1;
         }
@@ -793,18 +767,17 @@ main(int argc, char **argv)
         mixed.A24[lane] = fixtures[0].A24[lane];
         mixed.C24[lane] = fixtures[0].C24[lane];
     }
-    if (!check_packed_doubling(&mixed, 1) || !check_strategies(&mixed))
+    if (!check_production_doubling(&mixed) || !check_strategies(&mixed))
         return 1;
     printf("SQIsign-on-ARM schedule correctness PASS backend=%s\n", BACKEND_NAME);
     if (pairs) {
-        printf("timing baseline=%s boundary=packed_projective_kernel+affine_seed+prepared_curve->all_Montgomery_Jacobian_stack_points "
+        printf("timing baseline=current boundary=packed_projective_kernel+affine_seed+prepared_curve->all_Montgomery_Jacobian_stack_points "
                "includes=stack_doublings,recovery_or_per_segment_WS_conversion,SQ_pair_layout_conversion "
                "excludes=common_initial_seed_lift,input_pack,curve_constant_pack "
                "official_policy=n0_copy,n1_DBL,n_ge2_DBLW "
-               "nonzero_A_fixture=synthetic_curve_points_not_protocol_keys\n",
-               packed_only ? "packed_only" : "current");
+               "nonzero_A_fixture=synthetic_curve_points_not_protocol_keys\n");
         for (int i = 0; i < 2; i++) {
-            if (!benchmark_strategies(&fixtures[i], pairs, packed_only)) {
+            if (!benchmark_strategies(&fixtures[i], pairs)) {
                 return 1;
             }
         }

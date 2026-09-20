@@ -87,7 +87,6 @@ theta_chain_run51(ec_point_51t out_curve[2],
         xQ51[i] = xP51[2 + i];
     }
     {
-        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
         // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&x_seed2)->limb[i] = VSET(0, (&x_seed51[1])->im[i], 0, (&x_seed51[1])->re[i],
@@ -95,7 +94,6 @@ theta_chain_run51(ec_point_51t out_curve[2],
         }
     }
     {
-        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
         // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&inv_2yP2)->limb[i] = VSET(0, (&inv_2yP51[1])->im[i], 0, (&inv_2yP51[1])->re[i],
@@ -103,7 +101,6 @@ theta_chain_run51(ec_point_51t out_curve[2],
         }
     }
     {
-        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
         // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&xQ2)->limb[i] = VSET(0, (&xQ51[1])->im[i], 0, (&xQ51[1])->re[i],
@@ -111,7 +108,6 @@ theta_chain_run51(ec_point_51t out_curve[2],
         }
     }
     {
-        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
         // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&xPmQ2)->limb[i] = VSET(0, (&xPmQ51[1])->im[i], 0, (&xPmQ51[1])->re[i],
@@ -119,7 +115,6 @@ theta_chain_run51(ec_point_51t out_curve[2],
         }
     }
     {
-        // Pack the low/high fp2 pair for the next 2x4x1w kernel:
         // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&A2)->limb[i] = VSET(0, (&A_aff[1])->im[i], 0, (&A_aff[1])->re[i],
@@ -143,7 +138,6 @@ theta_chain_run51(ec_point_51t out_curve[2],
         A_lift51[lane] = A_aff[lane & 1];
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&kernel_X8)->limb[i] = VSET((&kernel_X51[0])->im[i], (&kernel_X51[0])->re[i],
@@ -153,7 +147,6 @@ theta_chain_run51(ec_point_51t out_curve[2],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&kernel_Z8)->limb[i] = VSET((&kernel_Z51[0])->im[i], (&kernel_Z51[0])->re[i],
@@ -163,7 +156,6 @@ theta_chain_run51(ec_point_51t out_curve[2],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&A_lift8)->limb[i] = VSET((&A_lift51[0])->im[i], (&A_lift51[0])->re[i],
@@ -173,7 +165,6 @@ theta_chain_run51(ec_point_51t out_curve[2],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&xP8)->limb[i] = VSET((&xP51[0])->im[i], (&xP51[0])->re[i],
@@ -183,7 +174,6 @@ theta_chain_run51(ec_point_51t out_curve[2],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&yP8)->limb[i] = VSET((&yP51[0])->im[i], (&yP51[0])->re[i],
@@ -214,7 +204,6 @@ theta_chain_run51(ec_point_51t out_curve[2],
     a24[3] = a24[1];
     c24[3] = c24[1];
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&A248)->limb[i] = VSET((&a24[0])->im[i], (&a24[0])->re[i],
@@ -224,7 +213,6 @@ theta_chain_run51(ec_point_51t out_curve[2],
         }
     }
     {
-        // Pack four fp2 values for the next 4x2x1w kernel:
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
             (&C248)->limb[i] = VSET((&c24[0])->im[i], (&c24[0])->re[i],

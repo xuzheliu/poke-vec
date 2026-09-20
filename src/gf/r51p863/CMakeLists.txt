@@ -31,7 +31,6 @@ target_include_directories(${LIB_GF_${SVARIANT_UPPER}} PRIVATE
     ${INC_GF_R51_OPT}
     ${INC_PUBLIC}
 )
-target_compile_options(${LIB_GF_${SVARIANT_UPPER}} PRIVATE ${C_OPT_FLAGS})
 target_compile_definitions(${LIB_GF_${SVARIANT_UPPER}} PRIVATE POKE_GF_ASM=1 POKE_GF_EXP_CHAIN=1)
 target_compile_options(${LIB_GF_${SVARIANT_UPPER}} PRIVATE -mbmi2 -madx)
 
