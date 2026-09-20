@@ -2236,7 +2236,6 @@ run_weil_case(const char *label,
     fp2_51t A51;
 
     ec_curve_normalize_A24(&curve);
-    weil_odd(&expected, m, mbitlen, &ref_P, &ref_Q, &ref_PQ, &curve.A24);
 
     to_cubical_odd_i(&P, &Q, &PQ, &ixP, &ixQ, &ixPQ);
     if (qq4_reference) {
@@ -2271,9 +2270,16 @@ run_weil_case(const char *label,
            m,
            (size_t)mbitlen);
 
-    weil_from_ladder_outputs(&actual, &QnP51, &nP51, &PnQ51, &nQ51, &P, &Q);
     int points_ok = check_ladder_points(label, &QnP51, &nP51, &PnQ51, &nQ51,
                                         &ref_QnP, &ref_nP, &ref_PnQ, &ref_nQ);
+
+    // The m=1,2,3 cases exercise the ladder, not a pairing on this 3^f basis.
+    // ratio() requires [m]P=[m]Q=0; only the full-order cases satisfy that.
+    if (mbitlen <= 2) {
+        return points_ok;
+    }
+    weil_odd(&expected, m, mbitlen, &ref_P, &ref_Q, &ref_PQ, &curve.A24);
+    weil_from_ladder_outputs(&actual, &QnP51, &nP51, &PnQ51, &nQ51, &P, &Q);
 
     if (points_ok && fp2_is_equal(&actual, &expected)) {
         printf("%s result=PASS\n", label);
@@ -2595,7 +2601,14 @@ main(void)
 
     ok &= run_weil_ratio_case("THREEpF", &BASIS_THREE, THREEpF, THREEpF_bitlen);
     ok &= run_weil_ratio_case("FIVEpF", &BASIS_C, FIVEpF, FIVEpF_bitlen);
-    ok &= run_weil_ratio_case("THREE_FIVE_pF", &BASIS_CHALLENGE, THREE_FIVE_pF, THREE_FIVE_bitlen);
+    // BASIS_CHALLENGE is 2-power torsion. Remove the 547 cofactor from the
+    // odd basis to obtain the 3^f*5^g torsion required by this pairing case.
+    ec_basis_t basis35;
+    const digit_t cofactor[NWORDS_ORDER] = { 547 };
+    ec_mul(&basis35.P, &curve, cofactor, &BASIS_ODD_PLUS.P);
+    ec_mul(&basis35.Q, &curve, cofactor, &BASIS_ODD_PLUS.Q);
+    ec_mul(&basis35.PmQ, &curve, cofactor, &BASIS_ODD_PLUS.PmQ);
+    ok &= run_weil_ratio_case("THREE_FIVE_pF", &basis35, THREE_FIVE_pF, THREE_FIVE_bitlen);
     ok &= run_cladder4x_case(&BASIS_CHALLENGE, THREE_FIVE_pF, THREE_FIVE_bitlen);
 
     return ok ? 0 : 1;
@@ -3334,12 +3347,19 @@ main(void)
     ok &= run_direct_5e_4x_case();
     ok &= run_direct_35_4x_case();
     ok &= run_direct_51_4x_case();
+    // Pairing-based 3^f*5^g DLOG requires a basis of that torsion order.
+    ec_curve_t curve = CURVE_E0;
+    ec_basis_t basis35;
+    const digit_t cofactor[NWORDS_ORDER] = { 547 };
+    ec_mul(&basis35.P, &curve, cofactor, &BASIS_ODD_PLUS.P);
+    ec_mul(&basis35.Q, &curve, cofactor, &BASIS_ODD_PLUS.Q);
+    ec_mul(&basis35.PmQ, &curve, cofactor, &BASIS_ODD_PLUS.PmQ);
     ok &= run_case("ec_dlog_weil_5_pairing_parallel",
                    &BASIS_C,
                    ec_dlog_weil_5,
                    ec_dlog_weil_5_pairing_parallel);
     ok &= run_case("ec_dlog_weil_35_pairing_parallel",
-                   &BASIS_CHALLENGE,
+                   &basis35,
                    ec_dlog_weil_35,
                    ec_dlog_weil_35_pairing_parallel);
     ok &= run_pairing_51_case("ec_dlog_weil_5_pairing_parallel_51",
@@ -3348,12 +3368,12 @@ main(void)
                               ec_dlog_weil_5_pairing_parallel_51,
                               0);
     ok &= run_pairing_51_case("ec_dlog_weil_35_pairing_parallel_51",
-                              &BASIS_CHALLENGE,
+                              &basis35,
                               ec_dlog_weil_35_pairing_parallel,
                               ec_dlog_weil_35_pairing_parallel_51,
                               0);
     ok &= run_pairing_51_case("ec_dlog_weil_35_pairing_parallel_51_dirty_raw",
-                              &BASIS_CHALLENGE,
+                              &basis35,
                               ec_dlog_weil_35_pairing_parallel,
                               ec_dlog_weil_35_pairing_parallel_51,
                               1);

@@ -164,8 +164,10 @@ fp2_51_mul8x1x1_2rdc(vfp2_51 *r, const vfp2_51 *a, const vfp2_51 *b)
     fp8_51_mp_dblsubfast_8x1w(tt3, tt1, tt2);
     fp8_51_mp_subaddfast_8x1w(tt1, tt1, tt2);
 
-    fp8_51_rdc(&r->im, tt3);
+    // Karatsuba subtraction leaves signed limbs, even though the sum is positive.
+    fp8_51_rdcsgn(&r->im, tt3);
     fp8_51_rdc(&r->re, tt1);
+    fp8_51_cond_sub2p(&r->im, &r->im);
 }
 
 void
@@ -1255,6 +1257,9 @@ fp2_51_mul8x1x1(vfp2_51 *r, const vfp2_51 *a, const vfp2_51 *b)
 
     fp8_51_rdcsgn(&r->re, zr);
     fp8_51_rdcsgn(&r->im, zi);
+    // For components <4p, zi<32p^2 and REDC(zi)<3p since R=2^867>27p.
+    // Only the imaginary sum can exceed 2p; the signed real difference is <2p.
+    fp8_51_cond_sub2p(&r->im, &r->im);
 }
 
 void
@@ -1473,6 +1478,7 @@ fp2_51_mul4x2x1_1rdc(fp8_51 *r, const fp8_51 *a, const fp8_51 *b)
     fp8_51_mp_mixaddsub_8x1w(tt1, tt1, tt2);
 
     fp8_51_rdc(r, tt1);
+    fp8_51_cond_sub2p(r, r);
 }
 
 void
@@ -2235,6 +2241,8 @@ fp2_51_mul4x2x1(fp8_51 *r, const fp8_51 *a, const fp8_51 *b)
     {
         __m512i z[FP51_PRODUCT_LIMBS] = { z0, z1, z2, z3, z4, z5, z6, z7, z8, z9, z10, z11, z12, z13, z14, z15, z16, z17, z18, z19, z20, z21, z22, z23, z24, z25, z26, z27, z28, z29, z30, z31, z32, z33, z34 };
         fp8_51_rdcsgn(r, z);
+        // Imaginary lanes can exceed 2p but stay <3p. Real lanes stay <2p.
+        fp8_51_cond_sub2p(r, r);
     }
 }
 

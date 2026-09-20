@@ -157,7 +157,7 @@ typedef struct theta_chain_handoff_52t {
 void gluing_product_to_theta_2x(theta_point_2x52_t *out,
                                 const vfp2_t P[THETA_PRODUCT_2X_WORDS],
                                 const vfp2_t N[THETA_MATRIX_COLUMNS]);
-void gluing_codomain_lowlat_1x8x1x1w(vfp2_t *out,
+void gluing_codomain1x8x1x1w(vfp2_t *out,
                                      const vfp2_t P[THETA_PRODUCT_2X_WORDS],
                                      const vfp2_t N[THETA_MATRIX_COLUMNS]);
 void gluing_eval_special_2x(theta_point_2x52_t *out,
@@ -186,7 +186,7 @@ void gluing_product_to_theta_4x(vfp2_t out[THETA_POINT_4X_WORDS],
 void gluing_product_to_theta_4x_lazy(vfp2_t out[THETA_POINT_4X_WORDS],
                                      const vfp2_t P[THETA_PRODUCT_4X_WORDS],
                                      const vfp2_t N[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS]);
-void gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS],
+void changeofbasis_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS],
                                           const fp8_52 *K8X,
                                           const fp8_52 *K8Z,
                                           const fp8_52 *A24,
@@ -315,19 +315,19 @@ void get_index_splitting_candidates_1x(vfp2_t *C0,
 int get_index_splitting_1x(int *out_i,
                            int *out_j,
                            const theta_point_2x52_t *A);
-void theta_generic_eval_2x(theta_point_2x52_t *out,
+void generic_eval_2x(theta_point_2x52_t *out,
                            const theta_point_2x52_t *P,
                            const theta_point_2x52_t *I);
-void theta_generic_eval_2x_no_h(theta_point_2x52_t *out,
+void generic_eval_2x_no_h(theta_point_2x52_t *out,
                                 const theta_point_2x52_t *P,
                                 const theta_point_2x52_t *I);
-void theta_generic_eval_4x_no_h(vfp2_t out[THETA_POINT_4X_WORDS],
+void generic_eval_4x_no_h(vfp2_t out[THETA_POINT_4X_WORDS],
                                 const vfp2_t P[THETA_POINT_4X_WORDS],
                                 const vfp2_t I[THETA_POINT_4X_WORDS]);
-void theta_generic_eval_4x(vfp2_t out[THETA_POINT_4X_WORDS],
+void generic_eval_4x(vfp2_t out[THETA_POINT_4X_WORDS],
                            const vfp2_t P[THETA_POINT_4X_WORDS],
                            const vfp2_t I[THETA_POINT_4X_WORDS]);
-void theta_generic_eval_8x(vfp2_t out[THETA_COORDS],
+void generic_eval_8x(vfp2_t out[THETA_COORDS],
                            const vfp2_t P[THETA_COORDS],
                            const vfp2_t I[THETA_COORDS]);
 void generic_eval_hp(theta_point_2x52_t slots[],

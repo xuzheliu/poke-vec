@@ -778,7 +778,7 @@ compare_codomain_lanes(const vfp2_t *got, const fp2_t want[8])
         get_channel_8x1w(got52.im, &got->im, ch);
         fp2_52to64(&got64, &got52);
         if (!fp2_is_equal(&got64, &want[lane])) {
-            printf("gluing_codomain_lowlat_1x8x1x1w mismatch lane=%d\n", lane);
+            printf("gluing_codomain1x8x1x1w mismatch lane=%d\n", lane);
             return 0;
         }
     }
@@ -812,7 +812,7 @@ bench_gluing_codomain_2x(const vfp2_t packed_T[THETA_PRODUCT_2X_WORDS],
     int64_t start = cpucycles();
 
     for (int r = 0; r < reps; r++) {
-        gluing_codomain_lowlat_1x8x1x1w(&out, packed_T, packed_N);
+        gluing_codomain1x8x1x1w(&out, packed_T, packed_N);
         bench_sink ^= ((uint64_t *)&out.re.limb[0])[0];
         bench_sink ^= ((uint64_t *)&out.im.limb[0])[0];
     }
@@ -878,7 +878,7 @@ bench_changeofbasis_packed_1x8x1x1w(const fp8_52 *K8X,
     int64_t start = cpucycles();
 
     for (int r = 0; r < reps; r++) {
-        gluing_changeofbasis_packed_1x8x1x1w(out, K8X, K8Z, A24v, C24v);
+        changeofbasis_1x8x1x1w(out, K8X, K8Z, A24v, C24v);
         bench_sink ^= ((uint64_t *)&out[THETA_MATRIX_XY][0].re.limb[0])[0];
         bench_sink ^= ((uint64_t *)&out[THETA_MATRIX_ZT][3].im.limb[0])[0];
     }
@@ -1632,9 +1632,9 @@ hd_gluing_correctness(void)
         }
 
         ref_gluing_codomain_lanes(want_codomain_l, &want[0]);
-        gluing_codomain_lowlat_1x8x1x1w(&packed_codomain_l, packed_T[0], packed_N2);
+        gluing_codomain1x8x1x1w(&packed_codomain_l, packed_T[0], packed_N2);
         if (!compare_codomain_lanes(&packed_codomain_l, want_codomain_l)) {
-            printf("gluing_codomain_lowlat_1x8x1x1w round=%d\n", round);
+            printf("gluing_codomain1x8x1x1w round=%d\n", round);
             return 1;
         }
 
@@ -1692,7 +1692,7 @@ hd_gluing_correctness(void)
         fp8_52 K8X, K8Z, A24v, C24v;
         vfp2_t packed_N4_from_xonly[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS];
         pack_changeofbasis_xonly_inputs(&K8X, &K8Z, &A24v, &C24v, &ref_phi.domain, &K1_8, &K2_8);
-        gluing_changeofbasis_packed_1x8x1x1w(packed_N4_from_xonly, &K8X, &K8Z, &A24v, &C24v);
+        changeofbasis_1x8x1x1w(packed_N4_from_xonly, &K8X, &K8Z, &A24v, &C24v);
         unpack_change_matrix_4x(&got_phi, packed_N4_from_xonly);
         if (!compare_change_matrix(&got_phi, &ref_phi)) {
             printf("changeofbasis_packed_1x8x1x1w matrix round=%d\n", round);
@@ -1886,7 +1886,7 @@ hd_gluing_correctness(void)
            ref_basis_full_batch / packed_basis_batch,
            reps,
            bench_sink);
-    printf("hd gluing_codomain_lowlat_1x8x1x1w avg %s: ref_scalar_2point_batch=%.2f ref_scalar_point=%.2f vector_2x_batch=%.2f vector_point=%.2f speedup=%.2fx reps=%d sink=%" PRIu64 "\n",
+    printf("hd gluing_codomain1x8x1x1w avg %s: ref_scalar_2point_batch=%.2f ref_scalar_point=%.2f vector_2x_batch=%.2f vector_point=%.2f speedup=%.2fx reps=%d sink=%" PRIu64 "\n",
            BENCH_UNITS,
            ref_codomain_batch,
            ref_codomain_batch / 2.0,

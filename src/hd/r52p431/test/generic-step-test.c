@@ -796,7 +796,7 @@ theta_generic_eval_4x_from_2x_slots(theta_point_2x52_t out[2],
 
     pack_4x_from_2x_slots(P4, P);
     pack_4x_from_2x_slots(I4, I);
-    theta_generic_eval_4x(O4, P4, I4);
+    generic_eval_4x(O4, P4, I4);
     scatter_4x_to_2x_slots(out, O4);
 }
 
@@ -811,7 +811,7 @@ theta_generic_eval_8x_from_2x_slots(theta_point_2x52_t out[4],
 
     pack_8x_from_2x_slots(P8, P);
     pack_8x_from_2x_slots(I8, I);
-    theta_generic_eval_8x(O8, P8, I8);
+    generic_eval_8x(O8, P8, I8);
     scatter_8x_to_2x_slots(out, O8);
 }
 
@@ -3451,7 +3451,7 @@ bench_2x(const theta_point_2x52_t P[4], const theta_point_2x52_t I[4], int reps)
 
     for (int r = 0; r < reps; r++) {
         for (int batch = 0; batch < 4; batch++) {
-            theta_generic_eval_2x(&out[batch], &P[batch], &I[batch]);
+            generic_eval_2x(&out[batch], &P[batch], &I[batch]);
             bench_sink ^= ((uint64_t *)&out[batch].c.re.limb[0])[0];
         }
     }
@@ -3485,7 +3485,7 @@ bench_4x(const vfp2_t P[2][THETA_POINT_4X_WORDS],
 
     for (int r = 0; r < reps; r++) {
         for (int batch = 0; batch < 2; batch++) {
-            theta_generic_eval_4x(out[batch], P[batch], I[batch]);
+            generic_eval_4x(out[batch], P[batch], I[batch]);
             bench_sink ^= ((uint64_t *)&out[batch][THETA_4X_XY].re.limb[0])[0];
         }
     }
@@ -3499,7 +3499,7 @@ bench_8x(const vfp2_t P[THETA_COORDS], const vfp2_t I[THETA_COORDS], int reps)
     int64_t start = cpucycles();
 
     for (int r = 0; r < reps; r++) {
-        theta_generic_eval_8x(out, P, I);
+        generic_eval_8x(out, P, I);
         bench_sink ^= ((uint64_t *)&out[THETA_COORD_X].re.limb[0])[0];
     }
     return (uint64_t)(cpucycles() - start);
@@ -3757,7 +3757,7 @@ hd_generic_correctness(void)
     for (int batch = 0; batch < 4; batch++) {
         pack_2x(&P2[batch], &P[2 * batch]);
         pack_2x(&I2[batch], &I[2 * batch]);
-        theta_generic_eval_2x(&O2[batch], &P2[batch], &I2[batch]);
+        generic_eval_2x(&O2[batch], &P2[batch], &I2[batch]);
         unpack_2x(&got[2 * batch], &O2[batch]);
     }
     if (!compare_theta("2x", got, ref, EVAL_POINTS)) {
@@ -3797,7 +3797,7 @@ hd_generic_correctness(void)
     for (int batch = 0; batch < 2; batch++) {
         pack_4x(P4[batch], &P[4 * batch]);
         pack_4x(I4[batch], &I[4 * batch]);
-        theta_generic_eval_4x(O4[batch], P4[batch], I4[batch]);
+        generic_eval_4x(O4[batch], P4[batch], I4[batch]);
         unpack_4x(&got[4 * batch], O4[batch]);
     }
     if (!compare_theta("4x", got, ref, EVAL_POINTS)) {
@@ -3806,7 +3806,7 @@ hd_generic_correctness(void)
 
     pack_8x(P8, P);
     pack_8x(I8, I);
-    theta_generic_eval_8x(O8, P8, I8);
+    generic_eval_8x(O8, P8, I8);
     unpack_8x(got, O8);
     if (!compare_theta("8x", got, ref, EVAL_POINTS)) {
         return 1;

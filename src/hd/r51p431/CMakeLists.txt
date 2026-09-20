@@ -73,4 +73,9 @@ if(ENABLE_TESTS AND DEFINED LIB_HD_POKE_LVL1)
         INCLUDE_DIRS ${HD_R51P431_TEST_INCLUDE_DIRS}
         LIBRARIES ${HD_R51P431_TEST_LIBRARIES}
     )
+    if(UNIX)
+        target_compile_definitions(hd-correctness.test_poke_lvl1 PRIVATE HD_DEBUG_CONTRACT_TEST=1)
+        target_link_options(hd-correctness.test_poke_lvl1 PRIVATE
+            "-Wl,--wrap=generic_codomain_8torsion1x4x2x1w")
+    endif()
 endif()

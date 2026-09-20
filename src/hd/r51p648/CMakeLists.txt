@@ -64,6 +64,12 @@ if(ENABLE_TESTS)
             ${GMP}
             poke_common_sys
     )
+    # Fault injection is confined to the correctness runner.
+    if(UNIX)
+        target_compile_definitions(hd-correctness.test_poke_lvl3 PRIVATE HD_DEBUG_CONTRACT_TEST=1)
+        target_link_options(hd-correctness.test_poke_lvl3 PRIVATE
+            "-Wl,--wrap=generic_codomain_8torsion1x4x2x1w")
+    endif()
     return()
 
     add_executable(hd-gluing-step.test_poke_lvl3

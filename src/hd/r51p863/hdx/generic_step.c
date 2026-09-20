@@ -73,17 +73,14 @@ theta_lazy_hadamard_2x(theta_point_2x51_t *r, const theta_point_2x51_t *a)
     theta_lazy_hadamard_vfp2_2x(&r->c, &a->c);
 }
 
+
+// Shared range boundary: the underlying 17-limb reductions are fully unrolled.
+// Keeping the real/imaginary pair here avoids repeating that code at every stage.
 static void
 theta_reduce_8x1x1w_lt8p_to_lt4p(vfp2_t *r)
 {
     fp8_cond_sub_4p(&r->re, &r->re);
     fp8_cond_sub_4p(&r->im, &r->im);
-}
-
-static void
-theta_reduce_4x2x1w_lt8p_to_lt4p(fp8_51 *r)
-{
-    fp8_cond_sub_4p(r, r);
 }
 
 static void
@@ -260,11 +257,7 @@ theta_precomp_1x8x1x1w(vfp2_t *out, const theta_point_2x51_t *A)
         cross.im.limb[i] = VPERMV(cross_seed, hbase.im.limb[i]);
     }
     fp2_add_8x1x1w_raw(&u_sum, &hbase, &cross); // U layer [8p] -> [4p]
-    fp8_cond_sub_4p(&u_sum.re, &u_sum.re);
-    fp8_cond_sub_4p(&u_sum.im, &u_sum.im);
     fp2_sub_8x1x1w_add4p(&u_diff, &hbase, &cross);
-    fp8_cond_sub_4p(&u_diff.re, &u_diff.re);
-    fp8_cond_sub_4p(&u_diff.im, &u_diff.im);
     for (int i = 0; i < FP51_LIMBS; i++) {
         t1.re.limb[i] = VPERMV(u_seed, u_sum.re.limb[i]);
         t1.im.limb[i] = VPERMV(u_seed, u_sum.im.limb[i]);
@@ -274,12 +267,14 @@ theta_precomp_1x8x1x1w(vfp2_t *out, const theta_point_2x51_t *A)
         U.im.limb[i] = VMBLEND(0x30, t1.im.limb[i], t2.im.limb[i]);
     }
 
+    theta_reduce_8x1x1w_lt8p_to_lt4p(&U);
+
     // X1 = A+B | A-B | C+D | C-D | A+B | A-B | C+D | C-D
     for (int i = 0; i < FP51_LIMBS; i++) {
         pair.re.limb[i] = VPERMV(ab_cd_pair, U.re.limb[i]);
         pair.im.limb[i] = VPERMV(ab_cd_pair, U.im.limb[i]);
     }
-    fp2_add_8x1x1w_raw(&sum, &U, &pair);      // sum/diff [8p] -> [4p] before sqr
+    fp2_add_8x1x1w_raw(&sum, &U, &pair);      // sum/diff [8p], consumed directly by sqr
     fp2_sub_8x1x1w_add4p(&diff, &U, &pair);
     for (int i = 0; i < FP51_LIMBS; i++) {
         t1.re.limb[i] = VPERMV(pair_seed, sum.re.limb[i]);
@@ -289,7 +284,6 @@ theta_precomp_1x8x1x1w(vfp2_t *out, const theta_point_2x51_t *A)
         x1.re.limb[i] = VMBLEND(0x55, t1.re.limb[i], t2.re.limb[i]);
         x1.im.limb[i] = VMBLEND(0x55, t1.im.limb[i], t2.im.limb[i]);
     }
-    theta_reduce_8x1x1w_lt8p_to_lt4p(&x1);
 
     fp2_sqr_8x1x1w(&y1, &x1);
 
@@ -355,14 +349,14 @@ theta_precomp_1x4x2x1w(fp8_51 *null_products, fp8_51 *dual_products, const fp8_5
         cross.limb[i] = VPERMV(cross_seed, hbase.limb[i]);
     }
     fp2_add_4x2x1w_raw(&sum, &hbase, &cross);  // U layer [8p] -> [4p]
-    fp8_cond_sub_4p(&sum, &sum);
     fp2_sub_4x2x1w_add4p(&diff, &hbase, &cross);
-    fp8_cond_sub_4p(&diff, &diff);
     for (int i = 0; i < FP51_LIMBS; i++) {
         t1.limb[i] = VPERMV(u_seed, sum.limb[i]);
         t2.limb[i] = VPERMV(u_seed, diff.limb[i]);
         U.limb[i] = VMBLEND(0x0f, t1.limb[i], t2.limb[i]);
     }
+
+    fp8_cond_sub_4p(&U, &U); // Preserve the following add4p subtraction bound.
 
     // Ppm = V(a+b, a-b, c+d, c-d)
     for (int i = 0; i < FP51_LIMBS; i++) {
@@ -381,14 +375,13 @@ theta_precomp_1x4x2x1w(fp8_51 *null_products, fp8_51 *dual_products, const fp8_5
     for (int i = 0; i < FP51_LIMBS; i++) {
         pair.limb[i] = VPERMV(ab_cd_pair, U.limb[i]);
     }
-    fp2_add_4x2x1w_raw(&sum, &U, &pair);      // sum/diff [8p] -> [4p] before sqr
+    fp2_add_4x2x1w_raw(&sum, &U, &pair);      // sum/diff [8p], consumed directly by sqr
     fp2_sub_4x2x1w_add4p(&diff, &U, &pair);
     for (int i = 0; i < FP51_LIMBS; i++) {
         t1.limb[i] = VPERMV(pair_seed, sum.limb[i]);
         t2.limb[i] = VPERMV(pair_seed, diff.limb[i]);
         Upm.limb[i] = VMBLEND(0x33, t1.limb[i], t2.limb[i]);
     }
-    theta_reduce_4x2x1w_lt8p_to_lt4p(&Upm);
     fp2_sqr_4x2x1w(&Hs, &Upm);                      // Hs = V((A+B)^2, (A-B)^2, ...) [2p]
 
     // null_products = V(cd4, cd4, ab4, ab4) * V(b, a, d, c)
@@ -458,7 +451,7 @@ theta_precomp_1x4x2x1w_3m1s(fp8_51 *null_products, fp8_51 *dual_products, const 
         b1 = VSHR(u, 63); diff = VAND(u, mask);
         U.limb[i] = VMBLEND(0x0f, VPERMV(u_seed, sum), VPERMV(u_seed, diff));
     }
-    theta_reduce_4x2x1w_lt8p_to_lt4p(&U);
+    fp8_cond_sub_4p(&U, &U); // < 8p -> < 4p
 
     // seed = M4(V(c, a, C, A), V(d, b, D, B)) = V(cd, ab, CD, AB).
     for (int i = 0; i < FP51_LIMBS; i++) {
@@ -497,7 +490,7 @@ theta_codomain_8torsion_1x8x1x1w(theta_point_2x51_t *out,
                                  int bool1,
                                  int bool2)
 {
-    theta_point_2x51_t Twork_storage, Twork_reduced, U, V;
+    theta_point_2x51_t Twork_storage, U, V;
     const theta_point_2x51_t *Twork = T;
     vfp2_t A, B, K, L, M;
     const __m512i idxA = VSET(7, 6, 7, 6, 1, 0, 6, 7);
@@ -505,13 +498,8 @@ theta_codomain_8torsion_1x8x1x1w(theta_point_2x51_t *out,
     const __m512i idxK = VSET(3, 2, 1, 0, 6, 7, 0, 1);
 
     if (bool1) {
-        theta_lazy_hadamard_2x(&Twork_storage, T);    // Twork = H(T1) | H(T2), reduced before sqr
-        theta_reduce_8x1x1w_lt8p_to_lt4p(&Twork_storage.c);
+        theta_lazy_hadamard_2x(&Twork_storage, T);    // Twork = H(T1) | H(T2), <8p, accepted directly by sqr
         Twork = &Twork_storage;
-    } else {
-        Twork_reduced = *T;
-        theta_reduce_8x1x1w_lt8p_to_lt4p(&Twork_reduced.c);
-        Twork = &Twork_reduced;
     }
 
     fp2_sqr_8x1x1w(&U.c, &Twork->c);                  // U = S(Twork)
@@ -573,7 +561,7 @@ generic_codomain_8torsion1x4x2x1w(theta_point_2x51_t *out,
                                      theta_point_2x51_t *I2,
                                      fp8_51 *A4)
 {
-    theta_point_2x51_t Twork_storage, Twork_reduced, U, V;
+    theta_point_2x51_t Twork_storage, U, V;
     const theta_point_2x51_t *Twork = T;
     fp8_51 t1, t2, t3, t4, t5, t6;
     vfp2_t M;
@@ -592,13 +580,8 @@ generic_codomain_8torsion1x4x2x1w(theta_point_2x51_t *out,
     const __m512i d_idx = VSET(7, 7, 6, 6, 5, 5, 4, 4);
 
     if (bool1) {
-        theta_lazy_hadamard_2x(&Twork_storage, T);    // Twork = H(T1) | H(T2), reduced before sqr
-        theta_reduce_8x1x1w_lt8p_to_lt4p(&Twork_storage.c);
+        theta_lazy_hadamard_2x(&Twork_storage, T);    // Twork = H(T1) | H(T2), <8p, accepted directly by sqr
         Twork = &Twork_storage;
-    } else {
-        Twork_reduced = *T;
-        theta_reduce_8x1x1w_lt8p_to_lt4p(&Twork_reduced.c);
-        Twork = &Twork_reduced;
     }
 
     fp2_sqr_8x1x1w(&U.c, &Twork->c);                  // U = S(Twork)
@@ -710,14 +693,10 @@ theta_dbl_2x(theta_point_2x51_t *out,
              const vfp2_t *dual_products,
              const vfp2_t *null_products)
 {
-    theta_point_2x51_t Pwork = *P;
     theta_point_2x51_t t1, t2;
 
-    theta_reduce_8x1x1w_lt8p_to_lt4p(&Pwork.c);
-    P = &Pwork;
     fp2_sqr_8x1x1w(&t1.c, &P->c);                         // t1 = S(P)
-    theta_lazy_hadamard_2x(&t1, &t1);                      // t1 = H(S(P)), reduced before sqr
-    theta_reduce_8x1x1w_lt8p_to_lt4p(&t1.c);
+    theta_lazy_hadamard_2x(&t1, &t1);                      // t1 = H(S(P)), <8p, accepted directly by sqr
     fp2_sqr_8x1x1w(&t1.c, &t1.c);                          // t1 = S(H(S(P)))
     fp2_mul_8x1x1w(&t1.c, &t1.c, dual_products);           // t1 *= YZT0|XZT0|XYT0|XYZ0
     theta_lazy_hadamard_2x(&t2, &t1);                      // t2 = H(t1), reduced before mul
@@ -726,64 +705,54 @@ theta_dbl_2x(theta_point_2x51_t *out,
 }
 
 void
-theta_generic_eval_2x(theta_point_2x51_t *out,
+generic_eval_2x(theta_point_2x51_t *out,
                       const theta_point_2x51_t *P,
                       const theta_point_2x51_t *I)
 {
-    theta_point_2x51_t Pwork = *P;
     theta_point_2x51_t Iwork = *I;
+    theta_reduce_8x1x1w_lt8p_to_lt4p(&Iwork.c);
+    // S(P), H, multiply by the prepared I, then H.
     theta_point_2x51_t t;
 
-    theta_reduce_8x1x1w_lt8p_to_lt4p(&Pwork.c);
-    theta_reduce_8x1x1w_lt8p_to_lt4p(&Iwork.c);
-    P = &Pwork;
-    I = &Iwork;
     fp2_sqr_8x1x1w(&t.c, &P->c);        // S(P)
     theta_lazy_hadamard_2x(&t, &t);      // H(S(P))
     theta_reduce_8x1x1w_lt8p_to_lt4p(&t.c);
-    fp2_mul_8x1x1w(&t.c, &t.c, &I->c);  // H(S(P)) * I
+    fp2_mul_8x1x1w(&t.c, &t.c, &Iwork.c);  // H(S(P)) * I
     theta_lazy_hadamard_2x(out, &t);     // H(H(S(P))*I)
 }
 
 void
-theta_generic_eval_2x_no_h(theta_point_2x51_t *out,
+generic_eval_2x_no_h(theta_point_2x51_t *out,
                            const theta_point_2x51_t *P,
                            const theta_point_2x51_t *I)
 {
-    theta_point_2x51_t Pwork = *P;
     theta_point_2x51_t Iwork = *I;
+    theta_reduce_8x1x1w_lt8p_to_lt4p(&Iwork.c);
+    // S(P), H, multiply by the prepared I (no final H).
     theta_point_2x51_t t;
 
-    theta_reduce_8x1x1w_lt8p_to_lt4p(&Pwork.c);
-    theta_reduce_8x1x1w_lt8p_to_lt4p(&Iwork.c);
-    P = &Pwork;
-    I = &Iwork;
     fp2_sqr_8x1x1w(&t.c, &P->c);        // S(P)
     theta_lazy_hadamard_2x(&t, &t);      // H(S(P))
     theta_reduce_8x1x1w_lt8p_to_lt4p(&t.c);
-    fp2_mul_8x1x1w(&t.c, &t.c, &I->c);  // H(S(P)) * I
+    fp2_mul_8x1x1w(&t.c, &t.c, &Iwork.c);  // H(S(P)) * I
     *out = t;
 }
 
 void
-theta_generic_eval_4x(vfp2_t out[THETA_POINT_4X_WORDS],
+generic_eval_4x(vfp2_t out[THETA_POINT_4X_WORDS],
                       const vfp2_t P[THETA_POINT_4X_WORDS],
                       const vfp2_t I[THETA_POINT_4X_WORDS])
 {
-    vfp2_t t[THETA_POINT_4X_WORDS];
-    vfp2_t Pwork[THETA_POINT_4X_WORDS];
     vfp2_t Iwork[THETA_POINT_4X_WORDS];
+    for (int coord = 0; coord < THETA_POINT_4X_WORDS; coord++) {
+        Iwork[coord] = I[coord];
+        theta_reduce_8x1x1w_lt8p_to_lt4p(&Iwork[coord]);
+    }
+    // S(P), H, multiply by the prepared I, then H.
+    vfp2_t t[THETA_POINT_4X_WORDS];
 
-    Pwork[THETA_4X_XY] = P[THETA_4X_XY];
-    Pwork[THETA_4X_ZT] = P[THETA_4X_ZT];
-    Iwork[THETA_4X_XY] = I[THETA_4X_XY];
-    Iwork[THETA_4X_ZT] = I[THETA_4X_ZT];
-    theta_reduce_8x1x1w_lt8p_to_lt4p(&Pwork[THETA_4X_XY]);
-    theta_reduce_8x1x1w_lt8p_to_lt4p(&Pwork[THETA_4X_ZT]);
-    theta_reduce_8x1x1w_lt8p_to_lt4p(&Iwork[THETA_4X_XY]);
-    theta_reduce_8x1x1w_lt8p_to_lt4p(&Iwork[THETA_4X_ZT]);
-    fp2_sqr_8x1x1w(&t[THETA_4X_XY], &Pwork[THETA_4X_XY]); // S(P.xy)
-    fp2_sqr_8x1x1w(&t[THETA_4X_ZT], &Pwork[THETA_4X_ZT]); // S(P.zt)
+    fp2_sqr_8x1x1w(&t[THETA_4X_XY], &P[THETA_4X_XY]); // S(P.xy)
+    fp2_sqr_8x1x1w(&t[THETA_4X_ZT], &P[THETA_4X_ZT]); // S(P.zt)
     theta_lazy_hadamard_4x(t, t);                           // H(S(P))
     theta_reduce_8x1x1w_lt8p_to_lt4p(&t[THETA_4X_XY]);
     theta_reduce_8x1x1w_lt8p_to_lt4p(&t[THETA_4X_ZT]);
@@ -793,23 +762,19 @@ theta_generic_eval_4x(vfp2_t out[THETA_POINT_4X_WORDS],
 }
 
 void
-theta_generic_eval_4x_no_h(vfp2_t out[THETA_POINT_4X_WORDS],
+generic_eval_4x_no_h(vfp2_t out[THETA_POINT_4X_WORDS],
                            const vfp2_t P[THETA_POINT_4X_WORDS],
                            const vfp2_t I[THETA_POINT_4X_WORDS])
 {
-    vfp2_t Pwork[THETA_POINT_4X_WORDS];
     vfp2_t Iwork[THETA_POINT_4X_WORDS];
+    for (int coord = 0; coord < THETA_POINT_4X_WORDS; coord++) {
+        Iwork[coord] = I[coord];
+        theta_reduce_8x1x1w_lt8p_to_lt4p(&Iwork[coord]);
+    }
+    // S(P), H, multiply by the prepared I (no final H).
 
-    Pwork[THETA_4X_XY] = P[THETA_4X_XY];
-    Pwork[THETA_4X_ZT] = P[THETA_4X_ZT];
-    Iwork[THETA_4X_XY] = I[THETA_4X_XY];
-    Iwork[THETA_4X_ZT] = I[THETA_4X_ZT];
-    theta_reduce_8x1x1w_lt8p_to_lt4p(&Pwork[THETA_4X_XY]);
-    theta_reduce_8x1x1w_lt8p_to_lt4p(&Pwork[THETA_4X_ZT]);
-    theta_reduce_8x1x1w_lt8p_to_lt4p(&Iwork[THETA_4X_XY]);
-    theta_reduce_8x1x1w_lt8p_to_lt4p(&Iwork[THETA_4X_ZT]);
-    fp2_sqr_8x1x1w(&out[THETA_4X_XY], &Pwork[THETA_4X_XY]); // S(P.xy)
-    fp2_sqr_8x1x1w(&out[THETA_4X_ZT], &Pwork[THETA_4X_ZT]); // S(P.zt)
+    fp2_sqr_8x1x1w(&out[THETA_4X_XY], &P[THETA_4X_XY]); // S(P.xy)
+    fp2_sqr_8x1x1w(&out[THETA_4X_ZT], &P[THETA_4X_ZT]); // S(P.zt)
     theta_lazy_hadamard_4x(out, out);                         // H(S(P))
     theta_reduce_8x1x1w_lt8p_to_lt4p(&out[THETA_4X_XY]);
     theta_reduce_8x1x1w_lt8p_to_lt4p(&out[THETA_4X_ZT]);
@@ -818,24 +783,22 @@ theta_generic_eval_4x_no_h(vfp2_t out[THETA_POINT_4X_WORDS],
 }
 
 void
-theta_generic_eval_8x(vfp2_t out[THETA_COORDS],
+generic_eval_8x(vfp2_t out[THETA_COORDS],
                       const vfp2_t P[THETA_COORDS],
                       const vfp2_t I[THETA_COORDS])
 {
-    vfp2_t t[THETA_COORDS];
-    vfp2_t Pwork[THETA_COORDS];
     vfp2_t Iwork[THETA_COORDS];
-
     for (int coord = 0; coord < THETA_COORDS; coord++) {
-        Pwork[coord] = P[coord];
         Iwork[coord] = I[coord];
-        theta_reduce_8x1x1w_lt8p_to_lt4p(&Pwork[coord]);
         theta_reduce_8x1x1w_lt8p_to_lt4p(&Iwork[coord]);
     }
-    fp2_sqr_8x1x1w(&t[THETA_COORD_X], &Pwork[THETA_COORD_X]); // S(P.x)
-    fp2_sqr_8x1x1w(&t[THETA_COORD_Y], &Pwork[THETA_COORD_Y]); // S(P.y)
-    fp2_sqr_8x1x1w(&t[THETA_COORD_Z], &Pwork[THETA_COORD_Z]); // S(P.z)
-    fp2_sqr_8x1x1w(&t[THETA_COORD_T], &Pwork[THETA_COORD_T]); // S(P.t)
+    // S(P), H, multiply by the prepared I, then H.
+    vfp2_t t[THETA_COORDS];
+
+    fp2_sqr_8x1x1w(&t[THETA_COORD_X], &P[THETA_COORD_X]); // S(P.x)
+    fp2_sqr_8x1x1w(&t[THETA_COORD_Y], &P[THETA_COORD_Y]); // S(P.y)
+    fp2_sqr_8x1x1w(&t[THETA_COORD_Z], &P[THETA_COORD_Z]); // S(P.z)
+    fp2_sqr_8x1x1w(&t[THETA_COORD_T], &P[THETA_COORD_T]); // S(P.t)
     theta_lazy_hadamard_8x(t, t);                               // H(S(P))
     theta_reduce_8x1x1w_lt8p_to_lt4p(&t[THETA_COORD_X]);
     theta_reduce_8x1x1w_lt8p_to_lt4p(&t[THETA_COORD_Y]);
@@ -941,6 +904,10 @@ generic_eval_hp(theta_point_2x51_t slots[],
         return;
     }
 
+    theta_point_2x51_t Iwork = *I;
+    theta_reduce_8x1x1w_lt8p_to_lt4p(&Iwork.c);
+    I = &Iwork;
+
     if ((point_count & 1) != 0) {
         const size_t pad_slot = point_count / 2;
 
@@ -969,7 +936,25 @@ generic_eval_hp(theta_point_2x51_t slots[],
         // Gather four theta_point_2x51_t slots into an 8x coordinate view:
         // P8[X/Y/Z/T] lanes 7..0 = point0..point7 for that coordinate.
         theta_pack_8x_from_2x_slots(P8, P0, P1, P2, P3);
-        theta_generic_eval_8x(O8, P8, I8_cache);
+        {
+            // S(P), H, multiply by the prepared I, then H.
+            vfp2_t t[THETA_COORDS];
+
+            fp2_sqr_8x1x1w(&t[THETA_COORD_X], &P8[THETA_COORD_X]); // S(P8.x)
+            fp2_sqr_8x1x1w(&t[THETA_COORD_Y], &P8[THETA_COORD_Y]); // S(P8.y)
+            fp2_sqr_8x1x1w(&t[THETA_COORD_Z], &P8[THETA_COORD_Z]); // S(P8.z)
+            fp2_sqr_8x1x1w(&t[THETA_COORD_T], &P8[THETA_COORD_T]); // S(P8.t)
+            theta_lazy_hadamard_8x(t, t);                               // H(S(P8))
+            theta_reduce_8x1x1w_lt8p_to_lt4p(&t[THETA_COORD_X]);
+            theta_reduce_8x1x1w_lt8p_to_lt4p(&t[THETA_COORD_Y]);
+            theta_reduce_8x1x1w_lt8p_to_lt4p(&t[THETA_COORD_Z]);
+            theta_reduce_8x1x1w_lt8p_to_lt4p(&t[THETA_COORD_T]);
+            fp2_mul_8x1x1w(&t[THETA_COORD_X], &t[THETA_COORD_X], &I8_cache[THETA_COORD_X]);
+            fp2_mul_8x1x1w(&t[THETA_COORD_Y], &t[THETA_COORD_Y], &I8_cache[THETA_COORD_Y]);
+            fp2_mul_8x1x1w(&t[THETA_COORD_Z], &t[THETA_COORD_Z], &I8_cache[THETA_COORD_Z]);
+            fp2_mul_8x1x1w(&t[THETA_COORD_T], &t[THETA_COORD_T], &I8_cache[THETA_COORD_T]);
+            theta_lazy_hadamard_8x(O8, t);                              // H(H(S(P8))*I8_cache)
+        }
         // Scatter the 8x coordinate view back into the original four 2x slots.
         for (int i = 0; i < FP51_LIMBS; i++) {
             for (int out_slot = 0; out_slot < 4; out_slot++) {
@@ -1009,7 +994,19 @@ generic_eval_hp(theta_point_2x51_t slots[],
 
         // Tail of 3..6 points uses two 2x slots as a compact 4x XY/ZT view.
         theta_pack_4x_from_2x_slots(P4, P0, P1);
-        theta_generic_eval_4x(O4, P4, I4_cache);
+        {
+            // S(P), H, multiply by the prepared I, then H.
+            vfp2_t t[THETA_POINT_4X_WORDS];
+
+            fp2_sqr_8x1x1w(&t[THETA_4X_XY], &P4[THETA_4X_XY]); // S(P4.xy)
+            fp2_sqr_8x1x1w(&t[THETA_4X_ZT], &P4[THETA_4X_ZT]); // S(P4.zt)
+            theta_lazy_hadamard_4x(t, t);                           // H(S(P4))
+            theta_reduce_8x1x1w_lt8p_to_lt4p(&t[THETA_4X_XY]);
+            theta_reduce_8x1x1w_lt8p_to_lt4p(&t[THETA_4X_ZT]);
+            fp2_mul_8x1x1w(&t[THETA_4X_XY], &t[THETA_4X_XY], &I4_cache[THETA_4X_XY]);
+            fp2_mul_8x1x1w(&t[THETA_4X_ZT], &t[THETA_4X_ZT], &I4_cache[THETA_4X_ZT]);
+            theta_lazy_hadamard_4x(O4, t);                          // H(H(S(P4))*I4_cache)
+        }
         // Scatter the 4x XY/ZT result back into the two tail slots.
         for (int i = 0; i < FP51_LIMBS; i++) {
             __m512i xy_lo = VPERMV(xy_scatter_lo_idx, O4[THETA_4X_XY].re.limb[i]);
@@ -1031,7 +1028,16 @@ generic_eval_hp(theta_point_2x51_t slots[],
 
     if (tail == 1 || tail == 2 || tail == 5 || tail == 6) {
         // Remaining one 2x slot after the 4x tail path.
-        theta_generic_eval_2x(&slots[slot], &slots[slot], I);
+        {
+            // S(P), H, multiply by the prepared I, then H.
+            theta_point_2x51_t t;
+
+            fp2_sqr_8x1x1w(&t.c, &slots[slot].c);        // S(&slots[slot])
+            theta_lazy_hadamard_2x(&t, &t);      // H(S(&slots[slot]))
+            theta_reduce_8x1x1w_lt8p_to_lt4p(&t.c);
+            fp2_mul_8x1x1w(&t.c, &t.c, &I->c);  // H(S(&slots[slot])) * I
+            theta_lazy_hadamard_2x(&slots[slot], &t);     // H(H(S(&slots[slot]))*I)
+        }
     }
 }
 
@@ -1053,6 +1059,10 @@ generic_eval_hp_no_h(theta_point_2x51_t slots[],
     if (slots == 0 || I == 0 || point_count == 0) {
         return;
     }
+
+    theta_point_2x51_t Iwork = *I;
+    theta_reduce_8x1x1w_lt8p_to_lt4p(&Iwork.c);
+    I = &Iwork;
 
     if ((point_count & 1) != 0) {
         const size_t pad_slot = point_count / 2;
@@ -1076,7 +1086,17 @@ generic_eval_hp_no_h(theta_point_2x51_t slots[],
 
         // Gather two 2x slots into the 4x XY/ZT view; I is broadcast in the same view.
         theta_pack_4x_from_2x_slots(P4, P0, P1);
-        theta_generic_eval_4x_no_h(O4, P4, I4_cache);
+        {
+            // S(P), H, multiply by the prepared I (no final H).
+
+            fp2_sqr_8x1x1w(&O4[THETA_4X_XY], &P4[THETA_4X_XY]); // S(P4.xy)
+            fp2_sqr_8x1x1w(&O4[THETA_4X_ZT], &P4[THETA_4X_ZT]); // S(P4.zt)
+            theta_lazy_hadamard_4x(O4, O4);                         // H(S(P4))
+            theta_reduce_8x1x1w_lt8p_to_lt4p(&O4[THETA_4X_XY]);
+            theta_reduce_8x1x1w_lt8p_to_lt4p(&O4[THETA_4X_ZT]);
+            fp2_mul_8x1x1w(&O4[THETA_4X_XY], &O4[THETA_4X_XY], &I4_cache[THETA_4X_XY]);
+            fp2_mul_8x1x1w(&O4[THETA_4X_ZT], &O4[THETA_4X_ZT], &I4_cache[THETA_4X_ZT]);
+        }
         // Scatter the 4x no-H result back into the two source slots.
         for (int i = 0; i < FP51_LIMBS; i++) {
             __m512i xy_lo = VPERMV(xy_scatter_lo_idx, O4[THETA_4X_XY].re.limb[i]);
@@ -1098,6 +1118,15 @@ generic_eval_hp_no_h(theta_point_2x51_t slots[],
 
     if (slot < slot_count) {
         // Final single 2x slot, keeping the no-final-H contract.
-        theta_generic_eval_2x_no_h(&slots[slot], &slots[slot], I);
+        {
+            // S(P), H, multiply by the prepared I (no final H).
+            theta_point_2x51_t t;
+
+            fp2_sqr_8x1x1w(&t.c, &slots[slot].c);        // S(&slots[slot])
+            theta_lazy_hadamard_2x(&t, &t);      // H(S(&slots[slot]))
+            theta_reduce_8x1x1w_lt8p_to_lt4p(&t.c);
+            fp2_mul_8x1x1w(&t.c, &t.c, &I->c);  // H(S(&slots[slot])) * I
+            slots[slot] = t;
+        }
     }
 }

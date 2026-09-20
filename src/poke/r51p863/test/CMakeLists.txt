@@ -29,6 +29,20 @@ set(POKE_LVL5_TEST_LIBS
     poke_common_sys
 )
 
+# Regression for the Fp2 multiplication range violation in double-scalar mul.
+add_executable(poke-keygen-debug-repro_${SVARIANT_LOWER}
+    keygen-debug-repro.c)
+target_include_directories(poke-keygen-debug-repro_${SVARIANT_LOWER} PRIVATE
+    ${POKE_LVL5_TEST_INCLUDE_DIRS})
+set(POKE_LVL5_REPRO_LIBS ${POKE_LVL5_TEST_LIBS})
+list(REMOVE_ITEM POKE_LVL5_REPRO_LIBS poke_common_sys)
+target_link_libraries(poke-keygen-debug-repro_${SVARIANT_LOWER}
+    ${POKE_LVL5_REPRO_LIBS} poke_common_test)
+add_test(NAME poke-keygen-range.test_${SVARIANT_LOWER}
+    COMMAND poke-keygen-debug-repro_${SVARIANT_LOWER} 1669)
+set_tests_properties(poke-keygen-range.test_${SVARIANT_LOWER} PROPERTIES
+    LABELS "poke;poke_lvl5;vector;regression;opt")
+
 function(poke_lvl5_add_ref_test TEST_NAME SOURCE_FILE)
     set(TEST_TARGET ${TEST_NAME}_${SVARIANT_LOWER})
 

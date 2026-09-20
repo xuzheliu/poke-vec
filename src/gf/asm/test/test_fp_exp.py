@@ -2,7 +2,11 @@
 """Prove emitted public schedules as integer exponents, independently of Fp."""
 
 from pathlib import Path
+import sys
 import unittest
+
+ROOT = Path(__file__).resolve().parents[4]
+sys.path.insert(0, str(ROOT / "scripts"))
 
 from gen_fp_exp import choose_plan, candidates
 
@@ -36,9 +40,8 @@ class ExponentChains(unittest.TestCase):
         self.assertEqual(multiplies, plan["multiplies"])
 
     def test_all_production_candidates_compute_exact_exponent(self):
-        root = Path(__file__).resolve().parents[1]
         for level in (1, 3, 5):
-            text = (root / f"src/precomp/ref/poke_lvl{level}/poke_parameters.txt").read_text()
+            text = (ROOT / f"src/precomp/ref/poke_lvl{level}/poke_parameters.txt").read_text()
             p = int(next(s.partition("=")[2].strip() for s in text.splitlines() if s.startswith("p =")), 0)
             for plan in candidates(p):
                 with self.subTest(level=level, window=plan["window"], blocks=plan["block_doublings"]):

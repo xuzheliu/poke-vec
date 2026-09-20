@@ -682,7 +682,7 @@ gluingisogeny(theta_chain_handoff_52t *handoff,
 
     // Top 8-torsion point: build N, ProductToTheta input, lowlat L, then the
     // first theta null point 0A and the special eval frame I.
-    gluing_changeofbasis_packed_1x8x1x1w(N4,
+    changeofbasis_1x8x1x1w(N4,
                                           &stack_X[gluing_stack_len - 1],
                                           &stack_Z[gluing_stack_len - 1],
                                           A24,
@@ -691,7 +691,7 @@ gluingisogeny(theta_chain_handoff_52t *handoff,
     theta_chain_product_point_from_4x2x1w(kernel_product,
                                           &stack_X[gluing_stack_len - 1],
                                           &stack_Z[gluing_stack_len - 1]);
-    gluing_codomain_lowlat_1x8x1x1w(&L, kernel_product, N);
+    gluing_codomain1x8x1x1w(&L, kernel_product, N);
     theta_chain_first_gluing_state_2x52(&current_null,
                                         &current_dual_products,
                                         &current_null_products,

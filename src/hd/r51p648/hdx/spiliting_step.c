@@ -381,20 +381,3 @@ get_index_splitting_is_unique_1x(const theta_point_2x51_t *A)
            (zero_candidates & (zero_candidates - 1u)) == 0;
 }
 #endif
-
-int
-get_index_splitting_1x(int *out_i, int *out_j, const theta_point_2x51_t *A)
-{
-    static const int even_i[10] = { 0, 0, 0, 0, 1, 1, 2, 2, 3, 3 };
-    static const int even_j[10] = { 0, 1, 2, 3, 0, 2, 0, 1, 0, 3 };
-    const uint32_t zero_candidates = get_index_splitting_zero_mask_1x(A);
-
-    if (zero_candidates == 0) {
-        return 0;
-    }
-
-    const int idx = __builtin_ctz(zero_candidates);
-    *out_i = even_i[idx];
-    *out_j = even_j[idx];
-    return 1;
-}

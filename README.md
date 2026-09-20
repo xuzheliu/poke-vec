@@ -306,4 +306,5 @@ src/poke/        POKE protocol implementations and benchmarks
 src/kat/         KAT harness, generators, and frozen vectors
 src/precomp/     committed generated precomputations
 scripts/         generators and maintenance helpers
+tests/validation/ public-basis validation tools and workflow
 ```

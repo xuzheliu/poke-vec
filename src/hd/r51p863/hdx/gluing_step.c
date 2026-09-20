@@ -99,52 +99,18 @@ jac_addcomponents_4x2x1w(fp8_51 *U,
     fp2_mul_4x2x1w(W, &t6, &t0);        // W  = (z1*z2)^2*lambda^2 [2p]
 }
 
-static void
-gluing_pack_change_matrix_4x(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS],
-                             const fp2_51t M[4][4])
-{
-    fp2_51t xy[8], zt[8];
 
-    for (int col = 0; col < 4; col++) {
-        xy[0] = M[0][col]; xy[1] = M[1][col];
-        xy[2] = M[0][col]; xy[3] = M[1][col];
-        xy[4] = M[0][col]; xy[5] = M[1][col];
-        xy[6] = M[0][col]; xy[7] = M[1][col];
-        zt[0] = M[2][col]; zt[1] = M[3][col];
-        zt[2] = M[2][col]; zt[3] = M[3][col];
-        zt[4] = M[2][col]; zt[5] = M[3][col];
-        zt[6] = M[2][col]; zt[7] = M[3][col];
-        {
-            // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
-            for (int i = 0; i < FP51_LIMBS; i++) {
-                (&out[THETA_MATRIX_XY][col])->re.limb[i] = VSET((xy)[0].re[i], (xy)[1].re[i], (xy)[2].re[i], (xy)[3].re[i],
-                                              (xy)[4].re[i], (xy)[5].re[i], (xy)[6].re[i], (xy)[7].re[i]);
-                (&out[THETA_MATRIX_XY][col])->im.limb[i] = VSET((xy)[0].im[i], (xy)[1].im[i], (xy)[2].im[i], (xy)[3].im[i],
-                                              (xy)[4].im[i], (xy)[5].im[i], (xy)[6].im[i], (xy)[7].im[i]);
-            }
-        }
-        {
-            // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
-            for (int i = 0; i < FP51_LIMBS; i++) {
-                (&out[THETA_MATRIX_ZT][col])->re.limb[i] = VSET((zt)[0].re[i], (zt)[1].re[i], (zt)[2].re[i], (zt)[3].re[i],
-                                              (zt)[4].re[i], (zt)[5].re[i], (zt)[6].re[i], (zt)[7].re[i]);
-                (&out[THETA_MATRIX_ZT][col])->im.limb[i] = VSET((zt)[0].im[i], (zt)[1].im[i], (zt)[2].im[i], (zt)[3].im[i],
-                                              (zt)[4].im[i], (zt)[5].im[i], (zt)[6].im[i], (zt)[7].im[i]);
-            }
-        }
-    }
-}
 
 // INPUT  K8X/K8Z, A24/C24 : packed 8-torsion x-only points and curve constants.
-// OUTPUT out               : 4x ProductToTheta matrix columns in RADIX-51 lanes.
+// OUTPUT out: columns of the 2x matrix, lanes 7..0 = M0j|M1j|M2j|M3j twice.
 // This is one change-of-basis instance scheduled across 8 fp2 lanes, not four
 // independent matrices. The only scalar island is the RADIX-51 batch inverse.
 void
-gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS],
-                                      const fp8_51 *K8X,
-                                      const fp8_51 *K8Z,
-                                      const fp8_51 *A24,
-                                      const fp8_51 *C24)
+changeofbasis_1x8x1x1w(vfp2_t out[THETA_MATRIX_COLUMNS],
+                         const fp8_51 *K8X,
+                         const fp8_51 *K8Z,
+                         const fp8_51 *A24,
+                         const fp8_51 *C24)
 {
     fp8_51 K4X, K4Z, K2X, K2Z;
     fp2_51t x[4], z[4], u[4], w[4];
@@ -155,7 +121,7 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
     vfp2_t term0, term1, term2, acc, pair;
     fp2_51t M00[4], M01[4], M10[4], M11[4];
     fp2_51t t001, t101, t002, t102;
-    fp2_51t M[4][4];
+    vfp2_t row1;
     const __m512i adj = VSET(6, 7, 4, 5, 2, 3, 0, 1);
     const __m512i first_row_terms = VSET(7, 5, 3, 1, 0, 0, 0, 0);
 
@@ -568,34 +534,25 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
         }
     }
     fp2_add_8x1x1w(&acc, &acc, &term0);
-    for (int i = 0; i < 4; i++) {
-        {
-            const int physical_channel = 7 - (i);
-            get_channel_8x1w((&M[0][i])->re, &(&acc)->re, physical_channel);
-            get_channel_8x1w((&M[0][i])->im, &(&acc)->im, physical_channel);
+    // Store row 0 directly in N[col] = M0j|M1j|M2j|M3j, duplicated.
+    for (int col = 0; col < THETA_MATRIX_COLUMNS; col++) {
+        const __m512i index = _mm512_set1_epi64(7 - col);
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            out[col].re.limb[i] = VPERMV(index, acc.re.limb[i]);
+            out[col].im.limb[i] = VPERMV(index, acc.im.limb[i]);
         }
     }
 
-    // Second row: action of (0, K2_4.P2).
-    a[0] = M00[3]; a[1] = M01[3]; a[2] = M10[3]; a[3] = M11[3];
-    a[4] = M00[3]; a[5] = M01[3]; a[6] = M10[3]; a[7] = M11[3];
-    b[0] = M[0][0]; b[1] = M[0][1]; b[2] = M[0][0]; b[3] = M[0][1];
-    b[4] = M[0][2]; b[5] = M[0][3]; b[6] = M[0][2]; b[7] = M[0][3];
+    // Row 1: translation action on row 0.
     {
-        // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
+        const __m512i index = VSET(7, 6, 7, 6, 5, 4, 5, 4);
         for (int i = 0; i < FP51_LIMBS; i++) {
-            (&term0)->re.limb[i] = VSET((a)[0].re[i], (a)[1].re[i], (a)[2].re[i], (a)[3].re[i],
-                                          (a)[4].re[i], (a)[5].re[i], (a)[6].re[i], (a)[7].re[i]);
-            (&term0)->im.limb[i] = VSET((a)[0].im[i], (a)[1].im[i], (a)[2].im[i], (a)[3].im[i],
-                                          (a)[4].im[i], (a)[5].im[i], (a)[6].im[i], (a)[7].im[i]);
-        }
-    } {
-        // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
-        for (int i = 0; i < FP51_LIMBS; i++) {
-            (&term1)->re.limb[i] = VSET((b)[0].re[i], (b)[1].re[i], (b)[2].re[i], (b)[3].re[i],
-                                          (b)[4].re[i], (b)[5].re[i], (b)[6].re[i], (b)[7].re[i]);
-            (&term1)->im.limb[i] = VSET((b)[0].im[i], (b)[1].im[i], (b)[2].im[i], (b)[3].im[i],
-                                          (b)[4].im[i], (b)[5].im[i], (b)[6].im[i], (b)[7].im[i]);
+            term0.re.limb[i] = VSET(M00[3].re[i], M01[3].re[i], M10[3].re[i], M11[3].re[i],
+                                    M00[3].re[i], M01[3].re[i], M10[3].re[i], M11[3].re[i]);
+            term1.re.limb[i] = VPERMV(index, acc.re.limb[i]);
+            term0.im.limb[i] = VSET(M00[3].im[i], M01[3].im[i], M10[3].im[i], M11[3].im[i],
+                                    M00[3].im[i], M01[3].im[i], M10[3].im[i], M11[3].im[i]);
+            term1.im.limb[i] = VPERMV(index, acc.im.limb[i]);
         }
     }
     fp2_mul_8x1x1w(&term2, &term0, &term1);
@@ -604,47 +561,26 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
         pair.im.limb[i] = VPERMV(adj, term2.im.limb[i]);
     }
     fp2_add_8x1x1w(&term2, &term2, &pair);
-    {
-        const int physical_channel = 7 - (0);
-        get_channel_8x1w((&M[1][0])->re, &(&term2)->re, physical_channel);
-        get_channel_8x1w((&M[1][0])->im, &(&term2)->im, physical_channel);
-    }
-    {
-        const int physical_channel = 7 - (2);
-        get_channel_8x1w((&M[1][1])->re, &(&term2)->re, physical_channel);
-        get_channel_8x1w((&M[1][1])->im, &(&term2)->im, physical_channel);
-    }
-    {
-        const int physical_channel = 7 - (4);
-        get_channel_8x1w((&M[1][2])->re, &(&term2)->re, physical_channel);
-        get_channel_8x1w((&M[1][2])->im, &(&term2)->im, physical_channel);
-    }
-    {
-        const int physical_channel = 7 - (6);
-        get_channel_8x1w((&M[1][3])->re, &(&term2)->re, physical_channel);
-        get_channel_8x1w((&M[1][3])->im, &(&term2)->im, physical_channel);
+    row1 = term2;
+    // Store row 1 directly in N[col] = M0j|M1j|M2j|M3j, duplicated.
+    for (int col = 0; col < THETA_MATRIX_COLUMNS; col++) {
+        const __m512i index = _mm512_set1_epi64(7 - 2 * col);
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            out[col].re.limb[i] = VMBLEND(0x44, out[col].re.limb[i], VPERMV(index, term2.re.limb[i]));
+            out[col].im.limb[i] = VMBLEND(0x44, out[col].im.limb[i], VPERMV(index, term2.im.limb[i]));
+        }
     }
 
-    // Third row: action of (K1_4.P1, 0).
-    a[0] = M00[0]; a[1] = M01[0]; a[2] = M00[0]; a[3] = M01[0];
-    a[4] = M10[0]; a[5] = M11[0]; a[6] = M10[0]; a[7] = M11[0];
-    b[0] = M[0][0]; b[1] = M[0][2]; b[2] = M[0][1]; b[3] = M[0][3];
-    b[4] = M[0][0]; b[5] = M[0][2]; b[6] = M[0][1]; b[7] = M[0][3];
+    // Row 2: translation action on row 0.
     {
-        // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
+        const __m512i index = VSET(7, 5, 6, 4, 7, 5, 6, 4);
         for (int i = 0; i < FP51_LIMBS; i++) {
-            (&term0)->re.limb[i] = VSET((a)[0].re[i], (a)[1].re[i], (a)[2].re[i], (a)[3].re[i],
-                                          (a)[4].re[i], (a)[5].re[i], (a)[6].re[i], (a)[7].re[i]);
-            (&term0)->im.limb[i] = VSET((a)[0].im[i], (a)[1].im[i], (a)[2].im[i], (a)[3].im[i],
-                                          (a)[4].im[i], (a)[5].im[i], (a)[6].im[i], (a)[7].im[i]);
-        }
-    } {
-        // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
-        for (int i = 0; i < FP51_LIMBS; i++) {
-            (&term1)->re.limb[i] = VSET((b)[0].re[i], (b)[1].re[i], (b)[2].re[i], (b)[3].re[i],
-                                          (b)[4].re[i], (b)[5].re[i], (b)[6].re[i], (b)[7].re[i]);
-            (&term1)->im.limb[i] = VSET((b)[0].im[i], (b)[1].im[i], (b)[2].im[i], (b)[3].im[i],
-                                          (b)[4].im[i], (b)[5].im[i], (b)[6].im[i], (b)[7].im[i]);
+            term0.re.limb[i] = VSET(M00[0].re[i], M01[0].re[i], M00[0].re[i], M01[0].re[i],
+                                    M10[0].re[i], M11[0].re[i], M10[0].re[i], M11[0].re[i]);
+            term1.re.limb[i] = VPERMV(index, acc.re.limb[i]);
+            term0.im.limb[i] = VSET(M00[0].im[i], M01[0].im[i], M00[0].im[i], M01[0].im[i],
+                                    M10[0].im[i], M11[0].im[i], M10[0].im[i], M11[0].im[i]);
+            term1.im.limb[i] = VPERMV(index, acc.im.limb[i]);
         }
     }
     fp2_mul_8x1x1w(&term2, &term0, &term1);
@@ -653,47 +589,21 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
         pair.im.limb[i] = VPERMV(adj, term2.im.limb[i]);
     }
     fp2_add_8x1x1w(&term2, &term2, &pair);
-    {
-        const int physical_channel = 7 - (0);
-        get_channel_8x1w((&M[2][0])->re, &(&term2)->re, physical_channel);
-        get_channel_8x1w((&M[2][0])->im, &(&term2)->im, physical_channel);
-    }
-    {
-        const int physical_channel = 7 - (2);
-        get_channel_8x1w((&M[2][1])->re, &(&term2)->re, physical_channel);
-        get_channel_8x1w((&M[2][1])->im, &(&term2)->im, physical_channel);
-    }
-    {
-        const int physical_channel = 7 - (4);
-        get_channel_8x1w((&M[2][2])->re, &(&term2)->re, physical_channel);
-        get_channel_8x1w((&M[2][2])->im, &(&term2)->im, physical_channel);
-    }
-    {
-        const int physical_channel = 7 - (6);
-        get_channel_8x1w((&M[2][3])->re, &(&term2)->re, physical_channel);
-        get_channel_8x1w((&M[2][3])->im, &(&term2)->im, physical_channel);
+    // Store row 2 directly in N[col] = M0j|M1j|M2j|M3j, duplicated.
+    for (int col = 0; col < THETA_MATRIX_COLUMNS; col++) {
+        const __m512i index = _mm512_set1_epi64(7 - 2 * col);
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            out[col].re.limb[i] = VMBLEND(0x22, out[col].re.limb[i], VPERMV(index, term2.re.limb[i]));
+            out[col].im.limb[i] = VMBLEND(0x22, out[col].im.limb[i], VPERMV(index, term2.im.limb[i]));
+        }
     }
 
-    // Fourth row: action of (K1_4.P1, K2_4.P2).
-    a[0] = M00[0]; a[1] = M01[0]; a[2] = M00[0]; a[3] = M01[0];
-    a[4] = M10[0]; a[5] = M11[0]; a[6] = M10[0]; a[7] = M11[0];
-    b[0] = M[1][0]; b[1] = M[1][2]; b[2] = M[1][1]; b[3] = M[1][3];
-    b[4] = M[1][0]; b[5] = M[1][2]; b[6] = M[1][1]; b[7] = M[1][3];
+    // Row 3: translation action on row 1.
     {
-        // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
+        const __m512i index = VSET(7, 3, 5, 1, 7, 3, 5, 1);
         for (int i = 0; i < FP51_LIMBS; i++) {
-            (&term0)->re.limb[i] = VSET((a)[0].re[i], (a)[1].re[i], (a)[2].re[i], (a)[3].re[i],
-                                          (a)[4].re[i], (a)[5].re[i], (a)[6].re[i], (a)[7].re[i]);
-            (&term0)->im.limb[i] = VSET((a)[0].im[i], (a)[1].im[i], (a)[2].im[i], (a)[3].im[i],
-                                          (a)[4].im[i], (a)[5].im[i], (a)[6].im[i], (a)[7].im[i]);
-        }
-    } {
-        // physical lanes 7..0 = in[0] | in[1] | ... | in[7].
-        for (int i = 0; i < FP51_LIMBS; i++) {
-            (&term1)->re.limb[i] = VSET((b)[0].re[i], (b)[1].re[i], (b)[2].re[i], (b)[3].re[i],
-                                          (b)[4].re[i], (b)[5].re[i], (b)[6].re[i], (b)[7].re[i]);
-            (&term1)->im.limb[i] = VSET((b)[0].im[i], (b)[1].im[i], (b)[2].im[i], (b)[3].im[i],
-                                          (b)[4].im[i], (b)[5].im[i], (b)[6].im[i], (b)[7].im[i]);
+            term1.re.limb[i] = VPERMV(index, row1.re.limb[i]);
+            term1.im.limb[i] = VPERMV(index, row1.im.limb[i]);
         }
     }
     fp2_mul_8x1x1w(&term2, &term0, &term1);
@@ -702,141 +612,20 @@ gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATR
         pair.im.limb[i] = VPERMV(adj, term2.im.limb[i]);
     }
     fp2_add_8x1x1w(&term2, &term2, &pair);
-    {
-        const int physical_channel = 7 - (0);
-        get_channel_8x1w((&M[3][0])->re, &(&term2)->re, physical_channel);
-        get_channel_8x1w((&M[3][0])->im, &(&term2)->im, physical_channel);
-    }
-    {
-        const int physical_channel = 7 - (2);
-        get_channel_8x1w((&M[3][1])->re, &(&term2)->re, physical_channel);
-        get_channel_8x1w((&M[3][1])->im, &(&term2)->im, physical_channel);
-    }
-    {
-        const int physical_channel = 7 - (4);
-        get_channel_8x1w((&M[3][2])->re, &(&term2)->re, physical_channel);
-        get_channel_8x1w((&M[3][2])->im, &(&term2)->im, physical_channel);
-    }
-    {
-        const int physical_channel = 7 - (6);
-        get_channel_8x1w((&M[3][3])->re, &(&term2)->re, physical_channel);
-        get_channel_8x1w((&M[3][3])->im, &(&term2)->im, physical_channel);
-    }
-
-    // Pack M[0..3] into XY/ZT rows; each column is repeated for four eval points.
-    gluing_pack_change_matrix_4x(out, M);
-}
-
-
-// INPUT  E12, K1_8, K2_8 : scalar ref 8-torsion objects in the same Montgomery field.
-// OUTPUT out               : 4x ProductToTheta matrix columns in RADIX-51 lanes.
-// Compatibility wrapper.  The fused chain should call the packed entry above.
-void
-gluing_changeofbasis_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS],
-                              const theta_couple_curve_t *E12,
-                              const theta_couple_point_t *K1_8,
-                              const theta_couple_point_t *K2_8)
-{
-    fp2_51t x8[4], z8[4], a24[4], c24[4];
-    fp2_t a24_64, c24_64;
-    fp8_51 K8X, K8Z, A24v, C24v;
-
-    {
-        mp_64to51(&(&x8[0])->re, &(&K1_8->P1.x)->re);
-        mp_64to51(&(&x8[0])->im, &(&K1_8->P1.x)->im);
-    } {
-        mp_64to51(&(&z8[0])->re, &(&K1_8->P1.z)->re);
-        mp_64to51(&(&z8[0])->im, &(&K1_8->P1.z)->im);
-    }
-    {
-        mp_64to51(&(&x8[1])->re, &(&K1_8->P2.x)->re);
-        mp_64to51(&(&x8[1])->im, &(&K1_8->P2.x)->im);
-    } {
-        mp_64to51(&(&z8[1])->re, &(&K1_8->P2.z)->re);
-        mp_64to51(&(&z8[1])->im, &(&K1_8->P2.z)->im);
-    }
-    {
-        mp_64to51(&(&x8[2])->re, &(&K2_8->P1.x)->re);
-        mp_64to51(&(&x8[2])->im, &(&K2_8->P1.x)->im);
-    } {
-        mp_64to51(&(&z8[2])->re, &(&K2_8->P1.z)->re);
-        mp_64to51(&(&z8[2])->im, &(&K2_8->P1.z)->im);
-    }
-    {
-        mp_64to51(&(&x8[3])->re, &(&K2_8->P2.x)->re);
-        mp_64to51(&(&x8[3])->im, &(&K2_8->P2.x)->im);
-    } {
-        mp_64to51(&(&z8[3])->re, &(&K2_8->P2.z)->re);
-        mp_64to51(&(&z8[3])->im, &(&K2_8->P2.z)->im);
-    }
-
-    // A24 = A+2C and C24 = 4C, packed as E1 | E2 | E1 | E2.
-    fp2_add(&c24_64, &E12->E1.C, &E12->E1.C);
-    fp2_add(&a24_64, &E12->E1.A, &c24_64);
-    fp2_add(&c24_64, &c24_64, &c24_64);
-    {
-        mp_64to51(&(&a24[0])->re, &(&a24_64)->re);
-        mp_64to51(&(&a24[0])->im, &(&a24_64)->im);
-    } {
-        mp_64to51(&(&c24[0])->re, &(&c24_64)->re);
-        mp_64to51(&(&c24[0])->im, &(&c24_64)->im);
-    }
-    a24[2] = a24[0]; c24[2] = c24[0];
-    fp2_add(&c24_64, &E12->E2.C, &E12->E2.C);
-    fp2_add(&a24_64, &E12->E2.A, &c24_64);
-    fp2_add(&c24_64, &c24_64, &c24_64);
-    {
-        mp_64to51(&(&a24[1])->re, &(&a24_64)->re);
-        mp_64to51(&(&a24[1])->im, &(&a24_64)->im);
-    } {
-        mp_64to51(&(&c24[1])->re, &(&c24_64)->re);
-        mp_64to51(&(&c24[1])->im, &(&c24_64)->im);
-    }
-    a24[3] = a24[1]; c24[3] = c24[1];
-
-    {
-        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
+    // Store row 3 directly in N[col] = M0j|M1j|M2j|M3j, duplicated.
+    for (int col = 0; col < THETA_MATRIX_COLUMNS; col++) {
+        const __m512i index = _mm512_set1_epi64(7 - 2 * col);
         for (int i = 0; i < FP51_LIMBS; i++) {
-            (&K8X)->limb[i] = VSET((&x8[0])->im[i], (&x8[0])->re[i],
-                                      (&x8[1])->im[i], (&x8[1])->re[i],
-                                      (&x8[2])->im[i], (&x8[2])->re[i],
-                                      (&x8[3])->im[i], (&x8[3])->re[i]);
+            out[col].re.limb[i] = VMBLEND(0x11, out[col].re.limb[i], VPERMV(index, term2.re.limb[i]));
+            out[col].im.limb[i] = VMBLEND(0x11, out[col].im.limb[i], VPERMV(index, term2.im.limb[i]));
         }
     }
-    {
-        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
-        for (int i = 0; i < FP51_LIMBS; i++) {
-            (&K8Z)->limb[i] = VSET((&z8[0])->im[i], (&z8[0])->re[i],
-                                      (&z8[1])->im[i], (&z8[1])->re[i],
-                                      (&z8[2])->im[i], (&z8[2])->re[i],
-                                      (&z8[3])->im[i], (&z8[3])->re[i]);
-        }
-    }
-    {
-        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
-        for (int i = 0; i < FP51_LIMBS; i++) {
-            (&A24v)->limb[i] = VSET((&a24[0])->im[i], (&a24[0])->re[i],
-                                      (&a24[1])->im[i], (&a24[1])->re[i],
-                                      (&a24[2])->im[i], (&a24[2])->re[i],
-                                      (&a24[3])->im[i], (&a24[3])->re[i]);
-        }
-    }
-    {
-        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
-        for (int i = 0; i < FP51_LIMBS; i++) {
-            (&C24v)->limb[i] = VSET((&c24[0])->im[i], (&c24[0])->re[i],
-                                      (&c24[1])->im[i], (&c24[1])->re[i],
-                                      (&c24[2])->im[i], (&c24[2])->re[i],
-                                      (&c24[3])->im[i], (&c24[3])->re[i]);
-        }
-    }
-    gluing_changeofbasis_packed_1x8x1x1w(out, &K8X, &K8Z, &A24v, &C24v);
 }
 
 // INPUT  P : ProductToTheta 2x operands, indexed by THETA_PRODUCT_*.
 // OUTPUT out            : channels 7..0 = x0 | y0 | z0 | t0 | x1 | y1 | z1 | t1.
-//                         Components are below < 8p>; callers must reduce to
-//                         <4p> before feeding them to fp2_mul/sqr.
+//                         Components are below <8p>; callers must reduce to
+//                         <4p> before unrestricted fp2_mul; fp2_sqr accepts <8p>.
 static void
 gluing_product_to_theta_2x_lazy(theta_point_2x51_t *out,
                                 const vfp2_t P[THETA_PRODUCT_2X_WORDS],
@@ -877,7 +666,8 @@ gluing_product_to_theta_2x(theta_point_2x51_t *out,
 // OUTPUT out            : channels 7..0 =
 //                         alpha | beta | gamma | eta | alpha_inv | gamma | beta | 0.
 void
-gluing_codomain_lowlat_1x8x1x1w(vfp2_t *out,
+gluing_codomain1x8x1x1w(vfp2_t *out,
+                  theta_point_2x51_t *squared_theta,
                                 const vfp2_t P[THETA_PRODUCT_2X_WORDS],
                                 const vfp2_t N[THETA_MATRIX_COLUMNS])
 {
@@ -893,7 +683,6 @@ gluing_codomain_lowlat_1x8x1x1w(vfp2_t *out,
     memset(&t0, 0, sizeof(t0));
 
     gluing_product_to_theta_2x_lazy(&t1, P, N);       // t1.c [8p] = ProductToTheta2x(P, N), consumed by sqr
-    gluing_vfp2_reduce_lt8p_to_lt4p(&t1.c);
     fp2_sqr_8x1x1w(&t2, &t1.c);                      // t2 = S8(t1)
 
     // t3 = H4x2(t2), channels 7..0 stay x1|y1|z1|w1|x2|y2|z2|w2.
@@ -922,6 +711,10 @@ gluing_codomain_lowlat_1x8x1x1w(vfp2_t *out,
         t3.re.limb[i] = VMBLEND(0x33, t1.c.re.limb[i], t4.re.limb[i]);
         t3.im.limb[i] = VMBLEND(0x33, t1.c.im.limb[i], t4.im.limb[i]);
     }                                                // t3 = X1|Y1|Z1|0 | X2|Y2|Z2|0
+
+    if (squared_theta != NULL) {
+        squared_theta->c = t3;
+    }
 
     for (int i = 0; i < FP51_LIMBS; i++) {
         t4.re.limb[i] = VPERMV(op_a, t3.re.limb[i]);
@@ -1055,11 +848,11 @@ gluing_eval_components_sqisign_2x(theta_point_2x51_t *out,
         V.im.limb[i] = VMBLEND(0x11, V.im.limb[i], VZERO);
     }
 
-    // V.x is below 6p; lvl5 M8 accepts inputs below 4p.
-    gluing_vfp2_reduce_lt8p_to_lt4p(&V);
+    // V < 6p and change-of-basis N < 2p: |real product| < 12p^2,
+    // imaginary product < 24p^2 < pR. M8 therefore still returns <2p.
 
     // NU = N*U.  Four column products are full M8 operations; the lazy sum
-    // remains below 8p; the backend contract governs reduction before S8.
+    // remains below 8p, which S8 accepts directly.
     gluing_broadcast_product_coord_2x(&op0, &U, 0);
     fp2_mul_8x1x1w(&p0, &op0, &N[0]);
     gluing_broadcast_product_coord_2x(&op0, &U, 1);
@@ -1083,8 +876,6 @@ gluing_eval_components_sqisign_2x(theta_point_2x51_t *out,
     fp2_mul_8x1x1w(&p1, &op0, &N[2]);
     fp2_add_8x1x1w_raw(&NV, &p0, &p1);            // NV [6p]
 
-    gluing_vfp2_reduce_lt8p_to_lt4p(&NU);
-    gluing_vfp2_reduce_lt8p_to_lt4p(&NV);
     fp2_sqr_8x1x1w(&NU, &NU);
     fp2_sqr_8x1x1w(&NV, &NV);
     fp2_sub_8x1x1w(&T.c, &NU, &NV);                   // T = S(N*U)-S(N*V).
@@ -1310,21 +1101,6 @@ VectorizedBatchedGluingEvalBasis(theta_point_2x51_t *out,
     gluing_eval_components_sqisign_2x(out, &U, &V, &W, yyxx, N);
 }
 
-void
-gluing_eval_sqisign_2x(theta_point_2x51_t *out,
-                       const fp8_51 *PX,
-                       const fp8_51 *PY,
-                       const fp8_51 *PZ,
-                       const fp8_51 *QX,
-                       const fp8_51 *QY,
-                       const fp8_51 *QZ,
-                       const fp8_51 *A,
-                       const vfp2_t *yyxx,
-                       const vfp2_t N[THETA_MATRIX_COLUMNS])
-{
-    VectorizedBatchedGluingEvalBasis(out, PX, PY, PZ, QX, QY, QZ, A, yyxx, N);
-}
-
 // INPUT  P              : ProductToTheta 2x operands, indexed by THETA_PRODUCT_*.
 // INPUT  I              : channels 7..0 = I.x, I.y, I.z, I.t repeated twice.
 // INPUT  N              : change-of-basis columns for ProductToTheta.
@@ -1343,7 +1119,6 @@ gluing_eval_special_2x(theta_point_2x51_t *out,
     const __m512i coord_diff_idx = VSET(7, 6, 7, 6, 3, 2, 3, 2);
 
     gluing_product_to_theta_2x_lazy(&t1, P, N);        // t1 [8p], consumed by sqr
-    gluing_vfp2_reduce_lt8p_to_lt4p(&t1.c);
     fp2_sqr_8x1x1w(&t1.c, &t1.c);                     // t1 = S(t1)
 
     // t2 = H(t1), channels 7..0 stay x0|y0|z0|t0|x1|y1|z1|t1.

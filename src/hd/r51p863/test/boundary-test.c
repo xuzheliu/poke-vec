@@ -1,5 +1,6 @@
 #include <fp863_vec.h>
 #include <hd_opt.h>
+#include <gmp.h>
 
 #include <stdint.h>
 #include <stdio.h>
@@ -133,10 +134,24 @@ vfp2_add_p_times(vfp2_t *out, const vfp2_t *in, unsigned count)
 }
 
 static int
+fp8_limbs_normalized(const fp8_51 *a)
+{
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        if (_mm512_cmp_epu64_mask(a->limb[i], _mm512_set1_epi64(FP51_MASK), _MM_CMPINT_GT)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+static int
 fp8_lt_np_local(const fp8_51 *a, int n)
 {
     fp51_t lane[8];
 
+    if (!fp8_limbs_normalized(a)) {
+        return 0;
+    }
     fp8_51_unpack(lane, a);
     for (int ch = 0; ch < 8; ch++) {
         if (!fp51_lt_np_local(lane[ch], n)) {
@@ -386,7 +401,7 @@ check_4x2_lt4p_consumer_contract(void)
 static int
 check_raw_sum_lt8p_square_contract(void)
 {
-    vfp2_t terms[4], lazy, reduced, strict, sq_reduced, sq_strict;
+    vfp2_t terms[4], lazy, reduced, strict, sq_reduced, sq_strict, sq_lazy;
 
     for (int i = 0; i < 4; i++) {
         vfp2_near_p(&terms[i], 1009 + (uint64_t)(263 * i));
@@ -415,6 +430,11 @@ check_raw_sum_lt8p_square_contract(void)
     vfp2_reduce_lt8p_to_lt2p(&strict);
     fp2_sqr_8x1x1w(&sq_reduced, &reduced);
     fp2_sqr_8x1x1w(&sq_strict, &strict);
+    fp2_sqr_8x1x1w(&sq_lazy, &lazy);
+    if (!vfp2_equal_mod_p_local("sqr raw-sum direct <8p", &sq_lazy, &sq_strict) ||
+        !vfp2_lt_np_local(&sq_lazy, 2)) {
+        return 0;
+    }
     if (!vfp2_equal_mod_p_local("sqr raw-sum reduced <4p", &sq_reduced, &sq_strict)) {
         return 0;
     }
@@ -432,7 +452,7 @@ check_raw_sum_lt8p_square_contract(void)
 static int
 check_raw_sum_4x2_lt8p_square_contract(void)
 {
-    fp8_51 terms[4], lazy, reduced, strict, sq_reduced, sq_strict;
+    fp8_51 terms[4], lazy, reduced, strict, sq_reduced, sq_strict, sq_lazy;
 
     for (int i = 0; i < 4; i++) {
         fp8_near_p(&terms[i], 2333 + (uint64_t)(181 * i));
@@ -461,6 +481,11 @@ check_raw_sum_4x2_lt8p_square_contract(void)
     fp8_reduce_lt8p_to_lt2p(&strict);
     fp2_sqr_4x2x1w(&sq_reduced, &reduced);
     fp2_sqr_4x2x1w(&sq_strict, &strict);
+    fp2_sqr_4x2x1w(&sq_lazy, &lazy);
+    if (!fp8_equal_mod_p_local("4x2 sqr raw-sum direct <8p", &sq_lazy, &sq_strict) ||
+        !fp8_lt_np_local(&sq_lazy, 2)) {
+        return 0;
+    }
     if (!fp8_equal_mod_p_local("4x2 sqr raw-sum reduced <4p", &sq_reduced, &sq_strict)) {
         return 0;
     }
@@ -484,7 +509,7 @@ check_product_to_theta_2x_lazy_square_contract(void)
         vfp2_t P[THETA_PRODUCT_2X_WORDS];
         vfp2_t N[THETA_MATRIX_COLUMNS];
         theta_point_2x51_t lazy, strict, public_strict;
-        vfp2_t reduced, sq_reduced, sq_strict;
+        vfp2_t reduced, sq_reduced, sq_strict, sq_lazy;
 
         random_vfp2_lt_p(&P[THETA_PRODUCT_LEFT], &state);
         random_vfp2_lt_p(&P[THETA_PRODUCT_RIGHT], &state);
@@ -514,6 +539,11 @@ check_product_to_theta_2x_lazy_square_contract(void)
 
         fp2_sqr_8x1x1w(&sq_reduced, &reduced);
         fp2_sqr_8x1x1w(&sq_strict, &strict.c);
+        fp2_sqr_8x1x1w(&sq_lazy, &lazy.c);
+        if (!vfp2_equal_mod_p_local("ProductToTheta2x direct lazy sqr", &sq_lazy, &sq_strict) ||
+            !vfp2_lt_np_local(&sq_lazy, 2)) {
+            return 0;
+        }
         if (!vfp2_equal_mod_p_local("ProductToTheta2x reduced lazy sqr", &sq_reduced, &sq_strict)) {
             printf("ProductToTheta2x lazy square mismatch round=%d\n", round);
             return 0;
@@ -530,9 +560,446 @@ check_product_to_theta_2x_lazy_square_contract(void)
     return 1;
 }
 
+/* Independent integer oracle: the inputs are raw RADIX-51 Montgomery integers.
+ * This catches a missing 4p subtraction in the positive multiplication kernel,
+ * truncated top limbs, and in-place squaring overwriting a live operand. */
+static void
+fp51_to_mpz(mpz_t out, const fp51_t in)
+{
+    mpz_set_ui(out, 0);
+    for (int i = FP51_LIMBS - 1; i >= 0; i--) {
+        mpz_mul_2exp(out, out, FP51_RADIX);
+        mpz_add_ui(out, out, in[i]);
+    }
+}
+
+static int
+check_wide_square_oracle(void)
+{
+    const unsigned edge_multiple[] = { 0, 0, 1, 1, 1, 2, 2, 4, 4, 4, 6, 8, 8 };
+    const int edge_delta[] = { 0, 1, -1, 0, 1, -1, 0, -1, 0, 1, 0, -2, -1 };
+    const unsigned edges = sizeof(edge_multiple) / sizeof(edge_multiple[0]);
+    uint64_t state = 0xf38a5c672194de0bULL;
+    mpz_t p, rinv, x, y, want, tmp, got, two_p;
+    int ok = 1;
+
+    mpz_inits(p, rinv, x, y, want, tmp, got, two_p, NULL);
+    fp51_to_mpz(p, P51);
+    mpz_set_ui(rinv, 1);
+    mpz_mul_2exp(rinv, rinv, FP51_RADIX * FP51_LIMBS);
+    mpz_invert(rinv, rinv, p);
+    mpz_mul_ui(two_p, p, 2);
+
+    for (unsigned round = 0; round < 4096 && ok; round++) {
+        fp51_t re[8], im[8], got_re[8], got_im[8], packed[8], got_packed[8];
+        vfp2_t a, square, alias;
+        fp8_51 a4, square4, alias4;
+
+        for (unsigned lane = 0; lane < 8; lane++) {
+            const unsigned sample = round * 8 + lane;
+            fp51_t *parts[] = { &re[lane], &im[lane] };
+            for (unsigned part = 0; part < 2; part++) {
+                fp51_t *v = parts[part];
+                if (sample < edges * edges) {
+                    const unsigned edge = part == 0 ? sample / edges : sample % edges;
+                    mpz_mul_ui(tmp, p, edge_multiple[edge]);
+                    if (edge_delta[edge] < 0) {
+                        mpz_sub_ui(tmp, tmp, -edge_delta[edge]);
+                    } else {
+                        mpz_add_ui(tmp, tmp, edge_delta[edge]);
+                    }
+                    for (int i = 0; i < FP51_LIMBS; i++) {
+                        (*v)[i] = mpz_get_ui(tmp) & FP51_MASK;
+                        mpz_fdiv_q_2exp(tmp, tmp, FP51_RADIX);
+                    }
+                } else {
+                    random_fp51_lt_p(*v, &state);
+                    fp51_add_p_times_local(*v, next_u64(&state) & 7);
+                }
+            }
+        }
+        fp8_51_pack(&a.re, re);
+        fp8_51_pack(&a.im, im);
+        fp2_sqr_8x1x1w(&square, &a);
+        if (!fp8_limbs_normalized(&square.re) || !fp8_limbs_normalized(&square.im)) {
+            printf("wide square 8x limb overflow round=%u\n", round);
+            ok = 0;
+            break;
+        }
+        alias = a;
+        fp2_sqr_8x1x1w(&alias, &alias);
+        if (memcmp(&alias, &square, sizeof(square)) != 0) {
+            printf("wide square 8x alias mismatch round=%u\n", round);
+            ok = 0;
+            break;
+        }
+        fp8_51_unpack(got_re, &square.re);
+        fp8_51_unpack(got_im, &square.im);
+        for (unsigned lane = 0; lane < 4; lane++) {
+            memcpy(packed[2 * lane], re[lane], sizeof(fp51_t));
+            memcpy(packed[2 * lane + 1], im[lane], sizeof(fp51_t));
+        }
+        fp8_51_pack(&a4, packed);
+        fp2_sqr_4x2x1w(&square4, &a4);
+        if (!fp8_limbs_normalized(&square4)) {
+            printf("wide square 4x limb overflow round=%u\n", round);
+            ok = 0;
+            break;
+        }
+        alias4 = a4;
+        fp2_sqr_4x2x1w(&alias4, &alias4);
+        if (memcmp(&alias4, &square4, sizeof(square4)) != 0) {
+            printf("wide square 4x alias mismatch round=%u\n", round);
+            ok = 0;
+            break;
+        }
+        fp8_51_unpack(got_packed, &square4);
+
+        for (unsigned lane = 0; lane < 8 && ok; lane++) {
+            fp51_to_mpz(x, re[lane]);
+            fp51_to_mpz(y, im[lane]);
+            for (unsigned part = 0; part < 2; part++) {
+                if (part == 0) {
+                    mpz_mul(want, x, x);
+                    mpz_mul(tmp, y, y);
+                    mpz_sub(want, want, tmp);
+                } else {
+                    mpz_mul(want, x, y);
+                    mpz_mul_ui(want, want, 2);
+                }
+                mpz_mul(want, want, rinv);
+                mpz_mod(want, want, p);
+                fp51_to_mpz(got, part == 0 ? got_re[lane] : got_im[lane]);
+                if (mpz_cmp(got, part == 0 ? p : two_p) >= 0) {
+                    printf("wide square range mismatch round=%u lane=%u part=%u\n", round, lane, part);
+                    ok = 0;
+                    break;
+                }
+                mpz_mod(got, got, p);
+                if (mpz_cmp(got, want) != 0 ||
+                    (lane < 4 && memcmp(got_packed[2 * lane + part],
+                                       part == 0 ? got_re[lane] : got_im[lane], sizeof(fp51_t)) != 0)) {
+                    printf("wide square oracle mismatch round=%u lane=%u part=%u\n", round, lane, part);
+                    ok = 0;
+                    break;
+                }
+            }
+        }
+    }
+    mpz_clears(p, rinv, x, y, want, tmp, got, two_p, NULL);
+    if (ok) {
+        printf("wide square: 32768 S8 / 16384 S4 inputs and aliases, GMP oracle PASS\n");
+    }
+    return ok;
+}
+
+/* In particular, (4p-5 + i(4p-5))^2 used to return an imaginary
+ * component above 2p. Test the range before reducing for the GMP oracle. */
+static int
+check_symmetric_mul_oracle(void)
+{
+    const unsigned multiple[] = { 0, 0, 1, 1, 1, 2, 2, 3, 3, 4, 4 };
+    const int delta[] = { 0, 1, -1, 0, 1, -1, 0, -1, 0, -5, -1 };
+    const unsigned edges = sizeof(multiple) / sizeof(multiple[0]);
+    uint64_t state = 0xb47ce582d1906fa3ULL;
+    mpz_t p, rinv, x[4], want, tmp, got, two_p;
+    int ok = 1;
+
+    mpz_inits(p, rinv, x[0], x[1], x[2], x[3], want, tmp, got, two_p, NULL);
+    fp51_to_mpz(p, P51);
+    mpz_set_ui(rinv, 1);
+    mpz_mul_2exp(rinv, rinv, FP51_RADIX * FP51_LIMBS);
+    mpz_invert(rinv, rinv, p);
+    mpz_mul_ui(two_p, p, 2);
+    for (unsigned round = 0; round < 4096 && ok; round++) {
+        fp51_t input[4][8], packed_a[8], packed_b[8], output[4][2][8], packed_out[8];
+        vfp2_t a, b, product[2], alias;
+        fp8_51 a4, b4, product4, alias4;
+
+        random_vfp2_lt_p(&a, &state);
+        random_vfp2_lt_p(&b, &state);
+        vfp2_add_p_times(&a, &a, 3);
+        vfp2_add_p_times(&b, &b, 3);
+        fp8_51_unpack(input[0], &a.re);
+        fp8_51_unpack(input[1], &a.im);
+        fp8_51_unpack(input[2], &b.re);
+        fp8_51_unpack(input[3], &b.im);
+        for (unsigned lane = 0; lane < 8; lane++) {
+            unsigned sample = round == 0 ? 0 : round * 8 + lane - 8;
+            for (unsigned part = 0; part < 4; part++) {
+                if (round == 0 || round * 8 + lane < edges * edges * edges * edges + 8) {
+                    const unsigned edge = round == 0 ? 9 : sample % edges;
+                    sample /= edges;
+                    mpz_mul_ui(tmp, p, multiple[edge]);
+                    if (delta[edge] < 0) {
+                        mpz_sub_ui(tmp, tmp, -delta[edge]);
+                    } else {
+                        mpz_add_ui(tmp, tmp, delta[edge]);
+                    }
+                    for (int i = 0; i < FP51_LIMBS; i++) {
+                        input[part][lane][i] = mpz_get_ui(tmp) & FP51_MASK;
+                        mpz_fdiv_q_2exp(tmp, tmp, FP51_RADIX);
+                    }
+                }
+            }
+        }
+        fp8_51_pack(&a.re, input[0]);
+        fp8_51_pack(&a.im, input[1]);
+        fp8_51_pack(&b.re, input[2]);
+        fp8_51_pack(&b.im, input[3]);
+        for (int implementation = 0; implementation < 2; implementation++) {
+            void (*mul)(vfp2_t *, const vfp2_t *, const vfp2_t *) =
+                implementation == 0 ? fp2_51_mul8x1x1 : fp2_51_mul8x1x1_2rdc;
+            mul(&product[implementation], &a, &b);
+            alias = a;
+            mul(&alias, &alias, &b);
+            ok &= memcmp(&alias, &product[implementation], sizeof(alias)) == 0;
+            alias = b;
+            mul(&alias, &a, &alias);
+            ok &= memcmp(&alias, &product[implementation], sizeof(alias)) == 0;
+            ok &= fp8_limbs_normalized(&product[implementation].re) &&
+                  fp8_limbs_normalized(&product[implementation].im);
+            fp8_51_unpack(output[implementation][0], &product[implementation].re);
+            fp8_51_unpack(output[implementation][1], &product[implementation].im);
+        }
+        for (unsigned batch = 0; batch < 2; batch++) {
+            for (unsigned lane = 0; lane < 4; lane++) {
+                memcpy(packed_a[2 * lane], input[0][4 * batch + lane], sizeof(fp51_t));
+                memcpy(packed_a[2 * lane + 1], input[1][4 * batch + lane], sizeof(fp51_t));
+                memcpy(packed_b[2 * lane], input[2][4 * batch + lane], sizeof(fp51_t));
+                memcpy(packed_b[2 * lane + 1], input[3][4 * batch + lane], sizeof(fp51_t));
+            }
+            fp8_51_pack(&a4, packed_a);
+            fp8_51_pack(&b4, packed_b);
+            for (int implementation = 2; implementation < 4; implementation++) {
+                void (*mul)(fp8_51 *, const fp8_51 *, const fp8_51 *) =
+                    implementation == 2 ? fp2_51_mul4x2x1 : fp2_51_mul4x2x1_1rdc;
+                mul(&product4, &a4, &b4);
+                alias4 = a4;
+                mul(&alias4, &alias4, &b4);
+                ok &= memcmp(&alias4, &product4, sizeof(alias4)) == 0;
+                alias4 = b4;
+                mul(&alias4, &a4, &alias4);
+                ok &= memcmp(&alias4, &product4, sizeof(alias4)) == 0;
+                ok &= fp8_limbs_normalized(&product4);
+                fp8_51_unpack(packed_out, &product4);
+                for (unsigned lane = 0; lane < 4; lane++) {
+                    memcpy(output[implementation][0][4 * batch + lane], packed_out[2 * lane], sizeof(fp51_t));
+                    memcpy(output[implementation][1][4 * batch + lane], packed_out[2 * lane + 1], sizeof(fp51_t));
+                }
+            }
+        }
+        if (!ok) {
+            printf("symmetric mul alias/limb failure round=%u\n", round);
+        }
+        for (unsigned lane = 0; lane < 8 && ok; lane++) {
+            for (unsigned part = 0; part < 4; part++) {
+                fp51_to_mpz(x[part], input[part][lane]);
+            }
+            for (unsigned part = 0; part < 2 && ok; part++) {
+                mpz_mul(want, x[0], x[2 + part]);
+                mpz_mul(tmp, x[1], x[3 - part]);
+                if (part == 0) {
+                    mpz_sub(want, want, tmp);
+                } else {
+                    mpz_add(want, want, tmp);
+                }
+                mpz_mul(want, want, rinv);
+                mpz_mod(want, want, p);
+                for (int implementation = 0; implementation < 4; implementation++) {
+                    fp51_to_mpz(got, output[implementation][part][lane]);
+                    if (mpz_cmp(got, two_p) >= 0) {
+                        printf("symmetric mul range: impl=%d round=%u lane=%u part=%u\n",
+                               implementation, round, lane, part);
+                        ok = 0;
+                    }
+                    mpz_mod(got, got, p);
+                    if (mpz_cmp(got, want) != 0) {
+                        printf("symmetric mul value: impl=%d round=%u lane=%u part=%u\n",
+                               implementation, round, lane, part);
+                        ok = 0;
+                    }
+                }
+            }
+        }
+        if (!ok) {
+            printf("symmetric mul mismatch round=%u\n", round);
+        }
+    }
+    mpz_clears(p, rinv, x[0], x[1], x[2], x[3], want, tmp, got, two_p, NULL);
+    printf("symmetric multiplication: 32768 inputs per M8/M4 implementation and aliases, GMP oracle %s\n",
+           ok ? "PASS" : "FAIL");
+    return ok;
+}
+
+static int
+check_asymmetric_mul_oracle(void)
+{
+    uint64_t state = 0x768e291baf3465cdULL;
+    mpz_t p, rinv, ar, ai, br, bi, want, tmp, got, two_p;
+    int ok = 1;
+
+    mpz_inits(p, rinv, ar, ai, br, bi, want, tmp, got, two_p, NULL);
+    fp51_to_mpz(p, P51);
+    mpz_set_ui(rinv, 1);
+    mpz_mul_2exp(rinv, rinv, FP51_RADIX * FP51_LIMBS);
+    mpz_invert(rinv, rinv, p);
+    mpz_mul_ui(two_p, p, 2);
+    for (int mode = 0; mode < 2 && ok; mode++) {
+        for (int round = 0; round < 1024 && ok; round++) {
+            vfp2_t a, b, product, alias, matrix[4];
+            fp51_t a_re[8], a_im[8], b_re[8], b_im[8], re[8], im[8];
+
+            random_vfp2_lt_p(&a, &state);
+            if (mode == 0) {
+                random_vfp2_lt_p(&b, &state);
+                vfp2_add_p_times(&a, &a, 5);
+                vfp2_add_p_times(&b, &b, 1);
+            } else {
+                vfp2_add_p_times(&a, &a, 7);
+                theta_chain_select_splitting_matrix_2x51(matrix, 1u << (round % 10));
+                b = matrix[(round / 10) % 4];
+            }
+            fp2_mul_8x1x1w(&product, &a, &b);
+            if (!vfp2_lt_np_local(&product, 2)) {
+                ok = 0;
+                break;
+            }
+            alias = a;
+            fp2_mul_8x1x1w(&alias, &alias, &b);
+            if (memcmp(&alias, &product, sizeof(product)) != 0) {
+                ok = 0;
+                break;
+            }
+            alias = b;
+            fp2_mul_8x1x1w(&alias, &a, &alias);
+            if (memcmp(&alias, &product, sizeof(product)) != 0) {
+                ok = 0;
+                break;
+            }
+            fp8_51_unpack(a_re, &a.re);
+            fp8_51_unpack(a_im, &a.im);
+            fp8_51_unpack(b_re, &b.re);
+            fp8_51_unpack(b_im, &b.im);
+            fp8_51_unpack(re, &product.re);
+            fp8_51_unpack(im, &product.im);
+            for (int lane = 0; lane < 8 && ok; lane++) {
+                fp51_to_mpz(ar, a_re[lane]);
+                fp51_to_mpz(ai, a_im[lane]);
+                fp51_to_mpz(br, b_re[lane]);
+                fp51_to_mpz(bi, b_im[lane]);
+                for (int part = 0; part < 2; part++) {
+                    mpz_mul(want, ar, part == 0 ? br : bi);
+                    mpz_mul(tmp, ai, part == 0 ? bi : br);
+                    if (part == 0) {
+                        mpz_sub(want, want, tmp);
+                    } else {
+                        mpz_add(want, want, tmp);
+                    }
+                    mpz_mul(want, want, rinv);
+                    mpz_mod(want, want, p);
+                    fp51_to_mpz(got, part == 0 ? re[lane] : im[lane]);
+                    if (mpz_cmp(got, two_p) >= 0) {
+                        ok = 0;
+                        break;
+                    }
+                    mpz_mod(got, got, p);
+                    if (mpz_cmp(got, want) != 0) {
+                        ok = 0;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    mpz_clears(p, rinv, ar, ai, br, bi, want, tmp, got, two_p, NULL);
+    printf("asymmetric multiplication: 16384 inputs and aliases, GMP oracle %s\n", ok ? "PASS" : "FAIL");
+    return ok;
+}
+
+/* Adding multiples of p must not change any evaluated field element. Exercise
+ * the removed input reductions, including every hp tail and output aliasing. */
+static int
+check_lifted_hd_inputs(void)
+{
+    uint64_t state = 0x387926ac154bd0efULL;
+
+    for (int round = 0; round < 64; round++) {
+        theta_point_2x51_t P, wide, I, lifted_I, expected, got, hp[9], hp_ref[9];
+        vfp2_t p8[4], wide8[4], i8[4], expected8[4], got8[4];
+        vfp2_t dual, null;
+        random_vfp2_lt_p(&P.c, &state);
+        random_vfp2_lt_p(&I.c, &state);
+        random_vfp2_lt_p(&dual, &state);
+        random_vfp2_lt_p(&null, &state);
+        vfp2_add_p_times(&wide.c, &P.c, round & 7);
+        vfp2_add_p_times(&lifted_I.c, &I.c, 4);
+        for (int no_h = 0; no_h < 2; no_h++) {
+            if (no_h) {
+                generic_eval_2x_no_h(&expected, &P, &I);
+                got = wide;
+                generic_eval_2x_no_h(&got, &got, &lifted_I);
+            } else {
+                generic_eval_2x(&expected, &P, &I);
+                got = wide;
+                generic_eval_2x(&got, &got, &lifted_I);
+            }
+            if (!vfp2_equal_mod_p_local("lifted generic 2x", &got.c, &expected.c)) return 0;
+            for (int count = 1; count <= 17; count++) {
+                for (int slot = 0; slot < (count + 1) / 2; slot++) {
+                    hp[slot] = wide;
+                    hp_ref[slot] = P;
+                }
+                if (no_h) {
+                    generic_eval_hp_no_h(hp_ref, count, &I);
+                    generic_eval_hp_no_h(hp, count, &lifted_I);
+                } else {
+                    generic_eval_hp(hp_ref, count, &I);
+                    generic_eval_hp(hp, count, &lifted_I);
+                }
+                for (int slot = 0; slot < (count + 1) / 2; slot++) {
+                    if (!vfp2_equal_mod_p_local("lifted generic hp", &hp[slot].c, &hp_ref[slot].c)) return 0;
+                }
+            }
+        }
+        theta_dbl_2x(&expected, &P, &dual, &null);
+        got = wide;
+        theta_dbl_2x(&got, &got, &dual, &null);
+        if (!vfp2_equal_mod_p_local("lifted theta dbl", &got.c, &expected.c)) return 0;
+        for (int coord = 0; coord < 4; coord++) {
+            random_vfp2_lt_p(&p8[coord], &state);
+            vfp2_add_p_times(&wide8[coord], &p8[coord], (round + coord) & 7);
+            i8[coord] = I.c;
+        }
+        generic_eval_8x(expected8, p8, i8);
+        generic_eval_8x(got8, wide8, i8);
+        for (int coord = 0; coord < 4; coord++) {
+            if (!vfp2_equal_mod_p_local("lifted generic 8x", &got8[coord], &expected8[coord])) return 0;
+        }
+        generic_eval_4x(expected8, p8, i8);
+        generic_eval_4x(got8, wide8, i8);
+        for (int coord = 0; coord < 2; coord++) {
+            if (!vfp2_equal_mod_p_local("lifted generic 4x", &got8[coord], &expected8[coord])) return 0;
+        }
+        generic_eval_4x_no_h(expected8, p8, i8);
+        generic_eval_4x_no_h(got8, wide8, i8);
+        for (int coord = 0; coord < 2; coord++) {
+            if (!vfp2_equal_mod_p_local("lifted generic 4x no_h", &got8[coord], &expected8[coord])) return 0;
+        }
+    }
+    printf("lifted HD inputs: 64 batches, 2x/4x/8x/dbl and hp sizes 1..17 PASS\n");
+    return 1;
+}
+
 int
 hd_boundary_correctness(void)
 {
+    if (!check_wide_square_oracle()) {
+        return 1;
+    }
+    if (!check_symmetric_mul_oracle() || !check_asymmetric_mul_oracle() || !check_lifted_hd_inputs()) {
+        return 1;
+    }
     if (!check_lt4p_consumer_contract()) {
         return 1;
     }
@@ -549,6 +1016,6 @@ hd_boundary_correctness(void)
         return 1;
     }
 
-    printf("hd-boundary: r51p863 lazy producer and <4p> consumer contracts passed\n");
+    printf("hd-boundary: r51p863 <8p square, asymmetric mul and lazy producer contracts passed\n");
     return 0;
 }

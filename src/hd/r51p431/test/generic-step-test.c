@@ -17,6 +17,13 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if defined(HD_DEBUG_CONTRACT_TEST) && !defined(NDEBUG)
+#include <signal.h>
+#include <sys/resource.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
+
 static volatile uint64_t bench_sink;
 
 extern const ec_basis_t BASIS_EVEN;
@@ -58,6 +65,60 @@ typedef struct hd_chain_fixture_t {
     fp8_51 xP;
     fp8_51 yP;
 } hd_chain_fixture_t;
+
+// Test adapters for unpacking chain outputs and inspecting splitting indices.
+static void
+theta_chain_writeback_ec_point_51(ec_point_51t out_curve[2],
+                                  ec_point_51t out_point1[6],
+                                  ec_point_51t out_point2[6],
+                                  const fp8_51 *product_curve,
+                                  const vfp2_t product_point[HD_OPT_CHAIN_FIXED_SLOTS])
+{
+    const int point_ch[2][4] = { { 7, 6, 5, 4 }, { 3, 2, 1, 0 } };
+
+    // product_curve channels 7..0 = A.im, A.re, C.im, C.re, A2.im, A2.re, C2.im, C2.re.
+    get_channel_8x1w(out_curve[0].X.re, product_curve, 6);
+    get_channel_8x1w(out_curve[0].X.im, product_curve, 7);
+    get_channel_8x1w(out_curve[0].Z.re, product_curve, 4);
+    get_channel_8x1w(out_curve[0].Z.im, product_curve, 5);
+    get_channel_8x1w(out_curve[1].X.re, product_curve, 2);
+    get_channel_8x1w(out_curve[1].X.im, product_curve, 3);
+    get_channel_8x1w(out_curve[1].Z.re, product_curve, 0);
+    get_channel_8x1w(out_curve[1].Z.im, product_curve, 1);
+
+    for (int batch = 0; batch < 3; batch++) {
+        for (int point = 0; point < 2; point++) {
+            const int out = 2 * batch + point;
+
+            // product_point[batch] point lanes = X1, Z1, X2, Z2 for each packed theta point.
+            get_channel_8x1w(out_point1[out].X.re, &product_point[batch].re, point_ch[point][0]);
+            get_channel_8x1w(out_point1[out].X.im, &product_point[batch].im, point_ch[point][0]);
+            get_channel_8x1w(out_point1[out].Z.re, &product_point[batch].re, point_ch[point][1]);
+            get_channel_8x1w(out_point1[out].Z.im, &product_point[batch].im, point_ch[point][1]);
+            get_channel_8x1w(out_point2[out].X.re, &product_point[batch].re, point_ch[point][2]);
+            get_channel_8x1w(out_point2[out].X.im, &product_point[batch].im, point_ch[point][2]);
+            get_channel_8x1w(out_point2[out].Z.re, &product_point[batch].re, point_ch[point][3]);
+            get_channel_8x1w(out_point2[out].Z.im, &product_point[batch].im, point_ch[point][3]);
+        }
+    }
+}
+
+static int
+get_index_splitting_1x(int *out_i, int *out_j, const theta_point_2x51_t *A)
+{
+    static const int even_i[10] = { 0, 0, 0, 0, 1, 1, 2, 2, 3, 3 };
+    static const int even_j[10] = { 0, 1, 2, 3, 0, 2, 0, 1, 0, 3 };
+    const uint32_t zero_candidates = get_index_splitting_zero_mask_1x(A);
+
+    if (zero_candidates == 0) {
+        return 0;
+    }
+
+    const int idx = __builtin_ctz(zero_candidates);
+    *out_i = even_i[idx];
+    *out_j = even_j[idx];
+    return 1;
+}
 
 static fp2_t *
 theta_coord(theta_point_t *P, int idx)
@@ -1049,7 +1110,7 @@ theta_generic_eval_4x_from_2x_slots(theta_point_2x51_t out[2],
 
     pack_4x_from_2x_slots(P4, P);
     pack_4x_from_2x_slots(I4, I);
-    theta_generic_eval_4x(O4, P4, I4);
+    generic_eval_4x(O4, P4, I4);
     scatter_4x_to_2x_slots(out, O4);
 }
 
@@ -1064,7 +1125,7 @@ theta_generic_eval_8x_from_2x_slots(theta_point_2x51_t out[4],
 
     pack_8x_from_2x_slots(P8, P);
     pack_8x_from_2x_slots(I8, I);
-    theta_generic_eval_8x(O8, P8, I8);
+    generic_eval_8x(O8, P8, I8);
     scatter_8x_to_2x_slots(out, O8);
 }
 
@@ -2258,6 +2319,97 @@ check_theta_chain_full_fixture(const hd_chain_fixture_t *fixture)
                                                   stragey22,
                                                   "theta_chain_compute1x stragey22 full fixture");
 }
+
+#if defined(HD_DEBUG_CONTRACT_TEST)
+#ifndef NDEBUG
+static int debug_fault;
+#endif
+
+void __real_generic_codomain_8torsion1x4x2x1w(theta_point_2x51_t *, const theta_point_2x51_t *,
+                                            const vfp2_t *, int, int, theta_point_2x51_t *, fp8_51 *);
+
+void
+__wrap_generic_codomain_8torsion1x4x2x1w(theta_point_2x51_t *out, const theta_point_2x51_t *T,
+                                       const vfp2_t *dual, int bool1, int bool2,
+                                       theta_point_2x51_t *I2, fp8_51 *A4)
+{
+    __real_generic_codomain_8torsion1x4x2x1w(out, T, dual, bool1, bool2, I2, A4);
+#ifndef NDEBUG
+    if (debug_fault == 2 && I2 != NULL) {
+        // A zero x component breaks P.x == P.y after applying the inverse frame.
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            I2->c.re.limb[i] = VMBLEND(0x88, I2->c.re.limb[i], VZERO);
+            I2->c.im.limb[i] = VMBLEND(0x88, I2->c.im.limb[i], VZERO);
+        }
+    } else if (debug_fault == 3 && A4 != NULL) {
+        // The hand-checked product null (1:2:3:6) satisfies a*d=b*c.
+        theta_point_t product;
+        make_splitting_case(&product, 1, 2, 3, 6);
+        pack_1x4(A4, &product);
+    }
+    debug_fault = 0;
+#endif
+}
+
+#ifndef NDEBUG
+static int
+check_theta_chain_debug_contracts(const hd_chain_fixture_t *fixture)
+{
+    const char *stage[] = { "", "gluing-order", "generic-isotropic", "early-splitting" };
+    int ok = 1;
+
+    for (int fault = 1; fault <= 3; fault++) {
+        int pipefd[2], status;
+        if (pipe(pipefd) != 0) {
+            return 0;
+        }
+        fflush(NULL);
+        pid_t child = fork();
+        if (child == 0) {
+            const struct rlimit no_core = { 0, 0 };
+            setrlimit(RLIMIT_CORE, &no_core);
+            close(pipefd[0]);
+            dup2(pipefd[1], STDERR_FILENO);
+            close(pipefd[1]);
+            fp8_51 kernel_Z = fixture->kernel_Z, product_curve;
+            vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS];
+            if (fault == 1) {
+                memset(&kernel_Z, 0, sizeof(kernel_Z));
+            }
+            debug_fault = fault;
+            theta_chain_compute1x(out, &product_curve, &fixture->kernel_X, &kernel_Z,
+                                  &fixture->A24, &fixture->C24, &fixture->A_lift,
+                                  &fixture->xP, &fixture->yP, fixture->eval51,
+                                  POWER_OF_2 - 2, strategies[2]);
+            _exit(0);
+        }
+        close(pipefd[1]);
+        if (child < 0) {
+            close(pipefd[0]);
+            return 0;
+        }
+        char diagnostic[4096];
+        size_t used = 0;
+        ssize_t n;
+        while (used + 1 < sizeof(diagnostic) &&
+               (n = read(pipefd[0], diagnostic + used, sizeof(diagnostic) - used - 1)) > 0) {
+            used += (size_t)n;
+        }
+        diagnostic[used] = '\0';
+        close(pipefd[0]);
+        if (waitpid(child, &status, 0) != child || !WIFSIGNALED(status) ||
+            WTERMSIG(status) != SIGABRT || strstr(diagnostic, stage[fault]) == NULL) {
+            printf("debug contract %s: expected assertion at the failing stage; got %s\n",
+                   stage[fault], diagnostic);
+            ok = 0;
+        } else {
+            printf("debug contract %s: PASS (caught at the failing stage)\n", stage[fault]);
+        }
+    }
+    return ok;
+}
+#endif
+#endif
 
 static int
 check_theta_chain_precomputed_affine_prepare(const hd_chain_fixture_t *fixture)
@@ -3847,7 +3999,7 @@ bench_2x(const theta_point_2x51_t P[4], const theta_point_2x51_t I[4], int reps)
 
     for (int r = 0; r < reps; r++) {
         for (int batch = 0; batch < 4; batch++) {
-            theta_generic_eval_2x(&out[batch], &P[batch], &I[batch]);
+            generic_eval_2x(&out[batch], &P[batch], &I[batch]);
             bench_sink ^= ((uint64_t *)&out[batch].c.re.limb[0])[0];
         }
     }
@@ -3881,7 +4033,7 @@ bench_4x(const vfp2_t P[2][THETA_POINT_4X_WORDS],
 
     for (int r = 0; r < reps; r++) {
         for (int batch = 0; batch < 2; batch++) {
-            theta_generic_eval_4x(out[batch], P[batch], I[batch]);
+            generic_eval_4x(out[batch], P[batch], I[batch]);
             bench_sink ^= ((uint64_t *)&out[batch][THETA_4X_XY].re.limb[0])[0];
         }
     }
@@ -3895,7 +4047,7 @@ bench_8x(const vfp2_t P[THETA_COORDS], const vfp2_t I[THETA_COORDS], int reps)
     int64_t start = cpucycles();
 
     for (int r = 0; r < reps; r++) {
-        theta_generic_eval_8x(out, P, I);
+        generic_eval_8x(out, P, I);
         bench_sink ^= ((uint64_t *)&out[THETA_COORD_X].re.limb[0])[0];
     }
     return (uint64_t)(cpucycles() - start);
@@ -4047,6 +4199,11 @@ hd_generic_correctness(void)
             printf("theta_chain gluing handoff failed case=%d\n", fixture_id);
             return 1;
         }
+#if defined(HD_DEBUG_CONTRACT_TEST) && !defined(NDEBUG)
+        if (fixture_id == 0 && !check_theta_chain_debug_contracts(&chain_fixture)) {
+            return 1;
+        }
+#endif
         if (!check_theta_chain_full_fixture(&chain_fixture)) {
             printf("theta_chain full fixture failed case=%d\n", fixture_id);
             return 1;
@@ -4163,7 +4320,7 @@ hd_generic_correctness(void)
     for (int batch = 0; batch < 4; batch++) {
         pack_2x(&P2[batch], &P[2 * batch]);
         pack_2x(&I2[batch], &I[2 * batch]);
-        theta_generic_eval_2x(&O2[batch], &P2[batch], &I2[batch]);
+        generic_eval_2x(&O2[batch], &P2[batch], &I2[batch]);
         unpack_2x(&got[2 * batch], &O2[batch]);
     }
     if (!compare_theta("2x", got, ref, EVAL_POINTS)) {
@@ -4203,7 +4360,7 @@ hd_generic_correctness(void)
     for (int batch = 0; batch < 2; batch++) {
         pack_4x(P4[batch], &P[4 * batch]);
         pack_4x(I4[batch], &I[4 * batch]);
-        theta_generic_eval_4x(O4[batch], P4[batch], I4[batch]);
+        generic_eval_4x(O4[batch], P4[batch], I4[batch]);
         unpack_4x(&got[4 * batch], O4[batch]);
     }
     if (!compare_theta("4x", got, ref, EVAL_POINTS)) {
@@ -4212,7 +4369,7 @@ hd_generic_correctness(void)
 
     pack_8x(P8, P);
     pack_8x(I8, I);
-    theta_generic_eval_8x(O8, P8, I8);
+    generic_eval_8x(O8, P8, I8);
     unpack_8x(got, O8);
     if (!compare_theta("8x", got, ref, EVAL_POINTS)) {
         return 1;

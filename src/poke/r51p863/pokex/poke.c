@@ -63,6 +63,10 @@ thetachain(ec_point_51t out_curve[2],
     const int inv_len = inv_offset + 6;
     for (int i = 0; i < inv_len; i++) {
         if (fp2_is_zero(&inv64[i])) {
+#ifndef NDEBUG
+            fprintf(stderr, "HD_DEBUG prepare-inverse: e=%d index=%d curve_entries=%d\n",
+                    e, i, inv_offset);
+#endif
             return 0;
         }
     }
@@ -94,6 +98,9 @@ thetachain(ec_point_51t out_curve[2],
         fp2_sqrt(&y64[i]);
         fp2_add(&iy64[i], &y64[i], &y64[i]);
         if (fp2_is_zero(&iy64[i])) {
+#ifndef NDEBUG
+            fprintf(stderr, "HD_DEBUG prepare-lift: e=%d factor=%d zero 2*y\n", e, i);
+#endif
             return 0;
         }
         fp2_64to51(&yP51[i], &y64[i]);
@@ -276,6 +283,9 @@ thetachain(ec_point_51t out_curve[2],
                                          strategy);
     }
     if (!chain_ok) {
+#ifndef NDEBUG
+        fprintf(stderr, "HD_DEBUG chain-rejected: e=%d all four sign choices failed\n", e);
+#endif
         return 0;
     }
 

@@ -45,6 +45,128 @@ extern const ec_curve_t CURVE_E0;
 
 static void make_precomputation(theta_gluing_t *phi, int round);
 
+static void
+test_changeofbasis_4x(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS],
+                    const fp8_51 *X, const fp8_51 *Z,
+                    const fp8_51 *A24, const fp8_51 *C24)
+{
+    vfp2_t N[THETA_MATRIX_COLUMNS];
+    const __m512i xy = VSET(7, 6, 7, 6, 7, 6, 7, 6);
+    const __m512i zt = VSET(5, 4, 5, 4, 5, 4, 5, 4);
+
+    changeofbasis_1x8x1x1w(N, X, Z, A24, C24);
+    for (int col = 0; col < THETA_MATRIX_COLUMNS; col++) {
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            out[THETA_MATRIX_XY][col].re.limb[i] = VPERMV(xy, N[col].re.limb[i]);
+            out[THETA_MATRIX_XY][col].im.limb[i] = VPERMV(xy, N[col].im.limb[i]);
+            out[THETA_MATRIX_ZT][col].re.limb[i] = VPERMV(zt, N[col].re.limb[i]);
+            out[THETA_MATRIX_ZT][col].im.limb[i] = VPERMV(zt, N[col].im.limb[i]);
+        }
+    }
+}
+
+static void
+gluing_changeofbasis_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS],
+                              const theta_couple_curve_t *E12,
+                              const theta_couple_point_t *K1_8,
+                              const theta_couple_point_t *K2_8)
+{
+    fp2_51t x8[4], z8[4], a24[4], c24[4];
+    fp2_t a24_64, c24_64;
+    fp8_51 K8X, K8Z, A24v, C24v;
+
+    {
+        mp_64to51(&(&x8[0])->re, &(&K1_8->P1.x)->re);
+        mp_64to51(&(&x8[0])->im, &(&K1_8->P1.x)->im);
+    } {
+        mp_64to51(&(&z8[0])->re, &(&K1_8->P1.z)->re);
+        mp_64to51(&(&z8[0])->im, &(&K1_8->P1.z)->im);
+    }
+    {
+        mp_64to51(&(&x8[1])->re, &(&K1_8->P2.x)->re);
+        mp_64to51(&(&x8[1])->im, &(&K1_8->P2.x)->im);
+    } {
+        mp_64to51(&(&z8[1])->re, &(&K1_8->P2.z)->re);
+        mp_64to51(&(&z8[1])->im, &(&K1_8->P2.z)->im);
+    }
+    {
+        mp_64to51(&(&x8[2])->re, &(&K2_8->P1.x)->re);
+        mp_64to51(&(&x8[2])->im, &(&K2_8->P1.x)->im);
+    } {
+        mp_64to51(&(&z8[2])->re, &(&K2_8->P1.z)->re);
+        mp_64to51(&(&z8[2])->im, &(&K2_8->P1.z)->im);
+    }
+    {
+        mp_64to51(&(&x8[3])->re, &(&K2_8->P2.x)->re);
+        mp_64to51(&(&x8[3])->im, &(&K2_8->P2.x)->im);
+    } {
+        mp_64to51(&(&z8[3])->re, &(&K2_8->P2.z)->re);
+        mp_64to51(&(&z8[3])->im, &(&K2_8->P2.z)->im);
+    }
+
+    // A24 = A+2C and C24 = 4C, packed as E1 | E2 | E1 | E2.
+    fp2_add(&c24_64, &E12->E1.C, &E12->E1.C);
+    fp2_add(&a24_64, &E12->E1.A, &c24_64);
+    fp2_add(&c24_64, &c24_64, &c24_64);
+    {
+        mp_64to51(&(&a24[0])->re, &(&a24_64)->re);
+        mp_64to51(&(&a24[0])->im, &(&a24_64)->im);
+    } {
+        mp_64to51(&(&c24[0])->re, &(&c24_64)->re);
+        mp_64to51(&(&c24[0])->im, &(&c24_64)->im);
+    }
+    a24[2] = a24[0]; c24[2] = c24[0];
+    fp2_add(&c24_64, &E12->E2.C, &E12->E2.C);
+    fp2_add(&a24_64, &E12->E2.A, &c24_64);
+    fp2_add(&c24_64, &c24_64, &c24_64);
+    {
+        mp_64to51(&(&a24[1])->re, &(&a24_64)->re);
+        mp_64to51(&(&a24[1])->im, &(&a24_64)->im);
+    } {
+        mp_64to51(&(&c24[1])->re, &(&c24_64)->re);
+        mp_64to51(&(&c24[1])->im, &(&c24_64)->im);
+    }
+    a24[3] = a24[1]; c24[3] = c24[1];
+
+    {
+        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            (&K8X)->limb[i] = VSET((&x8[0])->im[i], (&x8[0])->re[i],
+                                      (&x8[1])->im[i], (&x8[1])->re[i],
+                                      (&x8[2])->im[i], (&x8[2])->re[i],
+                                      (&x8[3])->im[i], (&x8[3])->re[i]);
+        }
+    }
+    {
+        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            (&K8Z)->limb[i] = VSET((&z8[0])->im[i], (&z8[0])->re[i],
+                                      (&z8[1])->im[i], (&z8[1])->re[i],
+                                      (&z8[2])->im[i], (&z8[2])->re[i],
+                                      (&z8[3])->im[i], (&z8[3])->re[i]);
+        }
+    }
+    {
+        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            (&A24v)->limb[i] = VSET((&a24[0])->im[i], (&a24[0])->re[i],
+                                      (&a24[1])->im[i], (&a24[1])->re[i],
+                                      (&a24[2])->im[i], (&a24[2])->re[i],
+                                      (&a24[3])->im[i], (&a24[3])->re[i]);
+        }
+    }
+    {
+        // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            (&C24v)->limb[i] = VSET((&c24[0])->im[i], (&c24[0])->re[i],
+                                      (&c24[1])->im[i], (&c24[1])->re[i],
+                                      (&c24[2])->im[i], (&c24[2])->re[i],
+                                      (&c24[3])->im[i], (&c24[3])->re[i]);
+        }
+    }
+    test_changeofbasis_4x(out, &K8X, &K8Z, &A24v, &C24v);
+}
+
 static volatile uint64_t bench_sink;
 
 static fp2_t *
@@ -778,7 +900,7 @@ compare_codomain_lanes(const vfp2_t *got, const fp2_t want[8])
         get_channel_8x1w(got51.im, &got->im, ch);
         fp2_51to64_local(&got64, &got51);
         if (!fp2_is_equal(&got64, &want[lane])) {
-            printf("gluing_codomain_lowlat_1x8x1x1w mismatch lane=%d\n", lane);
+            printf("gluing_codomain1x8x1x1w mismatch lane=%d\n", lane);
             return 0;
         }
     }
@@ -812,7 +934,7 @@ bench_gluing_codomain_2x(const vfp2_t packed_T[THETA_PRODUCT_2X_WORDS],
     int64_t start = cpucycles();
 
     for (int r = 0; r < reps; r++) {
-        gluing_codomain_lowlat_1x8x1x1w(&out, packed_T, packed_N);
+        gluing_codomain1x8x1x1w(&out, NULL, packed_T, packed_N);
         bench_sink ^= ((uint64_t *)&out.re.limb[0])[0];
         bench_sink ^= ((uint64_t *)&out.im.limb[0])[0];
     }
@@ -878,7 +1000,7 @@ bench_changeofbasis_packed_1x8x1x1w(const fp8_51 *K8X,
     int64_t start = cpucycles();
 
     for (int r = 0; r < reps; r++) {
-        gluing_changeofbasis_packed_1x8x1x1w(out, K8X, K8Z, A24v, C24v);
+        test_changeofbasis_4x(out, K8X, K8Z, A24v, C24v);
         bench_sink ^= ((uint64_t *)&out[THETA_MATRIX_XY][0].re.limb[0])[0];
         bench_sink ^= ((uint64_t *)&out[THETA_MATRIX_ZT][3].im.limb[0])[0];
     }
@@ -1637,9 +1759,9 @@ hd_gluing_correctness(void)
         }
 
         ref_gluing_codomain_lanes(want_codomain_l, &want[0]);
-        gluing_codomain_lowlat_1x8x1x1w(&packed_codomain_l, packed_T[0], packed_N2);
+        gluing_codomain1x8x1x1w(&packed_codomain_l, NULL, packed_T[0], packed_N2);
         if (!compare_codomain_lanes(&packed_codomain_l, want_codomain_l)) {
-            printf("gluing_codomain_lowlat_1x8x1x1w round=%d\n", round);
+            printf("gluing_codomain1x8x1x1w round=%d\n", round);
             return 1;
         }
 
@@ -1697,7 +1819,7 @@ hd_gluing_correctness(void)
         fp8_51 K8X, K8Z, A24v, C24v;
         vfp2_t packed_N4_from_xonly[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS];
         pack_changeofbasis_xonly_inputs(&K8X, &K8Z, &A24v, &C24v, &ref_phi.domain, &K1_8, &K2_8);
-        gluing_changeofbasis_packed_1x8x1x1w(packed_N4_from_xonly, &K8X, &K8Z, &A24v, &C24v);
+        test_changeofbasis_4x(packed_N4_from_xonly, &K8X, &K8Z, &A24v, &C24v);
         unpack_change_matrix_4x(&got_phi, packed_N4_from_xonly);
         if (!compare_change_matrix(&got_phi, &ref_phi)) {
             printf("changeofbasis_packed_1x8x1x1w matrix round=%d\n", round);
@@ -1891,7 +2013,7 @@ hd_gluing_correctness(void)
            ref_basis_full_batch / packed_basis_batch,
            reps,
            bench_sink);
-    printf("hd gluing_codomain_lowlat_1x8x1x1w avg %s: ref_scalar_2point_batch=%.2f ref_scalar_point=%.2f vector_2x_batch=%.2f vector_point=%.2f speedup=%.2fx reps=%d sink=%" PRIu64 "\n",
+    printf("hd gluing_codomain1x8x1x1w avg %s: ref_scalar_2point_batch=%.2f ref_scalar_point=%.2f vector_2x_batch=%.2f vector_point=%.2f speedup=%.2fx reps=%d sink=%" PRIu64 "\n",
            BENCH_UNITS,
            ref_codomain_batch,
            ref_codomain_batch / 2.0,

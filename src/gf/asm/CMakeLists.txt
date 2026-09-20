@@ -15,6 +15,6 @@ if(POKE_PYTHON_EXECUTABLE)
         COMMENT "Check generated scalar field kernels")
     if(ENABLE_TESTS)
         add_test(NAME poke_test_fp_exp_generator
-            COMMAND ${POKE_PYTHON_EXECUTABLE} ${PROJECT_SOURCE_DIR}/scripts/test_fp_exp.py)
+            COMMAND ${POKE_PYTHON_EXECUTABLE} ${GF_ASM_DIR}/test/test_fp_exp.py)
     endif()
 endif()

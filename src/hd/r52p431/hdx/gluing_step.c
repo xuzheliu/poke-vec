@@ -133,7 +133,7 @@ gluing_pack_change_matrix_4x(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUM
 // This is one change-of-basis instance scheduled across 8 fp2 lanes, not four
 // independent matrices. The only scalar island is the RADIX-52 batch inverse.
 void
-gluing_changeofbasis_packed_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS],
+changeofbasis_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS],
                                       const fp8_52 *K8X,
                                       const fp8_52 *K8Z,
                                       const fp8_52 *A24,
@@ -816,7 +816,7 @@ gluing_changeofbasis_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLU
                                       (&c24[3])->im[i], (&c24[3])->re[i]);
         }
     }
-    gluing_changeofbasis_packed_1x8x1x1w(out, &K8X, &K8Z, &A24v, &C24v);
+    changeofbasis_1x8x1x1w(out, &K8X, &K8Z, &A24v, &C24v);
 }
 
 // INPUT  P : ProductToTheta 2x operands, indexed by THETA_PRODUCT_*.
@@ -863,7 +863,7 @@ gluing_product_to_theta_2x(theta_point_2x52_t *out,
 // OUTPUT out            : channels 7..0 =
 //                         alpha | beta | gamma | eta | alpha_inv | gamma | beta | 0.
 void
-gluing_codomain_lowlat_1x8x1x1w(vfp2_t *out,
+gluing_codomain1x8x1x1w(vfp2_t *out,
                                 const vfp2_t P[THETA_PRODUCT_2X_WORDS],
                                 const vfp2_t N[THETA_MATRIX_COLUMNS])
 {

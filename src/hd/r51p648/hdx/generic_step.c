@@ -695,7 +695,7 @@ theta_dbl_2x(theta_point_2x51_t *out,
 }
 
 void
-theta_generic_eval_2x(theta_point_2x51_t *out,
+generic_eval_2x(theta_point_2x51_t *out,
                       const theta_point_2x51_t *P,
                       const theta_point_2x51_t *I)
 {
@@ -708,7 +708,7 @@ theta_generic_eval_2x(theta_point_2x51_t *out,
 }
 
 void
-theta_generic_eval_2x_no_h(theta_point_2x51_t *out,
+generic_eval_2x_no_h(theta_point_2x51_t *out,
                            const theta_point_2x51_t *P,
                            const theta_point_2x51_t *I)
 {
@@ -721,7 +721,7 @@ theta_generic_eval_2x_no_h(theta_point_2x51_t *out,
 }
 
 void
-theta_generic_eval_4x(vfp2_t out[THETA_POINT_4X_WORDS],
+generic_eval_4x(vfp2_t out[THETA_POINT_4X_WORDS],
                       const vfp2_t P[THETA_POINT_4X_WORDS],
                       const vfp2_t I[THETA_POINT_4X_WORDS])
 {
@@ -736,7 +736,7 @@ theta_generic_eval_4x(vfp2_t out[THETA_POINT_4X_WORDS],
 }
 
 void
-theta_generic_eval_4x_no_h(vfp2_t out[THETA_POINT_4X_WORDS],
+generic_eval_4x_no_h(vfp2_t out[THETA_POINT_4X_WORDS],
                            const vfp2_t P[THETA_POINT_4X_WORDS],
                            const vfp2_t I[THETA_POINT_4X_WORDS])
 {
@@ -748,7 +748,7 @@ theta_generic_eval_4x_no_h(vfp2_t out[THETA_POINT_4X_WORDS],
 }
 
 void
-theta_generic_eval_8x(vfp2_t out[THETA_COORDS],
+generic_eval_8x(vfp2_t out[THETA_COORDS],
                       const vfp2_t P[THETA_COORDS],
                       const vfp2_t I[THETA_COORDS])
 {
@@ -887,7 +887,7 @@ generic_eval_hp(theta_point_2x51_t slots[],
         // Gather four theta_point_2x51_t slots into an 8x coordinate view:
         // P8[X/Y/Z/T] lanes 7..0 = point0..point7 for that coordinate.
         theta_pack_8x_from_2x_slots(P8, P0, P1, P2, P3);
-        theta_generic_eval_8x(O8, P8, I8_cache);
+        generic_eval_8x(O8, P8, I8_cache);
         // Scatter the 8x coordinate view back into the original four 2x slots.
         for (int i = 0; i < FP51_LIMBS; i++) {
             for (int out_slot = 0; out_slot < 4; out_slot++) {
@@ -927,7 +927,7 @@ generic_eval_hp(theta_point_2x51_t slots[],
 
         // Tail of 3..6 points uses two 2x slots as a compact 4x XY/ZT view.
         theta_pack_4x_from_2x_slots(P4, P0, P1);
-        theta_generic_eval_4x(O4, P4, I4_cache);
+        generic_eval_4x(O4, P4, I4_cache);
         // Scatter the 4x XY/ZT result back into the two tail slots.
         for (int i = 0; i < FP51_LIMBS; i++) {
             __m512i xy_lo = VPERMV(xy_scatter_lo_idx, O4[THETA_4X_XY].re.limb[i]);
@@ -949,7 +949,7 @@ generic_eval_hp(theta_point_2x51_t slots[],
 
     if (tail == 1 || tail == 2 || tail == 5 || tail == 6) {
         // Remaining one 2x slot after the 4x tail path.
-        theta_generic_eval_2x(&slots[slot], &slots[slot], I);
+        generic_eval_2x(&slots[slot], &slots[slot], I);
     }
 }
 
@@ -994,7 +994,7 @@ generic_eval_hp_no_h(theta_point_2x51_t slots[],
 
         // Gather two 2x slots into the 4x XY/ZT view; I is broadcast in the same view.
         theta_pack_4x_from_2x_slots(P4, P0, P1);
-        theta_generic_eval_4x_no_h(O4, P4, I4_cache);
+        generic_eval_4x_no_h(O4, P4, I4_cache);
         // Scatter the 4x no-H result back into the two source slots.
         for (int i = 0; i < FP51_LIMBS; i++) {
             __m512i xy_lo = VPERMV(xy_scatter_lo_idx, O4[THETA_4X_XY].re.limb[i]);
@@ -1016,6 +1016,6 @@ generic_eval_hp_no_h(theta_point_2x51_t slots[],
 
     if (slot < slot_count) {
         // Final single 2x slot, keeping the no-final-H contract.
-        theta_generic_eval_2x_no_h(&slots[slot], &slots[slot], I);
+        generic_eval_2x_no_h(&slots[slot], &slots[slot], I);
     }
 }
