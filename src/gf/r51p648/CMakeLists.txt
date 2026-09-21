@@ -20,9 +20,11 @@ add_library(${LIB_GF_${SVARIANT_UPPER}}
     ${PROJECT_SOURCE_DIR}/src/gf/asm/${SVARIANT}/fp2.S
     ${PROJECT_SOURCE_DIR}/src/gf/asm/${SVARIANT}/constants.c
     ${PROJECT_SOURCE_DIR}/src/gf/asm/fp_exp.c
-    fp648_r51_vec.c
-    fp2_r51_vec.c
+    fp648.c
+    fp2.c
 )
+target_include_directories(${LIB_GF_${SVARIANT_UPPER}} PUBLIC
+    ${PROJECT_SOURCE_DIR}/src/gf/include)
 target_include_directories(${LIB_GF_${SVARIANT_UPPER}} PRIVATE
     ${INC_COMMON}
     ${INC_PRECOMP_${SVARIANT_UPPER}}

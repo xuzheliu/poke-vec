@@ -19,7 +19,7 @@ int __real_xDBLMUL_1x4x2x1w_package(xdbmul_1x4x2x1w_package_t *pack,
                                     const ec_point_51t *PpQ_norm,
                                     const ec_point_51t *PmQ_norm,
                                     unsigned kbits,
-                                    const fp2_51t *A_affine);
+                                    const fp2_vec_t *A_affine);
 int __real_xDBLMUL_2x4x1x1w(ec_point_51t S[2],
                             const ec_point_51t P_norm[2],
                             const digit_t k[2][NWORDS_ORDER],
@@ -28,10 +28,10 @@ int __real_xDBLMUL_2x4x1x1w(ec_point_51t S[2],
                             const ec_point_51t PpQ_norm[2],
                             const ec_point_51t PmQ_norm[2],
                             const unsigned kbits[2],
-                            const fp2_51t A_affine[2]);
+                            const fp2_vec_t A_affine[2]);
 
 static void
-curve_from_affine_A(ec_curve_t *curve, const fp2_51t *A_affine)
+curve_from_affine_A(ec_curve_t *curve, const fp2_vec_t *A_affine)
 {
     fp2_set_one(&curve->C);
     mp_51to64(&curve->A.re, &A_affine->re);
@@ -50,7 +50,7 @@ validate_one(const char *label,
              const digit_t l[NWORDS_ORDER],
              const ec_point_51t *PmQ_norm,
              unsigned kbits,
-             const fp2_51t *A_affine)
+             const fp2_vec_t *A_affine)
 {
     ec_curve_t curve;
     ec_point_t P64, Q64, PmQ64, got64, want64;
@@ -81,7 +81,7 @@ __wrap_xDBLMUL_1x4x2x1w_package(xdbmul_1x4x2x1w_package_t *pack,
                                 const ec_point_51t *PpQ_norm,
                                 const ec_point_51t *PmQ_norm,
                                 unsigned kbits,
-                                const fp2_51t *A_affine)
+                                const fp2_vec_t *A_affine)
 {
     ec_point_51t got51;
     int ok;
@@ -111,7 +111,7 @@ __wrap_xDBLMUL_2x4x1x1w(ec_point_51t S[2],
                         const ec_point_51t PpQ_norm[2],
                         const ec_point_51t PmQ_norm[2],
                         const unsigned kbits[2],
-                        const fp2_51t A_affine[2])
+                        const fp2_vec_t A_affine[2])
 {
     int ok;
 

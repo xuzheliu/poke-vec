@@ -254,7 +254,7 @@ fp2_is_one_mask_4x_packed(const fp8_52 *a)
     fp8_cond_sub_p(&reduced, &reduced);
     fp2_set_one_4x2x1w(&one);
     for (int i = 0; i < FP52_LIMBS; i++) {
-        eq &= _mm512_cmpeq_epi64_mask(reduced.limb[i], one.limb[i]); // both re and im lanes must match
+        eq &= VCMPEQM(reduced.limb[i], one.limb[i]); // both re and im lanes must match
     }
 
     return dlog_fp2_lane_mask_from_eq(eq);
@@ -282,8 +282,8 @@ fp2_is_one_mask_4x_packed_2p(const fp8_52 *a)
                      R_PLUS_P52[i],
                      P52[i],
                      R_PLUS_P52[i]);
-        eq_one = _mm512_cmpeq_epi64_mask(a->limb[i], one);     // a == 1
-        eq_one_p = _mm512_cmpeq_epi64_mask(a->limb[i], one_p); // a == 1+p
+        eq_one = VCMPEQM(a->limb[i], one);     // a == 1
+        eq_one_p = VCMPEQM(a->limb[i], one_p); // a == 1+p
         eq &= (eq_one | eq_one_p);
     }
 
@@ -465,13 +465,13 @@ mp4_add(mp4_64_t *r, const mp4_64_t *a, const mp4_64_t *b)
 
     for (int i = 0; i < NWORDS_ORDER; i++) {
         __m512i sum_ab = VADD(a->limb[i], b->limb[i]);
-        __mmask8 carry_ab = _mm512_cmplt_epu64_mask(sum_ab, a->limb[i]);
+        __mmask8 carry_ab = VCMPLTUM(sum_ab, a->limb[i]);
         __m512i sum = VADD(sum_ab, carry);
-        __mmask8 carry_c = _mm512_cmplt_epu64_mask(sum, sum_ab);
+        __mmask8 carry_c = VCMPLTUM(sum, sum_ab);
         __mmask8 carry_mask = (carry_ab | carry_c) & 0x0f;
 
         r->limb[i] = sum; // lanes 0..3 are four reconstructed scalar accumulators
-        carry = _mm512_maskz_mov_epi64(carry_mask, one);
+        carry = VZMOV(carry_mask, one);
     }
 }
 
@@ -542,7 +542,7 @@ mp4_store(digit_t *out[4], const mp4_64_t *a)
     for (int i = 0; i < NWORDS_ORDER; i++) {
         digit_t lane[8];
 
-        _mm512_storeu_si512((__m512i *)lane, a->limb[i]);
+        VSTOREU((__m512i *)lane, a->limb[i]);
         for (int j = 0; j < 4; j++) {
             out[j][i] = lane[j];
         }

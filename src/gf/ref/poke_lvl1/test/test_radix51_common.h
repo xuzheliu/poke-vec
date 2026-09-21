@@ -2,7 +2,8 @@
 #define TEST_RADIX51_COMMON_H
 
 #include "fp2.h"
-#include "fp2_r51_vec.h"
+#include "fpx.h"
+#include "../../../test/fp8-layout.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -45,13 +46,13 @@ r51_set_fp2(fp2_t *x, uint64_t seed)
 }
 
 static void
-r51_copy(fp51_t dst, const fp51_t src)
+r51_copy(fp_vec_t dst, const fp_vec_t src)
 {
-    memcpy(dst, src, sizeof(fp51_t));
+    memcpy(dst, src, sizeof(fp_vec_t));
 }
 
 static void
-r51_to64(fp_t *dst, const fp51_t *src)
+r51_to64(fp_t *dst, const fp_vec_t *src)
 {
     __uint128_t acc = 0;
     unsigned acc_bits = 0;
@@ -76,7 +77,7 @@ r51_to64(fp_t *dst, const fp51_t *src)
 }
 
 static void
-r51_from64(fp51_t *dst, const fp_t *src)
+r51_from64(fp_vec_t *dst, const fp_t *src)
 {
     fp_t tmp;
     __uint128_t acc = 0;
@@ -102,21 +103,21 @@ r51_from64(fp51_t *dst, const fp_t *src)
 }
 
 static void
-r51_fp2_from64(fp2_51t *dst, const fp2_t *src)
+r51_fp2_from64(fp2_vec_t *dst, const fp2_t *src)
 {
     r51_from64(&dst->re, &src->re);
     r51_from64(&dst->im, &src->im);
 }
 
 static void
-r51_fp2_to64(fp2_t *dst, const fp2_51t *src)
+r51_fp2_to64(fp2_t *dst, const fp2_vec_t *src)
 {
     r51_to64(&dst->re, &src->re);
     r51_to64(&dst->im, &src->im);
 }
 
 static int
-r51_check_fp2(const fp2_t *expected, const fp2_51t *got51, const char *label)
+r51_check_fp2(const fp2_t *expected, const fp2_vec_t *got51, const char *label)
 {
     fp2_t got;
 
@@ -129,26 +130,26 @@ r51_check_fp2(const fp2_t *expected, const fp2_51t *got51, const char *label)
 }
 
 static void
-r51_pack_vfp2(vfp2_51 *v, const fp2_51t a[8])
+r51_pack_vfp2(vfp2_t *v, const fp2_vec_t a[8])
 {
-    fp51_t re[8], im[8];
+    fp_vec_t re[8], im[8];
 
     for (int i = 0; i < 8; i++) {
         r51_copy(re[i], a[i].re);
         r51_copy(im[i], a[i].im);
     }
 
-    fp8_51_pack(&v->re, re);
-    fp8_51_pack(&v->im, im);
+    test_fp8_pack_8elements(&v->re, re);
+    test_fp8_pack_8elements(&v->im, im);
 }
 
 static void
-r51_unpack_vfp2(fp2_51t out[8], const vfp2_51 *v)
+r51_unpack_vfp2(fp2_vec_t out[8], const vfp2_t *v)
 {
-    fp51_t re[8], im[8];
+    fp_vec_t re[8], im[8];
 
-    fp8_51_unpack(re, &v->re);
-    fp8_51_unpack(im, &v->im);
+    test_fp8_unpack_8elements(re, &v->re);
+    test_fp8_unpack_8elements(im, &v->im);
     for (int i = 0; i < 8; i++) {
         r51_copy(out[i].re, re[i]);
         r51_copy(out[i].im, im[i]);
@@ -156,7 +157,7 @@ r51_unpack_vfp2(fp2_51t out[8], const vfp2_51 *v)
 }
 
 static void
-r51_pack_fp2_4x2(fp8_51 *packed, const fp2_51t a[4])
+r51_pack_fp2_4x2(fp8_t *packed, const fp2_vec_t a[4])
 {
     for (int i = 0; i < FP51_LIMBS; i++) {
         packed->limb[i] = _SET(a[3].im[i], a[3].re[i],
@@ -167,7 +168,7 @@ r51_pack_fp2_4x2(fp8_51 *packed, const fp2_51t a[4])
 }
 
 static void
-r51_unpack_fp2_4x2(fp2_51t out[4], const fp8_51 *packed)
+r51_unpack_fp2_4x2(fp2_vec_t out[4], const fp8_t *packed)
 {
     uint64_t lane[8];
 
@@ -181,7 +182,7 @@ r51_unpack_fp2_4x2(fp2_51t out[4], const fp8_51 *packed)
 }
 
 static void
-r51_pack_fp2_2x2(fp4_51 *packed, const fp2_51t *high, const fp2_51t *low)
+r51_pack_fp2_2x2(fp4_t *packed, const fp2_vec_t *high, const fp2_vec_t *low)
 {
     for (int i = 0; i < FP51_PACKED_WORDS; i++) {
         const int hi = i + FP51_PACKED_WORDS;
@@ -195,11 +196,30 @@ r51_pack_fp2_2x2(fp4_51 *packed, const fp2_51t *high, const fp2_51t *low)
 }
 
 static void
-r51_unpack_fp2_2x2(fp2_51t *high, fp2_51t *low, const fp4_51 *packed)
+r51_unpack_fp2_2x2(fp2_vec_t *high, fp2_vec_t *low, const fp4_t *packed)
 {
-    fp51_t lanes[4];
+    fp_vec_t lanes[4];
 
-    fp4_51_unpack(lanes, packed);
+    {
+        uint64_t words[8];
+        for (int i = 0; i < FP51_PACKED_WORDS; i++) {
+            const int hi = i + FP51_PACKED_WORDS;
+            _mm512_storeu_si512((void *)words, packed->zmm[i]);
+            for (int j = 0; j < 4; j++) {
+#if FP51_LIMBS == 9
+                lanes[j][i] = words[2 * j];
+                if (hi < FP51_LIMBS) {
+                    lanes[j][hi] = words[2 * j + 1];
+                }
+#else
+                lanes[j][i] = words[2 * j] & FP51_MASK;
+                if (hi < FP51_LIMBS) {
+                    lanes[j][hi] = words[2 * j + 1] & FP51_MASK;
+                }
+#endif
+            }
+        }
+    }
     r51_copy(low->re, lanes[0]);
     r51_copy(low->im, lanes[1]);
     r51_copy(high->re, lanes[2]);

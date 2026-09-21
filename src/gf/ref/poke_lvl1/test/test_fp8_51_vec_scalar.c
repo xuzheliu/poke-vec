@@ -6,8 +6,8 @@ static int
 run_case(const fp_t *a64, const fp_t *b64, const char *label)
 {
     fp_t expected, expected_sqr, got;
-    fp51_t a51, b51, lanes[8], out[8];
-    fp8_51 va, vb, vr;
+    fp_vec_t a51, b51, lanes[8], out[8];
+    fp8_t va, vb, vr;
 
     fp_add(&expected, a64, b64);
     r51_from64(&a51, a64);
@@ -15,14 +15,16 @@ run_case(const fp_t *a64, const fp_t *b64, const char *label)
     for (int i = 0; i < 8; i++) {
         r51_copy(lanes[i], a51);
     }
-    fp8_51_pack(&va, lanes);
+    test_fp8_pack_8elements(&va, lanes);
     for (int i = 0; i < 8; i++) {
         r51_copy(lanes[i], b51);
     }
-    fp8_51_pack(&vb, lanes);
+    test_fp8_pack_8elements(&vb, lanes);
 
-    fp8_51_add(&vr, &va, &vb);
-    fp8_51_unpack(out, &vr);
+    mp8_add(&vr, &va, &vb);
+    fp8_cond_sub_const(&vr, &vr, P51_X2);
+    fp8_cond_sub_const(&vr, &vr, P51);
+    test_fp8_unpack_8elements(out, &vr);
     r51_to64(&got, &out[0]);
     if (!r51_fp_equal(&got, &expected)) {
         printf("[FAIL] %s add\n", label);
@@ -30,8 +32,10 @@ run_case(const fp_t *a64, const fp_t *b64, const char *label)
     }
 
     fp_sub(&expected, a64, b64);
-    fp8_51_sub(&vr, &va, &vb);
-    fp8_51_unpack(out, &vr);
+    fp8_sub_add2p(&vr, &va, &vb);
+    fp8_cond_sub_const(&vr, &vr, P51_X2);
+    fp8_cond_sub_const(&vr, &vr, P51);
+    test_fp8_unpack_8elements(out, &vr);
     r51_to64(&got, &out[0]);
     if (!r51_fp_equal(&got, &expected)) {
         printf("[FAIL] %s sub\n", label);
@@ -39,8 +43,8 @@ run_case(const fp_t *a64, const fp_t *b64, const char *label)
     }
 
     fp_mul(&expected, a64, b64);
-    fp8_51_mul(&vr, &va, &vb);
-    fp8_51_unpack(out, &vr);
+    fp8_montgomery_mul(&vr, &va, &vb);
+    test_fp8_unpack_8elements(out, &vr);
     r51_to64(&got, &out[0]);
     if (!r51_fp_equal(&got, &expected)) {
         printf("[FAIL] %s mul\n", label);
@@ -48,8 +52,8 @@ run_case(const fp_t *a64, const fp_t *b64, const char *label)
     }
 
     fp_sqr(&expected_sqr, a64);
-    fp8_51_sqr(&vr, &va);
-    fp8_51_unpack(out, &vr);
+    fp8_montgomery_mul(&vr, &va, &va);
+    test_fp8_unpack_8elements(out, &vr);
     r51_to64(&got, &out[0]);
     if (!r51_fp_equal(&got, &expected_sqr)) {
         printf("[FAIL] %s sqr\n", label);
@@ -94,9 +98,9 @@ main(int argc, char **argv)
     }
 
     if (mismatches != 0) {
-        printf("fp8_51_vec_scalar mismatch count: %zu\n", mismatches);
+        printf("fp8_vec_scalar mismatch count: %zu\n", mismatches);
         return 1;
     }
-    printf("fp8_51_vec_scalar: all checks passed (%zu deterministic vectors)\n", loops);
+    printf("fp8_vec_scalar: all checks passed (%zu deterministic vectors)\n", loops);
     return 0;
 }

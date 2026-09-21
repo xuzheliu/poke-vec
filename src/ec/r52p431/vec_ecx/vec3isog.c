@@ -522,7 +522,7 @@ fp4_cond_sub_2p_local(fp4_52 *r, const fp4_52 *a)
   for (int i = 0; i < 5; i++) {
     r->zmm[i] = VMBLEND(sub_mask, a->zmm[i], diff.zmm[i]);
   }
-  r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[4]);
+  r->zmm[4] = VZMOV(MASK_LO, r->zmm[4]);
 }
 
 static void
@@ -537,7 +537,7 @@ fp4_cond_sub_4p_local(fp4_52 *r, const fp4_52 *a)
   for (int i = 0; i < 5; i++) {
     r->zmm[i] = VMBLEND(sub_mask, a->zmm[i], diff.zmm[i]);
   }
-  r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[4]);
+  r->zmm[4] = VZMOV(MASK_LO, r->zmm[4]);
 }
 
 static void

@@ -477,46 +477,44 @@ fp4_cond_sub_4p_local(fp4_52 *r, const fp4_52 *a)
 
 // 4x2x1 way fp2 add/sub/mul/sqr
 // |a1|a0|b1|b0|...| 4 elements packed in 2 lanes using fp8_52
-#define VZSHUF(X, Y, Z)       _mm512_maskz_shuffle_epi32(X, Y, Z)
-#define VSHUF32(X, IMM)       _mm512_shuffle_epi32((X), (IMM))
 // a1|a0 -> a0|a1
 static void fp8_swap_pair_halves_4x2x1w(fp8_52 *r, const fp8_52 *a)
 {
-    r->limb[0] = VSHUF32(a->limb[0], 0x4E);
-    r->limb[1] = VSHUF32(a->limb[1], 0x4E);
-    r->limb[2] = VSHUF32(a->limb[2], 0x4E);
-    r->limb[3] = VSHUF32(a->limb[3], 0x4E);
-    r->limb[4] = VSHUF32(a->limb[4], 0x4E);
-    r->limb[5] = VSHUF32(a->limb[5], 0x4E);
-    r->limb[6] = VSHUF32(a->limb[6], 0x4E);
-    r->limb[7] = VSHUF32(a->limb[7], 0x4E);
-    r->limb[8] = VSHUF32(a->limb[8], 0x4E);
+    r->limb[0] = VSHUF(a->limb[0], 0x4E);
+    r->limb[1] = VSHUF(a->limb[1], 0x4E);
+    r->limb[2] = VSHUF(a->limb[2], 0x4E);
+    r->limb[3] = VSHUF(a->limb[3], 0x4E);
+    r->limb[4] = VSHUF(a->limb[4], 0x4E);
+    r->limb[5] = VSHUF(a->limb[5], 0x4E);
+    r->limb[6] = VSHUF(a->limb[6], 0x4E);
+    r->limb[7] = VSHUF(a->limb[7], 0x4E);
+    r->limb[8] = VSHUF(a->limb[8], 0x4E);
 }
 // a1|a0 -> a0|a0
 static void fp8_broadcast_low_half_4x2x1w(fp8_52 *r, const fp8_52 *a)
 {
-    r->limb[0] = VSHUF32(a->limb[0], 0x44);
-    r->limb[1] = VSHUF32(a->limb[1], 0x44);
-    r->limb[2] = VSHUF32(a->limb[2], 0x44);
-    r->limb[3] = VSHUF32(a->limb[3], 0x44);
-    r->limb[4] = VSHUF32(a->limb[4], 0x44);
-    r->limb[5] = VSHUF32(a->limb[5], 0x44);
-    r->limb[6] = VSHUF32(a->limb[6], 0x44);
-    r->limb[7] = VSHUF32(a->limb[7], 0x44);
-    r->limb[8] = VSHUF32(a->limb[8], 0x44);
+    r->limb[0] = VSHUF(a->limb[0], 0x44);
+    r->limb[1] = VSHUF(a->limb[1], 0x44);
+    r->limb[2] = VSHUF(a->limb[2], 0x44);
+    r->limb[3] = VSHUF(a->limb[3], 0x44);
+    r->limb[4] = VSHUF(a->limb[4], 0x44);
+    r->limb[5] = VSHUF(a->limb[5], 0x44);
+    r->limb[6] = VSHUF(a->limb[6], 0x44);
+    r->limb[7] = VSHUF(a->limb[7], 0x44);
+    r->limb[8] = VSHUF(a->limb[8], 0x44);
 }
 // a1|a0 -> a1|a1
 static void fp8_broadcast_high_half_4x2x1w(fp8_52 *r, const fp8_52 *a)
 {
-    r->limb[0] = VSHUF32(a->limb[0], 0xEE);
-    r->limb[1] = VSHUF32(a->limb[1], 0xEE);
-    r->limb[2] = VSHUF32(a->limb[2], 0xEE);
-    r->limb[3] = VSHUF32(a->limb[3], 0xEE);
-    r->limb[4] = VSHUF32(a->limb[4], 0xEE);
-    r->limb[5] = VSHUF32(a->limb[5], 0xEE);
-    r->limb[6] = VSHUF32(a->limb[6], 0xEE);
-    r->limb[7] = VSHUF32(a->limb[7], 0xEE);
-    r->limb[8] = VSHUF32(a->limb[8], 0xEE);
+    r->limb[0] = VSHUF(a->limb[0], 0xEE);
+    r->limb[1] = VSHUF(a->limb[1], 0xEE);
+    r->limb[2] = VSHUF(a->limb[2], 0xEE);
+    r->limb[3] = VSHUF(a->limb[3], 0xEE);
+    r->limb[4] = VSHUF(a->limb[4], 0xEE);
+    r->limb[5] = VSHUF(a->limb[5], 0xEE);
+    r->limb[6] = VSHUF(a->limb[6], 0xEE);
+    r->limb[7] = VSHUF(a->limb[7], 0xEE);
+    r->limb[8] = VSHUF(a->limb[8], 0xEE);
 }
 
 void

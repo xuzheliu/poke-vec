@@ -1,13 +1,5 @@
 #include "sqisign_schedule.h"
-#if FP51_LIMBS == 9
-#include <fp431_vec.h>
-#elif FP51_LIMBS == 13
-#include <fp648_vec.h>
-#elif FP51_LIMBS == 17
-#include <fp863_vec.h>
-#else
-#error Unsupported RADIX-51 backend
-#endif
+
 
 /* SQIsign on ARM, Algorithms 9/10 (p. 15), and the official iteration
  * policy in the-sqisign-ref-vec/src/hd/ref/lvlx/hd.c, commit
@@ -30,12 +22,12 @@
  * subtractions directly feed the next M/S wherever the bound allows it.
  */
 void
-VectorizedBatchedDBL(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp8_51 *tz,
-                     const fp8_51 *A)
+VectorizedBatchedDBL(fp8_t *out_xy, fp8_t *out_tz, const fp8_t *xy, const fp8_t *tz,
+                     const fp8_t *A)
 {
-    fp8_51 t0, t1, t2, t3, t4, a, b, xz, square, twox;
-    const fp8_51 zero = {0};
-    fp8_51 result_xy, result_tz;
+    fp8_t t0, t1, t2, t3, t4, a, b, xz, square, twox;
+    const fp8_t zero = {0};
+    fp8_t result_xy, result_tz;
     // Fp2 slots: xy[0] | xy[2] | tz[1] | tz[3].
     {
         const __m512i idx = VSET(7, 6, 3, 2, 13, 12, 9, 8);
@@ -44,8 +36,8 @@ VectorizedBatchedDBL(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp8
         }
     }
     // Preserve (X,Z)=(0,0). Canonicalize xz=[X0,X1,Z0,Z1] for zero tests.
-    fp8_51 canonical;
-    fp8_cond_sub_p(&canonical, &xz);
+    fp8_t canonical;
+    fp8_cond_sub_const(&canonical, &xz, P51);
     __m512i acc = VZERO;
     for (int i = 0; i < FP51_LIMBS; i++) {
         acc = VOR(acc, canonical.limb[i]);
@@ -72,8 +64,8 @@ VectorizedBatchedDBL(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp8
             a.limb[i] = _mm512_permutex2var_epi64(t0.limb[i], idx, t1.limb[i]);
         }
     }
-    fp8_add_raw_carry(&t1, &a, &t1);                          /* 3: X^2+Z^4 | 2Y^2 */
-    fp8_cond_sub_2p(&t1, &t1); /* <4p -> <2p; keep the next operation's input bound. */
+    mp8_add(&t1, &a, &t1);                          /* 3: X^2+Z^4 | 2Y^2 */
+    fp8_cond_sub_const(&t1, &t1, P51_X2); /* <4p -> <2p; keep the next operation's input bound. */
     // Fp2 slots: t0[0] | t0[1] | xz[0] | xz[1].
     {
         const __m512i idx = VSET(7, 6, 5, 4, 15, 14, 13, 12);
@@ -81,8 +73,8 @@ VectorizedBatchedDBL(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp8
             a.limb[i] = _mm512_permutex2var_epi64(t0.limb[i], idx, xz.limb[i]);
         }
     }
-    fp8_add_raw_carry(&t2, &a, &a);                           /* 4: 2X^2 | 2X */
-    fp8_cond_sub_2p(&t2, &t2); /* <4p -> <2p; keep the next operation's input bound. */
+    mp8_add(&t2, &a, &a);                           /* 4: 2X^2 | 2X */
+    fp8_cond_sub_const(&t2, &t2, P51_X2); /* <4p -> <2p; keep the next operation's input bound. */
     twox = t2;
     // Fp2 slots: t0[2] | t0[3] | t1[2] | t1[3].
     {
@@ -113,8 +105,8 @@ VectorizedBatchedDBL(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp8
             b.limb[i] = _mm512_permutex2var_epi64(t0.limb[i], idx, t1.limb[i]);
         }
     }
-    fp8_add_raw_carry(&t3, &a, &b);                           /* 6: 4XY^2 | 3X^2+Z^4 */
-    fp8_cond_sub_2p(&t3, &t3); /* <4p -> <2p; keep the next operation's input bound. */
+    mp8_add(&t3, &a, &b);                           /* 6: 4XY^2 | 3X^2+Z^4 */
+    fp8_cond_sub_const(&t3, &t3, P51_X2); /* <4p -> <2p; keep the next operation's input bound. */
     // Fp2 slots: t0[0] | t0[1] | t3[0] | t3[1].
     {
         const __m512i idx = VSET(7, 6, 5, 4, 15, 14, 13, 12);
@@ -129,7 +121,7 @@ VectorizedBatchedDBL(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp8
             b.limb[i] = _mm512_permutex2var_epi64(t2.limb[i], idx, t3.limb[i]);
         }
     }
-    fp8_add_raw_carry(&t2, &a, &b);                       /* 7: <4p, next M */
+    mp8_add(&t2, &a, &b);                       /* 7: <4p, next M */
     // Fp2 slots: t1[2] | t1[3] | twox[2] | twox[3].
     {
         const __m512i idx = VSET(3, 2, 1, 0, 11, 10, 9, 8);
@@ -152,8 +144,8 @@ VectorizedBatchedDBL(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp8
             a.limb[i] = _mm512_permutex2var_epi64(t4.limb[i], idx, t3.limb[i]);
         }
     }
-    fp8_add_raw_carry(&t4, &t4, &a);                          /* 9: correction | alpha */
-    fp8_cond_sub_2p(&t4, &t4); /* <4p -> <2p; keep the next operation's input bound. */
+    mp8_add(&t4, &t4, &a);                          /* 9: correction | alpha */
+    fp8_cond_sub_const(&t4, &t4, P51_X2); /* <4p -> <2p; keep the next operation's input bound. */
     // Fp2 slots: t4[2] | t4[3] | t1[2] | t1[3].
     {
         const __m512i idx = VSET(3, 2, 1, 0, 11, 10, 9, 8);
@@ -178,7 +170,7 @@ VectorizedBatchedDBL(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp8
         }
     }
     fp8_sub_add2p(&t0, &a, &b);                           /* 11: X' | -4Y^4 */
-    fp8_cond_sub_2p(&t0, &t0); /* <4p -> <2p; keep the next operation's input bound. */
+    fp8_cond_sub_const(&t0, &t0, P51_X2); /* <4p -> <2p; keep the next operation's input bound. */
     // Fp2 slots: t3[0] | t3[1] | t0[2] | t0[3].
     {
         const __m512i idx = VSET(7, 6, 5, 4, 11, 10, 9, 8);
@@ -194,7 +186,7 @@ VectorizedBatchedDBL(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp8
         }
     }
     fp8_sub_add2p(&t3, &a, &b);                           /* 12: d-X' | -8Y^4 */
-    fp8_cond_sub_2p(&t3, &t3); /* <4p -> <2p; keep the next operation's input bound. */
+    fp8_cond_sub_const(&t3, &t3, P51_X2); /* <4p -> <2p; keep the next operation's input bound. */
     /* PDF line 12 repeats overwritten t0[2:3] on both sides. The official
      * code restores the positive 4Y^4 saved at line 10. */
     // Fp2 slots: t4[2] | t4[3] | xy[1] | xy[3].
@@ -219,8 +211,8 @@ VectorizedBatchedDBL(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp8
             a.limb[i] = _mm512_permutex2var_epi64(t3.limb[i], idx, t1.limb[i]);
         }
     }
-    fp8_add_raw_carry(&t1, &t1, &a);                          /* 14: Y' | Z' */
-    fp8_cond_sub_2p(&t1, &t1); /* <4p -> <2p; keep the next operation's input bound. */
+    mp8_add(&t1, &t1, &a);                          /* 14: Y' | Z' */
+    fp8_cond_sub_const(&t1, &t1, P51_X2); /* <4p -> <2p; keep the next operation's input bound. */
     // Fp2 slots: t0[0] | t1[0] | t0[1] | t1[1].
     {
         const __m512i idx = VSET(7, 6, 15, 14, 5, 4, 13, 12);
@@ -245,10 +237,10 @@ VectorizedBatchedDBL(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp8
 }
 
 void
-VectorizedBatchedDBLW(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp8_51 *tz)
+VectorizedBatchedDBLW(fp8_t *out_xy, fp8_t *out_tz, const fp8_t *xy, const fp8_t *tz)
 {
-    fp8_51 t0, t1, t2, t3, t4, t5, a, b, d, xz;
-    fp8_51 result_xy, result_tz;
+    fp8_t t0, t1, t2, t3, t4, t5, a, b, d, xz;
+    fp8_t result_xy, result_tz;
     // Fp2 slots: xy[0] | xy[2] | tz[1] | tz[3].
     {
         const __m512i idx = VSET(7, 6, 3, 2, 13, 12, 9, 8);
@@ -257,8 +249,8 @@ VectorizedBatchedDBLW(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp
         }
     }
     // Preserve (X,Z)=(0,0). Canonicalize xz=[X0,X1,Z0,Z1] for zero tests.
-    fp8_51 canonical;
-    fp8_cond_sub_p(&canonical, &xz);
+    fp8_t canonical;
+    fp8_cond_sub_const(&canonical, &xz, P51);
     __m512i acc = VZERO;
     for (int i = 0; i < FP51_LIMBS; i++) {
         acc = VOR(acc, canonical.limb[i]);
@@ -270,8 +262,8 @@ VectorizedBatchedDBLW(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp
     const __mmask8 zmask = (m0 & 0x30u) | (m1 & 0x03u);
 
     fp2_sqr_4x2x1w(&t0, xy);                          /* 1: X^2,Y^2 */
-    fp8_add_raw_carry(&t1, &t0, &t0);                         /* 2: 2X^2,2Y^2 */
-    fp8_cond_sub_2p(&t1, &t1); /* <4p -> <2p; keep the next operation's input bound. */
+    mp8_add(&t1, &t0, &t0);                         /* 2: 2X^2,2Y^2 */
+    fp8_cond_sub_const(&t1, &t1, P51_X2); /* <4p -> <2p; keep the next operation's input bound. */
     // Fp2 slots: tz[0] | t1[1] | tz[2] | t1[3].
     {
         const __m512i idx = VSET(7, 6, 13, 12, 3, 2, 9, 8);
@@ -279,8 +271,8 @@ VectorizedBatchedDBLW(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp
             a.limb[i] = _mm512_permutex2var_epi64(tz->limb[i], idx, t1.limb[i]);
         }
     }
-    fp8_add_raw_carry(&t2, &t1, &a);                          /* 3: 2X^2+T,4Y^2 */
-    fp8_cond_sub_2p(&t2, &t2); /* <4p -> <2p; keep the next operation's input bound. */
+    mp8_add(&t2, &t1, &a);                          /* 3: 2X^2+T,4Y^2 */
+    fp8_cond_sub_const(&t2, &t2, P51_X2); /* <4p -> <2p; keep the next operation's input bound. */
     // Fp2 slots: t2[1] | tz[1] | t2[3] | tz[3].
     {
         const __m512i idx = VSET(5, 4, 13, 12, 1, 0, 9, 8);
@@ -304,8 +296,8 @@ VectorizedBatchedDBLW(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp
             b.limb[i] = _mm512_permutex2var_epi64(t2.limb[i], idx, t3.limb[i]);
         }
     }
-    fp8_add_raw_carry(&t4, &a, &b);                           /* 5: m=3X^2+T,2YZ; <2p */
-    fp8_cond_sub_2p(&t4, &t4); /* <4p -> <2p; keep the next operation's input bound. */
+    mp8_add(&t4, &a, &b);                           /* 5: m=3X^2+T,2YZ; <2p */
+    fp8_cond_sub_const(&t4, &t4, P51_X2); /* <4p -> <2p; keep the next operation's input bound. */
     // Fp2 slots: t4[0] | t1[1] | t4[2] | t1[3].
     {
         const __m512i idx = VSET(7, 6, 13, 12, 3, 2, 9, 8);
@@ -321,8 +313,8 @@ VectorizedBatchedDBLW(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp
             a.limb[i] = _mm512_permutex2var_epi64(t3.limb[i], idx, t1.limb[i]);
         }
     }
-    fp8_add_raw_carry(&t3, &a, &a);                           /* 7: 2d,r=8Y^4 */
-    fp8_cond_sub_2p(&t3, &t3); /* <4p -> <2p; keep the next operation's input bound. */
+    mp8_add(&t3, &a, &a);                           /* 7: 2d,r=8Y^4 */
+    fp8_cond_sub_const(&t3, &t3, P51_X2); /* <4p -> <2p; keep the next operation's input bound. */
     // Fp2 slots: t3[0] | t1[0] | t3[2] | t1[2].
     {
         const __m512i idx = VSET(7, 6, 15, 14, 3, 2, 11, 10);
@@ -338,7 +330,7 @@ VectorizedBatchedDBLW(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp
         }
     }
     fp8_sub_add2p(&t2, &a, &b);                           /* 8: 2d-m^2,m^2-d */
-    fp8_cond_sub_2p(&t2, &t2); /* <4p -> <2p; keep the next operation's input bound. */
+    fp8_cond_sub_const(&t2, &t2, P51_X2); /* <4p -> <2p; keep the next operation's input bound. */
     // Fp2 slots: tz[0] | d[0] | tz[2] | d[2].
     {
         const __m512i idx = VSET(7, 6, 15, 14, 3, 2, 11, 10);
@@ -353,7 +345,7 @@ VectorizedBatchedDBLW(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp
             b.limb[i] = _mm512_permutex2var_epi64(tz->limb[i], idx, t2.limb[i]);
         }
     }
-    fp8_add_raw_carry(&t5, &a, &b);                       /* 9: 2T,3d-m^2; <4p */
+    mp8_add(&t5, &a, &b);                       /* 9: 2T,3d-m^2; <4p */
     /* PDF line 9's last t2[1] must be t2[2], as in the official code. */
     // Fp2 slots: t3[1] | t4[0] | t3[3] | t4[2].
     {
@@ -378,7 +370,7 @@ VectorizedBatchedDBLW(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp
         }
     }
     fp8_sub_add2p(&result_xy, &a, &b);                    /* 11: X',Y' */
-    fp8_cond_sub_2p(&result_xy, &result_xy); /* <4p -> <2p; keep the next operation's input bound. */
+    fp8_cond_sub_const(&result_xy, &result_xy, P51_X2); /* <4p -> <2p; keep the next operation's input bound. */
     /* PDF line 11's third subtrahend must use point 2, not point 1. */
     // Fp2 slots: t5[0] | t4[1] | t5[2] | t4[3].
     {
@@ -401,11 +393,11 @@ VectorizedBatchedDBLW(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp
  * multiplication of real and imaginary components, as in the official
  * NEON conversion, instead of a full Fp2 multiplication. */
 static void
-jac_to_ws(fp8_51 *out_xy, fp8_51 *out_tz, fp8_51 *ao3,
-          const fp8_51 *xy, const fp8_51 *tz, const fp8_51 *A, const fp8_51 *inv3, const fp8_51 *one)
+jac_to_ws(fp8_t *out_xy, fp8_t *out_tz, fp8_t *ao3,
+          const fp8_t *xy, const fp8_t *tz, const fp8_t *A, const fp8_t *inv3, const fp8_t *one)
 {
-    fp8_51 z2, shifted_x, za, a, b, t;
-    fp8_51 result_xy, result_tz;
+    fp8_t z2, shifted_x, za, a, b, t;
+    fp8_t result_xy, result_tz;
     fp8_montgomery_mul(ao3, A, inv3);
     // Fp2 slots: tz[1] | tz[3] | tz[1] | tz[3].
     {
@@ -447,7 +439,7 @@ jac_to_ws(fp8_51 *out_xy, fp8_51 *out_tz, fp8_51 *ao3,
         }
     }
     // Raw subtraction requires output distinct from the second operand.
-    fp2_sub_4x2x1w_add2p(&b, one, &a);             /* a=1-A^2/3 <4p */
+    fp8_sub_add2p(&b, one, &a);             /* a=1-A^2/3 <4p */
     a = b;
     fp2_mul_4x2x1w(&t, &za, &a);                           /* first two slots T */
     // Fp2 slots: shifted_x[0] | xy[1] | shifted_x[1] | xy[3].
@@ -469,12 +461,12 @@ jac_to_ws(fp8_51 *out_xy, fp8_51 *out_tz, fp8_51 *ao3,
 }
 
 static void
-jac_from_ws(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp8_51 *tz,
-            const fp8_51 *ao3)
+jac_from_ws(fp8_t *out_xy, fp8_t *out_tz, const fp8_t *xy, const fp8_t *tz,
+            const fp8_t *ao3)
 {
-    fp8_51 z2, delta, a, x;
-    const fp8_51 zero = {0};
-    fp8_51 result_xy, result_tz;
+    fp8_t z2, delta, a, x;
+    const fp8_t zero = {0};
+    fp8_t result_xy, result_tz;
     // Fp2 slots: tz[1] | tz[3] | tz[1] | tz[3].
     {
         const __m512i idx = VSET(5, 4, 1, 0, 5, 4, 1, 0);
@@ -511,8 +503,8 @@ jac_from_ws(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp8_51 *tz,
 }
 
 void
-VectorizedBatchedDBLIter(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp8_51 *tz,
-                         const fp8_51 *A, const fp8_51 *inv3, const fp8_51 *one, unsigned n)
+VectorizedBatchedDBLIter(fp8_t *out_xy, fp8_t *out_tz, const fp8_t *xy, const fp8_t *tz,
+                         const fp8_t *A, const fp8_t *inv3, const fp8_t *one, unsigned n)
 {
     *out_xy = *xy;
     *out_tz = *tz;
@@ -524,15 +516,15 @@ VectorizedBatchedDBLIter(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const
 }
 
 void
-VectorizedBatchedDBLWIter(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp8_51 *tz,
-                          const fp8_51 *A, const fp8_51 *inv3, const fp8_51 *one, unsigned n)
+VectorizedBatchedDBLWIter(fp8_t *out_xy, fp8_t *out_tz, const fp8_t *xy, const fp8_t *tz,
+                          const fp8_t *A, const fp8_t *inv3, const fp8_t *one, unsigned n)
 {
     if (n == 0) {
         *out_xy = *xy;
         *out_tz = *tz;
         return;
     }
-    fp8_51 ao3;
+    fp8_t ao3;
     jac_to_ws(out_xy, out_tz, &ao3, xy, tz, A, inv3, one);
     for (unsigned i = 0; i < n; ++i)
         VectorizedBatchedDBLW(out_xy, out_tz, out_xy, out_tz);
@@ -540,8 +532,8 @@ VectorizedBatchedDBLWIter(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, cons
 }
 
 void
-VectorizedBatchedDoubleIter(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp8_51 *tz,
-                           const fp8_51 *A, const fp8_51 *inv3, const fp8_51 *one, unsigned n)
+VectorizedBatchedDoubleIter(fp8_t *out_xy, fp8_t *out_tz, const fp8_t *xy, const fp8_t *tz,
+                           const fp8_t *A, const fp8_t *inv3, const fp8_t *one, unsigned n)
 {
     if (n == 0) {
         *out_xy = *xy;

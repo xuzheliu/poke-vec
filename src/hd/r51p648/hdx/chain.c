@@ -1,6 +1,6 @@
 #include <curve.h>
 #include "hd_opt.h"
-#include "fp648_vec.h"
+#include "fpx.h"
 
 #include <assert.h>
 #ifndef NDEBUG
@@ -11,8 +11,8 @@
 
 static void
 theta_chain_product_point_from_4x2x1w(vfp2_t out[THETA_PRODUCT_2X_WORDS],
-                                      const fp8_51 *X,
-                                      const fp8_51 *Z)
+                                      const fp8_t *X,
+                                      const fp8_t *Z)
 {
     const __m512i x1_re = VSET(6, 6, 6, 6, 2, 2, 2, 2);
     const __m512i x1_im = VSET(7, 7, 7, 7, 3, 3, 3, 3);
@@ -168,7 +168,7 @@ theta_chain_apply_splitting_slot_2x51(theta_point_2x51_t *out,
 }
 
 static void
-theta_chain_high_half_to_1x4x2x1w(fp8_51 *out, const theta_point_2x51_t *in)
+theta_chain_high_half_to_1x4x2x1w(fp8_t *out, const theta_point_2x51_t *in)
 {
     const __m512i high_dup = VSET(7, 7, 6, 6, 5, 5, 4, 4);
 
@@ -190,13 +190,13 @@ theta_chain_keep_high_half_2x51(theta_point_2x51_t *out, const theta_point_2x51_
 
 int
 gluingisogeny(theta_chain_handoff_51t *handoff,
-              const fp8_51 *kernel_X,
-              const fp8_51 *kernel_Z,
-              const fp8_51 *A24,
-              const fp8_51 *C24,
-              const fp8_51 *A_lift,
-              const fp8_51 *xP,
-              const fp8_51 *yP,
+              const fp8_t *kernel_X,
+              const fp8_t *kernel_Z,
+              const fp8_t *A24,
+              const fp8_t *C24,
+              const fp8_t *A_lift,
+              const fp8_t *xP,
+              const fp8_t *yP,
               const theta_chain_eval_point_51t eval[6],
               int e,
               const int *strategy)
@@ -206,9 +206,9 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
     vfp2_t kernel_product[THETA_PRODUCT_2X_WORDS];
     theta_point_2x51_t current_null, gluing_I;
     vfp2_t current_dual_products, current_null_products;
-    fp8_51 stack_X[HD_OPT_CHAIN_MAX_STACK], stack_Z[HD_OPT_CHAIN_MAX_STACK];
-    fp8_51 stack_Xp[HD_OPT_CHAIN_MAX_STACK], stack_Zp[HD_OPT_CHAIN_MAX_STACK];
-    fp8_51 K8JX, K8JY, K8JZ, K1JX, K1JY, K1JZ;
+    fp8_t stack_X[HD_OPT_CHAIN_MAX_STACK], stack_Z[HD_OPT_CHAIN_MAX_STACK];
+    fp8_t stack_Xp[HD_OPT_CHAIN_MAX_STACK], stack_Zp[HD_OPT_CHAIN_MAX_STACK];
+    fp8_t K8JX, K8JY, K8JZ, K1JX, K1JY, K1JZ;
     uint16_t level_work[HD_OPT_CHAIN_MAX_STACK] = { 0 };
     vfp2_t L;
     vfp2_t yyxx;
@@ -267,21 +267,21 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
     {
         // SQIsign 2.0.1, Algorithms 8.36/8.38: the top points have exact
         // order 8, and their [4] images are distinct nonzero points on each E.
-        fp8_51 X2, Z2, X0, Z0, other_X, other_Z, lhs, rhs;
+        fp8_t X2, Z2, X0, Z0, other_X, other_Z, lhs, rhs;
         const __m512i other_kernel = VSET(3, 2, 1, 0, 7, 6, 5, 4);
         xDBL_4x2x1x1w(&X2, &Z2, &stack_X[gluing_stack_len - 1],
                        &stack_Z[gluing_stack_len - 1], A24, C24);
         xDBL_4x2x1x1w(&X2, &Z2, &X2, &Z2, A24, C24);
         xDBL_4x2x1x1w(&X0, &Z0, &X2, &Z2, A24, C24);
-        fp8_51 *coords[] = { &Z2, &Z0, &X0 };
+        fp8_t *coords[] = { &Z2, &Z0, &X0 };
         unsigned zero[3];
         for (int part = 0; part < 3; part++) {
-            fp8_cond_sub_4p(coords[part], coords[part]);
-            fp8_cond_sub_2p(coords[part], coords[part]);
-            fp8_cond_sub_p(coords[part], coords[part]);
+            fp8_cond_sub_const(coords[part], coords[part], P51_X4);
+            fp8_cond_sub_const(coords[part], coords[part], P51_X2);
+            fp8_cond_sub_const(coords[part], coords[part], P51);
             __mmask8 lanes = 0xff;
             for (int i = 0; i < FP51_LIMBS; i++) {
-                lanes &= _mm512_cmpeq_epi64_mask(coords[part]->limb[i], VZERO);
+                lanes &= VCMPEQM(coords[part]->limb[i], VZERO);
             }
             zero[part] = (lanes & (lanes >> 1)) & 0x55u;
         }
@@ -298,10 +298,10 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
         fp2_mul_4x2x1w(&lhs, &X2, &other_Z);
         fp2_mul_4x2x1w(&rhs, &Z2, &other_X);
         fp2_sub_4x2x1w(&lhs, &lhs, &rhs);
-        fp8_cond_sub_p(&lhs, &lhs);
+        fp8_cond_sub_const(&lhs, &lhs, P51);
         __mmask8 lanes = 0xff;
         for (int i = 0; i < FP51_LIMBS; i++) {
-            lanes &= _mm512_cmpeq_epi64_mask(lhs.limb[i], VZERO);
+            lanes &= VCMPEQM(lhs.limb[i], VZERO);
         }
         const unsigned equal = (lanes & (lanes >> 1)) & 0x55u;
         if (equal != 0) {
@@ -331,14 +331,14 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
         fp2_sqr_8x1x1w(&squared.c, &squared.c);
         theta_chain_hadamard_2x51(&squared, &squared);
         vfp2_t normalized = squared.c;
-        fp8_cond_sub_2p(&normalized.re, &normalized.re);
-        fp8_cond_sub_2p(&normalized.im, &normalized.im);
-        fp8_cond_sub_p(&normalized.re, &normalized.re);
-        fp8_cond_sub_p(&normalized.im, &normalized.im);
+        fp8_cond_sub_const(&normalized.re, &normalized.re, P51_X2);
+        fp8_cond_sub_const(&normalized.im, &normalized.im, P51_X2);
+        fp8_cond_sub_const(&normalized.re, &normalized.re, P51);
+        fp8_cond_sub_const(&normalized.im, &normalized.im, P51);
         __mmask8 zero = 0xff;
         for (int i = 0; i < FP51_LIMBS; i++) {
-            zero &= _mm512_cmpeq_epi64_mask(normalized.re.limb[i], VZERO);
-            zero &= _mm512_cmpeq_epi64_mask(normalized.im.limb[i], VZERO);
+            zero &= VCMPEQM(normalized.re.limb[i], VZERO);
+            zero &= VCMPEQM(normalized.im.limb[i], VZERO);
         }
         assert((zero & 0x11u) == 0x11u && "gluing-frame: W1=W2=0");
         assert((zero & 0xcau) == 0 && "gluing-factors: X1,Y1,X2,Z2 must be nonzero");
@@ -358,7 +358,7 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
         theta_chain_hadamard_2x51(&current_null, &pre_hadamard);
         theta_chain_keep_high_half_2x51(&current_null, &current_null);
         {
-            fp8_51 A4, null4, dual4;
+            fp8_t A4, null4, dual4;
             const __m512i re_idx = VSET(6, 4, 2, 0, 6, 4, 2, 0);
             const __m512i im_idx = VSET(7, 5, 3, 1, 7, 5, 3, 1);
 
@@ -383,8 +383,8 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
 #ifndef NDEBUG
     {
         theta_point_2x51_t null_check = current_null;
-        fp8_cond_sub_2p(&null_check.c.re, &null_check.c.re);
-        fp8_cond_sub_2p(&null_check.c.im, &null_check.c.im);
+        fp8_cond_sub_const(&null_check.c.re, &null_check.c.re, P51_X2);
+        fp8_cond_sub_const(&null_check.c.im, &null_check.c.im, P51_X2);
         const uint32_t split = get_index_splitting_zero_mask_1x(&null_check);
         if (split != 0) {
             fprintf(stderr, "HD_DEBUG early-splitting: step=1/%d mask=0x%x\n", e, split);
@@ -395,7 +395,7 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
 
     // Fixed six eval points enter through gluing_eval_special_2x in three 2x batches.
     for (int batch = 0; batch < HD_OPT_CHAIN_FIXED_SLOTS; batch++) {
-        fp2_51t X1[2], Z1[2], X2[2], Z2[2];
+        fp2_vec_t X1[2], Z1[2], X2[2], Z2[2];
 
         for (int p = 0; p < 2; p++) {
             const theta_chain_eval_point_51t *E = &eval[2 * batch + p];
@@ -470,7 +470,7 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
         }
     }
     for (size_t slot = 0; slot < generic_stack_len; slot++) {
-        fp8_51 PX, PY, PZ;
+        fp8_t PX, PY, PZ;
 
         // Lift each remaining x-only stack point and evaluate it through ordinary gluing.
         lift_point_from_y_and_next_4x2x1w(&PX, &PY, &PZ,
@@ -508,14 +508,14 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
 
 int
 theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
-                      fp8_51 *out_curve,
-                      const fp8_51 *kernel_X,
-                      const fp8_51 *kernel_Z,
-                      const fp8_51 *A24,
-                      const fp8_51 *C24,
-                      const fp8_51 *A_lift,
-                      const fp8_51 *xP,
-                      const fp8_51 *yP,
+                      fp8_t *out_curve,
+                      const fp8_t *kernel_X,
+                      const fp8_t *kernel_Z,
+                      const fp8_t *A24,
+                      const fp8_t *C24,
+                      const fp8_t *A_lift,
+                      const fp8_t *xP,
+                      const fp8_t *yP,
                       const theta_chain_eval_point_51t eval[6],
                       int e,
                       const int *strategy)
@@ -592,7 +592,7 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
 
         theta_point_2x51_t T8 = handoff.slots[HD_OPT_CHAIN_FIXED_SLOTS + stack - 1];
         theta_point_2x51_t BI, I2;
-        fp8_51 A4;
+        fp8_t A4;
 
         const int input_is_dual_frame = 0;
         const int output_has_hadamard = (round < e - 2);
@@ -612,12 +612,12 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
             theta_point_2x51_t image;
             const __m512i paired = VSET(6, 7, 4, 5, 1, 0, 3, 2);
             generic_eval_2x_no_h(&image, &T8, &I2);
-            fp8_cond_sub_p(&image.c.re, &image.c.re);
-            fp8_cond_sub_p(&image.c.im, &image.c.im);
+            fp8_cond_sub_const(&image.c.re, &image.c.re, P51);
+            fp8_cond_sub_const(&image.c.im, &image.c.im, P51);
             __mmask8 equal = 0xff;
             for (int i = 0; i < FP51_LIMBS; i++) {
-                equal &= _mm512_cmpeq_epi64_mask(image.c.re.limb[i], VPERMV(paired, image.c.re.limb[i]));
-                equal &= _mm512_cmpeq_epi64_mask(image.c.im.limb[i], VPERMV(paired, image.c.im.limb[i]));
+                equal &= VCMPEQM(image.c.re.limb[i], VPERMV(paired, image.c.re.limb[i]));
+                equal &= VCMPEQM(image.c.im.limb[i], VPERMV(paired, image.c.im.limb[i]));
             }
             if (equal != 0xff) {
                 fprintf(stderr, "HD_DEBUG generic-isotropic: step=%d/%d round=%d equal=0x%x\n",
@@ -627,12 +627,12 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
 
             // Test the new codomain immediately, before another doubling uses it.
             // GetIndexSplitting requires a temporary reduced to <2p.
-            fp8_51 normalized = A4;
+            fp8_t normalized = A4;
             theta_point_2x51_t null_check;
             const __m512i re_idx = VSET(6, 4, 2, 0, 6, 4, 2, 0);
             const __m512i im_idx = VSET(7, 5, 3, 1, 7, 5, 3, 1);
-            fp8_cond_sub_4p(&normalized, &normalized);
-            fp8_cond_sub_2p(&normalized, &normalized);
+            fp8_cond_sub_const(&normalized, &normalized, P51_X4);
+            fp8_cond_sub_const(&normalized, &normalized, P51_X2);
             for (int i = 0; i < FP51_LIMBS; i++) {
                 null_check.c.re.limb[i] = VPERMV(re_idx, normalized.limb[i]);
                 null_check.c.im.limb[i] = VPERMV(im_idx, normalized.limb[i]);
@@ -657,7 +657,7 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
 
         if (round + 1 < e - 1) {
             // Refresh null/dual products from the new high-half null point.
-            fp8_51 null4, dual4;
+            fp8_t null4, dual4;
             const __m512i re_idx = VSET(6, 4, 2, 0, 6, 4, 2, 0);
             const __m512i im_idx = VSET(7, 5, 3, 1, 7, 5, 3, 1);
 
@@ -685,7 +685,7 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
 
     theta_point_2x51_t B0, B0_slot, product_slot;
     vfp2_t splitting_matrix[4];
-    fp8_51 B0_4x;
+    fp8_t B0_4x;
 
     theta_chain_select_splitting_matrix_2x51(splitting_matrix, splitting_selector);
 
@@ -698,8 +698,8 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
         const __m512i l = VSET(7, 6, 7, 6, 7, 6, 7, 6);
         const __m512i r = VSET(4, 5, 4, 5, 4, 5, 4, 5);
         const __m512i swap = VSET(6, 7, 4, 5, 2, 3, 0, 1);
-        fp8_cond_sub_2p(&normalized.re, &normalized.re);
-        fp8_cond_sub_2p(&normalized.im, &normalized.im);
+        fp8_cond_sub_const(&normalized.re, &normalized.re, P51_X2);
+        fp8_cond_sub_const(&normalized.im, &normalized.im, P51_X2);
         for (int i = 0; i < FP51_LIMBS; i++) {
             left.re.limb[i] = VPERMV(l, normalized.re.limb[i]);
             left.im.limb[i] = VPERMV(l, normalized.im.limb[i]);
@@ -707,12 +707,12 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
             right.im.limb[i] = VPERMV(r, normalized.im.limb[i]);
         }
         fp2_mul_8x1x1w(&products, &left, &right);
-        fp8_cond_sub_p(&products.re, &products.re);
-        fp8_cond_sub_p(&products.im, &products.im);
+        fp8_cond_sub_const(&products.re, &products.re, P51);
+        fp8_cond_sub_const(&products.im, &products.im, P51);
         __mmask8 equal = 0xff;
         for (int i = 0; i < FP51_LIMBS; i++) {
-            equal &= _mm512_cmpeq_epi64_mask(products.re.limb[i], VPERMV(swap, products.re.limb[i]));
-            equal &= _mm512_cmpeq_epi64_mask(products.im.limb[i], VPERMV(swap, products.im.limb[i]));
+            equal &= VCMPEQM(products.re.limb[i], VPERMV(swap, products.re.limb[i]));
+            equal &= VCMPEQM(products.im.limb[i], VPERMV(swap, products.im.limb[i]));
         }
         assert(equal == 0xff && "final-product: splitting matrix must give a*d=b*c");
     }
@@ -722,11 +722,11 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
 #ifndef NDEBUG
     {
         // A Montgomery curve needs C != 0 and A^2-4*C^2 != 0.
-        fp8_51 normalized, squares, a2, c2, discriminant;
-        fp8_cond_sub_p(&normalized, out_curve);
+        fp8_t normalized, squares, a2, c2, discriminant;
+        fp8_cond_sub_const(&normalized, out_curve, P51);
         __mmask8 zero = 0xff;
         for (int i = 0; i < FP51_LIMBS; i++) {
-            zero &= _mm512_cmpeq_epi64_mask(normalized.limb[i], VZERO);
+            zero &= VCMPEQM(normalized.limb[i], VZERO);
         }
         assert(((zero & (zero >> 1)) & 0x11u) == 0 && "final-product: zero Montgomery denominator");
         fp2_sqr_4x2x1w(&squares, out_curve);
@@ -739,10 +739,10 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
         fp2_add_4x2x1w(&c2, &c2, &c2);
         fp2_add_4x2x1w(&c2, &c2, &c2);
         fp2_sub_4x2x1w(&discriminant, &a2, &c2);
-        fp8_cond_sub_p(&discriminant, &discriminant);
+        fp8_cond_sub_const(&discriminant, &discriminant, P51);
         zero = 0xff;
         for (int i = 0; i < FP51_LIMBS; i++) {
-            zero &= _mm512_cmpeq_epi64_mask(discriminant.limb[i], VZERO);
+            zero &= VCMPEQM(discriminant.limb[i], VZERO);
         }
         assert(((zero & (zero >> 1)) & 0x55u) == 0 && "final-product: singular Montgomery curve");
     }

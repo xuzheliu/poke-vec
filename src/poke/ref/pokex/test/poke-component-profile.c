@@ -296,10 +296,10 @@ __wrap_ec_dlog_weil_35(digit_t *scalarP1,
 int __real_theta_chain_run51(ec_point_51t out_curve[2],
                              ec_point_51t out_point1[6],
                              ec_point_51t out_point2[6],
-                             fp2_51t A_aff_out[2],
-                             const fp2_51t A_aff_in[2],
-                             const fp2_51t A[2],
-                             const fp2_51t C[2],
+                             fp2_vec_t A_aff_out[2],
+                             const fp2_vec_t A_aff_in[2],
+                             const fp2_vec_t A[2],
+                             const fp2_vec_t C[2],
                              const ec_point_51t kernel[4],
                              const ec_point_51t t1m2[2],
                              const theta_chain_eval_point_51t eval[6],
@@ -310,10 +310,10 @@ int
 __wrap_theta_chain_run51(ec_point_51t out_curve[2],
                          ec_point_51t out_point1[6],
                          ec_point_51t out_point2[6],
-                         fp2_51t A_aff_out[2],
-                         const fp2_51t A_aff_in[2],
-                         const fp2_51t A[2],
-                         const fp2_51t C[2],
+                         fp2_vec_t A_aff_out[2],
+                         const fp2_vec_t A_aff_in[2],
+                         const fp2_vec_t A[2],
+                         const fp2_vec_t C[2],
                          const ec_point_51t kernel[4],
                          const ec_point_51t t1m2[2],
                          const theta_chain_eval_point_51t eval[6],
@@ -409,8 +409,8 @@ void __real_xMUL_2x4x1x1w(ec_point_51t *Q0,
                            const digit_t k0[NWORDS_ORDER],
                            const digit_t k1[NWORDS_ORDER],
                            unsigned kbits,
-                           const fp2_51t *A0,
-                           const fp2_51t *A1);
+                           const fp2_vec_t *A0,
+                           const fp2_vec_t *A1);
 
 void
 __wrap_xMUL_2x4x1x1w(ec_point_51t *Q0,
@@ -420,8 +420,8 @@ __wrap_xMUL_2x4x1x1w(ec_point_51t *Q0,
                       const digit_t k0[NWORDS_ORDER],
                       const digit_t k1[NWORDS_ORDER],
                       unsigned kbits,
-                      const fp2_51t *A0,
-                      const fp2_51t *A1)
+                      const fp2_vec_t *A0,
+                      const fp2_vec_t *A1)
 {
     uint64_t start = 0;
     int active = profile_wrapper_begin(&start);
@@ -437,10 +437,10 @@ void __real_xMUL_4x2x1x1w(ec_point_51t *P1,
                            const digit_t w1[NWORDS_ORDER],
                            const digit_t w2[NWORDS_ORDER],
                            unsigned kbits,
-                           const fp2_51t *A24,
-                           const fp2_51t *A24_second,
-                           const fp2_51t *C24,
-                           const fp2_51t *C24_second);
+                           const fp2_vec_t *A24,
+                           const fp2_vec_t *A24_second,
+                           const fp2_vec_t *C24,
+                           const fp2_vec_t *C24_second);
 
 void
 __wrap_xMUL_4x2x1x1w(ec_point_51t *P1,
@@ -450,10 +450,10 @@ __wrap_xMUL_4x2x1x1w(ec_point_51t *P1,
                       const digit_t w1[NWORDS_ORDER],
                       const digit_t w2[NWORDS_ORDER],
                       unsigned kbits,
-                      const fp2_51t *A24,
-                      const fp2_51t *A24_second,
-                      const fp2_51t *C24,
-                      const fp2_51t *C24_second)
+                      const fp2_vec_t *A24,
+                      const fp2_vec_t *A24_second,
+                      const fp2_vec_t *C24,
+                      const fp2_vec_t *C24_second)
 {
     uint64_t start = 0;
     int active = profile_wrapper_begin(&start);
@@ -476,16 +476,16 @@ void __real_xMUL_8x1x1x1w(ec_point_51t Q[8],
                            const ec_point_51t P[8],
                            const digit_t k[8][NWORDS_ORDER],
                            unsigned kbits,
-                           const fp2_51t A24plus[8],
-                           const fp2_51t C24[8]);
+                           const fp2_vec_t A24plus[8],
+                           const fp2_vec_t C24[8]);
 
 void
 __wrap_xMUL_8x1x1x1w(ec_point_51t Q[8],
                       const ec_point_51t P[8],
                       const digit_t k[8][NWORDS_ORDER],
                       unsigned kbits,
-                      const fp2_51t A24plus[8],
-                      const fp2_51t C24[8])
+                      const fp2_vec_t A24plus[8],
+                      const fp2_vec_t C24[8])
 {
     uint64_t start = 0;
     int active = profile_wrapper_begin(&start);
@@ -503,7 +503,7 @@ int __real_xDBLMUL_1x4x2x1w_package(
     const ec_point_51t *PpQ,
     const ec_point_51t *PmQ,
     unsigned kbits,
-    const fp2_51t *A);
+    const fp2_vec_t *A);
 
 int
 __wrap_xDBLMUL_1x4x2x1w_package(xdbmul_1x4x2x1w_package_t *pack,
@@ -514,7 +514,7 @@ __wrap_xDBLMUL_1x4x2x1w_package(xdbmul_1x4x2x1w_package_t *pack,
                                  const ec_point_51t *PpQ,
                                  const ec_point_51t *PmQ,
                                  unsigned kbits,
-                                 const fp2_51t *A)
+                                 const fp2_vec_t *A)
 {
     uint64_t start = 0;
     int active = profile_wrapper_begin(&start);
@@ -557,7 +557,7 @@ int __real_xDBLMUL_2x4x1x1w(
     const ec_point_51t PpQ[2],
     const ec_point_51t PmQ[2],
     const unsigned kbits[2],
-    const fp2_51t A[2]);
+    const fp2_vec_t A[2]);
 
 int
 __wrap_xDBLMUL_2x4x1x1w(ec_point_51t result[2],
@@ -568,7 +568,7 @@ __wrap_xDBLMUL_2x4x1x1w(ec_point_51t result[2],
                          const ec_point_51t PpQ[2],
                          const ec_point_51t PmQ[2],
                          const unsigned kbits[2],
-                         const fp2_51t A[2])
+                         const fp2_vec_t A[2])
 {
     uint64_t start = 0;
     int active = profile_wrapper_begin(&start);
@@ -592,11 +592,11 @@ void __real_vec_biscalar_8x1w(ec_point_51t *result,
                               const ec_point_51t *PmQ,
                               const uint64_t *k,
                               const uint64_t *l,
-                              const fp2_51t *A24plus,
-                              const fp2_51t *C24,
+                              const fp2_vec_t *A24plus,
+                              const fp2_vec_t *C24,
                               unsigned kbits,
-                              const fp2_51t *A24plus_second,
-                              const fp2_51t *C24_second);
+                              const fp2_vec_t *A24plus_second,
+                              const fp2_vec_t *C24_second);
 
 void
 __wrap_vec_biscalar_8x1w(ec_point_51t *result,
@@ -605,11 +605,11 @@ __wrap_vec_biscalar_8x1w(ec_point_51t *result,
                           const ec_point_51t *PmQ,
                           const uint64_t *k,
                           const uint64_t *l,
-                          const fp2_51t *A24plus,
-                          const fp2_51t *C24,
+                          const fp2_vec_t *A24plus,
+                          const fp2_vec_t *C24,
                           unsigned kbits,
-                          const fp2_51t *A24plus_second,
-                          const fp2_51t *C24_second)
+                          const fp2_vec_t *A24plus_second,
+                          const fp2_vec_t *C24_second)
 {
     uint64_t start = 0;
     int active = profile_wrapper_begin(&start);
@@ -636,8 +636,8 @@ void __real_ladder3pt_2x4x1x1w(ec_point_51t *R,
                                 const ec_point_51t *second_P,
                                 const ec_point_51t *second_Q,
                                 const ec_point_51t *second_PmQ,
-                                fp2_51t *A,
-                                fp2_51t *second_A,
+                                fp2_vec_t *A,
+                                fp2_vec_t *second_A,
                                 const digit_t *scalar,
                                 size_t scalar_bits);
 
@@ -650,8 +650,8 @@ __wrap_ladder3pt_2x4x1x1w(ec_point_51t *R,
                            const ec_point_51t *second_P,
                            const ec_point_51t *second_Q,
                            const ec_point_51t *second_PmQ,
-                           fp2_51t *A,
-                           fp2_51t *second_A,
+                           fp2_vec_t *A,
+                           fp2_vec_t *second_A,
                            const digit_t *scalar,
                            size_t scalar_bits)
 {

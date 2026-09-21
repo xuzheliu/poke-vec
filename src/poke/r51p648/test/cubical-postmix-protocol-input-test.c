@@ -29,15 +29,15 @@ void __real_cubical_ladder2x_2x4x1x1w(ec_point_51t *QnP,
                                          const ec_point_51t *P,
                                          const ec_point_51t *Q,
                                          const ec_point_51t *PQ,
-                                         const fp2_51t *ixP,
-                                         const fp2_51t *ixQ,
-                                         const fp2_51t *ixPQ,
-                                         const fp2_51t *A,
+                                         const fp2_vec_t *ixP,
+                                         const fp2_vec_t *ixQ,
+                                         const fp2_vec_t *ixPQ,
+                                         const fp2_vec_t *A,
                                          const digit_t *m,
                                          size_t mbitlen);
 
 static void
-fp2_51to64_local(fp2_t *dst, const fp2_51t *src)
+fp2_51to64_local(fp2_t *dst, const fp2_vec_t *src)
 {
     mp_51to64(&dst->re, &src->re);
     mp_51to64(&dst->im, &src->im);
@@ -60,7 +60,7 @@ xz_projective_equal_local(const ec_point_t *a, const ec_point_t *b)
 }
 
 static void
-curve_a24_from_affine_A(ec_point_t *A24, const fp2_51t *A)
+curve_a24_from_affine_A(ec_point_t *A24, const fp2_vec_t *A)
 {
     ec_curve_t curve;
 
@@ -78,10 +78,10 @@ validate_ladder2x_outputs(const ec_point_51t *QnP51,
                            const ec_point_51t *P51,
                            const ec_point_51t *Q51,
                            const ec_point_51t *PQ51,
-                           const fp2_51t *ixP51,
-                           const fp2_51t *ixQ51,
-                           const fp2_51t *ixPQ51,
-                           const fp2_51t *A51,
+                           const fp2_vec_t *ixP51,
+                           const fp2_vec_t *ixQ51,
+                           const fp2_vec_t *ixPQ51,
+                           const fp2_vec_t *A51,
                            const digit_t *m,
                            size_t mbitlen)
 {
@@ -128,10 +128,10 @@ __wrap_cubical_ladder2x_2x4x1x1w(ec_point_51t *QnP,
                                     const ec_point_51t *P,
                                     const ec_point_51t *Q,
                                     const ec_point_51t *PQ,
-                                    const fp2_51t *ixP,
-                                    const fp2_51t *ixQ,
-                                    const fp2_51t *ixPQ,
-                                    const fp2_51t *A,
+                                    const fp2_vec_t *ixP,
+                                    const fp2_vec_t *ixQ,
+                                    const fp2_vec_t *ixPQ,
+                                    const fp2_vec_t *A,
                                     const digit_t *m,
                                     size_t mbitlen)
 {

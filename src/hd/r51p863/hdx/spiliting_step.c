@@ -1,5 +1,5 @@
 #include "hd_opt.h"
-#include "fp863_vec.h"
+#include "fpx.h"
 
 // Input components are <2p>; pair sums/differences below are already <4p>.
 // INPUT  A  : channels 7..0 = a | b | c | d | scratch | scratch | scratch | scratch.
@@ -130,9 +130,9 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x51
 //              C1 = x^4 - y^4, A1 = -2*(x^4 + y^4),
 //              C2 = y^4 - t^4, A2 = -2*(y^4 + t^4).
 void
-theta_to_product_1x4x2x1w(fp8_51 *out, const fp8_51 *A)
+theta_to_product_1x4x2x1w(fp8_t *out, const fp8_t *A)
 {
-    fp8_51 t0, t1, t2, t3, t4, t5, t6;
+    fp8_t t0, t1, t2, t3, t4, t5, t6;
     const __m512i xy_l = VSET(7, 6, 7, 6, 5, 4, 5, 4);
     const __m512i yt_r = VSET(5, 4, 5, 4, 1, 0, 1, 0);
 
@@ -271,36 +271,36 @@ theta_product_point_to_montgomery_4x(vfp2_t out[THETA_MONT_4X_WORDS],
 }
 
 // INPUT  P/A[THETA_COORD_*] : direct 4x2x1w theta coordinates.
-// Each fp8_51 stores < p0.im | p0.re | ... | p3.im | p3.re >.
+// Each fp8_t stores < p0.im | p0.re | ... | p3.im | p3.re >.
 // OUTPUT out[THETA_MONT_X1/Z1/X2/Z2]: direct 4x2x1w product coordinates.
 void
-theta_product_point_to_montgomery_4x2x1w_lazy(fp8_51 out[THETA_MONT_COORDS],
-                                               const fp8_51 P[THETA_COORDS],
-                                               const fp8_51 A[THETA_COORDS])
+theta_product_point_to_montgomery_4x2x1w_lazy(fp8_t out[THETA_MONT_COORDS],
+                                               const fp8_t P[THETA_COORDS],
+                                               const fp8_t A[THETA_COORDS])
 {
-    fp8_51 t0, t1, t2, t3;
+    fp8_t t0, t1, t2, t3;
 
     fp2_mul_4x2x1w(&t0, &A[THETA_COORD_Y], &P[THETA_COORD_X]); // t0 = b*x [2p].
     fp2_mul_4x2x1w(&t1, &A[THETA_COORD_X], &P[THETA_COORD_Y]); // t1 = a*y [2p].
     fp2_mul_4x2x1w(&t2, &A[THETA_COORD_T], &P[THETA_COORD_Y]); // t2 = d*y [2p].
     fp2_mul_4x2x1w(&t3, &A[THETA_COORD_Y], &P[THETA_COORD_T]); // t3 = b*t [2p].
 
-    fp2_add_4x2x1w_raw(&out[THETA_MONT_X1], &t0, &t1); // X1 = b*x + a*y [4p].
-    fp2_sub_4x2x1w_add2p(&out[THETA_MONT_Z1], &t1, &t0); // Z1 = a*y - b*x [4p].
-    fp2_add_4x2x1w_raw(&out[THETA_MONT_X2], &t2, &t3); // X2 = d*y + b*t [4p].
-    fp2_sub_4x2x1w_add2p(&out[THETA_MONT_Z2], &t3, &t2); // Z2 = b*t - d*y [4p].
+    mp8_add(&out[THETA_MONT_X1], &t0, &t1); // X1 = b*x + a*y [4p].
+    fp8_sub_add2p(&out[THETA_MONT_Z1], &t1, &t0); // Z1 = a*y - b*x [4p].
+    mp8_add(&out[THETA_MONT_X2], &t2, &t3); // X2 = d*y + b*t [4p].
+    fp8_sub_add2p(&out[THETA_MONT_Z2], &t3, &t2); // Z2 = b*t - d*y [4p].
 }
 
 void
-theta_product_point_to_montgomery_4x2x1w(fp8_51 out[THETA_MONT_COORDS],
-                                          const fp8_51 P[THETA_COORDS],
-                                          const fp8_51 A[THETA_COORDS])
+theta_product_point_to_montgomery_4x2x1w(fp8_t out[THETA_MONT_COORDS],
+                                          const fp8_t P[THETA_COORDS],
+                                          const fp8_t A[THETA_COORDS])
 {
     theta_product_point_to_montgomery_4x2x1w_lazy(out, P, A);
-    fp8_cond_sub_2p(&out[THETA_MONT_X1], &out[THETA_MONT_X1]); // X1 [2p].
-    fp8_cond_sub_2p(&out[THETA_MONT_Z1], &out[THETA_MONT_Z1]); // Z1 [2p].
-    fp8_cond_sub_2p(&out[THETA_MONT_X2], &out[THETA_MONT_X2]); // X2 [2p].
-    fp8_cond_sub_2p(&out[THETA_MONT_Z2], &out[THETA_MONT_Z2]); // Z2 [2p].
+    fp8_cond_sub_const(&out[THETA_MONT_X1], &out[THETA_MONT_X1], P51_X2); // X1 [2p].
+    fp8_cond_sub_const(&out[THETA_MONT_Z1], &out[THETA_MONT_Z1], P51_X2); // Z1 [2p].
+    fp8_cond_sub_const(&out[THETA_MONT_X2], &out[THETA_MONT_X2], P51_X2); // X2 [2p].
+    fp8_cond_sub_const(&out[THETA_MONT_Z2], &out[THETA_MONT_Z2], P51_X2); // Z2 [2p].
 }
 
 // INPUT  P/A[THETA_COORD_*]: one 8x1x1w register per theta coordinate.
@@ -334,14 +334,14 @@ theta_product_point_to_montgomery_8x(vfp2_t out[THETA_MONT_COORDS],
 // Splitting candidates are in [0, 2p). Canonicalize all eight lanes once, then
 // intersect the fixed limb comparisons to obtain the physical zero mask.
 static HD_OPT_MAYBE_UNUSED __mmask8
-fp8_zero_mod_p_mask_8x1x1w(const fp8_51 *A)
+fp8_zero_mod_p_mask_8x1x1w(const fp8_t *A)
 {
-    fp8_51 reduced;
+    fp8_t reduced;
     __mmask8 mask = 0xff;
 
-    fp8_cond_sub_p(&reduced, A);
+    fp8_cond_sub_const(&reduced, A, P51);
     for (int i = 0; i < FP51_LIMBS; i++) {
-        mask &= _mm512_cmpeq_epi64_mask(reduced.limb[i], VZERO);
+        mask &= VCMPEQM(reduced.limb[i], VZERO);
     }
     return mask;
 }

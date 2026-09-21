@@ -17,28 +17,27 @@
 #include <stdlib.h>
 #include <string.h>
 #include "curve.h"
-#include "fp863_vec.h"
-#include "fp2_51.h"
+#include "fpx.h"
 
 static int
 thetachain(ec_point_51t out_curve[2],
                   ec_point_51t out_point1[6],
                   ec_point_51t out_point2[6],
-                  fp2_51t A_aff_out[2],
-                  const fp2_51t A_aff_in[2],
-                  const fp2_51t A[2],
-                  const fp2_51t C[2],
+                  fp2_vec_t A_aff_out[2],
+                  const fp2_vec_t A_aff_in[2],
+                  const fp2_vec_t A[2],
+                  const fp2_vec_t C[2],
                   const ec_point_51t kernel[4],
                   const ec_point_51t t1m2[2],
                   const theta_chain_eval_point_51t eval51[6],
                   int e,
                   const int *strategy)
 {
-    fp2_51t A_aff[2], xP51[4], yP51[4], a24[4], c24[4];
-    fp2_51t kernel_X51[4], kernel_Z51[4], A_lift51[4];
-    fp2_51t x_seed51[2], inv_2yP51[2], xQ51[2], xPmQ51[2], recovered_yQ51[2];
-    fp8_51 kernel_X8, kernel_Z8, A248, C248, A_lift8, xP8, yP8, product_curve51;
-    fp8_51 x_seed2, inv_2yP2, xQ2, xPmQ2, A2, recovered_yQ2;
+    fp2_vec_t A_aff[2], xP51[4], yP51[4], a24[4], c24[4];
+    fp2_vec_t kernel_X51[4], kernel_Z51[4], A_lift51[4];
+    fp2_vec_t x_seed51[2], inv_2yP51[2], xQ51[2], xPmQ51[2], recovered_yQ51[2];
+    fp8_t kernel_X8, kernel_Z8, A248, C248, A_lift8, xP8, yP8, product_curve51;
+    fp8_t x_seed2, inv_2yP2, xQ2, xPmQ2, A2, recovered_yQ2;
     vfp2_t chain_out[HD_OPT_CHAIN_FIXED_SLOTS];
     int inv_offset = 0;
 
@@ -239,7 +238,7 @@ thetachain(ec_point_51t out_curve[2],
 
     int chain_ok = 0;
     for (int sign = 0; sign < 4 && !chain_ok; sign++) {
-        fp2_51t y_try[4];
+        fp2_vec_t y_try[4];
 
         for (int lane = 0; lane < 4; lane++) {
             y_try[lane] = yP51[lane];
@@ -417,7 +416,8 @@ affinize_xz_points51(ec_point_51t **points, int count)
         fp2_51to64(&x, &need_inv[i]->X);
         fp2_mul(&x, &x, &inv[i]);
         fp2_64to51(&need_inv[i]->X, &x);
-        fp2_51_set_one(&need_inv[i]->Z);
+        memcpy(need_inv[i]->Z.re, ONE_51, sizeof(need_inv[i]->Z.re));
+        memset(need_inv[i]->Z.im, 0, sizeof(need_inv[i]->Z.im));
     }
     return 1;
 }
@@ -427,9 +427,9 @@ repeat_basis_for_xdbmul2(ec_point_51t P_norm[2],
                          ec_point_51t Q_norm[2],
                          ec_point_51t PpQ_norm[2],
                          ec_point_51t PmQ_norm[2],
-                         fp2_51t A_affine[2],
+                         fp2_vec_t A_affine[2],
                          const ec_basis_t *basis,
-                         const fp2_51t *curve_A_affine)
+                         const fp2_vec_t *curve_A_affine)
 {
     ec_point_t PpQ;
     ec_point_51t *points[4] = { &P_norm[0], &Q_norm[0], &PpQ_norm[0], &PmQ_norm[0] };
@@ -457,7 +457,7 @@ basis_pair_for_xdbmul2(ec_point_51t P_norm[2],
                        ec_point_51t Q_norm[2],
                        ec_point_51t PpQ_norm[2],
                        ec_point_51t PmQ_norm[2],
-                       fp2_51t A_affine[2],
+                       fp2_vec_t A_affine[2],
                        const ec_basis_t *three_basis,
                        const ec_basis_t *even_basis,
                        const ec_curve_t *curve)
@@ -478,7 +478,7 @@ basis_pair_for_xdbmul2(ec_point_51t P_norm[2],
         ec64to51(&PmQ_norm[lane], &basis[lane]->PmQ);
         mp_64to51(&A_affine[lane].re, &curve->A.re);
         mp_64to51(&A_affine[lane].im, &curve->A.im);
-        fp2_51_normalize(&A_affine[lane]);
+        fp2_vec_normalize(&A_affine[lane]);
     }
     return affinize_xz_points51(points, 8);
 }
@@ -498,7 +498,7 @@ endomorphism_apply_basis(ec_basis_t *three_basis,
     ec_basis_t in_three, in_even;
     ec_point_51t P_norm[2], Q_norm[2], PpQ_norm[2], PmQ_norm[2];
     ec_point_51t out[2];
-    fp2_51t A_affine[2];
+    fp2_vec_t A_affine[2];
     const unsigned kbits[2] = { THREEpF_bitlen, THREEpF_bitlen };
     ec_point_t *three_out[3] = { &three_basis->P, &three_basis->Q, &three_basis->PmQ };
     ec_point_t *even_out[3] = { &even_basis->P, &even_basis->Q, &even_basis->PmQ };
@@ -667,12 +667,12 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ibz_init(&remainder);
     ibz_div(&three_m1_order, &remainder, &TORSION_PLUS_3POWER, &ibz_const_three);
     ec_point_51t test_input[2], test_output[2];
-    fp2_51t E0_affine_A;
+    fp2_vec_t E0_affine_A;
     digit_t three_m1_scalar[NWORDS_ORDER] = { 0 };
     ibz_to_digits(three_m1_scalar, &three_m1_order);
     ec64to51(&test_input[0], &E0_three.P);
     ec64to51(&test_input[1], &E0_three.Q);
-    fp2_51_set_zero(&E0_affine_A);
+    E0_affine_A = (fp2_vec_t){0};
     xMUL_2x4x1x1w(&test_output[0],
                   &test_output[1],
                   &test_input[0],
@@ -682,9 +682,9 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
                   THREEpF_bitlen,
                   &E0_affine_A,
                   &E0_affine_A);
-    if (fp2_51_is_zero(&test_output[0].Z) != 0xffffffffu) {
+    if (fp2_vec_is_zero(&test_output[0].Z) != 0xffffffffu) {
         isog_kernel_51 = test_input[0];
-    } else if (fp2_51_is_zero(&test_output[1].Z) != 0xffffffffu) {
+    } else if (fp2_vec_is_zero(&test_output[1].Z) != 0xffffffffu) {
         isog_kernel_51 = test_input[1];
     } else {
         printf("invalid 3^b-torsion points\n");
@@ -721,7 +721,7 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ibz_invmod(&inverse, &TORSION_PLUS_3POWER, &TORSION_PLUS_2POWER);
 
     ec_point_51t pre_mul_in[8], pre_mul_out[8];
-    fp2_51t pre_mul_A24[8], pre_mul_C24[8];
+    fp2_vec_t pre_mul_A24[8], pre_mul_C24[8];
     digit_t pre_mul_k[8][NWORDS_ORDER] = {{0}};
     ec64to51(&pre_mul_in[0], &T1.P1);
     ec64to51(&pre_mul_in[1], &T2.P1);
@@ -794,7 +794,7 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     theta_chain_eval_point_51t eval51[6];
     ec_point_51t out_curve51[2], out_point1_51[6], out_point2_51[6];
     ec_point_51t chain_kernel51[4], chain_t1m2_51[2];
-    fp2_51t chain_A51[2], chain_C51[2], chain_A_aff[2];
+    fp2_vec_t chain_A51[2], chain_C51[2], chain_A_aff[2];
 
     for (int point = 0; point < 6; point++) {
         ec_set_zero(&chain_eval_input[point].P1);
@@ -888,7 +888,7 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
 
     ec_point_51t imPQ23x51[3];
     ec_point_51t db_P_norm[2], db_Q_norm[2], db_PpQ_norm[2], db_PmQ_norm[2];
-    fp2_51t db_A_affine[2];
+    fp2_vec_t db_A_affine[2];
     digit_t db_k[2][NWORDS_ORDER] = {{0}};
     digit_t db_l[2][NWORDS_ORDER] = {{0}};
     const unsigned db_kbits[2] = { THREE_FIVE_bitlen, THREE_FIVE_bitlen };
@@ -929,8 +929,8 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ibz_invmod(&cofactor, &TORSION_PLUS_23POWER, &TORSION_PLUS_CPOWER);
     ibz_mul(&cofactor, &cofactor, &TORSION_PLUS_23POWER);
     ec_point_51t pk_mul_in[8], pk_mul_out[8];
-    fp2_51t E2_A24_X, E2_A24_Z;
-    fp2_51t pk_mul_A24[8], pk_mul_C24[8];
+    fp2_vec_t E2_A24_X, E2_A24_Z;
+    fp2_vec_t pk_mul_A24[8], pk_mul_C24[8];
     digit_t pk_mul_k[8][NWORDS_ORDER] = {{0}};
     ibz_t combined_scalar;
     ibz_init(&combined_scalar);
@@ -1261,7 +1261,7 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
     ec_basis_t RS;
     ec_curve_to_basis_5(&RS, &EBAB.E2);
 
-    fp2_51t EBAB_A51[2], EBAB_C51[2], EBAB_A_aff[2];
+    fp2_vec_t EBAB_A51[2], EBAB_C51[2], EBAB_A_aff[2];
     mp_64to51(&EBAB_A51[0].re, &EBAB.E1.A.re);
     mp_64to51(&EBAB_A51[0].im, &EBAB.E1.A.im);
     mp_64to51(&EBAB_C51[0].re, &EBAB.E1.C.re);
@@ -1270,7 +1270,7 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
     mp_64to51(&EBAB_A51[1].im, &EBAB.E2.A.im);
     mp_64to51(&EBAB_C51[1].re, &EBAB.E2.C.re);
     mp_64to51(&EBAB_C51[1].im, &EBAB.E2.C.im);
-    if (fp2_51_is_zero(&EBAB_C51[0]) || fp2_51_is_zero(&EBAB_C51[1])) {
+    if (fp2_vec_is_zero(&EBAB_C51[0]) || fp2_vec_is_zero(&EBAB_C51[1])) {
         fprintf(stderr, "decrypt fail: zero curve denominator\n");
         return 0;
     }
@@ -1437,7 +1437,7 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
     ec_point_51t eval51_dec[3];
     ec_point_51t db_dec_P_norm[2], db_dec_Q_norm[2];
     ec_point_51t db_dec_PpQ_norm[2], db_dec_PmQ_norm[2];
-    fp2_51t db_dec_A_affine[2];
+    fp2_vec_t db_dec_A_affine[2];
     digit_t db_dec_k[2][NWORDS_ORDER] = {{0}};
     digit_t db_dec_l[2][NWORDS_ORDER] = {{0}};
     const unsigned db_dec_kbits[2] = { FIVEpF_bitlen, FIVEpF_bitlen };

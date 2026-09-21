@@ -16,11 +16,11 @@ or whole-protocol assembly copy is involved.
 The current radix-51 vector backends also compile these same per-level
 `fp.S`, `fp2.S`, `constants.c` and `fp_exp.c` sources for their scalar field calls.
 Scalar calculation blocks use `fp_t`/`fp2_t` throughout; conversion to/from
-`fp2_51t` occurs at vector boundaries. The three former `fp2_51.c` scalar
-implementations and their modarith files have been removed. Existing
-`fp2_51.h` interfaces now cover only layout conversion, copying, selection,
-constant initialization, comparison and boundary normalization; their
-definitions live alongside vector packing in `fp2_r51_vec.c`.
+`fp2_vec_t` occurs at vector boundaries. The three former `fp2_51.c` scalar
+implementations and their modarith files have been removed. The vector
+`fpx.h` headers declare layout conversion, selection, zero checks and boundary
+normalization alongside vector arithmetic;
+the boundary definitions live alongside vector packing in each backend's `fp2.c`.
 
 The 51-to-64 conversion propagates radix-51 carries before repacking. Its
 rescaling multiplication scans the full-width, possibly lazy value with

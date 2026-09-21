@@ -101,18 +101,18 @@ static inline int projective_point_equal(const ec_point_t *a, const ec_point_t *
 }
 
 /**
- * @brief Convert RADIX-64 fp2 to RADIX-51 fp2_51t
+ * @brief Convert RADIX-64 fp2 to RADIX-51 fp2_vec_t
  */
-static inline void fp2_64to51_local(fp2_51t *dst, const fp2_t *src)
+static inline void fp2_64to51_local(fp2_vec_t *dst, const fp2_t *src)
 {
     mp_64to51(&dst->re, &src->re);
     mp_64to51(&dst->im, &src->im);
 }
 
 /**
- * @brief Convert RADIX-51 fp2_51t to RADIX-64 fp2
+ * @brief Convert RADIX-51 fp2_vec_t to RADIX-64 fp2
  */
-static inline void fp2_51to64_local(fp2_t *dst, const fp2_51t *src)
+static inline void fp2_51to64_local(fp2_t *dst, const fp2_vec_t *src)
 {
     mp_51to64(&dst->re, &src->re);
     mp_51to64(&dst->im, &src->im);
@@ -153,14 +153,14 @@ static inline void copy_ec_curve_local(ec_curve_t *dst, const ec_curve_t *src)
  */
 static inline void copy_ec_point_51t_local(ec_point_51t *dst, const ec_point_51t *src)
 {
-    memcpy(&dst->X, &src->X, sizeof(fp2_51t));
-    memcpy(&dst->Z, &src->Z, sizeof(fp2_51t));
+    memcpy(&dst->X, &src->X, sizeof(fp2_vec_t));
+    memcpy(&dst->Z, &src->Z, sizeof(fp2_vec_t));
 }
 
 /**
- * @brief Check if fp2_51t is all zeros
+ * @brief Check if fp2_vec_t is all zeros
  */
-static inline int fp2_51_all_zero_local(const fp2_51t *a)
+static inline int fp2_vec_all_zero_local(const fp2_vec_t *a)
 {
     for (int i = 0; i < FP51_LIMBS; i++) {
         if (a->re[i] != 0 || a->im[i] != 0) {
@@ -175,7 +175,7 @@ static inline int fp2_51_all_zero_local(const fp2_51t *a)
  */
 static inline int point51_all_zero_local(const ec_point_51t *p)
 {
-    return fp2_51_all_zero_local(&p->X) && fp2_51_all_zero_local(&p->Z);
+    return fp2_vec_all_zero_local(&p->X) && fp2_vec_all_zero_local(&p->Z);
 }
 
 /**

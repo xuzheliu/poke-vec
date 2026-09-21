@@ -3,7 +3,12 @@
 
 #include "include/fp2_vec.h"
 #include "fp431_vec_params.h"
-#include "include/internal.h"
+#include "intrinsics.h"
+
+/* Alternating lanes in the 4x2 layout. */
+static const __mmask8 MASK_LO = 0x55;
+static const __mmask8 MASK_HI = 0xAA;
+#define FP52_ZERO VZERO
 
 #include <stdint.h>
 

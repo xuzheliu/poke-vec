@@ -40,7 +40,7 @@
 #define set_order_minus_small dlog_bench_set_order_minus_small
 #define set_small_scalar dlog_bench_set_small_scalar
 #include "curve.h"
-#include "fp648_vec.h"
+#include "fpx.h"
 
 #include <bench.h>
 #include <biextension.h>
@@ -869,10 +869,10 @@ typedef void (*cubical_ladder2x_fn)(ec_point_51t *QnP,
                                     const ec_point_51t *P,
                                     const ec_point_51t *Q,
                                     const ec_point_51t *PQ,
-                                    const fp2_51t *ixP,
-                                    const fp2_51t *ixQ,
-                                    const fp2_51t *ixPQ,
-                                    const fp2_51t *A,
+                                    const fp2_vec_t *ixP,
+                                    const fp2_vec_t *ixQ,
+                                    const fp2_vec_t *ixPQ,
+                                    const fp2_vec_t *A,
                                     const digit_t *m,
                                     size_t mbitlen);
 
@@ -887,17 +887,17 @@ typedef struct bench_pair_t
     ec_point_51t P51;
     ec_point_51t Q51;
     ec_point_51t PQ51;
-    fp2_51t ixP51;
-    fp2_51t ixQ51;
-    fp2_51t ixPQ51;
+    fp2_vec_t ixP51;
+    fp2_vec_t ixQ51;
+    fp2_vec_t ixPQ51;
 } bench_pair_t;
 
 typedef struct bench_input_t
 {
     bench_pair_t pair[NPAIR_BATCH];
     ec_point_t A24;
-    fp2_51t A51;
-    fp2_51t A2451;
+    fp2_vec_t A51;
+    fp2_vec_t A2451;
 } bench_input_t;
 
 enum
@@ -931,7 +931,7 @@ mix_u64(uint64_t acc, uint64_t x)
 }
 
 static uint64_t
-checksum_fp2_51(const fp2_51t *a)
+checksum_fp2_51(const fp2_vec_t *a)
 {
     uint64_t acc = 0;
 
@@ -969,7 +969,7 @@ checksum_ec(const ec_point_t *P)
 }
 
 static void
-fp2_64to51_local(fp2_51t *dst, const fp2_t *src)
+fp2_64to51_local(fp2_vec_t *dst, const fp2_t *src)
 {
     mp_64to51(&dst->re, &src->re);
     mp_64to51(&dst->im, &src->im);
@@ -1160,7 +1160,7 @@ bench_scalar_production_pairs(const bench_input_t *in, int outer_loops, int inne
 static uint64_t
 bench_cladder2x_production_pairs(const bench_input_t *in,
                                  cubical_ladder2x_fn ladder,
-                                 const fp2_51t *curve_param,
+                                 const fp2_vec_t *curve_param,
                                  int outer_loops,
                                  int inner_loops,
                                  uint64_t runs[MAX_OUTER_LOOPS])
@@ -1313,10 +1313,10 @@ pack_4x_jobs(const bench_input_t *in,
              ec_point_51t P[NLADDER_4X],
              ec_point_51t Q[NLADDER_4X],
              ec_point_51t PQ[NLADDER_4X],
-             fp2_51t ixP[NLADDER_4X],
-             fp2_51t ixQ[NLADDER_4X],
-             fp2_51t ixPQ[NLADDER_4X],
-             fp2_51t A24[NLADDER_4X])
+             fp2_vec_t ixP[NLADDER_4X],
+             fp2_vec_t ixQ[NLADDER_4X],
+             fp2_vec_t ixPQ[NLADDER_4X],
+             fp2_vec_t A24[NLADDER_4X])
 {
     for (int pair = 0; pair < NPAIR_4X; pair++) {
         const bench_pair_t *input = &in->pair[pair];
@@ -1352,10 +1352,10 @@ bench_cladder4x_production_jobs(const bench_input_t *in, int outer_loops, int in
         ec_point_51t PQ[NLADDER_4X];
         ec_point_51t QnP[NLADDER_4X];
         ec_point_51t nP[NLADDER_4X];
-        fp2_51t ixP[NLADDER_4X];
-        fp2_51t ixQ[NLADDER_4X];
-        fp2_51t ixPQ[NLADDER_4X];
-        fp2_51t A24[NLADDER_4X];
+        fp2_vec_t ixP[NLADDER_4X];
+        fp2_vec_t ixQ[NLADDER_4X];
+        fp2_vec_t ixPQ[NLADDER_4X];
+        fp2_vec_t A24[NLADDER_4X];
         const uint64_t start = (uint64_t)cpucycles();
 
         pack_4x_jobs(in, P, Q, PQ, ixP, ixQ, ixPQ, A24);
@@ -1378,10 +1378,10 @@ pack_8x_jobs(const bench_input_t *in,
              ec_point_51t P[NLADDER_8X],
              ec_point_51t Q[NLADDER_8X],
              ec_point_51t PQ[NLADDER_8X],
-             fp2_51t ixP[NLADDER_8X],
-             fp2_51t ixQ[NLADDER_8X],
-             fp2_51t ixPQ[NLADDER_8X],
-             fp2_51t A24[NLADDER_8X])
+             fp2_vec_t ixP[NLADDER_8X],
+             fp2_vec_t ixQ[NLADDER_8X],
+             fp2_vec_t ixPQ[NLADDER_8X],
+             fp2_vec_t A24[NLADDER_8X])
 {
     for (int pair = 0; pair < NPAIR_8X; pair++) {
         const bench_pair_t *input = &in->pair[pair];
@@ -1417,10 +1417,10 @@ bench_cladder8x_production_jobs(const bench_input_t *in, int outer_loops, int in
         ec_point_51t PQ[NLADDER_8X];
         ec_point_51t QnP[NLADDER_8X];
         ec_point_51t nP[NLADDER_8X];
-        fp2_51t ixP[NLADDER_8X];
-        fp2_51t ixQ[NLADDER_8X];
-        fp2_51t ixPQ[NLADDER_8X];
-        fp2_51t A24[NLADDER_8X];
+        fp2_vec_t ixP[NLADDER_8X];
+        fp2_vec_t ixQ[NLADDER_8X];
+        fp2_vec_t ixPQ[NLADDER_8X];
+        fp2_vec_t A24[NLADDER_8X];
         const uint64_t start = (uint64_t)cpucycles();
 
         pack_8x_jobs(in, P, Q, PQ, ixP, ixQ, ixPQ, A24);
@@ -1759,7 +1759,7 @@ checksum_ec(const ec_point_t *P)
 }
 
 static uint64_t
-checksum_fp2_51(const fp2_51t *a)
+checksum_fp2_51(const fp2_vec_t *a)
 {
     uint64_t acc = 0;
 
@@ -2125,8 +2125,8 @@ typedef struct xmulv3_4x_input_t
     ec_curve_t curve;
     ec_point_t scalar_in[4];
     ec_point_51t vec_in[4];
-    fp2_51t A24_51;
-    fp2_51t C24_51;
+    fp2_vec_t A24_51;
+    fp2_vec_t C24_51;
     digit_t w1[NWORDS_ORDER];
     digit_t w2[NWORDS_ORDER];
 } xmulv3_4x_input_t;
@@ -2245,7 +2245,7 @@ copy_ec_point_local(ec_point_t *dst, const ec_point_t *src)
 }
 
 static void
-fp2_64to51_local(fp2_51t *dst, const fp2_t *src)
+fp2_64to51_local(fp2_vec_t *dst, const fp2_t *src)
 {
     mp_64to51(&dst->re, &src->re);
     mp_64to51(&dst->im, &src->im);
@@ -2507,9 +2507,9 @@ typedef struct xmul_vector_input_t
     ec_point_t A24;
     ec_point_t scalar_in[8];
     ec_point_51t vec_in[8];
-    fp2_51t curve_A[8];
-    fp2_51t A24plus[8];
-    fp2_51t C24[8];
+    fp2_vec_t curve_A[8];
+    fp2_vec_t A24plus[8];
+    fp2_vec_t C24[8];
     digit_t scalar[8][NWORDS_ORDER];
 } xmul_vector_input_t;
 
@@ -2565,7 +2565,7 @@ generate_deterministic_scalar_with_bits(digit_t *scalar, unsigned bits, uint64_t
 }
 
 static uint64_t
-checksum_fp51(const fp51_t a)
+checksum_fp51(const fp_vec_t a)
 {
     uint64_t acc = 0;
 
@@ -2577,7 +2577,7 @@ checksum_fp51(const fp51_t a)
 }
 
 static uint64_t
-checksum_fp2_51(const fp2_51t *a)
+checksum_fp2_51(const fp2_vec_t *a)
 {
     return mix_u64(checksum_fp51(a->re), checksum_fp51(a->im));
 }
@@ -2621,7 +2621,7 @@ copy_ec_point_local(ec_point_t *dst, const ec_point_t *src)
 }
 
 static void
-fp2_64to51_local(fp2_51t *dst, const fp2_t *src)
+fp2_64to51_local(fp2_vec_t *dst, const fp2_t *src)
 {
     mp_64to51(&dst->re, &src->re);
     mp_64to51(&dst->im, &src->im);
@@ -2936,13 +2936,13 @@ typedef struct xdbmul_vector_input_t
     ec_point_51t P51[8];
     ec_point_51t Q51[8];
     ec_point_51t PmQ51[8];
-    fp2_51t A24plus[8];
-    fp2_51t C24[8];
+    fp2_vec_t A24plus[8];
+    fp2_vec_t C24[8];
     ec_point_51t P_norm2[2];
     ec_point_51t Q_norm2[2];
     ec_point_51t PpQ_norm2[2];
     ec_point_51t PmQ_norm2[2];
-    fp2_51t A_affine2[2];
+    fp2_vec_t A_affine2[2];
     xdbmul_1x4x2x1w_package_t pack1x4;
     digit_t k[8][NWORDS_ORDER];
     digit_t l[8][NWORDS_ORDER];
@@ -2962,8 +2962,8 @@ int xdbmul_bench_1x_4x2x1w(ec_point_51t *S,
                            const digit_t l[NWORDS_ORDER],
                            const ec_point_51t *PmQ,
                            unsigned kbits,
-                           const fp2_51t *A24plus,
-                           const fp2_51t *C24);
+                           const fp2_vec_t *A24plus,
+                           const fp2_vec_t *C24);
 int xdbmul_bench_2x_4x2x1w(ec_point_51t S[2],
                            const ec_point_51t P[2],
                            const digit_t k[2][NWORDS_ORDER],
@@ -2971,8 +2971,8 @@ int xdbmul_bench_2x_4x2x1w(ec_point_51t S[2],
                            const digit_t l[2][NWORDS_ORDER],
                            const ec_point_51t PmQ[2],
                            const unsigned kbits[2],
-                           const fp2_51t A24plus[2],
-                           const fp2_51t C24[2]);
+                           const fp2_vec_t A24plus[2],
+                           const fp2_vec_t C24[2]);
 
 static int
 cmp_u64(const void *a, const void *b)
@@ -3021,7 +3021,7 @@ generate_deterministic_scalar_with_bits(digit_t *scalar, unsigned bits, uint64_t
 }
 
 static uint64_t
-checksum_fp51(const fp51_t a)
+checksum_fp51(const fp_vec_t a)
 {
     uint64_t acc = 0;
 
@@ -3033,7 +3033,7 @@ checksum_fp51(const fp51_t a)
 }
 
 static uint64_t
-checksum_fp2_51(const fp2_51t *a)
+checksum_fp2_51(const fp2_vec_t *a)
 {
     return mix_u64(checksum_fp51(a->re), checksum_fp51(a->im));
 }
@@ -3065,7 +3065,7 @@ copy_ec_point_local(ec_point_t *dst, const ec_point_t *src)
 }
 
 static void
-fp2_64to51_local(fp2_51t *dst, const fp2_t *src)
+fp2_64to51_local(fp2_vec_t *dst, const fp2_t *src)
 {
     mp_64to51(&dst->re, &src->re);
     mp_64to51(&dst->im, &src->im);
@@ -3352,7 +3352,7 @@ main(int argc, char **argv)
     return 0;
 }
 
-#include <fp2_51.h>
+#include <fpx.h>
 
 
 enum {
@@ -3365,7 +3365,7 @@ enum {
 };
 
 static void
-xdbmul_bench_fp2_51_normalize_boundary(fp2_51t *a)
+xdbmul_bench_fp2_51_normalize_boundary(fp2_vec_t *a)
 {
     fp51_normalize_boundary(a->re, a->re);
     fp51_normalize_boundary(a->im, a->im);
@@ -3379,7 +3379,7 @@ xdbmul_bench_ec_point_51_normalize_boundary(ec_point_51t *P)
 }
 
 static int
-xdbmul_bench_fp2_51_is_zero_raw(const fp2_51t *a)
+xdbmul_bench_fp2_51_is_zero_raw(const fp2_vec_t *a)
 {
     for (int i = 0; i < FP51_LIMBS; i++) {
         if (a->re[i] != 0 || a->im[i] != 0) {
@@ -3400,8 +3400,9 @@ xdbmul_bench_ec_point_51_has_zero_coordinate(const ec_point_51t *P)
 static void
 xdbmul_bench_ec_point_51_set_infty(ec_point_51t *P)
 {
-    fp2_51_set_one(&P->X);
-    fp2_51_set_zero(&P->Z);
+    memcpy(P->X.re, ONE_51, sizeof(P->X.re));
+    memset(P->X.im, 0, sizeof(P->X.im));
+    P->Z = (fp2_vec_t){0};
 }
 
 static void
@@ -3412,12 +3413,12 @@ xdbmul_bench_ec_point_51_select_bit(ec_point_51t *R,
 {
     const uint32_t ctl = (uint32_t)0 - (uint32_t)(bit & 1u);
 
-    fp2_51_select(&R->X, &A->X, &B->X, ctl);
-    fp2_51_select(&R->Z, &A->Z, &B->Z, ctl);
+    fp2_vec_select(&R->X, &A->X, &B->X, ctl);
+    fp2_vec_select(&R->Z, &A->Z, &B->Z, ctl);
 }
 
 static void
-xdbmul_bench_fp2_51_cswap_bit(fp2_51t *A, fp2_51t *B, unsigned bit)
+xdbmul_bench_fp2_51_cswap_bit(fp2_vec_t *A, fp2_vec_t *B, unsigned bit)
 {
     const digit_t mask = (digit_t)0 - (digit_t)(bit & 1u);
 
@@ -3572,15 +3573,15 @@ xdbmul_bench_recode_one(uint8_t r_table[2 * XDBLMUL_BENCH_SCALAR_MAXBITS],
 }
 
 static void
-xdbmul_bench_pair_sumdiff_4x2w(fp8_51 *R, const fp8_51 *A)
+xdbmul_bench_pair_sumdiff_4x2w(fp8_t *R, const fp8_t *A)
 {
-    fp8_51 rev, sum, diff, diff_rev;
+    fp8_t rev, sum, diff, diff_rev;
 
     for (int i = 0; i < FP51_LIMBS; i++) {
         rev.limb[i] = VPERM(A->limb[i], 0x4e);
     }
-    fp2_add_4x2x1w_raw(&sum, A, &rev);
-    fp2_sub_4x2x1w_add2p(&diff, A, &rev);
+    mp8_add(&sum, A, &rev);
+    fp8_sub_add2p(&diff, A, &rev);
     for (int i = 0; i < FP51_LIMBS; i++) {
         diff_rev.limb[i] = VPERM(diff.limb[i], 0x4e);
         R->limb[i] = VMBLEND(XDBLMUL_BENCH_FP2_LANE1_MASK | XDBLMUL_BENCH_FP2_LANE3_MASK,
@@ -3598,9 +3599,9 @@ xdbmul_bench_xadd_pair_4x2x1w(ec_point_51t *R0,
                               const ec_point_51t *B1,
                               const ec_point_51t *E1)
 {
-    fp8_51 ax, az, bx, bz, a_plus, a_minus, b_plus, b_minus;
-    fp8_51 uv_left, uv_right, uv, sq_in, sq, left, right, out;
-    fp2_51t sx0, sz0, sx1, sz1;
+    fp8_t ax, az, bx, bz, a_plus, a_minus, b_plus, b_minus;
+    fp8_t uv_left, uv_right, uv, sq_in, sq, left, right, out;
+    fp2_vec_t sx0, sz0, sx1, sz1;
 
     {
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
@@ -3638,10 +3639,10 @@ xdbmul_bench_xadd_pair_4x2x1w(ec_point_51t *R0,
                                       (&B1->Z)->im[i], (&B1->Z)->re[i]);
         }
     }
-    fp2_add_4x2x1w_raw(&a_plus, &ax, &az);
-    fp2_sub_4x2x1w_add2p(&a_minus, &ax, &az);
-    fp2_add_4x2x1w_raw(&b_plus, &bx, &bz);
-    fp2_sub_4x2x1w_add2p(&b_minus, &bx, &bz);
+    mp8_add(&a_plus, &ax, &az);
+    fp8_sub_add2p(&a_minus, &ax, &az);
+    mp8_add(&b_plus, &bx, &bz);
+    fp8_sub_add2p(&b_minus, &bx, &bz);
     for (int i = 0; i < FP51_LIMBS; i++) {
         uv_left.limb[i] = VMBLEND(XDBLMUL_BENCH_FP2_LANE1_MASK | XDBLMUL_BENCH_FP2_LANE3_MASK,
                                   a_plus.limb[i], a_minus.limb[i]);
@@ -3732,17 +3733,17 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_51t T[3],
                             const ec_point_51t *A2,
                             const ec_point_51t *B2,
                             const ec_point_51t *E2,
-                            const fp2_51t *A24plus,
-                            const fp2_51t *C24)
+                            const fp2_vec_t *A24plus,
+                            const fp2_vec_t *C24)
 {
-    fp8_51 dbl_x, dbl_z, dbl_x_plus_z, dbl_x_minus_z, dbl_sq_in, dbl_sq;
-    fp8_51 ax, az, bx, bz, a_plus, a_minus, b_plus, b_minus;
-    fp8_51 uv_left, uv_right, uv, add_sq_in, add_sq;
-    fp8_51 m1_left, m1_right, m1_out;
-    fp8_51 m2_left, m2_right, m2_out;
-    fp2_51t dbl_aa, dbl_bb, dbl_e, dbl_z0, dbl_t, dbl_t_z0;
-    fp2_51t add1_sx, add1_sz, add2_sx, add2_sz;
-    fp8_51 dbl_sub_a, dbl_sub_b, dbl_sub_r, dbl_add_a, dbl_add_b, dbl_add_r;
+    fp8_t dbl_x, dbl_z, dbl_x_plus_z, dbl_x_minus_z, dbl_sq_in, dbl_sq;
+    fp8_t ax, az, bx, bz, a_plus, a_minus, b_plus, b_minus;
+    fp8_t uv_left, uv_right, uv, add_sq_in, add_sq;
+    fp8_t m1_left, m1_right, m1_out;
+    fp8_t m2_left, m2_right, m2_out;
+    fp2_vec_t dbl_aa, dbl_bb, dbl_e, dbl_z0, dbl_t, dbl_t_z0;
+    fp2_vec_t add1_sx, add1_sz, add2_sx, add2_sz;
+    fp8_t dbl_sub_a, dbl_sub_b, dbl_sub_r, dbl_add_a, dbl_add_b, dbl_add_r;
 
     {
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
@@ -3762,8 +3763,8 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_51t T[3],
                                       (&D->Z)->im[i], (&D->Z)->re[i]);
         }
     }
-    fp2_add_4x2x1w_raw(&dbl_x_plus_z, &dbl_x, &dbl_z);
-    fp2_sub_4x2x1w_add2p(&dbl_x_minus_z, &dbl_x, &dbl_z);
+    mp8_add(&dbl_x_plus_z, &dbl_x, &dbl_z);
+    fp8_sub_add2p(&dbl_x_minus_z, &dbl_x, &dbl_z);
     for (int i = 0; i < FP51_LIMBS; i++) {
         dbl_sq_in.limb[i] =
             VMBLEND(XDBLMUL_BENCH_FP2_LANE1_MASK | XDBLMUL_BENCH_FP2_LANE3_MASK,
@@ -3800,7 +3801,7 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_51t T[3],
                                       (&dbl_bb)->im[i], (&dbl_bb)->re[i]);
         }
     }
-    fp2_sub_4x2x1w_add2p(&dbl_sub_r, &dbl_sub_a, &dbl_sub_b);
+    fp8_sub_add2p(&dbl_sub_r, &dbl_sub_a, &dbl_sub_b);
     {
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
@@ -3844,10 +3845,10 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_51t T[3],
                                       (&B2->Z)->im[i], (&B2->Z)->re[i]);
         }
     }
-    fp2_add_4x2x1w_raw(&a_plus, &ax, &az);
-    fp2_sub_4x2x1w_add2p(&a_minus, &ax, &az);
-    fp2_add_4x2x1w_raw(&b_plus, &bx, &bz);
-    fp2_sub_4x2x1w_add2p(&b_minus, &bx, &bz);
+    mp8_add(&a_plus, &ax, &az);
+    fp8_sub_add2p(&a_minus, &ax, &az);
+    mp8_add(&b_plus, &bx, &bz);
+    fp8_sub_add2p(&b_minus, &bx, &bz);
     for (int i = 0; i < FP51_LIMBS; i++) {
         uv_left.limb[i] = VMBLEND(XDBLMUL_BENCH_FP2_LANE1_MASK | XDBLMUL_BENCH_FP2_LANE3_MASK,
                                   a_plus.limb[i], a_minus.limb[i]);
@@ -3943,7 +3944,7 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_51t T[3],
                                       (&dbl_z0)->im[i], (&dbl_z0)->re[i]);
         }
     }
-    fp2_add_4x2x1w_raw(&dbl_add_r, &dbl_add_a, &dbl_add_b);
+    mp8_add(&dbl_add_r, &dbl_add_a, &dbl_add_b);
     {
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
@@ -4005,21 +4006,21 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_51t T[2][3],
                             const ec_point_51t A1[2],
                             const ec_point_51t B1[2],
                             const ec_point_51t E1[2],
-                            const fp2_51t A24plus[2],
-                            const fp2_51t C24[2])
+                            const fp2_vec_t A24plus[2],
+                            const fp2_vec_t C24[2])
 {
-    fp8_51 dbl_x, dbl_z, dbl_x_plus_z, dbl_x_minus_z, dbl_sq_in, dbl_sq;
-    fp8_51 m0_left, m0_right, m0_out;
-    fp8_51 ax, az, bx, bz, a_plus, a_minus, b_plus, b_minus;
-    fp8_51 uv_left, uv_right;
-    fp8_51 uv0, sq0_in, sq0;
-    fp8_51 uv1, sq1_in, sq1;
-    fp8_51 m3_left, m3_right, m3_out;
-    fp8_51 m4_left, m4_right, m4_out;
-    fp8_51 m5_left, m5_right, m5_out;
-    fp8_51 dbl_sub_a, dbl_sub_b, dbl_sub_r, dbl_add_a, dbl_add_b, dbl_add_r;
-    fp2_51t dbl_aa[2], dbl_bb[2], dbl_e[2], dbl_z0[2], dbl_t[2], dbl_t_z0[2];
-    fp2_51t add0_sx[2], add0_sz[2], add1_sx[2], add1_sz[2];
+    fp8_t dbl_x, dbl_z, dbl_x_plus_z, dbl_x_minus_z, dbl_sq_in, dbl_sq;
+    fp8_t m0_left, m0_right, m0_out;
+    fp8_t ax, az, bx, bz, a_plus, a_minus, b_plus, b_minus;
+    fp8_t uv_left, uv_right;
+    fp8_t uv0, sq0_in, sq0;
+    fp8_t uv1, sq1_in, sq1;
+    fp8_t m3_left, m3_right, m3_out;
+    fp8_t m4_left, m4_right, m4_out;
+    fp8_t m5_left, m5_right, m5_out;
+    fp8_t dbl_sub_a, dbl_sub_b, dbl_sub_r, dbl_add_a, dbl_add_b, dbl_add_r;
+    fp2_vec_t dbl_aa[2], dbl_bb[2], dbl_e[2], dbl_z0[2], dbl_t[2], dbl_t_z0[2];
+    fp2_vec_t add0_sx[2], add0_sz[2], add1_sx[2], add1_sz[2];
 
     {
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
@@ -4039,8 +4040,8 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_51t T[2][3],
                                       (&D[1].Z)->im[i], (&D[1].Z)->re[i]);
         }
     }
-    fp2_add_4x2x1w_raw(&dbl_x_plus_z, &dbl_x, &dbl_z);
-    fp2_sub_4x2x1w_add2p(&dbl_x_minus_z, &dbl_x, &dbl_z);
+    mp8_add(&dbl_x_plus_z, &dbl_x, &dbl_z);
+    fp8_sub_add2p(&dbl_x_minus_z, &dbl_x, &dbl_z);
     for (int i = 0; i < FP51_LIMBS; i++) {
         dbl_sq_in.limb[i] =
             VMBLEND(XDBLMUL_BENCH_FP2_LANE1_MASK | XDBLMUL_BENCH_FP2_LANE3_MASK,
@@ -4089,7 +4090,7 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_51t T[2][3],
                                       (&dbl_bb[1])->im[i], (&dbl_bb[1])->re[i]);
         }
     }
-    fp2_sub_4x2x1w_add2p(&dbl_sub_r, &dbl_sub_a, &dbl_sub_b);
+    fp8_sub_add2p(&dbl_sub_r, &dbl_sub_a, &dbl_sub_b);
     {
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
@@ -4164,7 +4165,7 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_51t T[2][3],
                                       (&dbl_z0[1])->im[i], (&dbl_z0[1])->re[i]);
         }
     }
-    fp2_add_4x2x1w_raw(&dbl_add_r, &dbl_add_a, &dbl_add_b);
+    mp8_add(&dbl_add_r, &dbl_add_a, &dbl_add_b);
     {
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
@@ -4214,10 +4215,10 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_51t T[2][3],
                                       (&B1[0].Z)->im[i], (&B1[0].Z)->re[i]);
         }
     }
-    fp2_add_4x2x1w_raw(&a_plus, &ax, &az);
-    fp2_sub_4x2x1w_add2p(&a_minus, &ax, &az);
-    fp2_add_4x2x1w_raw(&b_plus, &bx, &bz);
-    fp2_sub_4x2x1w_add2p(&b_minus, &bx, &bz);
+    mp8_add(&a_plus, &ax, &az);
+    fp8_sub_add2p(&a_minus, &ax, &az);
+    mp8_add(&b_plus, &bx, &bz);
+    fp8_sub_add2p(&b_minus, &bx, &bz);
     for (int i = 0; i < FP51_LIMBS; i++) {
         uv_left.limb[i] = VMBLEND(XDBLMUL_BENCH_FP2_LANE1_MASK | XDBLMUL_BENCH_FP2_LANE3_MASK,
                                   a_plus.limb[i], a_minus.limb[i]);
@@ -4288,10 +4289,10 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_51t T[2][3],
                                       (&B1[1].Z)->im[i], (&B1[1].Z)->re[i]);
         }
     }
-    fp2_add_4x2x1w_raw(&a_plus, &ax, &az);
-    fp2_sub_4x2x1w_add2p(&a_minus, &ax, &az);
-    fp2_add_4x2x1w_raw(&b_plus, &bx, &bz);
-    fp2_sub_4x2x1w_add2p(&b_minus, &bx, &bz);
+    mp8_add(&a_plus, &ax, &az);
+    fp8_sub_add2p(&a_minus, &ax, &az);
+    mp8_add(&b_plus, &bx, &bz);
+    fp8_sub_add2p(&b_minus, &bx, &bz);
     for (int i = 0; i < FP51_LIMBS; i++) {
         uv_left.limb[i] = VMBLEND(XDBLMUL_BENCH_FP2_LANE1_MASK | XDBLMUL_BENCH_FP2_LANE3_MASK,
                                   a_plus.limb[i], a_minus.limb[i]);
@@ -4467,8 +4468,8 @@ xdbmul_bench_1x_4x2x1w(ec_point_51t *S,
                        const digit_t l[XDBLMUL_BENCH_SCALAR_WORDS],
                        const ec_point_51t *PmQ,
                        unsigned kbits,
-                       const fp2_51t *A24plus,
-                       const fp2_51t *C24)
+                       const fp2_vec_t *A24plus,
+                       const fp2_vec_t *C24)
 {
     uint8_t r_table[2 * XDBLMUL_BENCH_SCALAR_MAXBITS] = { 0 };
     uint8_t sigma[2] = { 0 };
@@ -4547,8 +4548,8 @@ xdbmul_bench_2x_4x2x1w(ec_point_51t S[2],
                        const digit_t l[2][NWORDS_ORDER],
                        const ec_point_51t PmQ[2],
                        const unsigned kbits[2],
-                       const fp2_51t A24plus[2],
-                       const fp2_51t C24[2])
+                       const fp2_vec_t A24plus[2],
+                       const fp2_vec_t C24[2])
 {
     uint8_t r_table[2][2 * XDBLMUL_BENCH_SCALAR_MAXBITS] = {{ 0 }};
     uint8_t sigma[2][2] = {{ 0 }};
@@ -4743,7 +4744,7 @@ typedef struct {
     ec_point_51t p51;
     ec_point_51t q51;
     ec_point_51t pmq51;
-    fp2_51t a51;
+    fp2_vec_t a51;
     digit_t scalar[SCALAR_WORDS];
 } ladder3pt_input_t;
 
@@ -4794,7 +4795,7 @@ generate_deterministic_scalar(digit_t scalar[SCALAR_WORDS], uint64_t seed)
 }
 
 static uint64_t
-checksum_fp51(const fp51_t a)
+checksum_fp51(const fp_vec_t a)
 {
     uint64_t acc = 0;
 
@@ -4806,7 +4807,7 @@ checksum_fp51(const fp51_t a)
 }
 
 static uint64_t
-checksum_fp2_51(const fp2_51t *a)
+checksum_fp2_51(const fp2_vec_t *a)
 {
     return mix_u64(checksum_fp51(a->re), checksum_fp51(a->im));
 }
@@ -4832,7 +4833,7 @@ copy_ec_point_local(ec_point_t *dst, const ec_point_t *src)
 }
 
 static void
-fp2_64to51_local(fp2_51t *dst, const fp2_t *src)
+fp2_64to51_local(fp2_vec_t *dst, const fp2_t *src)
 {
     mp_64to51(&dst->re, &src->re);
     mp_64to51(&dst->im, &src->im);
@@ -4885,7 +4886,7 @@ check_vector_against_ref(const ladder3pt_input_t *in)
     ladder3pt_2x4x1x1w(&got51[0], &got51[1],
                        &in->p51, &in->q51, &in->pmq51,
                        &in->q51, &in->p51, &in->pmq51,
-                       (fp2_51t *)&in->a51, (fp2_51t *)&in->a51,
+                       (fp2_vec_t *)&in->a51, (fp2_vec_t *)&in->a51,
                        in->scalar, LADDER3PT_BENCH_BITS);
     ec51to64(&got[0], &got51[0]);
     ec51to64(&got[1], &got51[1]);
@@ -4981,7 +4982,7 @@ bench_vec_2x(const ladder3pt_input_t *in, int outer_loops, int inner_loops)
             ladder3pt_2x4x1x1w(&out[0], &out[1],
                                &in->p51, &in->q51, &in->pmq51,
                                &in->q51, &in->p51, &in->pmq51,
-                               (fp2_51t *)&in->a51, (fp2_51t *)&in->a51,
+                               (fp2_vec_t *)&in->a51, (fp2_vec_t *)&in->a51,
                                in->scalar, LADDER3PT_BENCH_BITS);
         }
 
@@ -5102,7 +5103,7 @@ main(int argc, char **argv)
 #define run_vector_core lift_bench_run_vector_core
 #define run_vector_pack_unpack lift_bench_run_vector_pack_unpack
 #define unpack_fp2_4x2x1_local lift_bench_unpack_fp2_4x2x1_local
-#include <fp648_vec.h>
+#include <fpx.h>
 
 
 #define DEFAULT_OUTER_LOOPS 30
@@ -5115,20 +5116,20 @@ typedef struct lift_recovery_4x_input_t
     jac_point_t base[4];
     ec_point_t xS[4];
     ec_point_t xSp[4];
-    fp2_51t xP51[4];
-    fp2_51t yP51[4];
-    fp2_51t xS51[4];
-    fp2_51t zS51[4];
-    fp2_51t xSp51[4];
-    fp2_51t zSp51[4];
-    fp2_51t A51[4];
-    fp8_51 xP4;
-    fp8_51 yP4;
-    fp8_51 xS4;
-    fp8_51 zS4;
-    fp8_51 xSp4;
-    fp8_51 zSp4;
-    fp8_51 A4;
+    fp2_vec_t xP51[4];
+    fp2_vec_t yP51[4];
+    fp2_vec_t xS51[4];
+    fp2_vec_t zS51[4];
+    fp2_vec_t xSp51[4];
+    fp2_vec_t zSp51[4];
+    fp2_vec_t A51[4];
+    fp8_t xP4;
+    fp8_t yP4;
+    fp8_t xS4;
+    fp8_t zS4;
+    fp8_t xSp4;
+    fp8_t zSp4;
+    fp8_t A4;
 } lift_recovery_4x_input_t;
 
 static int
@@ -5171,7 +5172,7 @@ checksum_jac(const jac_point_t *P)
 }
 
 static uint64_t
-checksum_fp8(const fp8_51 *a)
+checksum_fp8(const fp8_t *a)
 {
     uint64_t acc = 0;
     uint64_t lanes[8];
@@ -5187,7 +5188,7 @@ checksum_fp8(const fp8_51 *a)
 }
 
 static uint64_t
-checksum_fp8_jac(const fp8_51 *SX, const fp8_51 *SY, const fp8_51 *SZ)
+checksum_fp8_jac(const fp8_t *SX, const fp8_t *SY, const fp8_t *SZ)
 {
     uint64_t acc = checksum_fp8(SX);
 
@@ -5204,25 +5205,25 @@ copy_ec_point_local(ec_point_t *dst, const ec_point_t *src)
 }
 
 static void
-fp2_64to51_local(fp2_51t *dst, const fp2_t *src)
+fp2_64to51_local(fp2_vec_t *dst, const fp2_t *src)
 {
     mp_64to51(&dst->re, &src->re);
     mp_64to51(&dst->im, &src->im);
 }
 
 static void
-fp2_51to64_local(fp2_t *dst, const fp2_51t *src)
+fp2_51to64_local(fp2_t *dst, const fp2_vec_t *src)
 {
     mp_51to64(&dst->re, &src->re);
     mp_51to64(&dst->im, &src->im);
 }
 
 static void
-pack_fp2_4x2x1_local(fp8_51 *packed,
-                     const fp2_51t *a0,
-                     const fp2_51t *a1,
-                     const fp2_51t *a2,
-                     const fp2_51t *a3)
+pack_fp2_4x2x1_local(fp8_t *packed,
+                     const fp2_vec_t *a0,
+                     const fp2_vec_t *a1,
+                     const fp2_vec_t *a2,
+                     const fp2_vec_t *a3)
 {
     for (int i = 0; i < FP51_LIMBS; i++) {
         packed->limb[i] = _SET(a0->im[i], a0->re[i],
@@ -5233,11 +5234,11 @@ pack_fp2_4x2x1_local(fp8_51 *packed,
 }
 
 static void
-unpack_fp2_4x2x1_local(fp2_51t *a0,
-                       fp2_51t *a1,
-                       fp2_51t *a2,
-                       fp2_51t *a3,
-                       const fp8_51 *packed)
+unpack_fp2_4x2x1_local(fp2_vec_t *a0,
+                       fp2_vec_t *a1,
+                       fp2_vec_t *a2,
+                       fp2_vec_t *a3,
+                       const fp8_t *packed)
 {
     get_channel_8x1w(a0->re, packed, 6);
     get_channel_8x1w(a0->im, packed, 7);
@@ -5322,7 +5323,7 @@ run_scalar_4x(const lift_recovery_4x_input_t *in, jac_point_t out[4])
 }
 
 static void
-run_vector_core(const lift_recovery_4x_input_t *in, fp8_51 *SX, fp8_51 *SY, fp8_51 *SZ)
+run_vector_core(const lift_recovery_4x_input_t *in, fp8_t *SX, fp8_t *SY, fp8_t *SZ)
 {
     lift_point_from_y_and_next_4x2x1w(SX, SY, SZ,
                                       &in->xP4, &in->yP4,
@@ -5334,9 +5335,9 @@ run_vector_core(const lift_recovery_4x_input_t *in, fp8_51 *SX, fp8_51 *SY, fp8_
 static void
 run_vector_pack_unpack(const lift_recovery_4x_input_t *in, jac_point_t out[4])
 {
-    fp8_51 xP4, yP4, xS4, zS4, xSp4, zSp4, A4;
-    fp8_51 SX4, SY4, SZ4;
-    fp2_51t SX51[4], SY51[4], SZ51[4];
+    fp8_t xP4, yP4, xS4, zS4, xSp4, zSp4, A4;
+    fp8_t SX4, SY4, SZ4;
+    fp2_vec_t SX51[4], SY51[4], SZ51[4];
 
     pack_fp2_4x2x1_local(&xP4, &in->xP51[0], &in->xP51[1], &in->xP51[2], &in->xP51[3]);
     pack_fp2_4x2x1_local(&yP4, &in->yP51[0], &in->yP51[1], &in->yP51[2], &in->yP51[3]);
@@ -5414,7 +5415,7 @@ bench_vector_core(const lift_recovery_4x_input_t *in,
     uint64_t checksum = 0;
 
     for (int i = 0; i < outer_loops; i++) {
-        fp8_51 SX, SY, SZ;
+        fp8_t SX, SY, SZ;
         const uint64_t start = (uint64_t)cpucycles();
 
         for (int j = 0; j < inner_loops; j++) {
@@ -5597,10 +5598,10 @@ main(int argc, char **argv)
 #define DEFAULT_INNER_LOOPS 200
 #define BENCH_INPUTS 4
 
-void bench_fp2_51_sqrt(fp2_51t *x);
-void bench_recover_y51(fp2_51t *y, const fp2_51t *x, const fp2_51t *A);
-void bench_rhs51(fp2_51t *rhs, const fp2_51t *x, const fp2_51t *A);
-void bench_fp2_51_square(fp2_51t *out, const fp2_51t *in);
+void bench_fp2_51_sqrt(fp2_vec_t *x);
+void bench_recover_y51(fp2_vec_t *y, const fp2_vec_t *x, const fp2_vec_t *A);
+void bench_rhs51(fp2_vec_t *rhs, const fp2_vec_t *x, const fp2_vec_t *A);
+void bench_fp2_51_square(fp2_vec_t *out, const fp2_vec_t *in);
 
 static volatile uint64_t bench_sink;
 
@@ -5633,7 +5634,7 @@ checksum_fp2(const fp2_t *a)
 }
 
 static uint64_t
-checksum_fp2_51(const fp2_51t *a)
+checksum_fp2_51(const fp2_vec_t *a)
 {
     uint64_t acc = 0;
 
@@ -5645,14 +5646,14 @@ checksum_fp2_51(const fp2_51t *a)
 }
 
 static void
-fp2_64to51_local(fp2_51t *dst, const fp2_t *src)
+fp2_64to51_local(fp2_vec_t *dst, const fp2_t *src)
 {
     mp_64to51(&dst->re, &src->re);
     mp_64to51(&dst->im, &src->im);
 }
 
 static void
-fp2_51to64_local(fp2_t *dst, const fp2_51t *src)
+fp2_51to64_local(fp2_t *dst, const fp2_vec_t *src)
 {
     mp_51to64(&dst->re, &src->re);
     mp_51to64(&dst->im, &src->im);
@@ -5684,7 +5685,7 @@ rhs64(fp2_t *rhs, const fp2_t *x, const fp2_t *A)
 }
 
 static void
-init_inputs(fp2_t A64[1], fp2_t x64[BENCH_INPUTS], fp2_51t A51[1], fp2_51t x51[BENCH_INPUTS])
+init_inputs(fp2_t A64[1], fp2_t x64[BENCH_INPUTS], fp2_vec_t A51[1], fp2_vec_t x51[BENCH_INPUTS])
 {
     ec_curve_t curve = CURVE_E0;
     ec_point_t points[BENCH_INPUTS] = {
@@ -5707,7 +5708,7 @@ static int
 check_correctness(void)
 {
     fp2_t A64, x64[BENCH_INPUTS], y64, sq64, rhs64_value, got64;
-    fp2_51t A51, x51[BENCH_INPUTS], y51, sq51, rhs51_value;
+    fp2_vec_t A51, x51[BENCH_INPUTS], y51, sq51, rhs51_value;
 
     init_inputs(&A64, x64, &A51, x51);
     for (int i = 0; i < BENCH_INPUTS; i++) {
@@ -5738,7 +5739,7 @@ static uint64_t
 bench_recover_y64_fn(int inner_loops)
 {
     fp2_t A64, x64[BENCH_INPUTS], y;
-    fp2_51t A51, x51[BENCH_INPUTS];
+    fp2_vec_t A51, x51[BENCH_INPUTS];
     uint64_t local = 0;
     uint64_t start;
 
@@ -5758,7 +5759,7 @@ static uint64_t
 bench_recover_y51_fn(int inner_loops)
 {
     fp2_t A64, x64[BENCH_INPUTS];
-    fp2_51t A51, x51[BENCH_INPUTS], y;
+    fp2_vec_t A51, x51[BENCH_INPUTS], y;
     uint64_t local = 0;
     uint64_t start;
 
@@ -5778,7 +5779,7 @@ static uint64_t
 bench_recover_y64_from51_fn(int inner_loops)
 {
     fp2_t A64, x64[BENCH_INPUTS], x, y;
-    fp2_51t A51, x51[BENCH_INPUTS], y51;
+    fp2_vec_t A51, x51[BENCH_INPUTS], y51;
     uint64_t local = 0;
     uint64_t start;
 
@@ -5800,7 +5801,7 @@ static uint64_t
 bench_sqrt64_fn(int inner_loops)
 {
     fp2_t A64, x64[BENCH_INPUTS], rhs[BENCH_INPUTS], y;
-    fp2_51t A51, x51[BENCH_INPUTS];
+    fp2_vec_t A51, x51[BENCH_INPUTS];
     uint64_t local = 0;
     uint64_t start;
 
@@ -5824,7 +5825,7 @@ static uint64_t
 bench_sqrt51_fn(int inner_loops)
 {
     fp2_t A64, x64[BENCH_INPUTS];
-    fp2_51t A51, x51[BENCH_INPUTS], rhs[BENCH_INPUTS], y;
+    fp2_vec_t A51, x51[BENCH_INPUTS], rhs[BENCH_INPUTS], y;
     uint64_t local = 0;
     uint64_t start;
 
@@ -5892,10 +5893,10 @@ main(int argc, char **argv)
     return 0;
 }
 
-#include "fp2_51.h"
+#include "fpx.h"
 
 void
-bench_fp2_51_sqrt(fp2_51t *x)
+bench_fp2_51_sqrt(fp2_vec_t *x)
 {
     fp2_t a;
     fp2_51to64(&a, x);
@@ -5904,7 +5905,7 @@ bench_fp2_51_sqrt(fp2_51t *x)
 }
 
 void
-bench_recover_y51(fp2_51t *y, const fp2_51t *x, const fp2_51t *A)
+bench_recover_y51(fp2_vec_t *y, const fp2_vec_t *x, const fp2_vec_t *A)
 {
     fp2_t a, xx, r, t;
     fp2_51to64(&a, A);
@@ -5919,7 +5920,7 @@ bench_recover_y51(fp2_51t *y, const fp2_51t *x, const fp2_51t *A)
 }
 
 void
-bench_rhs51(fp2_51t *rhs, const fp2_51t *x, const fp2_51t *A)
+bench_rhs51(fp2_vec_t *rhs, const fp2_vec_t *x, const fp2_vec_t *A)
 {
     fp2_t a, xx, r, t;
     fp2_51to64(&a, A);
@@ -5933,7 +5934,7 @@ bench_rhs51(fp2_51t *rhs, const fp2_51t *x, const fp2_51t *A)
 }
 
 void
-bench_fp2_51_square(fp2_51t *out, const fp2_51t *in)
+bench_fp2_51_square(fp2_vec_t *out, const fp2_vec_t *in)
 {
     fp2_t a;
     fp2_51to64(&a, in);

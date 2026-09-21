@@ -13,10 +13,10 @@
 
 typedef struct xmul4_boundary_t {
     ec_point_51t slot_points[4];
-    fp2_51t eb_a24_x;
-    fp2_51t eb_a24_z;
-    fp2_51t eab_a24_x;
-    fp2_51t eab_a24_z;
+    fp2_vec_t eb_a24_x;
+    fp2_vec_t eb_a24_z;
+    fp2_vec_t eab_a24_x;
+    fp2_vec_t eab_a24_z;
     digit_t omega_scalar[NWORDS_ORDER];
     digit_t omega_inv_scalar[NWORDS_ORDER];
 } xmul4_boundary_t;
@@ -29,14 +29,14 @@ typedef struct xmul4_case_t {
 } xmul4_case_t;
 
 static void
-fp2_51to64_local(fp2_t *out, const fp2_51t *in)
+fp2_51to64_local(fp2_t *out, const fp2_vec_t *in)
 {
     mp_51to64(&out->re, &in->re);
     mp_51to64(&out->im, &in->im);
 }
 
 static int
-fp2_51_all_zero(const fp2_51t *a)
+fp2_vec_all_zero(const fp2_vec_t *a)
 {
     for (int i = 0; i < FP51_LIMBS; i++) {
         if (a->re[i] != 0 || a->im[i] != 0) {
@@ -49,7 +49,7 @@ fp2_51_all_zero(const fp2_51t *a)
 static int
 point51_all_zero(const ec_point_51t *p)
 {
-    return fp2_51_all_zero(&p->X) && fp2_51_all_zero(&p->Z);
+    return fp2_vec_all_zero(&p->X) && fp2_vec_all_zero(&p->Z);
 }
 
 static int
@@ -77,10 +77,10 @@ projective_point_equal(const ec_point_t *a, const ec_point_t *b)
 }
 
 static int
-a24_points_equal(const fp2_51t *x1,
-                 const fp2_51t *z1,
-                 const fp2_51t *x2,
-                 const fp2_51t *z2)
+a24_points_equal(const fp2_vec_t *x1,
+                 const fp2_vec_t *z1,
+                 const fp2_vec_t *x2,
+                 const fp2_vec_t *z2)
 {
     ec_point_t a;
     ec_point_t b;
@@ -263,10 +263,10 @@ capture_protocol_boundary(xmul4_boundary_t *boundary)
     boundary->slot_points[1] = pts[1];
     boundary->slot_points[2] = pts1[0];
     boundary->slot_points[3] = pts1[1];
-    memcpy(&boundary->eb_a24_x, &eb_a24.X, sizeof(fp2_51t));
-    memcpy(&boundary->eb_a24_z, &eb_a24.Z, sizeof(fp2_51t));
-    memcpy(&boundary->eab_a24_x, &eab_a24.X, sizeof(fp2_51t));
-    memcpy(&boundary->eab_a24_z, &eab_a24.Z, sizeof(fp2_51t));
+    memcpy(&boundary->eb_a24_x, &eb_a24.X, sizeof(fp2_vec_t));
+    memcpy(&boundary->eb_a24_z, &eb_a24.Z, sizeof(fp2_vec_t));
+    memcpy(&boundary->eab_a24_x, &eab_a24.X, sizeof(fp2_vec_t));
+    memcpy(&boundary->eab_a24_z, &eab_a24.Z, sizeof(fp2_vec_t));
 
     ibz_finalize(&modulus);
     ibz_finalize(&omega_inv);
@@ -280,13 +280,13 @@ validate_boundary(const xmul4_boundary_t *boundary, int report)
 {
     int ok = 1;
 
-    if (fp2_51_all_zero(&boundary->eb_a24_x) || fp2_51_all_zero(&boundary->eb_a24_z)) {
+    if (fp2_vec_all_zero(&boundary->eb_a24_x) || fp2_vec_all_zero(&boundary->eb_a24_z)) {
         if (report) {
             printf("XMUL4_PROTOCOL_BOUNDARY check=EB_A24_NONZERO status=FAIL\n");
         }
         ok = 0;
     }
-    if (fp2_51_all_zero(&boundary->eab_a24_x) || fp2_51_all_zero(&boundary->eab_a24_z)) {
+    if (fp2_vec_all_zero(&boundary->eab_a24_x) || fp2_vec_all_zero(&boundary->eab_a24_z)) {
         if (report) {
             printf("XMUL4_PROTOCOL_BOUNDARY check=EAB_A24_NONZERO status=FAIL\n");
         }

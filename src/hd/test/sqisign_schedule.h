@@ -1,7 +1,7 @@
 #ifndef SQISIGN_SCHEDULE_H
 #define SQISIGN_SCHEDULE_H
 
-#include <fp2_51.h>
+#include <fpx.h>
 
 /* Experimental Algorithm 9/10 schedules from SQIsign on ARM, p. 15.
  * Each word has four Fp2 slots. Slot j uses physical lanes re=6-2*j,
@@ -11,9 +11,9 @@
  * Coordinates are RADIX-51 Montgomery residues in [0,2p).
  * A has Fp2 slots [A0,A1,A0,A1], with normalized curve C=1.
  * inv3 holds 1/3 in all eight base-field lanes; one holds four Fp2 ones. */
-void VectorizedBatchedDBL(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp8_51 *tz,
-                            const fp8_51 *A);
-void VectorizedBatchedDBLW(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp8_51 *tz);
+void VectorizedBatchedDBL(fp8_t *out_xy, fp8_t *out_tz, const fp8_t *xy, const fp8_t *tz,
+                            const fp8_t *A);
+void VectorizedBatchedDBLW(fp8_t *out_xy, fp8_t *out_tz, const fp8_t *xy, const fp8_t *tz);
 
 /* All iteration wrappers consume and return Montgomery Jacobian points.
  * DBLIter repeats Algorithm 9. DBLWIter includes conversion to modified
@@ -23,11 +23,11 @@ void VectorizedBatchedDBLW(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, con
  * DBLIter ignores inv3 and one; all iterations share a common signature.
  * Exact out_xy==xy and out_tz==tz aliasing is supported.
  * The two output buffers must be distinct. */
-void VectorizedBatchedDBLIter(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp8_51 *tz,
-                            const fp8_51 *A, const fp8_51 *inv3, const fp8_51 *one, unsigned n);
-void VectorizedBatchedDBLWIter(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp8_51 *tz,
-                            const fp8_51 *A, const fp8_51 *inv3, const fp8_51 *one, unsigned n);
-void VectorizedBatchedDoubleIter(fp8_51 *out_xy, fp8_51 *out_tz, const fp8_51 *xy, const fp8_51 *tz,
-                            const fp8_51 *A, const fp8_51 *inv3, const fp8_51 *one, unsigned n);
+void VectorizedBatchedDBLIter(fp8_t *out_xy, fp8_t *out_tz, const fp8_t *xy, const fp8_t *tz,
+                            const fp8_t *A, const fp8_t *inv3, const fp8_t *one, unsigned n);
+void VectorizedBatchedDBLWIter(fp8_t *out_xy, fp8_t *out_tz, const fp8_t *xy, const fp8_t *tz,
+                            const fp8_t *A, const fp8_t *inv3, const fp8_t *one, unsigned n);
+void VectorizedBatchedDoubleIter(fp8_t *out_xy, fp8_t *out_tz, const fp8_t *xy, const fp8_t *tz,
+                            const fp8_t *A, const fp8_t *inv3, const fp8_t *one, unsigned n);
 
 #endif

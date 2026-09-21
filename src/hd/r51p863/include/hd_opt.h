@@ -1,7 +1,7 @@
 #ifndef HD_OPT_H
 #define HD_OPT_H
 
-#include "fp2_51.h"
+#include "fpx.h"
 #include <curve.h>
 #include <hd.h>
 #include <stddef.h>
@@ -96,9 +96,9 @@ typedef struct theta_point_2x51_t {
  *   P[THETA_4X_XY] channels 7..0 = x0, y0, x1, y1, x2, y2, x3, y3
  *   P[THETA_4X_ZT] channels 7..0 = z0, t0, z1, t1, z2, t2, z3, t3
  *
- * Theta point 4x2x1w temporary view: fp8_51 P[THETA_COORDS]
+ * Theta point 4x2x1w temporary view: fp8_t P[THETA_COORDS]
  *   P[THETA_COORD_X/Y/Z/T] stores one coordinate for four points.
- *   Each fp8_51 uses channels 7..0 =
+ *   Each fp8_t uses channels 7..0 =
  *     p0.im, p0.re, p1.im, p1.re, p2.im, p2.re, p3.im, p3.re
  *
  * Theta point 8x temporary view: vfp2_t P[THETA_COORDS]
@@ -144,8 +144,8 @@ typedef struct theta_chain_eval_point_51t {
 } theta_chain_eval_point_51t;
 
 typedef struct theta_chain_gluing_trace_51t {
-    fp8_51 first_top_X;
-    fp8_51 first_top_Z;
+    fp8_t first_top_X;
+    fp8_t first_top_Z;
     vfp2_t first_N4[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS];
     theta_point_2x51_t first_squared_theta;
     int first_zero_idx;
@@ -176,36 +176,36 @@ void gluing_eval_special_2x(theta_point_2x51_t *out,
                             const theta_point_2x51_t *I,
                             const vfp2_t N[THETA_MATRIX_COLUMNS]);
 void gluing_eval_components_2x(theta_point_2x51_t *out,
-                                const fp8_51 *add_u,
-                                const fp8_51 *add_v,
-                                const fp8_51 *add_w,
+                                const fp8_t *add_u,
+                                const fp8_t *add_v,
+                                const fp8_t *add_w,
                                 const vfp2_t *yyxx,
                                 const vfp2_t N[THETA_MATRIX_COLUMNS]);
 void gluing_eval_components_sqisign_2x(theta_point_2x51_t *out,
-                                       const fp8_51 *add_u,
-                                       const fp8_51 *add_v,
-                                       const fp8_51 *add_w,
+                                       const fp8_t *add_u,
+                                       const fp8_t *add_v,
+                                       const fp8_t *add_w,
                                        const vfp2_t *yyxx,
                          const vfp2_t N[THETA_MATRIX_COLUMNS]);
 void gluing_eval_2x(theta_point_2x51_t *out,
-                    const fp8_51 *PX,
-                    const fp8_51 *PY,
-                    const fp8_51 *PZ,
-                    const fp8_51 *QX,
-                    const fp8_51 *QY,
-                    const fp8_51 *QZ,
-                    const fp8_51 *A,
+                    const fp8_t *PX,
+                    const fp8_t *PY,
+                    const fp8_t *PZ,
+                    const fp8_t *QX,
+                    const fp8_t *QY,
+                    const fp8_t *QZ,
+                    const fp8_t *A,
                     const vfp2_t *yyxx,
                     const vfp2_t N[THETA_MATRIX_COLUMNS]);
 // SQIsign-on-ARM Algorithm 13, including shared Algorithm 11 components.
 void VectorizedBatchedGluingEvalBasis(theta_point_2x51_t *out,
-                            const fp8_51 *PX,
-                            const fp8_51 *PY,
-                            const fp8_51 *PZ,
-                            const fp8_51 *QX,
-                            const fp8_51 *QY,
-                            const fp8_51 *QZ,
-                            const fp8_51 *A,
+                            const fp8_t *PX,
+                            const fp8_t *PY,
+                            const fp8_t *PZ,
+                            const fp8_t *QX,
+                            const fp8_t *QY,
+                            const fp8_t *QZ,
+                            const fp8_t *A,
                             const vfp2_t *yyxx,
                             const vfp2_t N[THETA_MATRIX_COLUMNS]);
 void gluing_product_to_theta_4x(vfp2_t out[THETA_POINT_4X_WORDS],
@@ -216,71 +216,71 @@ void gluing_product_to_theta_4x_lazy(vfp2_t out[THETA_POINT_4X_WORDS],
                                      const vfp2_t N[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS]);
 // Writes N[col] lanes 7..0 = M0j|M1j|M2j|M3j repeated for two points.
 void changeofbasis_1x8x1x1w(vfp2_t out[THETA_MATRIX_COLUMNS],
-                         const fp8_51 *K8X,
-                         const fp8_51 *K8Z,
-                         const fp8_51 *A24,
-                         const fp8_51 *C24);
-void jac_addcomponents_4x2x1w(fp8_51 *U,
-                              fp8_51 *V,
-                              fp8_51 *W,
-                              const fp8_51 *PX,
-                              const fp8_51 *PY,
-                              const fp8_51 *PZ,
-                              const fp8_51 *QX,
-                              const fp8_51 *QY,
-                              const fp8_51 *QZ,
-                              const fp8_51 *A);
+                         const fp8_t *K8X,
+                         const fp8_t *K8Z,
+                         const fp8_t *A24,
+                         const fp8_t *C24);
+void jac_addcomponents_4x2x1w(fp8_t *U,
+                              fp8_t *V,
+                              fp8_t *W,
+                              const fp8_t *PX,
+                              const fp8_t *PY,
+                              const fp8_t *PZ,
+                              const fp8_t *QX,
+                              const fp8_t *QY,
+                              const fp8_t *QZ,
+                              const fp8_t *A);
 void theta_dbl_2x(theta_point_2x51_t *out,
                   const theta_point_2x51_t *P,
                   const vfp2_t *dual_products,
                   const vfp2_t *null_products);
 void theta_precomp_1x8x1x1w(vfp2_t *out,
                             const theta_point_2x51_t *A);
-void theta_precomp_1x4x2x1w(fp8_51 *null_products,
-                            fp8_51 *dual_products,
-                            const fp8_51 *A);
-void theta_precomp_1x4x2x1w_3m1s(fp8_51 *null_products,
-                                 fp8_51 *dual_products,
-                                 const fp8_51 *A);
+void theta_precomp_1x4x2x1w(fp8_t *null_products,
+                            fp8_t *dual_products,
+                            const fp8_t *A);
+void theta_precomp_1x4x2x1w_3m1s(fp8_t *null_products,
+                                 fp8_t *dual_products,
+                                 const fp8_t *A);
 // Convert one product theta-null point 0_A = V(x,y,z,t) into
 // V(A1,C1,A2,C2) for the two Montgomery product factors.
-void theta_to_product_1x4x2x1w(fp8_51 *out, const fp8_51 *A);
+void theta_to_product_1x4x2x1w(fp8_t *out, const fp8_t *A);
 void theta_product_point_to_montgomery_2x(vfp2_t *out,
                                           const theta_point_2x51_t *P,
                                           const theta_point_2x51_t *A);
 void theta_product_point_to_montgomery_4x(vfp2_t out[THETA_MONT_4X_WORDS],
                                           const vfp2_t P[THETA_POINT_4X_WORDS],
                                           const vfp2_t A[THETA_POINT_4X_WORDS]);
-void theta_product_point_to_montgomery_4x2x1w(fp8_51 out[THETA_MONT_COORDS],
-                                              const fp8_51 P[THETA_COORDS],
-                                              const fp8_51 A[THETA_COORDS]);
-void theta_product_point_to_montgomery_4x2x1w_lazy(fp8_51 out[THETA_MONT_COORDS],
-                                                   const fp8_51 P[THETA_COORDS],
-                                                   const fp8_51 A[THETA_COORDS]);
+void theta_product_point_to_montgomery_4x2x1w(fp8_t out[THETA_MONT_COORDS],
+                                              const fp8_t P[THETA_COORDS],
+                                              const fp8_t A[THETA_COORDS]);
+void theta_product_point_to_montgomery_4x2x1w_lazy(fp8_t out[THETA_MONT_COORDS],
+                                                   const fp8_t P[THETA_COORDS],
+                                                   const fp8_t A[THETA_COORDS]);
 void theta_product_point_to_montgomery_8x(vfp2_t out[THETA_MONT_COORDS],
                                           const vfp2_t P[THETA_COORDS],
                                           const vfp2_t A[THETA_COORDS]);
 int theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
-                          fp8_51 *out_curve,
-                          const fp8_51 *kernel_X,
-                          const fp8_51 *kernel_Z,
-                          const fp8_51 *A24,
-                          const fp8_51 *C24,
-                          const fp8_51 *A_lift,
-                          const fp8_51 *xP,
-                          const fp8_51 *yP,
+                          fp8_t *out_curve,
+                          const fp8_t *kernel_X,
+                          const fp8_t *kernel_Z,
+                          const fp8_t *A24,
+                          const fp8_t *C24,
+                          const fp8_t *A_lift,
+                          const fp8_t *xP,
+                          const fp8_t *yP,
                           const theta_chain_eval_point_51t eval[6],
                           int e,
                           const int *strategy);
 int gluingisogeny(theta_chain_handoff_51t *handoff,
                   theta_chain_gluing_trace_51t *trace,
-                                     const fp8_51 *kernel_X,
-                                     const fp8_51 *kernel_Z,
-                                     const fp8_51 *A24,
-                                     const fp8_51 *C24,
-                                     const fp8_51 *A_lift,
-                                     const fp8_51 *xP,
-                                     const fp8_51 *yP,
+                                     const fp8_t *kernel_X,
+                                     const fp8_t *kernel_Z,
+                                     const fp8_t *A24,
+                                     const fp8_t *C24,
+                                     const fp8_t *A_lift,
+                                     const fp8_t *xP,
+                                     const fp8_t *yP,
                                      const theta_chain_eval_point_51t eval[6],
                                      int e,
                                      const int *strategy);
@@ -295,7 +295,7 @@ void generic_codomain_8torsion1x4x2x1w(theta_point_2x51_t *out,
                                           int bool1,
                                           int bool2,
                                           theta_point_2x51_t *I2,
-                                          fp8_51 *A4);
+                                          fp8_t *A4);
 // Compute the ten splitting-index zero-test candidates for one theta-null point.
 // C0 channels 7..0 = U00 | U10 | U20 | U30 | 2U01 | 2U21 | 2U02 | 2U12.
 // C1 channels 7..6 = 2U03 | 2U33; lower lanes are unused.

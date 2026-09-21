@@ -10,15 +10,15 @@
 #include <string.h>
 
 #if FP51_LIMBS == 9
-#include <fp431_vec.h>
+#include <fpx.h>
 #define BACKEND_NAME "r51p431"
 #define STACK_XDBL xDBL_4x1x2x1w
 #elif FP51_LIMBS == 13
-#include <fp648_vec.h>
+#include <fpx.h>
 #define BACKEND_NAME "r51p648"
 #define STACK_XDBL xDBL_4x2x1x1w
 #elif FP51_LIMBS == 17
-#include <fp863_vec.h>
+#include <fpx.h>
 #define BACKEND_NAME "r51p863"
 #define STACK_XDBL xDBL_4x1x2x1w
 #else
@@ -31,15 +31,15 @@ extern const ec_curve_t CURVE_E0;
 enum { LANES = 4, STACK_CAPACITY = POWER_OF_2 + 1 };
 
 typedef struct {
-    fp8_51 X, Y, Z;
+    fp8_t X, Y, Z;
 } packed_jacobian_t;
 
 typedef struct {
     const char *name;
     ec_curve_t curve[LANES];
     jac_point_t affine[LANES];
-    fp2_51t x[LANES], y[LANES], one[LANES], A[LANES];
-    fp2_51t A24[LANES], C24[LANES];
+    fp2_vec_t x[LANES], y[LANES], one[LANES], A[LANES];
+    fp2_vec_t A24[LANES], C24[LANES];
 } fixture_t;
 
 static volatile uint64_t bench_sink;
@@ -53,7 +53,7 @@ set_small_pair(fp2_t *out, unsigned re, unsigned im)
 
 /* Match the production 4x2x1w ABI: point 0 occupies physical lanes 6/7. */
 static void
-pack4(fp8_51 *out, const fp2_51t values[LANES])
+pack4(fp8_t *out, const fp2_vec_t values[LANES])
 {
     for (int limb = 0; limb < FP51_LIMBS; limb++) {
         out->limb[limb] = _mm512_set_epi64(
@@ -65,9 +65,9 @@ pack4(fp8_51 *out, const fp2_51t values[LANES])
 }
 
 static void
-unpack4(fp2_t out[LANES], const fp8_51 *in)
+unpack4(fp2_t out[LANES], const fp8_t *in)
 {
-    fp2_51t values[LANES];
+    fp2_vec_t values[LANES];
     for (int limb = 0; limb < FP51_LIMBS; limb++) {
         uint64_t words[8];
         _mm512_storeu_si512(words, in->limb[limb]);
@@ -84,7 +84,7 @@ unpack4(fp2_t out[LANES], const fp8_51 *in)
 static void
 pack_jacobian(packed_jacobian_t *out, const jac_point_t points[LANES])
 {
-    fp2_51t x[LANES], y[LANES], z[LANES];
+    fp2_vec_t x[LANES], y[LANES], z[LANES];
     for (int lane = 0; lane < LANES; lane++) {
         fp2_64to51(&x[lane], &points[lane].x);
         fp2_64to51(&y[lane], &points[lane].y);
@@ -198,7 +198,7 @@ rescale_points(jac_point_t out[LANES], const fixture_t *fixture, unsigned round)
 }
 
 static void
-to_pairs(fp8_51 xy[2], fp8_51 tz[2], const packed_jacobian_t *in)
+to_pairs(fp8_t xy[2], fp8_t tz[2], const packed_jacobian_t *in)
 {
     const __m512i xy0 = _mm512_set_epi64(7, 6, 15, 14, 5, 4, 13, 12);
     const __m512i xy1 = _mm512_set_epi64(3, 2, 11, 10, 1, 0, 9, 8);
@@ -213,7 +213,7 @@ to_pairs(fp8_51 xy[2], fp8_51 tz[2], const packed_jacobian_t *in)
 }
 
 static void
-from_pairs(packed_jacobian_t *out, const fp8_51 xy[2], const fp8_51 tz[2])
+from_pairs(packed_jacobian_t *out, const fp8_t xy[2], const fp8_t tz[2])
 {
     const __m512i x = _mm512_set_epi64(7, 6, 3, 2, 15, 14, 11, 10);
     const __m512i yz = _mm512_set_epi64(5, 4, 1, 0, 13, 12, 9, 8);
@@ -224,14 +224,14 @@ from_pairs(packed_jacobian_t *out, const fp8_51 xy[2], const fp8_51 tz[2])
     }
 }
 
-typedef void (*double_iter_fn)(fp8_51 *, fp8_51 *, const fp8_51 *, const fp8_51 *,
-                               const fp8_51 *, const fp8_51 *, const fp8_51 *, unsigned);
+typedef void (*double_iter_fn)(fp8_t *, fp8_t *, const fp8_t *, const fp8_t *,
+                               const fp8_t *, const fp8_t *, const fp8_t *, unsigned);
 
 static void
-init_curves(fp8_51 A[2], fp8_51 *inv3, fp8_51 *one, const fixture_t *fixture)
+init_curves(fp8_t A[2], fp8_t *inv3, fp8_t *one, const fixture_t *fixture)
 {
     fp2_t three;
-    fp2_51t third;
+    fp2_vec_t third;
     fp2_set_zero(&three);
     fp_set_small(&three.re, 3);
     fp_inv(&three.re);
@@ -241,7 +241,7 @@ init_curves(fp8_51 A[2], fp8_51 *inv3, fp8_51 *one, const fixture_t *fixture)
         one->limb[i] = VSET(0, R51[i], 0, R51[i], 0, R51[i], 0, R51[i]);
     }
     for (int p = 0; p < 2; ++p) {
-        const fp2_51t values[4] = {
+        const fp2_vec_t values[4] = {
             fixture->A[2*p], fixture->A[2*p+1], fixture->A[2*p], fixture->A[2*p+1]
         };
         pack4(&A[p], values);
@@ -250,7 +250,7 @@ init_curves(fp8_51 A[2], fp8_51 *inv3, fp8_51 *one, const fixture_t *fixture)
 
 /* Use a+p for each base-field value, retaining normalized limbs and [0,2p). */
 static void
-add_modulus_representative(fp8_51 *value)
+add_modulus_representative(fp8_t *value)
 {
     uint64_t words[FP51_LIMBS][8];
     for (int limb = 0; limb < FP51_LIMBS; limb++) {
@@ -296,10 +296,10 @@ check_doubling(const fixture_t *fixture)
         const unsigned scale = scenario < 3 ? scenario : 1;
         const int special = scenario >= 4;
         const int dirty = scenario == 3 || scenario == 5;
-        fp8_51 curve_A[2], inv3, one;
+        fp8_t curve_A[2], inv3, one;
         jac_point_t input[LANES];
         packed_jacobian_t packed, output;
-        fp8_51 xy[2], tz[2];
+        fp8_t xy[2], tz[2];
         init_curves(curve_A, &inv3, &one, fixture);
         rescale_points(input, fixture, scale);
         if (special) {
@@ -339,8 +339,8 @@ check_doubling(const fixture_t *fixture)
             }
             for (size_t method = 0; method < sizeof(methods) / sizeof(methods[0]); method++) {
                 for (int alias = 0; alias < 2; alias++) {
-                    fp8_51 result_xy[2] = { xy[0], xy[1] };
-                    fp8_51 result_tz[2] = { tz[0], tz[1] };
+                    fp8_t result_xy[2] = { xy[0], xy[1] };
+                    fp8_t result_tz[2] = { tz[0], tz[1] };
                     for (int p = 0; p < 2; p++) {
                         methods[method](&result_xy[p], &result_tz[p],
                                         alias ? &result_xy[p] : &xy[p],
@@ -361,9 +361,9 @@ check_doubling(const fixture_t *fixture)
 }
 
 static void
-pack_xz(fp8_51 *X, fp8_51 *Z, const jac_point_t points[LANES])
+pack_xz(fp8_t *X, fp8_t *Z, const jac_point_t points[LANES])
 {
-    fp2_51t x[LANES], z[LANES];
+    fp2_vec_t x[LANES], z[LANES];
     for (int lane = 0; lane < LANES; lane++) {
         fp2_t z2;
         fp2_sqr(&z2, &points[lane].z);
@@ -375,7 +375,7 @@ pack_xz(fp8_51 *X, fp8_51 *Z, const jac_point_t points[LANES])
 }
 
 static int
-compare_xz(const char *label, const fp8_51 *X, const fp8_51 *Z,
+compare_xz(const char *label, const fp8_t *X, const fp8_t *Z,
            const jac_point_t want[LANES], int index)
 {
     fp2_t x[LANES], z[LANES];
@@ -401,7 +401,7 @@ check_production_doubling(const fixture_t *fixture)
 {
     for (int dirty = 0; dirty < 2; dirty++) {
         jac_point_t points[LANES], next[LANES], doubled[LANES], added[LANES];
-        fp8_51 X, Z, Xnext, Znext, XD, ZD, A24, C24;
+        fp8_t X, Z, Xnext, Znext, XD, ZD, A24, C24;
         rescale_points(points, fixture, 2);
         for (int lane = 0; lane < LANES; lane++) {
             DBL(&next[lane], &points[lane], &fixture->curve[lane]);
@@ -423,7 +423,7 @@ check_production_doubling(const fixture_t *fixture)
             add_modulus_representative(&C24);
         }
         for (int alias = 0; alias < 2; alias++) {
-            fp8_51 outX = X, outZ = Z;
+            fp8_t outX = X, outZ = Z;
             STACK_XDBL(&outX, &outZ, alias ? &outX : &X, alias ? &outZ : &Z, &A24, &C24);
             if (!compare_xz("production xDBL", &outX, &outZ, next, dirty)) {
                 fprintf(stderr, "fixture=%s alias=%d dirty=%d\n", fixture->name, alias, dirty);
@@ -459,10 +459,10 @@ typedef struct {
     const char *strategy_name;
     const int *strategy;
     unsigned segments, doublings, e;
-    fp8_51 A, A24, C24;
-    fp8_51 kernel_X, kernel_Z;
+    fp8_t A, A24, C24;
+    fp8_t kernel_X, kernel_Z;
     packed_jacobian_t seed;
-    fp8_51 curve_A[2], inv3, one;
+    fp8_t curve_A[2], inv3, one;
 } stack_job_t;
 
 static int
@@ -508,9 +508,9 @@ prepare_job(stack_job_t *job, const fixture_t *fixture, const char *name,
 static void
 run_poke_stack(packed_jacobian_t out[STACK_CAPACITY], const stack_job_t *job)
 {
-    fp8_51 X[STACK_CAPACITY], Z[STACK_CAPACITY];
-    fp8_51 Xnext[STACK_CAPACITY], Znext[STACK_CAPACITY];
-    fp8_51 xP, yP;
+    fp8_t X[STACK_CAPACITY], Z[STACK_CAPACITY];
+    fp8_t Xnext[STACK_CAPACITY], Znext[STACK_CAPACITY];
+    fp8_t xP, yP;
     xP = job->seed.X;
     yP = job->seed.Y;
     X[0] = job->kernel_X;
@@ -537,7 +537,7 @@ static void
 run_sqisign_stack(packed_jacobian_t out[STACK_CAPACITY], const stack_job_t *job,
                   double_iter_fn method)
 {
-    fp8_51 xy[STACK_CAPACITY][2], tz[STACK_CAPACITY][2];
+    fp8_t xy[STACK_CAPACITY][2], tz[STACK_CAPACITY][2];
     to_pairs(xy[0], tz[0], &job->seed);
     for (unsigned slot = 1; slot <= job->segments; slot++) {
         for (int pair = 0; pair < 2; pair++) {

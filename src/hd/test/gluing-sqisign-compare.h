@@ -3,7 +3,7 @@
 #define HD_GLUING_SQISIGN_COMPARE_H
 
 typedef struct {
-    fp8_51 PX, PY, PZ, QX, QY, QZ, A, U, V, W;
+    fp8_t PX, PY, PZ, QX, QY, QZ, A, U, V, W;
     vfp2_t yyxx, N[THETA_MATRIX_COLUMNS];
 } gluing_compare_inputs_t;
 
@@ -21,11 +21,11 @@ gluing_compare_rescale(jac_point_t *P, unsigned seed)
 
 /* Exercise the advertised [0,2p) input contract with representatives in [p,2p). */
 static void
-gluing_compare_add_p(fp8_51 *a)
+gluing_compare_add_p(fp8_t *a)
 {
     uint64_t limbs[FP51_LIMBS][8];
     for (int lane = 0; lane < 8; lane++) {
-        fp51_t value, reduced;
+        fp_vec_t value, reduced;
         uint64_t carry = 0;
         get_channel_8x1w(value, a, lane);
         fp51_normalize_lazy_local(reduced, value);
@@ -73,7 +73,7 @@ make_gluing_compare_inputs(gluing_compare_inputs_t *in,
                             &in->PX, &in->PY, &in->PZ,
                             &in->QX, &in->QY, &in->QZ, &in->A);
     if (round & 1) {
-        fp8_51 *packed[] = { &in->PX, &in->PY, &in->PZ,
+        fp8_t *packed[] = { &in->PX, &in->PY, &in->PZ,
             &in->QX, &in->QY, &in->QZ, &in->A, &in->U, &in->V, &in->W,
             &in->yyxx.re, &in->yyxx.im };
         for (size_t i = 0; i < sizeof(packed) / sizeof(packed[0]); i++) {
@@ -118,11 +118,11 @@ check_VectorizedBatchedGluingEvalBasis(void)
 }
 
 typedef void (*gluing_compare_core_fn)(theta_point_2x51_t *,
-    const fp8_51 *, const fp8_51 *, const fp8_51 *, const vfp2_t *, const vfp2_t *);
+    const fp8_t *, const fp8_t *, const fp8_t *, const vfp2_t *, const vfp2_t *);
 typedef void (*gluing_compare_full_fn)(theta_point_2x51_t *,
-    const fp8_51 *, const fp8_51 *, const fp8_51 *,
-    const fp8_51 *, const fp8_51 *, const fp8_51 *,
-    const fp8_51 *, const vfp2_t *, const vfp2_t *);
+    const fp8_t *, const fp8_t *, const fp8_t *,
+    const fp8_t *, const fp8_t *, const fp8_t *,
+    const fp8_t *, const vfp2_t *, const vfp2_t *);
 
 static uint64_t
 gluing_compare_time_core(gluing_compare_core_fn fn, const gluing_compare_inputs_t *in)

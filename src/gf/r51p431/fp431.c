@@ -1,4 +1,4 @@
-#include "fp431_r51_vec.h"
+#include "fpx.h"
 
 #include <stdint.h>
 
@@ -7,44 +7,7 @@
  * ============================================================================ */
 
 void
-fp8_51_load(fp8_51 *r, const uint64_t a[FP51_LIMBS])
-{
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        r->limb[i] = VSET1((long long)a[i]);
-    }
-}
-
-void
-fp8_51_pack(fp8_51 *r, const fp51_t arr[8])
-{
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        r->limb[i] = VSET(
-            (long long)(arr[7][i] & FP51_MASK),
-            (long long)(arr[6][i] & FP51_MASK),
-            (long long)(arr[5][i] & FP51_MASK),
-            (long long)(arr[4][i] & FP51_MASK),
-            (long long)(arr[3][i] & FP51_MASK),
-            (long long)(arr[2][i] & FP51_MASK),
-            (long long)(arr[1][i] & FP51_MASK),
-            (long long)(arr[0][i] & FP51_MASK));
-    }
-}
-
-void
-fp8_51_unpack(fp51_t arr[8], const fp8_51 *a)
-{
-    uint64_t temp[8];
-
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        _mm512_storeu_si512((__m512i *)temp, a->limb[i]);
-        for (int j = 0; j < 8; j++) {
-            arr[j][i] = temp[j];
-        }
-    }
-}
-
-void
-fp8_51_product(__m512i z[19], const fp8_51 *a, const fp8_51 *b)
+fp8_mul_product(__m512i z[19], const fp8_t *a, const fp8_t *b)
 {
     #pragma unroll
     for (int i = 0; i < 19; i++) {
@@ -62,39 +25,7 @@ fp8_51_product(__m512i z[19], const fp8_51 *a, const fp8_51 *b)
 }
 
 void
-fp8_51_prod_norm(__m512i z[19])
-{
-    __m512i c, smask;
-
-    #pragma unroll
-    for (int i = 0; i < 18; i++) {
-        c = VSRA(z[i], FP51_RADIX);
-        z[i] = VAND(z[i], FP51_VEC_MASK);
-        z[i + 1] = VADD(z[i + 1], c);
-    }
-
-    smask = VSRA(z[18], 63);
-    z[9] = VADD(z[9], VAND(VSET1(P51[0]), smask));
-    z[10] = VADD(z[10], VAND(VSET1(P51[1]), smask));
-    z[11] = VADD(z[11], VAND(VSET1(P51[2]), smask));
-    z[12] = VADD(z[12], VAND(VSET1(P51[3]), smask));
-    z[13] = VADD(z[13], VAND(VSET1(P51[4]), smask));
-    z[14] = VADD(z[14], VAND(VSET1(P51[5]), smask));
-    z[15] = VADD(z[15], VAND(VSET1(P51[6]), smask));
-    z[16] = VADD(z[16], VAND(VSET1(P51[7]), smask));
-    z[17] = VADD(z[17], VAND(VSET1(P51[8]), smask));
-
-    #pragma unroll
-    for (int i = 9; i < 18; i++) {
-        c = VSHR(z[i], FP51_RADIX);
-        z[i] = VAND(z[i], FP51_VEC_MASK);
-        z[i + 1] = VADD(z[i + 1], c);
-    }
-    z[18] = VAND(z[18], FP51_VEC_MASK);
-}
-
-void
-fp8_51_mul(fp8_51 *r, const fp8_51 *a, const fp8_51 *b)
+fp8_montgomery_mul(fp8_t *r, const fp8_t *a, const fp8_t *b)
 {
     const __m512i a0 = a->limb[0], a1 = a->limb[1], a2 = a->limb[2];
     const __m512i a3 = a->limb[3], a4 = a->limb[4], a5 = a->limb[5];
@@ -117,11 +48,6 @@ fp8_51_mul(fp8_51 *r, const fp8_51 *a, const fp8_51 *b)
     const __m512i pc4 = VSET1(P51[6]),     pc5 = VSET1(P51[7]);
     const __m512i pc6 = VSET1(P51[8]);
 
-    /*
-     * AVXSIKE-style product window.  The low product coefficients needed for
-     * u0..u8 are built first; high halves stay in h* and are added only when
-     * the fold/carry schedule reaches that limb.
-     */
     z0 = VMACLO(z0, a0, b0);  h1 = VMACHI(h1, a0, b0);
 
     z1 = VMACLO(z1, a0, b1);  h2 = VMACHI(h2, a0, b1);
@@ -356,121 +282,7 @@ fp8_51_mul(fp8_51 *r, const fp8_51 *a, const fp8_51 *b)
 }
 
 void
-fp8_51_sqr_product(__m512i z[19], const fp8_51 *a)
-{
-    __m512i ad[FP51_LIMBS];
-    __m512i t0, t1;
-
-    z[0] = VZERO; z[1] = VZERO; z[2] = VZERO;
-    z[3] = VZERO; z[4] = VZERO; z[5] = VZERO;
-    z[6] = VZERO; z[7] = VZERO; z[8] = VZERO;
-    z[9] = VZERO; z[10] = VZERO;z[11] = VZERO;
-    z[12] = VZERO;z[13] = VZERO; z[14] = VZERO;
-    z[15] = VZERO;z[16] = VZERO; z[17] = VZERO;
-    z[18] = VZERO;
-
-    ad[0] = a->limb[0]; ad[1] = a->limb[1]; ad[2] = a->limb[2];
-    ad[3] = a->limb[3]; ad[4] = a->limb[4]; ad[5] = a->limb[5];
-    ad[6] = a->limb[6]; ad[7] = a->limb[7]; ad[8] = a->limb[8];
-
-    /*
-     * Logical square product.  Diagonal terms contribute once; off-diagonal
-     * terms contribute twice.  Paired rows keep low/high madd52 halves and the
-     * doubled low/high accumulations adjacent.
-     */
-    z[0] = VMACLO(z[0], ad[0], ad[0]);  z[1] = VMACHI51(z[1], ad[0], ad[0]);
-    t0 = VMACLO(VZERO, ad[0], ad[1]);  t1 = VMACHI51(VZERO, ad[0], ad[1]);
-    z[1] = VADD(z[1], VADD(t0, t0));  z[2] = VADD(z[2], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[0], ad[2]);  t1 = VMACHI51(VZERO, ad[0], ad[2]);
-    z[2] = VADD(z[2], VADD(t0, t0));  z[3] = VADD(z[3], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[0], ad[3]);  t1 = VMACHI51(VZERO, ad[0], ad[3]);
-    z[3] = VADD(z[3], VADD(t0, t0));  z[4] = VADD(z[4], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[0], ad[4]);  t1 = VMACHI51(VZERO, ad[0], ad[4]);
-    z[4] = VADD(z[4], VADD(t0, t0));  z[5] = VADD(z[5], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[0], ad[5]);  t1 = VMACHI51(VZERO, ad[0], ad[5]);
-    z[5] = VADD(z[5], VADD(t0, t0));  z[6] = VADD(z[6], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[0], ad[6]);  t1 = VMACHI51(VZERO, ad[0], ad[6]);
-    z[6] = VADD(z[6], VADD(t0, t0));  z[7] = VADD(z[7], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[0], ad[7]);  t1 = VMACHI51(VZERO, ad[0], ad[7]);
-    z[7] = VADD(z[7], VADD(t0, t0));  z[8] = VADD(z[8], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[0], ad[8]);  t1 = VMACHI51(VZERO, ad[0], ad[8]);
-    z[8] = VADD(z[8], VADD(t0, t0));  z[9] = VADD(z[9], VADD(t1, t1));
-
-    z[2] = VMACLO(z[2], ad[1], ad[1]);  z[3] = VMACHI51(z[3], ad[1], ad[1]);
-    t0 = VMACLO(VZERO, ad[1], ad[2]);  t1 = VMACHI51(VZERO, ad[1], ad[2]);
-    z[3] = VADD(z[3], VADD(t0, t0));  z[4] = VADD(z[4], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[1], ad[3]);  t1 = VMACHI51(VZERO, ad[1], ad[3]);
-    z[4] = VADD(z[4], VADD(t0, t0));  z[5] = VADD(z[5], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[1], ad[4]);  t1 = VMACHI51(VZERO, ad[1], ad[4]);
-    z[5] = VADD(z[5], VADD(t0, t0));  z[6] = VADD(z[6], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[1], ad[5]);  t1 = VMACHI51(VZERO, ad[1], ad[5]);
-    z[6] = VADD(z[6], VADD(t0, t0));  z[7] = VADD(z[7], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[1], ad[6]);  t1 = VMACHI51(VZERO, ad[1], ad[6]);
-    z[7] = VADD(z[7], VADD(t0, t0));  z[8] = VADD(z[8], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[1], ad[7]);  t1 = VMACHI51(VZERO, ad[1], ad[7]);
-    z[8] = VADD(z[8], VADD(t0, t0));  z[9] = VADD(z[9], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[1], ad[8]);  t1 = VMACHI51(VZERO, ad[1], ad[8]);
-    z[9] = VADD(z[9], VADD(t0, t0));  z[10] = VADD(z[10], VADD(t1, t1));
-
-    z[4] = VMACLO(z[4], ad[2], ad[2]);  z[5] = VMACHI51(z[5], ad[2], ad[2]);
-    t0 = VMACLO(VZERO, ad[2], ad[3]);  t1 = VMACHI51(VZERO, ad[2], ad[3]);
-    z[5] = VADD(z[5], VADD(t0, t0));  z[6] = VADD(z[6], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[2], ad[4]);  t1 = VMACHI51(VZERO, ad[2], ad[4]);
-    z[6] = VADD(z[6], VADD(t0, t0));  z[7] = VADD(z[7], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[2], ad[5]);  t1 = VMACHI51(VZERO, ad[2], ad[5]);
-    z[7] = VADD(z[7], VADD(t0, t0));  z[8] = VADD(z[8], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[2], ad[6]);  t1 = VMACHI51(VZERO, ad[2], ad[6]);
-    z[8] = VADD(z[8], VADD(t0, t0));  z[9] = VADD(z[9], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[2], ad[7]);  t1 = VMACHI51(VZERO, ad[2], ad[7]);
-    z[9] = VADD(z[9], VADD(t0, t0));  z[10] = VADD(z[10], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[2], ad[8]);  t1 = VMACHI51(VZERO, ad[2], ad[8]);
-    z[10] = VADD(z[10], VADD(t0, t0));  z[11] = VADD(z[11], VADD(t1, t1));
-
-    z[6] = VMACLO(z[6], ad[3], ad[3]);  z[7] = VMACHI51(z[7], ad[3], ad[3]);
-    t0 = VMACLO(VZERO, ad[3], ad[4]);  t1 = VMACHI51(VZERO, ad[3], ad[4]);
-    z[7] = VADD(z[7], VADD(t0, t0));  z[8] = VADD(z[8], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[3], ad[5]);  t1 = VMACHI51(VZERO, ad[3], ad[5]);
-    z[8] = VADD(z[8], VADD(t0, t0));  z[9] = VADD(z[9], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[3], ad[6]);  t1 = VMACHI51(VZERO, ad[3], ad[6]);
-    z[9] = VADD(z[9], VADD(t0, t0));  z[10] = VADD(z[10], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[3], ad[7]);  t1 = VMACHI51(VZERO, ad[3], ad[7]);
-    z[10] = VADD(z[10], VADD(t0, t0));  z[11] = VADD(z[11], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[3], ad[8]);  t1 = VMACHI51(VZERO, ad[3], ad[8]);
-    z[11] = VADD(z[11], VADD(t0, t0));  z[12] = VADD(z[12], VADD(t1, t1));
-
-    z[8] = VMACLO(z[8], ad[4], ad[4]);  z[9] = VMACHI51(z[9], ad[4], ad[4]);
-    t0 = VMACLO(VZERO, ad[4], ad[5]);  t1 = VMACHI51(VZERO, ad[4], ad[5]);
-    z[9] = VADD(z[9], VADD(t0, t0));  z[10] = VADD(z[10], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[4], ad[6]);  t1 = VMACHI51(VZERO, ad[4], ad[6]);
-    z[10] = VADD(z[10], VADD(t0, t0));  z[11] = VADD(z[11], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[4], ad[7]);  t1 = VMACHI51(VZERO, ad[4], ad[7]);
-    z[11] = VADD(z[11], VADD(t0, t0));  z[12] = VADD(z[12], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[4], ad[8]);  t1 = VMACHI51(VZERO, ad[4], ad[8]);
-    z[12] = VADD(z[12], VADD(t0, t0));  z[13] = VADD(z[13], VADD(t1, t1));
-
-    z[10] = VMACLO(z[10], ad[5], ad[5]);  z[11] = VMACHI51(z[11], ad[5], ad[5]);
-    t0 = VMACLO(VZERO, ad[5], ad[6]);  t1 = VMACHI51(VZERO, ad[5], ad[6]);
-    z[11] = VADD(z[11], VADD(t0, t0));  z[12] = VADD(z[12], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[5], ad[7]);  t1 = VMACHI51(VZERO, ad[5], ad[7]);
-    z[12] = VADD(z[12], VADD(t0, t0));  z[13] = VADD(z[13], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[5], ad[8]);  t1 = VMACHI51(VZERO, ad[5], ad[8]);
-    z[13] = VADD(z[13], VADD(t0, t0));  z[14] = VADD(z[14], VADD(t1, t1));
-
-    z[12] = VMACLO(z[12], ad[6], ad[6]);  z[13] = VMACHI51(z[13], ad[6], ad[6]);
-    t0 = VMACLO(VZERO, ad[6], ad[7]);  t1 = VMACHI51(VZERO, ad[6], ad[7]);
-    z[13] = VADD(z[13], VADD(t0, t0));  z[14] = VADD(z[14], VADD(t1, t1));
-    t0 = VMACLO(VZERO, ad[6], ad[8]);  t1 = VMACHI51(VZERO, ad[6], ad[8]);
-    z[14] = VADD(z[14], VADD(t0, t0));  z[15] = VADD(z[15], VADD(t1, t1));
-
-    z[14] = VMACLO(z[14], ad[7], ad[7]);  z[15] = VMACHI51(z[15], ad[7], ad[7]);
-    t0 = VMACLO(VZERO, ad[7], ad[8]);  t1 = VMACHI51(VZERO, ad[7], ad[8]);
-    z[15] = VADD(z[15], VADD(t0, t0));  z[16] = VADD(z[16], VADD(t1, t1));
-
-    z[16] = VMACLO(z[16], ad[8], ad[8]);  z[17] = VMACHI51(z[17], ad[8], ad[8]);
-}
-
-void
-fp8_51_rdc(fp8_51 *r, const __m512i in[19])
+fp8_rdc(fp8_t *r, const __m512i in[19])
 {
     __m512i u;
     __m512i z[19];
@@ -630,25 +442,7 @@ fp8_51_rdc(fp8_51 *r, const __m512i in[19])
 }
 
 void
-fp8_51_rdc_signed(fp8_51 *r, const __m512i in[19])
-{
-    __m512i z[19];
-
-    z[0] = in[0];           z[1] = in[1];           z[2] = in[2];
-    z[3] = in[3];           z[4] = in[4];           z[5] = in[5];
-    z[6] = in[6];           z[7] = in[7];           z[8] = in[8];
-    z[9] = in[9];           z[10] = in[10];         z[11] = in[11];
-    z[12] = in[12];         z[13] = in[13];         z[14] = in[14];
-    z[15] = in[15];         z[16] = in[16];         z[17] = in[17];
-    z[18] = in[18];
-
-    /* Signed product-domain REDC: sign normalization, optional pR correction,
-       and the P431 RADIX-51 carry-light fold all live in fp8_51_rdcsgn. */
-    fp8_51_rdcsgn(r, z);
-}
-
-void
-fp8_51_rdcsgn(fp8_51 *r, __m512i z[19])
+fp8_rdcsgn(fp8_t *r, __m512i z[19])
 {
     __m512i u, smask;
     __m512i h3 = VZERO, h4 = VZERO, h5 = VZERO, h6 = VZERO, h7 = VZERO;
@@ -824,65 +618,9 @@ fp8_51_rdcsgn(fp8_51 *r, __m512i z[19])
 }
 
 void
-fp8_51_sqr(fp8_51 *r, const fp8_51 *a)
-{
-    fp8_51_mul(r, a, a);
-}
-
-void
-fp4_51_pack(fp4_51 *r, const fp51_t arr[4])
-{
-    r->zmm[0] = VSET(arr[3][5] & FP51_MASK, arr[3][0] & FP51_MASK,
-                     arr[2][5] & FP51_MASK, arr[2][0] & FP51_MASK,
-                     arr[1][5] & FP51_MASK, arr[1][0] & FP51_MASK,
-                     arr[0][5] & FP51_MASK, arr[0][0] & FP51_MASK);
-    r->zmm[1] = VSET(arr[3][6] & FP51_MASK, arr[3][1] & FP51_MASK,
-                     arr[2][6] & FP51_MASK, arr[2][1] & FP51_MASK,
-                     arr[1][6] & FP51_MASK, arr[1][1] & FP51_MASK,
-                     arr[0][6] & FP51_MASK, arr[0][1] & FP51_MASK);
-    r->zmm[2] = VSET(arr[3][7] & FP51_MASK, arr[3][2] & FP51_MASK,
-                     arr[2][7] & FP51_MASK, arr[2][2] & FP51_MASK,
-                     arr[1][7] & FP51_MASK, arr[1][2] & FP51_MASK,
-                     arr[0][7] & FP51_MASK, arr[0][2] & FP51_MASK);
-    r->zmm[3] = VSET(arr[3][8] & FP51_MASK, arr[3][3] & FP51_MASK,
-                     arr[2][8] & FP51_MASK, arr[2][3] & FP51_MASK,
-                     arr[1][8] & FP51_MASK, arr[1][3] & FP51_MASK,
-                     arr[0][8] & FP51_MASK, arr[0][3] & FP51_MASK);
-    r->zmm[4] = VSET(0, arr[3][4] & FP51_MASK, 0, arr[2][4] & FP51_MASK,
-                     0, arr[1][4] & FP51_MASK, 0, arr[0][4] & FP51_MASK);
-}
-
-void
-fp4_51_unpack(fp51_t arr[4], const fp4_51 *a)
-{
-    arr[0][0] = a->zmm[0][0];  arr[0][5] = a->zmm[0][1];
-    arr[1][0] = a->zmm[0][2];  arr[1][5] = a->zmm[0][3];
-    arr[2][0] = a->zmm[0][4];  arr[2][5] = a->zmm[0][5];
-    arr[3][0] = a->zmm[0][6];  arr[3][5] = a->zmm[0][7];
-
-    arr[0][1] = a->zmm[1][0];  arr[0][6] = a->zmm[1][1];
-    arr[1][1] = a->zmm[1][2];  arr[1][6] = a->zmm[1][3];
-    arr[2][1] = a->zmm[1][4];  arr[2][6] = a->zmm[1][5];
-    arr[3][1] = a->zmm[1][6];  arr[3][6] = a->zmm[1][7];
-
-    arr[0][2] = a->zmm[2][0];  arr[0][7] = a->zmm[2][1];
-    arr[1][2] = a->zmm[2][2];  arr[1][7] = a->zmm[2][3];
-    arr[2][2] = a->zmm[2][4];  arr[2][7] = a->zmm[2][5];
-    arr[3][2] = a->zmm[2][6];  arr[3][7] = a->zmm[2][7];
-
-    arr[0][3] = a->zmm[3][0];  arr[0][8] = a->zmm[3][1];
-    arr[1][3] = a->zmm[3][2];  arr[1][8] = a->zmm[3][3];
-    arr[2][3] = a->zmm[3][4];  arr[2][8] = a->zmm[3][5];
-    arr[3][3] = a->zmm[3][6];  arr[3][8] = a->zmm[3][7];
-
-    arr[0][4] = a->zmm[4][0];  arr[1][4] = a->zmm[4][2];
-    arr[2][4] = a->zmm[4][4];  arr[3][4] = a->zmm[4][6];
-}
-
-void
-fp4_51_product_raw(__m512i z[FP51_PRODUCT_LIMBS],
+fp4_product_raw(__m512i z[FP51_PRODUCT_LIMBS],
                   __m512i h[FP51_PRODUCT_HIGH_LIMBS],
-                  const fp4_51 *a, const fp4_51 *b)
+                  const fp4_t *a, const fp4_t *b)
 {
     __m512i a0, a1, a2, a3, a4, a5, a6, a7, a8;
     __m512i b0, b1, b2, b3, b4, b5, b6, b7, b8;
@@ -1041,176 +779,8 @@ fp4_51_product_raw(__m512i z[FP51_PRODUCT_LIMBS],
     h[16] = h16;
 }
 
-void
-fp4_51_product(__m512i z[FP51_PRODUCT_LIMBS], const fp4_51 *a, const fp4_51 *b)
-{
-    __m512i h[FP51_PRODUCT_HIGH_LIMBS];
-
-    fp4_51_product_raw(z, h, a, b);
-    for (int i = 0; i < FP51_PRODUCT_HIGH_LIMBS; i++) {
-        z[i + 1] = VADD(z[i + 1], h[i]);
-    }
-}
-
-
-void
-fp4_51_sqr_product_raw(__m512i z[FP51_PRODUCT_LIMBS],
-                      __m512i h[FP51_PRODUCT_HIGH_LIMBS],
-                      const fp4_51 *a)
-{
-    __m512i a0, a1, a2, a3, a4, a5, a6, a7, a8;
-    __m512i t0, t1;
-    __m512i h0 = VZERO, h1 = VZERO, h2 = VZERO, h3 = VZERO, h4 = VZERO;
-    __m512i h5 = VZERO, h6 = VZERO, h7 = VZERO, h8 = VZERO, h9 = VZERO;
-    __m512i h10 = VZERO, h11 = VZERO, h12 = VZERO, h13 = VZERO, h14 = VZERO;
-    __m512i h15 = VZERO, h16 = VZERO;
-
-    z[0] = VZERO;           z[1] = VZERO;           z[2] = VZERO;
-    z[3] = VZERO;           z[4] = VZERO;           z[5] = VZERO;
-    z[6] = VZERO;           z[7] = VZERO;           z[8] = VZERO;
-    z[9] = VZERO;           z[10] = VZERO;          z[11] = VZERO;
-    z[12] = VZERO;          z[13] = VZERO;          z[14] = VZERO;
-    z[15] = VZERO;          z[16] = VZERO;          z[17] = VZERO;
-    z[18] = VZERO;
-
-    // Duplicate each low/high limb into both lanes of its field-element pair.
-    a0 = VSHUF(a->zmm[0], 0x44);
-    a1 = VSHUF(a->zmm[1], 0x44);
-    a2 = VSHUF(a->zmm[2], 0x44);
-    a3 = VSHUF(a->zmm[3], 0x44);
-    a4 = VSHUF(a->zmm[4], 0x44);
-    a5 = VSHUF(a->zmm[0], 0xee);
-    a6 = VSHUF(a->zmm[1], 0xee);
-    a7 = VSHUF(a->zmm[2], 0xee);
-    a8 = VSHUF(a->zmm[3], 0xee);
-
-    /*
-     * Logical square product in the unpacked 4x2 limb view.  Rows are paired
-     * exactly like fp8_51_sqr_product, with h_i carrying the high halves.
-     */
-    z[0] = VMACLO(z[0], a0, a0);  h0 = VMACHI51(h0, a0, a0);
-    t0 = VMACLO(VZERO, a0, a1);  t1 = VMACHI51(VZERO, a0, a1);
-    z[1] = VADD(z[1], VADD(t0, t0));  h1 = VADD(h1, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a0, a2);  t1 = VMACHI51(VZERO, a0, a2);
-    z[2] = VADD(z[2], VADD(t0, t0));  h2 = VADD(h2, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a0, a3);  t1 = VMACHI51(VZERO, a0, a3);
-    z[3] = VADD(z[3], VADD(t0, t0));  h3 = VADD(h3, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a0, a4);  t1 = VMACHI51(VZERO, a0, a4);
-    z[4] = VADD(z[4], VADD(t0, t0));  h4 = VADD(h4, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a0, a5);  t1 = VMACHI51(VZERO, a0, a5);
-    z[5] = VADD(z[5], VADD(t0, t0));  h5 = VADD(h5, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a0, a6);  t1 = VMACHI51(VZERO, a0, a6);
-    z[6] = VADD(z[6], VADD(t0, t0));  h6 = VADD(h6, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a0, a7);  t1 = VMACHI51(VZERO, a0, a7);
-    z[7] = VADD(z[7], VADD(t0, t0));  h7 = VADD(h7, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a0, a8);  t1 = VMACHI51(VZERO, a0, a8);
-    z[8] = VADD(z[8], VADD(t0, t0));  h8 = VADD(h8, VADD(t1, t1));
-
-    z[2] = VMACLO(z[2], a1, a1);  h2 = VMACHI51(h2, a1, a1);
-    t0 = VMACLO(VZERO, a1, a2);  t1 = VMACHI51(VZERO, a1, a2);
-    z[3] = VADD(z[3], VADD(t0, t0));  h3 = VADD(h3, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a1, a3);  t1 = VMACHI51(VZERO, a1, a3);
-    z[4] = VADD(z[4], VADD(t0, t0));  h4 = VADD(h4, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a1, a4);  t1 = VMACHI51(VZERO, a1, a4);
-    z[5] = VADD(z[5], VADD(t0, t0));  h5 = VADD(h5, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a1, a5);  t1 = VMACHI51(VZERO, a1, a5);
-    z[6] = VADD(z[6], VADD(t0, t0));  h6 = VADD(h6, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a1, a6);  t1 = VMACHI51(VZERO, a1, a6);
-    z[7] = VADD(z[7], VADD(t0, t0));  h7 = VADD(h7, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a1, a7);  t1 = VMACHI51(VZERO, a1, a7);
-    z[8] = VADD(z[8], VADD(t0, t0));  h8 = VADD(h8, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a1, a8);  t1 = VMACHI51(VZERO, a1, a8);
-    z[9] = VADD(z[9], VADD(t0, t0));  h9 = VADD(h9, VADD(t1, t1));
-
-    z[4] = VMACLO(z[4], a2, a2);  h4 = VMACHI51(h4, a2, a2);
-    t0 = VMACLO(VZERO, a2, a3);  t1 = VMACHI51(VZERO, a2, a3);
-    z[5] = VADD(z[5], VADD(t0, t0));  h5 = VADD(h5, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a2, a4);  t1 = VMACHI51(VZERO, a2, a4);
-    z[6] = VADD(z[6], VADD(t0, t0));  h6 = VADD(h6, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a2, a5);  t1 = VMACHI51(VZERO, a2, a5);
-    z[7] = VADD(z[7], VADD(t0, t0));  h7 = VADD(h7, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a2, a6);  t1 = VMACHI51(VZERO, a2, a6);
-    z[8] = VADD(z[8], VADD(t0, t0));  h8 = VADD(h8, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a2, a7);  t1 = VMACHI51(VZERO, a2, a7);
-    z[9] = VADD(z[9], VADD(t0, t0));  h9 = VADD(h9, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a2, a8);  t1 = VMACHI51(VZERO, a2, a8);
-    z[10] = VADD(z[10], VADD(t0, t0));  h10 = VADD(h10, VADD(t1, t1));
-
-    z[6] = VMACLO(z[6], a3, a3);  h6 = VMACHI51(h6, a3, a3);
-    t0 = VMACLO(VZERO, a3, a4);  t1 = VMACHI51(VZERO, a3, a4);
-    z[7] = VADD(z[7], VADD(t0, t0));  h7 = VADD(h7, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a3, a5);  t1 = VMACHI51(VZERO, a3, a5);
-    z[8] = VADD(z[8], VADD(t0, t0));  h8 = VADD(h8, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a3, a6);  t1 = VMACHI51(VZERO, a3, a6);
-    z[9] = VADD(z[9], VADD(t0, t0));  h9 = VADD(h9, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a3, a7);  t1 = VMACHI51(VZERO, a3, a7);
-    z[10] = VADD(z[10], VADD(t0, t0));  h10 = VADD(h10, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a3, a8);  t1 = VMACHI51(VZERO, a3, a8);
-    z[11] = VADD(z[11], VADD(t0, t0));  h11 = VADD(h11, VADD(t1, t1));
-
-    z[8] = VMACLO(z[8], a4, a4);  h8 = VMACHI51(h8, a4, a4);
-    t0 = VMACLO(VZERO, a4, a5);  t1 = VMACHI51(VZERO, a4, a5);
-    z[9] = VADD(z[9], VADD(t0, t0));  h9 = VADD(h9, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a4, a6);  t1 = VMACHI51(VZERO, a4, a6);
-    z[10] = VADD(z[10], VADD(t0, t0));  h10 = VADD(h10, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a4, a7);  t1 = VMACHI51(VZERO, a4, a7);
-    z[11] = VADD(z[11], VADD(t0, t0));  h11 = VADD(h11, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a4, a8);  t1 = VMACHI51(VZERO, a4, a8);
-    z[12] = VADD(z[12], VADD(t0, t0));  h12 = VADD(h12, VADD(t1, t1));
-
-    z[10] = VMACLO(z[10], a5, a5);  h10 = VMACHI51(h10, a5, a5);
-    t0 = VMACLO(VZERO, a5, a6);  t1 = VMACHI51(VZERO, a5, a6);
-    z[11] = VADD(z[11], VADD(t0, t0));  h11 = VADD(h11, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a5, a7);  t1 = VMACHI51(VZERO, a5, a7);
-    z[12] = VADD(z[12], VADD(t0, t0));  h12 = VADD(h12, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a5, a8);  t1 = VMACHI51(VZERO, a5, a8);
-    z[13] = VADD(z[13], VADD(t0, t0));  h13 = VADD(h13, VADD(t1, t1));
-
-    z[12] = VMACLO(z[12], a6, a6);  h12 = VMACHI51(h12, a6, a6);
-    t0 = VMACLO(VZERO, a6, a7);  t1 = VMACHI51(VZERO, a6, a7);
-    z[13] = VADD(z[13], VADD(t0, t0));  h13 = VADD(h13, VADD(t1, t1));
-    t0 = VMACLO(VZERO, a6, a8);  t1 = VMACHI51(VZERO, a6, a8);
-    z[14] = VADD(z[14], VADD(t0, t0));  h14 = VADD(h14, VADD(t1, t1));
-
-    z[14] = VMACLO(z[14], a7, a7);  h14 = VMACHI51(h14, a7, a7);
-    t0 = VMACLO(VZERO, a7, a8);  t1 = VMACHI51(VZERO, a7, a8);
-    z[15] = VADD(z[15], VADD(t0, t0));  h15 = VADD(h15, VADD(t1, t1));
-
-    z[16] = VMACLO(z[16], a8, a8);  h16 = VMACHI51(h16, a8, a8);
-
-    h[0] = h0;
-    h[1] = h1;
-    h[2] = h2;
-    h[3] = h3;
-    h[4] = h4;
-    h[5] = h5;
-    h[6] = h6;
-    h[7] = h7;
-    h[8] = h8;
-    h[9] = h9;
-    h[10] = h10;
-    h[11] = h11;
-    h[12] = h12;
-    h[13] = h13;
-    h[14] = h14;
-    h[15] = h15;
-    h[16] = h16;
-}
-
-void
-fp4_51_sqr_product(__m512i z[FP51_PRODUCT_LIMBS], const fp4_51 *a)
-{
-    __m512i h[FP51_PRODUCT_HIGH_LIMBS];
-
-    fp4_51_sqr_product_raw(z, h, a);
-    for (int i = 0; i < FP51_PRODUCT_HIGH_LIMBS; i++) {
-        z[i + 1] = VADD(z[i + 1], h[i]);
-    }
-}
-
-
 static inline __attribute__((always_inline)) void
-fp4_51_fold(fp4_51 *r, __m512i z[19])
+fp4_fold(fp4_t *r, __m512i z[19])
 {
     __m512i u;
     __m512i h3 = VZERO, h4 = VZERO, h5 = VZERO, h6 = VZERO, h7 = VZERO;
@@ -1347,7 +917,7 @@ fp4_51_fold(fp4_51 *r, __m512i z[19])
 }
 
 __attribute__((always_inline)) void
-fp4_51_redc(fp4_51 *r, __m512i z[19])
+fp4_redc(fp4_t *r, __m512i z[19])
 {
     /*
      * Ordinary products are non-negative, so only the low Montgomery half has
@@ -1364,27 +934,11 @@ fp4_51_redc(fp4_51 *r, __m512i z[19])
     z[8] = VADD(z[8], VSHR(z[7], FP51_RADIX));  z[7] = VAND(z[7], FP51_VEC_MASK);
     z[9] = VADD(z[9], VSHR(z[8], FP51_RADIX));  z[8] = VAND(z[8], FP51_VEC_MASK);
 
-    fp4_51_fold(r, z);
+    fp4_fold(r, z);
 }
 
 void
-fp4_51_rdc(fp4_51 *r, const __m512i in[19])
-{
-    __m512i z[19];
-
-    z[0] = in[0];           z[1] = in[1];           z[2] = in[2];
-    z[3] = in[3];           z[4] = in[4];           z[5] = in[5];
-    z[6] = in[6];           z[7] = in[7];           z[8] = in[8];
-    z[9] = in[9];           z[10] = in[10];         z[11] = in[11];
-    z[12] = in[12];         z[13] = in[13];         z[14] = in[14];
-    z[15] = in[15];         z[16] = in[16];         z[17] = in[17];
-    z[18] = in[18];
-
-    fp4_51_redc(r, z);
-}
-
-void
-fp4_51_rdcsgn(fp4_51 *r, __m512i z[19])
+fp4_rdcsgn(fp4_t *r, __m512i z[19])
 {
     __m512i smask;
 
@@ -1422,31 +976,18 @@ fp4_51_rdcsgn(fp4_51 *r, __m512i z[19])
     z[16] = VADD(z[16], VAND(VSET1(P51[7]), smask));
     z[17] = VADD(z[17], VAND(VSET1(P51[8]), smask));
 
-    fp4_51_fold(r, z);
+    fp4_fold(r, z);
 }
 
 void
-fp4_51_mul(fp4_51 *r, const fp4_51 *a, const fp4_51 *b)
+fp4_mont_mul(fp4_t *r, const fp4_t *a, const fp4_t *b)
 {
     __m512i z[FP51_PRODUCT_LIMBS];
     __m512i h[FP51_PRODUCT_HIGH_LIMBS];
 
-    fp4_51_product_raw(z, h, a, b);
+    fp4_product_raw(z, h, a, b);
     for (int i = 0; i < FP51_PRODUCT_HIGH_LIMBS; i++) {
         z[i + 1] = VADD(z[i + 1], h[i]);
     }
-    fp4_51_redc(r, z);
-}
-
-void
-fp4_51_sqr(fp4_51 *r, const fp4_51 *a)
-{
-    __m512i z[FP51_PRODUCT_LIMBS];
-    __m512i h[FP51_PRODUCT_HIGH_LIMBS];
-
-    fp4_51_sqr_product_raw(z, h, a);
-    for (int i = 0; i < FP51_PRODUCT_HIGH_LIMBS; i++) {
-        z[i + 1] = VADD(z[i + 1], h[i]);
-    }
-    fp4_51_redc(r, z);
+    fp4_redc(r, z);
 }

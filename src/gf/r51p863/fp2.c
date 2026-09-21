@@ -1,184 +1,61 @@
-#include "fp2_r51_vec.h"
-#include "fp2_51.h"
+#include "fpx.h"
 
 void
-fp2_51_add8x1x1(vfp2_51 *r, const vfp2_51 *a, const vfp2_51 *b)
+fp2_add_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
 {
-    fp8_51_add_raw(&r->re, &a->re, &b->re);
-    fp8_51_add_raw(&r->im, &a->im, &b->im);
-    fp8_51_cond_sub2p(&r->re, &r->re);
-    fp8_51_cond_sub2p(&r->im, &r->im);
-}
-
-void
-fp2_51_sub8x1x1(vfp2_51 *r, const vfp2_51 *a, const vfp2_51 *b)
-{
-    fp8_51_sub_add2p(&r->re, &a->re, &b->re);
-    fp8_51_sub_add2p(&r->im, &a->im, &b->im);
-    fp8_51_cond_sub2p(&r->re, &r->re);
-    fp8_51_cond_sub2p(&r->im, &r->im);
+    mp8_add(&r->re, &a->re, &b->re);
+    mp8_add(&r->im, &a->im, &b->im);
+    fp8_cond_sub_const(&r->re, &r->re, P51_X2);
+    fp8_cond_sub_const(&r->im, &r->im, P51_X2);
 }
 
 void
-fp2_51_add8x1x1_raw(vfp2_51 *r, const vfp2_51 *a, const vfp2_51 *b)
+fp2_sub_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
 {
-    fp8_51_add_raw(&r->re, &a->re, &b->re);
-    fp8_51_add_raw(&r->im, &a->im, &b->im);
+    fp8_sub_add2p(&r->re, &a->re, &b->re);
+    fp8_sub_add2p(&r->im, &a->im, &b->im);
+    fp8_cond_sub_const(&r->re, &r->re, P51_X2);
+    fp8_cond_sub_const(&r->im, &r->im, P51_X2);
 }
 
 void
-fp2_51_sub8x1x1_add2p(vfp2_51 *r, const vfp2_51 *a, const vfp2_51 *b)
+fp2_add_8x1x1w_raw(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
 {
-    fp8_51_sub_add2p(&r->re, &a->re, &b->re);
-    fp8_51_sub_add2p(&r->im, &a->im, &b->im);
+    mp8_add(&r->re, &a->re, &b->re);
+    mp8_add(&r->im, &a->im, &b->im);
 }
 
 void
-fp2_51_sub8x1x1_add4p(vfp2_51 *r, const vfp2_51 *a, const vfp2_51 *b)
+fp2_sub_8x1x1w_add2p(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
 {
-    fp8_51_sub_add4p(&r->re, &a->re, &b->re);
-    fp8_51_sub_add4p(&r->im, &a->im, &b->im);
-}
-
-__attribute__((always_inline)) static inline void
-fp8_51_mp_dblsubfast_8x1w(__m512i r[FP51_PRODUCT_LIMBS], const __m512i a[FP51_PRODUCT_LIMBS], const __m512i b[FP51_PRODUCT_LIMBS])
-{
-    r[0] = VSUB(r[0], VADD(a[0], b[0]));  r[1] = VSUB(r[1], VADD(a[1], b[1]));
-    r[2] = VSUB(r[2], VADD(a[2], b[2]));  r[3] = VSUB(r[3], VADD(a[3], b[3]));
-    r[4] = VSUB(r[4], VADD(a[4], b[4]));  r[5] = VSUB(r[5], VADD(a[5], b[5]));
-    r[6] = VSUB(r[6], VADD(a[6], b[6]));  r[7] = VSUB(r[7], VADD(a[7], b[7]));
-    r[8] = VSUB(r[8], VADD(a[8], b[8]));  r[9] = VSUB(r[9], VADD(a[9], b[9]));
-    r[10] = VSUB(r[10], VADD(a[10], b[10]));  r[11] = VSUB(r[11], VADD(a[11], b[11]));
-    r[12] = VSUB(r[12], VADD(a[12], b[12]));  r[13] = VSUB(r[13], VADD(a[13], b[13]));
-    r[14] = VSUB(r[14], VADD(a[14], b[14]));  r[15] = VSUB(r[15], VADD(a[15], b[15]));
-    r[16] = VSUB(r[16], VADD(a[16], b[16]));  r[17] = VSUB(r[17], VADD(a[17], b[17]));
-    r[18] = VSUB(r[18], VADD(a[18], b[18]));  r[19] = VSUB(r[19], VADD(a[19], b[19]));
-    r[20] = VSUB(r[20], VADD(a[20], b[20]));  r[21] = VSUB(r[21], VADD(a[21], b[21]));
-    r[22] = VSUB(r[22], VADD(a[22], b[22]));  r[23] = VSUB(r[23], VADD(a[23], b[23]));
-    r[24] = VSUB(r[24], VADD(a[24], b[24]));  r[25] = VSUB(r[25], VADD(a[25], b[25]));
-    r[26] = VSUB(r[26], VADD(a[26], b[26]));  r[27] = VSUB(r[27], VADD(a[27], b[27]));
-    r[28] = VSUB(r[28], VADD(a[28], b[28]));  r[29] = VSUB(r[29], VADD(a[29], b[29]));
-    r[30] = VSUB(r[30], VADD(a[30], b[30]));  r[31] = VSUB(r[31], VADD(a[31], b[31]));
-    r[32] = VSUB(r[32], VADD(a[32], b[32]));  r[33] = VSUB(r[33], VADD(a[33], b[33]));
-    r[34] = VZERO;
-}
-
-__attribute__((always_inline)) static inline void
-fp8_51_mp_subaddfast_8x1w(__m512i r[FP51_PRODUCT_LIMBS], const __m512i a[FP51_PRODUCT_LIMBS], const __m512i b[FP51_PRODUCT_LIMBS])
-{
-    __m512i r0, r1, r2, r3, r4;
-    __m512i r5, r6, r7, r8, r9;
-    __m512i r10, r11, r12, r13, r14;
-    __m512i r15, r16, r17, r18, r19;
-    __m512i r20, r21, r22, r23, r24;
-    __m512i r25, r26, r27, r28, r29;
-    __m512i r30, r31, r32, r33, smask;
-
-    r0 = VSUB(a[0], b[0]);  r1 = VSUB(a[1], b[1]);  r2 = VSUB(a[2], b[2]);
-    r3 = VSUB(a[3], b[3]);  r4 = VSUB(a[4], b[4]);  r5 = VSUB(a[5], b[5]);
-    r6 = VSUB(a[6], b[6]);  r7 = VSUB(a[7], b[7]);  r8 = VSUB(a[8], b[8]);
-    r9 = VSUB(a[9], b[9]);  r10 = VSUB(a[10], b[10]);  r11 = VSUB(a[11], b[11]);
-    r12 = VSUB(a[12], b[12]);  r13 = VSUB(a[13], b[13]);  r14 = VSUB(a[14], b[14]);
-    r15 = VSUB(a[15], b[15]);  r16 = VSUB(a[16], b[16]);  r17 = VSUB(a[17], b[17]);
-    r18 = VSUB(a[18], b[18]);  r19 = VSUB(a[19], b[19]);  r20 = VSUB(a[20], b[20]);
-    r21 = VSUB(a[21], b[21]);  r22 = VSUB(a[22], b[22]);  r23 = VSUB(a[23], b[23]);
-    r24 = VSUB(a[24], b[24]);  r25 = VSUB(a[25], b[25]);  r26 = VSUB(a[26], b[26]);
-    r27 = VSUB(a[27], b[27]);  r28 = VSUB(a[28], b[28]);  r29 = VSUB(a[29], b[29]);
-    r30 = VSUB(a[30], b[30]);  r31 = VSUB(a[31], b[31]);  r32 = VSUB(a[32], b[32]);
-    r33 = VSUB(a[33], b[33]);
-
-    r1 = VADD(r1, VSRA(r0, FP51_RADIX));  r0 = VAND(r0, FP51_VEC_MASK);
-    r2 = VADD(r2, VSRA(r1, FP51_RADIX));  r1 = VAND(r1, FP51_VEC_MASK);
-    r3 = VADD(r3, VSRA(r2, FP51_RADIX));  r2 = VAND(r2, FP51_VEC_MASK);
-    r4 = VADD(r4, VSRA(r3, FP51_RADIX));  r3 = VAND(r3, FP51_VEC_MASK);
-    r5 = VADD(r5, VSRA(r4, FP51_RADIX));  r4 = VAND(r4, FP51_VEC_MASK);
-    r6 = VADD(r6, VSRA(r5, FP51_RADIX));  r5 = VAND(r5, FP51_VEC_MASK);
-    r7 = VADD(r7, VSRA(r6, FP51_RADIX));  r6 = VAND(r6, FP51_VEC_MASK);
-    r8 = VADD(r8, VSRA(r7, FP51_RADIX));  r7 = VAND(r7, FP51_VEC_MASK);
-    r9 = VADD(r9, VSRA(r8, FP51_RADIX));  r8 = VAND(r8, FP51_VEC_MASK);
-    r10 = VADD(r10, VSRA(r9, FP51_RADIX));  r9 = VAND(r9, FP51_VEC_MASK);
-    r11 = VADD(r11, VSRA(r10, FP51_RADIX));  r10 = VAND(r10, FP51_VEC_MASK);
-    r12 = VADD(r12, VSRA(r11, FP51_RADIX));  r11 = VAND(r11, FP51_VEC_MASK);
-    r13 = VADD(r13, VSRA(r12, FP51_RADIX));  r12 = VAND(r12, FP51_VEC_MASK);
-    r14 = VADD(r14, VSRA(r13, FP51_RADIX));  r13 = VAND(r13, FP51_VEC_MASK);
-    r15 = VADD(r15, VSRA(r14, FP51_RADIX));  r14 = VAND(r14, FP51_VEC_MASK);
-    r16 = VADD(r16, VSRA(r15, FP51_RADIX));  r15 = VAND(r15, FP51_VEC_MASK);
-    r17 = VADD(r17, VSRA(r16, FP51_RADIX));  r16 = VAND(r16, FP51_VEC_MASK);
-    r18 = VADD(r18, VSRA(r17, FP51_RADIX));  r17 = VAND(r17, FP51_VEC_MASK);
-    r19 = VADD(r19, VSRA(r18, FP51_RADIX));  r18 = VAND(r18, FP51_VEC_MASK);
-    r20 = VADD(r20, VSRA(r19, FP51_RADIX));  r19 = VAND(r19, FP51_VEC_MASK);
-    r21 = VADD(r21, VSRA(r20, FP51_RADIX));  r20 = VAND(r20, FP51_VEC_MASK);
-    r22 = VADD(r22, VSRA(r21, FP51_RADIX));  r21 = VAND(r21, FP51_VEC_MASK);
-    r23 = VADD(r23, VSRA(r22, FP51_RADIX));  r22 = VAND(r22, FP51_VEC_MASK);
-    r24 = VADD(r24, VSRA(r23, FP51_RADIX));  r23 = VAND(r23, FP51_VEC_MASK);
-    r25 = VADD(r25, VSRA(r24, FP51_RADIX));  r24 = VAND(r24, FP51_VEC_MASK);
-    r26 = VADD(r26, VSRA(r25, FP51_RADIX));  r25 = VAND(r25, FP51_VEC_MASK);
-    r27 = VADD(r27, VSRA(r26, FP51_RADIX));  r26 = VAND(r26, FP51_VEC_MASK);
-    r28 = VADD(r28, VSRA(r27, FP51_RADIX));  r27 = VAND(r27, FP51_VEC_MASK);
-    r29 = VADD(r29, VSRA(r28, FP51_RADIX));  r28 = VAND(r28, FP51_VEC_MASK);
-    r30 = VADD(r30, VSRA(r29, FP51_RADIX));  r29 = VAND(r29, FP51_VEC_MASK);
-    r31 = VADD(r31, VSRA(r30, FP51_RADIX));  r30 = VAND(r30, FP51_VEC_MASK);
-    r32 = VADD(r32, VSRA(r31, FP51_RADIX));  r31 = VAND(r31, FP51_VEC_MASK);
-    r33 = VADD(r33, VSRA(r32, FP51_RADIX));  r32 = VAND(r32, FP51_VEC_MASK);
-    smask = VSRA(r33, 63);
-    r17 = VADD(r17, VAND(VSET1(P51[0]), smask));
-    r18 = VADD(r18, VAND(VSET1(P51[1]), smask));
-    r19 = VADD(r19, VAND(VSET1(P51[2]), smask));
-    r20 = VADD(r20, VAND(VSET1(P51[3]), smask));
-    r21 = VADD(r21, VAND(VSET1(P51[4]), smask));
-    r22 = VADD(r22, VAND(VSET1(P51[5]), smask));
-    r23 = VADD(r23, VAND(VSET1(P51[6]), smask));
-    r24 = VADD(r24, VAND(VSET1(P51[7]), smask));
-    r25 = VADD(r25, VAND(VSET1(P51[8]), smask));
-    r26 = VADD(r26, VAND(VSET1(P51[9]), smask));
-    r27 = VADD(r27, VAND(VSET1(P51[10]), smask));
-    r28 = VADD(r28, VAND(VSET1(P51[11]), smask));
-    r29 = VADD(r29, VAND(VSET1(P51[12]), smask));
-    r30 = VADD(r30, VAND(VSET1(P51[13]), smask));
-    r31 = VADD(r31, VAND(VSET1(P51[14]), smask));
-    r32 = VADD(r32, VAND(VSET1(P51[15]), smask));
-    r33 = VADD(r33, VAND(VSET1(P51[16]), smask));
-
-    r[0] = r0;  r[1] = r1;  r[2] = r2;  r[3] = r3;  r[4] = r4;
-    r[5] = r5;  r[6] = r6;  r[7] = r7;  r[8] = r8;  r[9] = r9;
-    r[10] = r10;  r[11] = r11;  r[12] = r12;  r[13] = r13;  r[14] = r14;
-    r[15] = r15;  r[16] = r16;  r[17] = r17;  r[18] = r18;  r[19] = r19;
-    r[20] = r20;  r[21] = r21;  r[22] = r22;  r[23] = r23;  r[24] = r24;
-    r[25] = r25;  r[26] = r26;  r[27] = r27;  r[28] = r28;  r[29] = r29;
-    r[30] = r30;  r[31] = r31;  r[32] = r32;  r[33] = r33;
-    r[34] = VZERO;
+    fp8_sub_add2p(&r->re, &a->re, &b->re);
+    fp8_sub_add2p(&r->im, &a->im, &b->im);
 }
 
 void
-fp2_51_mul8x1x1_2rdc(vfp2_51 *r, const vfp2_51 *a, const vfp2_51 *b)
+fp2_sub_8x1x1w_add4p(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
 {
-    fp8_51 t1, t2;
-    __m512i tt1[FP51_PRODUCT_LIMBS], tt2[FP51_PRODUCT_LIMBS], tt3[FP51_PRODUCT_LIMBS];
-
-    fp8_51_add_raw(&t1, &a->re, &a->im);
-    fp8_51_add_raw(&t2, &b->re, &b->im);
-    fp8_51_product(tt1, &a->re, &b->re);
-    fp8_51_product(tt2, &a->im, &b->im);
-    fp8_51_product(tt3, &t1, &t2);
-
-    fp8_51_mp_dblsubfast_8x1w(tt3, tt1, tt2);
-    fp8_51_mp_subaddfast_8x1w(tt1, tt1, tt2);
-
-    // Karatsuba subtraction leaves signed limbs, even though the sum is positive.
-    fp8_51_rdcsgn(&r->im, tt3);
-    fp8_51_rdc(&r->re, tt1);
-    fp8_51_cond_sub2p(&r->im, &r->im);
+    {
+        fp8_t biased_a;
+        mp8_add_const(&biased_a, &a->re, P51_X4);
+        mp8_sub_noborrow(&r->re, &biased_a, &b->re);
+    }
+    {
+        fp8_t biased_a;
+        mp8_add_const(&biased_a, &a->im, P51_X4);
+        mp8_sub_noborrow(&r->im, &biased_a, &b->im);
+    }
 }
 
 void
-fp2_51_mul8x1x1(vfp2_51 *r, const vfp2_51 *a, const vfp2_51 *b)
+fp2_mul_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
 {
-    fp8_51 a_sum, b_sum;
+    fp8_t a_sum, b_sum;
     __m512i ps, p0, p1, hs, h0, h1;
     __m512i zr[FP51_PRODUCT_LIMBS], zi[FP51_PRODUCT_LIMBS];
 
-    fp8_51_add_raw(&a_sum, &a->re, &a->im);
-    fp8_51_add_raw(&b_sum, &b->re, &b->im);
+    mp8_add(&a_sum, &a->re, &a->im);
+    mp8_add(&b_sum, &b->re, &b->im);
 
     const __m512i ar_0 = a->re.limb[0], ar_1 = a->re.limb[1], ar_2 = a->re.limb[2];
     const __m512i ar_3 = a->re.limb[3], ar_4 = a->re.limb[4], ar_5 = a->re.limb[5];
@@ -1255,236 +1132,84 @@ fp2_51_mul8x1x1(vfp2_51 *r, const vfp2_51 *a, const vfp2_51 *b)
     zr[34] = VZERO;
     zi[34] = VZERO;
 
-    fp8_51_rdcsgn(&r->re, zr);
-    fp8_51_rdcsgn(&r->im, zi);
+    fp8_rdcsgn(&r->re, zr);
+    fp8_rdcsgn(&r->im, zi);
     // For components <4p, zi<32p^2 and REDC(zi)<3p since R=2^867>27p.
     // Only the imaginary sum can exceed 2p; the signed real difference is <2p.
-    fp8_51_cond_sub2p(&r->im, &r->im);
+    fp8_cond_sub_const(&r->im, &r->im, P51_X2);
 }
 
 void
-fp2_51_sqr8x1x1(vfp2_51 *r, const vfp2_51 *a)
+fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a)
 {
-    fp8_51 t0, t1;
-    const fp8_51 *a_re = &a->re;
-    const fp8_51 *a_im = &a->im;
+    fp8_t t0, t1;
+    const fp8_t *a_re = &a->re;
+    const fp8_t *a_im = &a->im;
 
-    fp8_51_add_raw(&t0, a_re, a_im);
-    fp8_51_sub_add8p(&t1, a_re, a_im);
-    fp8_51_mul(&r->im, a_re, a_im);
-    fp8_51_add_raw(&r->im, &r->im, &r->im);
-    fp8_51_mul(&r->re, &t0, &t1);
+    mp8_add(&t0, a_re, a_im);
+    {
+        fp8_t biased_a;
+        mp8_add_const(&biased_a, a_re, P51_X8);
+        mp8_sub_noborrow(&t1, &biased_a, a_im);
+    }
+    fp8_montgomery_mul(&r->im, a_re, a_im);
+    mp8_add(&r->im, &r->im, &r->im);
+    fp8_montgomery_mul(&r->re, &t0, &t1);
 }
 
-#define VSHUF32(X, IMM) _mm512_shuffle_epi32((X), (IMM))
 
 static void
-fp8_swap_pair_halves_4x2x1w(fp8_51 *r, const fp8_51 *a)
+fp8_swap_pair_halves_4x2x1w(fp8_t *r, const fp8_t *a)
 {
     for (int i = 0; i < FP51_LIMBS; i++) {
-        r->limb[i] = VSHUF32(a->limb[i], 0x4E);
+        r->limb[i] = VSHUF(a->limb[i], 0x4E);
     }
 }
 
 static void
-fp8_broadcast_low_half_4x2x1w(fp8_51 *r, const fp8_51 *a)
+fp8_broadcast_low_half_4x2x1w(fp8_t *r, const fp8_t *a)
 {
     for (int i = 0; i < FP51_LIMBS; i++) {
-        r->limb[i] = VSHUF32(a->limb[i], 0x44);
+        r->limb[i] = VSHUF(a->limb[i], 0x44);
     }
 }
 
 static void
-fp8_broadcast_high_half_4x2x1w(fp8_51 *r, const fp8_51 *a)
+fp8_broadcast_high_half_4x2x1w(fp8_t *r, const fp8_t *a)
 {
     for (int i = 0; i < FP51_LIMBS; i++) {
-        r->limb[i] = VSHUF32(a->limb[i], 0xEE);
+        r->limb[i] = VSHUF(a->limb[i], 0xEE);
     }
 }
 
 void
-fp2_51_add4x2x1(fp8_51 *r, const fp8_51 *a, const fp8_51 *b)
+fp2_add_4x2x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
 {
-    fp8_51_add_raw(r, a, b);
-    fp8_51_cond_sub2p(r, r);
+    mp8_add(r, a, b);
+    fp8_cond_sub_const(r, r, P51_X2);
 }
 
 void
-fp2_51_sub4x2x1(fp8_51 *r, const fp8_51 *a, const fp8_51 *b)
+fp2_sub_4x2x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
 {
-    fp8_51_sub_add2p(r, a, b);
-    fp8_51_cond_sub2p(r, r);
+    fp8_sub_add2p(r, a, b);
+    fp8_cond_sub_const(r, r, P51_X2);
 }
 
 void
-fp2_51_add4x2x1_raw(fp8_51 *r, const fp8_51 *a, const fp8_51 *b)
+fp2_sub_4x2x1w_add4p(fp8_t *r, const fp8_t *a, const fp8_t *b)
 {
-    fp8_51_add_raw(r, a, b);
+    {
+        fp8_t biased_a;
+        mp8_add_const(&biased_a, a, P51_X4);
+        mp8_sub_noborrow(r, &biased_a, b);
+    }
 }
 
 void
-fp2_51_sub4x2x1_add2p(fp8_51 *r, const fp8_51 *a, const fp8_51 *b)
+fp2_mul_4x2x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
 {
-    fp8_51_sub_add2p(r, a, b);
-}
-
-void
-fp2_51_sub4x2x1_add4p(fp8_51 *r, const fp8_51 *a, const fp8_51 *b)
-{
-    fp8_51_sub_add4p(r, a, b);
-}
-
-__attribute__((always_inline)) static inline void
-fp8_51_mp_mixaddsub_8x1w(__m512i r[FP51_PRODUCT_LIMBS], const __m512i a[FP51_PRODUCT_LIMBS], const __m512i b[FP51_PRODUCT_LIMBS])
-{
-    __m512i r0, r1, r2, r3, r4;
-    __m512i r5, r6, r7, r8, r9;
-    __m512i r10, r11, r12, r13, r14;
-    __m512i r15, r16, r17, r18, r19;
-    __m512i r20, r21, r22, r23, r24;
-    __m512i r25, r26, r27, r28, r29;
-    __m512i r30, r31, r32, r33, smask;
-    __m512i t0, t1, t2, t3, t4;
-    __m512i t5, t6, t7, t8, t9;
-    __m512i t10, t11, t12, t13, t14;
-    __m512i t15, t16, t17, t18, t19;
-    __m512i t20, t21, t22, t23, t24;
-    __m512i t25, t26, t27, t28, t29;
-    __m512i t30, t31, t32, t33;
-
-    r0 = VMSUB(a[0], MASK_LO, a[0], b[0]);  r1 = VMSUB(a[1], MASK_LO, a[1], b[1]);
-    r2 = VMSUB(a[2], MASK_LO, a[2], b[2]);  r3 = VMSUB(a[3], MASK_LO, a[3], b[3]);
-    r4 = VMSUB(a[4], MASK_LO, a[4], b[4]);  r5 = VMSUB(a[5], MASK_LO, a[5], b[5]);
-    r6 = VMSUB(a[6], MASK_LO, a[6], b[6]);  r7 = VMSUB(a[7], MASK_LO, a[7], b[7]);
-    r8 = VMSUB(a[8], MASK_LO, a[8], b[8]);  r9 = VMSUB(a[9], MASK_LO, a[9], b[9]);
-    r10 = VMSUB(a[10], MASK_LO, a[10], b[10]);  r11 = VMSUB(a[11], MASK_LO, a[11], b[11]);
-    r12 = VMSUB(a[12], MASK_LO, a[12], b[12]);  r13 = VMSUB(a[13], MASK_LO, a[13], b[13]);
-    r14 = VMSUB(a[14], MASK_LO, a[14], b[14]);  r15 = VMSUB(a[15], MASK_LO, a[15], b[15]);
-    r16 = VMSUB(a[16], MASK_LO, a[16], b[16]);  r17 = VMSUB(a[17], MASK_LO, a[17], b[17]);
-    r18 = VMSUB(a[18], MASK_LO, a[18], b[18]);  r19 = VMSUB(a[19], MASK_LO, a[19], b[19]);
-    r20 = VMSUB(a[20], MASK_LO, a[20], b[20]);  r21 = VMSUB(a[21], MASK_LO, a[21], b[21]);
-    r22 = VMSUB(a[22], MASK_LO, a[22], b[22]);  r23 = VMSUB(a[23], MASK_LO, a[23], b[23]);
-    r24 = VMSUB(a[24], MASK_LO, a[24], b[24]);  r25 = VMSUB(a[25], MASK_LO, a[25], b[25]);
-    r26 = VMSUB(a[26], MASK_LO, a[26], b[26]);  r27 = VMSUB(a[27], MASK_LO, a[27], b[27]);
-    r28 = VMSUB(a[28], MASK_LO, a[28], b[28]);  r29 = VMSUB(a[29], MASK_LO, a[29], b[29]);
-    r30 = VMSUB(a[30], MASK_LO, a[30], b[30]);  r31 = VMSUB(a[31], MASK_LO, a[31], b[31]);
-    r32 = VMSUB(a[32], MASK_LO, a[32], b[32]);  r33 = VMSUB(a[33], MASK_LO, a[33], b[33]);
-
-    r1 = VADD(r1, VSRA(r0, FP51_RADIX));  r0 = VAND(r0, FP51_VEC_MASK);
-    r2 = VADD(r2, VSRA(r1, FP51_RADIX));  r1 = VAND(r1, FP51_VEC_MASK);
-    r3 = VADD(r3, VSRA(r2, FP51_RADIX));  r2 = VAND(r2, FP51_VEC_MASK);
-    r4 = VADD(r4, VSRA(r3, FP51_RADIX));  r3 = VAND(r3, FP51_VEC_MASK);
-    r5 = VADD(r5, VSRA(r4, FP51_RADIX));  r4 = VAND(r4, FP51_VEC_MASK);
-    r6 = VADD(r6, VSRA(r5, FP51_RADIX));  r5 = VAND(r5, FP51_VEC_MASK);
-    r7 = VADD(r7, VSRA(r6, FP51_RADIX));  r6 = VAND(r6, FP51_VEC_MASK);
-    r8 = VADD(r8, VSRA(r7, FP51_RADIX));  r7 = VAND(r7, FP51_VEC_MASK);
-    r9 = VADD(r9, VSRA(r8, FP51_RADIX));  r8 = VAND(r8, FP51_VEC_MASK);
-    r10 = VADD(r10, VSRA(r9, FP51_RADIX));  r9 = VAND(r9, FP51_VEC_MASK);
-    r11 = VADD(r11, VSRA(r10, FP51_RADIX));  r10 = VAND(r10, FP51_VEC_MASK);
-    r12 = VADD(r12, VSRA(r11, FP51_RADIX));  r11 = VAND(r11, FP51_VEC_MASK);
-    r13 = VADD(r13, VSRA(r12, FP51_RADIX));  r12 = VAND(r12, FP51_VEC_MASK);
-    r14 = VADD(r14, VSRA(r13, FP51_RADIX));  r13 = VAND(r13, FP51_VEC_MASK);
-    r15 = VADD(r15, VSRA(r14, FP51_RADIX));  r14 = VAND(r14, FP51_VEC_MASK);
-    r16 = VADD(r16, VSRA(r15, FP51_RADIX));  r15 = VAND(r15, FP51_VEC_MASK);
-    r17 = VADD(r17, VSRA(r16, FP51_RADIX));  r16 = VAND(r16, FP51_VEC_MASK);
-    r18 = VADD(r18, VSRA(r17, FP51_RADIX));  r17 = VAND(r17, FP51_VEC_MASK);
-    r19 = VADD(r19, VSRA(r18, FP51_RADIX));  r18 = VAND(r18, FP51_VEC_MASK);
-    r20 = VADD(r20, VSRA(r19, FP51_RADIX));  r19 = VAND(r19, FP51_VEC_MASK);
-    r21 = VADD(r21, VSRA(r20, FP51_RADIX));  r20 = VAND(r20, FP51_VEC_MASK);
-    r22 = VADD(r22, VSRA(r21, FP51_RADIX));  r21 = VAND(r21, FP51_VEC_MASK);
-    r23 = VADD(r23, VSRA(r22, FP51_RADIX));  r22 = VAND(r22, FP51_VEC_MASK);
-    r24 = VADD(r24, VSRA(r23, FP51_RADIX));  r23 = VAND(r23, FP51_VEC_MASK);
-    r25 = VADD(r25, VSRA(r24, FP51_RADIX));  r24 = VAND(r24, FP51_VEC_MASK);
-    r26 = VADD(r26, VSRA(r25, FP51_RADIX));  r25 = VAND(r25, FP51_VEC_MASK);
-    r27 = VADD(r27, VSRA(r26, FP51_RADIX));  r26 = VAND(r26, FP51_VEC_MASK);
-    r28 = VADD(r28, VSRA(r27, FP51_RADIX));  r27 = VAND(r27, FP51_VEC_MASK);
-    r29 = VADD(r29, VSRA(r28, FP51_RADIX));  r28 = VAND(r28, FP51_VEC_MASK);
-    r30 = VADD(r30, VSRA(r29, FP51_RADIX));  r29 = VAND(r29, FP51_VEC_MASK);
-    r31 = VADD(r31, VSRA(r30, FP51_RADIX));  r30 = VAND(r30, FP51_VEC_MASK);
-    r32 = VADD(r32, VSRA(r31, FP51_RADIX));  r31 = VAND(r31, FP51_VEC_MASK);
-    r33 = VADD(r33, VSRA(r32, FP51_RADIX));  r32 = VAND(r32, FP51_VEC_MASK);
-    smask = VSRA(r33, 63);
-
-    t0 = VMBLEND(MASK_LO, b[0], VZERO);
-    t1 = VMBLEND(MASK_LO, b[1], VZERO);
-    t2 = VMBLEND(MASK_LO, b[2], VZERO);
-    t3 = VMBLEND(MASK_LO, b[3], VZERO);
-    t4 = VMBLEND(MASK_LO, b[4], VZERO);
-    t5 = VMBLEND(MASK_LO, b[5], VZERO);
-    t6 = VMBLEND(MASK_LO, b[6], VZERO);
-    t7 = VMBLEND(MASK_LO, b[7], VZERO);
-    t8 = VMBLEND(MASK_LO, b[8], VZERO);
-    t9 = VMBLEND(MASK_LO, b[9], VZERO);
-    t10 = VMBLEND(MASK_LO, b[10], VZERO);
-    t11 = VMBLEND(MASK_LO, b[11], VZERO);
-    t12 = VMBLEND(MASK_LO, b[12], VZERO);
-    t13 = VMBLEND(MASK_LO, b[13], VZERO);
-    t14 = VMBLEND(MASK_LO, b[14], VZERO);
-    t15 = VMBLEND(MASK_LO, b[15], VZERO);
-    t16 = VMBLEND(MASK_LO, b[16], VZERO);
-    t17 = VMBLEND(MASK_LO, b[17], VAND(VSET1(P51[0]), smask));
-    t18 = VMBLEND(MASK_LO, b[18], VAND(VSET1(P51[1]), smask));
-    t19 = VMBLEND(MASK_LO, b[19], VAND(VSET1(P51[2]), smask));
-    t20 = VMBLEND(MASK_LO, b[20], VAND(VSET1(P51[3]), smask));
-    t21 = VMBLEND(MASK_LO, b[21], VAND(VSET1(P51[4]), smask));
-    t22 = VMBLEND(MASK_LO, b[22], VAND(VSET1(P51[5]), smask));
-    t23 = VMBLEND(MASK_LO, b[23], VAND(VSET1(P51[6]), smask));
-    t24 = VMBLEND(MASK_LO, b[24], VAND(VSET1(P51[7]), smask));
-    t25 = VMBLEND(MASK_LO, b[25], VAND(VSET1(P51[8]), smask));
-    t26 = VMBLEND(MASK_LO, b[26], VAND(VSET1(P51[9]), smask));
-    t27 = VMBLEND(MASK_LO, b[27], VAND(VSET1(P51[10]), smask));
-    t28 = VMBLEND(MASK_LO, b[28], VAND(VSET1(P51[11]), smask));
-    t29 = VMBLEND(MASK_LO, b[29], VAND(VSET1(P51[12]), smask));
-    t30 = VMBLEND(MASK_LO, b[30], VAND(VSET1(P51[13]), smask));
-    t31 = VMBLEND(MASK_LO, b[31], VAND(VSET1(P51[14]), smask));
-    t32 = VMBLEND(MASK_LO, b[32], VAND(VSET1(P51[15]), smask));
-    t33 = VMBLEND(MASK_LO, b[33], VAND(VSET1(P51[16]), smask));
-
-    r0 = VADD(r0, t0);  r1 = VADD(r1, t1);  r2 = VADD(r2, t2);
-    r3 = VADD(r3, t3);  r4 = VADD(r4, t4);  r5 = VADD(r5, t5);
-    r6 = VADD(r6, t6);  r7 = VADD(r7, t7);  r8 = VADD(r8, t8);
-    r9 = VADD(r9, t9);  r10 = VADD(r10, t10);  r11 = VADD(r11, t11);
-    r12 = VADD(r12, t12);  r13 = VADD(r13, t13);  r14 = VADD(r14, t14);
-    r15 = VADD(r15, t15);  r16 = VADD(r16, t16);  r17 = VADD(r17, t17);
-    r18 = VADD(r18, t18);  r19 = VADD(r19, t19);  r20 = VADD(r20, t20);
-    r21 = VADD(r21, t21);  r22 = VADD(r22, t22);  r23 = VADD(r23, t23);
-    r24 = VADD(r24, t24);  r25 = VADD(r25, t25);  r26 = VADD(r26, t26);
-    r27 = VADD(r27, t27);  r28 = VADD(r28, t28);  r29 = VADD(r29, t29);
-    r30 = VADD(r30, t30);  r31 = VADD(r31, t31);  r32 = VADD(r32, t32);
-    r33 = VADD(r33, t33);
-
-    r[0] = r0;  r[1] = r1;  r[2] = r2;  r[3] = r3;  r[4] = r4;
-    r[5] = r5;  r[6] = r6;  r[7] = r7;  r[8] = r8;  r[9] = r9;
-    r[10] = r10;  r[11] = r11;  r[12] = r12;  r[13] = r13;  r[14] = r14;
-    r[15] = r15;  r[16] = r16;  r[17] = r17;  r[18] = r18;  r[19] = r19;
-    r[20] = r20;  r[21] = r21;  r[22] = r22;  r[23] = r23;  r[24] = r24;
-    r[25] = r25;  r[26] = r26;  r[27] = r27;  r[28] = r28;  r[29] = r29;
-    r[30] = r30;  r[31] = r31;  r[32] = r32;  r[33] = r33;
-    r[34] = VZERO;
-}
-
-void
-fp2_51_mul4x2x1_1rdc(fp8_51 *r, const fp8_51 *a, const fp8_51 *b)
-{
-    fp8_51 t1, t2, t3;
-    __m512i tt1[FP51_PRODUCT_LIMBS], tt2[FP51_PRODUCT_LIMBS];
-
-    fp8_broadcast_low_half_4x2x1w(&t1, a);
-    fp8_broadcast_high_half_4x2x1w(&t2, a);
-    fp8_swap_pair_halves_4x2x1w(&t3, b);
-
-    fp8_51_product(tt1, &t1, b);
-    fp8_51_product(tt2, &t2, &t3);
-    fp8_51_mp_mixaddsub_8x1w(tt1, tt1, tt2);
-
-    fp8_51_rdc(r, tt1);
-    fp8_51_cond_sub2p(r, r);
-}
-
-void
-fp2_51_mul4x2x1(fp8_51 *r, const fp8_51 *a, const fp8_51 *b)
-{
-    fp8_51 a0_both, a1_both, b_swapped;
+    fp8_t a0_both, a1_both, b_swapped;
     __m512i p0, p1, h0, h1, diff, sum;
     __m512i z0, z1, z2, z3, z4;
     __m512i z5, z6, z7, z8, z9;
@@ -2240,29 +1965,33 @@ fp2_51_mul4x2x1(fp8_51 *r, const fp8_51 *a, const fp8_51 *b)
     z34 = VZERO;
     {
         __m512i z[FP51_PRODUCT_LIMBS] = { z0, z1, z2, z3, z4, z5, z6, z7, z8, z9, z10, z11, z12, z13, z14, z15, z16, z17, z18, z19, z20, z21, z22, z23, z24, z25, z26, z27, z28, z29, z30, z31, z32, z33, z34 };
-        fp8_51_rdcsgn(r, z);
+        fp8_rdcsgn(r, z);
         // Imaginary lanes can exceed 2p but stay <3p. Real lanes stay <2p.
-        fp8_51_cond_sub2p(r, r);
+        fp8_cond_sub_const(r, r, P51_X2);
     }
 }
 
 void
-fp2_51_sqr4x2x1(fp8_51 *r, const fp8_51 *a)
+fp2_sqr_4x2x1w(fp8_t *r, const fp8_t *a)
 {
-    fp8_51 re_both, im_both, sum_mix, diff_mix, product, product_double;
+    fp8_t re_both, im_both, sum_mix, diff_mix, product, product_double;
 
     fp8_broadcast_low_half_4x2x1w(&re_both, a);
     fp8_broadcast_high_half_4x2x1w(&im_both, a);
-    fp8_51_add_raw(&sum_mix, &re_both, &im_both);
-    fp8_51_sub_add8p(&diff_mix, &re_both, &im_both);
+    mp8_add(&sum_mix, &re_both, &im_both);
+    {
+        fp8_t biased_a;
+        mp8_add_const(&biased_a, &re_both, P51_X8);
+        mp8_sub_noborrow(&diff_mix, &biased_a, &im_both);
+    }
 
     for (int i = 0; i < FP51_LIMBS; i++) {
         sum_mix.limb[i] = VMBLEND(MASK_HI, sum_mix.limb[i], re_both.limb[i]);
         diff_mix.limb[i] = VMBLEND(MASK_HI, diff_mix.limb[i], im_both.limb[i]);
     }
 
-    fp8_51_mul(&product, &sum_mix, &diff_mix);
-    fp8_51_add_raw(&product_double, &product, &product);
+    fp8_montgomery_mul(&product, &sum_mix, &diff_mix);
+    mp8_add(&product_double, &product, &product);
 
     for (int i = 0; i < FP51_LIMBS; i++) {
         r->limb[i] = VMBLEND(MASK_HI, product.limb[i], product_double.limb[i]);
@@ -2272,7 +2001,7 @@ fp2_51_sqr4x2x1(fp8_51 *r, const fp8_51 *a)
 #define FP2_2X4X1W_IM_MASK 0x44
 
 static void
-fp8_perm0220(fp8_51 *r, const fp8_51 *a)
+fp8_perm0220(fp8_t *r, const fp8_t *a)
 {
     for (int i = 0; i < FP51_LIMBS; i++) {
         r->limb[i] = _mm512_permutex_epi64(a->limb[i], 0x28);
@@ -2280,7 +2009,7 @@ fp8_perm0220(fp8_51 *r, const fp8_51 *a)
 }
 
 static void
-fp8_permz3z2(fp8_51 *r, const fp8_51 *a)
+fp8_permz3z2(fp8_t *r, const fp8_t *a)
 {
     for (int i = 0; i < FP51_LIMBS; i++) {
         r->limb[i] = _mm512_maskz_permutex_epi64(0x55, a->limb[i], 0xFA);
@@ -2288,105 +2017,87 @@ fp8_permz3z2(fp8_51 *r, const fp8_51 *a)
 }
 
 static void
-fp8_permz1z0(fp8_51 *r, const fp8_51 *a)
+fp8_permz1z0(fp8_t *r, const fp8_t *a)
 {
     for (int i = 0; i < FP51_LIMBS; i++) {
         r->limb[i] = _mm512_maskz_permutex_epi64(0x55, a->limb[i], 0x50);
     }
 }
 
-static void
-fp8_finish_complex_mul_2x4x1w(fp8_51 *r, const fp8_51 *real_terms, const fp8_51 *imag_terms)
+void
+fp2_add_2x4x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
 {
-    fp8_51 diff, sum;
+    mp8_add(r, a, b);
+    fp8_cond_sub_const(r, r, P51_X2);
+}
 
-    fp8_51_sub_add2p(&diff, real_terms, imag_terms);
-    fp8_51_cond_sub2p(&diff, &diff);
-    fp8_51_add_raw(&sum, real_terms, imag_terms);
-    fp8_51_cond_sub2p(&sum, &sum);
+void
+fp2_sub_2x4x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
+{
+    fp8_sub_add2p(r, a, b);
+    fp8_cond_sub_const(r, r, P51_X2);
+}
+
+void
+fp2_sub_2x4x1w_add4p(fp8_t *r, const fp8_t *a, const fp8_t *b)
+{
+    {
+        fp8_t biased_a;
+        mp8_add_const(&biased_a, a, P51_X4);
+        mp8_sub_noborrow(r, &biased_a, b);
+    }
+}
+
+void
+fp2_mul_2x4x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
+{
+    fp8_t products, real_terms, imag_terms;
+
+    fp8_broadcast_low_half_4x2x1w(&products, a);
+    fp8_perm0220(&imag_terms, b);
+    fp8_montgomery_mul(&products, &products, &imag_terms);
+    fp8_permz1z0(&real_terms, &products);
+    fp8_permz3z2(&imag_terms, &products);
+    fp8_t diff, sum;
+
+    fp8_sub_add2p(&diff, &real_terms, &imag_terms);
+    fp8_cond_sub_const(&diff, &diff, P51_X2);
+    mp8_add(&sum, &real_terms, &imag_terms);
+    fp8_cond_sub_const(&sum, &sum, P51_X2);
 
     for (int i = 0; i < FP51_LIMBS; i++) {
         r->limb[i] = _mm512_mask_blend_epi64(FP2_2X4X1W_IM_MASK, diff.limb[i], sum.limb[i]);
     }
+
 }
 
-static void
-fp8_finish_complex_sqr_2x4x1w(fp8_51 *r, const fp8_51 *square_terms, const fp8_51 *cross_terms)
+void
+fp2_sqr_2x4x1w(fp8_t *r, const fp8_t *a)
 {
-    fp8_51 diff, dbl;
+    fp8_t products, square_terms, cross_terms;
 
-    fp8_51_sub_add2p(&diff, square_terms, cross_terms);
-    fp8_51_cond_sub2p(&diff, &diff);
-    fp8_51_add_raw(&dbl, square_terms, square_terms);
-    fp8_51_cond_sub2p(&dbl, &dbl);
+    fp8_broadcast_low_half_4x2x1w(&products, a);
+    fp8_perm0220(&cross_terms, a);
+    fp8_montgomery_mul(&products, &products, &cross_terms);
+    fp8_permz1z0(&square_terms, &products);
+    fp8_permz3z2(&cross_terms, &products);
+    fp8_t diff, dbl;
+
+    fp8_sub_add2p(&diff, &square_terms, &cross_terms);
+    fp8_cond_sub_const(&diff, &diff, P51_X2);
+    mp8_add(&dbl, &square_terms, &square_terms);
+    fp8_cond_sub_const(&dbl, &dbl, P51_X2);
 
     for (int i = 0; i < FP51_LIMBS; i++) {
         r->limb[i] = _mm512_mask_blend_epi64(FP2_2X4X1W_IM_MASK, diff.limb[i], dbl.limb[i]);
     }
-}
 
-void
-fp2_51_add2x4x1(fp8_51 *r, const fp8_51 *a, const fp8_51 *b)
-{
-    fp8_51_add_raw(r, a, b);
-    fp8_51_cond_sub2p(r, r);
-}
-
-void
-fp2_51_sub2x4x1(fp8_51 *r, const fp8_51 *a, const fp8_51 *b)
-{
-    fp8_51_sub_add2p(r, a, b);
-    fp8_51_cond_sub2p(r, r);
-}
-
-void
-fp2_51_add2x4x1_raw(fp8_51 *r, const fp8_51 *a, const fp8_51 *b)
-{
-    fp8_51_add_raw(r, a, b);
-}
-
-void
-fp2_51_sub2x4x1_add2p(fp8_51 *r, const fp8_51 *a, const fp8_51 *b)
-{
-    fp8_51_sub_add2p(r, a, b);
-}
-
-void
-fp2_51_sub2x4x1_add4p(fp8_51 *r, const fp8_51 *a, const fp8_51 *b)
-{
-    fp8_51_sub_add4p(r, a, b);
-}
-
-void
-fp2_51_mul2x4x1(fp8_51 *r, const fp8_51 *a, const fp8_51 *b)
-{
-    fp8_51 products, real_terms, imag_terms;
-
-    fp8_broadcast_low_half_4x2x1w(&products, a);
-    fp8_perm0220(&imag_terms, b);
-    fp8_51_mul(&products, &products, &imag_terms);
-    fp8_permz1z0(&real_terms, &products);
-    fp8_permz3z2(&imag_terms, &products);
-    fp8_finish_complex_mul_2x4x1w(r, &real_terms, &imag_terms);
-}
-
-void
-fp2_51_sqr2x4x1(fp8_51 *r, const fp8_51 *a)
-{
-    fp8_51 products, square_terms, cross_terms;
-
-    fp8_broadcast_low_half_4x2x1w(&products, a);
-    fp8_perm0220(&cross_terms, a);
-    fp8_51_mul(&products, &products, &cross_terms);
-    fp8_permz1z0(&square_terms, &products);
-    fp8_permz3z2(&cross_terms, &products);
-    fp8_finish_complex_sqr_2x4x1w(r, &square_terms, &cross_terms);
 }
 
 #undef FP2_2X4X1W_IM_MASK
 
 static void
-fp4_repeat_low_pair_2x2x2w(fp4_51 *r, const fp4_51 *a)
+fp4_repeat_low_pair_2x2x2w(fp4_t *r, const fp4_t *a)
 {
     for (int i = 0; i < FP51_PACKED_WORDS; i++) {
         r->zmm[i] = _mm512_permutex_epi64(a->zmm[i], 0x44);
@@ -2394,15 +2105,7 @@ fp4_repeat_low_pair_2x2x2w(fp4_51 *r, const fp4_51 *a)
 }
 
 static void
-fp4_repeat_high_pair_2x2x2w(fp4_51 *r, const fp4_51 *a)
-{
-    for (int i = 0; i < FP51_PACKED_WORDS; i++) {
-        r->zmm[i] = _mm512_permutex_epi64(a->zmm[i], 0xEE);
-    }
-}
-
-static void
-fp4_swap_pairs_2x2x2w(fp4_51 *r, const fp4_51 *a)
+fp4_swap_pairs_2x2x2w(fp4_t *r, const fp4_t *a)
 {
     for (int i = 0; i < FP51_PACKED_WORDS; i++) {
         r->zmm[i] = _mm512_permutex_epi64(a->zmm[i], 0x4E);
@@ -2410,44 +2113,78 @@ fp4_swap_pairs_2x2x2w(fp4_51 *r, const fp4_51 *a)
 }
 
 static void
-fp4_move_high_pair_to_low_2x2x2w(fp4_51 *r, const fp4_51 *a)
+fp4_cond_add4p(fp4_t *r, __mmask8 add_mask_pair)
 {
+    fp_vec_t lane[4];
+
+    {
+        uint64_t words[8];
+        for (int i = 0; i < FP51_PACKED_WORDS; i++) {
+            const int hi = i + FP51_PACKED_WORDS;
+            _mm512_storeu_si512((void *)words, r->zmm[i]);
+            for (int j = 0; j < 4; j++) {
+                lane[j][i] = words[2 * j] & FP51_MASK;
+                if (hi < FP51_LIMBS) {
+                    lane[j][hi] = words[2 * j + 1] & FP51_MASK;
+                }
+            }
+        }
+    }
+    for (int i = 0; i < 4; i++) {
+        if ((add_mask_pair & (0x3u << (2 * i))) != 0) {
+            __uint128_t carry = 0;
+            for (int j = 0; j < FP51_LIMBS; j++) {
+                carry += (__uint128_t)lane[i][j] + P51_X4[j];
+                lane[i][j] = (uint64_t)carry & FP51_MASK;
+                carry >>= FP51_RADIX;
+            }
+        }
+    }
     for (int i = 0; i < FP51_PACKED_WORDS; i++) {
-        r->zmm[i] = _mm512_maskz_permutex_epi64(0x33, a->zmm[i], 0xEE);
+        const int hi = i + FP51_PACKED_WORDS;
+        r->zmm[i] = VSET((hi < FP51_LIMBS) ? (long long)(lane[3][hi] & FP51_MASK) : 0,
+                         (long long)(lane[3][i] & FP51_MASK),
+                         (hi < FP51_LIMBS) ? (long long)(lane[2][hi] & FP51_MASK) : 0,
+                         (long long)(lane[2][i] & FP51_MASK),
+                         (hi < FP51_LIMBS) ? (long long)(lane[1][hi] & FP51_MASK) : 0,
+                         (long long)(lane[1][i] & FP51_MASK),
+                         (hi < FP51_LIMBS) ? (long long)(lane[0][hi] & FP51_MASK) : 0,
+                         (long long)(lane[0][i] & FP51_MASK));
     }
 }
 
 static void
-fp4_sub_add4p_local(fp4_51 *r, const fp4_51 *a, const fp4_51 *b)
+fp4_sub_add4p_local(fp4_t *r, const fp4_t *a, const fp4_t *b)
 {
-    fp4_51 a_copy, b_copy;
+    fp4_t a_copy, b_copy;
     __mmask8 borrow_pair;
 
     if (r == a || r == b) {
         a_copy = *a;
         b_copy = *b;
-        borrow_pair = fp4_51_sub_raw(r, &a_copy, &b_copy);
+        borrow_pair = fp4_sub_raw(r, &a_copy, &b_copy);
     } else {
-        borrow_pair = fp4_51_sub_raw(r, a, b);
+        borrow_pair = fp4_sub_raw(r, a, b);
     }
-    for (int i = 0; i < 4; i++) {
-        fp4_51_cond_addp(r, borrow_pair);
-    }
+    fp4_cond_add4p(r, borrow_pair);
 }
 
 void
-fp2_51_mul2x2x2(fp4_51 *r, const fp4_51 *a, const fp4_51 *b)
+fp2_mul_2x2x2w(fp4_t *r, const fp4_t *a, const fp4_t *b)
 {
-    fp4_51 t1, t2, t3;
+    fp4_t t1, t2, t3;
     __m512i tt1[FP51_PRODUCT_LIMBS], tt2[FP51_PRODUCT_LIMBS];
     __m512i hh1[FP51_PRODUCT_HIGH_LIMBS], hh2[FP51_PRODUCT_HIGH_LIMBS];
     const __mmask8 M_SUM = 0xCC;
 
     fp4_repeat_low_pair_2x2x2w(&t1, a);
-    fp4_repeat_high_pair_2x2x2w(&t2, a);
+    for (int i = 0; i < FP51_PACKED_WORDS; i++) {
+        t2.zmm[i] = _mm512_permutex_epi64(a->zmm[i], 0xEE);
+    }
+
     fp4_swap_pairs_2x2x2w(&t3, b);
-    fp4_51_product_raw(tt1, hh1, &t1, b);
-    fp4_51_product_raw(tt2, hh2, &t2, &t3);
+    fp4_product_raw(tt1, hh1, &t1, b);
+    fp4_product_raw(tt2, hh2, &t2, &t3);
 
     for (int i = 0; i < FP51_PRODUCT_LIMBS; i++) {
         const __m512i r0 = VSUB(tt1[i], tt2[i]);
@@ -2460,26 +2197,29 @@ fp2_51_mul2x2x2(fp4_51 *r, const fp4_51 *a, const fp4_51 *b)
         hh1[i] = VMBLEND(M_SUM, r0, r1);
         tt1[i + 1] = VADD(tt1[i + 1], hh1[i]);
     }
-    fp4_51_rdcsgn(r, tt1);
+    fp4_rdcsgn(r, tt1);
 }
 
 void
-fp2_51_sqr2x2x2(fp4_51 *r, const fp4_51 *a)
+fp2_sqr_2x2x2w(fp4_t *r, const fp4_t *a)
 {
-    fp4_51 t0, t1, t2;
+    fp4_t t0, t1, t2;
 
     fp4_repeat_low_pair_2x2x2w(&t1, a);
     fp4_swap_pairs_2x2x2w(&t2, a);
     t0 = t1;
-    fp4_51_add_raw(&t1, &t0, &t2);
-    fp4_move_high_pair_to_low_2x2x2w(&t2, a);
+    fp4_add_raw(&t1, &t0, &t2);
+    for (int i = 0; i < FP51_PACKED_WORDS; i++) {
+        t2.zmm[i] = _mm512_maskz_permutex_epi64(0x33, a->zmm[i], 0xEE);
+    }
+
     fp4_sub_add4p_local(&t2, a, &t2);
-    fp4_51_mul(r, &t1, &t2);
+    fp4_mont_mul(r, &t1, &t2);
 }
 
 /* Vector layout boundaries. Scalar arithmetic uses fp_t/fp2_t and ASM. */
 static uint64_t
-fp51_sub_limbs(fp51_t *x, const fp51_t *y, const uint64_t z[FP51_LIMBS])
+fp51_sub_limbs(fp_vec_t *x, const fp_vec_t *y, const uint64_t z[FP51_LIMBS])
 {
     uint64_t borrow = 0;
 
@@ -2495,9 +2235,9 @@ fp51_sub_limbs(fp51_t *x, const fp51_t *y, const uint64_t z[FP51_LIMBS])
 }
 
 static void
-fp51_cond_sub_p(fp51_t *x)
+fp51_cond_sub_p(fp_vec_t *x)
 {
-    fp51_t t;
+    fp_vec_t t;
     const uint64_t borrow = fp51_sub_limbs(&t, x, P51);
     const uint64_t use_diff = (uint64_t)0 - (borrow ^ 1u);
 
@@ -2507,7 +2247,7 @@ fp51_cond_sub_p(fp51_t *x)
 }
 
 static void
-fp51_carry(fp51_t *x)
+fp51_carry(fp_vec_t *x)
 {
     __uint128_t carry = 0;
 
@@ -2518,18 +2258,10 @@ fp51_carry(fp51_t *x)
     }
 }
 
-static void
-fp51_normalize(fp51_t *x)
-{
-    fp51_carry(x);
-    fp51_cond_sub_p(x);
-    fp51_cond_sub_p(x);
-}
-
 void
-mp_51to64(fp_t *dst, const fp51_t *src)
+mp_51to64(fp_t *dst, const fp_vec_t *src)
 {
-    fp51_t t;
+    fp_vec_t t;
     memcpy(t, *src, sizeof(t));
     fp51_carry(&t);
     __uint128_t acc = 0;
@@ -2556,7 +2288,7 @@ mp_51to64(fp_t *dst, const fp51_t *src)
 }
 
 void
-mp_64to51(fp51_t *dst, const fp_t *src)
+mp_64to51(fp_vec_t *dst, const fp_t *src)
 {
     fp_t tmp;
     __uint128_t acc = 0;
@@ -2582,33 +2314,21 @@ mp_64to51(fp51_t *dst, const fp_t *src)
 }
 
 void
-fp2_51to64(fp2_t *dst, const fp2_51t *src)
+fp2_51to64(fp2_t *dst, const fp2_vec_t *src)
 {
     mp_51to64(&dst->re, &src->re);
     mp_51to64(&dst->im, &src->im);
 }
 
 void
-fp2_64to51(fp2_51t *dst, const fp2_t *src)
+fp2_64to51(fp2_vec_t *dst, const fp2_t *src)
 {
     mp_64to51(&dst->re, &src->re);
     mp_64to51(&dst->im, &src->im);
 }
 
 void
-fp2_51_copy(fp2_51t *x, const fp2_51t *y)
-{
-    memcpy(x, y, sizeof(*x));
-}
-
-void
-fp2_51_set_zero(fp2_51t *x)
-{
-    memset(x, 0, sizeof(*x));
-}
-
-void
-fp2_51_select(fp2_51t *x, const fp2_51t *a, const fp2_51t *b, uint32_t ctl)
+fp2_vec_select(fp2_vec_t *x, const fp2_vec_t *a, const fp2_vec_t *b, uint32_t ctl)
 {
     const uint64_t mask = (uint64_t)0 - (uint64_t)(ctl & 1u);
 
@@ -2619,32 +2339,303 @@ fp2_51_select(fp2_51t *x, const fp2_51t *a, const fp2_51t *b, uint32_t ctl)
 }
 
 void
-fp2_51_normalize(fp2_51t *x)
+fp2_vec_normalize(fp2_vec_t *x)
 {
-    fp51_normalize(&x->re);
-    fp51_normalize(&x->im);
-}
-
-void
-fp2_51_set_one(fp2_51t *x)
-{
-    memcpy(x->re, ONE_51, sizeof(x->re));
-    memset(x->im, 0, sizeof(x->im));
+    /* Canonicalize components below 3p after carrying. */
+    fp51_carry(&x->re);
+    fp51_cond_sub_p(&x->re);
+    fp51_cond_sub_p(&x->re);
+    fp51_carry(&x->im);
+    fp51_cond_sub_p(&x->im);
+    fp51_cond_sub_p(&x->im);
 }
 
 uint32_t
-fp2_51_is_zero(const fp2_51t *x)
+fp2_vec_is_zero(const fp2_vec_t *x)
 {
     fp2_t a;
     fp2_51to64(&a, x);
     return fp2_is_zero(&a);
 }
 
-uint32_t
-fp2_51_is_equal(const fp2_51t *x, const fp2_51t *y)
+// ============================================================================
+// Alternative multiplication paths: no production callers; just used for comparison.
+// These implementations and their private helpers are exercised by benchmarks/tests.
+// ============================================================================
+
+__attribute__((always_inline)) static inline void
+fp8_mp_dblsubfast_8x1w(__m512i r[FP51_PRODUCT_LIMBS], const __m512i a[FP51_PRODUCT_LIMBS], const __m512i b[FP51_PRODUCT_LIMBS])
 {
-    fp2_t a, b;
-    fp2_51to64(&a, x);
-    fp2_51to64(&b, y);
-    return fp2_is_equal(&a, &b);
+    r[0] = VSUB(r[0], VADD(a[0], b[0]));  r[1] = VSUB(r[1], VADD(a[1], b[1]));
+    r[2] = VSUB(r[2], VADD(a[2], b[2]));  r[3] = VSUB(r[3], VADD(a[3], b[3]));
+    r[4] = VSUB(r[4], VADD(a[4], b[4]));  r[5] = VSUB(r[5], VADD(a[5], b[5]));
+    r[6] = VSUB(r[6], VADD(a[6], b[6]));  r[7] = VSUB(r[7], VADD(a[7], b[7]));
+    r[8] = VSUB(r[8], VADD(a[8], b[8]));  r[9] = VSUB(r[9], VADD(a[9], b[9]));
+    r[10] = VSUB(r[10], VADD(a[10], b[10]));  r[11] = VSUB(r[11], VADD(a[11], b[11]));
+    r[12] = VSUB(r[12], VADD(a[12], b[12]));  r[13] = VSUB(r[13], VADD(a[13], b[13]));
+    r[14] = VSUB(r[14], VADD(a[14], b[14]));  r[15] = VSUB(r[15], VADD(a[15], b[15]));
+    r[16] = VSUB(r[16], VADD(a[16], b[16]));  r[17] = VSUB(r[17], VADD(a[17], b[17]));
+    r[18] = VSUB(r[18], VADD(a[18], b[18]));  r[19] = VSUB(r[19], VADD(a[19], b[19]));
+    r[20] = VSUB(r[20], VADD(a[20], b[20]));  r[21] = VSUB(r[21], VADD(a[21], b[21]));
+    r[22] = VSUB(r[22], VADD(a[22], b[22]));  r[23] = VSUB(r[23], VADD(a[23], b[23]));
+    r[24] = VSUB(r[24], VADD(a[24], b[24]));  r[25] = VSUB(r[25], VADD(a[25], b[25]));
+    r[26] = VSUB(r[26], VADD(a[26], b[26]));  r[27] = VSUB(r[27], VADD(a[27], b[27]));
+    r[28] = VSUB(r[28], VADD(a[28], b[28]));  r[29] = VSUB(r[29], VADD(a[29], b[29]));
+    r[30] = VSUB(r[30], VADD(a[30], b[30]));  r[31] = VSUB(r[31], VADD(a[31], b[31]));
+    r[32] = VSUB(r[32], VADD(a[32], b[32]));  r[33] = VSUB(r[33], VADD(a[33], b[33]));
+    r[34] = VZERO;
+}
+
+__attribute__((always_inline)) static inline void
+fp8_mp_subaddfast_8x1w(__m512i r[FP51_PRODUCT_LIMBS], const __m512i a[FP51_PRODUCT_LIMBS], const __m512i b[FP51_PRODUCT_LIMBS])
+{
+    __m512i r0, r1, r2, r3, r4;
+    __m512i r5, r6, r7, r8, r9;
+    __m512i r10, r11, r12, r13, r14;
+    __m512i r15, r16, r17, r18, r19;
+    __m512i r20, r21, r22, r23, r24;
+    __m512i r25, r26, r27, r28, r29;
+    __m512i r30, r31, r32, r33, smask;
+
+    r0 = VSUB(a[0], b[0]);  r1 = VSUB(a[1], b[1]);  r2 = VSUB(a[2], b[2]);
+    r3 = VSUB(a[3], b[3]);  r4 = VSUB(a[4], b[4]);  r5 = VSUB(a[5], b[5]);
+    r6 = VSUB(a[6], b[6]);  r7 = VSUB(a[7], b[7]);  r8 = VSUB(a[8], b[8]);
+    r9 = VSUB(a[9], b[9]);  r10 = VSUB(a[10], b[10]);  r11 = VSUB(a[11], b[11]);
+    r12 = VSUB(a[12], b[12]);  r13 = VSUB(a[13], b[13]);  r14 = VSUB(a[14], b[14]);
+    r15 = VSUB(a[15], b[15]);  r16 = VSUB(a[16], b[16]);  r17 = VSUB(a[17], b[17]);
+    r18 = VSUB(a[18], b[18]);  r19 = VSUB(a[19], b[19]);  r20 = VSUB(a[20], b[20]);
+    r21 = VSUB(a[21], b[21]);  r22 = VSUB(a[22], b[22]);  r23 = VSUB(a[23], b[23]);
+    r24 = VSUB(a[24], b[24]);  r25 = VSUB(a[25], b[25]);  r26 = VSUB(a[26], b[26]);
+    r27 = VSUB(a[27], b[27]);  r28 = VSUB(a[28], b[28]);  r29 = VSUB(a[29], b[29]);
+    r30 = VSUB(a[30], b[30]);  r31 = VSUB(a[31], b[31]);  r32 = VSUB(a[32], b[32]);
+    r33 = VSUB(a[33], b[33]);
+
+    r1 = VADD(r1, VSRA(r0, FP51_RADIX));  r0 = VAND(r0, FP51_VEC_MASK);
+    r2 = VADD(r2, VSRA(r1, FP51_RADIX));  r1 = VAND(r1, FP51_VEC_MASK);
+    r3 = VADD(r3, VSRA(r2, FP51_RADIX));  r2 = VAND(r2, FP51_VEC_MASK);
+    r4 = VADD(r4, VSRA(r3, FP51_RADIX));  r3 = VAND(r3, FP51_VEC_MASK);
+    r5 = VADD(r5, VSRA(r4, FP51_RADIX));  r4 = VAND(r4, FP51_VEC_MASK);
+    r6 = VADD(r6, VSRA(r5, FP51_RADIX));  r5 = VAND(r5, FP51_VEC_MASK);
+    r7 = VADD(r7, VSRA(r6, FP51_RADIX));  r6 = VAND(r6, FP51_VEC_MASK);
+    r8 = VADD(r8, VSRA(r7, FP51_RADIX));  r7 = VAND(r7, FP51_VEC_MASK);
+    r9 = VADD(r9, VSRA(r8, FP51_RADIX));  r8 = VAND(r8, FP51_VEC_MASK);
+    r10 = VADD(r10, VSRA(r9, FP51_RADIX));  r9 = VAND(r9, FP51_VEC_MASK);
+    r11 = VADD(r11, VSRA(r10, FP51_RADIX));  r10 = VAND(r10, FP51_VEC_MASK);
+    r12 = VADD(r12, VSRA(r11, FP51_RADIX));  r11 = VAND(r11, FP51_VEC_MASK);
+    r13 = VADD(r13, VSRA(r12, FP51_RADIX));  r12 = VAND(r12, FP51_VEC_MASK);
+    r14 = VADD(r14, VSRA(r13, FP51_RADIX));  r13 = VAND(r13, FP51_VEC_MASK);
+    r15 = VADD(r15, VSRA(r14, FP51_RADIX));  r14 = VAND(r14, FP51_VEC_MASK);
+    r16 = VADD(r16, VSRA(r15, FP51_RADIX));  r15 = VAND(r15, FP51_VEC_MASK);
+    r17 = VADD(r17, VSRA(r16, FP51_RADIX));  r16 = VAND(r16, FP51_VEC_MASK);
+    r18 = VADD(r18, VSRA(r17, FP51_RADIX));  r17 = VAND(r17, FP51_VEC_MASK);
+    r19 = VADD(r19, VSRA(r18, FP51_RADIX));  r18 = VAND(r18, FP51_VEC_MASK);
+    r20 = VADD(r20, VSRA(r19, FP51_RADIX));  r19 = VAND(r19, FP51_VEC_MASK);
+    r21 = VADD(r21, VSRA(r20, FP51_RADIX));  r20 = VAND(r20, FP51_VEC_MASK);
+    r22 = VADD(r22, VSRA(r21, FP51_RADIX));  r21 = VAND(r21, FP51_VEC_MASK);
+    r23 = VADD(r23, VSRA(r22, FP51_RADIX));  r22 = VAND(r22, FP51_VEC_MASK);
+    r24 = VADD(r24, VSRA(r23, FP51_RADIX));  r23 = VAND(r23, FP51_VEC_MASK);
+    r25 = VADD(r25, VSRA(r24, FP51_RADIX));  r24 = VAND(r24, FP51_VEC_MASK);
+    r26 = VADD(r26, VSRA(r25, FP51_RADIX));  r25 = VAND(r25, FP51_VEC_MASK);
+    r27 = VADD(r27, VSRA(r26, FP51_RADIX));  r26 = VAND(r26, FP51_VEC_MASK);
+    r28 = VADD(r28, VSRA(r27, FP51_RADIX));  r27 = VAND(r27, FP51_VEC_MASK);
+    r29 = VADD(r29, VSRA(r28, FP51_RADIX));  r28 = VAND(r28, FP51_VEC_MASK);
+    r30 = VADD(r30, VSRA(r29, FP51_RADIX));  r29 = VAND(r29, FP51_VEC_MASK);
+    r31 = VADD(r31, VSRA(r30, FP51_RADIX));  r30 = VAND(r30, FP51_VEC_MASK);
+    r32 = VADD(r32, VSRA(r31, FP51_RADIX));  r31 = VAND(r31, FP51_VEC_MASK);
+    r33 = VADD(r33, VSRA(r32, FP51_RADIX));  r32 = VAND(r32, FP51_VEC_MASK);
+    smask = VSRA(r33, 63);
+    r17 = VADD(r17, VAND(VSET1(P51[0]), smask));
+    r18 = VADD(r18, VAND(VSET1(P51[1]), smask));
+    r19 = VADD(r19, VAND(VSET1(P51[2]), smask));
+    r20 = VADD(r20, VAND(VSET1(P51[3]), smask));
+    r21 = VADD(r21, VAND(VSET1(P51[4]), smask));
+    r22 = VADD(r22, VAND(VSET1(P51[5]), smask));
+    r23 = VADD(r23, VAND(VSET1(P51[6]), smask));
+    r24 = VADD(r24, VAND(VSET1(P51[7]), smask));
+    r25 = VADD(r25, VAND(VSET1(P51[8]), smask));
+    r26 = VADD(r26, VAND(VSET1(P51[9]), smask));
+    r27 = VADD(r27, VAND(VSET1(P51[10]), smask));
+    r28 = VADD(r28, VAND(VSET1(P51[11]), smask));
+    r29 = VADD(r29, VAND(VSET1(P51[12]), smask));
+    r30 = VADD(r30, VAND(VSET1(P51[13]), smask));
+    r31 = VADD(r31, VAND(VSET1(P51[14]), smask));
+    r32 = VADD(r32, VAND(VSET1(P51[15]), smask));
+    r33 = VADD(r33, VAND(VSET1(P51[16]), smask));
+
+    r[0] = r0;  r[1] = r1;  r[2] = r2;  r[3] = r3;  r[4] = r4;
+    r[5] = r5;  r[6] = r6;  r[7] = r7;  r[8] = r8;  r[9] = r9;
+    r[10] = r10;  r[11] = r11;  r[12] = r12;  r[13] = r13;  r[14] = r14;
+    r[15] = r15;  r[16] = r16;  r[17] = r17;  r[18] = r18;  r[19] = r19;
+    r[20] = r20;  r[21] = r21;  r[22] = r22;  r[23] = r23;  r[24] = r24;
+    r[25] = r25;  r[26] = r26;  r[27] = r27;  r[28] = r28;  r[29] = r29;
+    r[30] = r30;  r[31] = r31;  r[32] = r32;  r[33] = r33;
+    r[34] = VZERO;
+}
+
+__attribute__((always_inline)) static inline void
+fp8_mp_mixaddsub_8x1w(__m512i r[FP51_PRODUCT_LIMBS], const __m512i a[FP51_PRODUCT_LIMBS], const __m512i b[FP51_PRODUCT_LIMBS])
+{
+    __m512i r0, r1, r2, r3, r4;
+    __m512i r5, r6, r7, r8, r9;
+    __m512i r10, r11, r12, r13, r14;
+    __m512i r15, r16, r17, r18, r19;
+    __m512i r20, r21, r22, r23, r24;
+    __m512i r25, r26, r27, r28, r29;
+    __m512i r30, r31, r32, r33, smask;
+    __m512i t0, t1, t2, t3, t4;
+    __m512i t5, t6, t7, t8, t9;
+    __m512i t10, t11, t12, t13, t14;
+    __m512i t15, t16, t17, t18, t19;
+    __m512i t20, t21, t22, t23, t24;
+    __m512i t25, t26, t27, t28, t29;
+    __m512i t30, t31, t32, t33;
+
+    r0 = VMSUB(a[0], MASK_LO, a[0], b[0]);  r1 = VMSUB(a[1], MASK_LO, a[1], b[1]);
+    r2 = VMSUB(a[2], MASK_LO, a[2], b[2]);  r3 = VMSUB(a[3], MASK_LO, a[3], b[3]);
+    r4 = VMSUB(a[4], MASK_LO, a[4], b[4]);  r5 = VMSUB(a[5], MASK_LO, a[5], b[5]);
+    r6 = VMSUB(a[6], MASK_LO, a[6], b[6]);  r7 = VMSUB(a[7], MASK_LO, a[7], b[7]);
+    r8 = VMSUB(a[8], MASK_LO, a[8], b[8]);  r9 = VMSUB(a[9], MASK_LO, a[9], b[9]);
+    r10 = VMSUB(a[10], MASK_LO, a[10], b[10]);  r11 = VMSUB(a[11], MASK_LO, a[11], b[11]);
+    r12 = VMSUB(a[12], MASK_LO, a[12], b[12]);  r13 = VMSUB(a[13], MASK_LO, a[13], b[13]);
+    r14 = VMSUB(a[14], MASK_LO, a[14], b[14]);  r15 = VMSUB(a[15], MASK_LO, a[15], b[15]);
+    r16 = VMSUB(a[16], MASK_LO, a[16], b[16]);  r17 = VMSUB(a[17], MASK_LO, a[17], b[17]);
+    r18 = VMSUB(a[18], MASK_LO, a[18], b[18]);  r19 = VMSUB(a[19], MASK_LO, a[19], b[19]);
+    r20 = VMSUB(a[20], MASK_LO, a[20], b[20]);  r21 = VMSUB(a[21], MASK_LO, a[21], b[21]);
+    r22 = VMSUB(a[22], MASK_LO, a[22], b[22]);  r23 = VMSUB(a[23], MASK_LO, a[23], b[23]);
+    r24 = VMSUB(a[24], MASK_LO, a[24], b[24]);  r25 = VMSUB(a[25], MASK_LO, a[25], b[25]);
+    r26 = VMSUB(a[26], MASK_LO, a[26], b[26]);  r27 = VMSUB(a[27], MASK_LO, a[27], b[27]);
+    r28 = VMSUB(a[28], MASK_LO, a[28], b[28]);  r29 = VMSUB(a[29], MASK_LO, a[29], b[29]);
+    r30 = VMSUB(a[30], MASK_LO, a[30], b[30]);  r31 = VMSUB(a[31], MASK_LO, a[31], b[31]);
+    r32 = VMSUB(a[32], MASK_LO, a[32], b[32]);  r33 = VMSUB(a[33], MASK_LO, a[33], b[33]);
+
+    r1 = VADD(r1, VSRA(r0, FP51_RADIX));  r0 = VAND(r0, FP51_VEC_MASK);
+    r2 = VADD(r2, VSRA(r1, FP51_RADIX));  r1 = VAND(r1, FP51_VEC_MASK);
+    r3 = VADD(r3, VSRA(r2, FP51_RADIX));  r2 = VAND(r2, FP51_VEC_MASK);
+    r4 = VADD(r4, VSRA(r3, FP51_RADIX));  r3 = VAND(r3, FP51_VEC_MASK);
+    r5 = VADD(r5, VSRA(r4, FP51_RADIX));  r4 = VAND(r4, FP51_VEC_MASK);
+    r6 = VADD(r6, VSRA(r5, FP51_RADIX));  r5 = VAND(r5, FP51_VEC_MASK);
+    r7 = VADD(r7, VSRA(r6, FP51_RADIX));  r6 = VAND(r6, FP51_VEC_MASK);
+    r8 = VADD(r8, VSRA(r7, FP51_RADIX));  r7 = VAND(r7, FP51_VEC_MASK);
+    r9 = VADD(r9, VSRA(r8, FP51_RADIX));  r8 = VAND(r8, FP51_VEC_MASK);
+    r10 = VADD(r10, VSRA(r9, FP51_RADIX));  r9 = VAND(r9, FP51_VEC_MASK);
+    r11 = VADD(r11, VSRA(r10, FP51_RADIX));  r10 = VAND(r10, FP51_VEC_MASK);
+    r12 = VADD(r12, VSRA(r11, FP51_RADIX));  r11 = VAND(r11, FP51_VEC_MASK);
+    r13 = VADD(r13, VSRA(r12, FP51_RADIX));  r12 = VAND(r12, FP51_VEC_MASK);
+    r14 = VADD(r14, VSRA(r13, FP51_RADIX));  r13 = VAND(r13, FP51_VEC_MASK);
+    r15 = VADD(r15, VSRA(r14, FP51_RADIX));  r14 = VAND(r14, FP51_VEC_MASK);
+    r16 = VADD(r16, VSRA(r15, FP51_RADIX));  r15 = VAND(r15, FP51_VEC_MASK);
+    r17 = VADD(r17, VSRA(r16, FP51_RADIX));  r16 = VAND(r16, FP51_VEC_MASK);
+    r18 = VADD(r18, VSRA(r17, FP51_RADIX));  r17 = VAND(r17, FP51_VEC_MASK);
+    r19 = VADD(r19, VSRA(r18, FP51_RADIX));  r18 = VAND(r18, FP51_VEC_MASK);
+    r20 = VADD(r20, VSRA(r19, FP51_RADIX));  r19 = VAND(r19, FP51_VEC_MASK);
+    r21 = VADD(r21, VSRA(r20, FP51_RADIX));  r20 = VAND(r20, FP51_VEC_MASK);
+    r22 = VADD(r22, VSRA(r21, FP51_RADIX));  r21 = VAND(r21, FP51_VEC_MASK);
+    r23 = VADD(r23, VSRA(r22, FP51_RADIX));  r22 = VAND(r22, FP51_VEC_MASK);
+    r24 = VADD(r24, VSRA(r23, FP51_RADIX));  r23 = VAND(r23, FP51_VEC_MASK);
+    r25 = VADD(r25, VSRA(r24, FP51_RADIX));  r24 = VAND(r24, FP51_VEC_MASK);
+    r26 = VADD(r26, VSRA(r25, FP51_RADIX));  r25 = VAND(r25, FP51_VEC_MASK);
+    r27 = VADD(r27, VSRA(r26, FP51_RADIX));  r26 = VAND(r26, FP51_VEC_MASK);
+    r28 = VADD(r28, VSRA(r27, FP51_RADIX));  r27 = VAND(r27, FP51_VEC_MASK);
+    r29 = VADD(r29, VSRA(r28, FP51_RADIX));  r28 = VAND(r28, FP51_VEC_MASK);
+    r30 = VADD(r30, VSRA(r29, FP51_RADIX));  r29 = VAND(r29, FP51_VEC_MASK);
+    r31 = VADD(r31, VSRA(r30, FP51_RADIX));  r30 = VAND(r30, FP51_VEC_MASK);
+    r32 = VADD(r32, VSRA(r31, FP51_RADIX));  r31 = VAND(r31, FP51_VEC_MASK);
+    r33 = VADD(r33, VSRA(r32, FP51_RADIX));  r32 = VAND(r32, FP51_VEC_MASK);
+    smask = VSRA(r33, 63);
+
+    t0 = VMBLEND(MASK_LO, b[0], VZERO);
+    t1 = VMBLEND(MASK_LO, b[1], VZERO);
+    t2 = VMBLEND(MASK_LO, b[2], VZERO);
+    t3 = VMBLEND(MASK_LO, b[3], VZERO);
+    t4 = VMBLEND(MASK_LO, b[4], VZERO);
+    t5 = VMBLEND(MASK_LO, b[5], VZERO);
+    t6 = VMBLEND(MASK_LO, b[6], VZERO);
+    t7 = VMBLEND(MASK_LO, b[7], VZERO);
+    t8 = VMBLEND(MASK_LO, b[8], VZERO);
+    t9 = VMBLEND(MASK_LO, b[9], VZERO);
+    t10 = VMBLEND(MASK_LO, b[10], VZERO);
+    t11 = VMBLEND(MASK_LO, b[11], VZERO);
+    t12 = VMBLEND(MASK_LO, b[12], VZERO);
+    t13 = VMBLEND(MASK_LO, b[13], VZERO);
+    t14 = VMBLEND(MASK_LO, b[14], VZERO);
+    t15 = VMBLEND(MASK_LO, b[15], VZERO);
+    t16 = VMBLEND(MASK_LO, b[16], VZERO);
+    t17 = VMBLEND(MASK_LO, b[17], VAND(VSET1(P51[0]), smask));
+    t18 = VMBLEND(MASK_LO, b[18], VAND(VSET1(P51[1]), smask));
+    t19 = VMBLEND(MASK_LO, b[19], VAND(VSET1(P51[2]), smask));
+    t20 = VMBLEND(MASK_LO, b[20], VAND(VSET1(P51[3]), smask));
+    t21 = VMBLEND(MASK_LO, b[21], VAND(VSET1(P51[4]), smask));
+    t22 = VMBLEND(MASK_LO, b[22], VAND(VSET1(P51[5]), smask));
+    t23 = VMBLEND(MASK_LO, b[23], VAND(VSET1(P51[6]), smask));
+    t24 = VMBLEND(MASK_LO, b[24], VAND(VSET1(P51[7]), smask));
+    t25 = VMBLEND(MASK_LO, b[25], VAND(VSET1(P51[8]), smask));
+    t26 = VMBLEND(MASK_LO, b[26], VAND(VSET1(P51[9]), smask));
+    t27 = VMBLEND(MASK_LO, b[27], VAND(VSET1(P51[10]), smask));
+    t28 = VMBLEND(MASK_LO, b[28], VAND(VSET1(P51[11]), smask));
+    t29 = VMBLEND(MASK_LO, b[29], VAND(VSET1(P51[12]), smask));
+    t30 = VMBLEND(MASK_LO, b[30], VAND(VSET1(P51[13]), smask));
+    t31 = VMBLEND(MASK_LO, b[31], VAND(VSET1(P51[14]), smask));
+    t32 = VMBLEND(MASK_LO, b[32], VAND(VSET1(P51[15]), smask));
+    t33 = VMBLEND(MASK_LO, b[33], VAND(VSET1(P51[16]), smask));
+
+    r0 = VADD(r0, t0);  r1 = VADD(r1, t1);  r2 = VADD(r2, t2);
+    r3 = VADD(r3, t3);  r4 = VADD(r4, t4);  r5 = VADD(r5, t5);
+    r6 = VADD(r6, t6);  r7 = VADD(r7, t7);  r8 = VADD(r8, t8);
+    r9 = VADD(r9, t9);  r10 = VADD(r10, t10);  r11 = VADD(r11, t11);
+    r12 = VADD(r12, t12);  r13 = VADD(r13, t13);  r14 = VADD(r14, t14);
+    r15 = VADD(r15, t15);  r16 = VADD(r16, t16);  r17 = VADD(r17, t17);
+    r18 = VADD(r18, t18);  r19 = VADD(r19, t19);  r20 = VADD(r20, t20);
+    r21 = VADD(r21, t21);  r22 = VADD(r22, t22);  r23 = VADD(r23, t23);
+    r24 = VADD(r24, t24);  r25 = VADD(r25, t25);  r26 = VADD(r26, t26);
+    r27 = VADD(r27, t27);  r28 = VADD(r28, t28);  r29 = VADD(r29, t29);
+    r30 = VADD(r30, t30);  r31 = VADD(r31, t31);  r32 = VADD(r32, t32);
+    r33 = VADD(r33, t33);
+
+    r[0] = r0;  r[1] = r1;  r[2] = r2;  r[3] = r3;  r[4] = r4;
+    r[5] = r5;  r[6] = r6;  r[7] = r7;  r[8] = r8;  r[9] = r9;
+    r[10] = r10;  r[11] = r11;  r[12] = r12;  r[13] = r13;  r[14] = r14;
+    r[15] = r15;  r[16] = r16;  r[17] = r17;  r[18] = r18;  r[19] = r19;
+    r[20] = r20;  r[21] = r21;  r[22] = r22;  r[23] = r23;  r[24] = r24;
+    r[25] = r25;  r[26] = r26;  r[27] = r27;  r[28] = r28;  r[29] = r29;
+    r[30] = r30;  r[31] = r31;  r[32] = r32;  r[33] = r33;
+    r[34] = VZERO;
+}
+
+void
+fp2_mul_8x1x1w_2rdc(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
+{
+    fp8_t t1, t2;
+    __m512i tt1[FP51_PRODUCT_LIMBS], tt2[FP51_PRODUCT_LIMBS], tt3[FP51_PRODUCT_LIMBS];
+
+    mp8_add(&t1, &a->re, &a->im);
+    mp8_add(&t2, &b->re, &b->im);
+    fp8_mul_product(tt1, &a->re, &b->re);
+    fp8_mul_product(tt2, &a->im, &b->im);
+    fp8_mul_product(tt3, &t1, &t2);
+
+    fp8_mp_dblsubfast_8x1w(tt3, tt1, tt2);
+    fp8_mp_subaddfast_8x1w(tt1, tt1, tt2);
+
+    // Karatsuba subtraction leaves signed limbs, even though the sum is positive.
+    fp8_rdcsgn(&r->im, tt3);
+    fp8_rdc(&r->re, tt1);
+    fp8_cond_sub_const(&r->im, &r->im, P51_X2);
+}
+
+void
+fp2_mul_4x2x1w_1rdc(fp8_t *r, const fp8_t *a, const fp8_t *b)
+{
+    fp8_t t1, t2, t3;
+    __m512i tt1[FP51_PRODUCT_LIMBS], tt2[FP51_PRODUCT_LIMBS];
+
+    fp8_broadcast_low_half_4x2x1w(&t1, a);
+    fp8_broadcast_high_half_4x2x1w(&t2, a);
+    fp8_swap_pair_halves_4x2x1w(&t3, b);
+
+    fp8_mul_product(tt1, &t1, b);
+    fp8_mul_product(tt2, &t2, &t3);
+    fp8_mp_mixaddsub_8x1w(tt1, tt1, tt2);
+
+    fp8_rdc(r, tt1);
+    fp8_cond_sub_const(r, r, P51_X2);
 }

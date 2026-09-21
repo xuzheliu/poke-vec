@@ -2297,6 +2297,16 @@ static int
 run_weil_ratio_case(const char *label, const ec_basis_t *basis, const digit_t *n, int n_bitlen)
 {
     ec_curve_t curve = CURVE_E0;
+    ec_point_t order_P, order_Q;
+
+    // The Weil ratio requires P,Q in E[n], even in Release test builds.
+    ec_mul(&order_P, &curve, n, &basis->P);
+    ec_mul(&order_Q, &curve, n, &basis->Q);
+    if (!ec_is_zero(&order_P) || !ec_is_zero(&order_Q)) {
+        printf("%s: invalid pairing fixture, [n]P or [n]Q is nonzero\n", label);
+        return 0;
+    }
+
     ec_point_52t P[8];
     ec_point_52t Q[8];
     ec_point_52t PQ[8];
@@ -2448,7 +2458,13 @@ main(void)
 
     ok &= run_weil_ratio_case("THREEpF", &BASIS_THREE, THREEpF, THREEpF_bitlen);
     ok &= run_weil_ratio_case("FIVEpF", &BASIS_C, FIVEpF, FIVEpF_bitlen);
-    ok &= run_weil_ratio_case("THREE_FIVE_pF", &BASIS_CHALLENGE, THREE_FIVE_pF, THREE_FIVE_bitlen);
+    // The 3^f*5^g pairing requires odd torsion; BASIS_CHALLENGE is 2-power torsion.
+    ec_basis_t basis35;
+    const digit_t cofactor[NWORDS_ORDER] = { p_cofactor_for_235fgh[0] };
+    ec_mul(&basis35.P, &curve, cofactor, &BASIS_ODD_PLUS.P);
+    ec_mul(&basis35.Q, &curve, cofactor, &BASIS_ODD_PLUS.Q);
+    ec_mul(&basis35.PmQ, &curve, cofactor, &BASIS_ODD_PLUS.PmQ);
+    ok &= run_weil_ratio_case("THREE_FIVE_pF", &basis35, THREE_FIVE_pF, THREE_FIVE_bitlen);
     ok &= run_cladder4x_case(&BASIS_CHALLENGE, THREE_FIVE_pF, THREE_FIVE_bitlen);
 
     return ok ? 0 : 1;
@@ -3187,12 +3203,19 @@ main(void)
     ok &= run_direct_5e_4x_case();
     ok &= run_direct_35_4x_case();
     ok &= run_direct_52_4x_case();
+    ec_curve_t curve = CURVE_E0;
+    // The 3^f*5^g pairing requires odd torsion; BASIS_CHALLENGE is 2-power torsion.
+    ec_basis_t basis35;
+    const digit_t cofactor[NWORDS_ORDER] = { p_cofactor_for_235fgh[0] };
+    ec_mul(&basis35.P, &curve, cofactor, &BASIS_ODD_PLUS.P);
+    ec_mul(&basis35.Q, &curve, cofactor, &BASIS_ODD_PLUS.Q);
+    ec_mul(&basis35.PmQ, &curve, cofactor, &BASIS_ODD_PLUS.PmQ);
     ok &= run_case("ec_dlog_weil_5_pairing_parallel",
                    &BASIS_C,
                    ec_dlog_weil_5,
                    ec_dlog_weil_5_pairing_parallel);
     ok &= run_case("ec_dlog_weil_35_pairing_parallel",
-                   &BASIS_CHALLENGE,
+                   &basis35,
                    ec_dlog_weil_35,
                    ec_dlog_weil_35_pairing_parallel);
     ok &= run_pairing_52_case("ec_dlog_weil_5_pairing_parallel_52",
@@ -3201,12 +3224,12 @@ main(void)
                               ec_dlog_weil_5_pairing_parallel_52,
                               0);
     ok &= run_pairing_52_case("ec_dlog_weil_35_pairing_parallel_52",
-                              &BASIS_CHALLENGE,
+                              &basis35,
                               ec_dlog_weil_35_pairing_parallel,
                               ec_dlog_weil_35_pairing_parallel_52,
                               0);
     ok &= run_pairing_52_case("ec_dlog_weil_35_pairing_parallel_52_dirty_raw",
-                              &BASIS_CHALLENGE,
+                              &basis35,
                               ec_dlog_weil_35_pairing_parallel,
                               ec_dlog_weil_35_pairing_parallel_52,
                               1);

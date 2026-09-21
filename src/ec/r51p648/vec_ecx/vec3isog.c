@@ -1,15 +1,15 @@
 #include "curve.h"
 #include "curve_extras.h"
 #include "fp.h"
-#include "fp648_vec.h"
+#include "fpx.h"
 #include <immintrin.h>
 #include <assert.h>
 #include <stdio.h>
 #include "fp2.h"
-#include "fp2_51.h"
+#include "fpx.h"
 
 static void
-fp2_51_normalize_boundary(fp2_51t *a)
+fp2_vec_normalize_boundary(fp2_vec_t *a)
 {
     fp51_normalize_boundary(a->re, a->re);
     fp51_normalize_boundary(a->im, a->im);
@@ -18,13 +18,13 @@ fp2_51_normalize_boundary(fp2_51t *a)
 static void
 ec_point_51_normalize_boundary(ec_point_51t *P)
 {
-    fp2_51_normalize_boundary(&P->X);
-    fp2_51_normalize_boundary(&P->Z);
+    fp2_vec_normalize_boundary(&P->X);
+    fp2_vec_normalize_boundary(&P->Z);
 }
 
 // INPUT  a = < H | G | F | E | D | C | B | A >                              all in [0, 2p)
 // OUTPUT r = < H+G | H-G+2p | F+E | F-E+2p | D+C | D-C+2p | B+A | B-A+2p >  all in [0, 4p)
-static void mp_hadamard_8x1w(fp8_51 *r, const fp8_51 *a)
+static void mp_hadamard_8x1w(fp8_t *r, const fp8_t *a)
 {
   const __m512i fp51_mask = VSET1(FP51_MASK);
 
@@ -64,7 +64,7 @@ static inline __m512i fp4_const_4x2w(const uint64_t c[FP51_LIMBS], int i)
   return VSET(hi_c, c[i], hi_c, c[i], hi_c, c[i], hi_c, c[i]);
 }
 
-static void fp4_carry_4x2w(fp4_51 *r)
+static void fp4_carry_4x2w(fp4_t *r)
 {
   const __m512i fp51_mask = VSET1(FP51_MASK);
   __m512i c;
@@ -79,7 +79,7 @@ static void fp4_carry_4x2w(fp4_51 *r)
   r->zmm[0] = VMADD(r->zmm[0], 0xAA, r->zmm[0], VSHUF(c, 0x4E));
 }
 
-static void fp4_carry2_4x2w(fp4_51 *r)
+static void fp4_carry2_4x2w(fp4_t *r)
 {
   const int hi_words = FP51_LIMBS - FP51_PACKED_WORDS;
   const __m512i fp51_mask = VSET1(FP51_MASK);
@@ -105,7 +105,7 @@ static void fp4_carry2_4x2w(fp4_51 *r)
   }
 }
 
-static void mp2_hadamard_2x2x2w(fp4_51 *r, const fp4_51 *a)
+static void mp2_hadamard_2x2x2w(fp4_t *r, const fp4_t *a)
 {
   for (int i = 0; i < FP51_PACKED_WORDS; i++) {
     __m512i t = VALIGNR(a->zmm[i], a->zmm[i], 4);
@@ -119,7 +119,7 @@ static void mp2_hadamard_2x2x2w(fp4_51 *r, const fp4_51 *a)
 // INPUT  a = < C1' | C1 | C0' | C0 | A1' | A1 | A0' | A0 >
 //        b = < D1' | D1 | D0' | D0 | B1' | B1 | B0' | B0 >
 // OUTPUT r = < B1' | B1 | B0' | B0 | A1' | A1 | A0' | A0 >
-static void fp2mix1_2x2x2w(fp4_51 *r, const fp4_51 *a, const fp4_51 *b)
+static void fp2mix1_2x2x2w(fp4_t *r, const fp4_t *a, const fp4_t *b)
 {
   for (int i = 0; i < FP51_PACKED_WORDS; i++) {
     const __m512i t = VALIGNR(b->zmm[i], b->zmm[i], 4);
@@ -131,7 +131,7 @@ static void fp2mix1_2x2x2w(fp4_51 *r, const fp4_51 *a, const fp4_51 *b)
 //        b = < D1' | D1 | D0' | D0 | B1' | B1 | B0' | B0 >
 // OUTPUT r = < C1' | C1 | C0' | C0 | B1' | B1 | B0' | B0 >
 //        s = < C1' | C1 | C0' | C0 | D1' | D1 | D0' | D0 >
-static void fp2mix3_2x2x2w(fp4_51 *r, fp4_51 *s, const fp4_51 *a, const fp4_51 *b)
+static void fp2mix3_2x2x2w(fp4_t *r, fp4_t *s, const fp4_t *a, const fp4_t *b)
 {
   for (int i = 0; i < FP51_PACKED_WORDS; i++) {
     const __m512i si = VALIGNR(b->zmm[i], b->zmm[i], 4);
@@ -143,7 +143,7 @@ static void fp2mix3_2x2x2w(fp4_51 *r, fp4_51 *s, const fp4_51 *a, const fp4_51 *
 // INPUT  a = < C1' | C1 | C0' | C0 | A1' | A1 | A0' | A0 >               all in [0, 2p)
 //        b = < D1' | D1 | D0' | D0 | B1' | B1 | B0' | B0 >               all in [0, 2p)
 // OUTPUT r = < C1+D1' | C1+D1 | C0+D0' | C0+D0 | A1-B1' | A1-B1 | A0-B0' | A0-B0 >   all in [0, 2p)
-static void fp2addsub_2x2x2w(fp4_51 *r, const fp4_51 *a, const fp4_51 *b)
+static void fp2addsub_2x2x2w(fp4_t *r, const fp4_t *a, const fp4_t *b)
 {
   __m512i smask;
 
@@ -168,7 +168,7 @@ static void fp2addsub_2x2x2w(fp4_51 *r, const fp4_51 *a, const fp4_51 *b)
 // INPUT  a = < C1' | C1 | C0' | C0 | A1' | A1 | A0' | A0 >
 //        b = < D1' | D1 | D0' | D0 | B1' | B1 | B0' | B0 >
 // OUTPUT r = < C1' | C1 | C0' | C0 | B1' | B1 | B0' | B0 >
-static void vec_blend_4x2w(fp4_51 *r, const fp4_51 *a, const fp4_51 *b, const __mmask8 mask)
+static void vec_blend_4x2w(fp4_t *r, const fp4_t *a, const fp4_t *b, const __mmask8 mask)
 {
   for (int i = 0; i < FP51_PACKED_WORDS; i++) {
     r->zmm[i] = VMBLEND(mask, a->zmm[i], b->zmm[i]);
@@ -179,7 +179,7 @@ static void vec_blend_4x2w(fp4_51 *r, const fp4_51 *a, const fp4_51 *b, const __
 //        c = < F1' | F1 | F0' | F0 | C1' | C1 | C0' | C0 >
 // OUTPUT r = < D1' | D1 | D0' | D0 | F1' | F1 | F0' | F0 >
 //        s = < E1' | E1 | E0' | E0 | F1' | F1 | F0' | F0 >
-static void fp2mix4_2x2x2w(fp4_51 *r, fp4_51 *s, const fp4_51 *a, const fp4_51 *b, const fp4_51 *c)
+static void fp2mix4_2x2x2w(fp4_t *r, fp4_t *s, const fp4_t *a, const fp4_t *b, const fp4_t *c)
 {
   for (int i = 0; i < FP51_PACKED_WORDS; i++) {
     const __m512i ci = VALIGNR(c->zmm[i], c->zmm[i], 4);
@@ -193,7 +193,7 @@ static void fp2mix4_2x2x2w(fp4_51 *r, fp4_51 *s, const fp4_51 *a, const fp4_51 *
 //        b = < D1' | D1 | D0' | D0 | B1' | B1 | B0' | B0 >
 // OUTPUT r = < C1' | C1 | C0' | C0 | D1' | D1 | D0' | D0 >
 //        s = < A1' | A1 | A0' | A0 | B1' | B1 | B0' | B0 >
-static void fp2mix5_2x2x2w(fp4_51 *r, fp4_51 *s, const fp4_51 *a, const fp4_51 *b)
+static void fp2mix5_2x2x2w(fp4_t *r, fp4_t *s, const fp4_t *a, const fp4_t *b)
 {
   for (int i = 0; i < FP51_PACKED_WORDS; i++) {
     const __m512i ri = VALIGNR(b->zmm[i], b->zmm[i], 4);
@@ -208,7 +208,7 @@ static void fp2mix5_2x2x2w(fp4_51 *r, fp4_51 *s, const fp4_51 *a, const fp4_51 *
 //        b = < D1' | D1 | D0' | D0 | B1' | B1 | B0' | B0 >
 // OUTPUT r = < C1' | C1 | C0' | C0 | C1' | C1 | C0' | C0 >
 //        s = < A1' | A1 | A0' | A0 | B1' | B1 | B0' | B0 >
-static void fp2mix6_2x2x2w(fp4_51 *r, fp4_51 *s, const fp4_51 *a, const fp4_51 *b)
+static void fp2mix6_2x2x2w(fp4_t *r, fp4_t *s, const fp4_t *a, const fp4_t *b)
 {
   __m512i mask = VSET(7, 6, 5, 4, 7, 6, 5, 4);
 
@@ -222,7 +222,7 @@ static void fp2mix6_2x2x2w(fp4_51 *r, fp4_51 *s, const fp4_51 *a, const fp4_51 *
 // INPUT  a = < C1' | C1 | C0' | C0 | A1' | A1 | A0' | A0 >               all in [0, 2p)
 //        b = < D1' | D1 | D0' | D0 | B1' | B1 | B0' | B0 >               all in [0, 2p)
 // OUTPUT r = < C1+D1' | C1+D1 | C0+D0' | C0+D0 | A1-B1' | A1-B1 | A0-B0' | A0-B0 >   all in [0, 4p)
-static void mp2_addsub_2x2x2w(fp4_51 *r, const fp4_51 *a, const fp4_51 *b)
+static void mp2_addsub_2x2x2w(fp4_t *r, const fp4_t *a, const fp4_t *b)
 {
   for (int i = 0; i < FP51_PACKED_WORDS; i++) {
     __m512i t = VMBLEND(0x0F, b->zmm[i], fp4_const_4x2w(P51_X2, i));
@@ -234,7 +234,7 @@ static void mp2_addsub_2x2x2w(fp4_51 *r, const fp4_51 *a, const fp4_51 *b)
 }
 // INPUT  a = < B1' | B1 | B0' | B0 | A1' | A1 | A0' | A0 >
 // OUTPUT r = < B1' | B1 | B0' | B0 | B1' | B1 | B0' | B0 >
-static void fp2align_2x2x2w(fp4_51 *r, const fp4_51 *a)
+static void fp2align_2x2x2w(fp4_t *r, const fp4_t *a)
 {
   __m512i mask = VSET(7, 6, 5, 4, 7, 6, 5, 4);
 
@@ -265,7 +265,7 @@ static void mp_sub_p2_4x2w(__m512i *r, const __m512i *a, const __m512i *b)
 
 // INPUT  a = < B1' | B1 | B0' | B0 | A1' | A1 | A0' | A0 >
 // OUTPUT r = < A1' | A1 | A0' | A0 | B1' | B1 | B0' | B0 >
-static void vec_alignr4_4x2w(fp4_51 *r, const fp4_51 *a)
+static void vec_alignr4_4x2w(fp4_t *r, const fp4_t *a)
 {
   for (int i = 0; i < FP51_PACKED_WORDS; i++) {
     r->zmm[i] = VALIGNR(a->zmm[i], a->zmm[i], 4);
@@ -276,7 +276,7 @@ static void vec_alignr4_4x2w(fp4_51 *r, const fp4_51 *a)
 //        c = < F1' | F1 | F0' | F0 | C1' | C1 | C0' | C0 >
 // OUTPUT r = < E1' | E1 | E0' | E0 | A1' | A1 | A0' | A0 >
 //        s = < C1' | C1 | C0' | C0 | D1' | D1 | D0' | D0 >
-static void fp2mix8_2x2x2w(fp4_51 *r, fp4_51 *s, const fp4_51 *a, const fp4_51 *b, const fp4_51 *c)
+static void fp2mix8_2x2x2w(fp4_t *r, fp4_t *s, const fp4_t *a, const fp4_t *b, const fp4_t *c)
 {
   for (int i = 0; i < FP51_PACKED_WORDS; i++) {
     const __m512i ci = VALIGNR(c->zmm[i], c->zmm[i], 4);
@@ -287,12 +287,25 @@ static void fp2mix8_2x2x2w(fp4_51 *r, fp4_51 *s, const fp4_51 *a, const fp4_51 *
   }
 }
 static void
-fp4_cond_sub_2p_local(fp4_51 *r, const fp4_51 *a)
+fp4_cond_sub_2p_local(fp4_t *r, const fp4_t *a)
 {
-  fp4_51 two_p, diff;
+  fp4_t two_p, diff;
   __mmask8 borrow_pair, sub_mask;
 
-  fp4_load_scalar(&two_p, P51_X2);
+  two_p.zmm[0] = VSET(P51_X2[7], P51_X2[0], P51_X2[7], P51_X2[0],
+                      P51_X2[7], P51_X2[0], P51_X2[7], P51_X2[0]);
+  two_p.zmm[1] = VSET(P51_X2[8], P51_X2[1], P51_X2[8], P51_X2[1],
+                      P51_X2[8], P51_X2[1], P51_X2[8], P51_X2[1]);
+  two_p.zmm[2] = VSET(P51_X2[9], P51_X2[2], P51_X2[9], P51_X2[2],
+                      P51_X2[9], P51_X2[2], P51_X2[9], P51_X2[2]);
+  two_p.zmm[3] = VSET(P51_X2[10], P51_X2[3], P51_X2[10], P51_X2[3],
+                      P51_X2[10], P51_X2[3], P51_X2[10], P51_X2[3]);
+  two_p.zmm[4] = VSET(P51_X2[11], P51_X2[4], P51_X2[11], P51_X2[4],
+                      P51_X2[11], P51_X2[4], P51_X2[11], P51_X2[4]);
+  two_p.zmm[5] = VSET(P51_X2[12], P51_X2[5], P51_X2[12], P51_X2[5],
+                      P51_X2[12], P51_X2[5], P51_X2[12], P51_X2[5]);
+  two_p.zmm[6] = VSET(0, P51_X2[6], 0, P51_X2[6],
+                      0, P51_X2[6], 0, P51_X2[6]);
   borrow_pair = fp4_sub_raw(&diff, a, &two_p);
   sub_mask = (uint8_t)(~borrow_pair);
   for (int i = 0; i < FP51_PACKED_WORDS; i++) {
@@ -300,17 +313,30 @@ fp4_cond_sub_2p_local(fp4_51 *r, const fp4_51 *a)
   }
   if (2 * FP51_PACKED_WORDS != FP51_LIMBS) {
     r->zmm[FP51_PACKED_WORDS - 1] =
-        _mm512_maskz_mov_epi64(MASK_LO, r->zmm[FP51_PACKED_WORDS - 1]);
+        VZMOV(MASK_LO, r->zmm[FP51_PACKED_WORDS - 1]);
   }
 }
 
 static void
-fp4_cond_sub_4p_local(fp4_51 *r, const fp4_51 *a)
+fp4_cond_sub_4p_local(fp4_t *r, const fp4_t *a)
 {
-  fp4_51 four_p, diff;
+  fp4_t four_p, diff;
   __mmask8 borrow_pair, sub_mask;
 
-  fp4_load_scalar(&four_p, P51_X4);
+  four_p.zmm[0] = VSET(P51_X4[7], P51_X4[0], P51_X4[7], P51_X4[0],
+                       P51_X4[7], P51_X4[0], P51_X4[7], P51_X4[0]);
+  four_p.zmm[1] = VSET(P51_X4[8], P51_X4[1], P51_X4[8], P51_X4[1],
+                       P51_X4[8], P51_X4[1], P51_X4[8], P51_X4[1]);
+  four_p.zmm[2] = VSET(P51_X4[9], P51_X4[2], P51_X4[9], P51_X4[2],
+                       P51_X4[9], P51_X4[2], P51_X4[9], P51_X4[2]);
+  four_p.zmm[3] = VSET(P51_X4[10], P51_X4[3], P51_X4[10], P51_X4[3],
+                       P51_X4[10], P51_X4[3], P51_X4[10], P51_X4[3]);
+  four_p.zmm[4] = VSET(P51_X4[11], P51_X4[4], P51_X4[11], P51_X4[4],
+                       P51_X4[11], P51_X4[4], P51_X4[11], P51_X4[4]);
+  four_p.zmm[5] = VSET(P51_X4[12], P51_X4[5], P51_X4[12], P51_X4[5],
+                       P51_X4[12], P51_X4[5], P51_X4[12], P51_X4[5]);
+  four_p.zmm[6] = VSET(0, P51_X4[6], 0, P51_X4[6],
+                       0, P51_X4[6], 0, P51_X4[6]);
   borrow_pair = fp4_sub_raw(&diff, a, &four_p);
   sub_mask = (uint8_t)(~borrow_pair);
   for (int i = 0; i < FP51_PACKED_WORDS; i++) {
@@ -318,16 +344,16 @@ fp4_cond_sub_4p_local(fp4_51 *r, const fp4_51 *a)
   }
   if (2 * FP51_PACKED_WORDS != FP51_LIMBS) {
     r->zmm[FP51_PACKED_WORDS - 1] =
-        _mm512_maskz_mov_epi64(MASK_LO, r->zmm[FP51_PACKED_WORDS - 1]);
+        VZMOV(MASK_LO, r->zmm[FP51_PACKED_WORDS - 1]);
   }
 }
 
 static void
-fp4_add_lazy4p_local(fp4_51 *r, const fp4_51 *a, const fp4_51 *b)
+fp4_add_lazy4p_local(fp4_t *r, const fp4_t *a, const fp4_t *b)
 {
-  fp4_51 a_copy, b_copy;
-  const fp4_51 *a_ptr = a;
-  const fp4_51 *b_ptr = b;
+  fp4_t a_copy, b_copy;
+  const fp4_t *a_ptr = a;
+  const fp4_t *b_ptr = b;
 
   if (r == a) {
     a_copy = *a;
@@ -343,11 +369,11 @@ fp4_add_lazy4p_local(fp4_51 *r, const fp4_51 *a, const fp4_51 *b)
 }
 
 static void
-fp4_add_lazy2p_local(fp4_51 *r, const fp4_51 *a, const fp4_51 *b)
+fp4_add_lazy2p_local(fp4_t *r, const fp4_t *a, const fp4_t *b)
 {
-  fp4_51 a_copy, b_copy;
-  const fp4_51 *a_ptr = a;
-  const fp4_51 *b_ptr = b;
+  fp4_t a_copy, b_copy;
+  const fp4_t *a_ptr = a;
+  const fp4_t *b_ptr = b;
 
   if (r == a) {
     a_copy = *a;
@@ -363,7 +389,7 @@ fp4_add_lazy2p_local(fp4_51 *r, const fp4_51 *a, const fp4_51 *b)
 }
 
 static void
-fp2addsub_2x2x2w_lazy4(fp4_51 *r, const fp4_51 *a, const fp4_51 *b)
+fp2addsub_2x2x2w_lazy4(fp4_t *r, const fp4_t *a, const fp4_t *b)
 {
   for (int i = 0; i < FP51_PACKED_WORDS; i++) {
     __m512i t = VMBLEND(0x0F, b->zmm[i], fp4_const_4x2w(P51_X4, i));
@@ -380,9 +406,9 @@ fp2addsub_2x2x2w_lazy4(fp4_51 *r, const fp4_51 *a, const fp4_51 *b)
 // OUTPUT
 // C24_A24plus : <   C1' |   C1 |   C0' |   C0 |    A1' |   A1 |   A0' |   A0 >
 // coeff1_0    : < cf11' | cf11 | cf10' | cf10 |  cf01' | cf01 | cf00' | cf00 >
-void get_3_isog_1x2x2x2w(const fp4_51 *P, fp4_51 *C24_A24plus, fp4_51 *coeff1_0)
+void get_3_isog_1x2x2x2w(const fp4_t *P, fp4_t *C24_A24plus, fp4_t *coeff1_0)
 {
-  fp4_51 t1, t2, t3, t4, t5;
+  fp4_t t1, t2, t3, t4, t5;
 
   // Kernel linear forms and evaluation coefficients.
   mp2_hadamard_2x2x2w(coeff1_0, P);     //    coeff1_0 = X+Z                | X-Z           [4p]
@@ -411,19 +437,19 @@ void get_3_isog_1x2x2x2w(const fp4_51 *P, fp4_51 *C24_A24plus, fp4_51 *coeff1_0)
   fp2_mul_2x2x2w(C24_A24plus, &t1, &t2); // C24_A24plus = -16XZ^3         | (3X^2-2XZ-Z^2)*(3X+Z)^2 [2p]
 }
 #ifdef VEC3ISOG_TEST_DUAL
-void get3isog_trace_prefix(const fp4_51 *P, fp4_51 *hadamard_out, fp4_51 *sqr_out)
+void get3isog_trace_prefix(const fp4_t *P, fp4_t *hadamard_out, fp4_t *sqr_out)
 {
   mp2_hadamard_2x2x2w(hadamard_out, P);
   fp2_sqr_2x2x2w(sqr_out, hadamard_out);
 }
 
-void get3isog_trace_tail(const fp4_51 *P,
-                        fp4_51 *t5_after_addsub,
-                        fp4_51 *t1_after_mix8,
-                        fp4_51 *t2_after_mix8,
-                        fp4_51 *curve_out)
+void get3isog_trace_tail(const fp4_t *P,
+                        fp4_t *t5_after_addsub,
+                        fp4_t *t1_after_mix8,
+                        fp4_t *t2_after_mix8,
+                        fp4_t *curve_out)
 {
-  fp4_51 t1, t2, t3, t4, t5;
+  fp4_t t1, t2, t3, t4, t5;
 
   mp2_hadamard_2x2x2w(&t1, P);
   fp2_sqr_2x2x2w(&t2, &t1);
@@ -447,14 +473,27 @@ void get3isog_trace_tail(const fp4_51 *P,
   fp2_mul_2x2x2w(curve_out, &t1, &t2);
 }
 
-void vec3isog_lazy_contract_trace(fp4_51 *add_out,
-                                  fp4_51 *addsub_out,
-                                  fp4_51 *mul_out,
-                                  fp4_51 *sqr_out)
+void vec3isog_lazy_contract_trace(fp4_t *add_out,
+                                  fp4_t *addsub_out,
+                                  fp4_t *mul_out,
+                                  fp4_t *sqr_out)
 {
-  fp4_51 near_2p;
+  fp4_t near_2p;
 
-  fp4_load_scalar(&near_2p, P51_X2);
+  near_2p.zmm[0] = VSET(P51_X2[7], P51_X2[0], P51_X2[7], P51_X2[0],
+                        P51_X2[7], P51_X2[0], P51_X2[7], P51_X2[0]);
+  near_2p.zmm[1] = VSET(P51_X2[8], P51_X2[1], P51_X2[8], P51_X2[1],
+                        P51_X2[8], P51_X2[1], P51_X2[8], P51_X2[1]);
+  near_2p.zmm[2] = VSET(P51_X2[9], P51_X2[2], P51_X2[9], P51_X2[2],
+                        P51_X2[9], P51_X2[2], P51_X2[9], P51_X2[2]);
+  near_2p.zmm[3] = VSET(P51_X2[10], P51_X2[3], P51_X2[10], P51_X2[3],
+                        P51_X2[10], P51_X2[3], P51_X2[10], P51_X2[3]);
+  near_2p.zmm[4] = VSET(P51_X2[11], P51_X2[4], P51_X2[11], P51_X2[4],
+                        P51_X2[11], P51_X2[4], P51_X2[11], P51_X2[4]);
+  near_2p.zmm[5] = VSET(P51_X2[12], P51_X2[5], P51_X2[12], P51_X2[5],
+                        P51_X2[12], P51_X2[5], P51_X2[12], P51_X2[5]);
+  near_2p.zmm[6] = VSET(0, P51_X2[6], 0, P51_X2[6],
+                        0, P51_X2[6], 0, P51_X2[6]);
   near_2p.zmm[0] = VSUB(near_2p.zmm[0], VSET1(1));
 
   fp4_add_lazy4p_local(add_out, &near_2p, &near_2p);
@@ -471,9 +510,9 @@ void vec3isog_lazy_contract_trace(fp4_51 *add_out,
 // OUTPUT
 // Q           : < XQ1' | XQ1 | XQ0' | XQ0 | ZQ1' | ZQ1 | ZQ0' | ZQ0 >
 
-void xTPL_1x2x2x2w(const fp4_51 *P, fp4_51 *Q, const fp4_51 *C24_A24plus)
+void xTPL_1x2x2x2w(const fp4_t *P, fp4_t *Q, const fp4_t *C24_A24plus)
 {
-  fp4_51 t1, t2, t3, t4, t5;
+  fp4_t t1, t2, t3, t4, t5;
 
   // Start from X+Z and X-Z.
   mp2_hadamard_2x2x2w(&t1, P);             //  t1 = X+Z                | X-Z                 [4p]
@@ -508,27 +547,27 @@ void xTPL_1x2x2x2w(const fp4_51 *P, fp4_51 *Q, const fp4_51 *C24_A24plus)
   fp2_mul_2x2x2w(Q, &t5, P);           //   Q = X(C(X^2-Z^2)^2-4Z^2(C(X-Z)^2+4AXZ))^2 | Z(C(X^2-Z^2)^2-4X^2(C(X-Z)^2+4AXZ))^2 [2p]
 }
 #ifdef VEC3ISOG_TEST_DUAL
-void xtpl_stage1681_trace(const fp4_51 *P,
-                          const fp4_51 *C24_A24plus,
-                          fp4_51 *t1_after_hadamard,
-                          fp4_51 *t1_after_addsub,
-                          fp4_51 *t2_after_sqr,
-                          fp4_51 *t4_pre_mul,
-                          fp4_51 *t4_post_mul,
-                          fp4_51 *t1_after_mix4,
-                          fp4_51 *t2_after_mix4,
-                          fp4_51 *t1_after_mul2,
-                          fp4_51 *t2_after_add,
-                          fp4_51 *t3_after_mix5,
-                          fp4_51 *t2_after_mix5,
-                          fp4_51 *t4_after_addsub2,
-                          fp4_51 *t5_after_mix6,
-                          fp4_51 *t2_after_mix6,
-                          fp4_51 *t5_after_mul_last,
-                          fp4_51 *t3_after_align,
-                          fp4_51 *t5_after_sub)
+void xtpl_stage1681_trace(const fp4_t *P,
+                          const fp4_t *C24_A24plus,
+                          fp4_t *t1_after_hadamard,
+                          fp4_t *t1_after_addsub,
+                          fp4_t *t2_after_sqr,
+                          fp4_t *t4_pre_mul,
+                          fp4_t *t4_post_mul,
+                          fp4_t *t1_after_mix4,
+                          fp4_t *t2_after_mix4,
+                          fp4_t *t1_after_mul2,
+                          fp4_t *t2_after_add,
+                          fp4_t *t3_after_mix5,
+                          fp4_t *t2_after_mix5,
+                          fp4_t *t4_after_addsub2,
+                          fp4_t *t5_after_mix6,
+                          fp4_t *t2_after_mix6,
+                          fp4_t *t5_after_mul_last,
+                          fp4_t *t3_after_align,
+                          fp4_t *t5_after_sub)
 {
-  fp4_51 t1, t2, t3, t4, t5;
+  fp4_t t1, t2, t3, t4, t5;
 
   mp2_hadamard_2x2x2w(&t1, P);
   *t1_after_hadamard = t1;
@@ -568,7 +607,7 @@ void xtpl_stage1681_trace(const fp4_51 *P,
   *t5_after_sub = t5;
 }
 #endif
-void xTPLe(fp4_51 *vP, ec_point_51t *Q, const fp4_51 *C24_A24plus, const int e)
+void xTPLe(fp4_t *vP, ec_point_51t *Q, const fp4_t *C24_A24plus, const int e)
 {
   int i;
 
@@ -583,7 +622,7 @@ void xTPLe(fp4_51 *vP, ec_point_51t *Q, const fp4_51 *C24_A24plus, const int e)
 }
 
 typedef struct eval_3isog_coeff_words_t {
-  fp51_t cf00, cf01, cf10, cf11;
+  fp_vec_t cf00, cf01, cf10, cf11;
 } eval_3isog_coeff_words_t;
 
 static void
@@ -602,11 +641,11 @@ eval_3isog_pack_coeff4_poke(vfp2_t *coeff4,
   }
 }
 
-void eval_3_isog_1x2x2x2w(fp4_51 *Q, const fp4_51 *coeff0_1)
+void eval_3_isog_1x2x2x2w(fp4_t *Q, const fp4_t *coeff0_1)
 {
   vfp2_t P, coeff4;
   eval_3isog_coeff_words_t coeff_words;
-  fp51_t x_re, x_im, z_re, z_im;
+  fp_vec_t x_re, x_im, z_re, z_im;
 
   get_channel_4x2w(x_re, Q, 4);
   get_channel_4x2w(x_im, Q, 6);
@@ -638,12 +677,12 @@ void eval_3_isog_1x2x2x2w(fp4_51 *Q, const fp4_51 *coeff0_1)
   }
 }
 
-void eval_3_isog_2x2x2x1w(fp8_51 *Q, const fp8_51 *coeff0_1)
+void eval_3_isog_2x2x2x1w(fp8_t *Q, const fp8_t *coeff0_1)
 {
   vfp2_t P, coeff4;
   eval_3isog_coeff_words_t coeff_words;
-  fp51_t x0_re, x0_im, z0_re, z0_im;
-  fp51_t x1_re, x1_im, z1_re, z1_im;
+  fp_vec_t x0_re, x0_im, z0_re, z0_im;
+  fp_vec_t x1_re, x1_im, z1_re, z1_im;
 
   get_channel_8x1w(x0_re, Q, 6);
   get_channel_8x1w(x0_im, Q, 7);
@@ -775,7 +814,7 @@ void eval3isog_trace(const vpoint_proj_t *Q,
 
 static void
 eval_3isog_unpack_coeff_words_poke(eval_3isog_coeff_words_t *words,
-                                   const fp4_51 *coeff1_0)
+                                   const fp4_t *coeff1_0)
 {
   get_channel_4x2w(words->cf00, coeff1_0, 0);
   get_channel_4x2w(words->cf01, coeff1_0, 2);
@@ -950,7 +989,7 @@ static void
 eval_3isog_parallel_poke(ec_point_51t *stack,
                          int nstack,
                          ec_point_51t *pts,
-                         const fp4_51 *coeff1_0)
+                         const fp4_t *coeff1_0)
 {
   eval_3isog_coeff_words_t coeff_words;
   vfp2_t coeff8[2], coeff4;
@@ -1020,7 +1059,7 @@ eval_3isog_parallel_poke_highpar(ec_point_51t *stack,
                                  int nstack,
                                  ec_point_51t *pts,
                                  unsigned short eval_npts,
-                                 const fp4_51 *coeff1_0)
+                                 const fp4_t *coeff1_0)
 {
   eval_3isog_coeff_words_t coeff_words;
   vfp2_t coeff8[2], coeff4;
@@ -1070,12 +1109,12 @@ eval_3isog_parallel_poke_highpar(ec_point_51t *stack,
 // Package strategy rows from MSB to LSB.
 void vec_3isog(ec_point_51t *R, ec_point_51t *A24, ec_point_51t *pts, unsigned e)
 {
-  fp4_51 vR, C24_A24plus, coeff1_0;
+  fp4_t vR, C24_A24plus, coeff1_0;
   int i;
   ec_point_51t R_tmp;
   vfp2_t coeff[2];
   vpoint_proj_t P;
-  fp51_t cf00, cf01, cf10, cf11;
+  fp_vec_t cf00, cf01, cf10, cf11;
 
   // Pack A24 = (A24plus : C24) into the 1x2x2x2 field layout.
   for (i = 0; i < FP51_PACKED_WORDS; i++) {
@@ -1179,7 +1218,7 @@ void vec_3isog(ec_point_51t *R, ec_point_51t *A24, ec_point_51t *pts, unsigned e
 
 void vec_3isog_strategy(ec_point_51t *R, ec_point_51t *A24, ec_point_51t *pts, unsigned short eval_npts, unsigned e)
 {
-  fp4_51 vR, C24_A24plus, coeff1_0;
+  fp4_t vR, C24_A24plus, coeff1_0;
   int index = 0;
   int npts = 0;
   int ii = 0;

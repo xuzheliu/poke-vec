@@ -1,6 +1,5 @@
 #include "curve.h"
-#include "fp648_vec.h"
-#include "fp2_51.h"
+#include "fpx.h"
 
 #include <string.h>
 
@@ -28,14 +27,14 @@ vpoint_set_zero_8x1x1x1w(vpoint_proj_t *P)
 
 typedef struct point2x_2x4x1w_t
 {
-    fp8_51 X;
-    fp8_51 Z;
+    fp8_t X;
+    fp8_t Z;
 } point2x_2x4x1w_t;
 
 typedef struct point4x_4x2x1w_t
 {
-    fp8_51 X;
-    fp8_51 Z;
+    fp8_t X;
+    fp8_t Z;
 } point4x_4x2x1w_t;
 
 static void
@@ -83,10 +82,11 @@ point_unpack_4x2x1w(ec_point_51t out[4], const point4x_4x2x1w_t *packed)
 static void
 point_set_zero_4x2x1w(point4x_4x2x1w_t *P)
 {
-    fp2_51t one, zero;
+    fp2_vec_t one, zero;
 
-    fp2_51_set_one(&one);
-    fp2_51_set_zero(&zero);
+    memcpy(one.re, ONE_51, sizeof(one.re));
+    memset(one.im, 0, sizeof(one.im));
+    zero = (fp2_vec_t){0};
     {
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
@@ -148,10 +148,11 @@ point_unpack_2x4x1w(ec_point_51t *low, ec_point_51t *high, const point2x_2x4x1w_
 static void
 point_set_zero_2x4x1w(point2x_2x4x1w_t *P)
 {
-    fp2_51t one, zero;
+    fp2_vec_t one, zero;
 
-    fp2_51_set_one(&one);
-    fp2_51_set_zero(&zero);
+    memcpy(one.re, ONE_51, sizeof(one.re));
+    memset(one.im, 0, sizeof(one.im));
+    zero = (fp2_vec_t){0};
     {
         // lanes 7..0 = 0 | high.im | 0 | high.re | 0 | low.im | 0 | low.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
@@ -169,36 +170,36 @@ point_set_zero_2x4x1w(point2x_2x4x1w_t *P)
 }
 
 static void
-cadd_4x1x2x1w(point4x_4x2x1w_t *R, const point4x_4x2x1w_t *P, const point4x_4x2x1w_t *Q, const fp8_51 *ixPQ)
+cadd_4x1x2x1w(point4x_4x2x1w_t *R, const point4x_4x2x1w_t *P, const point4x_4x2x1w_t *Q, const fp8_t *ixPQ)
 {
-    fp8_51 t0, t1, t2, t3;
+    fp8_t t0, t1, t2, t3;
 
-    fp2_add_4x2x1w_raw(&t0, &P->X, &P->Z);   // t0 = XP+ZP [4p], consumed by mul
-    fp2_sub_4x2x1w_add2p(&t1, &P->X, &P->Z); // t1 = XP-ZP [4p], consumed by mul
-    fp2_add_4x2x1w_raw(&t2, &Q->X, &Q->Z);   // t2 = XQ+ZQ [4p], consumed by mul
-    fp2_sub_4x2x1w_add2p(&t3, &Q->X, &Q->Z); // t3 = XQ-ZQ [4p], consumed by mul
+    mp8_add(&t0, &P->X, &P->Z);   // t0 = XP+ZP [4p], consumed by mul
+    fp8_sub_add2p(&t1, &P->X, &P->Z); // t1 = XP-ZP [4p], consumed by mul
+    mp8_add(&t2, &Q->X, &Q->Z);   // t2 = XQ+ZQ [4p], consumed by mul
+    fp8_sub_add2p(&t3, &Q->X, &Q->Z); // t3 = XQ-ZQ [4p], consumed by mul
     fp2_mul_4x2x1w(&t0, &t0, &t3);
     fp2_mul_4x2x1w(&t1, &t1, &t2);
-    fp2_add_4x2x1w_raw(&t2, &t0, &t1);       // t2 = u+v [4p], consumed by sqr
-    fp2_sub_4x2x1w_add2p(&t3, &t0, &t1);     // t3 = u-v [4p], consumed by sqr
+    mp8_add(&t2, &t0, &t1);       // t2 = u+v [4p], consumed by sqr
+    fp8_sub_add2p(&t3, &t0, &t1);     // t3 = u-v [4p], consumed by sqr
     fp2_sqr_4x2x1w(&R->Z, &t3);
     fp2_sqr_4x2x1w(&t2, &t2);
     fp2_mul_4x2x1w(&R->X, ixPQ, &t2);
 }
 
 static void
-cdbl_4x1x2x1w(point4x_4x2x1w_t *Q, const point4x_4x2x1w_t *P, const fp8_51 *A24)
+cdbl_4x1x2x1w(point4x_4x2x1w_t *Q, const point4x_4x2x1w_t *P, const fp8_t *A24)
 {
-    fp8_51 t0, t1, t2;
+    fp8_t t0, t1, t2;
 
-    fp2_add_4x2x1w_raw(&t0, &P->X, &P->Z);   // t0 = X+Z [4p], consumed by sqr
+    mp8_add(&t0, &P->X, &P->Z);   // t0 = X+Z [4p], consumed by sqr
     fp2_sqr_4x2x1w(&t0, &t0);
-    fp2_sub_4x2x1w_add2p(&t1, &P->X, &P->Z); // t1 = X-Z [4p], consumed by sqr
+    fp8_sub_add2p(&t1, &P->X, &P->Z); // t1 = X-Z [4p], consumed by sqr
     fp2_sqr_4x2x1w(&t1, &t1);
-    fp2_sub_4x2x1w_add2p(&t2, &t0, &t1);     // t2 = (X+Z)^2-(X-Z)^2 [4p], consumed by mul
+    fp8_sub_add2p(&t2, &t0, &t1);     // t2 = (X+Z)^2-(X-Z)^2 [4p], consumed by mul
     fp2_mul_4x2x1w(&Q->X, &t0, &t1);
     fp2_mul_4x2x1w(&t0, &t2, A24);
-    fp2_add_4x2x1w_raw(&t0, &t0, &t1);       // t0 = A24*t2+(X-Z)^2 [4p], consumed by mul
+    mp8_add(&t0, &t0, &t1);       // t0 = A24*t2+(X-Z)^2 [4p], consumed by mul
     fp2_mul_4x2x1w(&Q->Z, &t0, &t2);
 }
 
@@ -206,9 +207,9 @@ static void
 cadd_2x1x4x1w(point2x_2x4x1w_t *R,
                     const point2x_2x4x1w_t *P,
                     const point2x_2x4x1w_t *Q,
-                    const fp8_51 *ixPQ)
+                    const fp8_t *ixPQ)
 {
-    fp8_51 t0, t1, t2, t3;
+    fp8_t t0, t1, t2, t3;
 
     fp2_add_2x4x1w(&t0, &P->X, &P->Z); // t0 = XP+ZP
     fp2_sub_2x4x1w(&t1, &P->X, &P->Z); // t1 = XP-ZP
@@ -224,9 +225,9 @@ cadd_2x1x4x1w(point2x_2x4x1w_t *R,
 }
 
 static void
-cdbl_2x1x4x1w(point2x_2x4x1w_t *Q, const point2x_2x4x1w_t *P, const fp8_51 *A24)
+cdbl_2x1x4x1w(point2x_2x4x1w_t *Q, const point2x_2x4x1w_t *P, const fp8_t *A24)
 {
-    fp8_51 t0, t1, t2;
+    fp8_t t0, t1, t2;
 
     fp2_add_2x4x1w(&t0, &P->X, &P->Z);
     fp2_sqr_2x4x1w(&t0, &t0);
@@ -279,10 +280,10 @@ ladder_8x1x1x1w(ec_point_51t QnP[8],
                           const ec_point_51t P[8],
                           const ec_point_51t Q[8],
                           const ec_point_51t PQ[8],
-                          const fp2_51t ixP[8],
-                          const fp2_51t ixQ[8],
-                          const fp2_51t ixPQ[8],
-                          const fp2_51t A24[8],
+                          const fp2_vec_t ixP[8],
+                          const fp2_vec_t ixQ[8],
+                          const fp2_vec_t ixPQ[8],
+                          const fp2_vec_t A24[8],
                           const digit_t *m,
                           size_t mbitlen)
 {
@@ -401,15 +402,15 @@ cladder_4x1x2x1w(ec_point_51t QnP[4],
                  const ec_point_51t P[4],
                  const ec_point_51t Q[4],
                  const ec_point_51t PQ[4],
-                 const fp2_51t ixP[4],
-                 const fp2_51t ixQ[4],
-                 const fp2_51t ixPQ[4],
-                 const fp2_51t A24[4],
+                 const fp2_vec_t ixP[4],
+                 const fp2_vec_t ixQ[4],
+                 const fp2_vec_t ixPQ[4],
+                 const fp2_vec_t A24[4],
                  const digit_t *m,
                  size_t mbitlen)
 {
     point4x_4x2x1w_t S0, S1, T, R;
-    fp8_51 vixP, vixQ, vixPQ, vA24;
+    fp8_t vixP, vixQ, vixPQ, vA24;
 
     (void)PQ;
 
@@ -482,15 +483,15 @@ ladder2x_direct_2x1x4x1w(ec_point_51t *QnP,
                                   const ec_point_51t *P,
                                   const ec_point_51t *Q,
                                   const ec_point_51t *PQ,
-                                  const fp2_51t *ixP,
-                                  const fp2_51t *ixQ,
-                                  const fp2_51t *ixPQ,
-                                  const fp2_51t *A24,
+                                  const fp2_vec_t *ixP,
+                                  const fp2_vec_t *ixQ,
+                                  const fp2_vec_t *ixPQ,
+                                  const fp2_vec_t *A24,
                                   const digit_t *m,
                                   size_t mbitlen)
 {
     point2x_2x4x1w_t S0, S1, T, R;
-    fp8_51 vixP, vixQ, vixPQ, vA24;
+    fp8_t vixP, vixQ, vixPQ, vA24;
 
     (void)PQ;
 

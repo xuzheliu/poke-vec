@@ -1,26 +1,26 @@
 #include <curve.h>
 #include "hd_opt.h"
-#include "fp431_vec.h"
+#include "fpx.h"
 
 int
 theta_chain_run51(ec_point_51t out_curve[2],
                   ec_point_51t out_point1[6],
                   ec_point_51t out_point2[6],
-                  fp2_51t A_aff_out[2],
-                  const fp2_51t A_aff_in[2],
-                  const fp2_51t A[2],
-                  const fp2_51t C[2],
+                  fp2_vec_t A_aff_out[2],
+                  const fp2_vec_t A_aff_in[2],
+                  const fp2_vec_t A[2],
+                  const fp2_vec_t C[2],
                   const ec_point_51t kernel[4],
                   const ec_point_51t t1m2[2],
                   const theta_chain_eval_point_51t eval51[6],
                   int e,
                   const int *strategy)
 {
-    fp2_51t A_aff[2], xP51[4], yP51[4], a24[4], c24[4];
-    fp2_51t kernel_X51[4], kernel_Z51[4], A_lift51[4];
-    fp2_51t x_seed51[2], inv_2yP51[2], xQ51[2], xPmQ51[2], recovered_yQ51[2];
-    fp8_51 kernel_X8, kernel_Z8, A248, C248, A_lift8, xP8, yP8, product_curve51;
-    fp8_51 x_seed2, inv_2yP2, xQ2, xPmQ2, A2, recovered_yQ2;
+    fp2_vec_t A_aff[2], xP51[4], yP51[4], a24[4], c24[4];
+    fp2_vec_t kernel_X51[4], kernel_Z51[4], A_lift51[4];
+    fp2_vec_t x_seed51[2], inv_2yP51[2], xQ51[2], xPmQ51[2], recovered_yQ51[2];
+    fp8_t kernel_X8, kernel_Z8, A248, C248, A_lift8, xP8, yP8, product_curve51;
+    fp8_t x_seed2, inv_2yP2, xQ2, xPmQ2, A2, recovered_yQ2;
     vfp2_t chain_out[HD_OPT_CHAIN_FIXED_SLOTS];
     int inv_offset = 0;
 

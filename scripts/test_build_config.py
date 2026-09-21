@@ -53,6 +53,9 @@ class BuildConfigurationTests(unittest.TestCase):
         for backend in ("r51p431", "r51p648", "r51p863"):
             source = str(ROOT / f"src/ec/{backend}/vec_ecx/curve.c")
             self.assertIn(source, files)
+            prime = backend.split("p")[1]
+            self.assertIn(str(ROOT / f"src/gf/{backend}/fp{prime}.c"), files)
+            self.assertIn(str(ROOT / f"src/gf/{backend}/fp2.c"), files)
             command = next(e["command"] for e in entries if e["file"] == source)
             self.assertIn("-mavx512ifma", command)
             self.assertNotIn("-march=native", command)
@@ -63,7 +66,7 @@ class BuildConfigurationTests(unittest.TestCase):
         entries = self.configure("opt", "-DPOKE_OPT_LVL1_BACKEND=r52p431")
         files = {entry["file"] for entry in entries}
         self.assertIn(str(ROOT / "src/ec/r52p431/vec_ecx/curve.c"), files)
-        self.assertNotIn(str(ROOT / "src/gf/r51p431/fp431_r51_vec.c"), files)
+        self.assertNotIn(str(ROOT / "src/gf/r51p431/fp431.c"), files)
 
     def test_removed_family_has_actionable_error(self):
         output = self.configure("r51p431", succeeds=False)
