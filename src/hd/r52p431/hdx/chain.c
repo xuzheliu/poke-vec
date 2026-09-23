@@ -80,8 +80,8 @@ theta_chain_hadamard_2x52(theta_point_2x52_t *out, const theta_point_2x52_t *in)
         pair.re.limb[i] = VPERMV(cdab, t.re.limb[i]);
         pair.im.limb[i] = VPERMV(cdab, t.im.limb[i]);
     }
-    fp2_add_8x1x1w_raw(&sum, &t, &pair);   // sum [4p], high half feeds theta precomp sqr
-    fp2_sub_8x1x1w_add2p(&diff, &t, &pair); // diff [4p], high half feeds theta precomp sqr
+    mp2_add_8x1x1w(&sum, &t, &pair);   // sum [4p], high half feeds theta precomp sqr
+    mp2_subadd2p_8x1x1w(&diff, &t, &pair); // diff [4p], high half feeds theta precomp sqr
     for (int i = 0; i < FP52_LIMBS; i++) {
         diff_aligned.re.limb[i] = VPERMV(coord_diff_idx, diff.re.limb[i]);
         diff_aligned.im.limb[i] = VPERMV(coord_diff_idx, diff.im.limb[i]);
@@ -154,7 +154,7 @@ theta_chain_apply_splitting_slot_2x52(theta_point_2x52_t *out,
             cross.re.limb[i] = VPERMV(half_swap, sum.re.limb[i]);
             cross.im.limb[i] = VPERMV(half_swap, sum.im.limb[i]);
         }
-        fp2_add_8x1x1w_raw(&row_sum, &sum, &cross); // row_sum [4p], final splitting consumers reset by sqr/mul.
+        mp2_add_8x1x1w(&row_sum, &sum, &cross); // row_sum [4p], final splitting consumers reset by sqr/mul.
         for (int i = 0; i < FP52_LIMBS; i++) {
             out->c.re.limb[i] = VMBLEND(row_mask[row], out->c.re.limb[i], row_sum.re.limb[i]);
             out->c.im.limb[i] = VMBLEND(row_mask[row], out->c.im.limb[i], row_sum.im.limb[i]);

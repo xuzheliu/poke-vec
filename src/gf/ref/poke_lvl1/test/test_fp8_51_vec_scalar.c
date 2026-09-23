@@ -22,9 +22,9 @@ run_case(const fp_t *a64, const fp_t *b64, const char *label)
     }
     test_fp8_pack_8elements(&vb, lanes);
 
-    mp8_add(&vr, &va, &vb);
-    fp8_cond_sub_const(&vr, &vr, P51_X2);
-    fp8_cond_sub_const(&vr, &vr, P51);
+    mp_add8x1w(&vr, &va, &vb);
+    fp_condsub_8x1w(&vr, &vr, P51_X2);
+    fp_condsub_8x1w(&vr, &vr, P51);
     test_fp8_unpack_8elements(out, &vr);
     r51_to64(&got, &out[0]);
     if (!r51_fp_equal(&got, &expected)) {
@@ -33,9 +33,9 @@ run_case(const fp_t *a64, const fp_t *b64, const char *label)
     }
 
     fp_sub(&expected, a64, b64);
-    fp8_sub_add2p(&vr, &va, &vb);
-    fp8_cond_sub_const(&vr, &vr, P51_X2);
-    fp8_cond_sub_const(&vr, &vr, P51);
+    mp_subadd8x1w(&vr, &va, &vb, P51_X2);
+    fp_condsub_8x1w(&vr, &vr, P51_X2);
+    fp_condsub_8x1w(&vr, &vr, P51);
     test_fp8_unpack_8elements(out, &vr);
     r51_to64(&got, &out[0]);
     if (!r51_fp_equal(&got, &expected)) {
@@ -44,7 +44,7 @@ run_case(const fp_t *a64, const fp_t *b64, const char *label)
     }
 
     fp_mul(&expected, a64, b64);
-    fp8_montgomery_mul(&vr, &va, &vb);
+    fpmul_mont_8x1w(&vr, &va, &vb);
     test_fp8_unpack_8elements(out, &vr);
     r51_to64(&got, &out[0]);
     if (!r51_fp_equal(&got, &expected)) {
@@ -53,7 +53,7 @@ run_case(const fp_t *a64, const fp_t *b64, const char *label)
     }
 
     fp_sqr(&expected_sqr, a64);
-    fp8_montgomery_mul(&vr, &va, &va);
+    fpmul_mont_8x1w(&vr, &va, &va);
     test_fp8_unpack_8elements(out, &vr);
     r51_to64(&got, &out[0]);
     if (!r51_fp_equal(&got, &expected_sqr)) {

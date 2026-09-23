@@ -481,6 +481,131 @@ check_packed_square_boundaries(void)
     return ok;
 }
 
+
+/* A wrong bias, post-REDC doubling, missing correction, or aliased overwrite
+ * must be caught before conversion hides the noncanonical representative. */
+
+static int
+check_vector_result(const vfp2_t *v8, const fp8_t *v4,
+                    const fp2_t expected[8], const char *label)
+{
+    fp2_vec_t out;
+    uint64_t re[8], im[8], words[8];
+    int ok = 1;
+    for (int lane = 0; lane < 8; lane++) {
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            _mm512_storeu_si512(re, v8->re.limb[i]);
+            _mm512_storeu_si512(im, v8->im.limb[i]);
+            out.re[i] = re[lane]; out.im[i] = im[lane];
+        }
+        ok &= check_component_2p_range(out.re, label, 2 * lane);
+        ok &= check_component_2p_range(out.im, label, 2 * lane + 1);
+        ok &= r51_check_fp2(&expected[lane], &out, label);
+    }
+    for (int lane = 0; lane < 4; lane++) {
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            _mm512_storeu_si512(words, v4->limb[i]);
+            out.re[i] = words[2 * lane]; out.im[i] = words[2 * lane + 1];
+        }
+        ok &= check_component_2p_range(out.re, label, 2 * lane);
+        ok &= check_component_2p_range(out.im, label, 2 * lane + 1);
+        ok &= r51_check_fp2(&expected[lane], &out, label);
+    }
+    return ok;
+}
+
+static void
+pack_range_case(vfp2_t *v8, fp8_t *v4, const fp2_vec_t input[8])
+{
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        uint64_t re[8],im[8],words[8];
+        for (int lane=0;lane<8;lane++) { re[lane]=input[lane].re[i]; im[lane]=input[lane].im[i]; }
+        for (int lane=0;lane<4;lane++) { words[2*lane]=re[lane]; words[2*lane+1]=im[lane]; }
+        v8->re.limb[i]=_mm512_loadu_si512(re); v8->im.limb[i]=_mm512_loadu_si512(im);
+        v4->limb[i]=_mm512_loadu_si512(words);
+    }
+}
+
+static int
+check_range_specialized_operations(void)
+{
+    int ok = 1;
+    for (unsigned k=2;k<=8;k*=2) {
+        for (unsigned edge=0;edge<24;edge++) {
+            fp2_vec_t input[8]; fp2_t scalar[8],expected[8];
+            vfp2_t a8,r8;fp8_t a4,r4;
+            for (int lane=0;lane<8;lane++) {
+                unsigned kr=(edge+lane)%(k+1),ki=(edge*3+2*lane)%(k+1);
+                int dr=kr==k ? -1-(int)(edge%7) : (int)(edge%3);
+                int di=ki==k ? -1-(int)((edge+lane)%11) : (int)((edge+lane)%3);
+                set_packed_boundary(&input[lane].re,&scalar[lane].re,kr,dr);
+                set_packed_boundary(&input[lane].im,&scalar[lane].im,ki,di);
+                fp2_sqr(&expected[lane],&scalar[lane]);
+            }
+            pack_range_case(&a8,&a4,input);
+            for (int alias=0;alias<2;alias++) {
+                r8=a8;r4=a4;
+                void (*s8)(vfp2_t *,const vfp2_t *)=fp2_sqr_8x1x1w;
+                void (*s4)(fp8_t *,const fp8_t *)=fp2_sqr_4x2x1w;
+#if FP51_LIMBS == 17
+                if(k==2){s8=fp2_sqr2p_8x1x1w;s4=fp2_sqr2p_4x2x1w;}
+                if(k==4){s8=fp2_sqr4p_8x1x1w;s4=fp2_sqr4p_4x2x1w;}
+#endif
+                s8(&r8,alias?&r8:&a8);s4(&r4,alias?&r4:&a4);
+                ok &= check_vector_result(&r8,&r4,expected,"bounded-square");
+            }
+        }
+    }
+#if FP51_LIMBS == 17
+    static const unsigned pairs[][2]={{2,4},{2,6},{8,2},{6,4},{12,2}};
+    for(unsigned pair=0;pair<sizeof(pairs)/sizeof(pairs[0]);pair++) {
+        for(unsigned edge=0;edge<32;edge++) {
+            fp2_vec_t input[2][8],out[2];fp2_t scalar[2][8],expected[8];
+            vfp2_t a8[2],r8;fp8_t a4[2],r4;fp4_t a2[2],r2;
+            for(int op=0;op<2;op++) {
+                for(int lane=0;lane<8;lane++) {
+                    unsigned k=pairs[pair][op],kr=(edge+lane+op)%(k+1),ki=(3*edge+lane+2*op)%(k+1);
+                    set_packed_boundary(&input[op][lane].re,&scalar[op][lane].re,kr,kr==k?-5:0);
+                    set_packed_boundary(&input[op][lane].im,&scalar[op][lane].im,ki,ki==k?-1:1);
+                }
+                pack_range_case(&a8[op],&a4[op],input[op]);
+                /* The narrow packed entry must also accept the extra operand
+                 * bit left by the curve's partial carry, without relying on
+                 * the removed input contraction to normalize it. */
+                fp2_vec_t packed_input[2] = {input[op][0], input[op][1]};
+                const int limb = FP51_PACKED_WORDS - 1 + (edge & 1);
+                for (int lane = 0; lane < 2; lane++) {
+                    uint64_t *parts[2] = {packed_input[lane].re, packed_input[lane].im};
+                    for (int part = 0; part < 2; part++) {
+                        if (parts[part][limb + 1] != 0) {
+                            parts[part][limb] += UINT64_C(1) << FP51_RADIX;
+                            parts[part][limb + 1]--;
+                        }
+                    }
+                }
+                r51_pack_fp2_2x2(&a2[op], &packed_input[1], &packed_input[0]);
+            }
+            for(int lane=0;lane<8;lane++)fp2_mul(&expected[lane],&scalar[0][lane],&scalar[1][lane]);
+            for(int alias=0;alias<3;alias++) {
+                r8=a8[alias==2];r4=a4[alias==2];r2=a2[alias==2];
+                void (*m8)(vfp2_t *,const vfp2_t *,const vfp2_t *)=pair<2?fp2_mullazy_8x1x1w:fp2_mul_8x1x1w;
+                void (*m4)(fp8_t *,const fp8_t *,const fp8_t *)=pair<2?fp2_mullazy_4x2x1w:fp2_mul_4x2x1w;
+                m8(&r8,alias==1?&r8:&a8[0],alias==2?&r8:&a8[1]);
+                m4(&r4,alias==1?&r4:&a4[0],alias==2?&r4:&a4[1]);
+                ok &= check_vector_result(&r8,&r4,expected,"asymmetric-multiply");
+                if(pair==0) {
+                    fp2_mul2p_2x2x2w(&r2,alias==1?&r2:&a2[0],alias==2?&r2:&a2[1]);
+                    ok &= check_packed_2p_range(&r2,"packed-narrow-multiply");
+                    r51_unpack_fp2_2x2(&out[1],&out[0],&r2);
+                    for(int lane=0;lane<2;lane++)ok &= r51_check_fp2(&expected[lane],&out[lane],"packed-narrow-multiply");
+                }
+            }
+        }
+    }
+#endif
+    return ok;
+}
+
 int
 main(int argc, char **argv)
 {
@@ -489,6 +614,7 @@ main(int argc, char **argv)
     fp2_t a[8], b[8];
 
     mismatches += !check_packed_product_boundaries();
+    mismatches += !check_range_specialized_operations();
 
     if (argc > 1) {
         loops = (size_t)strtoul(argv[1], NULL, 10);

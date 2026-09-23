@@ -6,13 +6,7 @@
  * 8-way and 4-way vectorized finite field arithmetic for GF(p431)
  * ============================================================================ */
 
-void
-fp8_load_scalar(fp8_52 *r, const uint64_t a[FP52_LIMBS])
-{
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        r->limb[i] = VSET1((long long)a[i]);
-    }
-}
+
 
 void
 fp8_pack_8elements(fp8_52 *r, const fp52_t arr[8])
@@ -94,7 +88,7 @@ fp8_product_normalize_mod_pR(__m512i z[19])
 }
 
 void
-fp8_montgomery_mul(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
+fpmul_mont_8x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
     const __m512i a0 = a->limb[0], a1 = a->limb[1], a2 = a->limb[2];
     const __m512i a3 = a->limb[3], a4 = a->limb[4], a5 = a->limb[5];

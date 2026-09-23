@@ -14,6 +14,7 @@
 #include <rng.h>
 #include <torsion_constants.h>
 #include <fp431_vec.h>
+#include "../../../gf/test/fp52-arith.h"
 
 
 static const digit_t FIXTURE_BETA[NWORDS_ORDER] = { 0x15, 0, 0, 0, 0, 0, 0 };
@@ -1866,7 +1867,7 @@ single_xtpl_vs_xmulv2_compare(const char *curve_label,
         unpack_fp4_low_high_fp2_local(&pre_low, &pre_high, &t4_pre_mul);
         unpack_fp4_low_high_fp2_local(&post_low, &post_high, &t4_post_mul);
         t4_post_mul_norm = t4_post_mul;
-        fp4_cond_sub_p(&t4_post_mul_norm, &t4_post_mul_norm);
+        mp_condsubp_4x1w(&t4_post_mul_norm, &t4_post_mul_norm);
         unpack_fp4_low_high_fp2_52_local(&post_low_norm_52, &post_high_norm_52, &t4_post_mul_norm);
         unpack_fp4_low_high_fp2_local(&post_low_norm, &post_high_norm, &t4_post_mul_norm);
 

@@ -1464,6 +1464,8 @@ test_chain_precomp_from_high_null_2x51(vfp2_t *dual_products,
     const __m512i im_idx = VSET(7, 5, 3, 1, 7, 5, 3, 1);
 
     test_chain_high_half_to_1x4x2x1w(&A4, current_null);
+    // Match chain.c: a codomain Hadamard gives <8p, while 3m1s accepts <4p.
+    fp_condsub_8x1w(&A4, &A4, P51_X4);
     theta_precomp_1x4x2x1w_3m1s(&null4, &dual4, &A4);
     for (int i = 0; i < FP51_LIMBS; i++) {
         null_products->re.limb[i] = VPERMV(re_idx, null4.limb[i]);
@@ -1503,7 +1505,7 @@ check_generic_eval_hp_policy(void)
 
     memset(&phi, 0, sizeof(phi));
     phi.bool1 = 0;
-    // Exercise both codomain conventions and both accepted I ranges.
+    // Exercise both codomain conventions and both accepted I ranges and the protocol I<2p entry.
     for (int final_h = 0; final_h <= 1; final_h++) {
         phi.bool2 = final_h;
         for (int p = 0; p < HP_EVAL_POINTS; p++) {
@@ -1520,9 +1522,9 @@ check_generic_eval_hp_policy(void)
         }
         I_pair[0] = I[0];
         I_pair[1] = I[0];
-        for (int lifted = 0; lifted <= 1; lifted++) {
+        for (int lifted = 0; lifted <= 2; lifted++) {
             pack_2x(&I2, I_pair);
-            if (lifted) {
+            if (lifted == 1) {
                 fp8_t four_p;
                 uint64_t carry = 0;
                 for (int limb = 0; limb < FP51_LIMBS; limb++) {
@@ -1531,8 +1533,8 @@ check_generic_eval_hp_policy(void)
                     carry = word >> 51;
                 }
                 // Same field elements, represented in [4p, 6p), before batch preparation.
-                mp8_add(&I2.c.re, &I2.c.re, &four_p);
-                mp8_add(&I2.c.im, &I2.c.im, &four_p);
+                mp_add8x1w(&I2.c.re, &I2.c.re, &four_p);
+                mp_add8x1w(&I2.c.im, &I2.c.im, &four_p);
             }
 
             for (int point_count = 1; point_count <= HP_EVAL_POINTS; point_count++) {
@@ -1541,7 +1543,13 @@ check_generic_eval_hp_policy(void)
                 for (int slot = 0; slot < slot_count; slot++) {
                     pack_2x(&slots[slot], &P[2 * slot]);
                 }
-                if (final_h) {
+                if (lifted == 2) {
+                    if (final_h) {
+                        generic_eval_hp_2p(slots, (size_t)point_count, &I2);
+                    } else {
+                        generic_eval_hp_no_h_2p(slots, (size_t)point_count, &I2);
+                    }
+                } else if (final_h) {
                     generic_eval_hp(slots, (size_t)point_count, &I2);
                 } else {
                     generic_eval_hp_no_h(slots, (size_t)point_count, &I2);

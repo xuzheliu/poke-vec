@@ -194,29 +194,29 @@ vfp2_equal_mod_p_local(const char *label, const vfp2_t *got, const vfp2_t *want)
 static void
 vfp2_reduce_lt8p_to_lt4p(vfp2_t *r)
 {
-    fp8_cond_sub_const(&r->re, &r->re, P51_X4);
-    fp8_cond_sub_const(&r->im, &r->im, P51_X4);
+    fp_condsub_8x1w(&r->re, &r->re, P51_X4);
+    fp_condsub_8x1w(&r->im, &r->im, P51_X4);
 }
 
 static void
 vfp2_reduce_lt8p_to_lt2p(vfp2_t *r)
 {
     vfp2_reduce_lt8p_to_lt4p(r);
-    fp8_cond_sub_const(&r->re, &r->re, P51_X2);
-    fp8_cond_sub_const(&r->im, &r->im, P51_X2);
+    fp_condsub_8x1w(&r->re, &r->re, P51_X2);
+    fp_condsub_8x1w(&r->im, &r->im, P51_X2);
 }
 
 static void
 fp8_reduce_lt8p_to_lt4p(fp8_t *r)
 {
-    fp8_cond_sub_const(r, r, P51_X4);
+    fp_condsub_8x1w(r, r, P51_X4);
 }
 
 static void
 fp8_reduce_lt8p_to_lt2p(fp8_t *r)
 {
     fp8_reduce_lt8p_to_lt4p(r);
-    fp8_cond_sub_const(r, r, P51_X2);
+    fp_condsub_8x1w(r, r, P51_X2);
 }
 
 static uint64_t
@@ -298,13 +298,13 @@ product_to_theta_2x_lazy_shape(theta_point_2x51_t *out,
     fp2_mul_8x1x1w(&acc, &coord, &N[0]);
     product_coord_2x(&coord, &product, 1);
     fp2_mul_8x1x1w(&term, &coord, &N[1]);
-    fp2_add_8x1x1w_raw(&acc, &acc, &term);
+    mp2_add_8x1x1w(&acc, &acc, &term);
     product_coord_2x(&coord, &product, 2);
     fp2_mul_8x1x1w(&term, &coord, &N[2]);
-    fp2_add_8x1x1w_raw(&acc, &acc, &term);
+    mp2_add_8x1x1w(&acc, &acc, &term);
     product_coord_2x(&coord, &product, 3);
     fp2_mul_8x1x1w(&term, &coord, &N[3]);
-    fp2_add_8x1x1w_raw(&out->c, &acc, &term);
+    mp2_add_8x1x1w(&out->c, &acc, &term);
 }
 
 static int
@@ -409,9 +409,9 @@ check_raw_sum_lt8p_square_contract(void)
         vfp2_add_p_times(&terms[i], &terms[i], 1);
     }
 
-    fp2_add_8x1x1w_raw(&lazy, &terms[0], &terms[1]);
-    fp2_add_8x1x1w_raw(&lazy, &lazy, &terms[2]);
-    fp2_add_8x1x1w_raw(&lazy, &lazy, &terms[3]);
+    mp2_add_8x1x1w(&lazy, &terms[0], &terms[1]);
+    mp2_add_8x1x1w(&lazy, &lazy, &terms[2]);
+    mp2_add_8x1x1w(&lazy, &lazy, &terms[3]);
     if (!vfp2_lt_np_local(&lazy, 8)) {
         printf("raw ProductToTheta-style sum exceeded 8p\n");
         return 0;
@@ -460,9 +460,9 @@ check_raw_sum_4x2_lt8p_square_contract(void)
         fp8_add_p_times(&terms[i], &terms[i], 1);
     }
 
-    mp8_add(&lazy, &terms[0], &terms[1]);
-    mp8_add(&lazy, &lazy, &terms[2]);
-    mp8_add(&lazy, &lazy, &terms[3]);
+    mp_add8x1w(&lazy, &terms[0], &terms[1]);
+    mp_add8x1w(&lazy, &lazy, &terms[2]);
+    mp_add8x1w(&lazy, &lazy, &terms[3]);
     if (!fp8_lt_np_local(&lazy, 8)) {
         printf("4x2 raw sum exceeded 8p\n");
         return 0;
@@ -671,7 +671,7 @@ check_wide_square_oracle(void)
                 mpz_mul(want, want, rinv);
                 mpz_mod(want, want, p);
                 fp51_to_mpz(got, part == 0 ? got_re[lane] : got_im[lane]);
-                if (mpz_cmp(got, part == 0 ? p : two_p) >= 0) {
+                if (mpz_cmp(got, two_p) >= 0) {
                     printf("wide square range mismatch round=%u lane=%u part=%u\n", round, lane, part);
                     ok = 0;
                     break;

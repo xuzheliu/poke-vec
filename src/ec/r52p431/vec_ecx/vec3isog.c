@@ -511,8 +511,12 @@ fp4_cond_sub_4p_local(fp4_52 *r, const fp4_52 *a)
   fp4_52 four_p, diff;
   __mmask8 borrow_pair, sub_mask;
 
-  fp4_load_scalar(&four_p, P52_X4);
-  borrow_pair = fp4_sub_raw(&diff, a, &four_p);
+  four_p.zmm[0] = VSET(P52_X4[5], P52_X4[0], P52_X4[5], P52_X4[0], P52_X4[5], P52_X4[0], P52_X4[5], P52_X4[0]);
+  four_p.zmm[1] = VSET(P52_X4[6], P52_X4[1], P52_X4[6], P52_X4[1], P52_X4[6], P52_X4[1], P52_X4[6], P52_X4[1]);
+  four_p.zmm[2] = VSET(P52_X4[7], P52_X4[2], P52_X4[7], P52_X4[2], P52_X4[7], P52_X4[2], P52_X4[7], P52_X4[2]);
+  four_p.zmm[3] = VSET(P52_X4[8], P52_X4[3], P52_X4[8], P52_X4[3], P52_X4[8], P52_X4[3], P52_X4[8], P52_X4[3]);
+  four_p.zmm[4] = VSET(0, P52_X4[4], 0, P52_X4[4], 0, P52_X4[4], 0, P52_X4[4]);
+  borrow_pair = mp_sub4x2w(&diff, a, &four_p);
   sub_mask = (uint8_t)(~borrow_pair);
   for (int i = 0; i < 5; i++) {
     r->zmm[i] = VMBLEND(sub_mask, a->zmm[i], diff.zmm[i]);
@@ -536,7 +540,7 @@ fp4_add_lazy4p_local(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
     b_ptr = &b_copy;
   }
 
-  fp4_add_raw(r, a_ptr, b_ptr);      // inputs [4p], raw sum [8p]
+  mp_add4x2w(r, a_ptr, b_ptr);      // inputs [4p], raw sum [8p]
   fp4_cond_sub_4p_local(r, r);       // output [4p]
 }
 
@@ -702,7 +706,11 @@ void vec3isog_lazy_contract_trace(fp4_52 *add_out,
 {
   fp4_52 near_2p;
 
-  fp4_load_scalar(&near_2p, P52_X2);
+  near_2p.zmm[0] = VSET(P52_X2[5], P52_X2[0], P52_X2[5], P52_X2[0], P52_X2[5], P52_X2[0], P52_X2[5], P52_X2[0]);
+  near_2p.zmm[1] = VSET(P52_X2[6], P52_X2[1], P52_X2[6], P52_X2[1], P52_X2[6], P52_X2[1], P52_X2[6], P52_X2[1]);
+  near_2p.zmm[2] = VSET(P52_X2[7], P52_X2[2], P52_X2[7], P52_X2[2], P52_X2[7], P52_X2[2], P52_X2[7], P52_X2[2]);
+  near_2p.zmm[3] = VSET(P52_X2[8], P52_X2[3], P52_X2[8], P52_X2[3], P52_X2[8], P52_X2[3], P52_X2[8], P52_X2[3]);
+  near_2p.zmm[4] = VSET(0, P52_X2[4], 0, P52_X2[4], 0, P52_X2[4], 0, P52_X2[4]);
   near_2p.zmm[0] = VSUB(near_2p.zmm[0], VSET1(1));
 
   fp4_add_lazy4p_local(add_out, &near_2p, &near_2p);
@@ -948,16 +956,16 @@ void eval_3_isog_8x1x1x1w(vpoint_proj_t *Q, const vfp2_t *coeff)
   vfp2_t t0, t1, t2, t3;
 
   // Linear forms.
-  fp2_add_8x1x1w_raw(&t0, &Q->X, &Q->Z);   // t0 = X+Z [4p], consumed by mul
-  fp2_sub_8x1x1w_add2p(&t1, &Q->X, &Q->Z); // t1 = X-Z [4p], consumed by mul
+  mp2_add_8x1x1w(&t0, &Q->X, &Q->Z);   // t0 = X+Z [4p], consumed by mul
+  mp2_subadd2p_8x1x1w(&t1, &Q->X, &Q->Z); // t1 = X-Z [4p], consumed by mul
 
   // Apply isogeny coefficients.
   fp2_mul_8x1x1w(&t0, &coeff[0], &t0);     // t0 = coeff0*(X+Z)
   fp2_mul_8x1x1w(&t1, &coeff[1], &t1);     // t1 = coeff1*(X-Z)
 
   // Sum/difference, square, then multiply by the original projective coords.
-  fp2_add_8x1x1w_raw(&t2, &t0, &t1);       // t2 = coeff0*(X+Z) + coeff1*(X-Z) [4p], consumed by sqr
-  fp2_sub_8x1x1w_add2p(&t3, &t1, &t0);     // t3 = coeff1*(X-Z) - coeff0*(X+Z) [4p], consumed by sqr
+  mp2_add_8x1x1w(&t2, &t0, &t1);       // t2 = coeff0*(X+Z) + coeff1*(X-Z) [4p], consumed by sqr
+  mp2_subadd2p_8x1x1w(&t3, &t1, &t0);     // t3 = coeff1*(X-Z) - coeff0*(X+Z) [4p], consumed by sqr
   fp2_sqr_8x1x1w(&t2, &t2);                // t2 = [coeff0*(X+Z) + coeff1*(X-Z)]^2
   fp2_sqr_8x1x1w(&t3, &t3);                // t3 = [coeff1*(X-Z) - coeff0*(X+Z)]^2
   fp2_mul_8x1x1w(&Q->X, &Q->X, &t2);       // Xfinal = X*t2
@@ -979,17 +987,17 @@ void eval3isog_trace(const vpoint_proj_t *Q,
 {
   vfp2_t t0, t1, t2, t3;
 
-  fp2_add_8x1x1w_raw(&t0, &Q->X, &Q->Z);
+  mp2_add_8x1x1w(&t0, &Q->X, &Q->Z);
   *x_plus_z = t0;
-  fp2_sub_8x1x1w_add2p(&t1, &Q->X, &Q->Z);
+  mp2_subadd2p_8x1x1w(&t1, &Q->X, &Q->Z);
   *x_minus_z = t1;
   fp2_mul_8x1x1w(&t0, &coeff[0], &t0);
   *c0_x_plus_z = t0;
   fp2_mul_8x1x1w(&t1, &coeff[1], &t1);
   *c1_x_minus_z = t1;
-  fp2_add_8x1x1w_raw(&t2, &t0, &t1);
+  mp2_add_8x1x1w(&t2, &t0, &t1);
   *sum = t2;
-  fp2_sub_8x1x1w_add2p(&t3, &t1, &t0);
+  mp2_subadd2p_8x1x1w(&t3, &t1, &t0);
   *diff = t3;
   fp2_sqr_8x1x1w(&t2, &t2);
   *sum_sq = t2;

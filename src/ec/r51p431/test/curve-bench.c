@@ -3669,8 +3669,8 @@ xdbmul_bench_pair_sumdiff_4x2w(fp8_t *R, const fp8_t *A)
     for (int i = 0; i < FP51_LIMBS; i++) {
         rev.limb[i] = VPERM(A->limb[i], 0x4e);
     }
-    mp8_add(&sum, A, &rev);
-    fp8_sub_add2p(&diff, A, &rev);
+    mp_add8x1w(&sum, A, &rev);
+    mp_subadd8x1w(&diff, A, &rev, P51_X2);
     for (int i = 0; i < FP51_LIMBS; i++) {
         diff_rev.limb[i] = VPERM(diff.limb[i], 0x4e);
         R->limb[i] = VMBLEND(XDBLMUL_BENCH_FP2_LANE1_MASK | XDBLMUL_BENCH_FP2_LANE3_MASK,
@@ -3728,10 +3728,10 @@ xdbmul_bench_xadd_pair_4x2x1w(ec_point_51t *R0,
                                       (&B1->Z)->im[i], (&B1->Z)->re[i]);
         }
     }
-    mp8_add(&a_plus, &ax, &az);
-    fp8_sub_add2p(&a_minus, &ax, &az);
-    mp8_add(&b_plus, &bx, &bz);
-    fp8_sub_add2p(&b_minus, &bx, &bz);
+    mp_add8x1w(&a_plus, &ax, &az);
+    mp_subadd8x1w(&a_minus, &ax, &az, P51_X2);
+    mp_add8x1w(&b_plus, &bx, &bz);
+    mp_subadd8x1w(&b_minus, &bx, &bz, P51_X2);
     for (int i = 0; i < FP51_LIMBS; i++) {
         uv_left.limb[i] = VMBLEND(XDBLMUL_BENCH_FP2_LANE1_MASK | XDBLMUL_BENCH_FP2_LANE3_MASK,
                                   a_plus.limb[i], a_minus.limb[i]);
@@ -3852,8 +3852,8 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_51t T[3],
                                       (&D->Z)->im[i], (&D->Z)->re[i]);
         }
     }
-    mp8_add(&dbl_x_plus_z, &dbl_x, &dbl_z);
-    fp8_sub_add2p(&dbl_x_minus_z, &dbl_x, &dbl_z);
+    mp_add8x1w(&dbl_x_plus_z, &dbl_x, &dbl_z);
+    mp_subadd8x1w(&dbl_x_minus_z, &dbl_x, &dbl_z, P51_X2);
     for (int i = 0; i < FP51_LIMBS; i++) {
         dbl_sq_in.limb[i] =
             VMBLEND(XDBLMUL_BENCH_FP2_LANE1_MASK | XDBLMUL_BENCH_FP2_LANE3_MASK,
@@ -3890,7 +3890,7 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_51t T[3],
                                       (&dbl_bb)->im[i], (&dbl_bb)->re[i]);
         }
     }
-    fp8_sub_add2p(&dbl_sub_r, &dbl_sub_a, &dbl_sub_b);
+    mp_subadd8x1w(&dbl_sub_r, &dbl_sub_a, &dbl_sub_b, P51_X2);
     {
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
@@ -3934,10 +3934,10 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_51t T[3],
                                       (&B2->Z)->im[i], (&B2->Z)->re[i]);
         }
     }
-    mp8_add(&a_plus, &ax, &az);
-    fp8_sub_add2p(&a_minus, &ax, &az);
-    mp8_add(&b_plus, &bx, &bz);
-    fp8_sub_add2p(&b_minus, &bx, &bz);
+    mp_add8x1w(&a_plus, &ax, &az);
+    mp_subadd8x1w(&a_minus, &ax, &az, P51_X2);
+    mp_add8x1w(&b_plus, &bx, &bz);
+    mp_subadd8x1w(&b_minus, &bx, &bz, P51_X2);
     for (int i = 0; i < FP51_LIMBS; i++) {
         uv_left.limb[i] = VMBLEND(XDBLMUL_BENCH_FP2_LANE1_MASK | XDBLMUL_BENCH_FP2_LANE3_MASK,
                                   a_plus.limb[i], a_minus.limb[i]);
@@ -4033,7 +4033,7 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_51t T[3],
                                       (&dbl_z0)->im[i], (&dbl_z0)->re[i]);
         }
     }
-    mp8_add(&dbl_add_r, &dbl_add_a, &dbl_add_b);
+    mp_add8x1w(&dbl_add_r, &dbl_add_a, &dbl_add_b);
     {
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
@@ -4129,8 +4129,8 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_51t T[2][3],
                                       (&D[1].Z)->im[i], (&D[1].Z)->re[i]);
         }
     }
-    mp8_add(&dbl_x_plus_z, &dbl_x, &dbl_z);
-    fp8_sub_add2p(&dbl_x_minus_z, &dbl_x, &dbl_z);
+    mp_add8x1w(&dbl_x_plus_z, &dbl_x, &dbl_z);
+    mp_subadd8x1w(&dbl_x_minus_z, &dbl_x, &dbl_z, P51_X2);
     for (int i = 0; i < FP51_LIMBS; i++) {
         dbl_sq_in.limb[i] =
             VMBLEND(XDBLMUL_BENCH_FP2_LANE1_MASK | XDBLMUL_BENCH_FP2_LANE3_MASK,
@@ -4179,7 +4179,7 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_51t T[2][3],
                                       (&dbl_bb[1])->im[i], (&dbl_bb[1])->re[i]);
         }
     }
-    fp8_sub_add2p(&dbl_sub_r, &dbl_sub_a, &dbl_sub_b);
+    mp_subadd8x1w(&dbl_sub_r, &dbl_sub_a, &dbl_sub_b, P51_X2);
     {
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
@@ -4254,7 +4254,7 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_51t T[2][3],
                                       (&dbl_z0[1])->im[i], (&dbl_z0[1])->re[i]);
         }
     }
-    mp8_add(&dbl_add_r, &dbl_add_a, &dbl_add_b);
+    mp_add8x1w(&dbl_add_r, &dbl_add_a, &dbl_add_b);
     {
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
@@ -4304,10 +4304,10 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_51t T[2][3],
                                       (&B1[0].Z)->im[i], (&B1[0].Z)->re[i]);
         }
     }
-    mp8_add(&a_plus, &ax, &az);
-    fp8_sub_add2p(&a_minus, &ax, &az);
-    mp8_add(&b_plus, &bx, &bz);
-    fp8_sub_add2p(&b_minus, &bx, &bz);
+    mp_add8x1w(&a_plus, &ax, &az);
+    mp_subadd8x1w(&a_minus, &ax, &az, P51_X2);
+    mp_add8x1w(&b_plus, &bx, &bz);
+    mp_subadd8x1w(&b_minus, &bx, &bz, P51_X2);
     for (int i = 0; i < FP51_LIMBS; i++) {
         uv_left.limb[i] = VMBLEND(XDBLMUL_BENCH_FP2_LANE1_MASK | XDBLMUL_BENCH_FP2_LANE3_MASK,
                                   a_plus.limb[i], a_minus.limb[i]);
@@ -4378,10 +4378,10 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_51t T[2][3],
                                       (&B1[1].Z)->im[i], (&B1[1].Z)->re[i]);
         }
     }
-    mp8_add(&a_plus, &ax, &az);
-    fp8_sub_add2p(&a_minus, &ax, &az);
-    mp8_add(&b_plus, &bx, &bz);
-    fp8_sub_add2p(&b_minus, &bx, &bz);
+    mp_add8x1w(&a_plus, &ax, &az);
+    mp_subadd8x1w(&a_minus, &ax, &az, P51_X2);
+    mp_add8x1w(&b_plus, &bx, &bz);
+    mp_subadd8x1w(&b_minus, &bx, &bz, P51_X2);
     for (int i = 0; i < FP51_LIMBS; i++) {
         uv_left.limb[i] = VMBLEND(XDBLMUL_BENCH_FP2_LANE1_MASK | XDBLMUL_BENCH_FP2_LANE3_MASK,
                                   a_plus.limb[i], a_minus.limb[i]);

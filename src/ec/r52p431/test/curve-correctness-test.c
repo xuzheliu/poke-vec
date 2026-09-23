@@ -2670,14 +2670,14 @@ static void
 fp2_mul_red_4x_local(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
     fp2_mul_4x2x1w(r, a, b);
-    fp8_cond_sub_p(r, r);
+    fp_condsubp_8x1w(r, r);
 }
 
 static void
 fp2_sqr_red_4x_local(fp8_52 *r, const fp8_52 *a)
 {
     fp2_sqr_4x2x1w(r, a);
-    fp8_cond_sub_p(r, r);
+    fp_condsubp_8x1w(r, r);
 }
 
 static void
@@ -2725,7 +2725,7 @@ run_is_one_mask_4x_case(void)
                              P52[i], P52[i],
                              P52[i], P52[i]);
     }
-    mp8_add(&packed, &packed, &p_all);
+    mp_add8x1w(&packed, &packed, &p_all);
 
     mask = fp2_is_one_mask_4x_packed(&packed);
     if (mask != 0x5) {

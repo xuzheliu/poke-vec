@@ -29,8 +29,8 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x52
         t1.re.limb[i] = VPERMV(x0_r, A->c.re.limb[i]);
         t1.im.limb[i] = VPERMV(x0_r, A->c.im.limb[i]);
     }
-    fp2_add_8x1x1w_raw(&t2, &t0, &t1);   // t2 = a+b | b+a | c+d | d+c | a+b | a+b | c+d | c+d [4p], consumed by sqr.
-    fp2_sub_8x1x1w_add2p(&t3, &t0, &t1); // t3 = a-b | b-a | c-d | d-c | a-b | a-b | c-d | c-d [4p], consumed by sqr.
+    mp2_add_8x1x1w(&t2, &t0, &t1);   // t2 = a+b | b+a | c+d | d+c | a+b | a+b | c+d | c+d [4p], consumed by sqr.
+    mp2_subadd2p_8x1x1w(&t3, &t0, &t1); // t3 = a-b | b-a | c-d | d-c | a-b | a-b | c-d | c-d [4p], consumed by sqr.
     for (int i = 0; i < FP52_LIMBS; i++) {
         t4.re.limb[i] = VMBLEND(0x55, t2.re.limb[i], t3.re.limb[i]);
         t4.im.limb[i] = VMBLEND(0x55, t2.im.limb[i], t3.im.limb[i]);
@@ -44,8 +44,8 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x52
         t0.re.limb[i] = VPERMV(swap, Y0.re.limb[i]);
         t0.im.limb[i] = VPERMV(swap, Y0.im.limb[i]);
     }
-    fp2_add_8x1x1w_raw(&t1, &Y0, &t0);       // t1 = pair sums.
-    fp2_sub_8x1x1w_add2p(&t2, &Y0, &t0);       // t2 = pair differences.
+    mp2_add_8x1x1w(&t1, &Y0, &t0);       // t1 = pair sums.
+    mp2_subadd2p_8x1x1w(&t2, &Y0, &t0);       // t2 = pair differences.
     for (int i = 0; i < FP52_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(diff_idx, t2.re.limb[i]);
         t3.im.limb[i] = VPERMV(diff_idx, t2.im.limb[i]);
@@ -54,8 +54,8 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x52
         t0.re.limb[i] = VPERMV(cdab, t4.re.limb[i]);
         t0.im.limb[i] = VPERMV(cdab, t4.im.limb[i]);
     }
-    fp2_add_8x1x1w_raw(&t1, &t4, &t0);       // t1 = four-point sums.
-    fp2_sub_8x1x1w_add4p(&t2, &t4, &t0);       // t2 = four-point differences.
+    mp2_add_8x1x1w(&t1, &t4, &t0);       // t1 = four-point sums.
+    mp2_subadd4p_8x1x1w(&t2, &t4, &t0);       // t2 = four-point differences.
     for (int i = 0; i < FP52_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(hdiff_idx, t2.re.limb[i]);
         t3.im.limb[i] = VPERMV(hdiff_idx, t2.im.limb[i]);
@@ -70,8 +70,8 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x52
         t1.re.limb[i] = VPERMV(x1_r, A->c.re.limb[i]);
         t1.im.limb[i] = VPERMV(x1_r, A->c.im.limb[i]);
     }
-    fp2_add_8x1x1w_raw(&t2, &t0, &t1);   // t2 = cross-pair sums [4p], consumed by sqr.
-    fp2_sub_8x1x1w_add2p(&t3, &t0, &t1); // t3 = cross-pair differences [4p], consumed by sqr.
+    mp2_add_8x1x1w(&t2, &t0, &t1);   // t2 = cross-pair sums [4p], consumed by sqr.
+    mp2_subadd2p_8x1x1w(&t3, &t0, &t1); // t3 = cross-pair differences [4p], consumed by sqr.
     for (int i = 0; i < FP52_LIMBS; i++) {
         X1.re.limb[i] = VMBLEND(0x55, t2.re.limb[i], t3.re.limb[i]);
         X1.im.limb[i] = VMBLEND(0x55, t2.im.limb[i], t3.im.limb[i]);
@@ -83,8 +83,8 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x52
         t0.re.limb[i] = VPERMV(swap, Y1.re.limb[i]);
         t0.im.limb[i] = VPERMV(swap, Y1.im.limb[i]);
     }
-    fp2_add_8x1x1w_raw(&t1, &Y1, &t0);       // t1 = pair sums.
-    fp2_sub_8x1x1w_add2p(&t2, &Y1, &t0);       // t2 = pair differences.
+    mp2_add_8x1x1w(&t1, &Y1, &t0);       // t1 = pair sums.
+    mp2_subadd2p_8x1x1w(&t2, &Y1, &t0);       // t2 = pair differences.
     for (int i = 0; i < FP52_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(diff_idx, t2.re.limb[i]);
         t3.im.limb[i] = VPERMV(diff_idx, t2.im.limb[i]);
@@ -93,8 +93,8 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x52
         t0.re.limb[i] = VPERMV(cdab, t4.re.limb[i]);
         t0.im.limb[i] = VPERMV(cdab, t4.im.limb[i]);
     }
-    fp2_add_8x1x1w_raw(&t1, &t4, &t0);       // t1 = four-point sums.
-    fp2_sub_8x1x1w_add4p(&t2, &t4, &t0);       // t2 = four-point differences.
+    mp2_add_8x1x1w(&t1, &t4, &t0);       // t1 = four-point sums.
+    mp2_subadd4p_8x1x1w(&t2, &t4, &t0);       // t2 = four-point differences.
     for (int i = 0; i < FP52_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(hdiff_idx, t2.re.limb[i]);
         t3.im.limb[i] = VPERMV(hdiff_idx, t2.im.limb[i]);
@@ -103,14 +103,14 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x52
     }
 
     // Both H4 results are <8p; zero tests consume the <2p boundary.
-    fp8_cond_sub_4p(&H0.re, &H0.re);
-    fp8_cond_sub_2p(&H0.re, &H0.re);
-    fp8_cond_sub_4p(&H0.im, &H0.im);
-    fp8_cond_sub_2p(&H0.im, &H0.im);
-    fp8_cond_sub_4p(&H1.re, &H1.re);
-    fp8_cond_sub_2p(&H1.re, &H1.re);
-    fp8_cond_sub_4p(&H1.im, &H1.im);
-    fp8_cond_sub_2p(&H1.im, &H1.im);
+    fp_condsub4p_8x1w(&H0.re, &H0.re);
+    fp_condsub2p_8x1w(&H0.re, &H0.re);
+    fp_condsub4p_8x1w(&H0.im, &H0.im);
+    fp_condsub2p_8x1w(&H0.im, &H0.im);
+    fp_condsub4p_8x1w(&H1.re, &H1.re);
+    fp_condsub2p_8x1w(&H1.re, &H1.re);
+    fp_condsub4p_8x1w(&H1.im, &H1.im);
+    fp_condsub2p_8x1w(&H1.im, &H1.im);
 
     // C0 high half keeps H0[7..4] = U00 | U10 | U20 | U30.
     // C0 low half picks H0[2], H0[0], H1[6], H1[4] = 2U01 | 2U21 | 2U02 | 2U12.
@@ -306,10 +306,10 @@ theta_product_point_to_montgomery_4x2x1w(fp8_52 out[THETA_MONT_COORDS],
                                           const fp8_52 A[THETA_COORDS])
 {
     theta_product_point_to_montgomery_4x2x1w_lazy(out, P, A);
-    fp8_cond_sub_2p(&out[THETA_MONT_X1], &out[THETA_MONT_X1]); // X1 [2p].
-    fp8_cond_sub_2p(&out[THETA_MONT_Z1], &out[THETA_MONT_Z1]); // Z1 [2p].
-    fp8_cond_sub_2p(&out[THETA_MONT_X2], &out[THETA_MONT_X2]); // X2 [2p].
-    fp8_cond_sub_2p(&out[THETA_MONT_Z2], &out[THETA_MONT_Z2]); // Z2 [2p].
+    fp_condsub2p_8x1w(&out[THETA_MONT_X1], &out[THETA_MONT_X1]); // X1 [2p].
+    fp_condsub2p_8x1w(&out[THETA_MONT_Z1], &out[THETA_MONT_Z1]); // Z1 [2p].
+    fp_condsub2p_8x1w(&out[THETA_MONT_X2], &out[THETA_MONT_X2]); // X2 [2p].
+    fp_condsub2p_8x1w(&out[THETA_MONT_Z2], &out[THETA_MONT_Z2]); // Z2 [2p].
 }
 
 // INPUT  P/A[THETA_COORD_*]: one 8x1x1w register per theta coordinate.

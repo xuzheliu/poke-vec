@@ -279,7 +279,7 @@ fp2_conj_4x2x1w(fp8_t *r, const fp8_t *a)
     fp8_t neg;
 
     memset(&zero, 0, sizeof(zero));
-    fp8_sub_add2p(&neg, &zero, a); // neg [4p], consumed by the next dlog multiplication
+    mp_subadd8x1w(&neg, &zero, a, P51_X2); // neg [4p], consumed by the next dlog multiplication
 
     for (int i = 0; i < FP51_LIMBS; i++) {
         r->limb[i] = VMBLEND(MASK_HI, a->limb[i], neg.limb[i]); // r = re - im*i
@@ -303,7 +303,7 @@ fp2_is_one_mask_4x_packed(const fp8_t *a)
     fp8_t one;
     __mmask8 eq = 0xff;
 
-    fp8_cond_sub_const(&reduced, &reduced, P51);
+    fp_condsub_8x1w(&reduced, &reduced, P51);
     fp2_set_one_4x2x1w(&one);
     for (int i = 0; i < FP51_LIMBS; i++) {
         eq &= VCMPEQM(reduced.limb[i], one.limb[i]); // both re and im lanes must match
@@ -1852,8 +1852,8 @@ recover_tate_coordinates(digit_t *scalarP1,
                 fp8_t reduced_target = packed_targets;
                 __mmask8 equal = 0xff;
 
-                fp8_cond_sub_const(&reduced_power, &reduced_power, P51);
-                fp8_cond_sub_const(&reduced_target, &reduced_target, P51);
+                fp_condsub_8x1w(&reduced_power, &reduced_power, P51);
+                fp_condsub_8x1w(&reduced_target, &reduced_target, P51);
                 for (int limb = 0; limb < FP51_LIMBS; limb++) {
                     equal &= VCMPEQM(reduced_power.limb[limb],
                                                      reduced_target.limb[limb]);

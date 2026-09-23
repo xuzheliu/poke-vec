@@ -58,9 +58,9 @@ test_biased_sub_carries(void)
                 const fp8_t *left = alias == 1 || alias == 3 ? &result : &a;
                 const fp8_t *right = alias == 2 || alias == 3 ? &result : &b;
                 if (bias_index == 0) {
-                    fp8_sub_add2p(&result, left, right);
+                    mp_subadd8x1w(&result, left, right, P51_X2);
                 } else {
-                    fp8_sub_add_const(&result, left, right, bias);
+                    mp_subadd8x1w(&result, left, right, bias);
                 }
                 for (int i = 0; i < FP51_LIMBS; i++) {
                     uint64_t words[8];

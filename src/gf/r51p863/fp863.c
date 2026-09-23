@@ -345,7 +345,7 @@ fp8_mul_product(__m512i z[FP51_PRODUCT_LIMBS], const fp8_t *a, const fp8_t *b)
 }
 
 void
-fp8_montgomery_mul(fp8_t *r, const fp8_t *a, const fp8_t *b)
+fpmul_lazy_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
 {
     const __m512i a0 = a->limb[0], a1 = a->limb[1], a2 = a->limb[2];
     const __m512i a3 = a->limb[3], a4 = a->limb[4], a5 = a->limb[5];
@@ -1032,9 +1032,18 @@ fp8_montgomery_mul(fp8_t *r, const fp8_t *a, const fp8_t *b)
     r->limb[9] = z26;  r->limb[10] = z27;  r->limb[11] = z28;
     r->limb[12] = z29;  r->limb[13] = z30;  r->limb[14] = z31;
     r->limb[15] = z32;  r->limb[16] = z33;
-    fp8_cond_sub_const(r, r, P51_X4);
-    fp8_cond_sub_const(r, r, P51_X2);
-    fp8_cond_sub_const(r, r, P51);
+}
+
+/* Canonical Fp entry used by the 2x4x1w Fp2 kernels. The shared lazy
+ * core is also used by bounded squares; its <7p result needs these three
+ * corrections to establish [0,p), independently of the input values. */
+void
+fpmul_mont_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
+{
+    fpmul_lazy_8x1w(r, a, b);
+    fp_condsub_8x1w(r, r, P51_X4);
+    fp_condsub_8x1w(r, r, P51_X2);
+    fp_condsub_8x1w(r, r, P51);
 }
 
 void
@@ -2629,19 +2638,31 @@ fp4_mont_mul(fp4_t *r, const fp4_t *a, const fp4_t *b)
 }
 
 void
-fp4_add_raw(fp4_t *r, const fp4_t *a, const fp4_t *b)
+mp_add4x2w(fp4_t *r, const fp4_t *a, const fp4_t *b)
 {
-    for (int i = 0; i < FP51_PACKED_WORDS; i++) {
-        r->zmm[i] = VADD(a->zmm[i], b->zmm[i]);
-    }
-    (void)fp4_carry_complete(r);
+    r->zmm[0] = VADD(a->zmm[0], b->zmm[0]);
+    r->zmm[1] = VADD(a->zmm[1], b->zmm[1]);
+    r->zmm[2] = VADD(a->zmm[2], b->zmm[2]);
+    r->zmm[3] = VADD(a->zmm[3], b->zmm[3]);
+    r->zmm[4] = VADD(a->zmm[4], b->zmm[4]);
+    r->zmm[5] = VADD(a->zmm[5], b->zmm[5]);
+    r->zmm[6] = VADD(a->zmm[6], b->zmm[6]);
+    r->zmm[7] = VADD(a->zmm[7], b->zmm[7]);
+    r->zmm[8] = VADD(a->zmm[8], b->zmm[8]);
+    (void)mp_carry4x2w(r);
 }
 
 __mmask8
-fp4_sub_raw(fp4_t *r, const fp4_t *a, const fp4_t *b)
+mp_sub4x2w(fp4_t *r, const fp4_t *a, const fp4_t *b)
 {
-    for (int i = 0; i < FP51_PACKED_WORDS; i++) {
-        r->zmm[i] = VSUB(a->zmm[i], b->zmm[i]);
-    }
-    return fp4_carry_complete(r);
+    r->zmm[0] = VSUB(a->zmm[0], b->zmm[0]);
+    r->zmm[1] = VSUB(a->zmm[1], b->zmm[1]);
+    r->zmm[2] = VSUB(a->zmm[2], b->zmm[2]);
+    r->zmm[3] = VSUB(a->zmm[3], b->zmm[3]);
+    r->zmm[4] = VSUB(a->zmm[4], b->zmm[4]);
+    r->zmm[5] = VSUB(a->zmm[5], b->zmm[5]);
+    r->zmm[6] = VSUB(a->zmm[6], b->zmm[6]);
+    r->zmm[7] = VSUB(a->zmm[7], b->zmm[7]);
+    r->zmm[8] = VSUB(a->zmm[8], b->zmm[8]);
+    return mp_carry4x2w(r);
 }

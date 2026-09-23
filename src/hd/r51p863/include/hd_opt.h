@@ -230,6 +230,7 @@ void jac_addcomponents_4x2x1w(fp8_t *U,
                               const fp8_t *QY,
                               const fp8_t *QZ,
                               const fp8_t *A);
+// P <8p; dual_products and null_products are precomputation outputs <2p.
 void theta_dbl_2x(theta_point_2x51_t *out,
                   const theta_point_2x51_t *P,
                   const vfp2_t *dual_products,
@@ -239,6 +240,7 @@ void theta_precomp_1x8x1x1w(vfp2_t *out,
 void theta_precomp_1x4x2x1w(fp8_t *null_products,
                             fp8_t *dual_products,
                             const fp8_t *A);
+// Carried A components <4p; outputs <2p. The chain reduces its <8p H4 output.
 void theta_precomp_1x4x2x1w_3m1s(fp8_t *null_products,
                                  fp8_t *dual_products,
                                  const fp8_t *A);
@@ -316,7 +318,7 @@ void theta_chain_select_splitting_matrix_2x51(vfp2_t matrix[4],
 int splittingdection(const theta_point_2x51_t *HS);
 int get_index_splitting_is_unique_1x(const theta_point_2x51_t *A);
 #endif
-// Generic evaluation accepts P and I components <8p. Squaring consumes P
+// General evaluation accepts P and I components <8p. Squaring consumes P
 // directly; I and the Hadamard result are reduced before general multiplication.
 void generic_eval_2x(theta_point_2x51_t *out,
                            const theta_point_2x51_t *P,
@@ -333,6 +335,12 @@ void generic_eval_4x(vfp2_t out[THETA_POINT_4X_WORDS],
 void generic_eval_8x(vfp2_t out[THETA_COORDS],
                            const vfp2_t P[THETA_COORDS],
                            const vfp2_t I[THETA_COORDS]);
+// Protocol entries: P <8p, I <2p; multiplication consumes H(S(P)) <8p directly.
+void generic_eval_hp_2p(theta_point_2x51_t slots[], size_t point_count,
+                        const theta_point_2x51_t *I);
+void generic_eval_hp_no_h_2p(theta_point_2x51_t slots[], size_t point_count,
+                             const theta_point_2x51_t *I);
+// General batch entries accept I <8p and contract it once before batching.
 void generic_eval_hp(theta_point_2x51_t slots[],
                      size_t point_count,
                      const theta_point_2x51_t *I);

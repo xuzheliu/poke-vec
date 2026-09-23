@@ -1,5 +1,6 @@
 #include "curve.h"
 #include "fp431_vec.h"
+#include "../../../test/fp52-arith.h"
 
 #include <bench.h>
 #include <stdint.h>
@@ -245,14 +246,14 @@ bench_fp8_add(const fp8_52 *a, const fp8_52 *b, int inner_loops, int outer_loops
         r = *a;
         const uint64_t cycles1 = (uint64_t)cpucycles();
         for (int j = 0; j < inner_loops; j++) {
-            fp8_add_mod(&r, &r, b);
+            fp_add_8x1w(&r, &r, b);
         }
         const uint64_t cycles2 = (uint64_t)cpucycles();
         runs[i] = cycles2 - cycles1;
         total += runs[i];
     }
 
-    print_result("fp8_add_mod", "add", 8, runs, total, outer_loops, inner_loops, checksum_fp8(&r));
+    print_result("fp_add_8x1w", "add", 8, runs, total, outer_loops, inner_loops, checksum_fp8(&r));
 }
 
 static void
@@ -266,14 +267,14 @@ bench_fp8_sub(const fp8_52 *a, const fp8_52 *b, int inner_loops, int outer_loops
         r = *a;
         const uint64_t cycles1 = (uint64_t)cpucycles();
         for (int j = 0; j < inner_loops; j++) {
-            fp8_sub_mod(&r, &r, b);
+            fp_sub_8x1w(&r, &r, b);
         }
         const uint64_t cycles2 = (uint64_t)cpucycles();
         runs[i] = cycles2 - cycles1;
         total += runs[i];
     }
 
-    print_result("fp8_sub_mod", "sub", 8, runs, total, outer_loops, inner_loops, checksum_fp8(&r));
+    print_result("fp_sub_8x1w", "sub", 8, runs, total, outer_loops, inner_loops, checksum_fp8(&r));
 }
 
 static void
@@ -287,7 +288,7 @@ bench_fp8_mul(const fp8_52 *a, const fp8_52 *b, int inner_loops, int outer_loops
         r = *a;
         const uint64_t cycles1 = (uint64_t)cpucycles();
         for (int j = 0; j < inner_loops; j++) {
-            fp8_montgomery_mul(&r, &r, b);
+            fpmul_mont_8x1w(&r, &r, b);
         }
         const uint64_t cycles2 = (uint64_t)cpucycles();
         runs[i] = cycles2 - cycles1;
@@ -308,7 +309,7 @@ bench_fp8_mul_self(const fp8_52 *a, int inner_loops, int outer_loops)
         r = *a;
         const uint64_t cycles1 = (uint64_t)cpucycles();
         for (int j = 0; j < inner_loops; j++) {
-            fp8_montgomery_mul(&r, &r, &r);
+            fpmul_mont_8x1w(&r, &r, &r);
         }
         const uint64_t cycles2 = (uint64_t)cpucycles();
         runs[i] = cycles2 - cycles1;
@@ -372,14 +373,14 @@ bench_fp4_add(const fp4_52 *a, const fp4_52 *b, int inner_loops, int outer_loops
         r = *a;
         const uint64_t cycles1 = (uint64_t)cpucycles();
         for (int j = 0; j < inner_loops; j++) {
-            fp4_add_mod(&r, &r, b);
+            fp_add_4x1w(&r, &r, b);
         }
         const uint64_t cycles2 = (uint64_t)cpucycles();
         runs[i] = cycles2 - cycles1;
         total += runs[i];
     }
 
-    print_result("fp4_add_mod", "add", 4, runs, total, outer_loops, inner_loops, checksum_fp4(&r));
+    print_result("fp_add_4x1w", "add", 4, runs, total, outer_loops, inner_loops, checksum_fp4(&r));
 }
 
 static void
@@ -393,14 +394,14 @@ bench_fp4_sub(const fp4_52 *a, const fp4_52 *b, int inner_loops, int outer_loops
         r = *a;
         const uint64_t cycles1 = (uint64_t)cpucycles();
         for (int j = 0; j < inner_loops; j++) {
-            fp4_sub_mod(&r, &r, b);
+            fp_sub_4x1w(&r, &r, b);
         }
         const uint64_t cycles2 = (uint64_t)cpucycles();
         runs[i] = cycles2 - cycles1;
         total += runs[i];
     }
 
-    print_result("fp4_sub_mod", "sub", 4, runs, total, outer_loops, inner_loops, checksum_fp4(&r));
+    print_result("fp_sub_4x1w", "sub", 4, runs, total, outer_loops, inner_loops, checksum_fp4(&r));
 }
 
 static void

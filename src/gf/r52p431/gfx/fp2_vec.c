@@ -6,103 +6,29 @@
 #include <string.h>
 
 // 8x1x1 way fp2 add/sub/mul/sqr
-static inline void
-fp52_carry_propagate_52(fp52_t a)
-{
-    for (int i = 0; i < FP52_LIMBS - 1; i++) {
-        uint64_t carry = a[i] >> FP52_RADIX;
-        a[i] &= FP52_MASK;
-        a[i + 1] += carry;
-    }
-}
-
-static inline int
-fp52_ge_mod_p_52(const fp52_t a)
-{
-    for (int i = FP52_LIMBS - 1; i >= 0; i--) {
-        if (a[i] > P52[i]) {
-            return 1;
-        }
-        if (a[i] < P52[i]) {
-            return 0;
-        }
-    }
-    return 1;
-}
-
-static inline void
-fp52_sub_mod_p_once_52(fp52_t a)
-{
-    uint64_t borrow = 0;
-
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        uint64_t bi = P52[i] + borrow;
-        if (a[i] >= bi) {
-            a[i] -= bi;
-            borrow = 0;
-        } else {
-            a[i] = (a[i] + (1ULL << FP52_RADIX)) - bi;
-            borrow = 1;
-        }
-    }
-}
-
-static inline void
-fp52_canonical_modp_52(fp52_t a)
-{
-    for (int i = 0; i < 24; i++) {
-        fp52_carry_propagate_52(a);
-        if (!fp52_ge_mod_p_52(a)) {
-            break;
-        }
-        fp52_sub_mod_p_once_52(a);
-    }
-
-    fp52_carry_propagate_52(a);
-    a[FP52_LIMBS - 1] &= FP52_MASK;
-}
-
-static inline void
-fp8_canonical_modp_52(fp8_52 *r, const fp8_52 *a)
-{
-    fp52_t lanes[8];
-
-    fp8_unpack_8elements(lanes, a);
-    for (int i = 0; i < 8; i++) {
-        fp52_canonical_modp_52(lanes[i]);
-    }
-    fp8_pack_8elements(r, lanes);
-}
-
-static inline void
-fp8_reduce_upto_4p_to_p(fp8_52 *r, const fp8_52 *a)
-{
-    fp8_canonical_modp_52(r, a);
-}
-
 void fp2_add_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
-    fp8_add_raw_carry(&r->re, &a->re, &b->re);
-    fp8_add_raw_carry(&r->im, &a->im, &b->im);
-    fp8_cond_sub_2p(&r->re, &r->re);
-    fp8_cond_sub_2p(&r->im, &r->im);
+    mp_add8x1w(&r->re, &a->re, &b->re);
+    mp_add8x1w(&r->im, &a->im, &b->im);
+    fp_condsub2p_8x1w(&r->re, &r->re);
+    fp_condsub2p_8x1w(&r->im, &r->im);
 }
 void fp2_sub_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
-    fp8_sub_add2p(&r->re, &a->re, &b->re);
-    fp8_sub_add2p(&r->im, &a->im, &b->im);
-    fp8_cond_sub_2p(&r->re, &r->re);
-    fp8_cond_sub_2p(&r->im, &r->im);
+    mp_subadd8x1w(&r->re, &a->re, &b->re, P52_X2);
+    mp_subadd8x1w(&r->im, &a->im, &b->im, P52_X2);
+    fp_condsub2p_8x1w(&r->re, &r->re);
+    fp_condsub2p_8x1w(&r->im, &r->im);
 }
-void fp2_add_8x1x1w_raw(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
-    fp8_add_raw_carry(&r->re, &a->re, &b->re);
-    fp8_add_raw_carry(&r->im, &a->im, &b->im);
+void mp2_add_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
+    mp_add8x1w(&r->re, &a->re, &b->re);
+    mp_add8x1w(&r->im, &a->im, &b->im);
 }
-void fp2_sub_8x1x1w_add2p(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
-    fp8_sub_add2p(&r->re, &a->re, &b->re);
-    fp8_sub_add2p(&r->im, &a->im, &b->im);
+void mp2_subadd2p_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
+    mp_subadd8x1w(&r->re, &a->re, &b->re, P52_X2);
+    mp_subadd8x1w(&r->im, &a->im, &b->im, P52_X2);
 }
-void fp2_sub_8x1x1w_add4p(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
-    fp8_sub_add4p(&r->re, &a->re, &b->re);
-    fp8_sub_add4p(&r->im, &a->im, &b->im);
+void mp2_subadd4p_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
+    fp_subadd4p_8x1w(&r->re, &a->re, &b->re);
+    fp_subadd4p_8x1w(&r->im, &a->im, &b->im);
 }
 void fp2_mul_8x1x1w_2rdc(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
     fp8_52 t0, t1;
@@ -112,8 +38,8 @@ void fp2_mul_8x1x1w_2rdc(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
      * Product-domain Karatsuba for 8 independent Fp2 values.
      * Inputs match fp2_mul_8x1x1w: a0,a1,b0,b1 may be lazy below 8p.
      */
-    fp8_add_raw_carry(&t0, &a->re, &a->im);  // t0 = a0 + a1 [16p], inputs [8p]
-    fp8_add_raw_carry(&t1, &b->re, &b->im);  // t1 = b0 + b1 [16p], inputs [8p]
+    mp_add8x1w(&t0, &a->re, &a->im);  // t0 = a0 + a1 [16p], inputs [8p]
+    mp_add8x1w(&t1, &b->re, &b->im);  // t1 = b0 + b1 [16p], inputs [8p]
     fp8_mul_product(z0, &t0, &t1);           // z0 = (a0 + a1)(b0 + b1)
     fp8_mul_product(z1, &a->re, &b->re);     // z1 = a0*b0
     fp8_mul_product(z2, &a->im, &b->im);     // z2 = a1*b1
@@ -138,8 +64,8 @@ void fp2_mul_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
     __m512i ps, p0, p1;
     __m512i zr[19], zi[19];
 
-    fp8_add_raw_carry(&a_sum, &a->re, &a->im);
-    fp8_add_raw_carry(&b_sum, &b->re, &b->im);
+    mp_add8x1w(&a_sum, &a->re, &a->im);
+    mp_add8x1w(&b_sum, &b->re, &b->im);
 
     const __m512i ar_0 = a->re.limb[0], ar_1 = a->re.limb[1], ar_2 = a->re.limb[2];
     const __m512i ar_3 = a->re.limb[3], ar_4 = a->re.limb[4], ar_5 = a->re.limb[5];
@@ -403,60 +329,19 @@ void fp2_mul_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
     fp8_rdc_signed(&r->im, zi);
 }
 
-void fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a) {
-    fp8_52 t0, t1;
-    fp8_52 a_re_copy, a_im_copy;
-    const fp8_52 *a_re = &a->re;
-    const fp8_52 *a_im = &a->im;
+void fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a)
+{
+    fp8_52 t0, t1, twice_re;
 
-    if (r == a) {
-        a_re_copy = a->re;
-        a_im_copy = a->im;
-        a_re = &a_re_copy;
-        a_im = &a_im_copy;
-    }
-
-    /* r = (a0 + a1)(a0 - a1) + 2*a0*a1*i. */
-    fp8_add_raw_carry(&t0, a_re, a_im);        // t0 = a0 + a1 [16p], inputs [8p]
-    fp8_sub_add8p(&t1, a_re, a_im);            // t1 = a0 - a1 [16p], inputs [8p]
-    fp8_montgomery_mul(&r->im, a_re, a_im);    // r1 = a0*a1 [2p]
-    fp8_add_raw_carry(&r->im, &r->im, &r->im); // r1 = 2*a0*a1 [4p]
-    fp8_cond_sub_2p(&r->im, &r->im);           // r1 [2p]
-    fp8_montgomery_mul(&r->re, &t0, &t1);      // r0 = (a0 + a1)(a0 - a1) [2p]
+    /* Inputs <8p. Both numerators are <144p^2 < pR, so REDC
+     * returns <2p directly. Prepare real factors before an aliased write. */
+    mp_add8x1w(&t0, &a->re, &a->im);
+    fp_subadd8p_8x1w(&t1, &a->re, &a->im);
+    mp_add8x1w(&twice_re, &a->re, &a->re);
+    fpmul_mont_8x1w(&r->im, &twice_re, &a->im);
+    fpmul_mont_8x1w(&r->re, &t0, &t1);
 }
 //4x1x2 way fp2 add/sub/mul/sqr
-static void
-fp4_sub_add2p_local(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
-{
-    fp4_52 b_copy;
-    fp4_52 two_p, t;
-    const fp4_52 *b_ptr = b;
-
-    if (r == b) {
-        b_copy = *b;
-        b_ptr = &b_copy;
-    }
-
-    fp4_load_scalar(&two_p, P52_X2);
-    fp4_add_raw(&t, a, &two_p);
-    (void)fp4_sub_raw(r, &t, b_ptr);
-}
-
-
-static void
-fp4_cond_sub_4p_local(fp4_52 *r, const fp4_52 *a)
-{
-    fp4_52 four_p, diff;
-    __mmask8 borrow_pair, sub_mask;
-
-    fp4_load_scalar(&four_p, P52_X4);
-    borrow_pair = fp4_sub_raw(&diff, a, &four_p);
-    sub_mask = (uint8_t)(~borrow_pair);
-    for (int i = 0; i < 5; i++) {
-        r->zmm[i] = VMBLEND(sub_mask, a->zmm[i], diff.zmm[i]);
-    }
-    r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[4]);
-}
 
 // 4x2x1 way fp2 add/sub/mul/sqr
 // |a1|a0|b1|b0|...| 4 elements packed in 2 lanes using fp8_52
@@ -503,8 +388,8 @@ static void fp8_broadcast_high_half_4x2x1w(fp8_52 *r, const fp8_52 *a)
 void
 fp2_add_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
-    fp8_add_raw_carry(r, a, b);
-    fp8_cond_sub_2p(r, r);
+    mp_add8x1w(r, a, b);
+    fp_condsub2p_8x1w(r, r);
 }
 
 void
@@ -512,31 +397,25 @@ fp2_sub_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
     if (r == b) {
         fp8_52 b_copy = *b;
-        fp8_sub_add2p(r, a, &b_copy);
-        fp8_cond_sub_2p(r, r);
+        mp_subadd8x1w(r, a, &b_copy, P52_X2);
+        fp_condsub2p_8x1w(r, r);
         return;
     }
 
-    fp8_sub_add2p(r, a, b);
-    fp8_cond_sub_2p(r, r);
+    mp_subadd8x1w(r, a, b, P52_X2);
+    fp_condsub2p_8x1w(r, r);
 }
 
 void
 fp2_add_4x2x1w_raw(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
-    fp8_add_raw_carry(r, a, b);
+    mp_add8x1w(r, a, b);
 }
 
 void
 fp2_sub_4x2x1w_add2p(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
-    fp8_sub_add2p(r, a, b);
-}
-
-void
-fp2_sub_4x2x1w_add4p(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
-{
-    fp8_sub_add4p(r, a, b);
+    mp_subadd8x1w(r, a, b, P52_X2);
 }
 
 void fp2_mul_4x2x1w_1rdc(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
@@ -1060,28 +939,21 @@ void fp2_mul_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b) {
     r->limb[6] = z15;  r->limb[7] = z16;  r->limb[8] = z17;
 }
 
-void fp2_sqr_4x2x1w(fp8_52 *r, const fp8_52 *a) {
-    fp8_52 re_both, im_both, sum_mix, diff_mix, product, product_double;
+void fp2_sqr_4x2x1w(fp8_52 *r, const fp8_52 *a)
+{
+    fp8_52 re_both, im_both, sum_mix, diff_mix, twice_re;
 
-    // INPUT  a  : im | re | im | re | im | re | im | re
-    // OUTPUT r  : 2*re*im | re^2-im^2 | ... with re in even lanes and im in odd lanes
-    fp8_broadcast_low_half_4x2x1w(&re_both, a);  // re | re
-    fp8_broadcast_high_half_4x2x1w(&im_both, a); // im | im
-    fp8_add_raw_carry(&sum_mix, &re_both, &im_both); // re+im | re+im [16p], inputs [8p]
-    fp8_sub_add8p(&diff_mix, &re_both, &im_both);    // re-im | re-im [16p], inputs [8p]
-
+    fp8_broadcast_low_half_4x2x1w(&re_both, a);
+    fp8_broadcast_high_half_4x2x1w(&im_both, a);
+    mp_add8x1w(&sum_mix, &re_both, &im_both);
+    fp_subadd8p_8x1w(&diff_mix, &re_both, &im_both);
+    mp_add8x1w(&twice_re, &re_both, &re_both);
     for (int i = 0; i < FP52_LIMBS; i++) {
-        sum_mix.limb[i] = VMBLEND(MASK_HI, sum_mix.limb[i], re_both.limb[i]); // re | re+im
-        diff_mix.limb[i] = VMBLEND(MASK_HI, diff_mix.limb[i], im_both.limb[i]); // im | re-im
+        sum_mix.limb[i] = VMBLEND(MASK_HI, sum_mix.limb[i], twice_re.limb[i]);
+        diff_mix.limb[i] = VMBLEND(MASK_HI, diff_mix.limb[i], im_both.limb[i]);
     }
-
-    fp8_montgomery_mul(&product, &sum_mix, &diff_mix); // re*im | (re+im)(re-im) [2p], REDC reset
-    fp8_add_raw_carry(&product_double, &product, &product); // 2*re*im | 2*(re^2-im^2) [4p]
-    fp8_cond_sub_2p(&product_double, &product_double);      // product_double [2p]
-
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        r->limb[i] = VMBLEND(MASK_HI, product.limb[i], product_double.limb[i]);
-    }
+    /* Form 2*re*im before REDC instead of doubling a reduced result. */
+    fpmul_mont_8x1w(r, &sum_mix, &diff_mix);
 }
 
 // 2x4x1 way fp2 add/sub/mul/sqr
@@ -1163,8 +1035,8 @@ void
 fp2_add_2x4x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
     /* Active 2x4x1 lanes are independent field elements, so fp2 add is packed fp add. */
-    fp8_add_raw_carry(r, a, b);
-    fp8_cond_sub_2p(r, r);
+    mp_add8x1w(r, a, b);
+    fp_condsub2p_8x1w(r, r);
 }
 
 void
@@ -1172,32 +1044,26 @@ fp2_sub_2x4x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
     if (r == b) {
         fp8_52 b_copy = *b;
-        fp8_sub_add2p(r, a, &b_copy);
-        fp8_cond_sub_2p(r, r);
+        mp_subadd8x1w(r, a, &b_copy, P52_X2);
+        fp_condsub2p_8x1w(r, r);
         return;
     }
 
-    fp8_sub_add2p(r, a, b);
-    fp8_cond_sub_2p(r, r);
+    mp_subadd8x1w(r, a, b, P52_X2);
+    fp_condsub2p_8x1w(r, r);
 }
 
 void
 fp2_add_2x4x1w_raw(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
     /* Active 2x4x1 lanes are independent field elements, so fp2 add is packed fp add. */
-    fp8_add_raw_carry(r, a, b);
+    mp_add8x1w(r, a, b);
 }
 
 void
 fp2_sub_2x4x1w_add2p(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
-    fp8_sub_add2p(r, a, b);
-}
-
-void
-fp2_sub_2x4x1w_add4p(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
-{
-    fp8_sub_add4p(r, a, b);
+    mp_subadd8x1w(r, a, b, P52_X2);
 }
 
 // Inputs are lane-packed as lane0=re0, lane2=im0, lane4=re1, lane6=im1.
@@ -1208,7 +1074,7 @@ fp2_mul_2x4x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 
     fp8_broadcast_low_half_4x2x1w(&products, a);
     fp8_perm0220(&imag_terms, b);
-    fp8_montgomery_mul(&products, &products, &imag_terms);
+    fpmul_mont_8x1w(&products, &products, &imag_terms);
     fp8_permz1z0(&real_terms, &products);
     fp8_permz3z2(&imag_terms, &products);
     fp_mixaddsub_8x1w(r, &real_terms, &imag_terms);
@@ -1221,7 +1087,7 @@ fp2_sqr_2x4x1w(fp8_52 *r, const fp8_52 *a)
 
     fp8_broadcast_low_half_4x2x1w(&products, a);
     fp8_perm0220(&cross_terms, a);
-    fp8_montgomery_mul(&products, &products, &cross_terms);
+    fpmul_mont_8x1w(&products, &products, &cross_terms);
     fp8_permz1z0(&square_terms, &products);
     fp8_permz3z2(&cross_terms, &products);
     /* The two cross products are equal, so the mixed sum gives 2*a0*a1. */
@@ -1261,14 +1127,7 @@ static void fp4_swap_pairs_2x2x2w(fp4_52 *r, const fp4_52 *a)
     r->zmm[4] = _mm512_permutex_epi64(a->zmm[4],0x4E );
 }
 // a = a3 | a2 | a1 | a0 -> 0 | 0 | a3 | a2
-static void fp4_move_high_pair_to_low_2x2x2w(fp4_52 *r ,const fp4_52 *a)
-{
-    r->zmm[0] = _mm512_maskz_permutex_epi64(0x33, a->zmm[0] ,0xEE);
-    r->zmm[1] = _mm512_maskz_permutex_epi64(0x33, a->zmm[1] ,0xEE);
-    r->zmm[2] = _mm512_maskz_permutex_epi64(0x33, a->zmm[2] ,0xEE);
-    r->zmm[3] = _mm512_maskz_permutex_epi64(0x33, a->zmm[3] ,0xEE);
-    r->zmm[4] = _mm512_maskz_permutex_epi64(0x33, a->zmm[4] ,0xEE);
-}
+
 // Assume inputs a and b are in the format of <a1 | a0> and <b1 | b0>.
 void fp2_mul_2x2x2w(fp4_52 *r, const fp4_52 *a, const fp4_52 *b){
     fp4_52 t1, t2, t3;
@@ -1310,7 +1169,7 @@ fp2_sqr_2x2x2w(fp4_52 *r, const fp4_52 *a)
         sum.zmm[i] = VADD(real, swap);
         diff.zmm[i] = VADD(VSUB(a->zmm[i], imag), four_p);
     }
-    (void)fp4_carry_complete(&sum);
-    (void)fp4_carry_complete(&diff);
+    (void)mp_carry4x2w(&sum);
+    (void)mp_carry4x2w(&diff);
     fp4_mont_mul(r, &sum, &diff);
 }

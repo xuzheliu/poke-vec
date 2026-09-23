@@ -248,14 +248,14 @@ cadd_8x1x1x1w(vpoint_proj_t *R, const vpoint_proj_t *P, const vpoint_proj_t *Q, 
 {
     vfp2_t t0, t1, t2, t3;
 
-    fp2_add_8x1x1w_raw(&t0, &P->X, &P->Z);   // t0 = XP+ZP [4p], consumed by mul
-    fp2_sub_8x1x1w_add2p(&t1, &P->X, &P->Z); // t1 = XP-ZP [4p], consumed by mul
-    fp2_add_8x1x1w_raw(&t2, &Q->X, &Q->Z);   // t2 = XQ+ZQ [4p], consumed by mul
-    fp2_sub_8x1x1w_add2p(&t3, &Q->X, &Q->Z); // t3 = XQ-ZQ [4p], consumed by mul
+    mp2_add_8x1x1w(&t0, &P->X, &P->Z);   // t0 = XP+ZP [4p], consumed by mul
+    mp2_subadd2p_8x1x1w(&t1, &P->X, &P->Z); // t1 = XP-ZP [4p], consumed by mul
+    mp2_add_8x1x1w(&t2, &Q->X, &Q->Z);   // t2 = XQ+ZQ [4p], consumed by mul
+    mp2_subadd2p_8x1x1w(&t3, &Q->X, &Q->Z); // t3 = XQ-ZQ [4p], consumed by mul
     fp2_mul_8x1x1w(&t0, &t0, &t3);
     fp2_mul_8x1x1w(&t1, &t1, &t2);
-    fp2_add_8x1x1w_raw(&t2, &t0, &t1);       // t2 = u+v [4p], consumed by sqr
-    fp2_sub_8x1x1w_add2p(&t3, &t0, &t1);     // t3 = u-v [4p], consumed by sqr
+    mp2_add_8x1x1w(&t2, &t0, &t1);       // t2 = u+v [4p], consumed by sqr
+    mp2_subadd2p_8x1x1w(&t3, &t0, &t1);     // t3 = u-v [4p], consumed by sqr
     fp2_sqr_8x1x1w(&R->Z, &t3);
     fp2_sqr_8x1x1w(&t2, &t2);
     fp2_mul_8x1x1w(&R->X, ixPQ, &t2);
@@ -266,14 +266,14 @@ cdbl_8x1x1x1w(vpoint_proj_t *Q, const vpoint_proj_t *P, const vfp2_t *A24)
 {
     vfp2_t t0, t1, t2;
 
-    fp2_add_8x1x1w_raw(&t0, &P->X, &P->Z);   // t0 = X+Z [4p], consumed by sqr
+    mp2_add_8x1x1w(&t0, &P->X, &P->Z);   // t0 = X+Z [4p], consumed by sqr
     fp2_sqr_8x1x1w(&t0, &t0);
-    fp2_sub_8x1x1w_add2p(&t1, &P->X, &P->Z); // t1 = X-Z [4p], consumed by sqr
+    mp2_subadd2p_8x1x1w(&t1, &P->X, &P->Z); // t1 = X-Z [4p], consumed by sqr
     fp2_sqr_8x1x1w(&t1, &t1);
-    fp2_sub_8x1x1w_add2p(&t2, &t0, &t1);     // t2 = (X+Z)^2-(X-Z)^2 [4p], consumed by mul
+    mp2_subadd2p_8x1x1w(&t2, &t0, &t1);     // t2 = (X+Z)^2-(X-Z)^2 [4p], consumed by mul
     fp2_mul_8x1x1w(&Q->X, &t0, &t1);
     fp2_mul_8x1x1w(&t0, &t2, A24);
-    fp2_add_8x1x1w_raw(&t0, &t0, &t1);       // t0 = A24*t2+(X-Z)^2 [4p], consumed by mul
+    mp2_add_8x1x1w(&t0, &t0, &t1);       // t0 = A24*t2+(X-Z)^2 [4p], consumed by mul
     fp2_mul_8x1x1w(&Q->Z, &t0, &t2);
 }
 

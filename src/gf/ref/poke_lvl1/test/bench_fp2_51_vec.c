@@ -140,10 +140,10 @@ main(int argc, char **argv)
     r4 = a4;
     uint64_t start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
-        fp8_montgomery_mul(&r4, &r4, &b4);
+        fpmul_mont_8x1w(&r4, &r4, &b4);
     }
     uint64_t end = (uint64_t)cpucycles();
-    print_cycles_fp("fp8_montgomery_mul", end - start, loops, 8, checksum_fp8(&r4));
+    print_cycles_fp("fpmul_mont_8x1w", end - start, loops, 8, checksum_fp8(&r4));
 
     fp8_mul_product(z8, &a4, &b4);
     start = (uint64_t)cpucycles();
@@ -156,10 +156,10 @@ main(int argc, char **argv)
     r4 = a4;
     start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
-        fp8_montgomery_mul(&r4, &r4, &r4);
+        fpmul_mont_8x1w(&r4, &r4, &r4);
     }
     end = (uint64_t)cpucycles();
-    print_cycles_fp("fp8_montgomery_mul(a,a)", end - start, loops, 8, checksum_fp8(&r4));
+    print_cycles_fp("fpmul_mont_8x1w(a,a)", end - start, loops, 8, checksum_fp8(&r4));
 
     r2 = a2;
     start = (uint64_t)cpucycles();
@@ -263,5 +263,65 @@ main(int argc, char **argv)
     end = (uint64_t)cpucycles();
     print_cycles_fp2("fp2_sqr_2x2x2w", end - start, loops, 2, checksum_fp4(&r2));
 
+
+#if FP51_LIMBS == 17
+    /* Protocol range specializations; every chained result remains <2p. */
+    r = a;
+    start = (uint64_t)cpucycles();
+    for (int i = 0; i < loops; i++) {
+        fp2_sqr2p_8x1x1w(&r, &r);
+    }
+    end = (uint64_t)cpucycles();
+    print_cycles_fp2("fp2_sqr2p_8x1x1w", end - start, loops, 8, checksum_vfp2(&r));
+
+    r = a;
+    start = (uint64_t)cpucycles();
+    for (int i = 0; i < loops; i++) {
+        fp2_sqr4p_8x1x1w(&r, &r);
+    }
+    end = (uint64_t)cpucycles();
+    print_cycles_fp2("fp2_sqr4p_8x1x1w", end - start, loops, 8, checksum_vfp2(&r));
+
+    r4 = a4;
+    start = (uint64_t)cpucycles();
+    for (int i = 0; i < loops; i++) {
+        fp2_sqr2p_4x2x1w(&r4, &r4);
+    }
+    end = (uint64_t)cpucycles();
+    print_cycles_fp2("fp2_sqr2p_4x2x1w", end - start, loops, 4, checksum_fp8(&r4));
+
+    r4 = a4;
+    start = (uint64_t)cpucycles();
+    for (int i = 0; i < loops; i++) {
+        fp2_sqr4p_4x2x1w(&r4, &r4);
+    }
+    end = (uint64_t)cpucycles();
+    print_cycles_fp2("fp2_sqr4p_4x2x1w", end - start, loops, 4, checksum_fp8(&r4));
+
+    r = a;
+    start = (uint64_t)cpucycles();
+    for (int i = 0; i < loops; i++) {
+        fp2_mullazy_8x1x1w(&r, &r, &b);
+    }
+    end = (uint64_t)cpucycles();
+    print_cycles_fp2("fp2_mullazy_8x1x1w", end - start, loops, 8, checksum_vfp2(&r));
+
+    r4 = a4;
+    start = (uint64_t)cpucycles();
+    for (int i = 0; i < loops; i++) {
+        fp2_mullazy_4x2x1w(&r4, &r4, &b4);
+    }
+    end = (uint64_t)cpucycles();
+    print_cycles_fp2("fp2_mullazy_4x2x1w", end - start, loops, 4, checksum_fp8(&r4));
+
+    r2 = a2;
+    start = (uint64_t)cpucycles();
+    for (int i = 0; i < loops; i++) {
+        fp2_mul2p_2x2x2w(&r2, &r2, &b2);
+    }
+    end = (uint64_t)cpucycles();
+    print_cycles_fp2("fp2_mul2p_2x2x2w", end - start, loops, 2, checksum_fp4(&r2));
+
+#endif
     return 0;
 }

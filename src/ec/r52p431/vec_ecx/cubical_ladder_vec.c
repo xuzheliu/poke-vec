@@ -128,8 +128,8 @@ static void CDBL2CADD_2x4x1x1w(vfp2_t *sq1, vfp2_t *F,
     c_pair.re.limb[i] = VPERM(c.re.limb[i], 0xb1);
     c_pair.im.limb[i] = VPERM(c.im.limb[i], 0xb1);
   }
-  fp2_add_8x1x1w_raw(&prod_plus, &c, &c_pair);         // prod_plus = c + pair(c) [4p]
-  fp2_sub_8x1x1w_add2p(&prod_diff, &c, &c_pair);       // prod_diff = c - pair(c) [4p]
+  mp2_add_8x1x1w(&prod_plus, &c, &c_pair);         // prod_plus = c + pair(c) [4p]
+  mp2_subadd2p_8x1x1w(&prod_diff, &c, &c_pair);       // prod_diff = c - pair(c) [4p]
   for (int i = 0; i < FP52_LIMBS; i++) {
     prod_diff_pair.re.limb[i] = VPERM(prod_diff.re.limb[i], 0xdd);
     prod_diff_pair.im.limb[i] = VPERM(prod_diff.im.limb[i], 0xdd);
@@ -155,8 +155,8 @@ static void CDBL2CADD_2x4x1x1w(vfp2_t *sq1, vfp2_t *F,
     se_pair.re.limb[i] = VPERM(sq0.re.limb[i], 0xb1);
     se_pair.im.limb[i] = VPERM(sq0.im.limb[i], 0xb1);
   }
-  fp2_add_8x1x1w_raw(&se_plus, &sq0, &se_pair);        // se_plus = sq0 + pair(sq0) [4p]
-  fp2_sub_8x1x1w_add2p(&se_diff, &sq0, &se_pair);      // se_diff = sq0 - pair(sq0) [4p]
+  mp2_add_8x1x1w(&se_plus, &sq0, &se_pair);        // se_plus = sq0 + pair(sq0) [4p]
+  mp2_subadd2p_8x1x1w(&se_diff, &sq0, &se_pair);      // se_diff = sq0 - pair(sq0) [4p]
   for (int i = 0; i < FP52_LIMBS; i++) {
     sigma_eps.re.limb[i] = VPERM(se_plus.re.limb[i], 0x55);
     sigma_eps.im.limb[i] = VPERM(se_plus.im.limb[i], 0x55);
@@ -310,8 +310,8 @@ static void CDBL2CADD_fused_2x4x1x1w(vfp2_t *state_l_next,
     c_pair.re.limb[i] = VPERMV(pair_idx, c.re.limb[i]);
     c_pair.im.limb[i] = VPERMV(pair_idx, c.im.limb[i]);
   }
-  fp2_add_8x1x1w_raw(&c_plus, &c, &c_pair);     // C_plus = pair sums [4p], consumed by A0
-  fp2_sub_8x1x1w_add2p(&c_diff, &c, &c_pair);   // C_diff = pair diffs [4p], consumed by A0
+  mp2_add_8x1x1w(&c_plus, &c, &c_pair);     // C_plus = pair sums [4p], consumed by A0
+  mp2_subadd2p_8x1x1w(&c_diff, &c, &c_pair);   // C_diff = pair diffs [4p], consumed by A0
   for (int i = 0; i < FP52_LIMBS; i++) {
     c_diff_pair.re.limb[i] = VPERMV(pair_idx, c_diff.re.limb[i]);
     c_diff_pair.im.limb[i] = VPERMV(pair_idx, c_diff.im.limb[i]);
@@ -364,8 +364,8 @@ static void CDBL2CADD_fused_2x4x1x1w(vfp2_t *state_l_next,
     dbl_m_pair.limb[i] = VPERM(dbl_m.limb[i], 0x4e);
   }
   fp2_add_4x2x1w_raw(&dbl_z_pair, &dbl_m_twice, &dbl_m_pair); // 2*se + ae2 in slots 0 and 2 [6p]
-  fp8_cond_sub_4p(&dbl_z_pair, &dbl_z_pair);
-  fp8_cond_sub_2p(&dbl_z_pair, &dbl_z_pair);
+  fp_condsub4p_8x1w(&dbl_z_pair, &dbl_z_pair);
+  fp_condsub2p_8x1w(&dbl_z_pair, &dbl_z_pair);
 
   for (int i = 0; i < FP52_LIMBS; i++) {
     const __m512i dbl_x_re = VPERMV(dbl_re_idx, dbl_x_pair.limb[i]);

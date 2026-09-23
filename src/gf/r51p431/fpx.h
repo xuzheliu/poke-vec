@@ -167,40 +167,11 @@ static const uint64_t montRmul51[7] = {
  */
 #define VMACHI51(X, Y, Z) VADD(VMACHI((X), (Y), (Z)), VMACHI(VZERO, (Y), (Z)))
 
-/* P431 vector field arithmetic. Implementations: fp431.c and fp2.c. */
-
-/* Carry both halves together, then propagate the low-to-high carry.
- * Return the final borrow in both lanes of each field element.  All active
- * output limbs are normalized; the unused high lane of the last word is zero.
- * The signed accumulators must fit int64_t and the input value lies in (-R,R).
- */
-static inline __mmask8
-fp4_carry_complete(fp4_t *r)
-{
-    const int last = FP51_PACKED_WORDS - 1;
-    r->zmm[last] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[last]);
-    for (int i = 0; i < last; i++) {
-        const __m512i carry = VSRA(r->zmm[i], FP51_RADIX);
-        r->zmm[i] = VAND(r->zmm[i], FP51_VEC_MASK);
-        r->zmm[i + 1] = VADD(r->zmm[i + 1], carry);
-    }
-    const __m512i cross = VSHUF(VSRA(r->zmm[last], FP51_RADIX), 0x4E);
-    r->zmm[last] = VMAND(r->zmm[last], MASK_LO, r->zmm[last], FP51_VEC_MASK);
-    r->zmm[0] = VMADD(r->zmm[0], MASK_HI, r->zmm[0], cross);
-    for (int i = 0; i < last; i++) {
-        const __m512i carry = VSRA(r->zmm[i], FP51_RADIX);
-        r->zmm[i] = VMAND(r->zmm[i], MASK_HI, r->zmm[i], FP51_VEC_MASK);
-        r->zmm[i + 1] = VMADD(r->zmm[i + 1], MASK_HI, r->zmm[i + 1], carry);
-    }
-    const __mmask8 borrow = _mm512_cmp_epi64_mask(r->zmm[last], VZERO, _MM_CMPINT_LT) & MASK_HI;
-    r->zmm[last] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[last]);
-    return borrow | (borrow >> 1);
-}
 
 void
 fp8_mul_product(__m512i z[FP51_PRODUCT_LIMBS], const fp8_t *a, const fp8_t *b);
 void
-fp8_montgomery_mul(fp8_t *r, const fp8_t *a, const fp8_t *b);
+fpmul_mont_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
 void
 fp8_rdc(fp8_t *r, const __m512i in[FP51_PRODUCT_LIMBS]);
 void
@@ -216,124 +187,26 @@ fp4_rdcsgn(fp4_t *r, __m512i z[FP51_PRODUCT_LIMBS]);
 void
 fp4_mont_mul(fp4_t *r, const fp4_t *a, const fp4_t *b);
 
-static inline void
-fp8_cond_sub_const(fp8_t *r, const fp8_t *a, const uint64_t cst[FP51_LIMBS])
-{
-    __m512i c = VZERO;
-    __m512i t[FP51_LIMBS];
-
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        t[i] = VSUB(VSUB(a->limb[i], VSET1(cst[i])), c);
-        c = VSHR(t[i], 63);
-    }
-
-    const __mmask8 smask = _mm512_cmpeq_epi64_mask(c, VZERO);
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        r->limb[i] = VAND(VMBLEND(smask, a->limb[i], t[i]), FP51_VEC_MASK);
-    }
-}
-
-static inline void
-mp8_add(fp8_t *r, const fp8_t *a, const fp8_t *b)
-{
-    const __m512i mask = FP51_VEC_MASK;
-    __m512i c = VZERO;
-
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        __m512i t = VADD(a->limb[i], b->limb[i]);  // t = ai + bi + c
-        t = VADD(t, c);
-        r->limb[i] = VAND(t, mask);                // r_i = t mod 2^51
-        c = VSHR(t, FP51_RADIX);                   // c = t / 2^51
-    }
-}
-
-static inline void
-mp8_add_const(fp8_t *r, const fp8_t *a, const uint64_t cst[FP51_LIMBS])
-{
-    __m512i c = VZERO;
-
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        __m512i t = VADD(a->limb[i], VSET1(cst[i]));
-        t = VADD(t, c);
-        r->limb[i] = VAND(t, FP51_VEC_MASK);
-        c = VSHR(t, FP51_RADIX);
-    }
-}
-
-static inline void
-mp8_sub_noborrow(fp8_t *r, const fp8_t *a, const fp8_t *b)
-{
-    __m512i c = VZERO;
-
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        const __m512i t = VSUB(VSUB(a->limb[i], b->limb[i]), c);
-        c = VSHR(t, 63);
-        r->limb[i] = VAND(t, FP51_VEC_MASK);
-    }
-}
-
-/* Carried inputs and bias C with 0 <= a + C - b < R. Each signed
- * accumulator is in [-2^51, 2^52), so arithmetic shift propagates both
- * carry and borrow in one pass. Fully carried output; r may alias a/b. */
-static inline void
-fp8_sub_add_const(fp8_t *r, const fp8_t *a, const fp8_t *b,
-                  const uint64_t bias[FP51_LIMBS])
-{
-    __m512i carry = VZERO;
-
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        const __m512i t = VADD(VSUB(VADD(a->limb[i], VSET1(bias[i])),
-                                    b->limb[i]), carry);
-        carry = VSRA(t, FP51_RADIX);
-        r->limb[i] = VAND(t, FP51_VEC_MASK);
-    }
-}
-
-static inline void
-fp8_sub_add2p(fp8_t *r, const fp8_t *a, const fp8_t *b)
-{
-    fp8_sub_add_const(r, a, b, P51_X2);
-}
-
-static inline void
-fp4_add_raw(fp4_t *r, const fp4_t *a, const fp4_t *b)
-{
-    for (int i = 0; i < FP51_PACKED_WORDS; i++) {
-        r->zmm[i] = VADD(a->zmm[i], b->zmm[i]);
-    }
-    (void)fp4_carry_complete(r);
-}
-
-static inline __mmask8
-fp4_sub_raw(fp4_t *r, const fp4_t *a, const fp4_t *b)
-{
-    for (int i = 0; i < FP51_PACKED_WORDS; i++) {
-        r->zmm[i] = VSUB(a->zmm[i], b->zmm[i]);
-    }
-    return fp4_carry_complete(r);
-}
 
 void fp2_add_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 void fp2_sub_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 void fp2_mul_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 void fp2_mul_8x1x1w_2rdc(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 void fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a);
-void fp2_add_8x1x1w_raw(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
-void fp2_sub_8x1x1w_add2p(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
-void fp2_sub_8x1x1w_add4p(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
+void mp2_add_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
+void mp2_subadd2p_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
+void mp2_subadd4p_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 
 void fp2_add_4x2x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
 void fp2_sub_4x2x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
 void fp2_mul_4x2x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
 void fp2_mul_4x2x1w_1rdc(fp8_t *r, const fp8_t *a, const fp8_t *b);
 void fp2_sqr_4x2x1w(fp8_t *r, const fp8_t *a);
-void fp2_sub_4x2x1w_add4p(fp8_t *r, const fp8_t *a, const fp8_t *b);
 
 void fp2_add_2x4x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
 void fp2_sub_2x4x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
 void fp2_mul_2x4x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
 void fp2_sqr_2x4x1w(fp8_t *r, const fp8_t *a);
-void fp2_sub_2x4x1w_add4p(fp8_t *r, const fp8_t *a, const fp8_t *b);
 
 /* Components <4p with limbs <2^52, including the curve's partial carries.
  * Output components are fully carried and <2p, with zero padding. Both
@@ -354,5 +227,301 @@ uint32_t fp2_vec_is_zero(const fp2_vec_t *x);
 void fp2_vec_select(fp2_vec_t *x, const fp2_vec_t *a, const fp2_vec_t *b, uint32_t ctl);
 /* Carry and canonicalize components whose carried value is below 3p. */
 void fp2_vec_normalize(fp2_vec_t *x);
+
+/* Inline arithmetic kernels. */
+
+/* P431 vector field arithmetic. Implementations: fp431.c and fp2.c. */
+
+/* Carry both halves together, then propagate the low-to-high carry.
+ * Return the final borrow in both lanes of each field element.  All active
+ * output limbs are normalized; the unused high lane of the last word is zero.
+ * The signed accumulators must fit int64_t and the input value lies in (-R,R).
+ */
+/* Normalize an existing signed packed accumulator; no new operands
+ * are added and no reduction modulo p is performed. Cross-half carry and
+ * final borrow are shared by packed add/sub and formula-local accumulators. */
+static inline __mmask8
+mp_carry4x2w(fp4_t *r)
+{
+    __m512i carry;
+
+    const int last = FP51_PACKED_WORDS - 1;
+    r->zmm[last] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[last]);
+    carry = VSRA(r->zmm[0], FP51_RADIX);
+    r->zmm[0] = VAND(r->zmm[0], FP51_VEC_MASK);
+    r->zmm[1] = VADD(r->zmm[1], carry);
+    carry = VSRA(r->zmm[1], FP51_RADIX);
+    r->zmm[1] = VAND(r->zmm[1], FP51_VEC_MASK);
+    r->zmm[2] = VADD(r->zmm[2], carry);
+    carry = VSRA(r->zmm[2], FP51_RADIX);
+    r->zmm[2] = VAND(r->zmm[2], FP51_VEC_MASK);
+    r->zmm[3] = VADD(r->zmm[3], carry);
+    carry = VSRA(r->zmm[3], FP51_RADIX);
+    r->zmm[3] = VAND(r->zmm[3], FP51_VEC_MASK);
+    r->zmm[4] = VADD(r->zmm[4], carry);
+    const __m512i cross = VSHUF(VSRA(r->zmm[last], FP51_RADIX), 0x4E);
+    r->zmm[last] = VMAND(r->zmm[last], MASK_LO, r->zmm[last], FP51_VEC_MASK);
+    r->zmm[0] = VMADD(r->zmm[0], MASK_HI, r->zmm[0], cross);
+    carry = VSRA(r->zmm[0], FP51_RADIX);
+    r->zmm[0] = VMAND(r->zmm[0], MASK_HI, r->zmm[0], FP51_VEC_MASK);
+    r->zmm[1] = VMADD(r->zmm[1], MASK_HI, r->zmm[1], carry);
+    carry = VSRA(r->zmm[1], FP51_RADIX);
+    r->zmm[1] = VMAND(r->zmm[1], MASK_HI, r->zmm[1], FP51_VEC_MASK);
+    r->zmm[2] = VMADD(r->zmm[2], MASK_HI, r->zmm[2], carry);
+    carry = VSRA(r->zmm[2], FP51_RADIX);
+    r->zmm[2] = VMAND(r->zmm[2], MASK_HI, r->zmm[2], FP51_VEC_MASK);
+    r->zmm[3] = VMADD(r->zmm[3], MASK_HI, r->zmm[3], carry);
+    carry = VSRA(r->zmm[3], FP51_RADIX);
+    r->zmm[3] = VMAND(r->zmm[3], MASK_HI, r->zmm[3], FP51_VEC_MASK);
+    r->zmm[4] = VMADD(r->zmm[4], MASK_HI, r->zmm[4], carry);
+    const __mmask8 borrow = _mm512_cmp_epi64_mask(r->zmm[last], VZERO, _MM_CMPINT_LT) & MASK_HI;
+    r->zmm[last] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[last]);
+    return borrow | (borrow >> 1);
+}
+
+/* Per lane: r = a-C if a>=C, otherwise r=a (one subtraction).
+ * subtrahend is the integer C to subtract, encoded as FP51_LIMBS carried
+ * radix-51 limbs, least significant first, and shared by all eight lanes.
+ * Require 0<C<R=2^(51*FP51_LIMBS), 0<=a<R, and every input/constant limb
+ * <=FP51_MASK. Callers specify C explicitly: P51, P51_X2 or P51_X4.
+ * This is not general reduction: r<C requires a<2C. To preserve residues
+ * modulo p, C must be a multiple of p. Output is carried; r may alias a. */
+static inline void
+fp_condsub_8x1w(fp8_t *r, const fp8_t *a, const uint64_t subtrahend[FP51_LIMBS])
+{
+    __m512i c = VZERO;
+    __m512i t[FP51_LIMBS];
+
+    t[0] = VSUB(VSUB(a->limb[0], VSET1(subtrahend[0])), c);
+    c = VSHR(t[0], 63);
+    t[1] = VSUB(VSUB(a->limb[1], VSET1(subtrahend[1])), c);
+    c = VSHR(t[1], 63);
+    t[2] = VSUB(VSUB(a->limb[2], VSET1(subtrahend[2])), c);
+    c = VSHR(t[2], 63);
+    t[3] = VSUB(VSUB(a->limb[3], VSET1(subtrahend[3])), c);
+    c = VSHR(t[3], 63);
+    t[4] = VSUB(VSUB(a->limb[4], VSET1(subtrahend[4])), c);
+    c = VSHR(t[4], 63);
+    t[5] = VSUB(VSUB(a->limb[5], VSET1(subtrahend[5])), c);
+    c = VSHR(t[5], 63);
+    t[6] = VSUB(VSUB(a->limb[6], VSET1(subtrahend[6])), c);
+    c = VSHR(t[6], 63);
+    t[7] = VSUB(VSUB(a->limb[7], VSET1(subtrahend[7])), c);
+    c = VSHR(t[7], 63);
+    t[8] = VSUB(VSUB(a->limb[8], VSET1(subtrahend[8])), c);
+    c = VSHR(t[8], 63);
+
+    const __mmask8 smask = _mm512_cmpeq_epi64_mask(c, VZERO);
+    r->limb[0] = VAND(VMBLEND(smask, a->limb[0], t[0]), FP51_VEC_MASK);
+    r->limb[1] = VAND(VMBLEND(smask, a->limb[1], t[1]), FP51_VEC_MASK);
+    r->limb[2] = VAND(VMBLEND(smask, a->limb[2], t[2]), FP51_VEC_MASK);
+    r->limb[3] = VAND(VMBLEND(smask, a->limb[3], t[3]), FP51_VEC_MASK);
+    r->limb[4] = VAND(VMBLEND(smask, a->limb[4], t[4]), FP51_VEC_MASK);
+    r->limb[5] = VAND(VMBLEND(smask, a->limb[5], t[5]), FP51_VEC_MASK);
+    r->limb[6] = VAND(VMBLEND(smask, a->limb[6], t[6]), FP51_VEC_MASK);
+    r->limb[7] = VAND(VMBLEND(smask, a->limb[7], t[7]), FP51_VEC_MASK);
+    r->limb[8] = VAND(VMBLEND(smask, a->limb[8], t[8]), FP51_VEC_MASK);
+}
+
+/* Integer sum r=a+b, fully carried, without reduction modulo p.
+ * Carried inputs and a+b<R; r may alias either input. */
+static inline void
+mp_add8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
+{
+    __m512i t;
+
+    const __m512i mask = FP51_VEC_MASK;
+    __m512i c = VZERO;
+
+    t = VADD(a->limb[0], b->limb[0]);
+    t = VADD(t, c);
+    r->limb[0] = VAND(t, mask);
+    c = VSHR(t, FP51_RADIX);
+    t = VADD(a->limb[1], b->limb[1]);
+    t = VADD(t, c);
+    r->limb[1] = VAND(t, mask);
+    c = VSHR(t, FP51_RADIX);
+    t = VADD(a->limb[2], b->limb[2]);
+    t = VADD(t, c);
+    r->limb[2] = VAND(t, mask);
+    c = VSHR(t, FP51_RADIX);
+    t = VADD(a->limb[3], b->limb[3]);
+    t = VADD(t, c);
+    r->limb[3] = VAND(t, mask);
+    c = VSHR(t, FP51_RADIX);
+    t = VADD(a->limb[4], b->limb[4]);
+    t = VADD(t, c);
+    r->limb[4] = VAND(t, mask);
+    c = VSHR(t, FP51_RADIX);
+    t = VADD(a->limb[5], b->limb[5]);
+    t = VADD(t, c);
+    r->limb[5] = VAND(t, mask);
+    c = VSHR(t, FP51_RADIX);
+    t = VADD(a->limb[6], b->limb[6]);
+    t = VADD(t, c);
+    r->limb[6] = VAND(t, mask);
+    c = VSHR(t, FP51_RADIX);
+    t = VADD(a->limb[7], b->limb[7]);
+    t = VADD(t, c);
+    r->limb[7] = VAND(t, mask);
+    c = VSHR(t, FP51_RADIX);
+    t = VADD(a->limb[8], b->limb[8]);
+    t = VADD(t, c);
+    r->limb[8] = VAND(t, mask);
+    c = VSHR(t, FP51_RADIX);
+}
+
+/* Integer addition r=a+C. The c in addc means constant, not carry-in.
+ * addend holds C in 51-bit limbs, shared by all eight lanes. Inputs are
+ * carried and 0<=a+C<R; carry starts at zero and is propagated internally.
+ * No reduction modulo p; r may alias a. */
+static inline void
+mp_addc8x1w(fp8_t *r, const fp8_t *a, const uint64_t addend[FP51_LIMBS])
+{
+    __m512i c = VZERO, t;
+
+    t = VADD(a->limb[0], VSET1(addend[0]));
+    t = VADD(t, c);
+    r->limb[0] = VAND(t, FP51_VEC_MASK);
+    c = VSHR(t, FP51_RADIX);
+    t = VADD(a->limb[1], VSET1(addend[1]));
+    t = VADD(t, c);
+    r->limb[1] = VAND(t, FP51_VEC_MASK);
+    c = VSHR(t, FP51_RADIX);
+    t = VADD(a->limb[2], VSET1(addend[2]));
+    t = VADD(t, c);
+    r->limb[2] = VAND(t, FP51_VEC_MASK);
+    c = VSHR(t, FP51_RADIX);
+    t = VADD(a->limb[3], VSET1(addend[3]));
+    t = VADD(t, c);
+    r->limb[3] = VAND(t, FP51_VEC_MASK);
+    c = VSHR(t, FP51_RADIX);
+    t = VADD(a->limb[4], VSET1(addend[4]));
+    t = VADD(t, c);
+    r->limb[4] = VAND(t, FP51_VEC_MASK);
+    c = VSHR(t, FP51_RADIX);
+    t = VADD(a->limb[5], VSET1(addend[5]));
+    t = VADD(t, c);
+    r->limb[5] = VAND(t, FP51_VEC_MASK);
+    c = VSHR(t, FP51_RADIX);
+    t = VADD(a->limb[6], VSET1(addend[6]));
+    t = VADD(t, c);
+    r->limb[6] = VAND(t, FP51_VEC_MASK);
+    c = VSHR(t, FP51_RADIX);
+    t = VADD(a->limb[7], VSET1(addend[7]));
+    t = VADD(t, c);
+    r->limb[7] = VAND(t, FP51_VEC_MASK);
+    c = VSHR(t, FP51_RADIX);
+    t = VADD(a->limb[8], VSET1(addend[8]));
+    t = VADD(t, c);
+    r->limb[8] = VAND(t, FP51_VEC_MASK);
+    c = VSHR(t, FP51_RADIX);
+}
+
+/* Integer difference r=(a-b) mod R, with carried inputs a,b<R.
+ * The final borrow is discarded; require a>=b for a nonnegative integer
+ * difference without wraparound. No reduction modulo p; r may alias a/b. */
+static inline void
+mp_sub8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
+{
+    __m512i c = VZERO, t;
+
+    t = VSUB(VSUB(a->limb[0], b->limb[0]), c);
+    c = VSHR(t, 63);
+    r->limb[0] = VAND(t, FP51_VEC_MASK);
+    t = VSUB(VSUB(a->limb[1], b->limb[1]), c);
+    c = VSHR(t, 63);
+    r->limb[1] = VAND(t, FP51_VEC_MASK);
+    t = VSUB(VSUB(a->limb[2], b->limb[2]), c);
+    c = VSHR(t, 63);
+    r->limb[2] = VAND(t, FP51_VEC_MASK);
+    t = VSUB(VSUB(a->limb[3], b->limb[3]), c);
+    c = VSHR(t, 63);
+    r->limb[3] = VAND(t, FP51_VEC_MASK);
+    t = VSUB(VSUB(a->limb[4], b->limb[4]), c);
+    c = VSHR(t, 63);
+    r->limb[4] = VAND(t, FP51_VEC_MASK);
+    t = VSUB(VSUB(a->limb[5], b->limb[5]), c);
+    c = VSHR(t, 63);
+    r->limb[5] = VAND(t, FP51_VEC_MASK);
+    t = VSUB(VSUB(a->limb[6], b->limb[6]), c);
+    c = VSHR(t, 63);
+    r->limb[6] = VAND(t, FP51_VEC_MASK);
+    t = VSUB(VSUB(a->limb[7], b->limb[7]), c);
+    c = VSHR(t, 63);
+    r->limb[7] = VAND(t, FP51_VEC_MASK);
+    t = VSUB(VSUB(a->limb[8], b->limb[8]), c);
+    c = VSHR(t, 63);
+    r->limb[8] = VAND(t, FP51_VEC_MASK);
+}
+
+/* Carried inputs and bias C with 0 <= a + C - b < R. Each signed
+ * accumulator is in [-2^51, 2^52), so arithmetic shift propagates both
+ * carry and borrow in one pass. Fully carried output; r may alias a/b. */
+static inline void
+mp_subadd8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b,
+                  const uint64_t bias[FP51_LIMBS])
+{
+    __m512i carry = VZERO, t;
+
+    t = VADD(VSUB(VADD(a->limb[0], VSET1(bias[0])),
+                                b->limb[0]), carry);
+    carry = VSRA(t, FP51_RADIX);
+    r->limb[0] = VAND(t, FP51_VEC_MASK);
+    t = VADD(VSUB(VADD(a->limb[1], VSET1(bias[1])),
+                                b->limb[1]), carry);
+    carry = VSRA(t, FP51_RADIX);
+    r->limb[1] = VAND(t, FP51_VEC_MASK);
+    t = VADD(VSUB(VADD(a->limb[2], VSET1(bias[2])),
+                                b->limb[2]), carry);
+    carry = VSRA(t, FP51_RADIX);
+    r->limb[2] = VAND(t, FP51_VEC_MASK);
+    t = VADD(VSUB(VADD(a->limb[3], VSET1(bias[3])),
+                                b->limb[3]), carry);
+    carry = VSRA(t, FP51_RADIX);
+    r->limb[3] = VAND(t, FP51_VEC_MASK);
+    t = VADD(VSUB(VADD(a->limb[4], VSET1(bias[4])),
+                                b->limb[4]), carry);
+    carry = VSRA(t, FP51_RADIX);
+    r->limb[4] = VAND(t, FP51_VEC_MASK);
+    t = VADD(VSUB(VADD(a->limb[5], VSET1(bias[5])),
+                                b->limb[5]), carry);
+    carry = VSRA(t, FP51_RADIX);
+    r->limb[5] = VAND(t, FP51_VEC_MASK);
+    t = VADD(VSUB(VADD(a->limb[6], VSET1(bias[6])),
+                                b->limb[6]), carry);
+    carry = VSRA(t, FP51_RADIX);
+    r->limb[6] = VAND(t, FP51_VEC_MASK);
+    t = VADD(VSUB(VADD(a->limb[7], VSET1(bias[7])),
+                                b->limb[7]), carry);
+    carry = VSRA(t, FP51_RADIX);
+    r->limb[7] = VAND(t, FP51_VEC_MASK);
+    t = VADD(VSUB(VADD(a->limb[8], VSET1(bias[8])),
+                                b->limb[8]), carry);
+    carry = VSRA(t, FP51_RADIX);
+    r->limb[8] = VAND(t, FP51_VEC_MASK);
+}
+
+static inline void
+mp_add4x2w(fp4_t *r, const fp4_t *a, const fp4_t *b)
+{
+    r->zmm[0] = VADD(a->zmm[0], b->zmm[0]);
+    r->zmm[1] = VADD(a->zmm[1], b->zmm[1]);
+    r->zmm[2] = VADD(a->zmm[2], b->zmm[2]);
+    r->zmm[3] = VADD(a->zmm[3], b->zmm[3]);
+    r->zmm[4] = VADD(a->zmm[4], b->zmm[4]);
+    (void)mp_carry4x2w(r);
+}
+
+static inline __mmask8
+mp_sub4x2w(fp4_t *r, const fp4_t *a, const fp4_t *b)
+{
+    r->zmm[0] = VSUB(a->zmm[0], b->zmm[0]);
+    r->zmm[1] = VSUB(a->zmm[1], b->zmm[1]);
+    r->zmm[2] = VSUB(a->zmm[2], b->zmm[2]);
+    r->zmm[3] = VSUB(a->zmm[3], b->zmm[3]);
+    r->zmm[4] = VSUB(a->zmm[4], b->zmm[4]);
+    return mp_carry4x2w(r);
+}
 
 #endif /* POKE_GF_R51P431_FPX_H */

@@ -25,7 +25,7 @@ fp8_mul_product(__m512i z[19], const fp8_t *a, const fp8_t *b)
 }
 
 void
-fp8_montgomery_mul(fp8_t *r, const fp8_t *a, const fp8_t *b)
+fpmul_mont_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
 {
     const __m512i a0 = a->limb[0], a1 = a->limb[1], a2 = a->limb[2];
     const __m512i a3 = a->limb[3], a4 = a->limb[4], a5 = a->limb[5];

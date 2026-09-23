@@ -10,6 +10,9 @@
 #include <theta_isogenies.h>
 #include <theta_structure.h>
 #include "hd-test-interface.h"
+#ifndef HD_TEST_BENCH
+#include "../../../gf/test/fp2-square-r52-test.h"
+#endif
 
 #include <inttypes.h>
 #include <stdint.h>
@@ -3544,6 +3547,9 @@ hd_generic_correctness(void)
 #ifndef HD_TEST_BENCH
     const int reps = 1;
     int chain_reps = 1;
+    if (!check_fp2_square_r52_range()) {
+        return 1;
+    }
 #endif
     theta_point_t P[EVAL_POINTS], I[EVAL_POINTS], ref[EVAL_POINTS], got[EVAL_POINTS];
     theta_couple_point_t mont_ref[EVAL_POINTS], mont_got[EVAL_POINTS];

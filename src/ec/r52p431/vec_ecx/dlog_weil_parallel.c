@@ -227,7 +227,7 @@ fp2_conj_4x2x1w(fp8_52 *r, const fp8_52 *a)
     fp8_52 neg;
 
     memset(&zero, 0, sizeof(zero));
-    fp8_sub_add2p(&neg, &zero, a); // neg [4p], consumed by the next dlog multiplication
+    mp_subadd8x1w(&neg, &zero, a, P52_X2); // neg [4p], consumed by the next dlog multiplication
 
     for (int i = 0; i < FP52_LIMBS; i++) {
         r->limb[i] = VMBLEND(MASK_HI, a->limb[i], neg.limb[i]); // r = re - im*i
@@ -251,7 +251,7 @@ fp2_is_one_mask_4x_packed(const fp8_52 *a)
     fp8_52 one;
     __mmask8 eq = 0xff;
 
-    fp8_cond_sub_p(&reduced, &reduced);
+    fp_condsubp_8x1w(&reduced, &reduced);
     fp2_set_one_4x2x1w(&one);
     for (int i = 0; i < FP52_LIMBS; i++) {
         eq &= VCMPEQM(reduced.limb[i], one.limb[i]); // both re and im lanes must match
