@@ -44,8 +44,8 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x52
         t0.re.limb[i] = VPERMV(swap, Y0.re.limb[i]);
         t0.im.limb[i] = VPERMV(swap, Y0.im.limb[i]);
     }
-    fp2_add_8x1x1w(&t1, &Y0, &t0);       // t1 = pair sums.
-    fp2_sub_8x1x1w(&t2, &Y0, &t0);       // t2 = pair differences.
+    fp2_add_8x1x1w_raw(&t1, &Y0, &t0);       // t1 = pair sums.
+    fp2_sub_8x1x1w_add2p(&t2, &Y0, &t0);       // t2 = pair differences.
     for (int i = 0; i < FP52_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(diff_idx, t2.re.limb[i]);
         t3.im.limb[i] = VPERMV(diff_idx, t2.im.limb[i]);
@@ -54,8 +54,8 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x52
         t0.re.limb[i] = VPERMV(cdab, t4.re.limb[i]);
         t0.im.limb[i] = VPERMV(cdab, t4.im.limb[i]);
     }
-    fp2_add_8x1x1w(&t1, &t4, &t0);       // t1 = four-point sums.
-    fp2_sub_8x1x1w(&t2, &t4, &t0);       // t2 = four-point differences.
+    fp2_add_8x1x1w_raw(&t1, &t4, &t0);       // t1 = four-point sums.
+    fp2_sub_8x1x1w_add4p(&t2, &t4, &t0);       // t2 = four-point differences.
     for (int i = 0; i < FP52_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(hdiff_idx, t2.re.limb[i]);
         t3.im.limb[i] = VPERMV(hdiff_idx, t2.im.limb[i]);
@@ -83,8 +83,8 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x52
         t0.re.limb[i] = VPERMV(swap, Y1.re.limb[i]);
         t0.im.limb[i] = VPERMV(swap, Y1.im.limb[i]);
     }
-    fp2_add_8x1x1w(&t1, &Y1, &t0);       // t1 = pair sums.
-    fp2_sub_8x1x1w(&t2, &Y1, &t0);       // t2 = pair differences.
+    fp2_add_8x1x1w_raw(&t1, &Y1, &t0);       // t1 = pair sums.
+    fp2_sub_8x1x1w_add2p(&t2, &Y1, &t0);       // t2 = pair differences.
     for (int i = 0; i < FP52_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(diff_idx, t2.re.limb[i]);
         t3.im.limb[i] = VPERMV(diff_idx, t2.im.limb[i]);
@@ -93,14 +93,24 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x52
         t0.re.limb[i] = VPERMV(cdab, t4.re.limb[i]);
         t0.im.limb[i] = VPERMV(cdab, t4.im.limb[i]);
     }
-    fp2_add_8x1x1w(&t1, &t4, &t0);       // t1 = four-point sums.
-    fp2_sub_8x1x1w(&t2, &t4, &t0);       // t2 = four-point differences.
+    fp2_add_8x1x1w_raw(&t1, &t4, &t0);       // t1 = four-point sums.
+    fp2_sub_8x1x1w_add4p(&t2, &t4, &t0);       // t2 = four-point differences.
     for (int i = 0; i < FP52_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(hdiff_idx, t2.re.limb[i]);
         t3.im.limb[i] = VPERMV(hdiff_idx, t2.im.limb[i]);
         H1.re.limb[i] = VMBLEND(0x33, t1.re.limb[i], t3.re.limb[i]);
         H1.im.limb[i] = VMBLEND(0x33, t1.im.limb[i], t3.im.limb[i]);
     }
+
+    // Both H4 results are <8p; zero tests consume the <2p boundary.
+    fp8_cond_sub_4p(&H0.re, &H0.re);
+    fp8_cond_sub_2p(&H0.re, &H0.re);
+    fp8_cond_sub_4p(&H0.im, &H0.im);
+    fp8_cond_sub_2p(&H0.im, &H0.im);
+    fp8_cond_sub_4p(&H1.re, &H1.re);
+    fp8_cond_sub_2p(&H1.re, &H1.re);
+    fp8_cond_sub_4p(&H1.im, &H1.im);
+    fp8_cond_sub_2p(&H1.im, &H1.im);
 
     // C0 high half keeps H0[7..4] = U00 | U10 | U20 | U30.
     // C0 low half picks H0[2], H0[0], H1[6], H1[4] = 2U01 | 2U21 | 2U02 | 2U12.

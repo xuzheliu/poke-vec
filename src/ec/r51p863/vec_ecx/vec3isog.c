@@ -8,20 +8,6 @@
 #include "fp2.h"
 #include "fpx.h"
 
-static void
-fp2_vec_normalize_boundary(fp2_vec_t *a)
-{
-    fp51_normalize_boundary(a->re, a->re);
-    fp51_normalize_boundary(a->im, a->im);
-}
-
-static void
-ec_point_51_normalize_boundary(ec_point_51t *P)
-{
-    fp2_vec_normalize_boundary(&P->X);
-    fp2_vec_normalize_boundary(&P->Z);
-}
-
 // INPUT  a = < H | G | F | E | D | C | B | A >                              all in [0, 2p)
 // OUTPUT r = < H+G | H-G+2p | F+E | F-E+2p | D+C | D-C+2p | B+A | B-A+2p >  all in [0, 4p)
 static void mp_hadamard_8x1w(fp8_t *r, const fp8_t *a)
@@ -163,7 +149,8 @@ static void fp2addsub_2x2x2w(fp4_t *r, const fp4_t *a, const fp4_t *b)
   for (int i = 0; i < FP51_PACKED_WORDS; i++) {
     r->zmm[i] = VADD(r->zmm[i], VAND(fp4_const_4x2w(P51_X2, i), smask));
   }
-  fp4_carry_4x2w(r);
+  // The low-half carry may cancel a negative high half after adding 2p.
+  (void)fp4_carry_complete(r);
 }
 // INPUT  a = < C1' | C1 | C0' | C0 | A1' | A1 | A0' | A0 >
 //        b = < D1' | D1 | D0' | D0 | B1' | B1 | B0' | B0 >
@@ -287,41 +274,6 @@ static void fp2mix8_2x2x2w(fp4_t *r, fp4_t *s, const fp4_t *a, const fp4_t *b, c
   }
 }
 static void
-fp4_cond_sub_2p_local(fp4_t *r, const fp4_t *a)
-{
-  fp4_t two_p, diff;
-  __mmask8 borrow_pair, sub_mask;
-
-  two_p.zmm[0] = VSET(P51_X2[9], P51_X2[0], P51_X2[9], P51_X2[0],
-                      P51_X2[9], P51_X2[0], P51_X2[9], P51_X2[0]);
-  two_p.zmm[1] = VSET(P51_X2[10], P51_X2[1], P51_X2[10], P51_X2[1],
-                      P51_X2[10], P51_X2[1], P51_X2[10], P51_X2[1]);
-  two_p.zmm[2] = VSET(P51_X2[11], P51_X2[2], P51_X2[11], P51_X2[2],
-                      P51_X2[11], P51_X2[2], P51_X2[11], P51_X2[2]);
-  two_p.zmm[3] = VSET(P51_X2[12], P51_X2[3], P51_X2[12], P51_X2[3],
-                      P51_X2[12], P51_X2[3], P51_X2[12], P51_X2[3]);
-  two_p.zmm[4] = VSET(P51_X2[13], P51_X2[4], P51_X2[13], P51_X2[4],
-                      P51_X2[13], P51_X2[4], P51_X2[13], P51_X2[4]);
-  two_p.zmm[5] = VSET(P51_X2[14], P51_X2[5], P51_X2[14], P51_X2[5],
-                      P51_X2[14], P51_X2[5], P51_X2[14], P51_X2[5]);
-  two_p.zmm[6] = VSET(P51_X2[15], P51_X2[6], P51_X2[15], P51_X2[6],
-                      P51_X2[15], P51_X2[6], P51_X2[15], P51_X2[6]);
-  two_p.zmm[7] = VSET(P51_X2[16], P51_X2[7], P51_X2[16], P51_X2[7],
-                      P51_X2[16], P51_X2[7], P51_X2[16], P51_X2[7]);
-  two_p.zmm[8] = VSET(0, P51_X2[8], 0, P51_X2[8],
-                      0, P51_X2[8], 0, P51_X2[8]);
-  borrow_pair = fp4_sub_raw(&diff, a, &two_p);
-  sub_mask = (uint8_t)(~borrow_pair);
-  for (int i = 0; i < FP51_PACKED_WORDS; i++) {
-    r->zmm[i] = VMBLEND(sub_mask, a->zmm[i], diff.zmm[i]);
-  }
-  if (2 * FP51_PACKED_WORDS != FP51_LIMBS) {
-    r->zmm[FP51_PACKED_WORDS - 1] =
-        VZMOV(MASK_LO, r->zmm[FP51_PACKED_WORDS - 1]);
-  }
-}
-
-static void
 fp4_cond_sub_4p_local(fp4_t *r, const fp4_t *a)
 {
   fp4_t four_p, diff;
@@ -376,24 +328,27 @@ fp4_add_lazy4p_local(fp4_t *r, const fp4_t *a, const fp4_t *b)
   fp4_cond_sub_4p_local(r, r);       // output [4p]
 }
 
+/* AVXSIKE fpadd_4x2w: inputs/output in [0, 2p), with fully carried limbs. */
 static void
-fp4_add_lazy2p_local(fp4_t *r, const fp4_t *a, const fp4_t *b)
+fpadd_4x2w(fp4_t *r, const fp4_t *a, const fp4_t *b)
 {
-  fp4_t a_copy, b_copy;
-  const fp4_t *a_ptr = a;
-  const fp4_t *b_ptr = b;
+  fp4_t t;
+  __m512i two_p[FP51_PACKED_WORDS], smask;
 
-  if (r == a) {
-    a_copy = *a;
-    a_ptr = &a_copy;
+  for (int i = 0; i < FP51_PACKED_WORDS; i++) {
+    two_p[i] = fp4_const_4x2w(P51_X2, i);
+    t.zmm[i] = VSUB(VADD(a->zmm[i], b->zmm[i]), two_p[i]);
   }
-  if (r == b) {
-    b_copy = *b;
-    b_ptr = &b_copy;
+  fp4_carry2_4x2w(&t);
+  smask = VSHUF(VSRA(t.zmm[FP51_LIMBS - FP51_PACKED_WORDS - 1], 63), 0xEE);
+  for (int i = 0; i < FP51_PACKED_WORDS; i++) {
+    t.zmm[i] = VADD(t.zmm[i], VAND(two_p[i], smask));
   }
 
-  fp4_add_raw(r, a_ptr, b_ptr);      // inputs [2p], raw sum [4p]
-  fp4_cond_sub_2p_local(r, r);       // output [2p]
+  /* Raw field helpers require every limb carried, including across lane pairs. */
+  fp4_carry2_4x2w(&t);
+  t.zmm[FP51_PACKED_WORDS - 1] = VZMOV(MASK_LO, t.zmm[FP51_PACKED_WORDS - 1]);
+  *r = t;
 }
 
 static void
@@ -429,7 +384,7 @@ void get_3_isog_1x2x2x2w(const fp4_t *P, fp4_t *C24_A24plus, fp4_t *coeff1_0)
   vec_blend_4x2w(&t3, &t1, P, 0x0F);      //          t3 = 2X                 | Z             [2p]
   fp2_sqr_2x2x2w(&t3, &t3);           //          t3 = 4X^2               | Z^2           [2p]
   vec_blend_4x2w(&t1, &t3, &t1, 0x0F);     //          t1 = 4X^2               | -4XZ          [2p]
-  fp4_add_lazy2p_local(&t1, &t1, &t1);       //          t1 = 8X^2               | -8XZ          [2p]
+  fpadd_4x2w(&t1, &t1, &t1);       //          t1 = 8X^2               | -8XZ          [2p]
   vec_alignr4_4x2w(&t3, &t3);             //         !t3 = Z^2                | 4X^2          [2p]
   fp2mix3_2x2x2w(&t1, &t4, &t3, &t1);       //         !t1 = Z^2                | -8XZ          [2p]
                                         //          t4 = Z^2                | 8X^2          [2p]
@@ -466,7 +421,7 @@ void get3isog_trace_tail(const fp4_t *P,
   vec_blend_4x2w(&t3, &t1, P, 0x0F);
   fp2_sqr_2x2x2w(&t3, &t3);
   vec_blend_4x2w(&t1, &t3, &t1, 0x0F);
-  fp4_add_lazy2p_local(&t1, &t1, &t1);
+  fpadd_4x2w(&t1, &t1, &t1);
   vec_alignr4_4x2w(&t3, &t3);
   fp2mix3_2x2x2w(&t1, &t4, &t3, &t1);
   fp2addsub_2x2x2w(&t4, &t4, &t1);
@@ -535,7 +490,7 @@ void xTPL_1x2x2x2w(const fp4_t *P, fp4_t *Q, const fp4_t *C24_A24plus)
                                           //  t3 = X                  | (X+Z)^2             [2p]
   fp2addsub_2x2x2w(&t1, &t3, &t1);           //  t1 = 2X                 | 4XZ                 [2p]
   vec_blend_4x2w(&t3, &t2, &t1, 0x0F);       //  t3 = (X+Z)^2            | 4XZ                 [2p]
-  fp4_add_lazy2p_local(&t3, &t3, &t3);         //  t3 = 2(X+Z)^2           | 8XZ                 [2p]
+  fpadd_4x2w(&t3, &t3, &t3);         //  t3 = 2(X+Z)^2           | 8XZ                 [2p]
   fp2mix1_2x2x2w(&t4, &t1, &t2);             //  t4 = (X-Z)^2            | 4XZ                 [2p]
   fp2_mul_2x2x2w(&t4, C24_A24plus, &t4);//  t4 = C(X-Z)^2           | 4AXZ                [2p]
   fp2mix4_2x2x2w(&t1, &t2, &t4, &t2, &t1);     //  t1 = C(X-Z)^2           | 2X                  [2p]
@@ -544,7 +499,7 @@ void xTPL_1x2x2x2w(const fp4_t *P, fp4_t *Q, const fp4_t *C24_A24plus)
   // Form the two squared factors for tripling.
   fp2_mul_2x2x2w(&t1, &t1, &t2);         // !t1 = C(X^2-Z^2)^2       | 4X^2                [2p]
   vec_blend_4x2w(&t2, &t3, &t1, 0x0F);       //  t2 = 2(X+Z)^2           | 4X^2                [2p]
-  fp4_add_lazy2p_local(&t2, &t2, &t3);         //  t2 = 4(X+Z)^2           | 4X^2+8XZ            [2p]
+  fpadd_4x2w(&t2, &t2, &t3);         //  t2 = 4(X+Z)^2           | 4X^2+8XZ            [2p]
   fp2mix5_2x2x2w(&t3, &t2, &t4, &t2);         //  t3 = C(X-Z)^2           | 4(X+Z)^2            [2p]
                                           //  t2 = 4AXZ               | 4X^2+8XZ            [2p]
   mp2_addsub_2x2x2w(&t4, &t3, &t2);          // !t4 = C(X-Z)^2+4AXZ      | 4Z^2                [4p]
@@ -589,7 +544,7 @@ void xtpl_stage1681_trace(const fp4_t *P,
   fp2addsub_2x2x2w(&t1, &t3, &t1);
   *t1_after_addsub = t1;
   vec_blend_4x2w(&t3, &t2, &t1, 0x0F);
-  fp4_add_lazy2p_local(&t3, &t3, &t3);
+  fpadd_4x2w(&t3, &t3, &t3);
   fp2mix1_2x2x2w(&t4, &t1, &t2);
 
   *t4_pre_mul = t4;
@@ -601,7 +556,7 @@ void xtpl_stage1681_trace(const fp4_t *P,
   fp2_mul_2x2x2w(&t1, &t1, &t2);
   *t1_after_mul2 = t1;
   vec_blend_4x2w(&t2, &t3, &t1, 0x0F);
-  fp4_add_lazy2p_local(&t2, &t2, &t3);
+  fpadd_4x2w(&t2, &t2, &t3);
   *t2_after_add = t2;
   fp2mix5_2x2x2w(&t3, &t2, &t4, &t2);
   *t3_after_mix5 = t3;
@@ -1187,12 +1142,11 @@ void vec_3isog(ec_point_51t *R, ec_point_51t *A24, ec_point_51t *pts, unsigned e
     // Evaluate all packed image points and the live R point.
     eval_3_isog_8x1x1x1w(&P, coeff);
 
-    // Lane 1 holds the image of the live R point for the next row.
+    // Evaluation returns carried coordinates <2p; repack them directly next row.
     get_channel_8x1w(R->X.re, &P.X.re, 1);
     get_channel_8x1w(R->X.im, &P.X.im, 1);
     get_channel_8x1w(R->Z.re, &P.Z.re, 1);
     get_channel_8x1w(R->Z.im, &P.Z.im, 1);
-    ec_point_51_normalize_boundary(R);
   }
 
   // Unpack the six final image points from lanes 7..2.
@@ -1287,8 +1241,8 @@ void vec_3isog_strategy(ec_point_51t *R, ec_point_51t *A24, ec_point_51t *pts, u
     eval_3isog_parallel_poke_highpar(stack, npts, pts, eval_npts, &coeff1_0);
 
     // Pop the previous R for the next row.
+    // Evaluation already returns carried coordinates <2p for xTPL/get_3_isog.
     *R = stack[npts - 1];
-    ec_point_51_normalize_boundary(R);
     index = stack_index[npts - 1];
     npts--;
   }

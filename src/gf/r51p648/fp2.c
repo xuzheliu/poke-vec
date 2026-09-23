@@ -35,16 +35,8 @@ fp2_sub_8x1x1w_add2p(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
 void
 fp2_sub_8x1x1w_add4p(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
 {
-    {
-        fp8_t biased_a;
-        mp8_add_const(&biased_a, &a->re, P51_X4);
-        mp8_sub_noborrow(&r->re, &biased_a, &b->re);
-    }
-    {
-        fp8_t biased_a;
-        mp8_add_const(&biased_a, &a->im, P51_X4);
-        mp8_sub_noborrow(&r->im, &biased_a, &b->im);
-    }
+    fp8_sub_add_const(&r->re, &a->re, &b->re, P51_X4);
+    fp8_sub_add_const(&r->im, &a->im, &b->im, P51_X4);
 }
 
 void
@@ -746,17 +738,12 @@ fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a)
     }
 
     mp8_add(&t0, a_re, a_im);
-    {
-        fp8_t biased_a;
-        mp8_add_const(&biased_a, a_re, P51_X8);
-        mp8_sub_noborrow(&t1, &biased_a, a_im);
-    }
+    fp8_sub_add_const(&t1, a_re, a_im, P51_X8);
     fp8_montgomery_mul(&r->im, a_re, a_im);
     mp8_add(&r->im, &r->im, &r->im);
     fp8_cond_sub_const(&r->im, &r->im, P51_X2);
     fp8_montgomery_mul(&r->re, &t0, &t1);
 }
-
 
 static void
 fp8_swap_pair_halves_4x2x1w(fp8_t *r, const fp8_t *a)
@@ -799,11 +786,7 @@ fp2_sub_4x2x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
 void
 fp2_sub_4x2x1w_add4p(fp8_t *r, const fp8_t *a, const fp8_t *b)
 {
-    {
-        fp8_t biased_a;
-        mp8_add_const(&biased_a, a, P51_X4);
-        mp8_sub_noborrow(r, &biased_a, b);
-    }
+    fp8_sub_add_const(r, a, b, P51_X4);
 }
 
 void
@@ -1300,11 +1283,7 @@ fp2_sqr_4x2x1w(fp8_t *r, const fp8_t *a)
     fp8_broadcast_low_half_4x2x1w(&re_both, a);
     fp8_broadcast_high_half_4x2x1w(&im_both, a);
     mp8_add(&sum_mix, &re_both, &im_both);
-    {
-        fp8_t biased_a;
-        mp8_add_const(&biased_a, &re_both, P51_X8);
-        mp8_sub_noborrow(&diff_mix, &biased_a, &im_both);
-    }
+    fp8_sub_add_const(&diff_mix, &re_both, &im_both, P51_X8);
 
     for (int i = 0; i < FP51_LIMBS; i++) {
         sum_mix.limb[i] = VMBLEND(MASK_HI, sum_mix.limb[i], re_both.limb[i]);
@@ -1363,10 +1342,37 @@ fp2_sub_2x4x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
 void
 fp2_sub_2x4x1w_add4p(fp8_t *r, const fp8_t *a, const fp8_t *b)
 {
-    {
-        fp8_t biased_a;
-        mp8_add_const(&biased_a, a, P51_X4);
-        mp8_sub_noborrow(r, &biased_a, b);
+    fp8_sub_add_const(r, a, b, P51_X4);
+}
+
+/* AVXSIKE mixed finish: real lanes subtract, imaginary lanes add, modulo 2p.
+ * Inputs/output are <2p in lanes 0,2,4,6; odd lanes remain zero. */
+static void
+fp_mixaddsub_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
+{
+    __m512i t[FP51_LIMBS], smask;
+    const __m512i mask = VSET1(FP51_MASK);
+
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        t[i] = VSUB(a->limb[i], b->limb[i]);
+        t[i] = VMADD(t[i], FP2_2X4X1W_IM_MASK, a->limb[i], b->limb[i]);
+        t[i] = VMSUB(t[i], FP2_2X4X1W_IM_MASK, t[i], VSET1(P51_X2[i]));
+    }
+    /* Carry before testing the sign, including near-zero differences. */
+    for (int i = 0; i < FP51_LIMBS - 1; i++) {
+        t[i + 1] = VADD(t[i + 1], VSRA(t[i], FP51_RADIX));
+        t[i] = VAND(t[i], mask);
+    }
+    smask = VSRA(t[FP51_LIMBS - 1], 63);
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        t[i] = VADD(t[i], VAND(VSET1(P51_X2[i]), smask));
+    }
+    for (int i = 0; i < FP51_LIMBS - 1; i++) {
+        t[i + 1] = VADD(t[i + 1], VSRA(t[i], FP51_RADIX));
+        t[i] = VAND(t[i], mask);
+    }
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        r->limb[i] = t[i];
     }
 }
 
@@ -1380,17 +1386,7 @@ fp2_mul_2x4x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
     fp8_montgomery_mul(&products, &products, &imag_terms);
     fp8_permz1z0(&real_terms, &products);
     fp8_permz3z2(&imag_terms, &products);
-    fp8_t diff, sum;
-
-    fp8_sub_add2p(&diff, &real_terms, &imag_terms);
-    fp8_cond_sub_const(&diff, &diff, P51_X2);
-    mp8_add(&sum, &real_terms, &imag_terms);
-    fp8_cond_sub_const(&sum, &sum, P51_X2);
-
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        r->limb[i] = _mm512_mask_blend_epi64(FP2_2X4X1W_IM_MASK, diff.limb[i], sum.limb[i]);
-    }
-
+    fp_mixaddsub_8x1w(r, &real_terms, &imag_terms);
 }
 
 void
@@ -1403,17 +1399,8 @@ fp2_sqr_2x4x1w(fp8_t *r, const fp8_t *a)
     fp8_montgomery_mul(&products, &products, &cross_terms);
     fp8_permz1z0(&square_terms, &products);
     fp8_permz3z2(&cross_terms, &products);
-    fp8_t diff, dbl;
-
-    fp8_sub_add2p(&diff, &square_terms, &cross_terms);
-    fp8_cond_sub_const(&diff, &diff, P51_X2);
-    mp8_add(&dbl, &square_terms, &square_terms);
-    fp8_cond_sub_const(&dbl, &dbl, P51_X2);
-
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        r->limb[i] = _mm512_mask_blend_epi64(FP2_2X4X1W_IM_MASK, diff.limb[i], dbl.limb[i]);
-    }
-
+    /* The two cross products are equal, so the mixed sum gives 2*a0*a1. */
+    fp_mixaddsub_8x1w(r, &square_terms, &cross_terms);
 }
 
 #undef FP2_2X4X1W_IM_MASK
@@ -1434,62 +1421,7 @@ fp4_swap_pairs_2x2x2w(fp4_t *r, const fp4_t *a)
     }
 }
 
-static void
-fp4_cond_add4p(fp4_t *r, __mmask8 add_mask_pair)
-{
-    fp_vec_t lane[4];
 
-    {
-        uint64_t words[8];
-        for (int i = 0; i < FP51_PACKED_WORDS; i++) {
-            const int hi = i + FP51_PACKED_WORDS;
-            _mm512_storeu_si512((void *)words, r->zmm[i]);
-            for (int j = 0; j < 4; j++) {
-                lane[j][i] = words[2 * j] & FP51_MASK;
-                if (hi < FP51_LIMBS) {
-                    lane[j][hi] = words[2 * j + 1] & FP51_MASK;
-                }
-            }
-        }
-    }
-    for (int i = 0; i < 4; i++) {
-        if ((add_mask_pair & (0x3u << (2 * i))) != 0) {
-            __uint128_t carry = 0;
-            for (int j = 0; j < FP51_LIMBS; j++) {
-                carry += (__uint128_t)lane[i][j] + P51_X4[j];
-                lane[i][j] = (uint64_t)carry & FP51_MASK;
-                carry >>= FP51_RADIX;
-            }
-        }
-    }
-    for (int i = 0; i < FP51_PACKED_WORDS; i++) {
-        const int hi = i + FP51_PACKED_WORDS;
-        r->zmm[i] = VSET((hi < FP51_LIMBS) ? (long long)(lane[3][hi] & FP51_MASK) : 0,
-                         (long long)(lane[3][i] & FP51_MASK),
-                         (hi < FP51_LIMBS) ? (long long)(lane[2][hi] & FP51_MASK) : 0,
-                         (long long)(lane[2][i] & FP51_MASK),
-                         (hi < FP51_LIMBS) ? (long long)(lane[1][hi] & FP51_MASK) : 0,
-                         (long long)(lane[1][i] & FP51_MASK),
-                         (hi < FP51_LIMBS) ? (long long)(lane[0][hi] & FP51_MASK) : 0,
-                         (long long)(lane[0][i] & FP51_MASK));
-    }
-}
-
-static void
-fp4_sub_add4p_local(fp4_t *r, const fp4_t *a, const fp4_t *b)
-{
-    fp4_t a_copy, b_copy;
-    __mmask8 borrow_pair;
-
-    if (r == a || r == b) {
-        a_copy = *a;
-        b_copy = *b;
-        borrow_pair = fp4_sub_raw(r, &a_copy, &b_copy);
-    } else {
-        borrow_pair = fp4_sub_raw(r, a, b);
-    }
-    fp4_cond_add4p(r, borrow_pair);
-}
 
 void
 fp2_mul_2x2x2w(fp4_t *r, const fp4_t *a, const fp4_t *b)
@@ -1525,18 +1457,25 @@ fp2_mul_2x2x2w(fp4_t *r, const fp4_t *a, const fp4_t *b)
 void
 fp2_sqr_2x2x2w(fp4_t *r, const fp4_t *a)
 {
-    fp4_t t0, t1, t2;
+    fp4_t sum, diff;
 
-    fp4_repeat_low_pair_2x2x2w(&t1, a);
-    fp4_swap_pairs_2x2x2w(&t2, a);
-    t0 = t1;
-    fp4_add_raw(&t1, &t0, &t2);
+    /* AVXSIKE square: (a0+a1)(a0-a1+4p) | (2a0)*a1.
+     * Bias only the real-product lanes. Inputs <4p give operands <8p;
+     * signed carry handles the per-limb subtraction without scalar borrows.
+     */
     for (int i = 0; i < FP51_PACKED_WORDS; i++) {
-        t2.zmm[i] = _mm512_maskz_permutex_epi64(0x33, a->zmm[i], 0xEE);
+        const int hi = i + FP51_PACKED_WORDS;
+        const uint64_t p_hi = hi < FP51_LIMBS ? P51_X4[hi] : 0;
+        const __m512i four_p = VSET(0, 0, p_hi, P51_X4[i], 0, 0, p_hi, P51_X4[i]);
+        const __m512i real = _mm512_permutex_epi64(a->zmm[i], 0x44);
+        const __m512i swap = _mm512_permutex_epi64(a->zmm[i], 0x4E);
+        const __m512i imag = _mm512_maskz_permutex_epi64(0x33, a->zmm[i], 0xEE);
+        sum.zmm[i] = VADD(real, swap);
+        diff.zmm[i] = VADD(VSUB(a->zmm[i], imag), four_p);
     }
-
-    fp4_sub_add4p_local(&t2, a, &t2);
-    fp4_mont_mul(r, &t1, &t2);
+    (void)fp4_carry_complete(&sum);
+    (void)fp4_carry_complete(&diff);
+    fp4_mont_mul(r, &sum, &diff);
 }
 
 /* Vector layout boundaries. Scalar arithmetic uses fp_t/fp2_t and ASM. */

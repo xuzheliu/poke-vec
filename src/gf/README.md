@@ -18,10 +18,14 @@ use their actual radix-independent names, such as `fp8_montgomery_mul` and
 The lane-layout suffixes continue to distinguish different vector packings.
 
 Conditional vector subtraction uses `fp8_cond_sub_const` with `P51`, `P51_X2`,
-or `P51_X4` explicitly supplied by the caller. The less frequently used `4p`
-and `8p` biased subtractions are expanded at their Fp2 call sites, retaining
-a temporary for output/input aliasing. Packed conditional addition is local
-to `fp2.c`. Modular add/sub compositions used only by GF tests and packed
+or `P51_X4` explicitly supplied by the caller. Biased subtraction uses
+`fp8_sub_add_const` with `2p`, `4p`, or `8p`: limbwise bias-add and subtraction
+share one signed carry pass. Inputs and constants must have carried limbs,
+and the integer result must be in `[0, R)`. Output limbs are fully carried,
+and either input may alias the output. RADIX-52 uses the same schedule and
+completes every carry before IFMA. The exact-representative tests in
+`test/biased-sub-test.h` cover all three biases and aliasing. Packed carry
+propagation is shared through `fp4_carry_complete`. Modular add/sub compositions used only by GF tests and packed
 normalization used only by EC diagnostics stay in those tests. Generic fp8
 packing and unpacking used only by tests live in `test/fp8-layout.h`; levels 1
 and 3 pack and extract Tate pairing results directly at their production call
@@ -41,11 +45,30 @@ folding wrappers have been removed. The fp4 reduction benchmark performs its
 own input copy on level 1, where `fp4_redc` modifies the product buffer.
 
 Comparison-only Fp2 multiplication paths and their private product helpers are
-grouped at the end of each `fp2.c`. Single-call finishing/shuffle helpers are
-expanded in their callers; packed raw add and biased subtract callers use
-`mp8_add` and `fp8_sub_add2p` directly. Packed subtraction compensates a borrow
-with one addition of `P51_X4`, replacing four additions of `P51` modulo the
-radix capacity. Levels 3 and 5 unpack and repack only once for this correction.
+grouped at the end of each `fp2.c`. Packed raw add and biased subtract callers use
+`mp8_add` and `fp8_sub_add2p` directly. The two-lane Fp4 kernels split the
+low and high halves between lanes during multiplication. RADIX-51 accumulates
+IFMA high halves before doubling once at each column's consumption. The raw
+product representation and signed reducer interface remain unchanged.
+
+`fp2_mul_2x2x2w` and `fp2_sqr_2x2x2w` accept components below `4p` and
+return fully carried components below `2p`, with zero padding and output/input
+aliasing support. RADIX-51 inputs may retain the extra bit left by a partial
+carry: each limb must be below `2^52`, the IFMA operand limit. RADIX-52 inputs
+must be carried to 52-bit limbs. Squaring forms `(a0+a1)(a0-a1+4p)` and
+`(2a0)*a1` with vector signed carries. For P863, `R/p > 27` is insufficient
+to guarantee that REDC alone produces values below `2p`. Multiplication reduces
+only its first input modulo `2p`, giving a numerator below `16p² < pR`.
+Squaring performs one conditional subtraction of `2p` after REDC. P431/P648
+have enough headroom without this correction.
+The curve-local `fpadd_4x2w` uses AVXSIKE's name and fused addition modulo `2p`.
+Internal 3-isogeny stack reloads reuse carried coordinates below `2p` directly;
+scalar/vector ABI boundaries retain their own normalization requirements.
+The curve's reduced packed add/sub completes signed carry after adding back
+`2p`: masking the high top limb too early can add a spurious Montgomery radix
+`R` when the result is small. RADIX-52 additionally completes the high-half
+carry in its packed Hadamard and biased add/sub before the next IFMA operation;
+unlike RADIX-51, it has no spare operand bit for a partial carry.
 
 `fp2_vec_normalize` propagates carries and performs two conditional subtractions
 per component, canonicalizing carried values below `3p`. EC's

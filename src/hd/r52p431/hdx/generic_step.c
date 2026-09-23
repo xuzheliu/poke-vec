@@ -183,14 +183,14 @@ theta_precomp_1x8x1x1w(vfp2_t *out, const theta_point_2x52_t *A)
         pair.re.limb[i] = VPERMV(ab_cd_pair, y0.re.limb[i]);
         pair.im.limb[i] = VPERMV(ab_cd_pair, y0.im.limb[i]);
     }
-    fp2_sub_8x1x1w(&diff, &y0, &pair);
+    fp2_sub_8x1x1w_add2p(&diff, &y0, &pair); // [4p], next consumed by mul
     for (int i = 0; i < FP52_LIMBS; i++) {
         seed_null.re.limb[i] = VPERMV(cd_ab_seed, diff.re.limb[i]);
         seed_null.im.limb[i] = VPERMV(cd_ab_seed, diff.im.limb[i]);
         pair.re.limb[i] = VPERMV(ab_cd_pair, y1.re.limb[i]);
         pair.im.limb[i] = VPERMV(ab_cd_pair, y1.im.limb[i]);
     }
-    fp2_sub_8x1x1w(&diff, &y1, &pair);
+    fp2_sub_8x1x1w_add2p(&diff, &y1, &pair); // [4p], next consumed by mul
     for (int i = 0; i < FP52_LIMBS; i++) {
         seed_dual.re.limb[i] = VPERMV(cd_ab_seed, diff.re.limb[i]);
         seed_dual.im.limb[i] = VPERMV(cd_ab_seed, diff.im.limb[i]);
@@ -279,7 +279,7 @@ theta_precomp_1x4x2x1w(fp8_52 *null_products, fp8_52 *dual_products, const fp8_5
     for (int i = 0; i < FP52_LIMBS; i++) {
         pair.limb[i] = VPERMV(ab_cd_pair, Ls.limb[i]);
     }
-    fp2_sub_4x2x1w(&diff, &Ls, &pair);
+    fp8_sub_add2p(&diff, &Ls, &pair); // [4p], next consumed by mul
     for (int i = 0; i < FP52_LIMBS; i++) {
         seed.limb[i] = VPERMV(cd_ab_seed, diff.limb[i]);
         third.limb[i] = VPERMV(ab_cd_pair, A->limb[i]);
@@ -290,7 +290,7 @@ theta_precomp_1x4x2x1w(fp8_52 *null_products, fp8_52 *dual_products, const fp8_5
     for (int i = 0; i < FP52_LIMBS; i++) {
         pair.limb[i] = VPERMV(ab_cd_pair, Hs.limb[i]);
     }
-    fp2_sub_4x2x1w(&diff, &Hs, &pair);
+    fp8_sub_add2p(&diff, &Hs, &pair); // [4p], next consumed by mul
     for (int i = 0; i < FP52_LIMBS; i++) {
         seed.limb[i] = VPERMV(cd_ab_seed, diff.limb[i]);
         third.limb[i] = VPERMV(ab_cd_pair, U.limb[i]);

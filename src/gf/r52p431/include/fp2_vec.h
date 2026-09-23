@@ -33,6 +33,9 @@ void fp2_sub_2x4x1w_add2p(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
 void fp2_sub_2x4x1w_add4p(fp8_52 *r, const fp8_52 *a, const fp8_52 *b);
 
 // 2x2x2 way fp2 mul/sqr
+/* Fully carried components <4p; output components <2p with zero padding.
+ * Both operations support output/input aliasing.
+ */
 void fp2_mul_2x2x2w(fp4_52 *r, const fp4_52 *a, const fp4_52 *b);
 void fp2_sqr_2x2x2w(fp4_52 *r, const fp4_52 *a);
 

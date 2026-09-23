@@ -1,6 +1,7 @@
 #include "test_radix51_common.h"
 
 #include <stdlib.h>
+#include "../../../test/biased-sub-test.h"
 
 static int
 run_case(const fp_t *a64, const fp_t *b64, const char *label)
@@ -67,7 +68,7 @@ int
 main(int argc, char **argv)
 {
     size_t loops = 32;
-    size_t mismatches = 0;
+    size_t mismatches = !test_biased_sub_carries();
     fp_t a, b;
 
     if (argc > 1) {

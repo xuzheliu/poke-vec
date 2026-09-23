@@ -101,31 +101,38 @@ mp8_sub_noborrow(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
     }
 }
 
+/* 0 <= a + bias - b < R, with carried radix-52 input limbs.
+ * The signed accumulator fits in 54 bits; finish every limb before IFMA. */
+static inline void
+fp8_sub_add_const(fp8_52 *r, const fp8_52 *a, const fp8_52 *b,
+                  const uint64_t bias[FP52_LIMBS])
+{
+    __m512i carry = VZERO;
+
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        const __m512i t = VADD(VSUB(VADD(a->limb[i], VSET1(bias[i])),
+                                    b->limb[i]), carry);
+        carry = VSRA(t, FP52_RADIX);
+        r->limb[i] = VAND(t, FP52_VEC_MASK);
+    }
+}
+
 static inline void
 fp8_sub_add2p(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
-    fp8_52 t;
-
-    mp8_add_const(&t, a, P52_X2);
-    mp8_sub_noborrow(r, &t, b);
+    fp8_sub_add_const(r, a, b, P52_X2);
 }
 
 static inline void
 fp8_sub_add4p(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
-    fp8_52 t;
-
-    mp8_add_const(&t, a, P52_X4);
-    mp8_sub_noborrow(r, &t, b);
+    fp8_sub_add_const(r, a, b, P52_X4);
 }
 
 static inline void
 fp8_sub_add8p(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
-    fp8_52 t;
-
-    mp8_add_const(&t, a, P52_X8);
-    mp8_sub_noborrow(r, &t, b);
+    fp8_sub_add_const(r, a, b, P52_X8);
 }
 
 static inline void
@@ -320,59 +327,41 @@ fp4_cond_sub_p(fp4_52 *r, const fp4_52 *a)
     r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[4]);
 }
 
+/* Carry both halves together, then propagate the low-to-high carry.
+ * Return the final borrow in both lanes of each field element.  All active
+ * output limbs are normalized; the unused high lane of the last word is zero.
+ * The signed accumulators must fit int64_t and the input value lies in (-R,R).
+ */
+static inline __mmask8
+fp4_carry_complete(fp4_52 *r)
+{
+    const int last = ((FP52_LIMBS + 1) / 2) - 1;
+    r->zmm[last] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[last]);
+    for (int i = 0; i < last; i++) {
+        const __m512i carry = VSRA(r->zmm[i], FP52_RADIX);
+        r->zmm[i] = VAND(r->zmm[i], FP52_VEC_MASK);
+        r->zmm[i + 1] = VADD(r->zmm[i + 1], carry);
+    }
+    const __m512i cross = VSHUF(VSRA(r->zmm[last], FP52_RADIX), 0x4E);
+    r->zmm[last] = VMAND(r->zmm[last], MASK_LO, r->zmm[last], FP52_VEC_MASK);
+    r->zmm[0] = VMADD(r->zmm[0], MASK_HI, r->zmm[0], cross);
+    for (int i = 0; i < last; i++) {
+        const __m512i carry = VSRA(r->zmm[i], FP52_RADIX);
+        r->zmm[i] = VMAND(r->zmm[i], MASK_HI, r->zmm[i], FP52_VEC_MASK);
+        r->zmm[i + 1] = VMADD(r->zmm[i + 1], MASK_HI, r->zmm[i + 1], carry);
+    }
+    const __mmask8 borrow = _mm512_cmp_epi64_mask(r->zmm[last], VZERO, _MM_CMPINT_LT) & MASK_HI;
+    r->zmm[last] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[last]);
+    return borrow | (borrow >> 1);
+}
+
 static inline void
 fp4_add_raw(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
 {
-    const __m512i pair_idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
-    __m512i t, c = VZERO;
-
-    r->zmm[0] = VZERO;  r->zmm[1] = VZERO;  r->zmm[2] = VZERO;
-    r->zmm[3] = VZERO;  r->zmm[4] = VZERO;
-
-    // Add limbs 0..4 in even lanes.
-    t = VMADD(VZERO, MASK_LO, a->zmm[0], b->zmm[0]);
-    t = VMADD(t, MASK_LO, t, c);
-    r->zmm[0] = VMAND(r->zmm[0], MASK_LO, t, FP52_VEC_MASK);
-    c = _mm512_maskz_mov_epi64(MASK_LO, VSHR(t, FP52_RADIX));
-    t = VMADD(VZERO, MASK_LO, a->zmm[1], b->zmm[1]);
-    t = VMADD(t, MASK_LO, t, c);
-    r->zmm[1] = VMAND(r->zmm[1], MASK_LO, t, FP52_VEC_MASK);
-    c = _mm512_maskz_mov_epi64(MASK_LO, VSHR(t, FP52_RADIX));
-    t = VMADD(VZERO, MASK_LO, a->zmm[2], b->zmm[2]);
-    t = VMADD(t, MASK_LO, t, c);
-    r->zmm[2] = VMAND(r->zmm[2], MASK_LO, t, FP52_VEC_MASK);
-    c = _mm512_maskz_mov_epi64(MASK_LO, VSHR(t, FP52_RADIX));
-    t = VMADD(VZERO, MASK_LO, a->zmm[3], b->zmm[3]);
-    t = VMADD(t, MASK_LO, t, c);
-    r->zmm[3] = VMAND(r->zmm[3], MASK_LO, t, FP52_VEC_MASK);
-    c = _mm512_maskz_mov_epi64(MASK_LO, VSHR(t, FP52_RADIX));
-    t = VMADD(VZERO, MASK_LO, a->zmm[4], b->zmm[4]);
-    t = VMADD(t, MASK_LO, t, c);
-    r->zmm[4] = VMAND(r->zmm[4], MASK_LO, t, FP52_VEC_MASK);
-    c = _mm512_maskz_mov_epi64(MASK_LO, VSHR(t, FP52_RADIX));
-
-    // Carry from limb4 to limb5 inside each 4x2 pair.
-    c = VPERMV(pair_idx, c);
-
-    // Add limbs 5..8 in odd lanes.
-    t = VMADD(r->zmm[0], MASK_HI, a->zmm[0], b->zmm[0]);
-    t = VMADD(t, MASK_HI, t, c);
-    r->zmm[0] = VMAND(r->zmm[0], MASK_HI, t, FP52_VEC_MASK);
-    c = _mm512_maskz_mov_epi64(MASK_HI, VSHR(t, FP52_RADIX));
-    t = VMADD(r->zmm[1], MASK_HI, a->zmm[1], b->zmm[1]);
-    t = VMADD(t, MASK_HI, t, c);
-    r->zmm[1] = VMAND(r->zmm[1], MASK_HI, t, FP52_VEC_MASK);
-    c = _mm512_maskz_mov_epi64(MASK_HI, VSHR(t, FP52_RADIX));
-    t = VMADD(r->zmm[2], MASK_HI, a->zmm[2], b->zmm[2]);
-    t = VMADD(t, MASK_HI, t, c);
-    r->zmm[2] = VMAND(r->zmm[2], MASK_HI, t, FP52_VEC_MASK);
-    c = _mm512_maskz_mov_epi64(MASK_HI, VSHR(t, FP52_RADIX));
-    t = VMADD(r->zmm[3], MASK_HI, a->zmm[3], b->zmm[3]);
-    t = VMADD(t, MASK_HI, t, c);
-    r->zmm[3] = VMAND(r->zmm[3], MASK_HI, t, FP52_VEC_MASK);
-    c = _mm512_maskz_mov_epi64(MASK_HI, VSHR(t, FP52_RADIX));
-
-    r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[4]);
+    for (int i = 0; i < ((FP52_LIMBS + 1) / 2); i++) {
+        r->zmm[i] = VADD(a->zmm[i], b->zmm[i]);
+    }
+    (void)fp4_carry_complete(r);
 }
 
 static inline void
@@ -391,78 +380,10 @@ fp4_add_mod(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
 static inline __mmask8
 fp4_sub_raw(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
 {
-    const __m512i one = VSET1(1);
-    const __m512i pair_idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
-    __m512i t, s, c = VZERO;
-
-    r->zmm[0] = VZERO;  r->zmm[1] = VZERO;  r->zmm[2] = VZERO;
-    r->zmm[3] = VZERO;  r->zmm[4] = VZERO;
-
-    // Subtract limbs 0..4 in even lanes.
-    t = VMSUB(VZERO, MASK_LO, a->zmm[0], b->zmm[0]);
-    t = VMSUB(t, MASK_LO, t, c);
-    r->zmm[0] = VMAND(r->zmm[0], MASK_LO, t, FP52_VEC_MASK);
-    s = VSRA(t, 63);
-    c = VAND(s, one);
-    c = _mm512_maskz_mov_epi64(MASK_LO, c);
-    t = VMSUB(VZERO, MASK_LO, a->zmm[1], b->zmm[1]);
-    t = VMSUB(t, MASK_LO, t, c);
-    r->zmm[1] = VMAND(r->zmm[1], MASK_LO, t, FP52_VEC_MASK);
-    s = VSRA(t, 63);
-    c = VAND(s, one);
-    c = _mm512_maskz_mov_epi64(MASK_LO, c);
-    t = VMSUB(VZERO, MASK_LO, a->zmm[2], b->zmm[2]);
-    t = VMSUB(t, MASK_LO, t, c);
-    r->zmm[2] = VMAND(r->zmm[2], MASK_LO, t, FP52_VEC_MASK);
-    s = VSRA(t, 63);
-    c = VAND(s, one);
-    c = _mm512_maskz_mov_epi64(MASK_LO, c);
-    t = VMSUB(VZERO, MASK_LO, a->zmm[3], b->zmm[3]);
-    t = VMSUB(t, MASK_LO, t, c);
-    r->zmm[3] = VMAND(r->zmm[3], MASK_LO, t, FP52_VEC_MASK);
-    s = VSRA(t, 63);
-    c = VAND(s, one);
-    c = _mm512_maskz_mov_epi64(MASK_LO, c);
-    t = VMSUB(VZERO, MASK_LO, a->zmm[4], b->zmm[4]);
-    t = VMSUB(t, MASK_LO, t, c);
-    r->zmm[4] = VMAND(r->zmm[4], MASK_LO, t, FP52_VEC_MASK);
-    s = VSRA(t, 63);
-    c = VAND(s, one);
-    c = _mm512_maskz_mov_epi64(MASK_LO, c);
-
-    // Carry the borrow from limb4 to limb5 inside each 4x2 pair.
-    c = VPERMV(pair_idx, c);
-
-    // Subtract limbs 5..8 in odd lanes.
-    t = VMSUB(r->zmm[0], MASK_HI, a->zmm[0], b->zmm[0]);
-    t = VMSUB(t, MASK_HI, t, c);
-    r->zmm[0] = VMAND(r->zmm[0], MASK_HI, t, FP52_VEC_MASK);
-    s = VSRA(t, 63);
-    c = VAND(s, one);
-    c = _mm512_maskz_mov_epi64(MASK_HI, c);
-    t = VMSUB(r->zmm[1], MASK_HI, a->zmm[1], b->zmm[1]);
-    t = VMSUB(t, MASK_HI, t, c);
-    r->zmm[1] = VMAND(r->zmm[1], MASK_HI, t, FP52_VEC_MASK);
-    s = VSRA(t, 63);
-    c = VAND(s, one);
-    c = _mm512_maskz_mov_epi64(MASK_HI, c);
-    t = VMSUB(r->zmm[2], MASK_HI, a->zmm[2], b->zmm[2]);
-    t = VMSUB(t, MASK_HI, t, c);
-    r->zmm[2] = VMAND(r->zmm[2], MASK_HI, t, FP52_VEC_MASK);
-    s = VSRA(t, 63);
-    c = VAND(s, one);
-    c = _mm512_maskz_mov_epi64(MASK_HI, c);
-    t = VMSUB(r->zmm[3], MASK_HI, a->zmm[3], b->zmm[3]);
-    t = VMSUB(t, MASK_HI, t, c);
-    r->zmm[3] = VMAND(r->zmm[3], MASK_HI, t, FP52_VEC_MASK);
-    s = VSRA(t, 63);
-    c = VAND(s, one);
-    c = _mm512_maskz_mov_epi64(MASK_HI, c);
-
-    r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[4]);
-
-    const __mmask8 m_hi = _mm512_test_epi64_mask(c, one);
-    return (m_hi | (m_hi >> 1));
+    for (int i = 0; i < ((FP52_LIMBS + 1) / 2); i++) {
+        r->zmm[i] = VSUB(a->zmm[i], b->zmm[i]);
+    }
+    return fp4_carry_complete(r);
 }
 
 static inline void

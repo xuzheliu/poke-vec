@@ -8,20 +8,6 @@
 #include "fp2.h"
 #include "fp2_52.h"
 
-static void
-fp2_52_normalize_boundary(fp2_52t *a)
-{
-    fp52_normalize_boundary(a->re, a->re);
-    fp52_normalize_boundary(a->im, a->im);
-}
-
-static void
-ec_point_52_normalize_boundary(ec_point_52t *P)
-{
-    fp2_52_normalize_boundary(&P->X);
-    fp2_52_normalize_boundary(&P->Z);
-}
-
 // INPUT  a = < H | G | F | E | D | C | B | A >                              all in [0, 2p)
 // OUTPUT r = < H+G | H-G+2p | F+E | F-E+2p | D+C | D-C+2p | B+A | B-A+2p >  all in [0, 4p)
 static void mp_hadamard_8x1w(fp8_52 *r, const fp8_52 *a)
@@ -124,16 +110,19 @@ static void mp2_hadamard_2x2x2w(fp4_52 *r, const fp4_52 *a)
   r2 = VMSUB(r2, 0x0F, r2, a2); r3 = VMSUB(r3, 0x0F, r3, a3);
   r4 = VMSUB(r4, 0x0F, r4, a4);
 
-  // ---------------------------------------------------------------------------
-  // *simple* carry propagation
-  // some limbs are finally 52-bit not 51-bit
+  // Carry both halves in parallel, retaining the signed high top limb.
+  // RADIX-52 needs the split carry propagated through the high half too:
+  // a 53-bit limb would lose its high bit in the next IFMA multiply.
 
   c = VSRA(r0, FP52_RADIX); r0 = VAND(r0, fp52_mask); r1 = VADD(r1, c);
   c = VSRA(r1, FP52_RADIX); r1 = VAND(r1, fp52_mask); r2 = VADD(r2, c);
   c = VSRA(r2, FP52_RADIX); r2 = VAND(r2, fp52_mask); r3 = VADD(r3, c);
-  c = VSRA(r3, FP52_RADIX); r3 = VAND(r3, fp52_mask); r4 = VADD(r4, c);
+  c = VSRA(r3, FP52_RADIX); r3 = VMAND(r3, 0x55, r3, fp52_mask); r4 = VMADD(r4, 0x55, r4, c);
   c = VSRA(r4, FP52_RADIX); r4 = VAND(r4, fp52_mask);
   r0 = VMADD(r0, 0xAA, r0, VSHUF(c, 0x4E));
+  c = VSRA(r0, FP52_RADIX); r0 = VMAND(r0, 0xAA, r0, fp52_mask); r1 = VMADD(r1, 0xAA, r1, c);
+  c = VSRA(r1, FP52_RADIX); r1 = VMAND(r1, 0xAA, r1, fp52_mask); r2 = VMADD(r2, 0xAA, r2, c);
+  c = VSRA(r2, FP52_RADIX); r2 = VMAND(r2, 0xAA, r2, fp52_mask); r3 = VMADD(r3, 0xAA, r3, c);
 
   r->zmm[0] = r0; r->zmm[1] = r1; r->zmm[2] = r2; r->zmm[3] = r3; r->zmm[4] = r4;
 }
@@ -241,16 +230,19 @@ static void fp2addsub_2x2x2w(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
   r3 = VADD(r3, VAND(vp3, smask));
   r4 = VADD(r4, VAND(vp4, smask));
 
-  // ---------------------------------------------------------------------------
-  // *simple* carry propagation
-  // some limbs are finally 52-bit not 51-bit
+  // Carry both halves in parallel, retaining the signed high top limb.
+  // RADIX-52 needs the split carry propagated through the high half too:
+  // a 53-bit limb would lose its high bit in the next IFMA multiply.
 
   c = VSRA(r0, FP52_RADIX); r0 = VAND(r0, fp52_mask); r1 = VADD(r1, c);
   c = VSRA(r1, FP52_RADIX); r1 = VAND(r1, fp52_mask); r2 = VADD(r2, c);
   c = VSRA(r2, FP52_RADIX); r2 = VAND(r2, fp52_mask); r3 = VADD(r3, c);
-  c = VSRA(r3, FP52_RADIX); r3 = VAND(r3, fp52_mask); r4 = VADD(r4, c);
+  c = VSRA(r3, FP52_RADIX); r3 = VMAND(r3, 0x55, r3, fp52_mask); r4 = VMADD(r4, 0x55, r4, c);
   c = VSRA(r4, FP52_RADIX); r4 = VAND(r4, fp52_mask);
   r0 = VMADD(r0, 0xAA, r0, VSHUF(c, 0x4E));
+  c = VSRA(r0, FP52_RADIX); r0 = VMAND(r0, 0xAA, r0, fp52_mask); r1 = VMADD(r1, 0xAA, r1, c);
+  c = VSRA(r1, FP52_RADIX); r1 = VMAND(r1, 0xAA, r1, fp52_mask); r2 = VMADD(r2, 0xAA, r2, c);
+  c = VSRA(r2, FP52_RADIX); r2 = VMAND(r2, 0xAA, r2, fp52_mask); r3 = VMADD(r3, 0xAA, r3, c);
 
   r->zmm[0] = r0; r->zmm[1] = r1; r->zmm[2] = r2; r->zmm[3] = r3; r->zmm[4] = r4;
 }
@@ -397,16 +389,19 @@ static void mp2_addsub_2x2x2w(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
   r2 = VMSUB(r2, 0x0F, r2, b2); r3 = VMSUB(r3, 0x0F, r3, b3);
   r4 = VMSUB(r4, 0x0F, r4, b4);
 
-  // ---------------------------------------------------------------------------
-  // *simple* carry propagation
-  // some limbs are finally 52-bit not 51-bit
+  // Carry both halves in parallel, retaining the signed high top limb.
+  // RADIX-52 needs the split carry propagated through the high half too:
+  // a 53-bit limb would lose its high bit in the next IFMA multiply.
 
   c = VSRA(r0, FP52_RADIX); r0 = VAND(r0, fp52_mask); r1 = VADD(r1, c);
   c = VSRA(r1, FP52_RADIX); r1 = VAND(r1, fp52_mask); r2 = VADD(r2, c);
   c = VSRA(r2, FP52_RADIX); r2 = VAND(r2, fp52_mask); r3 = VADD(r3, c);
-  c = VSRA(r3, FP52_RADIX); r3 = VAND(r3, fp52_mask); r4 = VADD(r4, c);
+  c = VSRA(r3, FP52_RADIX); r3 = VMAND(r3, 0x55, r3, fp52_mask); r4 = VMADD(r4, 0x55, r4, c);
   c = VSRA(r4, FP52_RADIX); r4 = VAND(r4, fp52_mask);
   r0 = VMADD(r0, 0xAA, r0, VSHUF(c, 0x4E));
+  c = VSRA(r0, FP52_RADIX); r0 = VMAND(r0, 0xAA, r0, fp52_mask); r1 = VMADD(r1, 0xAA, r1, c);
+  c = VSRA(r1, FP52_RADIX); r1 = VMAND(r1, 0xAA, r1, fp52_mask); r2 = VMADD(r2, 0xAA, r2, c);
+  c = VSRA(r2, FP52_RADIX); r2 = VMAND(r2, 0xAA, r2, fp52_mask); r3 = VMADD(r3, 0xAA, r3, c);
 
   r->zmm[0] = r0; r->zmm[1] = r1; r->zmm[2] = r2; r->zmm[3] = r3; r->zmm[4] = r4;
 }
@@ -511,21 +506,6 @@ static void fp2mix8_2x2x2w(fp4_52 *r, fp4_52 *s, const fp4_52 *a, const fp4_52 *
   s->zmm[0] = s0; s->zmm[1] = s1; s->zmm[2] = s2; s->zmm[3] = s3; s->zmm[4] = s4;
 }
 static void
-fp4_cond_sub_2p_local(fp4_52 *r, const fp4_52 *a)
-{
-  fp4_52 two_p, diff;
-  __mmask8 borrow_pair, sub_mask;
-
-  fp4_load_scalar(&two_p, P52_X2);
-  borrow_pair = fp4_sub_raw(&diff, a, &two_p);
-  sub_mask = (uint8_t)(~borrow_pair);
-  for (int i = 0; i < 5; i++) {
-    r->zmm[i] = VMBLEND(sub_mask, a->zmm[i], diff.zmm[i]);
-  }
-  r->zmm[4] = VZMOV(MASK_LO, r->zmm[4]);
-}
-
-static void
 fp4_cond_sub_4p_local(fp4_52 *r, const fp4_52 *a)
 {
   fp4_52 four_p, diff;
@@ -560,24 +540,49 @@ fp4_add_lazy4p_local(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
   fp4_cond_sub_4p_local(r, r);       // output [4p]
 }
 
-static void
-fp4_add_lazy2p_local(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
+static void fp4_carry2_4x2w(fp4_52 *r)
 {
-  fp4_52 a_copy, b_copy;
-  const fp4_52 *a_ptr = a;
-  const fp4_52 *b_ptr = b;
+  const __m512i mask = VSET1(FP52_MASK);
+  __m512i carry;
 
-  if (r == a) {
-    a_copy = *a;
-    a_ptr = &a_copy;
+  for (int i = 0; i < 4; i++) {
+    carry = VSRA(r->zmm[i], FP52_RADIX);
+    r->zmm[i] = VMAND(r->zmm[i], 0x55, r->zmm[i], mask);
+    r->zmm[i + 1] = VMADD(r->zmm[i + 1], 0x55, r->zmm[i + 1], carry);
   }
-  if (r == b) {
-    b_copy = *b;
-    b_ptr = &b_copy;
+  carry = VSRA(r->zmm[4], FP52_RADIX);
+  r->zmm[4] = VMAND(r->zmm[4], 0x55, r->zmm[4], mask);
+  r->zmm[0] = VMADD(r->zmm[0], 0xAA, r->zmm[0], VSHUF(carry, 0x4E));
+  for (int i = 0; i < 3; i++) {
+    carry = VSRA(r->zmm[i], FP52_RADIX);
+    r->zmm[i] = VMAND(r->zmm[i], 0xAA, r->zmm[i], mask);
+    r->zmm[i + 1] = VMADD(r->zmm[i + 1], 0xAA, r->zmm[i + 1], carry);
+  }
+}
+
+/* AVXSIKE fpadd_4x2w: inputs/output in [0, 2p), with fully carried limbs. */
+static void
+fpadd_4x2w(fp4_52 *r, const fp4_52 *a, const fp4_52 *b)
+{
+  fp4_52 t;
+  __m512i two_p[5], smask;
+
+  for (int i = 0; i < 5; i++) {
+    const uint64_t hi_p = i + 5 < FP52_LIMBS ? P52_X2[i + 5] : 0;
+    two_p[i] = VSET(hi_p, P52_X2[i], hi_p, P52_X2[i],
+                    hi_p, P52_X2[i], hi_p, P52_X2[i]);
+    t.zmm[i] = VSUB(VADD(a->zmm[i], b->zmm[i]), two_p[i]);
+  }
+  fp4_carry2_4x2w(&t);
+  smask = VSHUF(VSRA(t.zmm[FP52_LIMBS - 5 - 1], 63), 0xEE);
+  for (int i = 0; i < 5; i++) {
+    t.zmm[i] = VADD(t.zmm[i], VAND(two_p[i], smask));
   }
 
-  fp4_add_raw(r, a_ptr, b_ptr);      // inputs [2p], raw sum [4p]
-  fp4_cond_sub_2p_local(r, r);       // output [2p]
+  /* Raw field helpers require every limb carried, including across lane pairs. */
+  fp4_carry2_4x2w(&t);
+  t.zmm[5 - 1] = VZMOV(MASK_LO, t.zmm[5 - 1]);
+  *r = t;
 }
 
 static void
@@ -638,7 +643,7 @@ void get_3_isog_1x2x2x2w(const fp4_52 *P, fp4_52 *C24_A24plus, fp4_52 *coeff1_0)
   vec_blend_4x2w(&t3, &t1, P, 0x0F);      //          t3 = 2X                 | Z             [2p]
   fp2_sqr_2x2x2w(&t3, &t3);           //          t3 = 4X^2               | Z^2           [2p]
   vec_blend_4x2w(&t1, &t3, &t1, 0x0F);     //          t1 = 4X^2               | -4XZ          [2p]
-  fp4_add_lazy2p_local(&t1, &t1, &t1);       //          t1 = 8X^2               | -8XZ          [2p]
+  fpadd_4x2w(&t1, &t1, &t1);       //          t1 = 8X^2               | -8XZ          [2p]
   vec_alignr4_4x2w(&t3, &t3);             //         !t3 = Z^2                | 4X^2          [2p]
   fp2mix3_2x2x2w(&t1, &t4, &t3, &t1);       //         !t1 = Z^2                | -8XZ          [2p]
                                         //          t4 = Z^2                | 8X^2          [2p]
@@ -675,7 +680,7 @@ void get3isog_trace_tail(const fp4_52 *P,
   vec_blend_4x2w(&t3, &t1, P, 0x0F);
   fp2_sqr_2x2x2w(&t3, &t3);
   vec_blend_4x2w(&t1, &t3, &t1, 0x0F);
-  fp4_add_lazy2p_local(&t1, &t1, &t1);
+  fpadd_4x2w(&t1, &t1, &t1);
   vec_alignr4_4x2w(&t3, &t3);
   fp2mix3_2x2x2w(&t1, &t4, &t3, &t1);
   fp2addsub_2x2x2w(&t4, &t4, &t1);
@@ -727,7 +732,7 @@ void xTPL_1x2x2x2w(const fp4_52 *P, fp4_52 *Q, const fp4_52 *C24_A24plus)
                                           //  t3 = X                  | (X+Z)^2             [2p]
   fp2addsub_2x2x2w(&t1, &t3, &t1);           //  t1 = 2X                 | 4XZ                 [2p]
   vec_blend_4x2w(&t3, &t2, &t1, 0x0F);       //  t3 = (X+Z)^2            | 4XZ                 [2p]
-  fp4_add_lazy2p_local(&t3, &t3, &t3);         //  t3 = 2(X+Z)^2           | 8XZ                 [2p]
+  fpadd_4x2w(&t3, &t3, &t3);         //  t3 = 2(X+Z)^2           | 8XZ                 [2p]
   fp2mix1_2x2x2w(&t4, &t1, &t2);             //  t4 = (X-Z)^2            | 4XZ                 [2p]
   fp2_mul_2x2x2w(&t4, C24_A24plus, &t4);//  t4 = C(X-Z)^2           | 4AXZ                [2p]
   fp2mix4_2x2x2w(&t1, &t2, &t4, &t2, &t1);     //  t1 = C(X-Z)^2           | 2X                  [2p]
@@ -736,7 +741,7 @@ void xTPL_1x2x2x2w(const fp4_52 *P, fp4_52 *Q, const fp4_52 *C24_A24plus)
   // Form the two squared factors for tripling.
   fp2_mul_2x2x2w(&t1, &t1, &t2);         // !t1 = C(X^2-Z^2)^2       | 4X^2                [2p]
   vec_blend_4x2w(&t2, &t3, &t1, 0x0F);       //  t2 = 2(X+Z)^2           | 4X^2                [2p]
-  fp4_add_lazy2p_local(&t2, &t2, &t3);         //  t2 = 4(X+Z)^2           | 4X^2+8XZ            [2p]
+  fpadd_4x2w(&t2, &t2, &t3);         //  t2 = 4(X+Z)^2           | 4X^2+8XZ            [2p]
   fp2mix5_2x2x2w(&t3, &t2, &t4, &t2);         //  t3 = C(X-Z)^2           | 4(X+Z)^2            [2p]
                                           //  t2 = 4AXZ               | 4X^2+8XZ            [2p]
   mp2_addsub_2x2x2w(&t4, &t3, &t2);          // !t4 = C(X-Z)^2+4AXZ      | 4Z^2                [4p]
@@ -781,7 +786,7 @@ void xtpl_stage1681_trace(const fp4_52 *P,
   fp2addsub_2x2x2w(&t1, &t3, &t1);
   *t1_after_addsub = t1;
   vec_blend_4x2w(&t3, &t2, &t1, 0x0F);
-  fp4_add_lazy2p_local(&t3, &t3, &t3);
+  fpadd_4x2w(&t3, &t3, &t3);
   fp2mix1_2x2x2w(&t4, &t1, &t2);
 
   *t4_pre_mul = t4;
@@ -793,7 +798,7 @@ void xtpl_stage1681_trace(const fp4_52 *P,
   fp2_mul_2x2x2w(&t1, &t1, &t2);
   *t1_after_mul2 = t1;
   vec_blend_4x2w(&t2, &t3, &t1, 0x0F);
-  fp4_add_lazy2p_local(&t2, &t2, &t3);
+  fpadd_4x2w(&t2, &t2, &t3);
   *t2_after_add = t2;
   fp2mix5_2x2x2w(&t3, &t2, &t4, &t2);
   *t3_after_mix5 = t3;
@@ -1379,12 +1384,11 @@ void vec_3isog(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, uint8_t e)
     // Evaluate all packed image points and the live R point.
     eval_3_isog_8x1x1x1w(&P, coeff);
 
-    // Lane 1 holds the image of the live R point for the next row.
+    // Evaluation returns carried coordinates <2p; repack them directly next row.
     get_channel_8x1w(R->X.re, &P.X.re, 1);
     get_channel_8x1w(R->X.im, &P.X.im, 1);
     get_channel_8x1w(R->Z.re, &P.Z.re, 1);
     get_channel_8x1w(R->Z.im, &P.Z.im, 1);
-    ec_point_52_normalize_boundary(R);
   }
 
   // Unpack the six final image points from lanes 7..2.
@@ -1479,8 +1483,8 @@ void vec_3isog_strategy(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, u
     eval_3isog_parallel_poke_highpar(stack, npts, pts, eval_npts, &coeff1_0);
 
     // Pop the previous R for the next row.
+    // Evaluation already returns carried coordinates <2p for xTPL/get_3_isog.
     *R = stack[npts - 1];
-    ec_point_52_normalize_boundary(R);
     index = stack_index[npts - 1];
     npts--;
   }

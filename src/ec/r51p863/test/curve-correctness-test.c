@@ -4835,7 +4835,63 @@ curve_biscalar_main(int argc, char **argv)
     return ok ? 0 : 1;
 }
 
+/* Small raw Montgomery representatives exercise a carry that cancels a
+ * negative high half after fp2addsub adds 2p.  Compare each codomain component,
+ * since projective equality alone would accept an erroneous (0:0). */
+static int
+curve_packed_carry_main(void)
+{
+    int ok = 1;
+
+    for (unsigned xcase = 0; xcase < 4; xcase++) {
+        for (unsigned zcase = 0; zcase < 4; zcase++) {
+            ec_point_51t point = { 0 }, got;
+            ec_point_t scalar_point, scalar_got;
+            fp4_t packed, codomain, coeff;
+            fp2_t x2, z2, xz, a, c, factor, tmp;
+
+            point.X.re[0] = xcase & 1;
+            point.X.im[0] = xcase >> 1;
+            point.Z.re[0] = 1 + (zcase & 1);
+            point.Z.im[0] = zcase >> 1;
+            ec51to64(&scalar_point, &point);
+
+            /* C24 = -16 X Z^3; A24plus = (3X^2-2XZ-Z^2)(3X+Z)^2. */
+            fp2_sqr(&x2, &scalar_point.x);
+            fp2_sqr(&z2, &scalar_point.z);
+            fp2_mul(&xz, &scalar_point.x, &scalar_point.z);
+            fp2_mul(&c, &xz, &z2);
+            for (int i = 0; i < 4; i++) {
+                fp2_add(&c, &c, &c);
+            }
+            fp2_neg(&c, &c);
+            fp2_add(&a, &x2, &x2);
+            fp2_add(&a, &a, &x2);
+            fp2_add(&tmp, &xz, &xz);
+            fp2_sub(&a, &a, &tmp);
+            fp2_sub(&a, &a, &z2);
+            fp2_add(&factor, &scalar_point.x, &scalar_point.x);
+            fp2_add(&factor, &factor, &scalar_point.x);
+            fp2_add(&factor, &factor, &scalar_point.z);
+            fp2_sqr(&factor, &factor);
+            fp2_mul(&a, &a, &factor);
+
+            vec_ec_pack_point_fp4_local(&packed, &point);
+            get_3_isog_1x2x2x2w(&packed, &codomain, &coeff);
+            vec_ec_unpack_point_fp4_local(&got, &codomain);
+            ec51to64(&scalar_got, &got);
+            if (!vec_ec_cmp_fp2_value(&c, &scalar_got.x) ||
+                !vec_ec_cmp_fp2_value(&a, &scalar_got.z)) {
+                printf("FAIL (get3 small carry X=%u Z=%u)\n", xcase, zcase);
+                ok = 0;
+            }
+        }
+    }
+    return ok ? 0 : 1;
+}
+
 static const curve_correctness_case_t curve_correctness_cases[] = {
+    { "packed-carry", NULL, curve_packed_carry_main, 1 },
     { "vec", vec_ec_main, NULL, 10 },
     { "ladder3pt", curve_ladder3pt_main, NULL, 200 },
     { "cubical", NULL, curve_cubical_main, 1 },

@@ -4599,7 +4599,78 @@ curve_biscalar_main(int argc, char **argv)
     return ok ? 0 : 1;
 }
 
+/* B = 2^52.  Crossing the split between limbs 4 and 5 must propagate
+ * through the high half before a coefficient reaches an IFMA multiply. */
+static int
+curve_packed_carry_main(void)
+{
+    ec_point_t scalar_a24, scalar_a3;
+    ec_point_52t a24;
+    fp4_52 packed_a24;
+    int ok = 1;
+
+    fp2_set_one(&scalar_a24.x);
+    fp2_add(&scalar_a24.x, &scalar_a24.x, &scalar_a24.x);
+    fp2_add(&scalar_a24.z, &scalar_a24.x, &scalar_a24.x);
+    fp2_copy(&scalar_a3.x, &scalar_a24.x);
+    fp2_sub(&scalar_a3.z, &scalar_a24.x, &scalar_a24.z);
+    vec_ec_fp2_64to52(&a24.X, &scalar_a24.x);
+    vec_ec_fp2_64to52(&a24.Z, &scalar_a24.z);
+    vec_ec_pack_a24_fp4_local(&packed_a24, &a24);
+
+    for (int component = 0; component < 2; component++) {
+        for (int exponent = 6; exponent <= 8; exponent++) {
+            ec_point_52t point = { 0 }, got;
+            ec_point_t scalar_point, scalar_expected, scalar_got;
+            fp4_52 packed, codomain, coeff, tripled;
+            fp52_t sum;
+            uint64_t *x = component ? point.X.im : point.X.re;
+            uint64_t *z = component ? point.Z.im : point.Z.re;
+
+            /* X = B^5 - 1, Z = B^exponent - B^5 + 1, both < p.
+             * The public get3 coefficient X+Z must be exactly B^exponent. */
+            for (int i = 0; i < 5; i++) {
+                x[i] = FP52_MASK;
+            }
+            z[0] = 1;
+            for (int i = 5; i < exponent; i++) {
+                z[i] = FP52_MASK;
+            }
+            vec_ec_pack_point_fp4_local(&packed, &point);
+            get_3_isog_1x2x2x2w(&packed, &codomain, &coeff);
+            get_channel_4x2w(sum, &coeff, component ? 6 : 4);
+            for (int i = 0; i < FP52_LIMBS; i++) {
+                if (sum[i] != (uint64_t)(i == exponent)) {
+                    printf("FAIL (get3 carry component=%d exponent=%d limb=%d)\n",
+                           component, exponent, i);
+                    ok = 0;
+                    break;
+                }
+            }
+
+            /* 2X = B^exponent makes the reduced add/sub inside xTPL
+             * carry from the low half through the high half as well. */
+            memset(&point, 0, sizeof(point));
+            x[exponent - 1] = UINT64_C(1) << 51;
+            point.Z.re[0] = 1;
+            vec_ec_pack_point_fp4_local(&packed, &point);
+            ec52to64(&scalar_point, &point);
+            xTPL(&scalar_expected, &scalar_point, &scalar_a3);
+            xTPL_1x2x2x2w(&packed, &tripled, &packed_a24);
+            vec_ec_unpack_point_fp4_local(&got, &tripled);
+            ec52to64(&scalar_got, &got);
+            if (!vec_ec_cmp_point(&scalar_expected, &scalar_got)) {
+                printf("FAIL (xTPL carry component=%d exponent=%d)\n",
+                       component, exponent);
+                ok = 0;
+            }
+        }
+    }
+    return ok ? 0 : 1;
+}
+
 static const curve_correctness_case_t curve_correctness_cases[] = {
+    { "packed-carry", NULL, curve_packed_carry_main, 1 },
     { "vec", vec_ec_main, NULL, 10 },
     { "ladder3pt", curve_ladder3pt_main, NULL, 200 },
     { "cubical", NULL, curve_cubical_main, 1 },

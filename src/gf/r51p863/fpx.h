@@ -140,6 +140,34 @@ static const uint64_t montRmul51[FP51_SCALAR_WORDS] = {
 
 #define VMACHI51(X, Y, Z) VADD(VMACHI((X), (Y), (Z)), VMACHI(VZERO, (Y), (Z)))
 
+/* Carry both halves together, then propagate the low-to-high carry.
+ * Return the final borrow in both lanes of each field element.  All active
+ * output limbs are normalized; the unused high lane of the last word is zero.
+ * The signed accumulators must fit int64_t and the input value lies in (-R,R).
+ */
+static inline __mmask8
+fp4_carry_complete(fp4_t *r)
+{
+    const int last = FP51_PACKED_WORDS - 1;
+    r->zmm[last] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[last]);
+    for (int i = 0; i < last; i++) {
+        const __m512i carry = VSRA(r->zmm[i], FP51_RADIX);
+        r->zmm[i] = VAND(r->zmm[i], FP51_VEC_MASK);
+        r->zmm[i + 1] = VADD(r->zmm[i + 1], carry);
+    }
+    const __m512i cross = VSHUF(VSRA(r->zmm[last], FP51_RADIX), 0x4E);
+    r->zmm[last] = VMAND(r->zmm[last], MASK_LO, r->zmm[last], FP51_VEC_MASK);
+    r->zmm[0] = VMADD(r->zmm[0], MASK_HI, r->zmm[0], cross);
+    for (int i = 0; i < last; i++) {
+        const __m512i carry = VSRA(r->zmm[i], FP51_RADIX);
+        r->zmm[i] = VMAND(r->zmm[i], MASK_HI, r->zmm[i], FP51_VEC_MASK);
+        r->zmm[i + 1] = VMADD(r->zmm[i + 1], MASK_HI, r->zmm[i + 1], carry);
+    }
+    const __mmask8 borrow = _mm512_cmp_epi64_mask(r->zmm[last], VZERO, _MM_CMPINT_LT) & MASK_HI;
+    r->zmm[last] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[last]);
+    return borrow | (borrow >> 1);
+}
+
 void fp8_mul_product(__m512i z[FP51_PRODUCT_LIMBS], const fp8_t *a, const fp8_t *b);
 void fp8_montgomery_mul(fp8_t *r, const fp8_t *a, const fp8_t *b);
 void fp8_rdc(fp8_t *r, const __m512i in[FP51_PRODUCT_LIMBS]);
@@ -189,13 +217,27 @@ mp8_sub_noborrow(fp8_t *r, const fp8_t *a, const fp8_t *b)
     }
 }
 
+/* Carried inputs and bias C with 0 <= a + C - b < R. Each signed
+ * accumulator is in [-2^51, 2^52), so arithmetic shift propagates both
+ * carry and borrow in one pass. Fully carried output; r may alias a/b. */
+static inline void
+fp8_sub_add_const(fp8_t *r, const fp8_t *a, const fp8_t *b,
+                  const uint64_t bias[FP51_LIMBS])
+{
+    __m512i carry = VZERO;
+
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        const __m512i t = VADD(VSUB(VADD(a->limb[i], VSET1(bias[i])),
+                                    b->limb[i]), carry);
+        carry = VSRA(t, FP51_RADIX);
+        r->limb[i] = VAND(t, FP51_VEC_MASK);
+    }
+}
+
 static inline void
 fp8_sub_add2p(fp8_t *r, const fp8_t *a, const fp8_t *b)
 {
-    fp8_t t;
-
-    mp8_add_const(&t, a, P51_X2);
-    mp8_sub_noborrow(r, &t, b);
+    fp8_sub_add_const(r, a, b, P51_X2);
 }
 
 static inline void
@@ -248,6 +290,11 @@ void fp2_mul_2x4x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
 void fp2_sqr_2x4x1w(fp8_t *r, const fp8_t *a);
 void fp2_sub_2x4x1w_add4p(fp8_t *r, const fp8_t *a, const fp8_t *b);
 
+/* Components <4p with limbs <2^52, including the curve's partial carries.
+ * Output components are fully carried and <2p, with zero padding. Both
+ * operations support output/input aliasing. P863 reduces one multiplication
+ * input modulo 2p, or corrects the square output, to establish this range.
+ */
 void fp2_mul_2x2x2w(fp4_t *r, const fp4_t *a, const fp4_t *b);
 void fp2_sqr_2x2x2w(fp4_t *r, const fp4_t *a);
 

@@ -1,6 +1,7 @@
 #include <bench.h>
 #include <curve.h>
 #include <ec_params.h>
+#include <hd_opt.h>
 #include "sqisign_schedule.h"
 
 #include <errno.h>
@@ -197,38 +198,39 @@ rescale_points(jac_point_t out[LANES], const fixture_t *fixture, unsigned round)
     }
 }
 
+/* Each component holds [X0,Y0,X1,Y1,X2,Y2,X3,Y3], high lane first. */
 static void
-to_pairs(fp8_t xy[2], fp8_t tz[2], const packed_jacobian_t *in)
+to_four(vfp2_t *xy, vfp2_t *tz, const packed_jacobian_t *in)
 {
-    const __m512i xy0 = _mm512_set_epi64(7, 6, 15, 14, 5, 4, 13, 12);
-    const __m512i xy1 = _mm512_set_epi64(3, 2, 11, 10, 1, 0, 9, 8);
-    const __m512i z0 = _mm512_set_epi64(0, 0, 7, 6, 0, 0, 5, 4);
-    const __m512i z1 = _mm512_set_epi64(0, 0, 3, 2, 0, 0, 1, 0);
+    const __m512i re = VSET(6, 14, 4, 12, 2, 10, 0, 8);
+    const __m512i im = VSET(7, 15, 5, 13, 3, 11, 1, 9);
+    const __m512i zr = VSET(0, 6, 0, 4, 0, 2, 0, 0);
+    const __m512i zi = VSET(0, 7, 0, 5, 0, 3, 0, 1);
     for (int limb = 0; limb < FP51_LIMBS; limb++) {
-        xy[0].limb[limb] = _mm512_permutex2var_epi64(in->X.limb[limb], xy0, in->Y.limb[limb]);
-        xy[1].limb[limb] = _mm512_permutex2var_epi64(in->X.limb[limb], xy1, in->Y.limb[limb]);
-        tz[0].limb[limb] = _mm512_maskz_permutexvar_epi64(0x33, z0, in->Z.limb[limb]);
-        tz[1].limb[limb] = _mm512_maskz_permutexvar_epi64(0x33, z1, in->Z.limb[limb]);
+        xy->re.limb[limb] = _mm512_permutex2var_epi64(in->X.limb[limb], re, in->Y.limb[limb]);
+        xy->im.limb[limb] = _mm512_permutex2var_epi64(in->X.limb[limb], im, in->Y.limb[limb]);
+        tz->re.limb[limb] = _mm512_maskz_permutexvar_epi64(0x55, zr, in->Z.limb[limb]);
+        tz->im.limb[limb] = _mm512_maskz_permutexvar_epi64(0x55, zi, in->Z.limb[limb]);
     }
 }
 
 static void
-from_pairs(packed_jacobian_t *out, const fp8_t xy[2], const fp8_t tz[2])
+from_four(packed_jacobian_t *out, const vfp2_t *xy, const vfp2_t *tz)
 {
-    const __m512i x = _mm512_set_epi64(7, 6, 3, 2, 15, 14, 11, 10);
-    const __m512i yz = _mm512_set_epi64(5, 4, 1, 0, 13, 12, 9, 8);
+    const __m512i x = VSET(15, 7, 13, 5, 11, 3, 9, 1);
+    const __m512i yz = VSET(14, 6, 12, 4, 10, 2, 8, 0);
     for (int limb = 0; limb < FP51_LIMBS; limb++) {
-        out->X.limb[limb] = _mm512_permutex2var_epi64(xy[0].limb[limb], x, xy[1].limb[limb]);
-        out->Y.limb[limb] = _mm512_permutex2var_epi64(xy[0].limb[limb], yz, xy[1].limb[limb]);
-        out->Z.limb[limb] = _mm512_permutex2var_epi64(tz[0].limb[limb], yz, tz[1].limb[limb]);
+        out->X.limb[limb] = _mm512_permutex2var_epi64(xy->re.limb[limb], x, xy->im.limb[limb]);
+        out->Y.limb[limb] = _mm512_permutex2var_epi64(xy->re.limb[limb], yz, xy->im.limb[limb]);
+        out->Z.limb[limb] = _mm512_permutex2var_epi64(tz->re.limb[limb], yz, tz->im.limb[limb]);
     }
 }
 
-typedef void (*double_iter_fn)(fp8_t *, fp8_t *, const fp8_t *, const fp8_t *,
-                               const fp8_t *, const fp8_t *, const fp8_t *, unsigned);
+typedef void (*double_iter_fn)(vfp2_t *, vfp2_t *, const vfp2_t *, const vfp2_t *,
+                               const vfp2_t *, const fp8_t *, const vfp2_t *, unsigned);
 
 static void
-init_curves(fp8_t A[2], fp8_t *inv3, fp8_t *one, const fixture_t *fixture)
+init_curves(vfp2_t *A, fp8_t *inv3, vfp2_t *one, const fixture_t *fixture)
 {
     fp2_t three;
     fp2_vec_t third;
@@ -238,13 +240,16 @@ init_curves(fp8_t A[2], fp8_t *inv3, fp8_t *one, const fixture_t *fixture)
     fp2_64to51(&third, &three);
     for (int i = 0; i < FP51_LIMBS; ++i) {
         inv3->limb[i] = VSET1(third.re[i]);
-        one->limb[i] = VSET(0, R51[i], 0, R51[i], 0, R51[i], 0, R51[i]);
-    }
-    for (int p = 0; p < 2; ++p) {
-        const fp2_vec_t values[4] = {
-            fixture->A[2*p], fixture->A[2*p+1], fixture->A[2*p], fixture->A[2*p+1]
-        };
-        pack4(&A[p], values);
+        one->re.limb[i] = VSET1(R51[i]);
+        one->im.limb[i] = VZERO;
+        A->re.limb[i] = VSET(fixture->A[0].re[i], fixture->A[1].re[i],
+                            fixture->A[0].re[i], fixture->A[1].re[i],
+                            fixture->A[2].re[i], fixture->A[3].re[i],
+                            fixture->A[2].re[i], fixture->A[3].re[i]);
+        A->im.limb[i] = VSET(fixture->A[0].im[i], fixture->A[1].im[i],
+                            fixture->A[0].im[i], fixture->A[1].im[i],
+                            fixture->A[2].im[i], fixture->A[3].im[i],
+                            fixture->A[2].im[i], fixture->A[3].im[i]);
     }
 }
 
@@ -292,40 +297,47 @@ check_doubling(const fixture_t *fixture)
     const char *names[] = {
         "VectorizedBatchedDBLIter", "VectorizedBatchedDBLWIter", "VectorizedBatchedDoubleIter"
     };
-    for (unsigned scenario = 0; scenario < 6; scenario++) {
+    for (unsigned scenario = 0; scenario < 12; scenario++) {
         const unsigned scale = scenario < 3 ? scenario : 1;
         const int special = scenario >= 4;
-        const int dirty = scenario == 3 || scenario == 5;
-        fp8_t curve_A[2], inv3, one;
+        const int dirty = scenario == 3 || (special && (scenario & 1));
+        vfp2_t curve_A, one;
+        fp8_t inv3;
         jac_point_t input[LANES];
         packed_jacobian_t packed, output;
-        fp8_t xy[2], tz[2];
-        init_curves(curve_A, &inv3, &one, fixture);
+        vfp2_t xy, tz;
+        init_curves(&curve_A, &inv3, &one, fixture);
         rescale_points(input, fixture, scale);
         if (special) {
-            /* Two accepted infinity encodings, the rational 2-torsion point,
-             * and one finite lane test lane-wise exceptional handling. */
-            fp2_set_zero(&input[0].x);
-            fp2_set_one(&input[0].y);
-            fp2_set_zero(&input[0].z);
-            fp2_set_one(&input[1].x);
-            fp2_set_one(&input[1].y);
-            fp2_set_zero(&input[1].z);
-            fp2_set_zero(&input[2].x);
-            fp2_set_zero(&input[2].y);
-            fp2_set_one(&input[2].z);
+            /* Rotate both infinity encodings and the rational 2-torsion
+             * point through every lane to catch incorrect restore masks.
+             * The remaining finite point detects leakage between lanes. */
+            const unsigned first = (scenario - 4) / 2;
+            jac_point_t *inf0 = &input[first];
+            jac_point_t *inf1 = &input[(first + 1) % LANES];
+            jac_point_t *torsion = &input[(first + 2) % LANES];
+            fp2_set_zero(&inf0->x);
+            fp2_set_one(&inf0->y);
+            fp2_set_zero(&inf0->z);
+            fp2_set_one(&inf1->x);
+            fp2_set_one(&inf1->y);
+            fp2_set_zero(&inf1->z);
+            fp2_set_zero(&torsion->x);
+            fp2_set_zero(&torsion->y);
+            fp2_set_one(&torsion->z);
         }
         pack_jacobian(&packed, input);
-        to_pairs(xy, tz, &packed);
+        to_four(&xy, &tz, &packed);
         if (dirty) {
-            for (int p = 0; p < 2; p++) {
-                add_modulus_representative(&xy[p]);
-                add_modulus_representative(&tz[p]);
-                add_modulus_representative(&curve_A[p]);
-            }
+            add_modulus_representative(&xy.re);
+            add_modulus_representative(&xy.im);
+            add_modulus_representative(&tz.re);
+            add_modulus_representative(&tz.im);
+            add_modulus_representative(&curve_A.re);
+            add_modulus_representative(&curve_A.im);
         }
-        from_pairs(&output, xy, tz);
-        if (!compare_jacobian("pair packing roundtrip", &output, input, (int)scale)) {
+        from_four(&output, &xy, &tz);
+        if (!compare_jacobian("four-point packing roundtrip", &output, input, (int)scale)) {
             return 0;
         }
         for (size_t n_index = 0; n_index < sizeof(counts) / sizeof(counts[0]); n_index++) {
@@ -339,18 +351,145 @@ check_doubling(const fixture_t *fixture)
             }
             for (size_t method = 0; method < sizeof(methods) / sizeof(methods[0]); method++) {
                 for (int alias = 0; alias < 2; alias++) {
-                    fp8_t result_xy[2] = { xy[0], xy[1] };
-                    fp8_t result_tz[2] = { tz[0], tz[1] };
-                    for (int p = 0; p < 2; p++) {
-                        methods[method](&result_xy[p], &result_tz[p],
-                                        alias ? &result_xy[p] : &xy[p],
-                                        alias ? &result_tz[p] : &tz[p],
-                                        &curve_A[p], &inv3, &one, n);
-                    }
-                    from_pairs(&output, result_xy, result_tz);
+                    vfp2_t result_xy = xy, result_tz = tz;
+                    methods[method](&result_xy, &result_tz,
+                                    alias ? &result_xy : &xy,
+                                    alias ? &result_tz : &tz,
+                                    &curve_A, &inv3, &one, n);
+                    from_four(&output, &result_xy, &result_tz);
                     if (!compare_jacobian(names[method], &output, want, (int)n)) {
-                        fprintf(stderr, "fixture=%s scale=%u alias=%d special=%d dirty=%d\n",
-                                fixture->name, scale, alias, special, dirty);
+                        fprintf(stderr, "fixture=%s scenario=%u scale=%u alias=%d special=%d dirty=%d\n",
+                                fixture->name, scenario, scale, alias, special, dirty);
+                        return 0;
+                    }
+                }
+            }
+        }
+    }
+    return 1;
+}
+
+typedef void (*add_components_fn)(fp8_t *, fp8_t *, fp8_t *, const fp8_t *, const fp8_t *,
+                                  const fp8_t *, const fp8_t *, const fp8_t *, const fp8_t *,
+                                  const fp8_t *);
+
+typedef struct {
+    packed_jacobian_t P, Q;
+    fp8_t A;
+} add_components_input_t;
+
+static void
+prepare_add_components(add_components_input_t *packed, jac_point_t P[LANES],
+                       jac_point_t Q[LANES], ec_curve_t curves[LANES],
+                       const fixture_t *fixture, unsigned round, int shared_Q)
+{
+    fixture_t pfixture = *fixture, qfixture;
+    if (shared_Q) {
+        /* The paper's two curves and two repeated Q operands, with four
+         * different P points. The general case uses four different curves. */
+        for (int lane = 2; lane < LANES; lane++) {
+            pfixture.curve[lane] = pfixture.curve[lane - 2];
+            pfixture.A[lane] = pfixture.A[lane - 2];
+            pfixture.affine[lane] = pfixture.affine[lane - 2];
+            fp2_neg(&pfixture.affine[lane].y, &pfixture.affine[lane].y);
+        }
+    }
+    qfixture = pfixture;
+    for (int lane = 0; lane < LANES; lane++) {
+        const int source = shared_Q ? lane % 2 : lane;
+        curves[lane] = pfixture.curve[lane];
+        DBL(&qfixture.affine[lane], &pfixture.affine[source], &curves[lane]);
+    }
+    rescale_points(P, &pfixture, round);
+    rescale_points(Q, &qfixture, round + 4);
+    if (shared_Q) {
+        Q[2] = Q[0];
+        Q[3] = Q[1];
+    }
+    pack_jacobian(&packed->P, P);
+    pack_jacobian(&packed->Q, Q);
+    pack4(&packed->A, pfixture.A);
+    if (round & 1U) {
+        add_modulus_representative(&packed->P.X);
+        add_modulus_representative(&packed->P.Y);
+        add_modulus_representative(&packed->P.Z);
+        add_modulus_representative(&packed->Q.X);
+        add_modulus_representative(&packed->Q.Y);
+        add_modulus_representative(&packed->Q.Z);
+        add_modulus_representative(&packed->A);
+    }
+}
+
+static int
+components_in_range(const fp8_t *value)
+{
+    uint64_t limbs[FP51_LIMBS][8];
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        _mm512_storeu_si512(limbs[i], value->limb[i]);
+        for (int lane = 0; lane < 8; lane++)
+            if (limbs[i][lane] > FP51_MASK)
+                return 0;
+    }
+    for (int lane = 0; lane < 8; lane++) {
+        int cmp = 0;
+        for (int i = FP51_LIMBS - 1; i >= 0 && cmp == 0; i--)
+            cmp = (limbs[i][lane] > P51_X2[i]) - (limbs[i][lane] < P51_X2[i]);
+        if (cmp >= 0)
+            return 0;
+    }
+    return 1;
+}
+
+/* A swapped operand, incorrect lazy range, or missing curve term must fail
+ * against both scalar components and independent full Jacobian additions. */
+static int
+check_add_components(const fixture_t *fixture)
+{
+    const add_components_fn methods[] = {
+        jac_addcomponents_4x2x1w, VectorizedBatchedAddComponents
+    };
+    const char *names[] = { "POKE ADDComponents", "Alg11 ADDComponents" };
+    for (int shared_Q = 0; shared_Q < 2; shared_Q++) {
+        for (unsigned round = 0; round < 8; round++) {
+            jac_point_t P[LANES], Q[LANES];
+            ec_curve_t curves[LANES];
+            add_components_input_t in;
+            add_components_t want[LANES];
+            prepare_add_components(&in, P, Q, curves, fixture, round, shared_Q);
+            for (int lane = 0; lane < LANES; lane++)
+                jac_to_xz_add_components(&want[lane], &P[lane], &Q[lane], &curves[lane]);
+            for (unsigned method = 0; method < sizeof(methods) / sizeof(methods[0]); method++) {
+                fp8_t U, V, W;
+                fp2_t u[LANES], v[LANES], w[LANES];
+                methods[method](&U, &V, &W, &in.P.X, &in.P.Y, &in.P.Z,
+                                &in.Q.X, &in.Q.Y, &in.Q.Z, &in.A);
+                if (!components_in_range(&U) || !components_in_range(&V) || !components_in_range(&W)) {
+                    fprintf(stderr, "%s output outside [0,2p) fixture=%s round=%u shared_Q=%d\n",
+                            names[method], fixture->name, round, shared_Q);
+                    return 0;
+                }
+                unpack4(u, &U);
+                unpack4(v, &V);
+                unpack4(w, &W);
+                for (int lane = 0; lane < LANES; lane++) {
+                    if (!fp2_is_equal(&u[lane], &want[lane].u) ||
+                        !fp2_is_equal(&v[lane], &want[lane].v) ||
+                        !fp2_is_equal(&w[lane], &want[lane].w)) {
+                        fprintf(stderr, "%s scalar mismatch fixture=%s round=%u shared_Q=%d lane=%d\n",
+                                names[method], fixture->name, round, shared_Q, lane);
+                        return 0;
+                    }
+                    jac_point_t sum, difference, negQ = Q[lane];
+                    ec_point_t plus, minus;
+                    fp2_neg(&negQ.y, &negQ.y);
+                    ADD(&sum, &P[lane], &Q[lane], &curves[lane]);
+                    ADD(&difference, &P[lane], &negQ, &curves[lane]);
+                    fp2_sub(&plus.x, &u[lane], &v[lane]);
+                    fp2_add(&minus.x, &u[lane], &v[lane]);
+                    plus.z = minus.z = w[lane];
+                    if (!is_jac_xz_equal(&sum, &plus) || !is_jac_xz_equal(&difference, &minus)) {
+                        fprintf(stderr, "%s P+/-Q mismatch fixture=%s round=%u shared_Q=%d lane=%d\n",
+                                names[method], fixture->name, round, shared_Q, lane);
                         return 0;
                     }
                 }
@@ -462,7 +601,8 @@ typedef struct {
     fp8_t A, A24, C24;
     fp8_t kernel_X, kernel_Z;
     packed_jacobian_t seed;
-    fp8_t curve_A[2], inv3, one;
+    vfp2_t curve_A, one;
+    fp8_t inv3;
 } stack_job_t;
 
 static int
@@ -499,7 +639,7 @@ prepare_job(stack_job_t *job, const fixture_t *fixture, const char *name,
     jac_point_t projective[LANES];
     rescale_points(projective, fixture, 2);
     pack_xz(&job->kernel_X, &job->kernel_Z, projective);
-    init_curves(job->curve_A, &job->inv3, &job->one, fixture);
+    init_curves(&job->curve_A, &job->inv3, &job->one, fixture);
     return 1;
 }
 
@@ -537,18 +677,15 @@ static void
 run_sqisign_stack(packed_jacobian_t out[STACK_CAPACITY], const stack_job_t *job,
                   double_iter_fn method)
 {
-    fp8_t xy[STACK_CAPACITY][2], tz[STACK_CAPACITY][2];
-    to_pairs(xy[0], tz[0], &job->seed);
+    vfp2_t xy[STACK_CAPACITY], tz[STACK_CAPACITY];
+    to_four(&xy[0], &tz[0], &job->seed);
     for (unsigned slot = 1; slot <= job->segments; slot++) {
-        for (int pair = 0; pair < 2; pair++) {
-            method(&xy[slot][pair], &tz[slot][pair],
-                   &xy[slot - 1][pair], &tz[slot - 1][pair],
-                   &job->curve_A[pair], &job->inv3, &job->one,
-                   (unsigned)job->strategy[slot - 1]);
-        }
+        method(&xy[slot], &tz[slot], &xy[slot - 1], &tz[slot - 1],
+               &job->curve_A, &job->inv3, &job->one,
+               (unsigned)job->strategy[slot - 1]);
     }
     for (unsigned slot = 0; slot <= job->segments; slot++) {
-        from_pairs(&out[slot], xy[slot], tz[slot]);
+        from_four(&out[slot], &xy[slot], &tz[slot]);
     }
 }
 
@@ -634,6 +771,62 @@ median(double *samples, unsigned count)
     return (samples[count / 2 - 1] + samples[count / 2]) * 0.5;
 }
 
+enum { ADD_COMPONENTS_INNER = 64 };
+
+static uint64_t
+measure_add_components(const add_components_input_t *in, add_components_fn method)
+{
+    fp8_t U, V, W;
+    const uint64_t start = (uint64_t)cpucycles();
+    for (unsigned i = 0; i < ADD_COMPONENTS_INNER; i++)
+        method(&U, &V, &W, &in->P.X, &in->P.Y, &in->P.Z,
+               &in->Q.X, &in->Q.Y, &in->Q.Z, &in->A);
+    const uint64_t elapsed = (uint64_t)cpucycles() - start;
+    bench_sink ^= (uint64_t)_mm_cvtsi128_si64(_mm512_castsi512_si128(U.limb[0]));
+    bench_sink ^= (uint64_t)_mm_cvtsi128_si64(_mm512_castsi512_si128(V.limb[0]));
+    bench_sink ^= (uint64_t)_mm_cvtsi128_si64(_mm512_castsi512_si128(W.limb[0]));
+    return elapsed;
+}
+
+static int
+benchmark_add_components(const fixture_t *fixture, unsigned pairs)
+{
+    jac_point_t P[LANES], Q[LANES];
+    ec_curve_t curves[LANES];
+    add_components_input_t in;
+    prepare_add_components(&in, P, Q, curves, fixture, 2, 1);
+    double *samples = malloc((size_t)pairs * 3 * sizeof(*samples));
+    if (samples == NULL)
+        return 0;
+    double *poke = samples, *sqisign = samples + pairs, *ratio = samples + 2 * pairs;
+    const add_components_fn methods[] = {
+        jac_addcomponents_4x2x1w, VectorizedBatchedAddComponents
+    };
+    for (unsigned pair = 0; pair < pairs + 4; pair++) {
+        uint64_t elapsed[2];
+        for (unsigned turn = 0; turn < 2; turn++) {
+            const unsigned method = (pair + turn) & 1U;
+            elapsed[method] = measure_add_components(&in, methods[method]);
+        }
+        if (pair >= 4) {
+            const unsigned index = pair - 4;
+            poke[index] = (double)elapsed[0] / ADD_COMPONENTS_INNER;
+            sqisign[index] = (double)elapsed[1] / ADD_COMPONENTS_INNER;
+            ratio[index] = (double)elapsed[1] / (double)elapsed[0];
+        }
+    }
+    printf("sqisign ADDComponents paired median backend=%s fixture=%s lanes=4 shared_Q=1 "
+           "boundary=packed_Jacobian_P_Q_A->packed_U_V_W "
+           "field=4x2x1w mul_calls=11 sqr_calls=5 "
+           "poke=%.2f alg11=%.2f paired_alg11_over_poke=%.5f "
+           "pairs=%u inner=%u units=%s order=AB/BA warmup_pairs=4 "
+           "includes=kernel_reductions excludes=input_pack\n",
+           BACKEND_NAME, fixture->name, median(poke, pairs), median(sqisign, pairs),
+           median(ratio, pairs), pairs, ADD_COMPONENTS_INNER, BENCH_UNITS);
+    free(samples);
+    return 1;
+}
+
 static uint64_t
 measure_stack(packed_jacobian_t out[STACK_CAPACITY], const stack_job_t *job,
               double_iter_fn method)
@@ -713,8 +906,8 @@ benchmark_strategies(const fixture_t *fixture, unsigned pairs)
         printf("POKE stack workload backend=%s e=%u strategy=%s segments=", BACKEND_NAME, job.e, job.strategy_name);
         for (unsigned slot = 0; slot < job.segments; slot++)
             printf("%s%d", slot ? "," : "", job.strategy[slot]);
-        printf(" initial_xDBL=1 xDBLADD=%u recoveries=%u SQ_pair_segments=%u\n",
-               job.doublings, job.segments + 1, 2 * job.segments);
+        printf(" initial_xDBL=1 xDBLADD=%u recoveries=%u SQ_four_point_segments=%u\n",
+               job.doublings, job.segments + 1, job.segments);
         if (!benchmark_pair(&job, "VectorizedBatchedDBL", VectorizedBatchedDBLIter, pairs) ||
             !benchmark_pair(&job, "VectorizedBatchedDBLW", VectorizedBatchedDBLWIter, pairs) ||
             !benchmark_pair(&job, "VectorizedBatchedDoubleIter", VectorizedBatchedDoubleIter, pairs)) {
@@ -729,9 +922,11 @@ main(int argc, char **argv)
 {
     fixture_t fixtures[2];
     unsigned pairs = 0;
+    int bench_components = 0;
     if (argc > 1) {
-        if (strcmp(argv[1], "--bench") != 0 || argc > 3) {
-            fprintf(stderr, "usage: %s [--bench [pairs]]\n", argv[0]);
+        bench_components = strcmp(argv[1], "--bench-addcomponents") == 0;
+        if ((!bench_components && strcmp(argv[1], "--bench") != 0) || argc > 3) {
+            fprintf(stderr, "usage: %s [--bench|--bench-addcomponents [pairs]]\n", argv[0]);
             return 2;
         }
         pairs = 31;
@@ -748,7 +943,7 @@ main(int argc, char **argv)
     }
     for (int i = 0; i < 2; i++) {
         if (!make_fixture(&fixtures[i], i) || !check_doubling(&fixtures[i]) ||
-            !check_production_doubling(&fixtures[i]) ||
+            !check_production_doubling(&fixtures[i]) || !check_add_components(&fixtures[i]) ||
             !check_strategies(&fixtures[i])) {
             return 1;
         }
@@ -767,12 +962,22 @@ main(int argc, char **argv)
         mixed.A24[lane] = fixtures[0].A24[lane];
         mixed.C24[lane] = fixtures[0].C24[lane];
     }
-    if (!check_production_doubling(&mixed) || !check_strategies(&mixed))
+    if (!check_doubling(&mixed) || !check_production_doubling(&mixed) ||
+        !check_add_components(&mixed) || !check_strategies(&mixed))
         return 1;
     printf("SQIsign-on-ARM schedule correctness PASS backend=%s\n", BACKEND_NAME);
+    if (pairs && bench_components) {
+        for (int i = 0; i < 2; i++)
+            if (!benchmark_add_components(&fixtures[i], pairs))
+                return 1;
+        if (!benchmark_add_components(&mixed, pairs))
+            return 1;
+        printf("sink=%" PRIu64 "\n", bench_sink);
+        return 0;
+    }
     if (pairs) {
         printf("timing baseline=current boundary=packed_projective_kernel+affine_seed+prepared_curve->all_Montgomery_Jacobian_stack_points "
-               "includes=stack_doublings,recovery_or_per_segment_WS_conversion,SQ_pair_layout_conversion "
+               "includes=stack_doublings,recovery_or_per_segment_WS_conversion,SQ_four_point_layout_conversion "
                "excludes=common_initial_seed_lift,input_pack,curve_constant_pack "
                "official_policy=n0_copy,n1_DBL,n_ge2_DBLW "
                "nonzero_A_fixture=synthetic_curve_points_not_protocol_keys\n");

@@ -211,14 +211,16 @@ cadd_2x1x4x1w(point2x_2x4x1w_t *R,
 {
     fp8_t t0, t1, t2, t3;
 
-    fp2_add_2x4x1w(&t0, &P->X, &P->Z); // t0 = XP+ZP
-    fp2_sub_2x4x1w(&t1, &P->X, &P->Z); // t1 = XP-ZP
-    fp2_add_2x4x1w(&t2, &Q->X, &Q->Z); // t2 = XQ+ZQ
-    fp2_sub_2x4x1w(&t3, &Q->X, &Q->Z); // t3 = XQ-ZQ
+    // Each sum/difference is <4p and immediately consumed by mul/sqr.
+
+    mp8_add(&t0, &P->X, &P->Z); // t0 = XP+ZP
+    fp8_sub_add2p(&t1, &P->X, &P->Z); // t1 = XP-ZP
+    mp8_add(&t2, &Q->X, &Q->Z); // t2 = XQ+ZQ
+    fp8_sub_add2p(&t3, &Q->X, &Q->Z); // t3 = XQ-ZQ
     fp2_mul_2x4x1w(&t0, &t0, &t3);     // t0 = (XP+ZP)(XQ-ZQ)
     fp2_mul_2x4x1w(&t1, &t1, &t2);     // t1 = (XP-ZP)(XQ+ZQ)
-    fp2_add_2x4x1w(&t2, &t0, &t1);     // t2 = u+v
-    fp2_sub_2x4x1w(&t3, &t0, &t1);     // t3 = u-v
+    mp8_add(&t2, &t0, &t1);     // t2 = u+v
+    fp8_sub_add2p(&t3, &t0, &t1);     // t3 = u-v
     fp2_sqr_2x4x1w(&R->Z, &t3);        // Z = (u-v)^2
     fp2_sqr_2x4x1w(&t2, &t2);          // t2 = (u+v)^2
     fp2_mul_2x4x1w(&R->X, ixPQ, &t2);  // X = ix(P-Q)*(u+v)^2
@@ -229,14 +231,16 @@ cdbl_2x1x4x1w(point2x_2x4x1w_t *Q, const point2x_2x4x1w_t *P, const fp8_t *A24)
 {
     fp8_t t0, t1, t2;
 
-    fp2_add_2x4x1w(&t0, &P->X, &P->Z);
+    // Each sum/difference is <4p and immediately consumed by mul/sqr.
+
+    mp8_add(&t0, &P->X, &P->Z);
     fp2_sqr_2x4x1w(&t0, &t0);
-    fp2_sub_2x4x1w(&t1, &P->X, &P->Z);
+    fp8_sub_add2p(&t1, &P->X, &P->Z);
     fp2_sqr_2x4x1w(&t1, &t1);
-    fp2_sub_2x4x1w(&t2, &t0, &t1);
+    fp8_sub_add2p(&t2, &t0, &t1);
     fp2_mul_2x4x1w(&Q->X, &t0, &t1);
     fp2_mul_2x4x1w(&t0, &t2, A24);
-    fp2_add_2x4x1w(&t0, &t0, &t1);
+    mp8_add(&t0, &t0, &t1);
     fp2_mul_2x4x1w(&Q->Z, &t0, &t2);
 }
 
