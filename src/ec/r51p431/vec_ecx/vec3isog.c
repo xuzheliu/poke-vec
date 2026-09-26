@@ -174,64 +174,6 @@ static void fp2mix3_2x2x2w(fp4_t *r, fp4_t *s, const fp4_t *a, const fp4_t *b)
   r->zmm[0] = r0; r->zmm[1] = r1; r->zmm[2] = r2; r->zmm[3] = r3; r->zmm[4] = r4;
   s->zmm[0] = s0; s->zmm[1] = s1; s->zmm[2] = s2; s->zmm[3] = s3; s->zmm[4] = s4;
 }
-// INPUT  a = < C1' | C1 | C0' | C0 | A1' | A1 | A0' | A0 >               all in [0, 2p)
-//        b = < D1' | D1 | D0' | D0 | B1' | B1 | B0' | B0 >               all in [0, 2p)
-// OUTPUT r = < C1+D1' | C1+D1 | C0+D0' | C0+D0 | A1-B1' | A1-B1 | A0-B0' | A0-B0 >   all in [0, 2p)
-static void fp2addsub_2x2x2w(fp4_t *r, const fp4_t *a, const fp4_t *b)
-{
-  __m512i a0 = a->zmm[0], a1 = a->zmm[1], a2 = a->zmm[2], a3 = a->zmm[3], a4 = a->zmm[4];
-  __m512i b0 = b->zmm[0], b1 = b->zmm[1], b2 = b->zmm[2], b3 = b->zmm[3], b4 = b->zmm[4];
-  __m512i r0, r1, r2, r3, r4, c, smask;
-  __m512i t0, t1, t2, t3, t4;
-  const __m512i vp0 = VSET(P51_X2[5], P51_X2[0], P51_X2[5], P51_X2[0], P51_X2[5], P51_X2[0], P51_X2[5], P51_X2[0]);
-  const __m512i vp1 = VSET(P51_X2[6], P51_X2[1], P51_X2[6], P51_X2[1], P51_X2[6], P51_X2[1], P51_X2[6], P51_X2[1]);
-  const __m512i vp2 = VSET(P51_X2[7], P51_X2[2], P51_X2[7], P51_X2[2], P51_X2[7], P51_X2[2], P51_X2[7], P51_X2[2]);
-  const __m512i vp3 = VSET(P51_X2[8], P51_X2[3], P51_X2[8], P51_X2[3], P51_X2[8], P51_X2[3], P51_X2[8], P51_X2[3]);
-  const __m512i vp4 = VSET(         0, P51_X2[4],          0, P51_X2[4],          0, P51_X2[4],          0, P51_X2[4]);
-  const __m512i fp51_mask = VSET1(FP51_MASK);
-
-  // r = < C1+D1' | C1+D1 | C0+D0' | C0+D0 | A1+0' | A1+0 | A0+0' | A0+0 >
-  r0 = VMADD(a0, 0xF0, a0, b0); r1 = VMADD(a1, 0xF0, a1, b1);
-  r2 = VMADD(a2, 0xF0, a2, b2); r3 = VMADD(a3, 0xF0, a3, b3);
-  r4 = VMADD(a4, 0xF0, a4, b4);
-
-  // t = < 2p' | 2p | 2p' | 2p | B1' | B1 | B0' | B0 >
-  t0 = VMBLEND(0xF0, b0, vp0); t1 = VMBLEND(0xF0, b1, vp1);
-  t2 = VMBLEND(0xF0, b2, vp2); t3 = VMBLEND(0xF0, b3, vp3);
-  t4 = VMBLEND(0xF0, b4, vp4);
-
-  // r = < C1+D1-2p' | C1+D1-2p | C0+D0-2p' | C0+D0-2p | A1-B1' | A1-B1 | A0-B0' | A0-B0 >
-  r0 = VSUB(r0, t0); r1 = VSUB(r1, t1);
-  r2 = VSUB(r2, t2); r3 = VSUB(r3, t3);
-  r4 = VSUB(r4, t4);
-
-  // the complete carry propagation
-  c = VSRA(r0, FP51_RADIX); r0 = VMAND(r0, 0x55, r0, fp51_mask); r1 = VMADD(r1, 0x55, r1, c);
-  c = VSRA(r1, FP51_RADIX); r1 = VMAND(r1, 0x55, r1, fp51_mask); r2 = VMADD(r2, 0x55, r2, c);
-  c = VSRA(r2, FP51_RADIX); r2 = VMAND(r2, 0x55, r2, fp51_mask); r3 = VMADD(r3, 0x55, r3, c);
-  c = VSRA(r3, FP51_RADIX); r3 = VMAND(r3, 0x55, r3, fp51_mask); r4 = VMADD(r4, 0x55, r4, c);
-  c = VSRA(r4, FP51_RADIX); r4 = VMAND(r4, 0x55, r4, fp51_mask);
-  c = VZSHUF(0xCCCC, c, 0x4E); r0 = VMADD(r0, 0xAA, r0, c);
-  c = VSRA(r0, FP51_RADIX); r0 = VMAND(r0, 0xAA, r0, fp51_mask); r1 = VMADD(r1, 0xAA, r1, c);
-  c = VSRA(r1, FP51_RADIX); r1 = VMAND(r1, 0xAA, r1, fp51_mask); r2 = VMADD(r2, 0xAA, r2, c);
-  c = VSRA(r2, FP51_RADIX); r2 = VMAND(r2, 0xAA, r2, fp51_mask); r3 = VMADD(r3, 0xAA, r3, c);
-
-  // if r is non-negative, smask = all-0
-  // if r is     negative, smask = all-1
-  smask = VSRA(r3, 63);                 // smask = all-0/-1 X | all-0/-1 X | all-0/-1 X | all-0/-1 X |
-  smask = VSHUF(smask, 0xEE);           // smask = all-0/-1 | all-0/-1 | all-0/-1 | all-0/-1
-  // r = r + (2p & smask)
-  r0 = VADD(r0, VAND(vp0, smask));
-  r1 = VADD(r1, VAND(vp1, smask));
-  r2 = VADD(r2, VAND(vp2, smask));
-  r3 = VADD(r3, VAND(vp3, smask));
-  r4 = VADD(r4, VAND(vp4, smask));
-
-  r->zmm[0] = r0; r->zmm[1] = r1; r->zmm[2] = r2; r->zmm[3] = r3; r->zmm[4] = r4;
-  // Keep a negative high half signed until the low-half carry cancels it.
-  // Masking it first can add R to small outputs (including 0 and 2).
-  (void)mp_carry4x2w(r);
-}
 // INPUT  a = < C1' | C1 | C0' | C0 | A1' | A1 | A0' | A0 >
 //        b = < D1' | D1 | D0' | D0 | B1' | B1 | B0' | B0 >
 // OUTPUT r = < C1' | C1 | C0' | C0 | B1' | B1 | B0' | B0 >
@@ -344,20 +286,19 @@ static void fp2mix6_2x2x2w(fp4_t *r, fp4_t *s, const fp4_t *a, const fp4_t *b)
   r->zmm[0] = r0; r->zmm[1] = r1; r->zmm[2] = r2; r->zmm[3] = r3; r->zmm[4] = r4;
   s->zmm[0] = s0; s->zmm[1] = s1; s->zmm[2] = s2; s->zmm[3] = s3; s->zmm[4] = s4;
 }
-// INPUT  a = < C1' | C1 | C0' | C0 | A1' | A1 | A0' | A0 >               all in [0, 2p)
-//        b = < D1' | D1 | D0' | D0 | B1' | B1 | B0' | B0 >               all in [0, 2p)
-// OUTPUT r = < C1+D1' | C1+D1 | C0+D0' | C0+D0 | A1-B1' | A1-B1 | A0-B0' | A0-B0 >   all in [0, 4p)
-static void mp2_addsub_2x2x2w(fp4_t *r, const fp4_t *a, const fp4_t *b)
+/* Raw high-half sum and low-half difference plus bias. Callers prove
+ * nonnegative results <12p with +2p/+8p. Both exact aliases are supported. */
+static void mp2_addsub_2x2x2w(fp4_t *r, const fp4_t *a, const fp4_t *b, const uint64_t bias[FP51_LIMBS])
 {
   __m512i a0 = a->zmm[0], a1 = a->zmm[1], a2 = a->zmm[2], a3 = a->zmm[3], a4 = a->zmm[4];
   __m512i b0 = b->zmm[0], b1 = b->zmm[1], b2 = b->zmm[2], b3 = b->zmm[3], b4 = b->zmm[4];
   __m512i r0, r1, r2, r3, r4, c;
   __m512i t0, t1, t2, t3, t4;
-  const __m512i vp0 = VSET(P51_X2[5], P51_X2[0], P51_X2[5], P51_X2[0], P51_X2[5], P51_X2[0], P51_X2[5], P51_X2[0]);
-  const __m512i vp1 = VSET(P51_X2[6], P51_X2[1], P51_X2[6], P51_X2[1], P51_X2[6], P51_X2[1], P51_X2[6], P51_X2[1]);
-  const __m512i vp2 = VSET(P51_X2[7], P51_X2[2], P51_X2[7], P51_X2[2], P51_X2[7], P51_X2[2], P51_X2[7], P51_X2[2]);
-  const __m512i vp3 = VSET(P51_X2[8], P51_X2[3], P51_X2[8], P51_X2[3], P51_X2[8], P51_X2[3], P51_X2[8], P51_X2[3]);
-  const __m512i vp4 = VSET(         0, P51_X2[4],          0, P51_X2[4],          0, P51_X2[4],          0, P51_X2[4]);
+  const __m512i vp0 = VSET(bias[5], bias[0], bias[5], bias[0], bias[5], bias[0], bias[5], bias[0]);
+  const __m512i vp1 = VSET(bias[6], bias[1], bias[6], bias[1], bias[6], bias[1], bias[6], bias[1]);
+  const __m512i vp2 = VSET(bias[7], bias[2], bias[7], bias[2], bias[7], bias[2], bias[7], bias[2]);
+  const __m512i vp3 = VSET(bias[8], bias[3], bias[8], bias[3], bias[8], bias[3], bias[8], bias[3]);
+  const __m512i vp4 = VSET(         0, bias[4],          0, bias[4],          0, bias[4],          0, bias[4]);
   const __m512i fp51_mask = VSET1(FP51_MASK);
 
   // t = < D1' | D1 | D0' | D0 | 2p' | 2p | 2p' | 2p >
@@ -552,30 +493,6 @@ static void fp4_carry2_4x2w(fp4_t *r)
   }
 }
 
-/* AVXSIKE fpadd_4x2w: inputs/output in [0, 2p), with fully carried limbs. */
-static void
-fpadd_4x2w(fp4_t *r, const fp4_t *a, const fp4_t *b)
-{
-  fp4_t t;
-  __m512i two_p[FP51_PACKED_WORDS], smask;
-
-  for (int i = 0; i < FP51_PACKED_WORDS; i++) {
-    const uint64_t hi_p = i + 5 < FP51_LIMBS ? P51_X2[i + 5] : 0;
-    two_p[i] = VSET(hi_p, P51_X2[i], hi_p, P51_X2[i],
-                    hi_p, P51_X2[i], hi_p, P51_X2[i]);
-    t.zmm[i] = VSUB(VADD(a->zmm[i], b->zmm[i]), two_p[i]);
-  }
-  fp4_carry2_4x2w(&t);
-  smask = VSHUF(VSRA(t.zmm[FP51_LIMBS - FP51_PACKED_WORDS - 1], 63), 0xEE);
-  for (int i = 0; i < FP51_PACKED_WORDS; i++) {
-    t.zmm[i] = VADD(t.zmm[i], VAND(two_p[i], smask));
-  }
-
-  /* Raw field helpers require every limb carried, including across lane pairs. */
-  fp4_carry2_4x2w(&t);
-  t.zmm[FP51_PACKED_WORDS - 1] = VZMOV(MASK_LO, t.zmm[FP51_PACKED_WORDS - 1]);
-  *r = t;
-}
 
 static void
 fp2addsub_2x2x2w_lazy4(fp4_t *r, const fp4_t *a, const fp4_t *b)
@@ -628,26 +545,28 @@ void get_3_isog_1x2x2x2w(const fp4_t *P, fp4_t *C24_A24plus, fp4_t *coeff1_0)
   mp2_hadamard_2x2x2w(coeff1_0, P);     //    coeff1_0 = X+Z                | X-Z           [4p]
   fp2_sqr_2x2x2w(&t2, coeff1_0);     //          t2 = (X+Z)^2            | (X-Z)^2       [2p]
 
-  // Build the codomain numerator pieces from X, Z, (X+Z)^2, and (X-Z)^2.
+  // U=S(X+Z), V=S(X-Z), Y=S(2X) are fresh representatives <2p.
+  // d=V-U+2p<4p; h=2Y-2d+8p<12p; h+V<12p.
+  // The final packed product has component bounds (4p,4p)*(8p,12p).
   fp2mix3_2x2x2w(&t1, &t3, P, &t2);        //          t1 = X                  | (X-Z)^2       [2p]
                                         //          t3 = X                  | (X+Z)^2       [2p]
-  fp2addsub_2x2x2w(&t1, &t1, &t3);         //          t1 = 2X                 | -4XZ          [2p]
-  vec_blend_4x2w(&t3, &t1, P, 0x0F);      //          t3 = 2X                 | Z             [2p]
+  mp2_addsub_2x2x2w(&t1, &t1, &t3, P51_X2);         //          t1 = 2X                 | -4XZ          [4p]
+  vec_blend_4x2w(&t3, &t1, P, 0x0F);      //          t3 = 2X                 | Z             [4p|2p]
   fp2_sqr_2x2x2w(&t3, &t3);           //          t3 = 4X^2               | Z^2           [2p]
-  vec_blend_4x2w(&t1, &t3, &t1, 0x0F);     //          t1 = 4X^2               | -4XZ          [2p]
-  fpadd_4x2w(&t1, &t1, &t1);       //          t1 = 8X^2               | -8XZ          [2p]
+  vec_blend_4x2w(&t1, &t3, &t1, 0x0F);     //          t1 = 4X^2               | -4XZ          [2p|4p]
+  mp_add4x2w(&t1, &t1, &t1);       //          t1 = 8X^2               | -8XZ          [4p|8p]
   vec_alignr4_4x2w(&t3, &t3);             //         !t3 = Z^2                | 4X^2          [2p]
-  fp2mix3_2x2x2w(&t1, &t4, &t3, &t1);       //         !t1 = Z^2                | -8XZ          [2p]
-                                        //          t4 = Z^2                | 8X^2          [2p]
-  fp2addsub_2x2x2w(&t4, &t4, &t1);         //         !t4 = 2Z^2               | 8X^2+8XZ      [2p]
+  fp2mix3_2x2x2w(&t1, &t4, &t3, &t1);       //         !t1 = Z^2                | -8XZ          [2p|8p]
+                                        //          t4 = Z^2                | 8X^2          [2p|4p]
+  mp2_addsub_2x2x2w(&t4, &t4, &t1, P51_X8);         //         !t4 = 2Z^2               | 8X^2+8XZ      [4p|12p]
   vec_alignr4_4x2w(&t2, &t2);             //         !t2 = (X-Z)^2            | (X+Z)^2       [2p]
-  vec_alignr4_4x2w(&t5, &t4);             //         !t5 = 8X^2+8XZ           | 2Z^2          [2p]
-  vec_blend_4x2w(&t5, &t5, &t3, 0x0F);     //         !t5 = 8X^2+8XZ           | 4X^2          [2p]
-  mp2_addsub_2x2x2w(&t5, &t5, &t2);        //          t5 = (3X+Z)^2           | 3X^2-2XZ-Z^2  [4p]
+  vec_alignr4_4x2w(&t5, &t4);             //         !t5 = 8X^2+8XZ           | 2Z^2          [12p|4p]
+  vec_blend_4x2w(&t5, &t5, &t3, 0x0F);     //         !t5 = 8X^2+8XZ           | 4X^2          [12p|2p]
+  mp2_addsub_2x2x2w(&t5, &t5, &t2, P51_X2);        //          t5 = (3X+Z)^2           | 3X^2-2XZ-Z^2  [12p|4p]
 
   // Final codomain: C24 | A24plus.
-  fp2mix8_2x2x2w(&t1, &t2, &t5, &t4, &t1);   //          t1 = 2Z^2               | 3X^2-2XZ-Z^2  [2p|4p]
-                                        //          t2 = -8XZ               | (3X+Z)^2      [2p|4p]
+  fp2mix8_2x2x2w(&t1, &t2, &t5, &t4, &t1);   //          t1 = 2Z^2               | 3X^2-2XZ-Z^2  [4p|4p]
+                                        //          t2 = -8XZ               | (3X+Z)^2      [8p|12p]
   fp2_mul_2x2x2w(C24_A24plus, &t1, &t2); // C24_A24plus = -16XZ^3         | (3X^2-2XZ-Z^2)*(3X+Z)^2 [2p]
 }
 #ifdef VEC3ISOG_TEST_DUAL
@@ -668,18 +587,18 @@ void get3isog_trace_tail(const fp4_t *P,
   mp2_hadamard_2x2x2w(&t1, P);
   fp2_sqr_2x2x2w(&t2, &t1);
   fp2mix3_2x2x2w(&t1, &t3, P, &t2);
-  fp2addsub_2x2x2w(&t1, &t1, &t3);
+  mp2_addsub_2x2x2w(&t1, &t1, &t3, P51_X2);
   vec_blend_4x2w(&t3, &t1, P, 0x0F);
   fp2_sqr_2x2x2w(&t3, &t3);
   vec_blend_4x2w(&t1, &t3, &t1, 0x0F);
-  fpadd_4x2w(&t1, &t1, &t1);
+  mp_add4x2w(&t1, &t1, &t1);
   vec_alignr4_4x2w(&t3, &t3);
   fp2mix3_2x2x2w(&t1, &t4, &t3, &t1);
-  fp2addsub_2x2x2w(&t4, &t4, &t1);
+  mp2_addsub_2x2x2w(&t4, &t4, &t1, P51_X8);
   vec_alignr4_4x2w(&t2, &t2);
   vec_alignr4_4x2w(&t5, &t4);
   vec_blend_4x2w(&t5, &t5, &t3, 0x0F);
-  mp2_addsub_2x2x2w(&t5, &t5, &t2);
+  mp2_addsub_2x2x2w(&t5, &t5, &t2, P51_X2);
   *t5_after_addsub = t5;
   fp2mix8_2x2x2w(&t1, &t2, &t5, &t4, &t1);
   *t1_after_mix8 = t1;
@@ -728,25 +647,26 @@ void xTPL_1x2x2x2w(const fp4_t *P, fp4_t *Q, const fp4_t *C24_A24plus)
   mp2_hadamard_2x2x2w(&t1, P);             //  t1 = X+Z                | X-Z                 [4p]
   fp2_sqr_2x2x2w(&t2, &t1);             //  t2 = (X+Z)^2            | (X-Z)^2             [2p]
 
-  // Build 2X and 4XZ terms.
-  fp2mix3_2x2x2w(&t1, &t3, P, &t2);          //  t1 = X                  | (X-Z)^2             [2p]
+  // Fresh U=S(X+Z), V=S(X-Z) are <2p. Keep d=U-V+2p<4p.
+  // Later 4U-(Y+2d)+8p=2U+2V-Y+4p<12p, using the shared d.
+  fp2mix3_2x2x2w(&t1, &t3, P, &t2);          //  t1 = X                  | (X-Z)^2
                                           //  t3 = X                  | (X+Z)^2             [2p]
-  fp2addsub_2x2x2w(&t1, &t3, &t1);           //  t1 = 2X                 | 4XZ                 [2p]
-  vec_blend_4x2w(&t3, &t2, &t1, 0x0F);       //  t3 = (X+Z)^2            | 4XZ                 [2p]
-  fpadd_4x2w(&t3, &t3, &t3);         //  t3 = 2(X+Z)^2           | 8XZ                 [2p]
-  fp2mix1_2x2x2w(&t4, &t1, &t2);             //  t4 = (X-Z)^2            | 4XZ                 [2p]
+  mp2_addsub_2x2x2w(&t1, &t3, &t1, P51_X2);           //  t1 = 2X                 | 4XZ
+  vec_blend_4x2w(&t3, &t2, &t1, 0x0F);       //  t3 = (X+Z)^2            | 4XZ
+  mp_add4x2w(&t3, &t3, &t3);         //  t3 = 2(X+Z)^2           | 8XZ
+  fp2mix1_2x2x2w(&t4, &t1, &t2);             //  t4 = (X-Z)^2            | 4XZ
   fp2_mul_2x2x2w(&t4, C24_A24plus, &t4);//  t4 = C(X-Z)^2           | 4AXZ                [2p]
-  fp2mix4_2x2x2w(&t1, &t2, &t4, &t2, &t1);     //  t1 = C(X-Z)^2           | 2X                  [2p]
+  fp2mix4_2x2x2w(&t1, &t2, &t4, &t2, &t1);     //  t1 = C(X-Z)^2           | 2X
                                           //  t2 = (X+Z)^2            | 2X                  [2p]
 
   // Form the two squared factors for tripling.
   fp2_mul_2x2x2w(&t1, &t1, &t2);         // !t1 = C(X^2-Z^2)^2       | 4X^2                [2p]
-  vec_blend_4x2w(&t2, &t3, &t1, 0x0F);       //  t2 = 2(X+Z)^2           | 4X^2                [2p]
-  fpadd_4x2w(&t2, &t2, &t3);         //  t2 = 4(X+Z)^2           | 4X^2+8XZ            [2p]
-  fp2mix5_2x2x2w(&t3, &t2, &t4, &t2);         //  t3 = C(X-Z)^2           | 4(X+Z)^2            [2p]
+  vec_blend_4x2w(&t2, &t3, &t1, 0x0F);       //  t2 = 2(X+Z)^2           | 4X^2
+  mp_add4x2w(&t2, &t2, &t3);         //  t2 = 4(X+Z)^2           | 4X^2+8XZ
+  fp2mix5_2x2x2w(&t3, &t2, &t4, &t2);         //  t3 = C(X-Z)^2           | 4(X+Z)^2
                                           //  t2 = 4AXZ               | 4X^2+8XZ            [2p]
-  mp2_addsub_2x2x2w(&t4, &t3, &t2);          // !t4 = C(X-Z)^2+4AXZ      | 4Z^2                [4p]
-  fp2mix6_2x2x2w(&t5, &t2, &t4, &t1);         //  t5 = C(X-Z)^2+4AXZ      | C(X-Z)^2+4AXZ       [4p]
+  mp2_addsub_2x2x2w(&t4, &t3, &t2, P51_X8);          // !t4 = C(X-Z)^2+4AXZ      | 4Z^2
+  fp2mix6_2x2x2w(&t5, &t2, &t4, &t1);         //  t5 = C(X-Z)^2+4AXZ      | C(X-Z)^2+4AXZ
                                           // !t2 = 4Z^2               | 4X^2                [4p|2p]
   fp2_mul_2x2x2w(&t5, &t5, &t2);         //  t5 = 4Z^2(C(X-Z)^2+4AXZ)| 4X^2(C(X-Z)^2+4AXZ) [2p]
 
@@ -784,10 +704,10 @@ void xtpl_stage1681_trace(const fp4_t *P,
   fp2_sqr_2x2x2w(&t2, &t1);
   *t2_after_sqr = t2;
   fp2mix3_2x2x2w(&t1, &t3, P, &t2);
-  fp2addsub_2x2x2w(&t1, &t3, &t1);
+  mp2_addsub_2x2x2w(&t1, &t3, &t1, P51_X2);
   *t1_after_addsub = t1;
   vec_blend_4x2w(&t3, &t2, &t1, 0x0F);
-  fpadd_4x2w(&t3, &t3, &t3);
+  mp_add4x2w(&t3, &t3, &t3);
   fp2mix1_2x2x2w(&t4, &t1, &t2);
 
   *t4_pre_mul = t4;
@@ -799,12 +719,12 @@ void xtpl_stage1681_trace(const fp4_t *P,
   fp2_mul_2x2x2w(&t1, &t1, &t2);
   *t1_after_mul2 = t1;
   vec_blend_4x2w(&t2, &t3, &t1, 0x0F);
-  fpadd_4x2w(&t2, &t2, &t3);
+  mp_add4x2w(&t2, &t2, &t3);
   *t2_after_add = t2;
   fp2mix5_2x2x2w(&t3, &t2, &t4, &t2);
   *t3_after_mix5 = t3;
   *t2_after_mix5 = t2;
-  mp2_addsub_2x2x2w(&t4, &t3, &t2);
+  mp2_addsub_2x2x2w(&t4, &t3, &t2, P51_X8);
   *t4_after_addsub2 = t4;
   fp2mix6_2x2x2w(&t5, &t2, &t4, &t1);
   *t5_after_mix6 = t5;

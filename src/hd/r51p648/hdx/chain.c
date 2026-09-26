@@ -1,6 +1,7 @@
 #include <curve.h>
 #include "hd_opt.h"
 #include "fpx.h"
+#include "gluing_dbl.h"
 
 #include <assert.h>
 #ifndef NDEBUG
@@ -206,8 +207,17 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
     vfp2_t kernel_product[THETA_PRODUCT_2X_WORDS];
     theta_point_2x51_t current_null, gluing_I;
     vfp2_t current_dual_products, current_null_products;
-    fp8_t stack_X[HD_OPT_CHAIN_MAX_STACK], stack_Z[HD_OPT_CHAIN_MAX_STACK];
-    fp8_t stack_Xp[HD_OPT_CHAIN_MAX_STACK], stack_Zp[HD_OPT_CHAIN_MAX_STACK];
+    vfp2_t stack_xy[HD_OPT_CHAIN_MAX_STACK], stack_tz[HD_OPT_CHAIN_MAX_STACK];
+    vfp2_t curve_A, one;
+    fp8_t inv3, top_X, top_Z;
+    /* R/3 mod p, R = 2^(51*FP51_LIMBS). */
+    static const uint64_t third[FP51_LIMBS] = {
+        0x2aaaaaaaadc8cULL, 0x5555555555555ULL, 0x2aaaaaaaaaaaaULL,
+        0x7f35555555555ULL, 0x51c68f49e8194ULL, 0x7ba4a94ef01a4ULL,
+        0x49b8f4aa4812dULL, 0x59ee3a0aac588ULL, 0x54619b95f1b1aULL,
+        0x67dea1bd858b6ULL, 0x113892034fa92ULL, 0x54bde6d84d752ULL,
+        0x00006fe733270ULL,
+    };
     fp8_t K8JX, K8JY, K8JZ, K1JX, K1JY, K1JZ;
     uint16_t level_work[HD_OPT_CHAIN_MAX_STACK] = { 0 };
     vfp2_t L;
@@ -224,12 +234,24 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
 
     // The caller owns all RADIX-64 work needed to form xP/yP and affine A_lift.
     // This chain body consumes packed RADIX-51 inputs only.
-    stack_X[0] = *kernel_X;
-    stack_Z[0] = *kernel_Z;
-    xDBL_4x2x1x1w(&stack_Xp[0], &stack_Zp[0], kernel_X, kernel_Z, A24, C24);
+    /* Pack affine seeds as four Jacobian points; each retained slot holds
+     * XY and 0Z, in the same two-vector layout used by the DBLW schedule. */
+    const __m512i xy_re = VSET(6, 14, 4, 12, 2, 10, 0, 8);
+    const __m512i xy_im = VSET(7, 15, 5, 13, 3, 11, 1, 9);
+    const __m512i a_re = VSET(6, 4, 6, 4, 2, 0, 2, 0);
+    const __m512i a_im = VSET(7, 5, 7, 5, 3, 1, 3, 1);
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        stack_xy[0].re.limb[i] = _mm512_permutex2var_epi64(xP->limb[i], xy_re, yP->limb[i]);
+        stack_xy[0].im.limb[i] = _mm512_permutex2var_epi64(xP->limb[i], xy_im, yP->limb[i]);
+        stack_tz[0].re.limb[i] = VSET(0, ONE_51[i], 0, ONE_51[i], 0, ONE_51[i], 0, ONE_51[i]);
+        stack_tz[0].im.limb[i] = VZERO;
+        curve_A.re.limb[i] = VPERMV(a_re, A_lift->limb[i]);
+        curve_A.im.limb[i] = VPERMV(a_im, A_lift->limb[i]);
+        inv3.limb[i] = VSET1(third[i]);
+        one.re.limb[i] = VSET1(ONE_51[i]);
+        one.im.limb[i] = VZERO;
+    }
     level_work[0] = 0;
-    // Build the x-only strategy stack in packed 4x2x1w form.  Each entry also
-    // keeps its adjacent successor stack_Xp/Zp for later y-lifting.
     while (level_sum != e - 1) {
         if (strategy_index >= e + 10 || gluing_stack_len >= HD_OPT_CHAIN_MAX_STACK) {
             return 0;
@@ -239,20 +261,9 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
             return 0;
         }
 
-        stack_X[gluing_stack_len] = stack_X[gluing_stack_len - 1];
-        stack_Z[gluing_stack_len] = stack_Z[gluing_stack_len - 1];
-        stack_Xp[gluing_stack_len] = stack_Xp[gluing_stack_len - 1];
-        stack_Zp[gluing_stack_len] = stack_Zp[gluing_stack_len - 1];
-        for (int j = 0; j < d; j++) {
-            xDBLADD_4x2x1x1w(&stack_X[gluing_stack_len],
-                              &stack_Z[gluing_stack_len],
-                              &stack_Xp[gluing_stack_len],
-                              &stack_Zp[gluing_stack_len],
-                              kernel_X,
-                              kernel_Z,
-                              A24,
-                              C24);
-        }
+        gluing_dblw_iter(&stack_xy[gluing_stack_len], &stack_tz[gluing_stack_len],
+                         &stack_xy[gluing_stack_len - 1], &stack_tz[gluing_stack_len - 1],
+                         &curve_A, &inv3, &one, (unsigned)d);
         level_work[gluing_stack_len] = (uint16_t)d;
         level_sum += d;
         strategy_index++;
@@ -262,6 +273,19 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
         return 0;
     }
     const size_t generic_stack_len = gluing_stack_len - 1;
+    const __m512i jac_x = VSET(15, 7, 13, 5, 11, 3, 9, 1);
+    const __m512i jac_yz = VSET(14, 6, 12, 4, 10, 2, 8, 0);
+    const vfp2_t *top_xy = &stack_xy[generic_stack_len];
+    const vfp2_t *top_tz = &stack_tz[generic_stack_len];
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        K8JX.limb[i] = _mm512_permutex2var_epi64(top_xy->re.limb[i], jac_x, top_xy->im.limb[i]);
+        K8JY.limb[i] = _mm512_permutex2var_epi64(top_xy->re.limb[i], jac_yz, top_xy->im.limb[i]);
+        K8JZ.limb[i] = _mm512_permutex2var_epi64(top_tz->re.limb[i], jac_yz, top_tz->im.limb[i]);
+    }
+    /* Montgomery x-only coordinates of a Jacobian point are (X : Z^2). */
+    top_X = K8JX;
+    fp2_sqr_4x2x1w(&top_Z, &K8JZ);
+
 
 #ifndef NDEBUG
     {
@@ -269,8 +293,8 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
         // order 8, and their [4] images are distinct nonzero points on each E.
         fp8_t X2, Z2, X0, Z0, other_X, other_Z, lhs, rhs;
         const __m512i other_kernel = VSET(3, 2, 1, 0, 7, 6, 5, 4);
-        xDBL_4x2x1x1w(&X2, &Z2, &stack_X[gluing_stack_len - 1],
-                       &stack_Z[gluing_stack_len - 1], A24, C24);
+        xDBL_4x2x1x1w(&X2, &Z2, &top_X,
+                       &top_Z, A24, C24);
         xDBL_4x2x1x1w(&X2, &Z2, &X2, &Z2, A24, C24);
         xDBL_4x2x1x1w(&X0, &Z0, &X2, &Z2, A24, C24);
         fp8_t *coords[] = { &Z2, &Z0, &X0 };
@@ -314,14 +338,14 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
     // Top 8-torsion point: build N, ProductToTheta input, codomain coefficients L, then the
     // first theta null point 0A and the special eval frame I.
     changeofbasis_1x8x1x1w(N,
-                         &stack_X[gluing_stack_len - 1],
-                         &stack_Z[gluing_stack_len - 1],
+                         &top_X,
+                         &top_Z,
                          A24,
                          C24);
 
     theta_chain_product_point_from_4x2x1w(kernel_product,
-                                          &stack_X[gluing_stack_len - 1],
-                                          &stack_Z[gluing_stack_len - 1]);
+                                          &top_X,
+                                          &top_Z);
 #ifndef NDEBUG
     {
         // SQIsign Algorithm 8.38: W1=W2=0 and X1,Y1,X2,Z2 are nonzero.
@@ -444,15 +468,7 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
         gluing_eval_special_2x(&handoff->slots[slot], fixed_eval[slot], &gluing_I, N);
     }
 
-    // Lift the top stack entry once; it is the second argument for ordinary gluing eval.
-    lift_point_from_y_and_next_4x2x1w(&K8JX, &K8JY, &K8JZ,
-                                      xP,
-                                      yP,
-                                      &stack_X[gluing_stack_len - 1],
-                                      &stack_Z[gluing_stack_len - 1],
-                                      &stack_Xp[gluing_stack_len - 1],
-                                      &stack_Zp[gluing_stack_len - 1],
-                                      A_lift);
+    // Reuse the top Jacobian point as the ordinary gluing-evaluation argument.
     for (int i = 0; i < FP51_LIMBS; i++) {
         const __m512i k1_to_both = VSET(7, 6, 5, 4, 7, 6, 5, 4);
 
@@ -472,15 +488,11 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
     for (size_t slot = 0; slot < generic_stack_len; slot++) {
         fp8_t PX, PY, PZ;
 
-        // Lift each remaining x-only stack point and evaluate it through ordinary gluing.
-        lift_point_from_y_and_next_4x2x1w(&PX, &PY, &PZ,
-                                          xP,
-                                          yP,
-                                          &stack_X[slot],
-                                          &stack_Z[slot],
-                                          &stack_Xp[slot],
-                                          &stack_Zp[slot],
-                                          A_lift);
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            PX.limb[i] = _mm512_permutex2var_epi64(stack_xy[slot].re.limb[i], jac_x, stack_xy[slot].im.limb[i]);
+            PY.limb[i] = _mm512_permutex2var_epi64(stack_xy[slot].re.limb[i], jac_yz, stack_xy[slot].im.limb[i]);
+            PZ.limb[i] = _mm512_permutex2var_epi64(stack_tz[slot].re.limb[i], jac_yz, stack_tz[slot].im.limb[i]);
+        }
         gluing_eval_2x(&handoff->slots[HD_OPT_CHAIN_FIXED_SLOTS + slot],
                        &PX,
                        &PY,

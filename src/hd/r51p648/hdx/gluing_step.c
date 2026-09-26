@@ -78,14 +78,14 @@ jac_addcomponents_4x2x1w(fp8_t *U,
     mp_add8x1w(&t4, &t4, &t5);  // t4 = z1^6*y2^2 + y1^2*z2^6 [4p]
     fp_condsub_8x1w(&t4, &t4, P51_X2);          // t4 [2p]
     mp_add8x1w(&t5, &t2, &t3);  // t5 = x1*z2^2 + z1^2*x2 [4p]
-    fp_condsub_8x1w(&t5, &t5, P51_X2);          // t5 [2p]
+
     mp_add8x1w(&t6, &t3, &t3);  // t6 = 2*z1^2*x2 [4p]
-    fp_condsub_8x1w(&t6, &t6, P51_X2);          // t6 [2p]
-    mp_subadd8x1w(&t6, &t5, &t6, P51_X2); // t6 = lambda = x1*z2^2 - z1^2*x2 [4p], consumed by sqr
+
+    mp_subadd8x1w(&t6, &t5, &t6, P51_X2); // (t2+t3)-2*t3+2p<4p; t6 = lambda = x1*z2^2 - z1^2*x2 [4p], consumed by sqr
     fp2_sqr_4x2x1w(&t6, &t6);           // t6 = lambda^2 [2p]
 
     fp2_mul_4x2x1w(&t1, A, &t0);        // t1 = A*(z1*z2)^2 [2p]
-    mp_add8x1w(&t1, &t5, &t1);  // t1 = gamma = A*(z1*z2)^2 + x1*z2^2 + z1^2*x2 [4p]
+    mp_add8x1w(&t1, &t5, &t1);  // t1 = gamma = A*(z1*z2)^2 + x1*z2^2 + z1^2*x2 [6p]
     fp2_mul_4x2x1w(&t1, &t1, &t6);      // t1 = gamma*lambda^2 [2p]
     mp_subadd8x1w(U, &t4, &t1, P51_X2);  // U  = t4 - gamma*lambda^2 [4p]
     fp_condsub_8x1w(U, U, P51_X2);              // U [2p]
@@ -990,8 +990,31 @@ gluing_eval_components_2x(theta_point_2x51_t *out,
         Pm[THETA_PRODUCT_RIGHT].im.limb[i] = VMBLEND(0x55, t1.im.limb[i], t2.im.limb[i]);
     }
 
-    gluing_product_to_theta_2x_lazy(&Up, Pp, N);      // Up [8p] = N*(U+V), consumed by mul.
-    gluing_product_to_theta_2x_lazy(&Um, Pm, N);      // Um [8p] = N*(U-V), consumed by mul.
+    /* The two products have the same fourth coordinate w1*w2.
+     * Apply the adapted column schedule with that contribution shared. */
+    vfp2_t pp, pm, column, term, common;
+    fp2_mul_8x1x1w(&pp, &Pp[THETA_PRODUCT_LEFT], &Pp[THETA_PRODUCT_RIGHT]);
+    fp2_mul_8x1x1w(&pm, &Pm[THETA_PRODUCT_LEFT], &Pm[THETA_PRODUCT_RIGHT]);
+    gluing_broadcast_product_coord_2x(&column, &pp, 0);
+    fp2_mul_8x1x1w(&Up.c, &column, &N[0]);
+    gluing_broadcast_product_coord_2x(&column, &pp, 1);
+    fp2_mul_8x1x1w(&term, &column, &N[1]);
+    mp2_add_8x1x1w(&Up.c, &Up.c, &term);
+    gluing_broadcast_product_coord_2x(&column, &pp, 2);
+    fp2_mul_8x1x1w(&term, &column, &N[2]);
+    mp2_add_8x1x1w(&Up.c, &Up.c, &term);
+    gluing_broadcast_product_coord_2x(&column, &pm, 0);
+    fp2_mul_8x1x1w(&Um.c, &column, &N[0]);
+    gluing_broadcast_product_coord_2x(&column, &pm, 1);
+    fp2_mul_8x1x1w(&term, &column, &N[1]);
+    mp2_add_8x1x1w(&Um.c, &Um.c, &term);
+    gluing_broadcast_product_coord_2x(&column, &pm, 2);
+    fp2_mul_8x1x1w(&term, &column, &N[2]);
+    mp2_add_8x1x1w(&Um.c, &Um.c, &term);
+    gluing_broadcast_product_coord_2x(&column, &pp, 3);
+    fp2_mul_8x1x1w(&common, &column, &N[3]);
+    mp2_add_8x1x1w(&Up.c, &Up.c, &common); // [8p] = N*(U+V)
+    mp2_add_8x1x1w(&Um.c, &Um.c, &common); // [8p] = N*(U-V)
     fp2_mul_8x1x1w(&T.c, &Up.c, &Um.c);              // T = S(N*U)-S(N*V).
 
     // T = H4x2(T), with no cross-talk across the point0 | point1 boundary.

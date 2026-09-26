@@ -85,6 +85,24 @@ static const uint64_t P51_X8[FP51_LIMBS] = {
     0x0000006d7c0ee5a3ULL
 };
 
+/* 12p: one fixed subtraction bias for the wide square interface. */
+static const uint64_t P51_X12[FP51_LIMBS] = {
+    0x0007fffffffffff4ULL,
+    0x0007ffffffffffffULL,
+    0x0007ffffffffffffULL,
+    0x0004a1ffffffffffULL,
+    0x0000791713af3b31ULL,
+    0x0007ad17e8489700ULL,
+    0x00006c982672e4f5ULL,
+    0x000546cb429f509fULL,
+    0x0001f57b7f993cebULL,
+    0x0007c669202f30b3ULL,
+    0x0007d267e15cf243ULL,
+    0x0001ef7d43d1df21ULL,
+    0x000000a43a165875ULL
+};
+
+
 /* R_51 = 2^(51*13) mod p. */
 static const uint64_t R51[FP51_LIMBS] = {
     0x00000000000095a5ULL, 0x0000000000000000ULL, 0x0000000000000000ULL,
@@ -133,7 +151,12 @@ static const uint64_t montRmul51[FP51_SCALAR_WORDS] = {
 
 
 void fp8_mul_product(__m512i z[FP51_PRODUCT_LIMBS], const fp8_t *a, const fp8_t *b);
+/* Carried nonnegative operands <24p: product <576p^2<pR, output <2p.
+ * This includes the wide Fp2 square factors. */
 void fpmul_mont_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
+/* REDC of a nonnegative integer represented by product/subtraction columns.
+ * Columns may be signed: arithmetic carries must be preserved throughout.
+ * Output < T/R+p; callers enforce their required final range. */
 void fp8_rdc(fp8_t *r, const __m512i in[FP51_PRODUCT_LIMBS]);
 void fp8_rdcsgn(fp8_t *r, __m512i z[FP51_PRODUCT_LIMBS]);
 void fp4_product_raw(__m512i z[FP51_PRODUCT_LIMBS],
@@ -148,6 +171,11 @@ __mmask8 mp_sub4x2w(fp4_t *r, const fp4_t *a, const fp4_t *b);
 
 void fp2_add_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 void fp2_sub_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
+/* Main M/S interfaces: carried components <12p; output components <2p.
+ * M: |real product|<144p^2, imaginary product<288p^2.
+ * S: bias 12p, real product<324p^2, imaginary product<288p^2.
+ * Both bounds fit pR. Exact output/input aliasing is supported.
+ * The comparison-only _2rdc/_1rdc entries retain their original contracts. */
 void fp2_mul_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 void fp2_mul_8x1x1w_2rdc(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 void fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a);
@@ -166,10 +194,10 @@ void fp2_sub_2x4x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
 void fp2_mul_2x4x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
 void fp2_sqr_2x4x1w(fp8_t *r, const fp8_t *a);
 
-/* Components <4p with limbs <2^52, including the curve's partial carries.
+/* Components <12p with limbs <2^52, including the curve's partial carries.
  * Output components are fully carried and <2p, with zero padding. Both
- * operations support output/input aliasing. P863 reduces one multiplication
- * input modulo 2p, or corrects the square output, to establish this range.
+ * operations support output/input aliasing. The square uses a single +12p
+ * bias; no input range contraction is required.
  */
 void fp2_mul_2x2x2w(fp4_t *r, const fp4_t *a, const fp4_t *b);
 void fp2_sqr_2x2x2w(fp4_t *r, const fp4_t *a);

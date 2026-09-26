@@ -1005,8 +1005,31 @@ gluing_eval_components_2x(theta_point_2x51_t *out,
         Pm[THETA_PRODUCT_RIGHT].im.limb[i] = VMBLEND(0x55, t1.im.limb[i], t2.im.limb[i]);
     }
 
-    gluing_product_to_theta_2x_lazy(&Up, Pp, N);      // Up [8p] = N*(U+V), consumed by mul.
-    gluing_product_to_theta_2x_lazy(&Um, Pm, N);      // Um [8p] = N*(U-V), consumed by mul.
+    /* The two products have the same fourth coordinate w1*w2.
+     * Apply the adapted column schedule with that contribution shared. */
+    vfp2_t pp, pm, column, term, common;
+    fp2_mul_8x1x1w(&pp, &Pp[THETA_PRODUCT_LEFT], &Pp[THETA_PRODUCT_RIGHT]);
+    fp2_mul_8x1x1w(&pm, &Pm[THETA_PRODUCT_LEFT], &Pm[THETA_PRODUCT_RIGHT]);
+    gluing_broadcast_product_coord_2x(&column, &pp, 0);
+    fp2_mul_8x1x1w(&Up.c, &column, &N[0]);
+    gluing_broadcast_product_coord_2x(&column, &pp, 1);
+    fp2_mul_8x1x1w(&term, &column, &N[1]);
+    mp2_add_8x1x1w(&Up.c, &Up.c, &term);
+    gluing_broadcast_product_coord_2x(&column, &pp, 2);
+    fp2_mul_8x1x1w(&term, &column, &N[2]);
+    mp2_add_8x1x1w(&Up.c, &Up.c, &term);
+    gluing_broadcast_product_coord_2x(&column, &pm, 0);
+    fp2_mul_8x1x1w(&Um.c, &column, &N[0]);
+    gluing_broadcast_product_coord_2x(&column, &pm, 1);
+    fp2_mul_8x1x1w(&term, &column, &N[1]);
+    mp2_add_8x1x1w(&Um.c, &Um.c, &term);
+    gluing_broadcast_product_coord_2x(&column, &pm, 2);
+    fp2_mul_8x1x1w(&term, &column, &N[2]);
+    mp2_add_8x1x1w(&Um.c, &Um.c, &term);
+    gluing_broadcast_product_coord_2x(&column, &pp, 3);
+    fp2_mul_8x1x1w(&common, &column, &N[3]);
+    mp2_add_8x1x1w(&Up.c, &Up.c, &common); // [8p] = N*(U+V)
+    mp2_add_8x1x1w(&Um.c, &Um.c, &common); // [8p] = N*(U-V)
     gluing_vfp2_reduce_lt8p_to_lt4p(&Up.c);
     gluing_vfp2_reduce_lt8p_to_lt4p(&Um.c);
     fp2_mul_8x1x1w(&T.c, &Up.c, &Um.c);              // T = S(N*U)-S(N*V).

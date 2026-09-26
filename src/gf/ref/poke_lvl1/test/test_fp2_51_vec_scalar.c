@@ -606,15 +606,105 @@ check_range_specialized_operations(void)
     return ok;
 }
 
+#if FP51_LIMBS != 17
+/* Catch the old +8p/+4p square bias at x=0, y near 12p, and signed
+ * products of either sign. Compare all layouts with the scalar oracle. */
+static int
+check_wide_operations(void)
+{
+    int ok = 1;
+    for (unsigned edge = 0; edge < 128; edge++) {
+        fp2_vec_t input[2][8], packed[2][2];
+        fp2_t scalar[2][8], expected[8], packed_scalar[2][2];
+        vfp2_t a8[2], r8;
+        fp8_t a4[2], r4;
+        for (int op = 0; op < 2; op++) {
+            for (int lane = 0; lane < 8; lane++) {
+                unsigned kr = (edge + lane + op) % 13;
+                unsigned ki = (3 * edge + 2 * lane + op + 12) % 13;
+                set_packed_boundary(&input[op][lane].re, &scalar[op][lane].re,
+                                    kr, kr == 12 ? -1 : 0);
+                set_packed_boundary(&input[op][lane].im, &scalar[op][lane].im,
+                                    ki, ki == 12 ? -5 : 1);
+                if (edge >= 64) {
+                    r51_set_fp2(&scalar[op][lane], UINT64_C(0x3141592653589793)
+                                + 97 * edge + 13 * lane + op);
+                    r51_fp2_from64(&input[op][lane], &scalar[op][lane]);
+                    for (unsigned j = 0; j < kr % 12; j++)
+                        fp51_add_p_inplace(input[op][lane].re);
+                    for (unsigned j = 0; j < ki % 12; j++)
+                        fp51_add_p_inplace(input[op][lane].im);
+                }
+            }
+            pack_range_case(&a8[op], &a4[op], input[op]);
+            for (int lane = 0; lane < 2; lane++) {
+                packed[op][lane] = input[op][lane];
+                packed_scalar[op][lane] = scalar[op][lane];
+                /* Preserve the value while exercising 52-bit partial carries
+                 * on either side of the packed low/high boundary. */
+                const int limb = FP51_PACKED_WORDS - 1 + (edge & 1);
+                uint64_t *parts[] = {packed[op][lane].re, packed[op][lane].im};
+                for (int c = 0; c < 2; c++) {
+                    if (parts[c][limb + 1]) {
+                        parts[c][limb] += UINT64_C(1) << FP51_RADIX;
+                        parts[c][limb + 1]--;
+                    }
+                }
+            }
+        }
+        for (int square = 0; square < 2; square++) {
+            for (int lane = 0; lane < 8; lane++) {
+                if (square) fp2_sqr(&expected[lane], &scalar[0][lane]);
+                else fp2_mul(&expected[lane], &scalar[0][lane], &scalar[1][lane]);
+            }
+            for (int alias = 0; alias < (square ? 2 : 3); alias++) {
+                r8 = a8[alias == 2]; r4 = a4[alias == 2];
+                if (square) {
+                    fp2_sqr_8x1x1w(&r8, alias ? &r8 : &a8[0]);
+                    fp2_sqr_4x2x1w(&r4, alias ? &r4 : &a4[0]);
+                } else {
+                    fp2_mul_8x1x1w(&r8, alias == 1 ? &r8 : &a8[0], alias == 2 ? &r8 : &a8[1]);
+                    fp2_mul_4x2x1w(&r4, alias == 1 ? &r4 : &a4[0], alias == 2 ? &r4 : &a4[1]);
+                }
+                ok &= check_vector_result(&r8, &r4, expected, "12p-vector");
+            }
+        }
+        ok &= check_packed_case(packed, packed_scalar, "12p-packed-partial");
+        ok &= check_sparse_case(input[0], input[1], scalar[0], scalar[1], "12p-sparse");
+    }
+    return ok;
+}
+#endif
+
+
+static int check_nonnegative_redc_columns(void)
+{
+    __m512i signed_cols[FP51_PRODUCT_LIMBS], carried[FP51_PRODUCT_LIMBS];
+    fp8_t a,b;
+    for (int k=FP51_LIMBS; k<FP51_LIMBS+3; k++) {
+        for(int j=0;j<FP51_PRODUCT_LIMBS;j++) signed_cols[j]=carried[j]=VZERO;
+        /* B^(k+1)-B^k: positive integer, with a negative high column. */
+        signed_cols[k]=VSET1(-1); signed_cols[k+1]=VSET1(1);
+        carried[k]=VSET1(FP51_MASK);
+        fp8_rdc(&a,signed_cols); fp8_rdc(&b,carried);
+        if(memcmp(&a,&b,sizeof a)) { printf("nonnegative REDC signed column failed at %d\n",k);return 0; }
+    }
+    return 1;
+}
+
 int
 main(int argc, char **argv)
 {
     size_t loops = 32;
     size_t mismatches = !check_packed_square_boundaries();
+    mismatches += !check_nonnegative_redc_columns();
     fp2_t a[8], b[8];
 
     mismatches += !check_packed_product_boundaries();
     mismatches += !check_range_specialized_operations();
+#if FP51_LIMBS != 17
+    mismatches += !check_wide_operations();
+#endif
 
     if (argc > 1) {
         loops = (size_t)strtoul(argv[1], NULL, 10);

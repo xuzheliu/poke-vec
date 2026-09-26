@@ -4497,6 +4497,56 @@ hd_generic_correctness(void)
         if (!compare_theta("generic_codomain_8torsion1x4x2x1w_cached", codomain_got, codomain_ref, 2)) {
             return 1;
         }
+
+        // Both input and cache may share the output storage.
+        C8 = T8;
+        theta_codomain_8torsion_1x8x1x1w(&C8, &C8, &D8.c, 0, bool2);
+        unpack_2x(codomain_got, &C8);
+        if (!compare_theta("codomain_cached_alias_T", codomain_got, codomain_ref, 2)) {
+            return 1;
+        }
+        C8 = D8;
+        theta_codomain_8torsion_1x8x1x1w(&C8, &T8, &C8.c, 0, bool2);
+        unpack_2x(codomain_got, &C8);
+        if (!compare_theta("codomain_cached_alias_D", codomain_got, codomain_ref, 2)) {
+            return 1;
+        }
+        if (!bool2 &&
+            (!check_fp8_51_lt2p_local("codomain_cached re", &C8.c.re) ||
+             !check_fp8_51_lt2p_local("codomain_cached im", &C8.c.im))) {
+            return 1;
+        }
+        // Equivalent cache representatives in [p,2p), with carried limbs.
+        fp8_t pvec;
+        C8 = D8;
+        fp_condsub_8x1w(&C8.c.re, &C8.c.re, P51);
+        fp_condsub_8x1w(&C8.c.im, &C8.c.im, P51);
+        for (int limb = 0; limb < FP51_LIMBS; limb++) {
+            pvec.limb[limb] = VSET1(P51[limb]);
+        }
+        mp_add8x1w(&C8.c.re, &C8.c.re, &pvec);
+        mp_add8x1w(&C8.c.im, &C8.c.im, &pvec);
+        theta_codomain_8torsion_1x8x1x1w(&C8, &T8, &C8.c, 0, bool2);
+        unpack_2x(codomain_got, &C8);
+        if (!compare_theta("codomain_cached_lazy_D", codomain_got, codomain_ref, 2)) {
+            return 1;
+        }
+        if (!bool2 &&
+            (!check_fp8_51_lt2p_local("codomain_cached_lazy re", &C8.c.re) ||
+             !check_fp8_51_lt2p_local("codomain_cached_lazy im", &C8.c.im))) {
+            return 1;
+        }
+        // Only cache lanes 7..4 are meaningful; change the unused half.
+        C8 = D8;
+        for (int limb = 0; limb < FP51_LIMBS; limb++) {
+            C8.c.re.limb[limb] = VMBLEND(0x0f, C8.c.re.limb[limb], T8.c.re.limb[limb]);
+            C8.c.im.limb[limb] = VMBLEND(0x0f, C8.c.im.limb[limb], T8.c.im.limb[limb]);
+        }
+        theta_codomain_8torsion_1x8x1x1w(&C8, &T8, &C8.c, 0, bool2);
+        unpack_2x(codomain_got, &C8);
+        if (!compare_theta("codomain_cached_unused_lanes", codomain_got, codomain_ref, 2)) {
+            return 1;
+        }
     }
 
     for (int batch = 0; batch < 4; batch++) {

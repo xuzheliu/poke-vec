@@ -46,6 +46,10 @@ function(poke_add_hd_vector_tests)
     target_compile_definitions(${HD_BENCH_TARGET} PRIVATE HD_TEST_BENCH=1)
 
     if(HD_TEST_RADIX51_SCHEDULES)
+        target_sources(${HD_CORRECTNESS_TARGET} PRIVATE
+            ${HD_VECTOR_TESTS_DIR}/gluing-dbl-dispatch.c)
+        target_compile_definitions(${HD_CORRECTNESS_TARGET} PRIVATE HD_HAS_DBLW=1)
+        target_link_options(${HD_CORRECTNESS_TARGET} PRIVATE "-Wl,--wrap=gluing_dblw_iter")
         set(HD_SCHEDULE_TARGET hd-sqisign-schedule_${HD_TEST_VARIANT})
         add_executable(${HD_SCHEDULE_TARGET}
             ${HD_VECTOR_TESTS_DIR}/sqisign-schedule-test.c

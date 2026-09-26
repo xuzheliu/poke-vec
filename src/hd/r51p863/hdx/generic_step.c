@@ -487,42 +487,51 @@ theta_codomain_8torsion_1x8x1x1w(theta_point_2x51_t *out,
     assert(!splittingdection(&V));
 #endif
 
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        // A = r1 | r2 | r1 | r2 | s3 | s4 | r2 | r1
-        A.re.limb[i] = VPERMV(idxA, V.c.re.limb[i]);
-        A.im.limb[i] = VPERMV(idxA, V.c.im.limb[i]);
-        // B = s2 | s1 | s2 | s1 | s4 | s3 | s1 | s2
-        B.re.limb[i] = VPERMV(idxB, V.c.re.limb[i]);
-        B.im.limb[i] = VPERMV(idxB, V.c.im.limb[i]);
-        // K = s1 | s2 | s3 | s4 | r2 | r1 | s4 | s3
-        K.re.limb[i] = VPERMV(idxK, V.c.re.limb[i]);
-        K.im.limb[i] = VPERMV(idxK, V.c.im.limb[i]);
-    }
-    fp2_mul_8x1x1w(&L, &A, &B);                       // L = r1s2 | r2s1 | r1s2 | r2s1 | s3s4 | s3s4 | r2s1 | r1s2
-    fp2_mullazy_8x1x1w(&M, &L, &K);                       // M = B.x | B.y | B.z | B.t | I.x | I.y | I.z | I.t
-
     if (!bool1 && domain_dual_products != 0) {
-        vfp2_t B0, D, cached;
+        const __m512i idxR = VSET(7, 6, 7, 6, 3, 2, 1, 0);
+        const __m512i idxS = VSET(3, 2, 1, 0, 3, 2, 1, 0);
         const __m512i high_to_low = VSET(7, 6, 5, 4, 7, 6, 5, 4);
 
+        // First M8: high q=(r1s2,r2s1,r1s2,r2s1), low u=s*D.
         for (int i = 0; i < FP51_LIMBS; i++) {
-            // B0 = B.x | B.y | B.z | B.t | B.x | B.y | B.z | B.t
-            B0.re.limb[i] = VPERMV(high_to_low, M.re.limb[i]);
-            B0.im.limb[i] = VPERMV(high_to_low, M.im.limb[i]);
-            // D = YZT0 | XZT0 | XYT0 | XYZ0 | YZT0 | XZT0 | XYT0 | XYZ0
-            D.re.limb[i] = VPERMV(high_to_low, domain_dual_products->re.limb[i]);
-            D.im.limb[i] = VPERMV(high_to_low, domain_dual_products->im.limb[i]);
+            A.re.limb[i] = VPERMV(idxR, V.c.re.limb[i]);
+            A.im.limb[i] = VPERMV(idxR, V.c.im.limb[i]);
+            B.re.limb[i] = VMBLEND(0x0f, VPERMV(idxB, V.c.re.limb[i]),
+                                   VPERMV(high_to_low, domain_dual_products->re.limb[i]));
+            B.im.limb[i] = VMBLEND(0x0f, VPERMV(idxB, V.c.im.limb[i]),
+                                   VPERMV(high_to_low, domain_dual_products->im.limb[i]));
+            K.re.limb[i] = VPERMV(idxS, V.c.re.limb[i]);
+            K.im.limb[i] = VPERMV(idxS, V.c.im.limb[i]);
         }
-        fp2_mullazy_8x1x1w(&cached, &B0, &D);             // cached = B * domain dual products
+        // V<4p, D<2p: mixed 4x4 and 4x2 inputs require the 2p correction.
+        fp2_mul_8x1x1w(&L, &A, &B);                 // q | u, both <2p
+
+        // Second M8: (q | q) * (s | u) = B | B*D.
         for (int i = 0; i < FP51_LIMBS; i++) {
-            // Keep the codomain in lanes 7..4 and replace only I in lanes 3..0.
-            M.re.limb[i] = VMBLEND(0x0f, M.re.limb[i], cached.re.limb[i]);
-            M.im.limb[i] = VMBLEND(0x0f, M.im.limb[i], cached.im.limb[i]);
+            K.re.limb[i] = VMBLEND(0x0f, K.re.limb[i], L.re.limb[i]);
+            K.im.limb[i] = VMBLEND(0x0f, K.im.limb[i], L.im.limb[i]);
+            L.re.limb[i] = VPERMV(high_to_low, L.re.limb[i]);
+            L.im.limb[i] = VPERMV(high_to_low, L.im.limb[i]);
         }
+    } else {
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            // A = r1 | r2 | r1 | r2 | s3 | s4 | r2 | r1
+            A.re.limb[i] = VPERMV(idxA, V.c.re.limb[i]);
+            A.im.limb[i] = VPERMV(idxA, V.c.im.limb[i]);
+            // B = s2 | s1 | s2 | s1 | s4 | s3 | s1 | s2
+            B.re.limb[i] = VPERMV(idxB, V.c.re.limb[i]);
+            B.im.limb[i] = VPERMV(idxB, V.c.im.limb[i]);
+            // K = s1 | s2 | s3 | s4 | r2 | r1 | s4 | s3
+            K.re.limb[i] = VPERMV(idxK, V.c.re.limb[i]);
+            K.im.limb[i] = VPERMV(idxK, V.c.im.limb[i]);
+        }
+        fp2_mul_8x1x1w(&L, &A, &B);                       // L = r1s2 | r2s1 | r1s2 | r2s1 | s3s4 | s3s4 | r2s1 | r1s2
     }
+    // L<2p, K<4p (cached low half <2p): AB<=8, lazy output <2p.
+    fp2_mullazy_8x1x1w(&M, &L, &K);                     // B | I
 
     if (bool2) {
-        theta_lazy_hadamard_high_8x1x1w(&out->c, &M); // out = H(B) [4p] | I
+        theta_lazy_hadamard_high_8x1x1w(&out->c, &M); // out = H(B) <8p | I <2p
     } else {
         out->c = M;                                   // out = B | I
     }

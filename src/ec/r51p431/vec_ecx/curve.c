@@ -1554,15 +1554,16 @@ xDBLMUL_1x4x2x1w(ec_point_51t *S,
         fp2_vec_select(&xD2, &pack->XD2[0], &pack->XD2[1],
                       (uint32_t)0 - (uint32_t)(sd2 & 1u));
 
+        // Loop state: X<4p, Z<6p; selected H2 forms are <12p.
         // M0_L_h = S0- | S0+ | S0- | S0+; M0_R_h = S1+ | S1- | T+ | T-.
         for (int i = 0; i < FP51_LIMBS; i++) {
             M0_L_pair.limb[i] = VPERM(M0_L.limb[i], 0x4e);
             M0_R_pair.limb[i] = VPERM(M0_R.limb[i], 0x4e);
         }
-        mp_add8x1w(&L_plus, &M0_L, &M0_L_pair);       // L_plus [8p], consumed by M0
-        mp_subadd8x1w(&L_minus, &M0_L, &M0_L_pair, P51_X4);    // L_minus [8p], consumed by M0
-        mp_add8x1w(&R_plus, &M0_R, &M0_R_pair);       // R_plus [8p], consumed by M0
-        mp_subadd8x1w(&R_minus, &M0_R, &M0_R_pair, P51_X4);    // R_minus [8p], consumed by M0
+        mp_add8x1w(&L_plus, &M0_L, &M0_L_pair);       // L_plus [10p], consumed by M0
+        mp_subadd8x1w(&L_minus, &M0_L, &M0_L_pair, P51_X8);    // selected L_minus [12p], consumed by M0
+        mp_add8x1w(&R_plus, &M0_R, &M0_R_pair);       // R_plus [10p], consumed by M0
+        mp_subadd8x1w(&R_minus, &M0_R, &M0_R_pair, P51_X8);    // selected R_minus [12p], consumed by M0
         for (int i = 0; i < FP51_LIMBS; i++) {
             R_minus_pair.limb[i] = VPERM(R_minus.limb[i], 0x4e);
             M0_L_h.limb[i] = VMBLEND(slot1_slot3, L_minus.limb[i], L_plus.limb[i]);
@@ -1634,7 +1635,6 @@ xDBLMUL_1x4x2x1w(ec_point_51t *S,
             F_pair.limb[i] = VPERM(F.limb[i], 0x4e);
         }
         mp_add8x1w(&DBL_Z_pair, &F_twice, &F_pair);   // DBL_Z_pair [6p]
-        fp_condsub_8x1w(&DBL_Z_pair, &DBL_Z_pair, P51_X4);            // DBL_Z_pair [4p]
 
         for (int i = 0; i < FP51_LIMBS; i++) {
             DBL_X.limb[i] = VPERMV(slot2_idx, DBL_X_pair.limb[i]);
@@ -1911,6 +1911,7 @@ xDBLMUL_2x4x1x1w(ec_point_51t S[2],
 
         // Each half-lane follows the 1x4 schedule; qmask and next_mask apply
         // the public recoding choices separately to the upper and lower groups.
+        // Loop state: X<4p, Z<6p; selected H2 forms are <12p.
         // M0_L_h = S0- | S0+ duplicated; M0_R_h = S1+ | S1- and T+ | T-.
         for (int i = 0; i < FP51_LIMBS; i++) {
             M0_L_pair.re.limb[i] = VPERMV(pair_idx, M0_L.re.limb[i]);
@@ -1918,10 +1919,12 @@ xDBLMUL_2x4x1x1w(ec_point_51t S[2],
             M0_R_pair.re.limb[i] = VPERMV(pair_idx, M0_R.re.limb[i]);
             M0_R_pair.im.limb[i] = VPERMV(pair_idx, M0_R.im.limb[i]);
         }
-        mp2_add_8x1x1w(&L_plus, &M0_L, &M0_L_pair);       // L_plus [8p], consumed by M0
-        mp2_subadd4p_8x1x1w(&L_minus, &M0_L, &M0_L_pair);    // L_minus [8p], consumed by M0
-        mp2_add_8x1x1w(&R_plus, &M0_R, &M0_R_pair);       // R_plus [8p], consumed by M0
-        mp2_subadd4p_8x1x1w(&R_minus, &M0_R, &M0_R_pair);    // R_minus [8p], consumed by M0
+        mp2_add_8x1x1w(&L_plus, &M0_L, &M0_L_pair);       // L_plus [10p], consumed by M0
+        mp_subadd8x1w(&L_minus.re, &M0_L.re, &M0_L_pair.re, P51_X8);
+        mp_subadd8x1w(&L_minus.im, &M0_L.im, &M0_L_pair.im, P51_X8);    // selected L_minus [12p], consumed by M0
+        mp2_add_8x1x1w(&R_plus, &M0_R, &M0_R_pair);       // R_plus [10p], consumed by M0
+        mp_subadd8x1w(&R_minus.re, &M0_R.re, &M0_R_pair.re, P51_X8);
+        mp_subadd8x1w(&R_minus.im, &M0_R.im, &M0_R_pair.im, P51_X8);    // selected R_minus [12p], consumed by M0
         for (int i = 0; i < FP51_LIMBS; i++) {
             R_minus_pair.re.limb[i] = VPERMV(pair_idx, R_minus.re.limb[i]);
             R_minus_pair.im.limb[i] = VPERMV(pair_idx, R_minus.im.limb[i]);
@@ -2016,8 +2019,7 @@ xDBLMUL_2x4x1x1w(ec_point_51t S[2],
             F_pair.im.limb[i] = VPERMV(pair_idx, F.im.limb[i]);
         }
         mp2_add_8x1x1w(&DBL_Z_pair, &F_twice, &F_pair);   // DBL_Z_pair [6p]
-        fp_condsub_8x1w(&DBL_Z_pair.re, &DBL_Z_pair.re, P51_X4);
-        fp_condsub_8x1w(&DBL_Z_pair.im, &DBL_Z_pair.im, P51_X4);      // DBL_Z_pair [4p]
+
         for (int i = 0; i < FP51_LIMBS; i++) {
             DBL_X.re.limb[i] = VPERMV(dbl_idx, DBL_X_pair.re.limb[i]);
             DBL_X.im.limb[i] = VPERMV(dbl_idx, DBL_X_pair.im.limb[i]);

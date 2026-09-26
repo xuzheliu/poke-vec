@@ -15,12 +15,14 @@ add_subdirectory(${HD_REF_DIR}/${SVARIANT} ${CMAKE_CURRENT_BINARY_DIR}/${SVARIAN
 
 target_sources(${LIB_HD_${SVARIANT_UPPER}} PRIVATE
     ${HDX_OPT_DIR}/chain.c
+        ${PROJECT_SOURCE_DIR}/src/hd/vec/gluing_dbl.c
     ${HDX_OPT_DIR}/generic_step.c
     ${HDX_OPT_DIR}/gluing_step.c
     ${HDX_OPT_DIR}/spiliting_step.c
 )
 target_include_directories(${LIB_HD_${SVARIANT_UPPER}} PRIVATE
-    ${INC_HD_OPT}
+    ${PROJECT_SOURCE_DIR}/src/hd/vec
+        ${INC_HD_OPT}
     ${INC_EC_VEC}
     ${INC_GF_R51_OPT}
     ${INC_GF_OPT}

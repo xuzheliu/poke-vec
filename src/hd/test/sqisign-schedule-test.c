@@ -1,3 +1,4 @@
+#include "../vec/gluing_dbl.h"
 #include <bench.h>
 #include <curve.h>
 #include <ec_params.h>
@@ -292,10 +293,12 @@ check_doubling(const fixture_t *fixture)
 {
     const unsigned counts[] = { 0, 1, 2, 3, 7, 31 };
     const double_iter_fn methods[] = {
-        VectorizedBatchedDBLIter, VectorizedBatchedDBLWIter, VectorizedBatchedDoubleIter
+        VectorizedBatchedDBLIter, VectorizedBatchedDBLWIter, VectorizedBatchedDoubleIter,
+        gluing_dblw_iter
     };
     const char *names[] = {
-        "VectorizedBatchedDBLIter", "VectorizedBatchedDBLWIter", "VectorizedBatchedDoubleIter"
+        "VectorizedBatchedDBLIter", "VectorizedBatchedDBLWIter", "VectorizedBatchedDoubleIter",
+        "production gluing_dblw_iter"
     };
     for (unsigned scenario = 0; scenario < 12; scenario++) {
         const unsigned scale = scenario < 3 ? scenario : 1;
@@ -693,11 +696,13 @@ static int
 check_stack(const stack_job_t *job)
 {
     const double_iter_fn methods[] = {
-        NULL, VectorizedBatchedDBLIter, VectorizedBatchedDBLWIter, VectorizedBatchedDoubleIter
+        NULL, VectorizedBatchedDBLIter, VectorizedBatchedDBLWIter, VectorizedBatchedDoubleIter,
+        gluing_dblw_iter
     };
     const char *names[] = {
         "POKE xDBLADD+lift", "VectorizedBatchedDBLIter stack",
-        "VectorizedBatchedDBLWIter stack", "VectorizedBatchedDoubleIter stack"
+        "VectorizedBatchedDBLWIter stack", "VectorizedBatchedDoubleIter stack",
+        "production gluing_dblw_iter stack"
     };
     packed_jacobian_t output[STACK_CAPACITY];
     for (size_t method = 0; method < sizeof(methods) / sizeof(methods[0]); method++) {

@@ -9,18 +9,18 @@
 #include "fp2.h"
 #include "fpx.h"
 
-// INPUT  a = < H | G | F | E | D | C | B | A >                              all in [0, 2p)
-// OUTPUT r = < H+G | H-G+2p | F+E | F-E+2p | D+C | D-C+2p | B+A | B-A+2p >  all in [0, 4p)
-static void mp_hadamard_8x1w(fp8_t *r, const fp8_t *a)
+// Each X/Z pair has X<4p, Z<6p at the loop boundary.
+// +8p gives X+Z<10p and X-Z+8p<12p; fresh-product pairs use +2p.
+static void mp_hadamard_8x1w(fp8_t *r, const fp8_t *a, const uint64_t bias[FP51_LIMBS])
 {
   __m512i a0 = a->limb[0], a1 = a->limb[1], a2 = a->limb[2], a3 = a->limb[3], a4 = a->limb[4];
   __m512i a5 = a->limb[5], a6 = a->limb[6], a7 = a->limb[7], a8 = a->limb[8];
   __m512i r0, r1, r2, r3, r4, r5, r6, r7, r8;
   __m512i t0, t1, t2, t3, t4, t5, t6, t7, t8;
-  // Add 2p on subtraction lanes because lazy fp2 mul/sqr outputs are [0, 2p).
-  const __m512i vp0 = VSET1(P51_X2[0]), vp1 = VSET1(P51_X2[1]), vp2 = VSET1(P51_X2[2]);
-  const __m512i vp3 = VSET1(P51_X2[3]), vp4 = VSET1(P51_X2[4]), vp5 = VSET1(P51_X2[5]);
-  const __m512i vp6 = VSET1(P51_X2[6]), vp7 = VSET1(P51_X2[7]), vp8 = VSET1(P51_X2[8]);
+  // The loop boundary uses +8p for X<4p, Z<6p; fresh products use +bias.
+  const __m512i vp0 = VSET1(bias[0]), vp1 = VSET1(bias[1]), vp2 = VSET1(bias[2]);
+  const __m512i vp3 = VSET1(bias[3]), vp4 = VSET1(bias[4]), vp5 = VSET1(bias[5]);
+  const __m512i vp6 = VSET1(bias[6]), vp7 = VSET1(bias[7]), vp8 = VSET1(bias[8]);
   const __m512i fp51_mask = VSET1(FP51_MASK);
 
   // t = < Z | X | Z | X | Z | X | Z | X >
@@ -30,21 +30,21 @@ static void mp_hadamard_8x1w(fp8_t *r, const fp8_t *a)
   t6 = VSHUF(a6, 0x4E); t7 = VSHUF(a7, 0x4E);
   t8 = VSHUF(a8, 0x4E);
 
-  // r = < X | 2p | X | 2p | X | 2p | X | 2p >
+  // r = < X | bias | X | bias | X | bias | X | bias >
   r0 = VMBLEND(0x55, a0, vp0); r1 = VMBLEND(0x55, a1, vp1);
   r2 = VMBLEND(0x55, a2, vp2); r3 = VMBLEND(0x55, a3, vp3);
   r4 = VMBLEND(0x55, a4, vp4); r5 = VMBLEND(0x55, a5, vp5);
   r6 = VMBLEND(0x55, a6, vp6); r7 = VMBLEND(0x55, a7, vp7);
   r8 = VMBLEND(0x55, a8, vp8);
 
-  // r = < X+Z | X+2p | X+Z | X+2p | X+Z | X+2p | X+Z | X+2p >
+  // r = < X+Z | X+bias | X+Z | X+bias | X+Z | X+bias | X+Z | X+bias >
   r0 = VADD(r0, t0); r1 = VADD(r1, t1);
   r2 = VADD(r2, t2); r3 = VADD(r3, t3);
   r4 = VADD(r4, t4); r5 = VADD(r5, t5);
   r6 = VADD(r6, t6); r7 = VADD(r7, t7);
   r8 = VADD(r8, t8);
 
-  // r = < X+Z | X+2p-Z | X+Z | X+2p-Z | X+Z | X+2p-Z | X+Z | X+2p-Z >
+  // r = < X+Z | X+bias-Z | X+Z | X+bias-Z | X+Z | X+bias-Z | X+Z | X+bias-Z >
   r0 = VMSUB(r0, 0x55, r0, a0); r1 = VMSUB(r1, 0x55, r1, a1);
   r2 = VMSUB(r2, 0x55, r2, a2); r3 = VMSUB(r3, 0x55, r3, a3);
   r4 = VMSUB(r4, 0x55, r4, a4); r5 = VMSUB(r5, 0x55, r5, a5);
@@ -80,17 +80,17 @@ static void CDBL2CADD_2x4x1x1w(vfp2_t *sq1, vfp2_t *F,
   vfp2_t sq1_in, final_l, final_r;
 
   {
-      mp_hadamard_8x1w(&left.re, &left_raw->re);
-      mp_hadamard_8x1w(&left.im, &left_raw->im);
+      mp_hadamard_8x1w(&left.re, &left_raw->re, P51_X8);
+      mp_hadamard_8x1w(&left.im, &left_raw->im, P51_X8);
   }
   {
-      mp_hadamard_8x1w(&right.re, &right_raw->re);
-      mp_hadamard_8x1w(&right.im, &right_raw->im);
+      mp_hadamard_8x1w(&right.re, &right_raw->re, P51_X8);
+      mp_hadamard_8x1w(&right.im, &right_raw->im, P51_X8);
   }
   for (int i = 0; i < FP51_LIMBS; i++) {
     left.re.limb[i] = VPERM(left.re.limb[i], 0xb1);
     left.im.limb[i] = VPERM(left.im.limb[i], 0xb1);
-  }                                                    // left/right = round input Hadamards [4p]
+  }                                                    // left/right = round input Hadamards [12p]
 
   fp2_mul_8x1x1w(&c, &left, &right);                   // c = pairwise product terms [2p]
 
@@ -188,13 +188,13 @@ static void cubical_dblterms_8x1w(vfp2_t *dX, vfp2_t *dZ, const vfp2_t *sq1, con
     t1.re.limb[i] = VPERM(sq1->re.limb[i], 0xb1);    // t1 = pair reverse(sq1)
     t1.im.limb[i] = VPERM(sq1->im.limb[i], 0xb1);
   }
-  fp2_sub_8x1x1w(dX, sq1, &t1);                      // dX = sq1 - t1
+  mp2_subadd2p_8x1x1w(dX, sq1, &t1);                      // dX = sq1 - t1 + 2p <4p
   for (int i = 0; i < FP51_LIMBS; i++) {
     t2.re.limb[i] = VPERM(F->re.limb[i], 0xb1);      // t2 = pair reverse(F)
     t2.im.limb[i] = VPERM(F->im.limb[i], 0xb1);
   }
-  fp2_add_8x1x1w(&t3, F, F);                         // t3 = 2F
-  fp2_add_8x1x1w(dZ, &t3, &t2);                      // dZ = 2F + t2
+  mp2_add_8x1x1w(&t3, F, F);                         // t3 = 2F <4p
+  mp2_add_8x1x1w(dZ, &t3, &t2);                      // dZ = 2F + t2 <6p
   // Keep the natural vector cDBL writeback, which is 4 times the scalar
   // cubicalDBL representative. Pairing callers compare this exact form against
   // biext_ladder_qq4_reference; the final Weil ratio is insensitive to this
@@ -263,12 +263,12 @@ static void CDBL2CADD_fused_2x4x1x1w(vfp2_t *state_l_next,
   // left_h  = < S0-, S0+, S0-, S0+ | S0'-, S0'+, S0'-, S0'+ >
   // right_h = < S1+, S1-, T+, T- | S1'+, S1'-, T'+, T'- >
   {
-      mp_hadamard_8x1w(&left_h.re, &state_l->re);
-      mp_hadamard_8x1w(&left_h.im, &state_l->im);
+      mp_hadamard_8x1w(&left_h.re, &state_l->re, P51_X8);
+      mp_hadamard_8x1w(&left_h.im, &state_l->im, P51_X8);
   }
   {
-      mp_hadamard_8x1w(&right_h.re, &state_r->re);
-      mp_hadamard_8x1w(&right_h.im, &state_r->im);
+      mp_hadamard_8x1w(&right_h.re, &state_r->re, P51_X8);
+      mp_hadamard_8x1w(&right_h.im, &state_r->im, P51_X8);
   }
   for (int i = 0; i < FP51_LIMBS; i++) {
     left_h.re.limb[i] = VPERM(left_h.re.limb[i], 0xb1);
@@ -334,14 +334,12 @@ static void CDBL2CADD_fused_2x4x1x1w(vfp2_t *state_l_next,
   for (int i = 0; i < FP51_LIMBS; i++) {
     d1_pair.limb[i] = VPERM(d1.limb[i], 0x4e);
   }
-  fp2_sub_4x2x1w(&dbl_x_pair, &d1, &d1_pair);       // sigma^2 - eps^2 in slots 0 and 2 [2p]
+  mp_subadd8x1w(&dbl_x_pair, &d1, &d1_pair, P51_X2);       // sigma^2 - eps^2 in slots 0 and 2 [4p]
   mp_add8x1w(&dbl_m_twice, &dbl_m, &dbl_m); // 2*se | 2*ae2 [4p]
   for (int i = 0; i < FP51_LIMBS; i++) {
     dbl_m_pair.limb[i] = VPERM(dbl_m.limb[i], 0x4e);
   }
   mp_add8x1w(&dbl_z_pair, &dbl_m_twice, &dbl_m_pair); // 2*se + ae2 in slots 0 and 2 [6p]
-  fp_condsub_8x1w(&dbl_z_pair, &dbl_z_pair, P51_X4);
-  fp_condsub_8x1w(&dbl_z_pair, &dbl_z_pair, P51_X2);
 
   for (int i = 0; i < FP51_LIMBS; i++) {
     const __m512i dbl_x_re = VPERMV(dbl_re_idx, dbl_x_pair.limb[i]);
@@ -394,12 +392,12 @@ static void CDBL2CADD_mixed_2x4x1x1w(vfp2_t *state_l_next,
   fp8_t secondary_plus, secondary_diff, secondary_diff_pair, secondary_pm, secondary_squares;
 
   {
-      mp_hadamard_8x1w(&left_h.re, &state_l->re);
-      mp_hadamard_8x1w(&left_h.im, &state_l->im);
+      mp_hadamard_8x1w(&left_h.re, &state_l->re, P51_X8);
+      mp_hadamard_8x1w(&left_h.im, &state_l->im, P51_X8);
   }          // S0+ | S0- pairs [4p]
   {
-      mp_hadamard_8x1w(&right_h.re, &state_r->re);
-      mp_hadamard_8x1w(&right_h.im, &state_r->im);
+      mp_hadamard_8x1w(&right_h.re, &state_r->re, P51_X8);
+      mp_hadamard_8x1w(&right_h.im, &state_r->im, P51_X8);
   }         // S1+ | S1- | T+ | T- pairs [4p]
 
   for (int i = 0; i < FP51_LIMBS; i++) {
@@ -435,8 +433,8 @@ static void CDBL2CADD_mixed_2x4x1x1w(vfp2_t *state_l_next,
   }                                                 // S1- | S1+ | S0+ | S0- for both ladders [4p]
   fp2_mul_8x1x1w(&mixed_products, &mixed_l, &mixed_r);
   {
-      mp_hadamard_8x1w(&mixed_pm.re, &mixed_products.re);
-      mp_hadamard_8x1w(&mixed_pm.im, &mixed_products.im);
+      mp_hadamard_8x1w(&mixed_pm.re, &mixed_products.re, P51_X2);
+      mp_hadamard_8x1w(&mixed_pm.im, &mixed_products.im, P51_X2);
   } // primary plus/minus | sigma/eps [4p]
   fp2_sqr_8x1x1w(&mixed_squares, &mixed_pm);       // primary squares | sigma^2/eps^2 [2p]
 
@@ -470,9 +468,9 @@ static void CDBL2CADD_mixed_2x4x1x1w(vfp2_t *state_l_next,
     right_pair.re.limb[i] = VPERM(mixed_squares.re.limb[i], 0xb1);
     right_pair.im.limb[i] = VPERM(mixed_squares.im.limb[i], 0xb1);
   }
-  fp2_sub_8x1x1w(&dbl_x_pair, &mixed_squares, &right_pair); // sigma^2 - eps^2 in lanes 5 and 1 [2p]
-  fp2_add_8x1x1w(&dbl_m_twice, &final_products, &final_products);
-  fp2_add_8x1x1w(&dbl_z_pair, &dbl_m_twice, &final_pair);   // 2*sigma*eps + A*eps^2 in lanes 5 and 1 [2p]
+  mp2_subadd2p_8x1x1w(&dbl_x_pair, &mixed_squares, &right_pair); // sigma^2 - eps^2 in lanes 5 and 1 [4p]
+  mp2_add_8x1x1w(&dbl_m_twice, &final_products, &final_products);
+  mp2_add_8x1x1w(&dbl_z_pair, &dbl_m_twice, &final_pair);   // 2*sigma*eps + A*eps^2 in lanes 5 and 1 [6p]
 
   for (int i = 0; i < FP51_LIMBS; i++) {
     __m512i dbl_x_re = VPERMV(dbl_idx, dbl_x_pair.re.limb[i]);
@@ -588,6 +586,16 @@ void cubical_ladder2x_2x4x1x1w(ec_point_51t *QnP,
   }
 
   // Final packed lanes hold Q-nP/nP and P-nQ/nQ in state_r/state_l respectively.
+  // Restore the public <2p boundary once, after all ladder rounds.
+  fp_condsub_8x1w(&state_l.re, &state_l.re, P51_X4);
+  fp_condsub_8x1w(&state_l.re, &state_l.re, P51_X2);
+  fp_condsub_8x1w(&state_l.im, &state_l.im, P51_X4);
+  fp_condsub_8x1w(&state_l.im, &state_l.im, P51_X2);
+  fp_condsub_8x1w(&state_r.re, &state_r.re, P51_X4);
+  fp_condsub_8x1w(&state_r.re, &state_r.re, P51_X2);
+  fp_condsub_8x1w(&state_r.im, &state_r.im, P51_X4);
+  fp_condsub_8x1w(&state_r.im, &state_r.im, P51_X2);
+
   get_channel_8x1w(QnP->X.re, &state_r.re, 5);
   get_channel_8x1w(QnP->X.im, &state_r.im, 5);
   get_channel_8x1w(QnP->Z.re, &state_r.re, 4);
@@ -695,6 +703,16 @@ void cubical_ladder2x_fused_2x4x1x1w(ec_point_51t *QnP,
     }
   }
 
+  // Restore the public <2p boundary once, after all ladder rounds.
+  fp_condsub_8x1w(&state_l.re, &state_l.re, P51_X4);
+  fp_condsub_8x1w(&state_l.re, &state_l.re, P51_X2);
+  fp_condsub_8x1w(&state_l.im, &state_l.im, P51_X4);
+  fp_condsub_8x1w(&state_l.im, &state_l.im, P51_X2);
+  fp_condsub_8x1w(&state_r.re, &state_r.re, P51_X4);
+  fp_condsub_8x1w(&state_r.re, &state_r.re, P51_X2);
+  fp_condsub_8x1w(&state_r.im, &state_r.im, P51_X4);
+  fp_condsub_8x1w(&state_r.im, &state_r.im, P51_X2);
+
   get_channel_8x1w(QnP->X.re, &state_r.re, 5);
   get_channel_8x1w(QnP->X.im, &state_r.im, 5);
   get_channel_8x1w(QnP->Z.re, &state_r.re, 4);
@@ -801,6 +819,16 @@ void cubical_ladder2x_mixed_2x4x1x1w(ec_point_51t *QnP,
       state_r.im.limb[i] = VMMOV(state_r.im.limb[i], r_mask, old_l.im.limb[i]);
     }
   }
+
+  // Restore the public <2p boundary once, after all ladder rounds.
+  fp_condsub_8x1w(&state_l.re, &state_l.re, P51_X4);
+  fp_condsub_8x1w(&state_l.re, &state_l.re, P51_X2);
+  fp_condsub_8x1w(&state_l.im, &state_l.im, P51_X4);
+  fp_condsub_8x1w(&state_l.im, &state_l.im, P51_X2);
+  fp_condsub_8x1w(&state_r.re, &state_r.re, P51_X4);
+  fp_condsub_8x1w(&state_r.re, &state_r.re, P51_X2);
+  fp_condsub_8x1w(&state_r.im, &state_r.im, P51_X4);
+  fp_condsub_8x1w(&state_r.im, &state_r.im, P51_X2);
 
   get_channel_8x1w(QnP->X.re, &state_r.re, 5);
   get_channel_8x1w(QnP->X.im, &state_r.im, 5);

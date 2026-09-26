@@ -25,5 +25,9 @@ main(void)
     failed |= run_case("reduction-contract", hd_reduction_contract_correctness);
 #endif
 
+#ifdef HD_HAS_DBLW
+    extern int hd_gluing_dbl_dispatch(void);
+    failed |= hd_gluing_dbl_dispatch();
+#endif
     return failed;
 }

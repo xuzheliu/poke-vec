@@ -146,6 +146,9 @@ void fpmul_mont_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
 /* Nonnegative product <=144p^2, carried operands <R; output <7p.
  * No canonical correction. Exact input/output aliasing is supported. */
 void fpmul_lazy_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
+/* REDC of a nonnegative integer represented by product/subtraction columns.
+ * Columns may be signed: arithmetic carries must be preserved throughout.
+ * Output < T/R+p; callers enforce their required final range. */
 void fp8_rdc(fp8_t *r, const __m512i in[FP51_PRODUCT_LIMBS]);
 void fp8_rdcsgn(fp8_t *r, __m512i z[FP51_PRODUCT_LIMBS]);
 void fp4_product_raw(__m512i z[FP51_PRODUCT_LIMBS],
