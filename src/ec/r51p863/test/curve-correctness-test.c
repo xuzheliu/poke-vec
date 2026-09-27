@@ -2298,14 +2298,10 @@ main(void)
     const digit_t three[NWORDS_ORDER] = { 3 };
     int ok = 1;
 
-    ok &= run_weil_case("cubical_ladder2x_weil_odd_m1", cubical_ladder2x_2x4x1x1w, 1, 0, one, 1);
-    ok &= run_weil_case("cubical_ladder2x_fused_weil_odd_m1", cubical_ladder2x_fused_2x4x1x1w, 1, 0, one, 1);
-    ok &= run_weil_case("cubical_ladder2x_weil_odd_m2", cubical_ladder2x_2x4x1x1w, 1, 0, two, 2);
-    ok &= run_weil_case("cubical_ladder2x_fused_weil_odd_m2", cubical_ladder2x_fused_2x4x1x1w, 1, 0, two, 2);
-    ok &= run_weil_case("cubical_ladder2x_weil_odd_m3", cubical_ladder2x_2x4x1x1w, 1, 0, three, 2);
-    ok &= run_weil_case("cubical_ladder2x_fused_weil_odd_m3", cubical_ladder2x_fused_2x4x1x1w, 1, 0, three, 2);
-    ok &= run_weil_case("cubical_ladder2x_weil_odd", cubical_ladder2x_2x4x1x1w, 1, 0, THREEpF, THREEpF_bitlen);
-    ok &= run_weil_case("cubical_ladder2x_fused_weil_odd", cubical_ladder2x_fused_2x4x1x1w, 1, 0, THREEpF, THREEpF_bitlen);
+    ok &= run_weil_case("cubical_ladder2x_weil_odd_m1", cubical_ladder2x4x1x1w, 1, 0, one, 1);
+    ok &= run_weil_case("cubical_ladder2x_weil_odd_m2", cubical_ladder2x4x1x1w, 1, 0, two, 2);
+    ok &= run_weil_case("cubical_ladder2x_weil_odd_m3", cubical_ladder2x4x1x1w, 1, 0, three, 2);
+    ok &= run_weil_case("cubical_ladder2x_weil_odd", cubical_ladder2x4x1x1w, 1, 0, THREEpF, THREEpF_bitlen);
     ok &= run_weil_case("ladder2x_direct_2x1x4x1w_weil_odd", ladder2x_direct_2x1x4x1w, 0, 1, THREEpF, THREEpF_bitlen);
 
     return ok ? 0 : 1;

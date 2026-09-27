@@ -119,7 +119,7 @@ poke_lvl5_set_test_labels(xdbmul-protocol-input.test "poke;poke_lvl5;vector;ec-p
 poke_lvl5_add_opt_test(cubical-postmix-protocol-input.test cubical-postmix-protocol-input-test.c 2)
 if(NOT MSVC)
     target_link_options(cubical-postmix-protocol-input.test_${SVARIANT_LOWER} PRIVATE
-        -Wl,--wrap=cubical_ladder2x_2x4x1x1w
+        -Wl,--wrap=cubical_ladder2x4x1x1w
     )
 endif()
 poke_lvl5_set_test_labels(cubical-postmix-protocol-input.test "poke;poke_lvl5;vector;ec-protocol-shaped;opt")
@@ -143,7 +143,7 @@ set(VEC3ISOG_COMPARE_RENAMES
     "xDBLMUL_8x1x1x1w=xDBLMUL_8x1x1x1w_ecx_compare"
     "xMUL_8x1x1x1w=xMUL_8x1x1x1w_ecx_compare"
     "vec_biscalar_8x1w=vec_biscalar_8x1w_ecx_compare"
-    "cubical_ladder2x_2x4x1x1w=cubical_ladder2x_2x4x1x1w_ecx_compare"
+    "cubical_ladder2x4x1x1w=cubical_ladder2x4x1x1w_ecx_compare"
     "cubical_ladder2x_fused_2x4x1x1w=cubical_ladder2x_fused_2x4x1x1w_ecx_compare"
     "xDBLADD_2x4x1x1w=xDBLADD_2x4x1x1w_ecx_compare"
     "xDBLADD_2x4x1x1w_trace=xDBLADD_2x4x1x1w_trace_ecx_compare"

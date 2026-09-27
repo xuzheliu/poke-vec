@@ -1173,7 +1173,7 @@ run_vector_ladders(ec_point_51t QnP[5],
     }
 
     // Jobs 8 and 9 form the fifth ratio and run through the production 2x M0 path.
-    cubical_ladder2x_2x4x1x1w(&QnP[4],
+    cubical_ladder2x4x1x1w(&QnP[4],
                                   &nP[4],
                                   &PnQ[4],
                                   &nQ[4],
@@ -1260,7 +1260,7 @@ run_tate_ladders(ec_point_51t QnP[5],
 
         // Only the forward direction is needed from the fastest measured
         // level-I two-direction kernel.
-        cubical_ladder2x_2x4x1x1w(&QnP[4],
+        cubical_ladder2x4x1x1w(&QnP[4],
                                   &nP[4],
                                   &unused_QnP,
                                   &unused_nP,

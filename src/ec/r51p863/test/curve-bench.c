@@ -1525,7 +1525,6 @@ main(int argc, char **argv)
     bench_input_t input;
     uint64_t scalar_runs[MAX_OUTER_LOOPS];
     uint64_t ladder2x_runs[MAX_OUTER_LOOPS];
-    uint64_t fused_runs[MAX_OUTER_LOOPS];
     uint64_t direct_runs[MAX_OUTER_LOOPS];
     uint64_t scalar4_runs[MAX_OUTER_LOOPS];
     uint64_t ladder4_runs[MAX_OUTER_LOOPS];
@@ -1546,8 +1545,7 @@ main(int argc, char **argv)
     prepare_input(&input);
 
     const uint64_t scalar_checksum = bench_scalar_production_pairs(&input, outer_loops, inner_loops, scalar_runs);
-    const uint64_t ladder2x_checksum = bench_cladder2x_production_pairs(&input, cubical_ladder2x_2x4x1x1w, &input.A51, outer_loops, inner_loops, ladder2x_runs);
-    const uint64_t fused_checksum = bench_cladder2x_production_pairs(&input, cubical_ladder2x_fused_2x4x1x1w, &input.A51, outer_loops, inner_loops, fused_runs);
+    const uint64_t ladder2x_checksum = bench_cladder2x_production_pairs(&input, cubical_ladder2x4x1x1w, &input.A51, outer_loops, inner_loops, ladder2x_runs);
     const uint64_t direct_checksum = bench_cladder2x_production_pairs(&input, ladder2x_direct_2x1x4x1w, &input.A2451, outer_loops, inner_loops, direct_runs);
     const uint64_t scalar4_checksum = bench_scalar_4x_jobs(&input, outer_loops, inner_loops, scalar4_runs);
     const uint64_t ladder4_checksum = bench_cladder4x_production_jobs(&input, outer_loops, inner_loops, ladder4_runs);
@@ -1557,7 +1555,6 @@ main(int argc, char **argv)
     const double scalar_batch_median = median_per_batch(scalar_runs, outer_loops, inner_loops);
     const double scalar_ladder_median = scalar_batch_median / NLADDER_BATCH;
     const double ladder2x_batch_median = median_per_batch(ladder2x_runs, outer_loops, inner_loops);
-    const double fused_batch_median = median_per_batch(fused_runs, outer_loops, inner_loops);
     const double direct_batch_median = median_per_batch(direct_runs, outer_loops, inner_loops);
     const double scalar4_batch_median = median_per_batch(scalar4_runs, outer_loops, inner_loops);
     const double scalar4_ladder_median = scalar4_batch_median / NLADDER_4X;
@@ -1585,11 +1582,6 @@ main(int argc, char **argv)
               average_per_batch(ladder2x_runs, outer_loops, inner_loops),
               scalar_ladder_median,
               ladder2x_checksum);
-    print_row("cladder2x_fused",
-              fused_batch_median,
-              average_per_batch(fused_runs, outer_loops, inner_loops),
-              scalar_ladder_median,
-              fused_checksum);
     print_row("cladder2x_direct",
               direct_batch_median,
               average_per_batch(direct_runs, outer_loops, inner_loops),

@@ -22,7 +22,7 @@ void biext_ladder_qq4_reference(const digit_t *n,
 static unsigned g_ladder2x_calls;
 static unsigned g_failures;
 
-void __real_cubical_ladder2x_2x4x1x1w(ec_point_51t *QnP,
+void __real_cubical_ladder2x4x1x1w(ec_point_51t *QnP,
                                          ec_point_51t *nP,
                                          ec_point_51t *PnQ,
                                          ec_point_51t *nQ,
@@ -121,7 +121,7 @@ validate_ladder2x_outputs(const ec_point_51t *QnP51,
 }
 
 void
-__wrap_cubical_ladder2x_2x4x1x1w(ec_point_51t *QnP,
+__wrap_cubical_ladder2x4x1x1w(ec_point_51t *QnP,
                                     ec_point_51t *nP,
                                     ec_point_51t *PnQ,
                                     ec_point_51t *nQ,
@@ -135,7 +135,7 @@ __wrap_cubical_ladder2x_2x4x1x1w(ec_point_51t *QnP,
                                     const digit_t *m,
                                     size_t mbitlen)
 {
-    __real_cubical_ladder2x_2x4x1x1w(QnP, nP, PnQ, nQ,
+    __real_cubical_ladder2x4x1x1w(QnP, nP, PnQ, nQ,
                                         P, Q, PQ,
                                         ixP, ixQ, ixPQ,
                                         A, m, mbitlen);
