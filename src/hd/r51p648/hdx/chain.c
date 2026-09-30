@@ -43,37 +43,48 @@ theta_chain_product_point_from_4x2x1w(vfp2_t out[THETA_PRODUCT_2X_WORDS],
 static void
 theta_chain_hadamard_2x51(theta_point_2x51_t *out, const theta_point_2x51_t *in)
 {
-    vfp2_t pair, sum, diff, diff_aligned, t;
-    const __m512i swap = VSET(6, 7, 4, 5, 2, 3, 0, 1);
-    const __m512i pair_diff_idx = VSET(7, 7, 5, 5, 3, 3, 1, 1);
-    const __m512i cdab = VSET(5, 4, 7, 6, 1, 0, 3, 2);
-    const __m512i coord_diff_idx = VSET(7, 6, 7, 6, 3, 2, 3, 2);
+    vfp2_t t;
+    const __m512i mask = VSET1(FP51_MASK);
 
-    // H4x2 over two packed theta points.  The high half is the live null point
-    // for the first gluing state; low lanes may be scratch.
+    // H4x2, with each input component <2p. For (alpha,beta,gamma,0),
+    // write (alpha+beta,alpha-beta,gamma,gamma) directly in the high half.
+    // The low half follows the same independent four-coordinate transform.
     for (int i = 0; i < FP51_LIMBS; i++) {
-        pair.re.limb[i] = VPERMV(swap, in->c.re.limb[i]);
-        pair.im.limb[i] = VPERMV(swap, in->c.im.limb[i]);
+        __m512i ar = in->c.re.limb[i], ai = in->c.im.limb[i];
+        __m512i br = VPERM(ar, 0xb1), bi = VPERM(ai, 0xb1);
+        __m512i zr = VMADD(ar, 0xaa, ar, br), zi = VMADD(ai, 0xaa, ai, bi);
+        zr = VMADD(zr, 0x55, br, VSET1(P51_X2[i]));
+        zi = VMADD(zi, 0x55, bi, VSET1(P51_X2[i]));
+        t.re.limb[i] = VMSUB(zr, 0x55, zr, ar);
+        t.im.limb[i] = VMSUB(zi, 0x55, zi, ai);
     }
-    fp2_add_8x1x1w(&sum, &in->c, &pair);
-    fp2_sub_8x1x1w(&diff, &in->c, &pair);
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        diff_aligned.re.limb[i] = VPERMV(pair_diff_idx, diff.re.limb[i]);
-        diff_aligned.im.limb[i] = VPERMV(pair_diff_idx, diff.im.limb[i]);
-        t.re.limb[i] = VMBLEND(0x55, sum.re.limb[i], diff_aligned.re.limb[i]);
-        t.im.limb[i] = VMBLEND(0x55, sum.im.limb[i], diff_aligned.im.limb[i]);
+    // Shared carry for sums/differences <4p, then restore the <2p boundary.
+    for (int i = 0; i < FP51_LIMBS - 1; i++) {
+        t.re.limb[i + 1] = VADD(t.re.limb[i + 1], VSRA(t.re.limb[i], FP51_RADIX));
+        t.im.limb[i + 1] = VADD(t.im.limb[i + 1], VSRA(t.im.limb[i], FP51_RADIX));
+        t.re.limb[i] = VAND(t.re.limb[i], mask); t.im.limb[i] = VAND(t.im.limb[i], mask);
     }
+    fp_condsub_8x1w(&t.re, &t.re, P51_X2);
+    fp_condsub_8x1w(&t.im, &t.im, P51_X2);
+
+    // High half becomes (alpha+beta+gamma,alpha-beta+gamma,
+    //                    alpha+beta-gamma,alpha-beta-gamma), modulo p.
+    // Mask 0xcc writes sums; mask 0x33 writes differences with +2p.
     for (int i = 0; i < FP51_LIMBS; i++) {
-        pair.re.limb[i] = VPERMV(cdab, t.re.limb[i]);
-        pair.im.limb[i] = VPERMV(cdab, t.im.limb[i]);
+        __m512i ar = t.re.limb[i], ai = t.im.limb[i];
+        __m512i br = VPERM(ar, 0x4e), bi = VPERM(ai, 0x4e);
+        __m512i zr = VMADD(ar, 0xcc, ar, br), zi = VMADD(ai, 0xcc, ai, bi);
+        zr = VMADD(zr, 0x33, br, VSET1(P51_X2[i]));
+        zi = VMADD(zi, 0x33, bi, VSET1(P51_X2[i]));
+        out->c.re.limb[i] = VMSUB(zr, 0x33, zr, ar);
+        out->c.im.limb[i] = VMSUB(zi, 0x33, zi, ai);
     }
-    mp2_add_8x1x1w(&sum, &t, &pair);   // sum [4p], high half feeds theta precomp sqr
-    mp2_subadd2p_8x1x1w(&diff, &t, &pair); // diff [4p], high half feeds theta precomp sqr
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        diff_aligned.re.limb[i] = VPERMV(coord_diff_idx, diff.re.limb[i]);
-        diff_aligned.im.limb[i] = VPERMV(coord_diff_idx, diff.im.limb[i]);
-        out->c.re.limb[i] = VMBLEND(0x33, sum.re.limb[i], diff_aligned.re.limb[i]);
-        out->c.im.limb[i] = VMBLEND(0x33, sum.im.limb[i], diff_aligned.im.limb[i]);
+    // Output <4p, carried to 51-bit limbs for theta precomputation.
+    for (int i = 0; i < FP51_LIMBS - 1; i++) {
+        out->c.re.limb[i + 1] = VADD(out->c.re.limb[i + 1], VSRA(out->c.re.limb[i], FP51_RADIX));
+        out->c.im.limb[i + 1] = VADD(out->c.im.limb[i + 1], VSRA(out->c.im.limb[i], FP51_RADIX));
+        out->c.re.limb[i] = VAND(out->c.re.limb[i], mask);
+        out->c.im.limb[i] = VAND(out->c.im.limb[i], mask);
     }
 }
 
@@ -370,15 +381,11 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
 #endif
     gluing_codomain1x8x1x1w(&L, kernel_product, N);
     {
-        theta_point_2x51_t pre_hadamard;
+        const theta_point_2x51_t pre_hadamard = { .c = L };
+        const __m512i i_idx = VSET(3, 2, 1, 4, 3, 2, 1, 4);
 
-        // L = alpha | beta | gamma | eta | alpha_inv | gamma | beta | 0.
-        // pre-H null D = (alpha, beta, gamma, 0).
-        // L high lanes hold alpha, beta, gamma; the remaining coordinates are zero.
-        for (int i = 0; i < FP51_LIMBS; i++) {
-            pre_hadamard.c.re.limb[i] = VMBLEND(0x1f, L.re.limb[i], VZERO);
-            pre_hadamard.c.im.limb[i] = VMBLEND(0x1f, L.im.limb[i], VZERO);
-        }
+        // L = alpha | beta | gamma | 0 | alpha_inv | gamma | beta | y.
+        // H4x2 keeps the halves independent; the low half is discarded below.
         theta_chain_hadamard_2x51(&current_null, &pre_hadamard);
         theta_chain_keep_high_half_2x51(&current_null, &current_null);
         {
@@ -397,7 +404,6 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
         }
 
         // Special gluing eval frame I = (alpha_inv, gamma, beta, 0), duplicated.
-        const __m512i i_idx = VSET(3, 2, 1, 0, 3, 2, 1, 0);
         for (int i = 0; i < FP51_LIMBS; i++) {
             gluing_I.c.re.limb[i] = VPERMV(i_idx, L.re.limb[i]);
             gluing_I.c.im.limb[i] = VPERMV(i_idx, L.im.limb[i]);
@@ -478,8 +484,8 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
     }
     {
 
-        // L lanes 5/4 hold gamma/eta; keep the duplicated frame in vector lanes.
-        const __m512i yyxx_idx = VSET(4, 4, 5, 5, 4, 4, 5, 5);
+        // J = (gamma,gamma,y,y); feed the duplicated y|y|gamma|gamma order directly.
+        const __m512i yyxx_idx = VSET(0, 0, 5, 5, 0, 0, 5, 5);
         for (int i = 0; i < FP51_LIMBS; i++) {
             yyxx.re.limb[i] = VPERMV(yyxx_idx, L.re.limb[i]);
             yyxx.im.limb[i] = VPERMV(yyxx_idx, L.im.limb[i]);

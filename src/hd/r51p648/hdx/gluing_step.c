@@ -658,22 +658,19 @@ gluing_product_to_theta_2x(theta_point_2x51_t *out,
 // INPUT  P              : ProductToTheta 2x operands, indexed by THETA_PRODUCT_*.
 // INPUT  N              : change-of-basis columns for ProductToTheta2x.
 // OUTPUT out            : channels 7..0 =
-//                         alpha | beta | gamma | eta | alpha_inv | gamma | beta | 0.
+//                         alpha | beta | gamma | 0 | alpha_inv | gamma | beta | y.
 void
 gluing_codomain1x8x1x1w(vfp2_t *out,
                                 const vfp2_t P[THETA_PRODUCT_2X_WORDS],
                                 const vfp2_t N[THETA_MATRIX_COLUMNS])
 {
     theta_point_2x51_t t1;
-    vfp2_t t0, t2, t3, t4, t5;
+    vfp2_t t2, t3, t4, t5;
     const __m512i swap = VSET(6, 7, 4, 5, 2, 3, 0, 1);
     const __m512i pair_diff_idx = VSET(7, 7, 5, 5, 3, 3, 1, 1);
     const __m512i cdab = VSET(5, 4, 7, 6, 1, 0, 3, 2);
-    const __m512i coord_diff_idx = VSET(7, 6, 7, 6, 3, 2, 3, 2);
-    const __m512i op_a = VSET(7, 6, 7, 5, 6, 7, 6, 0);
-    const __m512i op_b = VSET(3, 3, 1, 3, 1, 1, 3, 0);
-
-    memset(&t0, 0, sizeof(t0));
+    const __m512i op_a = VSET(7, 6, 7, 14, 6, 7, 6, 15);
+    const __m512i op_b = VSET(3, 3, 11, 14, 11, 11, 3, 3);
 
     gluing_product_to_theta_2x_lazy(&t1, P, N);       // t1.c [8p] = ProductToTheta2x(P, N), consumed by sqr
     fp2_sqr_8x1x1w(&t2, &t1.c);                      // t2 = S8(t1)
@@ -698,23 +695,18 @@ gluing_codomain1x8x1x1w(vfp2_t *out,
     }
     mp2_add_8x1x1w(&t1.c, &t3, &t4);             // t1 [8p] = xy+zw contributions, consumed by final mul
     mp2_subadd4p_8x1x1w(&t5, &t3, &t4);             // t5 [8p] = xy-zw contributions, consumed by final mul
+    // t1.c = X1|Y1|X1|Y1 | X2|Y2|X2|Y2; t5 has Z1/Z2 in lanes 7/3.
+    // Clear t5 lane 6 once to supply both dummy operands, including for
+    // general test inputs whose fourth Hadamard coordinate need not be zero.
+    // Gather directly from the sum/difference registers, without rebuilding
+    // X1|Y1|Z1|0 | X2|Y2|Z2|0 between the Hadamard and the multiplication.
     for (int i = 0; i < FP51_LIMBS; i++) {
-        t4.re.limb[i] = VPERMV(coord_diff_idx, t5.re.limb[i]);
-        t4.im.limb[i] = VPERMV(coord_diff_idx, t5.im.limb[i]);
-        t3.re.limb[i] = VMBLEND(0x33, t1.c.re.limb[i], t4.re.limb[i]);
-        t3.im.limb[i] = VMBLEND(0x33, t1.c.im.limb[i], t4.im.limb[i]);
-    }                                                // t3 = X1|Y1|Z1|0 | X2|Y2|Z2|0
-
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        t4.re.limb[i] = VPERMV(op_a, t3.re.limb[i]);
-        t4.im.limb[i] = VPERMV(op_a, t3.im.limb[i]);
-        t5.re.limb[i] = VPERMV(op_b, t3.re.limb[i]);
-        t5.im.limb[i] = VPERMV(op_b, t3.im.limb[i]);
-        t4.re.limb[i] = VMBLEND(0x01, t4.re.limb[i], t0.re.limb[i]);
-        t4.im.limb[i] = VMBLEND(0x01, t4.im.limb[i], t0.im.limb[i]);
-        t5.re.limb[i] = VMBLEND(0x01, t5.re.limb[i], t0.re.limb[i]);
-        t5.im.limb[i] = VMBLEND(0x01, t5.im.limb[i], t0.im.limb[i]);
-    }                                                // t4/t5 = operands for alpha|beta|gamma|eta|alpha_inv|gamma|beta|0
+        __m512i dr = VZMOV(0xbf, t5.re.limb[i]), di = VZMOV(0xbf, t5.im.limb[i]);
+        t4.re.limb[i] = _mm512_permutex2var_epi64(t1.c.re.limb[i], op_a, dr);
+        t4.im.limb[i] = _mm512_permutex2var_epi64(t1.c.im.limb[i], op_a, di);
+        t5.re.limb[i] = _mm512_permutex2var_epi64(t1.c.re.limb[i], op_b, dr);
+        t5.im.limb[i] = _mm512_permutex2var_epi64(t1.c.im.limb[i], op_b, di);
+    } // t4 = X1|Y1|X1|0 | Y1|X1|Y1|Z1; t5 = X2|X2|Z2|0 | Z2|Z2|X2|X2.
     fp2_mul_8x1x1w(out, &t4, &t5);                   // out = L
 }
 

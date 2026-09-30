@@ -880,11 +880,11 @@ ref_gluing_codomain_lanes(fp2_t want[8], const theta_point_t T[2])
     fp2_mul(&want[0], &F[0].x, &F[1].x);  // alpha
     fp2_mul(&want[1], &F[0].y, &F[1].x);  // beta
     fp2_mul(&want[2], &F[0].x, &F[1].z);  // gamma
-    fp2_mul(&want[3], &F[0].z, &F[1].x);  // eta
+    fp2_set_zero(&want[3]);
     fp2_mul(&want[4], &F[0].y, &F[1].z);  // alpha_inv
     fp2_copy(&want[5], &want[2]);         // gamma
     fp2_copy(&want[6], &want[1]);         // beta
-    fp2_set_zero(&want[7]);
+    fp2_mul(&want[7], &F[0].z, &F[1].x);  // y
 }
 
 static int

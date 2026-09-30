@@ -489,29 +489,24 @@ theta_codomain_8torsion_1x8x1x1w(theta_point_2x51_t *out,
 #endif
 
     if (!bool1 && domain_dual_products != 0) {
-        const __m512i idxR = VSET(7, 6, 7, 6, 3, 2, 1, 0);
-        const __m512i idxS = VSET(3, 2, 1, 0, 3, 2, 1, 0);
-        const __m512i high_to_low = VSET(7, 6, 5, 4, 7, 6, 5, 4);
+        const __m512i idxD = VSET(2, 3, 2, 3, 15, 14, 13, 12);
+        const __m512i idxQ = VSET(7, 6, 7, 6, 7, 6, 7, 6);
 
-        // First M8: high q=(r1s2,r2s1,r1s2,r2s1), low u=s*D.
+        // First M8: V * (s2,s1,s2,s1 | D) = (q1,q2,*,* | u), u=s*D.
         for (int i = 0; i < FP51_LIMBS; i++) {
-            A.re.limb[i] = VPERMV(idxR, V.c.re.limb[i]);
-            A.im.limb[i] = VPERMV(idxR, V.c.im.limb[i]);
-            B.re.limb[i] = VMBLEND(0x0f, VPERMV(idxB, V.c.re.limb[i]),
-                                   VPERMV(high_to_low, domain_dual_products->re.limb[i]));
-            B.im.limb[i] = VMBLEND(0x0f, VPERMV(idxB, V.c.im.limb[i]),
-                                   VPERMV(high_to_low, domain_dual_products->im.limb[i]));
-            K.re.limb[i] = VPERMV(idxS, V.c.re.limb[i]);
-            K.im.limb[i] = VPERMV(idxS, V.c.im.limb[i]);
+            B.re.limb[i] = _mm512_permutex2var_epi64(V.c.re.limb[i], idxD,
+                                                   domain_dual_products->re.limb[i]);
+            B.im.limb[i] = _mm512_permutex2var_epi64(V.c.im.limb[i], idxD,
+                                                   domain_dual_products->im.limb[i]);
         }
-        fp2_mul_8x1x1w(&L, &A, &B);                 // q | u, both <2p
+        fp2_mul_8x1x1w(&L, &V.c, &B);              // q1=r1s2, q2=r2s1; all lanes <2p
 
-        // Second M8: (q | q) * (s | u) = B | B*D.
+        // Second M8: duplicate (q1,q2) and join the low halves as s | u.
         for (int i = 0; i < FP51_LIMBS; i++) {
-            K.re.limb[i] = VMBLEND(0x0f, K.re.limb[i], L.re.limb[i]);
-            K.im.limb[i] = VMBLEND(0x0f, K.im.limb[i], L.im.limb[i]);
-            L.re.limb[i] = VPERMV(high_to_low, L.re.limb[i]);
-            L.im.limb[i] = VPERMV(high_to_low, L.im.limb[i]);
+            K.re.limb[i] = _mm512_shuffle_i64x2(L.re.limb[i], V.c.re.limb[i], 0x44);
+            K.im.limb[i] = _mm512_shuffle_i64x2(L.im.limb[i], V.c.im.limb[i], 0x44);
+            L.re.limb[i] = VPERMV(idxQ, L.re.limb[i]);
+            L.im.limb[i] = VPERMV(idxQ, L.im.limb[i]);
         }
     } else {
         for (int i = 0; i < FP51_LIMBS; i++) {

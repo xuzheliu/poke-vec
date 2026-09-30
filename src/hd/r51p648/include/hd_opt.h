@@ -157,6 +157,7 @@ typedef struct theta_chain_handoff_51t {
 void gluing_product_to_theta_2x(theta_point_2x51_t *out,
                                 const vfp2_t P[THETA_PRODUCT_2X_WORDS],
                                 const vfp2_t N[THETA_MATRIX_COLUMNS]);
+// Output lanes 7..0: alpha|beta|gamma|0|alpha_inv|gamma|beta|y, each component <2p.
 void gluing_codomain1x8x1x1w(vfp2_t *out,
                                      const vfp2_t P[THETA_PRODUCT_2X_WORDS],
                                      const vfp2_t N[THETA_MATRIX_COLUMNS]);
