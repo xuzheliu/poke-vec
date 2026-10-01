@@ -27,6 +27,8 @@ main(void)
 
 #ifdef HD_HAS_DBLW
     extern int hd_gluing_dbl_dispatch(void);
+    extern int hd_hadamard_correctness(void);
+    failed |= run_case("hadamard", hd_hadamard_correctness);
     failed |= hd_gluing_dbl_dispatch();
 #endif
     return failed;

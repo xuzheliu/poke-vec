@@ -46,7 +46,7 @@ void gluing_eval_point_special_case(theta_point_t *image,
 static void make_splitting_case(theta_point_t *A, int a, int b, int c, int d);
 
 #define EVAL_POINTS 8
-#define HP_EVAL_POINTS 16
+#define HP_EVAL_POINTS 40
 #define CHAIN_EVAL_POINTS 6
 #define CHAIN_FULL_FIXTURE_CASES 8
 #define stragey22 strategies[2]
@@ -1433,42 +1433,46 @@ check_generic_eval_hp_policy(void)
 
     memset(&phi, 0, sizeof(phi));
     phi.bool1 = 0;
-    phi.bool2 = 1;
-    for (int p = 0; p < HP_EVAL_POINTS; p++) {
-        for (int c = 0; c < 4; c++) {
-            fp2_set_pair(theta_coord(&P[p], c),
-                         (digit_t)(101 + 19 * p + 3 * c),
-                         (digit_t)(113 + 23 * p + 5 * c));
-            fp2_set_pair(theta_coord(&I[p], c),
-                         (digit_t)(211 + 7 * c),
-                         (digit_t)(227 + 11 * c));
+    // Include multiple 8x batches, every tail, and the terminal no-H frame.
+    for (int final_h = 0; final_h <= 1; final_h++) {
+        phi.bool2 = final_h;
+        for (int p = 0; p < HP_EVAL_POINTS; p++) {
+            for (int c = 0; c < 4; c++) {
+                fp2_set_pair(theta_coord(&P[p], c),
+                             (digit_t)(101 + 19 * p + 3 * c),
+                             (digit_t)(113 + 23 * p + 5 * c));
+                fp2_set_pair(theta_coord(&I[p], c),
+                             (digit_t)(211 + 7 * c),
+                             (digit_t)(227 + 11 * c));
+            }
+            phi.precomputation = I[p];
+            theta_isogeny_eval(&ref[p], &phi, &P[p]);
         }
-        phi.precomputation = I[p];
-        theta_isogeny_eval(&ref[p], &phi, &P[p]);
-    }
-    I_pair[0] = I[0];
-    I_pair[1] = I[0];
-    pack_2x(&I2, I_pair);
+        I_pair[0] = I[0];
+        I_pair[1] = I[0];
+        pack_2x(&I2, I_pair);
 
-    for (int point_count = 1; point_count <= HP_EVAL_POINTS; point_count++) {
-        const int slot_count = (point_count + 1) / 2;
+        for (int point_count = 1; point_count <= HP_EVAL_POINTS; point_count++) {
+            const int slot_count = (point_count + 1) / 2;
 
-        for (int slot = 0; slot < slot_count; slot++) {
-            pack_2x(&slots[slot], &P[2 * slot]);
-        }
-        generic_eval_hp(slots, (size_t)point_count, &I2);
-        for (int slot = 0; slot < slot_count; slot++) {
-            unpack_2x(&got[2 * slot], &slots[slot]);
-        }
-        for (int point = 0; point < point_count; point++) {
-            for (int coord = 0; coord < 4; coord++) {
-                if (!fp2_is_equal(theta_coord_const(&got[point], coord),
-                                  theta_coord_const(&ref[point], coord))) {
-                    printf("generic_eval_hp mismatch point_count=%d point=%d coord=%d\n",
-                           point_count,
-                           point,
-                           coord);
-                    return 0;
+            for (int slot = 0; slot < slot_count; slot++) {
+                pack_2x(&slots[slot], &P[2 * slot]);
+            }
+            if (final_h) generic_eval_hp(slots, (size_t)point_count, &I2);
+            else generic_eval_hp_no_h(slots, (size_t)point_count, &I2);
+            for (int slot = 0; slot < slot_count; slot++) {
+                unpack_2x(&got[2 * slot], &slots[slot]);
+            }
+            for (int point = 0; point < point_count; point++) {
+                for (int coord = 0; coord < 4; coord++) {
+                    if (!fp2_is_equal(theta_coord_const(&got[point], coord),
+                                      theta_coord_const(&ref[point], coord))) {
+                        printf("generic_eval_hp mismatch point_count=%d point=%d coord=%d\n",
+                               point_count,
+                               point,
+                               coord);
+                        return 0;
+                    }
                 }
             }
         }

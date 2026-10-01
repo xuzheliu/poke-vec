@@ -29,95 +29,39 @@ splittingdection(const theta_point_2x51_t *HS)
 #endif
 
 static void
-theta_pair_hadamard_8x1x1w(vfp2_t *r, const vfp2_t *a)
-{
-    vfp2_t pair, sum, diff, diff_aligned;
-    const __m512i swap = VSET(6, 7, 4, 5, 2, 3, 0, 1);
-    const __m512i diff_idx = VSET(7, 7, 5, 5, 3, 3, 1, 1);
-
-    // Pair layer of H4 in each 4-lane point group:
-    // lanes 7..0 = x0|y0|z0|t0|x1|y1|z1|t1 -> x+y|x-y|z+t|z-t per point.
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        pair.re.limb[i] = VPERMV(swap, a->re.limb[i]);
-        pair.im.limb[i] = VPERMV(swap, a->im.limb[i]);
-    }
-    mp2_add_8x1x1w(&sum, a, &pair);        // sum = a + pair [4p], inputs [2p]
-    mp2_subadd2p_8x1x1w(&diff, a, &pair);     // diff = a - pair [4p], inputs [2p]
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        diff_aligned.re.limb[i] = VPERMV(diff_idx, diff.re.limb[i]);
-        diff_aligned.im.limb[i] = VPERMV(diff_idx, diff.im.limb[i]);
-        r->re.limb[i] = VMBLEND(0x55, sum.re.limb[i], diff_aligned.re.limb[i]);
-        r->im.limb[i] = VMBLEND(0x55, sum.im.limb[i], diff_aligned.im.limb[i]);
-    }
-}
-
-static void
-theta_lazy_hadamard_vfp2_2x(vfp2_t *r, const vfp2_t *a)
-{
-    vfp2_t h, pair, sum, diff, diff_aligned;
-    const __m512i cdab = VSET(5, 4, 7, 6, 1, 0, 3, 2);
-    const __m512i diff_idx = VSET(7, 6, 7, 6, 3, 2, 3, 2);
-
-    // Full H4x2 without final reduction; callers feed the [8p] lanes into REDC.
-    theta_pair_hadamard_8x1x1w(&h, a);
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        pair.re.limb[i] = VPERMV(cdab, h.re.limb[i]);
-        pair.im.limb[i] = VPERMV(cdab, h.im.limb[i]);
-    }
-    mp2_add_8x1x1w(&sum, &h, &pair);       // sum [8p], consumed by REDC
-    mp2_subadd4p_8x1x1w(&diff, &h, &pair);    // diff [8p], consumed by REDC
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        diff_aligned.re.limb[i] = VPERMV(diff_idx, diff.re.limb[i]);
-        diff_aligned.im.limb[i] = VPERMV(diff_idx, diff.im.limb[i]);
-        r->re.limb[i] = VMBLEND(0x33, sum.re.limb[i], diff_aligned.re.limb[i]);
-        r->im.limb[i] = VMBLEND(0x33, sum.im.limb[i], diff_aligned.im.limb[i]);
-    }
-}
-
-static void
-theta_lazy_hadamard_2x(theta_point_2x51_t *r, const theta_point_2x51_t *a)
-{
-    theta_lazy_hadamard_vfp2_2x(&r->c, &a->c);
-}
-
-static void
 theta_lazy_hadamard_4x(vfp2_t r[THETA_POINT_4X_WORDS],
                        const vfp2_t a[THETA_POINT_4X_WORDS])
 {
     const __m512i swap = VSET(6, 7, 4, 5, 2, 3, 0, 1);
-    const __m512i diff_idx = VSET(7, 7, 5, 5, 3, 3, 1, 1);
     const __m512i mask = FP51_VEC_MASK;
 
-    // Pair transforms in XY/ZT, then cross sums/differences: [2p] -> [8p].
+    // XY/ZT pair layers share a carry across sum/difference lanes.
+    // Both cross outputs are needed: [2p] -> [4p] -> [8p].
     for (int part = 0; part < 2; part++) {
         const fp8_t *A = part ? &a[THETA_4X_XY].im : &a[THETA_4X_XY].re;
         const fp8_t *B = part ? &a[THETA_4X_ZT].im : &a[THETA_4X_ZT].re;
         fp8_t *R = part ? &r[THETA_4X_XY].im : &r[THETA_4X_XY].re;
         fp8_t *S = part ? &r[THETA_4X_ZT].im : &r[THETA_4X_ZT].re;
-        __m512i c0 = VZERO, k0 = VZERO;
-        __m512i c1 = VZERO, k1 = VZERO;
-        __m512i c2 = VZERO, k2 = VZERO;
+        __m512i c0 = VZERO, c1 = VZERO, c2 = VZERO, k2 = VZERO;
 
         for (int i = 0; i < FP51_LIMBS; i++) {
             const __m512i a0 = A->limb[i], a1 = B->limb[i];
             const __m512i p2 = VSET1(P51_X2[i]);
-            __m512i pair, sum, diff, u, xy, zt;
-
-            pair = VPERMV(swap, a0);
-            u = VADD(VADD(a0, pair), c0);            // XY pair sum [4p]
-            c0 = VSHR(u, FP51_RADIX); sum = VAND(u, mask);
-            u = VADD(VSUB(VADD(a0, p2), pair), k0);
-            k0 = VSRA(u, FP51_RADIX); diff = VAND(u, mask);
-            xy = VMBLEND(0x55, sum, VPERMV(diff_idx, diff));
+            __m512i pair = VPERMV(swap, a0);
+            __m512i u = VMSUB(a0, 0x55, p2, a0);
+            u = VADD(u, pair);
+            u = VADD(u, c0);
+            c0 = VSRA(u, FP51_RADIX);
+            const __m512i xy = VAND(u, mask);
 
             pair = VPERMV(swap, a1);
-            u = VADD(VADD(a1, pair), c1);            // ZT pair sum [4p]
-            c1 = VSHR(u, FP51_RADIX); sum = VAND(u, mask);
-            u = VADD(VSUB(VADD(a1, p2), pair), k1);
-            k1 = VSRA(u, FP51_RADIX); diff = VAND(u, mask);
-            zt = VMBLEND(0x55, sum, VPERMV(diff_idx, diff));
+            u = VMSUB(a1, 0x55, p2, a1);
+            u = VADD(u, pair);
+            u = VADD(u, c1);
+            c1 = VSRA(u, FP51_RADIX);
+            const __m512i zt = VAND(u, mask);
 
-            u = VADD(VADD(xy, zt), c2);              // cross sum [8p]
+            u = VADD(VADD(xy, zt), c2);
             c2 = VSHR(u, FP51_RADIX); R->limb[i] = VAND(u, mask);
             u = VADD(VSUB(VADD(xy, VSET1(P51_X4[i])), zt), k2);
             k2 = VSRA(u, FP51_RADIX); S->limb[i] = VAND(u, mask);
@@ -180,7 +124,7 @@ theta_lazy_hadamard_high_8x1x1w(vfp2_t *r, const vfp2_t *a)
 {
     vfp2_t h;
 
-    theta_lazy_hadamard_vfp2_2x(&h, a);
+    theta_hadamard_2x(&h, a);
     for (int i = 0; i < FP51_LIMBS; i++) {
         r->re.limb[i] = VMBLEND(0xf0, a->re.limb[i], h.re.limb[i]);
         r->im.limb[i] = VMBLEND(0xf0, a->im.limb[i], h.im.limb[i]);
@@ -401,9 +345,6 @@ theta_precomp_1x4x2x1w_3m1s(fp8_t *null_products, fp8_t *dual_products, const fp
     fp8_t Q, U, t1, t2;
     fp8_t seed_l, seed_r, seed, third;
     const __m512i ab_cd_pair = VSET(5, 4, 7, 6, 1, 0, 3, 2);
-    const __m512i pair_seed = VSET(7, 6, 7, 6, 3, 2, 3, 2);
-    const __m512i cross_seed = VSET(3, 2, 1, 0, 7, 6, 5, 4);
-    const __m512i u_seed = VSET(7, 6, 5, 4, 7, 6, 5, 4);
     const __m512i ca_CA = VSET(3, 2, 7, 6, 3, 2, 7, 6);
     const __m512i db_DB = VSET(1, 0, 5, 4, 1, 0, 5, 4);
     const __m512i cd_ab = VSET(7, 6, 7, 6, 5, 4, 5, 4);
@@ -411,27 +352,7 @@ theta_precomp_1x4x2x1w_3m1s(fp8_t *null_products, fp8_t *dual_products, const fp
 
     fp2_sqr_4x2x1w(&Q, A);                         // Q = V(a^2, b^2, c^2, d^2) [2p]
 
-    // U = H4(Q): carry/borrow chains stay in the pre-selection lane order.
-    __m512i c0 = VZERO, k0 = VZERO;
-    __m512i c1 = VZERO, k1 = VZERO;
-    const __m512i mask = FP51_VEC_MASK;
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        const __m512i q = Q.limb[i];
-        __m512i pair = VPERMV(ab_cd_pair, q), u, sum, diff, h, cross;
-
-        u = VADD(VADD(q, pair), c0);                 // pair sum [4p]
-        c0 = VSHR(u, FP51_RADIX); sum = VAND(u, mask);
-        u = VADD(VSUB(VADD(q, VSET1(P51_X2[i])), pair), k0);
-            k0 = VSRA(u, FP51_RADIX); diff = VAND(u, mask);
-        h = VMBLEND(0x33, VPERMV(pair_seed, sum), VPERMV(pair_seed, diff));
-        cross = VPERMV(cross_seed, h);
-
-        u = VADD(VADD(h, cross), c1);                // U layer [8p]
-        c1 = VSHR(u, FP51_RADIX); sum = VAND(u, mask);
-        u = VADD(VSUB(VADD(h, VSET1(P51_X4[i])), cross), k1);
-            k1 = VSRA(u, FP51_RADIX); diff = VAND(u, mask);
-        U.limb[i] = VMBLEND(0x0f, VPERMV(u_seed, sum), VPERMV(u_seed, diff));
-    }
+    theta_hadamard_4x2x1w(&U, &Q);                  // U = H4(Q) [8p]
 
     // seed = M4(V(c, a, C, A), V(d, b, D, B)) = V(cd, ab, CD, AB).
     for (int i = 0; i < FP51_LIMBS; i++) {
@@ -478,12 +399,12 @@ theta_codomain_8torsion_1x8x1x1w(theta_point_2x51_t *out,
     const __m512i idxK = VSET(3, 2, 1, 0, 6, 7, 0, 1);
 
     if (bool1) {
-        theta_lazy_hadamard_2x(&Twork_storage, T);    // Twork = H(T1) | H(T2), then sqr
+        theta_hadamard_2x(&Twork_storage.c, &T->c);    // Twork = H(T1) | H(T2), then sqr
         Twork = &Twork_storage;
     }
 
     fp2_sqr_8x1x1w(&U.c, &Twork->c);                  // U = S(Twork)
-    theta_lazy_hadamard_2x(&V, &U);                   // V = H(S(T1)) | H(S(T2)), then mul
+    theta_hadamard_2x(&V.c, &U.c);                   // V = H(S(T1)) | H(S(T2)), then mul
 #ifndef NDEBUG
     assert(!splittingdection(&V));
 #endif
@@ -495,9 +416,9 @@ theta_codomain_8torsion_1x8x1x1w(theta_point_2x51_t *out,
         // First M8: V * (s2,s1,s2,s1 | D) = (q1,q2,*,* | u), u=s*D.
         for (int i = 0; i < FP51_LIMBS; i++) {
             B.re.limb[i] = _mm512_permutex2var_epi64(V.c.re.limb[i], idxD,
-                                                   domain_dual_products->re.limb[i]);
+                                                     domain_dual_products->re.limb[i]);
             B.im.limb[i] = _mm512_permutex2var_epi64(V.c.im.limb[i], idxD,
-                                                   domain_dual_products->im.limb[i]);
+                                                     domain_dual_products->im.limb[i]);
         }
         fp2_mul_8x1x1w(&L, &V.c, &B);              // q1=r1s2, q2=r2s1; all lanes <2p
 
@@ -544,51 +465,44 @@ generic_codomain_8torsion1x4x2x1w(theta_point_2x51_t *out,
 {
     theta_point_2x51_t Twork_storage, U, V;
     const theta_point_2x51_t *Twork = T;
-    fp8_t t1, t2, t3, t4, t5, t6;
+    fp8_t t1, t2, t3, t4, t5;
     vfp2_t M;
-    const __m512i ab_cd_pair = VSET(5, 4, 7, 6, 1, 0, 3, 2);
-    const __m512i pair_seed = VSET(7, 6, 7, 6, 3, 2, 3, 2);
-    const __m512i cross_seed = VSET(3, 2, 1, 0, 7, 6, 5, 4);
-    const __m512i u_seed = VSET(7, 6, 5, 4, 7, 6, 5, 4);
-    const __m512i seed_l_re = VSET(7, 7, 6, 6, 1, 1, 0, 0);
-    const __m512i seed_r_re = VSET(2, 2, 3, 3, 0, 0, 0, 0);
+    const __m512i seed_l = VSET(15, 7, 14, 6, 9, 1, 8, 0);
+    const __m512i seed_r = VSET(10, 2, 11, 3, 8, 0, 8, 0);
     const __m512i seed_b_l = VSET(7, 6, 5, 4, 7, 6, 5, 4);
     const __m512i seed_i_l = VSET(3, 2, 3, 2, 5, 4, 7, 6);
-    const __m512i b_r_re = VSET(3, 3, 2, 2, 1, 1, 0, 0);
-    const __m512i i_r_re = VSET(6, 6, 7, 7, 0, 0, 1, 1);
+    const __m512i b_r = VSET(11, 3, 10, 2, 9, 1, 8, 0);
+    const __m512i i_r = VSET(14, 6, 15, 7, 8, 0, 9, 1);
     const __m512i c_re = VSET(6, 4, 2, 0, 6, 4, 2, 0);
     const __m512i c_im = VSET(7, 5, 3, 1, 7, 5, 3, 1);
-    const __m512i d_idx = VSET(7, 7, 6, 6, 5, 5, 4, 4);
+    const __m512i d_idx = VSET(15, 7, 14, 6, 13, 5, 12, 4);
 
     if (bool1) {
-        theta_lazy_hadamard_2x(&Twork_storage, T);    // Twork = H(T1) | H(T2), then sqr
+        theta_hadamard_2x(&Twork_storage.c, &T->c);    // Twork = H(T1) | H(T2), then sqr
         Twork = &Twork_storage;
     }
 
     fp2_sqr_8x1x1w(&U.c, &Twork->c);                  // U = S(Twork)
-    theta_lazy_hadamard_2x(&V, &U);                   // V = H(S(T1)) | H(S(T2)), then mul
+    theta_hadamard_2x(&V.c, &U.c);                   // V = H(S(T1)) | H(S(T2)), then mul
 #ifndef NDEBUG
     assert(!splittingdection(&V));
 #endif
 
     for (int i = 0; i < FP51_LIMBS; i++) {
         // t1 = V(r1, r2, s3, s4) in 4x2x1w layout.
-        t3.limb[i] = VPERMV(seed_l_re, V.c.re.limb[i]);
-        t4.limb[i] = VPERMV(seed_l_re, V.c.im.limb[i]);
-        t1.limb[i] = VMBLEND(0xaa, t3.limb[i], t4.limb[i]);
+        t1.limb[i] = _mm512_permutex2var_epi64(V.c.re.limb[i], seed_l,
+                                               V.c.im.limb[i]);
         // t2 = V(s2, s1, s4, s4) in 4x2x1w layout.
-        t3.limb[i] = VPERMV(seed_r_re, V.c.re.limb[i]);
-        t4.limb[i] = VPERMV(seed_r_re, V.c.im.limb[i]);
-        t2.limb[i] = VMBLEND(0xaa, t3.limb[i], t4.limb[i]);
+        t2.limb[i] = _mm512_permutex2var_epi64(V.c.re.limb[i], seed_r,
+                                               V.c.im.limb[i]);
     }
     fp2_mul_4x2x1w(&t3, &t1, &t2);                    // t3 = V(r1*s2, r2*s1, s3*s4, _)
 
     for (int i = 0; i < FP51_LIMBS; i++) {
         t1.limb[i] = VPERMV(seed_b_l, t3.limb[i]);    // t1 = V(r1s2, r2s1, r1s2, r2s1)
         // t2 = V(s1, s2, s3, s4) in 4x2x1w layout.
-        t4.limb[i] = VPERMV(b_r_re, V.c.re.limb[i]);
-        t5.limb[i] = VPERMV(b_r_re, V.c.im.limb[i]);
-        t2.limb[i] = VMBLEND(0xaa, t4.limb[i], t5.limb[i]);
+        t2.limb[i] = _mm512_permutex2var_epi64(V.c.re.limb[i], b_r,
+                                               V.c.im.limb[i]);
     }
     fp2_mul_4x2x1w(&t4, &t1, &t2);                    // t4 = V(B.x, B.y, B.z, B.t)
 
@@ -596,17 +510,15 @@ generic_codomain_8torsion1x4x2x1w(theta_point_2x51_t *out,
         for (int i = 0; i < FP51_LIMBS; i++) {
             t1.limb[i] = t4.limb[i];                  // t1 = V(B.x, B.y, B.z, B.t)
             // t2 = V(A->YZT0, A->XZT0, A->XYT0, A->XYZ0) in 4x2x1w layout.
-            t5.limb[i] = VPERMV(d_idx, domain_dual_products->re.limb[i]);
-            t6.limb[i] = VPERMV(d_idx, domain_dual_products->im.limb[i]);
-            t2.limb[i] = VMBLEND(0xaa, t5.limb[i], t6.limb[i]);
+            t2.limb[i] = _mm512_permutex2var_epi64(domain_dual_products->re.limb[i], d_idx,
+                                                   domain_dual_products->im.limb[i]);
         }
     } else {
         for (int i = 0; i < FP51_LIMBS; i++) {
             t1.limb[i] = VPERMV(seed_i_l, t3.limb[i]); // t1 = V(s3s4, s3s4, r2s1, r1s2)
             // t2 = V(r2, r1, s4, s3) in 4x2x1w layout.
-            t5.limb[i] = VPERMV(i_r_re, V.c.re.limb[i]);
-            t6.limb[i] = VPERMV(i_r_re, V.c.im.limb[i]);
-            t2.limb[i] = VMBLEND(0xaa, t5.limb[i], t6.limb[i]);
+            t2.limb[i] = _mm512_permutex2var_epi64(V.c.re.limb[i], i_r,
+                                                   V.c.im.limb[i]);
         }
     }
     fp2_mul_4x2x1w(&t5, &t1, &t2);                    // t5 = V(I.x, I.y, I.z, I.t), direct or cached
@@ -631,30 +543,12 @@ generic_codomain_8torsion1x4x2x1w(theta_point_2x51_t *out,
     }
 
     if (A4 != 0) {
-        // A4 = H4(V(B.x, B.y, B.z, B.t)) in 4x2x1w layout.
-        for (int i = 0; i < FP51_LIMBS; i++) {
-            t1.limb[i] = VPERMV(ab_cd_pair, t4.limb[i]);
-        }
-        mp_add8x1w(&t2, &t4, &t1);
-        mp_subadd8x1w(&t3, &t4, &t1, P51_X2);
-        for (int i = 0; i < FP51_LIMBS; i++) {
-            t1.limb[i] = VPERMV(pair_seed, t2.limb[i]);
-            t6.limb[i] = VPERMV(pair_seed, t3.limb[i]);
-            t2.limb[i] = VMBLEND(0x33, t1.limb[i], t6.limb[i]);
-            t3.limb[i] = VPERMV(cross_seed, t2.limb[i]);
-        }
-        mp_add8x1w(&t1, &t2, &t3);
-        mp_subadd8x1w(&t3, &t2, &t3, P51_X4);
-        for (int i = 0; i < FP51_LIMBS; i++) {
-            t2.limb[i] = VPERMV(u_seed, t1.limb[i]);
-            t6.limb[i] = VPERMV(u_seed, t3.limb[i]);
-            A4->limb[i] = VMBLEND(0x0f, t2.limb[i], t6.limb[i]);
-        }
+        theta_hadamard_4x2x1w(A4, &t4);             // A4 = H4(B) [8p]
     }
 
     if (out != 0) {
         if (bool2) {
-            theta_lazy_hadamard_high_8x1x1w(&out->c, &M); // out = H(B) [4p] | I
+            theta_lazy_hadamard_high_8x1x1w(&out->c, &M); // out = H(B) <8p | I <2p
         } else {
             out->c = M;                                   // out = B | I
         }
@@ -676,10 +570,10 @@ theta_dbl_2x(theta_point_2x51_t *out,
     theta_point_2x51_t t1, t2;
 
     fp2_sqr_8x1x1w(&t1.c, &P->c);                         // t1 = S(P)
-    theta_lazy_hadamard_2x(&t1, &t1);                      // t1 = H(S(P)), then sqr
+    theta_hadamard_2x(&t1.c, &t1.c);                      // t1 = H(S(P)), then sqr
     fp2_sqr_8x1x1w(&t1.c, &t1.c);                          // t1 = S(H(S(P)))
     fp2_mul_8x1x1w(&t1.c, &t1.c, dual_products);           // t1 *= YZT0|XZT0|XYT0|XYZ0
-    theta_lazy_hadamard_2x(&t2, &t1);                      // t2 = H(t1), then mul
+    theta_hadamard_2x(&t2.c, &t1.c);                      // t2 = H(t1), then mul
     fp2_mul_8x1x1w(&out->c, &t2.c, null_products);         // out *= yzt0|xzt0|xyt0|xyz0
 }
 
@@ -691,9 +585,9 @@ generic_eval_2x(theta_point_2x51_t *out,
     theta_point_2x51_t t;
 
     fp2_sqr_8x1x1w(&t.c, &P->c);        // S(P)
-    theta_lazy_hadamard_2x(&t, &t);      // H(S(P))
+    theta_hadamard_2x(&t.c, &t.c);      // H(S(P))
     fp2_mul_8x1x1w(&t.c, &t.c, &I->c);  // H(S(P)) * I
-    theta_lazy_hadamard_2x(out, &t);     // H(H(S(P))*I)
+    theta_hadamard_2x(&out->c, &t.c);     // H(H(S(P))*I)
 }
 
 void
@@ -704,7 +598,7 @@ generic_eval_2x_no_h(theta_point_2x51_t *out,
     theta_point_2x51_t t;
 
     fp2_sqr_8x1x1w(&t.c, &P->c);        // S(P)
-    theta_lazy_hadamard_2x(&t, &t);      // H(S(P))
+    theta_hadamard_2x(&t.c, &t.c);      // H(S(P))
     fp2_mul_8x1x1w(&t.c, &t.c, &I->c);  // H(S(P)) * I
     *out = t;
 }
@@ -760,25 +654,15 @@ theta_pack_4x_from_2x_slots(vfp2_t out[THETA_POINT_4X_WORDS],
                             const theta_point_2x51_t *P0,
                             const theta_point_2x51_t *P1)
 {
-    const __m512i xy_lo_idx = VSET(7, 6, 3, 2, 0, 0, 0, 0);
-    const __m512i xy_hi_idx = VSET(0, 0, 0, 0, 7, 6, 3, 2);
-    const __m512i zt_lo_idx = VSET(5, 4, 1, 0, 0, 0, 0, 0);
-    const __m512i zt_hi_idx = VSET(0, 0, 0, 0, 5, 4, 1, 0);
+    const __m512i xy = VSET(7, 6, 3, 2, 15, 14, 11, 10);
+    const __m512i zt = VSET(5, 4, 1, 0, 13, 12, 9, 8);
 
+    // P0 supplies the high four lanes, P1 the low four lanes.
     for (int i = 0; i < FP51_LIMBS; i++) {
-        __m512i xy_lo = VPERMV(xy_lo_idx, P0->c.re.limb[i]);
-        __m512i xy_hi = VPERMV(xy_hi_idx, P1->c.re.limb[i]);
-        __m512i zt_lo = VPERMV(zt_lo_idx, P0->c.re.limb[i]);
-        __m512i zt_hi = VPERMV(zt_hi_idx, P1->c.re.limb[i]);
-
-        out[THETA_4X_XY].re.limb[i] = VMBLEND(0x0f, xy_lo, xy_hi);
-        out[THETA_4X_ZT].re.limb[i] = VMBLEND(0x0f, zt_lo, zt_hi);
-        xy_lo = VPERMV(xy_lo_idx, P0->c.im.limb[i]);
-        xy_hi = VPERMV(xy_hi_idx, P1->c.im.limb[i]);
-        zt_lo = VPERMV(zt_lo_idx, P0->c.im.limb[i]);
-        zt_hi = VPERMV(zt_hi_idx, P1->c.im.limb[i]);
-        out[THETA_4X_XY].im.limb[i] = VMBLEND(0x0f, xy_lo, xy_hi);
-        out[THETA_4X_ZT].im.limb[i] = VMBLEND(0x0f, zt_lo, zt_hi);
+        out[THETA_4X_XY].re.limb[i] = _mm512_permutex2var_epi64(P0->c.re.limb[i], xy, P1->c.re.limb[i]);
+        out[THETA_4X_ZT].re.limb[i] = _mm512_permutex2var_epi64(P0->c.re.limb[i], zt, P1->c.re.limb[i]);
+        out[THETA_4X_XY].im.limb[i] = _mm512_permutex2var_epi64(P0->c.im.limb[i], xy, P1->c.im.limb[i]);
+        out[THETA_4X_ZT].im.limb[i] = _mm512_permutex2var_epi64(P0->c.im.limb[i], zt, P1->c.im.limb[i]);
     }
 }
 
@@ -791,26 +675,16 @@ theta_pack_8x_coord_from_2x_slots(vfp2_t *out,
                                   int ch0,
                                   int ch1)
 {
-    const __m512i p0_idx = VSET(ch0, ch1, 0, 0, 0, 0, 0, 0);
-    const __m512i p1_idx = VSET(0, 0, ch0, ch1, 0, 0, 0, 0);
-    const __m512i p2_idx = VSET(0, 0, 0, 0, ch0, ch1, 0, 0);
-    const __m512i p3_idx = VSET(0, 0, 0, 0, 0, 0, ch0, ch1);
+    const __m512i idx = VSET(ch0, ch1, ch0 + 8, ch1 + 8,
+                             ch0, ch1, ch0 + 8, ch1 + 8);
 
+    // Join point pairs from P0/P1 and P2/P3, then select the two halves.
     for (int i = 0; i < FP51_LIMBS; i++) {
-        __m512i hi0 = VPERMV(p0_idx, P0->c.re.limb[i]);
-        __m512i hi1 = VPERMV(p1_idx, P1->c.re.limb[i]);
-        __m512i lo0 = VPERMV(p2_idx, P2->c.re.limb[i]);
-        __m512i lo1 = VPERMV(p3_idx, P3->c.re.limb[i]);
-        __m512i hi = VMBLEND(0x30, hi0, hi1);
-        __m512i lo = VMBLEND(0x03, lo0, lo1);
-
+        __m512i hi = _mm512_permutex2var_epi64(P0->c.re.limb[i], idx, P1->c.re.limb[i]);
+        __m512i lo = _mm512_permutex2var_epi64(P2->c.re.limb[i], idx, P3->c.re.limb[i]);
         out->re.limb[i] = VMBLEND(0x0f, hi, lo);
-        hi0 = VPERMV(p0_idx, P0->c.im.limb[i]);
-        hi1 = VPERMV(p1_idx, P1->c.im.limb[i]);
-        lo0 = VPERMV(p2_idx, P2->c.im.limb[i]);
-        lo1 = VPERMV(p3_idx, P3->c.im.limb[i]);
-        hi = VMBLEND(0x30, hi0, hi1);
-        lo = VMBLEND(0x03, lo0, lo1);
+        hi = _mm512_permutex2var_epi64(P0->c.im.limb[i], idx, P1->c.im.limb[i]);
+        lo = _mm512_permutex2var_epi64(P2->c.im.limb[i], idx, P3->c.im.limb[i]);
         out->im.limb[i] = VMBLEND(0x0f, hi, lo);
     }
 }
@@ -833,10 +707,8 @@ generic_eval_hp(theta_point_2x51_t slots[],
                 size_t point_count,
                 const theta_point_2x51_t *I)
 {
-    const __m512i xy_scatter_lo_idx = VSET(7, 6, 0, 0, 5, 4, 0, 0);
-    const __m512i zt_scatter_lo_idx = VSET(0, 0, 7, 6, 0, 0, 5, 4);
-    const __m512i xy_scatter_hi_idx = VSET(3, 2, 0, 0, 1, 0, 0, 0);
-    const __m512i zt_scatter_hi_idx = VSET(0, 0, 3, 2, 0, 0, 1, 0);
+    const __m512i scatter0 = VSET(7, 6, 15, 14, 5, 4, 13, 12);
+    const __m512i scatter1 = VSET(3, 2, 11, 10, 1, 0, 9, 8);
     const __m512i high_to_both = VSET(7, 6, 5, 4, 7, 6, 5, 4);
     vfp2_t I8_cache[THETA_COORDS], I4_cache[THETA_POINT_4X_WORDS];
     size_t slot = 0;
@@ -882,28 +754,18 @@ generic_eval_hp(theta_point_2x51_t slots[],
             for (int out_slot = 0; out_slot < 4; out_slot++) {
                 const int ch0 = 7 - 2 * out_slot;
                 const int ch1 = ch0 - 1;
-                const __m512i x_idx = VSET(ch0, 0, 0, 0, ch1, 0, 0, 0);
-                const __m512i y_idx = VSET(0, ch0, 0, 0, 0, ch1, 0, 0);
-                const __m512i z_idx = VSET(0, 0, ch0, 0, 0, 0, ch1, 0);
-                const __m512i t_idx = VSET(0, 0, 0, ch0, 0, 0, 0, ch1);
-                __m512i v = VPERMV(x_idx, O8[THETA_COORD_X].re.limb[i]);
-                __m512i vy = VPERMV(y_idx, O8[THETA_COORD_Y].re.limb[i]);
-                __m512i vz = VPERMV(z_idx, O8[THETA_COORD_Z].re.limb[i]);
-                __m512i vt = VPERMV(t_idx, O8[THETA_COORD_T].re.limb[i]);
-
-                v = VMBLEND(0x44, v, vy);
-                v = VMBLEND(0x22, v, vz);
-                v = VMBLEND(0x11, v, vt);
-                slots[slot + out_slot].c.re.limb[i] = v;
-
-                v = VPERMV(x_idx, O8[THETA_COORD_X].im.limb[i]);
-                vy = VPERMV(y_idx, O8[THETA_COORD_Y].im.limb[i]);
-                vz = VPERMV(z_idx, O8[THETA_COORD_Z].im.limb[i]);
-                vt = VPERMV(t_idx, O8[THETA_COORD_T].im.limb[i]);
-                v = VMBLEND(0x44, v, vy);
-                v = VMBLEND(0x22, v, vz);
-                v = VMBLEND(0x11, v, vt);
-                slots[slot + out_slot].c.im.limb[i] = v;
+                const __m512i idx = VSET(ch0, ch0 + 8, ch0, ch0 + 8,
+                                         ch1, ch1 + 8, ch1, ch1 + 8);
+                __m512i xy = _mm512_permutex2var_epi64(O8[THETA_COORD_X].re.limb[i], idx,
+                                                       O8[THETA_COORD_Y].re.limb[i]);
+                __m512i zt = _mm512_permutex2var_epi64(O8[THETA_COORD_Z].re.limb[i], idx,
+                                                       O8[THETA_COORD_T].re.limb[i]);
+                slots[slot + out_slot].c.re.limb[i] = VMBLEND(0x33, xy, zt);
+                xy = _mm512_permutex2var_epi64(O8[THETA_COORD_X].im.limb[i], idx,
+                                               O8[THETA_COORD_Y].im.limb[i]);
+                zt = _mm512_permutex2var_epi64(O8[THETA_COORD_Z].im.limb[i], idx,
+                                               O8[THETA_COORD_T].im.limb[i]);
+                slots[slot + out_slot].c.im.limb[i] = VMBLEND(0x33, xy, zt);
             }
         }
         slot += 4;
@@ -919,19 +781,14 @@ generic_eval_hp(theta_point_2x51_t slots[],
         generic_eval_4x(O4, P4, I4_cache);
         // Scatter the 4x XY/ZT result back into the two tail slots.
         for (int i = 0; i < FP51_LIMBS; i++) {
-            __m512i xy_lo = VPERMV(xy_scatter_lo_idx, O4[THETA_4X_XY].re.limb[i]);
-            __m512i zt_lo = VPERMV(zt_scatter_lo_idx, O4[THETA_4X_ZT].re.limb[i]);
-            __m512i xy_hi = VPERMV(xy_scatter_hi_idx, O4[THETA_4X_XY].re.limb[i]);
-            __m512i zt_hi = VPERMV(zt_scatter_hi_idx, O4[THETA_4X_ZT].re.limb[i]);
-
-            slots[slot + 0].c.re.limb[i] = VMBLEND(0x33, xy_lo, zt_lo);
-            slots[slot + 1].c.re.limb[i] = VMBLEND(0x33, xy_hi, zt_hi);
-            xy_lo = VPERMV(xy_scatter_lo_idx, O4[THETA_4X_XY].im.limb[i]);
-            zt_lo = VPERMV(zt_scatter_lo_idx, O4[THETA_4X_ZT].im.limb[i]);
-            xy_hi = VPERMV(xy_scatter_hi_idx, O4[THETA_4X_XY].im.limb[i]);
-            zt_hi = VPERMV(zt_scatter_hi_idx, O4[THETA_4X_ZT].im.limb[i]);
-            slots[slot + 0].c.im.limb[i] = VMBLEND(0x33, xy_lo, zt_lo);
-            slots[slot + 1].c.im.limb[i] = VMBLEND(0x33, xy_hi, zt_hi);
+            slots[slot + 0].c.re.limb[i] = _mm512_permutex2var_epi64(O4[THETA_4X_XY].re.limb[i], scatter0,
+                                                                     O4[THETA_4X_ZT].re.limb[i]);
+            slots[slot + 1].c.re.limb[i] = _mm512_permutex2var_epi64(O4[THETA_4X_XY].re.limb[i], scatter1,
+                                                                     O4[THETA_4X_ZT].re.limb[i]);
+            slots[slot + 0].c.im.limb[i] = _mm512_permutex2var_epi64(O4[THETA_4X_XY].im.limb[i], scatter0,
+                                                                     O4[THETA_4X_ZT].im.limb[i]);
+            slots[slot + 1].c.im.limb[i] = _mm512_permutex2var_epi64(O4[THETA_4X_XY].im.limb[i], scatter1,
+                                                                     O4[THETA_4X_ZT].im.limb[i]);
         }
         slot += 2;
     }
@@ -948,10 +805,8 @@ generic_eval_hp_no_h(theta_point_2x51_t slots[],
                      size_t point_count,
                      const theta_point_2x51_t *I)
 {
-    const __m512i xy_scatter_lo_idx = VSET(7, 6, 0, 0, 5, 4, 0, 0);
-    const __m512i zt_scatter_lo_idx = VSET(0, 0, 7, 6, 0, 0, 5, 4);
-    const __m512i xy_scatter_hi_idx = VSET(3, 2, 0, 0, 1, 0, 0, 0);
-    const __m512i zt_scatter_hi_idx = VSET(0, 0, 3, 2, 0, 0, 1, 0);
+    const __m512i scatter0 = VSET(7, 6, 15, 14, 5, 4, 13, 12);
+    const __m512i scatter1 = VSET(3, 2, 11, 10, 1, 0, 9, 8);
     const __m512i high_to_both = VSET(7, 6, 5, 4, 7, 6, 5, 4);
     vfp2_t I4_cache[THETA_POINT_4X_WORDS];
     size_t slot = 0;
@@ -986,19 +841,14 @@ generic_eval_hp_no_h(theta_point_2x51_t slots[],
         generic_eval_4x_no_h(O4, P4, I4_cache);
         // Scatter the 4x no-H result back into the two source slots.
         for (int i = 0; i < FP51_LIMBS; i++) {
-            __m512i xy_lo = VPERMV(xy_scatter_lo_idx, O4[THETA_4X_XY].re.limb[i]);
-            __m512i zt_lo = VPERMV(zt_scatter_lo_idx, O4[THETA_4X_ZT].re.limb[i]);
-            __m512i xy_hi = VPERMV(xy_scatter_hi_idx, O4[THETA_4X_XY].re.limb[i]);
-            __m512i zt_hi = VPERMV(zt_scatter_hi_idx, O4[THETA_4X_ZT].re.limb[i]);
-
-            slots[slot + 0].c.re.limb[i] = VMBLEND(0x33, xy_lo, zt_lo);
-            slots[slot + 1].c.re.limb[i] = VMBLEND(0x33, xy_hi, zt_hi);
-            xy_lo = VPERMV(xy_scatter_lo_idx, O4[THETA_4X_XY].im.limb[i]);
-            zt_lo = VPERMV(zt_scatter_lo_idx, O4[THETA_4X_ZT].im.limb[i]);
-            xy_hi = VPERMV(xy_scatter_hi_idx, O4[THETA_4X_XY].im.limb[i]);
-            zt_hi = VPERMV(zt_scatter_hi_idx, O4[THETA_4X_ZT].im.limb[i]);
-            slots[slot + 0].c.im.limb[i] = VMBLEND(0x33, xy_lo, zt_lo);
-            slots[slot + 1].c.im.limb[i] = VMBLEND(0x33, xy_hi, zt_hi);
+            slots[slot + 0].c.re.limb[i] = _mm512_permutex2var_epi64(O4[THETA_4X_XY].re.limb[i], scatter0,
+                                                                     O4[THETA_4X_ZT].re.limb[i]);
+            slots[slot + 1].c.re.limb[i] = _mm512_permutex2var_epi64(O4[THETA_4X_XY].re.limb[i], scatter1,
+                                                                     O4[THETA_4X_ZT].re.limb[i]);
+            slots[slot + 0].c.im.limb[i] = _mm512_permutex2var_epi64(O4[THETA_4X_XY].im.limb[i], scatter0,
+                                                                     O4[THETA_4X_ZT].im.limb[i]);
+            slots[slot + 1].c.im.limb[i] = _mm512_permutex2var_epi64(O4[THETA_4X_XY].im.limb[i], scatter1,
+                                                                     O4[THETA_4X_ZT].im.limb[i]);
         }
         slot += 2;
     }

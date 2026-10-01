@@ -344,4 +344,66 @@ void generic_eval_hp_no_h(theta_point_2x51_t slots[],
                           size_t point_count,
                           const theta_point_2x51_t *I);
 
+/* H4 on two points, lanes 7..0 = x0,y0,z0,t0,x1,y1,z1,t1.
+ * Carried inputs <2p give carried outputs <8p. The three difference
+ * coordinates have bias 4p; X is the ordinary sum. Exact aliasing is valid.
+ * Select the subtraction direction before carrying, so sums/differences
+ * share one signed carry per layer in their final lane positions. */
+static inline void
+theta_hadamard_2x(vfp2_t *r, const vfp2_t *a)
+{
+    const __m512i swap = VSET(6, 7, 4, 5, 2, 3, 0, 1);
+    const __m512i cross = VSET(5, 4, 7, 6, 1, 0, 3, 2);
+    const __m512i mask = FP51_VEC_MASK;
+
+    for (int part = 0; part < 2; part++) {
+        const fp8_t *A = part ? &a->im : &a->re;
+        fp8_t *R = part ? &r->im : &r->re;
+        __m512i c0 = VZERO, c1 = VZERO;
+
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            const __m512i x = A->limb[i];
+            __m512i y = VPERMV(swap, x);
+            __m512i u = VMSUB(x, 0x55, VSET1(P51_X2[i]), x);
+            u = VADD(u, y);
+            u = VADD(u, c0);
+            c0 = VSRA(u, FP51_RADIX);
+            const __m512i h = VAND(u, mask);   // x+y,x-y+2p,z+t,z-t+2p
+
+            y = VPERMV(cross, h);
+            u = VMSUB(h, 0x33, VSET1(P51_X4[i]), h);
+            u = VADD(u, y);
+            u = VADD(u, c1);
+            c1 = VSRA(u, FP51_RADIX); R->limb[i] = VAND(u, mask);
+        }
+    }
+}
+
+/* One H4 in 4x2x1w: lanes 7..0 = xi,xr,yi,yr,zi,zr,ti,tr.
+ * Same <2p -> <8p range, 4p biases and exact-alias contract as above. */
+static inline void
+theta_hadamard_4x2x1w(fp8_t *r, const fp8_t *a)
+{
+    const __m512i swap = VSET(5, 4, 7, 6, 1, 0, 3, 2);
+    const __m512i cross = VSET(3, 2, 1, 0, 7, 6, 5, 4);
+    const __m512i mask = FP51_VEC_MASK;
+    __m512i c0 = VZERO, c1 = VZERO;
+
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        const __m512i x = a->limb[i];
+        __m512i y = VPERMV(swap, x);
+        __m512i u = VMSUB(x, 0x33, VSET1(P51_X2[i]), x);
+        u = VADD(u, y);
+        u = VADD(u, c0);
+        c0 = VSRA(u, FP51_RADIX);
+        const __m512i h = VAND(u, mask);
+
+        y = VPERMV(cross, h);
+        u = VMSUB(h, 0x0f, VSET1(P51_X4[i]), h);
+        u = VADD(u, y);
+        u = VADD(u, c1);
+        c1 = VSRA(u, FP51_RADIX); r->limb[i] = VAND(u, mask);
+    }
+}
+
 #endif

@@ -935,15 +935,11 @@ gluing_eval_components_2x(theta_point_2x51_t *out,
     vfp2_t Pp[THETA_PRODUCT_2X_WORDS], Pm[THETA_PRODUCT_2X_WORDS];
     theta_point_2x51_t Up, Um, T;
     fp8_t add_p, add_m;
-    vfp2_t t1, t2, pair, sum, diff, diff_aligned;
+    vfp2_t t1, t2;
     const __m512i idx13_re = VSET(6, 6, 6, 6, 2, 2, 2, 2);
     const __m512i idx13_im = VSET(7, 7, 7, 7, 3, 3, 3, 3);
     const __m512i idx24_re = VSET(4, 4, 4, 4, 0, 0, 0, 0);
     const __m512i idx24_im = VSET(5, 5, 5, 5, 1, 1, 1, 1);
-    const __m512i swap = VSET(6, 7, 4, 5, 2, 3, 0, 1);
-    const __m512i pair_diff_idx = VSET(7, 7, 5, 5, 3, 3, 1, 1);
-    const __m512i cdab = VSET(5, 4, 7, 6, 1, 0, 3, 2);
-    const __m512i coord_diff_idx = VSET(7, 6, 7, 6, 3, 2, 3, 2);
 
     mp_add8x1w(&add_p, add_u, add_v); // [4p], immediately multiplied            // add_p = u+v for E1/E2 lanes.
     mp_subadd8x1w(&add_m, add_u, add_v, P51_X2); // [4p], immediately multiplied            // add_m = u-v for E1/E2 lanes.
@@ -1009,59 +1005,11 @@ gluing_eval_components_2x(theta_point_2x51_t *out,
     mp2_add_8x1x1w(&Um.c, &Um.c, &common); // [8p] = N*(U-V)
     fp2_mul_8x1x1w(&T.c, &Up.c, &Um.c);              // T = S(N*U)-S(N*V).
 
-    // T = H4x2(T), with no cross-talk across the point0 | point1 boundary.
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        pair.re.limb[i] = VPERMV(swap, T.c.re.limb[i]);
-        pair.im.limb[i] = VPERMV(swap, T.c.im.limb[i]);
-    }
-    mp2_add_8x1x1w(&sum, &T.c, &pair);               // sum  = x+y | x+y | z+t | z+t per point.
-    mp2_subadd2p_8x1x1w(&diff, &T.c, &pair);              // diff = x-y | y-x | z-t | t-z per point.
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        diff_aligned.re.limb[i] = VPERMV(pair_diff_idx, diff.re.limb[i]);
-        diff_aligned.im.limb[i] = VPERMV(pair_diff_idx, diff.im.limb[i]);
-        T.c.re.limb[i] = VMBLEND(0x55, sum.re.limb[i], diff_aligned.re.limb[i]);
-        T.c.im.limb[i] = VMBLEND(0x55, sum.im.limb[i], diff_aligned.im.limb[i]);
-    }
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        pair.re.limb[i] = VPERMV(cdab, T.c.re.limb[i]);
-        pair.im.limb[i] = VPERMV(cdab, T.c.im.limb[i]);
-    }
-    mp2_add_8x1x1w(&sum, &T.c, &pair);           // sum [8p], consumed by yyxx mul
-    mp2_subadd4p_8x1x1w(&diff, &T.c, &pair);        // diff [8p], consumed by yyxx mul
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        diff_aligned.re.limb[i] = VPERMV(coord_diff_idx, diff.re.limb[i]);
-        diff_aligned.im.limb[i] = VPERMV(coord_diff_idx, diff.im.limb[i]);
-        T.c.re.limb[i] = VMBLEND(0x33, sum.re.limb[i], diff_aligned.re.limb[i]);
-        T.c.im.limb[i] = VMBLEND(0x33, sum.im.limb[i], diff_aligned.im.limb[i]);
-    }
+    theta_hadamard_2x(&T.c, &T.c);                // H4(T) [8p]
 
     fp2_mul_8x1x1w(&T.c, &T.c, yyxx);                // T *= y|y|x|x per point.
 
-    // out = H4x2(T), same lane-preserving theta Hadamard schedule.
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        pair.re.limb[i] = VPERMV(swap, T.c.re.limb[i]);
-        pair.im.limb[i] = VPERMV(swap, T.c.im.limb[i]);
-    }
-    mp2_add_8x1x1w(&sum, &T.c, &pair);
-    mp2_subadd2p_8x1x1w(&diff, &T.c, &pair);
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        diff_aligned.re.limb[i] = VPERMV(pair_diff_idx, diff.re.limb[i]);
-        diff_aligned.im.limb[i] = VPERMV(pair_diff_idx, diff.im.limb[i]);
-        T.c.re.limb[i] = VMBLEND(0x55, sum.re.limb[i], diff_aligned.re.limb[i]);
-        T.c.im.limb[i] = VMBLEND(0x55, sum.im.limb[i], diff_aligned.im.limb[i]);
-    }
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        pair.re.limb[i] = VPERMV(cdab, T.c.re.limb[i]);
-        pair.im.limb[i] = VPERMV(cdab, T.c.im.limb[i]);
-    }
-    mp2_add_8x1x1w(&sum, &T.c, &pair);
-    mp2_subadd4p_8x1x1w(&diff, &T.c, &pair);
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        diff_aligned.re.limb[i] = VPERMV(coord_diff_idx, diff.re.limb[i]);
-        diff_aligned.im.limb[i] = VPERMV(coord_diff_idx, diff.im.limb[i]);
-        out->c.re.limb[i] = VMBLEND(0x33, sum.re.limb[i], diff_aligned.re.limb[i]);
-        out->c.im.limb[i] = VMBLEND(0x33, sum.im.limb[i], diff_aligned.im.limb[i]);
-    }
+    theta_hadamard_2x(&out->c, &T.c);
 
     // H4: [2p] -> [4p] -> [8p]; preserve the [2p] output boundary.
     fp_condsub_8x1w(&out->c.re, &out->c.re, P51_X4);
@@ -1123,68 +1071,15 @@ gluing_eval_special_2x(theta_point_2x51_t *out,
                        const vfp2_t N[THETA_MATRIX_COLUMNS])
 {
     theta_point_2x51_t t1, t2;
-    vfp2_t pair, sum, diff, diff_aligned;
-    const __m512i swap = VSET(6, 7, 4, 5, 2, 3, 0, 1);
-    const __m512i pair_diff_idx = VSET(7, 7, 5, 5, 3, 3, 1, 1);
-    const __m512i cdab = VSET(5, 4, 7, 6, 1, 0, 3, 2);
-    const __m512i coord_diff_idx = VSET(7, 6, 7, 6, 3, 2, 3, 2);
 
     gluing_product_to_theta_2x_lazy(&t1, P, N);        // t1 [8p], consumed by sqr
     fp2_sqr_8x1x1w(&t1.c, &t1.c);                     // t1 = S(t1)
 
-    // t2 = H(t1), channels 7..0 stay x0|y0|z0|t0|x1|y1|z1|t1.
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        pair.re.limb[i] = VPERMV(swap, t1.c.re.limb[i]);
-        pair.im.limb[i] = VPERMV(swap, t1.c.im.limb[i]);
-    }
-    mp2_add_8x1x1w(&sum, &t1.c, &pair);               // sum  = x+y | x+y | z+t | z+t per point
-    mp2_subadd2p_8x1x1w(&diff, &t1.c, &pair);              // diff = x-y | y-x | z-t | t-z per point
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        diff_aligned.re.limb[i] = VPERMV(pair_diff_idx, diff.re.limb[i]);
-        diff_aligned.im.limb[i] = VPERMV(pair_diff_idx, diff.im.limb[i]);
-        t2.c.re.limb[i] = VMBLEND(0x55, sum.re.limb[i], diff_aligned.re.limb[i]);
-        t2.c.im.limb[i] = VMBLEND(0x55, sum.im.limb[i], diff_aligned.im.limb[i]);
-    }                                                   // t2 = x+y | x-y | z+t | z-t per point
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        pair.re.limb[i] = VPERMV(cdab, t2.c.re.limb[i]);
-        pair.im.limb[i] = VPERMV(cdab, t2.c.im.limb[i]);
-    }
-    mp2_add_8x1x1w(&sum, &t2.c, &pair);           // sum [8p], consumed by frame mul
-    mp2_subadd4p_8x1x1w(&diff, &t2.c, &pair);        // diff [8p], consumed by frame mul
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        diff_aligned.re.limb[i] = VPERMV(coord_diff_idx, diff.re.limb[i]);
-        diff_aligned.im.limb[i] = VPERMV(coord_diff_idx, diff.im.limb[i]);
-        t2.c.re.limb[i] = VMBLEND(0x33, sum.re.limb[i], diff_aligned.re.limb[i]);
-        t2.c.im.limb[i] = VMBLEND(0x33, sum.im.limb[i], diff_aligned.im.limb[i]);
-    }                                                   // t2 = H(S(ProductToTheta(P, N)))
+    theta_hadamard_2x(&t2.c, &t1.c);              // H(S(ProductToTheta(P,N))) [8p]
 
     fp2_mul_8x1x1w(&t2.c, &t2.c, &I->c);              // t2 *= alpha^-1|beta^-1|gamma^-1|0 frame
 
-    // out = H(t2), same lane-preserving theta Hadamard schedule.
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        pair.re.limb[i] = VPERMV(swap, t2.c.re.limb[i]);
-        pair.im.limb[i] = VPERMV(swap, t2.c.im.limb[i]);
-    }
-    mp2_add_8x1x1w(&sum, &t2.c, &pair);
-    mp2_subadd2p_8x1x1w(&diff, &t2.c, &pair);
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        diff_aligned.re.limb[i] = VPERMV(pair_diff_idx, diff.re.limb[i]);
-        diff_aligned.im.limb[i] = VPERMV(pair_diff_idx, diff.im.limb[i]);
-        t1.c.re.limb[i] = VMBLEND(0x55, sum.re.limb[i], diff_aligned.re.limb[i]);
-        t1.c.im.limb[i] = VMBLEND(0x55, sum.im.limb[i], diff_aligned.im.limb[i]);
-    }
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        pair.re.limb[i] = VPERMV(cdab, t1.c.re.limb[i]);
-        pair.im.limb[i] = VPERMV(cdab, t1.c.im.limb[i]);
-    }
-    mp2_add_8x1x1w(&sum, &t1.c, &pair);
-    mp2_subadd4p_8x1x1w(&diff, &t1.c, &pair);
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        diff_aligned.re.limb[i] = VPERMV(coord_diff_idx, diff.re.limb[i]);
-        diff_aligned.im.limb[i] = VPERMV(coord_diff_idx, diff.im.limb[i]);
-        out->c.re.limb[i] = VMBLEND(0x33, sum.re.limb[i], diff_aligned.re.limb[i]);
-        out->c.im.limb[i] = VMBLEND(0x33, sum.im.limb[i], diff_aligned.im.limb[i]);
-    }
+    theta_hadamard_2x(&out->c, &t2.c);
 
     // H4: [2p] -> [4p] -> [8p]; preserve the [2p] output boundary.
     fp_condsub_8x1w(&out->c.re, &out->c.re, P51_X4);

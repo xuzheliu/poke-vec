@@ -46,7 +46,7 @@ void gluing_eval_point_special_case(theta_point_t *image,
 static void make_splitting_case(theta_point_t *A, int a, int b, int c, int d);
 
 #define EVAL_POINTS 8
-#define HP_EVAL_POINTS 16
+#define HP_EVAL_POINTS 40
 #define CHAIN_EVAL_POINTS 6
 #define CHAIN_FULL_FIXTURE_CASES 128
 #define stragey22 strategies[2]
