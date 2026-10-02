@@ -2895,12 +2895,10 @@ main(int argc, char **argv)
 #define xdbmul_bench_clear_tail_bits xdbmul_bench_xdbmul_bench_clear_tail_bits
 #define xdbmul_bench_ec_point_51_cswap_bit xdbmul_bench_xdbmul_bench_ec_point_51_cswap_bit
 #define xdbmul_bench_ec_point_51_has_zero_coordinate xdbmul_bench_xdbmul_bench_ec_point_51_has_zero_coordinate
-#define xdbmul_bench_ec_point_51_normalize_boundary xdbmul_bench_xdbmul_bench_ec_point_51_normalize_boundary
 #define xdbmul_bench_ec_point_51_select_bit xdbmul_bench_xdbmul_bench_ec_point_51_select_bit
 #define xdbmul_bench_ec_point_51_set_infty xdbmul_bench_xdbmul_bench_ec_point_51_set_infty
 #define xdbmul_bench_fp2_51_cswap_bit xdbmul_bench_xdbmul_bench_fp2_51_cswap_bit
 #define xdbmul_bench_fp2_51_is_zero_raw xdbmul_bench_xdbmul_bench_fp2_51_is_zero_raw
-#define xdbmul_bench_fp2_51_normalize_boundary xdbmul_bench_xdbmul_bench_fp2_51_normalize_boundary
 #define xdbmul_bench_pair_sumdiff_4x2w xdbmul_bench_xdbmul_bench_pair_sumdiff_4x2w
 #define xdbmul_bench_recode_one xdbmul_bench_xdbmul_bench_recode_one
 #define xdbmul_bench_select_kbits1 xdbmul_bench_xdbmul_bench_select_kbits1
@@ -3356,20 +3354,6 @@ enum {
     XDBLMUL_BENCH_FP2_LANE3_MASK = 0x03
 };
 
-static void
-xdbmul_bench_fp2_51_normalize_boundary(fp2_vec_t *a)
-{
-    fp51_normalize_boundary(a->re, a->re);
-    fp51_normalize_boundary(a->im, a->im);
-}
-
-static void
-xdbmul_bench_ec_point_51_normalize_boundary(ec_point_51t *P)
-{
-    xdbmul_bench_fp2_51_normalize_boundary(&P->X);
-    xdbmul_bench_fp2_51_normalize_boundary(&P->Z);
-}
-
 static int
 xdbmul_bench_fp2_51_is_zero_raw(const fp2_vec_t *a)
 {
@@ -3689,6 +3673,7 @@ xdbmul_bench_xadd_pair_4x2x1w(ec_point_51t *R0,
         }
     }
     fp2_mul_4x2x1w(&out, &left, &right);
+    fp_condsub_8x1w(&out, &out, P51);  // <2p -> <p for the raw zero check.
 
     {
         const int re_lane = 6 - 2 * (int)(0);
@@ -4498,7 +4483,6 @@ xdbmul_bench_1x_4x2x1w(ec_point_51t *S,
     DIFF1b = R[2];
     xdbmul_bench_xadd_pair_4x2x1w(&R[2], &T[0], &R[2], &R[1], PmQ,
                                   &R[2], &R[1], PmQ);
-    xdbmul_bench_ec_point_51_normalize_boundary(&R[2]);
     if (xdbmul_bench_ec_point_51_has_zero_coordinate(&R[2])) {
         return 0;
     }
@@ -4598,7 +4582,6 @@ xdbmul_bench_2x_4x2x1w(ec_point_51t S[2],
                                   &R[0][2], &R[0][1], &PmQ[0],
                                   &R[1][2], &R[1][1], &PmQ[1]);
     for (int lane = 0; lane < 2; lane++) {
-        xdbmul_bench_ec_point_51_normalize_boundary(&R[lane][2]);
         if (xdbmul_bench_ec_point_51_has_zero_coordinate(&R[lane][2])) {
             return 0;
         }
@@ -4677,12 +4660,10 @@ xdbmul_bench_2x_4x2x1w(ec_point_51t S[2],
 #undef xdbmul_bench_clear_tail_bits
 #undef xdbmul_bench_ec_point_51_cswap_bit
 #undef xdbmul_bench_ec_point_51_has_zero_coordinate
-#undef xdbmul_bench_ec_point_51_normalize_boundary
 #undef xdbmul_bench_ec_point_51_select_bit
 #undef xdbmul_bench_ec_point_51_set_infty
 #undef xdbmul_bench_fp2_51_cswap_bit
 #undef xdbmul_bench_fp2_51_is_zero_raw
-#undef xdbmul_bench_fp2_51_normalize_boundary
 #undef xdbmul_bench_pair_sumdiff_4x2w
 #undef xdbmul_bench_recode_one
 #undef xdbmul_bench_select_kbits1

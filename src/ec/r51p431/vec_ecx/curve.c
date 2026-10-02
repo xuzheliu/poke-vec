@@ -395,7 +395,9 @@ fp8_pair_sumdiff_4x2w(fp8_t *R, const fp8_t *A)
 
 // INPUT  E0,E1: affine/projective xADD differences for the two pairs.
 // OUTPUT R0,R1: two xADD results in scalar fp2_51 point form.
-static void
+/* Return 0 if either result has a zero coordinate. On success, coordinates
+ * remain carried and <2p for the subsequent 51-to-64 conversion. */
+static int
 xdbmul_addpair_4x2x1w(ec_point_51t *R0,
                         ec_point_51t *R1,
                         const ec_point_51t *A0,
@@ -491,6 +493,20 @@ xdbmul_addpair_4x2x1w(ec_point_51t *R0,
                              sz1.im[i], sz1.re[i]);
     }
     fp2_mul_4x2x1w(&out, &left, &right);    // out = E.Z*SX | E.X*SZ for both lanes [2p]
+    // Carried components are <2p: field zero is represented by 0 or p.
+    // Each adjacent lane pair contains one Fp2 coordinate (im:re).
+    {
+        __m512i a = VZERO, b = VZERO;
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            a = VOR(a, out.limb[i]);
+            b = VOR(b, VXOR(out.limb[i], VSET1(P51[i])));
+        }
+        const __mmask8 zero = _mm512_cmpeq_epi64_mask(a, VZERO) |
+                              _mm512_cmpeq_epi64_mask(b, VZERO);
+        if (zero & (zero >> 1) & 0x55) {
+            return 0;
+        }
+    }
 
     {
         const int re_lane = 6 - 2 * (int)(0);
@@ -516,20 +532,7 @@ xdbmul_addpair_4x2x1w(ec_point_51t *R0,
         get_channel_8x1w(R1->Z.re, &out, re_lane);
         get_channel_8x1w(R1->Z.im, &out, im_lane);
     }
-}
-
-static void
-fp2_vec_normalize_boundary(fp2_vec_t *a)
-{
-    fp51_normalize_boundary(a->re, a->re);
-    fp51_normalize_boundary(a->im, a->im);
-}
-
-static void
-ec_point_51_normalize_boundary(ec_point_51t *P)
-{
-    fp2_vec_normalize_boundary(&P->X);
-    fp2_vec_normalize_boundary(&P->Z);
+    return 1;
 }
 
 int
@@ -666,25 +669,23 @@ xDBLMUL_4x_4x2x1w(ec_point_51t S[4],
     DIFF1bX = RX[2]; DIFF1bZ = RZ[2];
     xADD_4x1x2x1w(&RX[2], &RZ[2], &RX[2], &RZ[2],
                   &RX[1], &RZ[1], &vPmQX, &vPmQZ); // R2 = R1+R2 using P-Q
+    // Carried X/Z components are <2p; test 0 or p without reducing them.
     {
-        ec_point_51t R2_lane[4];
-
-        // Logical slot i reads physical lanes 6-2i
-        // for re and 7-2i for im.
-        for (int lane = 0; lane < 4; lane++) {
-            const int re_lane = 6 - 2 * lane;
-            const int im_lane = re_lane + 1;
-
-            get_channel_8x1w(R2_lane[lane].X.re, &RX[2], re_lane);
-            get_channel_8x1w(R2_lane[lane].X.im, &RX[2], im_lane);
-            get_channel_8x1w(R2_lane[lane].Z.re, &RZ[2], re_lane);
-            get_channel_8x1w(R2_lane[lane].Z.im, &RZ[2], im_lane);
+        __m512i x0 = VZERO, xp = VZERO, z0 = VZERO, zp = VZERO;
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            const __m512i p = VSET1(P51[i]);
+            x0 = VOR(x0, RX[2].limb[i]);
+            xp = VOR(xp, VXOR(RX[2].limb[i], p));
+            z0 = VOR(z0, RZ[2].limb[i]);
+            zp = VOR(zp, VXOR(RZ[2].limb[i], p));
         }
-        for (int lane = 0; lane < 4; lane++) {
-            ec_point_51_normalize_boundary(&R2_lane[lane]);
-            if (ec_point_51_has_zero_coordinate(&R2_lane[lane])) {
-                return 0;
-            }
+        const __mmask8 xzero = _mm512_cmpeq_epi64_mask(x0, VZERO) |
+                               _mm512_cmpeq_epi64_mask(xp, VZERO);
+        const __mmask8 zzero = _mm512_cmpeq_epi64_mask(z0, VZERO) |
+                               _mm512_cmpeq_epi64_mask(zp, VZERO);
+        // Adjacent im:re lanes must both be zero in the same coordinate.
+        if (((xzero & (xzero >> 1)) | (zzero & (zzero >> 1))) & 0x55) {
+            return 0;
         }
     }
     DIFF2aX = RX[2]; DIFF2aZ = RZ[2];                               // DIFF2a = P+Q
@@ -1307,15 +1308,13 @@ xDBLMUL_2x4x1x1w_prepare(ec_point_51t P_norm[2],
         }
     }
 
-    xdbmul_addpair_4x2x1w(&PpQ[0], &PpQ[1],
-                            &P[0], &Q[0], &PmQ[0],
-                            &P[1], &Q[1], &PmQ[1]);
+    if (!xdbmul_addpair_4x2x1w(&PpQ[0], &PpQ[1],
+                              &P[0], &Q[0], &PmQ[0],
+                              &P[1], &Q[1], &PmQ[1])) {
+        return 0;
+    }
 
     for (int lane = 0; lane < 2; lane++) {
-        ec_point_51_normalize_boundary(&PpQ[lane]);
-        if (ec_point_51_has_zero_coordinate(&PpQ[lane])) {
-            return 0;
-        }
         fp2_51to64(&inv[5 * lane + 0], &P[lane].Z);
         fp2_51to64(&inv[5 * lane + 1], &Q[lane].Z);
         fp2_51to64(&inv[5 * lane + 2], &PpQ[lane].Z);
@@ -1472,9 +1471,7 @@ xDBLMUL_1x4x2x1w_prepare(xdbmul_1x4x2x1w_package_t *pack,
         return 0;
     }
 
-    xdbmul_addpair_4x2x1w(&PpQ, &PpQ_dummy, P, Q, PmQ, P, Q, PmQ);
-    ec_point_51_normalize_boundary(&PpQ);
-    if (ec_point_51_has_zero_coordinate(&PpQ)) {
+    if (!xdbmul_addpair_4x2x1w(&PpQ, &PpQ_dummy, P, Q, PmQ, P, Q, PmQ)) {
         return 0;
     }
 
@@ -1711,7 +1708,21 @@ xDBLMUL_1x4x2x1w(ec_point_51t *S,
             fp2_vec_select(&S->X, &S->X, &R2.X, ctl);
             fp2_vec_select(&S->Z, &S->Z, &R2.Z, ctl);
         }
-        ec_point_51_normalize_boundary(S);
+    }
+
+    // Only the selected output coordinates need canonicalization: each is <6p.
+    {
+        fp8_t out;
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            out.limb[i] = VSET(0, 0, 0, 0, S->Z.im[i], S->Z.re[i], S->X.im[i], S->X.re[i]);
+        }
+        fp_condsub_8x1w(&out, &out, P51_X4);
+        fp_condsub_8x1w(&out, &out, P51_X2);
+        fp_condsub_8x1w(&out, &out, P51);
+        get_channel_8x1w(S->X.re, &out, 0);
+        get_channel_8x1w(S->X.im, &out, 1);
+        get_channel_8x1w(S->Z.re, &out, 2);
+        get_channel_8x1w(S->Z.im, &out, 3);
     }
 
     return 1;
@@ -2084,7 +2095,26 @@ xDBLMUL_2x4x1x1w(ec_point_51t S[2],
             fp2_vec_select(&S[lane].X, &S[lane].X, &R2.X, ctl);
             fp2_vec_select(&S[lane].Z, &S[lane].Z, &R2.Z, ctl);
         }
-        ec_point_51_normalize_boundary(&S[lane]);
+    }
+
+    // Only the selected output coordinates need canonicalization: each is <6p.
+    {
+        fp8_t out;
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            out.limb[i] = VSET(S[1].Z.im[i], S[1].Z.re[i], S[1].X.im[i], S[1].X.re[i],
+                               S[0].Z.im[i], S[0].Z.re[i], S[0].X.im[i], S[0].X.re[i]);
+        }
+        fp_condsub_8x1w(&out, &out, P51_X4);
+        fp_condsub_8x1w(&out, &out, P51_X2);
+        fp_condsub_8x1w(&out, &out, P51);
+        get_channel_8x1w(S[0].X.re, &out, 0);
+        get_channel_8x1w(S[0].X.im, &out, 1);
+        get_channel_8x1w(S[0].Z.re, &out, 2);
+        get_channel_8x1w(S[0].Z.im, &out, 3);
+        get_channel_8x1w(S[1].X.re, &out, 4);
+        get_channel_8x1w(S[1].X.im, &out, 5);
+        get_channel_8x1w(S[1].Z.re, &out, 6);
+        get_channel_8x1w(S[1].Z.im, &out, 7);
     }
 
     return 1;

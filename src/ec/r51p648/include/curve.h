@@ -332,56 +332,12 @@ static void ec64to51(ec_point_51t *P, const ec_point_t *Q)
     mp_64to51(&P->Z.im, &Q->z.im);
 }
 
-static int fp51_lt_p_vec_boundary(const fp_vec_t a)
-{
-    for (int i = FP51_LIMBS - 1; i >= 0; i--) {
-        if (a[i] < P51[i]) {
-            return 1;
-        }
-        if (a[i] > P51[i]) {
-            return 0;
-        }
-    }
-    return 0;
-}
-
-static void fp51_sub_p_once_vec_boundary(fp_vec_t a)
-{
-    uint64_t borrow = 0;
-
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        const uint64_t bi = P51[i] + borrow;
-
-        if (a[i] >= bi) {
-            a[i] -= bi;
-            borrow = 0;
-        } else {
-            a[i] = (a[i] + (1ULL << FP51_RADIX)) - bi;
-            borrow = 1;
-        }
-    }
-}
-
-static void fp51_normalize_boundary(fp_vec_t out, const fp_vec_t in)
-{
-    memcpy(out, in, sizeof(fp_vec_t));
-    for (int i = 0; i < 128 && !fp51_lt_p_vec_boundary(out); i++) {
-        fp51_sub_p_once_vec_boundary(out);
-    }
-}
-
+/* Lazy coordinates must fit 64*NWORDS_FIELD bits. mp_51to64 carries the
+ * limbs and returns canonical scalar Montgomery values. */
 static void ec51to64(ec_point_t *Q, const ec_point_51t *P)
 {
-    fp_vec_t x_re, x_im, z_re, z_im;
-
-    fp51_normalize_boundary(x_re, P->X.re);
-    fp51_normalize_boundary(x_im, P->X.im);
-    fp51_normalize_boundary(z_re, P->Z.re);
-    fp51_normalize_boundary(z_im, P->Z.im);
-    mp_51to64(&Q->x.re, &x_re);
-    mp_51to64(&Q->x.im, &x_im);
-    mp_51to64(&Q->z.re, &z_re);
-    mp_51to64(&Q->z.im, &z_im);
+    fp2_51to64(&Q->x, &P->X);
+    fp2_51to64(&Q->z, &P->Z);
 }
 
 #endif // CURVE_H

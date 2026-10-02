@@ -113,11 +113,16 @@ carry in its packed Hadamard and biased add/sub before the next IFMA operation;
 unlike RADIX-51, it has no spare operand bit for a partial carry.
 
 `fp2_vec_normalize` propagates carries and performs two conditional subtractions
-per component, canonicalizing carried values below `3p`. EC's
-`fp51_normalize_boundary` instead compares already carried limbs and subtracts
-up to 16 times (level 1) or 128 times (levels 3/5), with data-dependent stopping.
-These contracts differ, so the two operations are not interchangeable. Projective
-point normalization also involves inversion and is a separate operation.
+per component, canonicalizing carried values below `3p`. At EC xADD outputs,
+carried components below `2p` are tested for equality to `0` or `p` directly
+in packed form. Adjacent real/imaginary lane masks are combined per coordinate;
+no reduction or unpacking is needed just to test for zero. Successful outputs
+retain the `<2p` range accepted by subsequent arithmetic or conversion.
+EC uses `fp_condsub_8x1w` directly with fixed subtractions of `4p`, `2p`, and `p`
+for carried xDBLMUL outputs below `6p`. Conversion to scalar arithmetic uses `mp_51to64`
+without prior reduction: its rescaling multiplication already returns canonical
+scalar values (the lazy integer must fit the scalar field storage width).
+Projective point normalization also involves inversion and is a separate operation.
 
 `fp8_t` and `fp4_t` hold packed base-field vectors; `vfp2_t` holds separate
 real and imaginary vectors. `fp_vec_t` and `fp2_vec_t` hold individual values

@@ -72,6 +72,18 @@ make_gluing_compare_inputs(gluing_compare_inputs_t *in,
     jac_addcomponents_4x2x1w(&in->U, &in->V, &in->W,
                             &in->PX, &in->PY, &in->PZ,
                             &in->QX, &in->QY, &in->QZ, &in->A);
+    fp2_t u[4], v[4], w[4];
+    unpack_fp2_4x2x1w(u, &in->U);
+    unpack_fp2_4x2x1w(v, &in->V);
+    unpack_fp2_4x2x1w(w, &in->W);
+    for (int lane = 0; lane < 4; lane++) {
+        if (!fp2_is_equal(&u[lane], &comp[lane].u) ||
+            !fp2_is_equal(&v[lane], &comp[lane].v) ||
+            !fp2_is_equal(&w[lane], &comp[lane].w)) {
+            printf("ADDComponents scalar oracle round=%d lane=%d\n", round, lane);
+            return 0;
+        }
+    }
     if (round & 1) {
         fp8_t *packed[] = { &in->PX, &in->PY, &in->PZ,
             &in->QX, &in->QY, &in->QZ, &in->A, &in->U, &in->V, &in->W,

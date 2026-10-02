@@ -10,7 +10,7 @@
 #define copy_ec_basis vec_ec_copy_ec_basis
 #define copy_ec_point vec_ec_copy_ec_point
 #define ec_ladder3pt_bits_local vec_ec_ec_ladder3pt_bits_local
-#define fp2_51to64_local vec_ec_fp2_51to64_local
+
 #define fp2_64to51_local vec_ec_fp2_64to51_local
 #define generate_deterministic_scalar vec_ec_generate_deterministic_scalar
 #define generate_deterministic_scalar_with_actual_bits vec_ec_generate_deterministic_scalar_with_actual_bits
@@ -349,18 +349,6 @@ static void fp2_64to51_local(fp2_vec_t *dst, const fp2_t *src)
     mp_64to51(&dst->im, &src->im);
 }
 
-/**
- * @brief Convert fp2_vec_t to fp2_t (RADIX-51 to RADIX-64 with Montgomery adjustment)
- */
-static void fp2_51to64_local(fp2_t *dst, const fp2_vec_t *src)
-{
-    fp_vec_t re, im;
-
-    fp51_normalize_boundary(re, src->re);
-    fp51_normalize_boundary(im, src->im);
-    mp_51to64(&dst->re, &re);
-    mp_51to64(&dst->im, &im);
-}
 
 
 static void
@@ -433,13 +421,13 @@ extern void A24_to_AC(ec_curve_t *curve, const ec_point_t *A24);
 
 static int test_conversion_roundtrip(void)
 {
-    printf("  Testing conversion roundtrip (64->52->64)... ");
+    printf("  Testing conversion roundtrip (64->51->64)... ");
 
     ec_point_t orig = BASIS_EVEN.P;
     ec_point_51t tmp;
     ec_point_t recovered;
 
-    // Convert to 52-bit
+    // Convert to 51-bit
     ec64to51(&tmp, &orig);
 
     // Convert back to 64-bit
@@ -451,6 +439,49 @@ static int test_conversion_roundtrip(void)
         print_point("  orig", &orig);
         print_point("  recovered", &recovered);
         return 0;
+    }
+
+    /* Adding k*p must preserve the exact canonical scalar representation.
+     * Exercise zero, +/-1, nonzero coordinates, and uncarried input limbs. */
+    for (unsigned sample = 0; sample < 4; sample++) {
+        ec_point_51t base = { 0 };
+        ec_point_t expected;
+        if (sample == 3) {
+            ec64to51(&base, &orig);
+        } else {
+            uint64_t *v[4] = { base.X.re, base.X.im, base.Z.re, base.Z.im };
+            for (int c = 0; c < 4; c++) {
+                if (sample == 2) {
+                    memcpy(v[c], P51, sizeof(fp_vec_t));
+                    v[c][0]--;
+                } else {
+                    v[c][0] = sample;
+                }
+            }
+        }
+        ec51to64(&expected, &base);
+        for (unsigned k = 0; k <= 12; k++) {
+            for (unsigned carried = 0; carried < 2; carried++) {
+                tmp = base;
+                uint64_t *v[4] = { tmp.X.re, tmp.X.im, tmp.Z.re, tmp.Z.im };
+                for (int c = 0; c < 4; c++) {
+                    uint64_t carry = 0;
+                    for (int i = 0; i < FP51_LIMBS; i++) {
+                        v[c][i] += k * P51[i] + carry;
+                        if (carried) {
+                            carry = v[c][i] >> FP51_RADIX;
+                            v[c][i] &= FP51_MASK;
+                        }
+                    }
+                }
+                ec51to64(&recovered, &tmp);
+                if (memcmp(&recovered, &expected, sizeof(recovered)) != 0) {
+                    printf("FAIL (lazy conversion sample=%u k=%u carried=%u)\n",
+                           sample, k, carried);
+                    return 0;
+                }
+            }
+        }
     }
 
     printf("PASS\n");
@@ -542,7 +573,7 @@ static int test_fp2_4x2x1_mul_sanity(void)
     unpack_fp2_4x2x1_local(&out51[0], &out51[1], &out51[2], &out51[3], &vr);
 
     for (int i = 0; i < 4; i++) {
-        fp2_51to64_local(&vec_out64[i], &out51[i]);
+        fp2_51to64(&vec_out64[i], &out51[i]);
         if (!cmp_fp2_value(&scalar_out[i], &vec_out64[i])) {
             printf("FAIL (lane %d)\n", i);
             printf("    scalar re[0]=0x%016llx, vec re[0]=0x%016llx\n",
@@ -569,7 +600,7 @@ static int test_fp2_4x2x1_mul_sanity(void)
     unpack_fp2_4x2x1_local(&out51[0], &out51[1], &out51[2], &out51[3], &vr);
 
     for (int i = 0; i < 4; i++) {
-        fp2_51to64_local(&vec_out64[i], &out51[i]);
+        fp2_51to64(&vec_out64[i], &out51[i]);
         if (!cmp_fp2_value(&scalar_out[i], &vec_out64[i])) {
             printf("FAIL (carry-heavy lane %d)\n", i);
             return 0;
@@ -604,7 +635,7 @@ static int test_fp2_4x2x1_sqr_sanity(void)
     unpack_fp2_4x2x1_local(&out51[0], &out51[1], &out51[2], &out51[3], &vr);
 
     for (int i = 0; i < 4; i++) {
-        fp2_51to64_local(&vec_out64[i], &out51[i]);
+        fp2_51to64(&vec_out64[i], &out51[i]);
         if (!cmp_fp2_value(&scalar_out[i], &vec_out64[i])) {
             printf("FAIL (lane %d)\n", i);
             printf("    scalar im[0]=0x%016llx, vec im[0]=0x%016llx\n",
@@ -1281,9 +1312,9 @@ static int test_lift_point_from_y_and_next_4x2x1w(int round)
 
     int pass = 1;
     for (int lane = 0; lane < 4; lane++) {
-        fp2_51to64_local(&got_S[lane].x, &SX51[lane]);
-        fp2_51to64_local(&got_S[lane].y, &SY51[lane]);
-        fp2_51to64_local(&got_S[lane].z, &SZ51[lane]);
+        fp2_51to64(&got_S[lane].x, &SX51[lane]);
+        fp2_51to64(&got_S[lane].y, &SY51[lane]);
+        fp2_51to64(&got_S[lane].z, &SZ51[lane]);
         if (!is_jac_equal(&got_S[lane], &scalar_S[lane])) {
             printf("    Lane%d recovery: FAIL\n", lane);
             pass = 0;
@@ -1418,7 +1449,7 @@ static int test_recover_y_from_p_and_pmQ_2x4x1w(int round)
     for (int lane = 0; lane < 2; lane++) {
         fp2_t got64;
 
-        fp2_51to64_local(&got64, &got51[lane]);
+        fp2_51to64(&got64, &got51[lane]);
         if (!fp2_is_equal(&got64, &expected_yQ[lane])) {
             printf("    Lane%d recovery: FAIL\n", lane);
             pass = 0;
@@ -1742,7 +1773,7 @@ int main(int argc, char *argv[])
 #undef copy_ec_basis
 #undef copy_ec_point
 #undef ec_ladder3pt_bits_local
-#undef fp2_51to64_local
+
 #undef fp2_64to51_local
 #undef generate_deterministic_scalar
 #undef generate_deterministic_scalar_with_actual_bits
@@ -3528,18 +3559,18 @@ run_1x4_case(const char *name,
 {
     ec_curve_t curve[2];
     ec_point_t P[2], Q[2], PmQ[2], scalar_R, vector_R64;
-    ec_point_51t P51[2], Q51[2], PmQ51[2], vector_R51;
+    ec_point_51t P_vec[2], Q51[2], PmQ51[2], vector_R51;
     fp2_vec_t A24plus[2], C24[2];
     xdbmul_1x4x2x1w_package_t pack;
 
-    prepare_inputs(P, Q, PmQ, P51, Q51, PmQ51, A24plus, C24, curve);
+    prepare_inputs(P, Q, PmQ, P_vec, Q51, PmQ51, A24plus, C24, curve);
     if (kbits == 1) {
         expected_kbits1_local(&scalar_R, &P[0], k, &Q[0], l, &PmQ[0]);
     } else if (!xDBLMUL_bounded(&scalar_R, &P[0], k, &Q[0], l, &PmQ[0], &curve[0], (int)kbits)) {
         printf("1x4 %s: scalar oracle rejected input\n", name);
         return 0;
     }
-    if (!xDBLMUL_1x4x2x1w_prepare(&pack, &P51[0], k, &Q51[0], l,
+    if (!xDBLMUL_1x4x2x1w_prepare(&pack, &P_vec[0], k, &Q51[0], l,
                                   &PmQ51[0], kbits, &A24plus[0], &C24[0])) {
         printf("1x4 %s: prepare rejected input\n", name);
         return 0;
@@ -3549,6 +3580,26 @@ run_1x4_case(const char *name,
         return 0;
     }
 
+    {
+        const uint64_t *v[4] = { vector_R51.X.re, vector_R51.X.im, vector_R51.Z.re, vector_R51.Z.im };
+        for (int c = 0; c < 4; c++) {
+            int less = 0, greater = 0;
+            for (int i = FP51_LIMBS - 1; i >= 0; i--) {
+                if (v[c][i] > FP51_MASK) {
+                    printf("xDBLMUL %s: uncarried output\n", name);
+                    return 0;
+                }
+                if (!less && !greater) {
+                    less = v[c][i] < P51[i];
+                    greater = v[c][i] > P51[i];
+                }
+            }
+            if (!less) {
+                printf("xDBLMUL %s: noncanonical output\n", name);
+                return 0;
+            }
+        }
+    }
     ec51to64(&vector_R64, &vector_R51);
     if (!ec_is_equal(&scalar_R, &vector_R64)) {
         printf("1x4 %s: mismatch\n", name);
@@ -3566,11 +3617,11 @@ run_2x4_case(const char *name,
 {
     ec_curve_t curve[2];
     ec_point_t P[2], Q[2], PmQ[2], scalar_R[2], vector_R64[2];
-    ec_point_51t P51[2], Q51[2], PmQ51[2], vector_R51[2];
+    ec_point_51t P_vec[2], Q51[2], PmQ51[2], vector_R51[2];
     ec_point_51t P_norm[2], Q_norm[2], PpQ_norm[2], PmQ_norm[2];
     fp2_vec_t A24plus[2], C24[2], A_affine[2];
 
-    prepare_inputs(P, Q, PmQ, P51, Q51, PmQ51, A24plus, C24, curve);
+    prepare_inputs(P, Q, PmQ, P_vec, Q51, PmQ51, A24plus, C24, curve);
     for (int lane = 0; lane < 2; lane++) {
         if (kbits[lane] == 1) {
             expected_kbits1_local(&scalar_R[lane], &P[lane], k[lane], &Q[lane],
@@ -3582,7 +3633,7 @@ run_2x4_case(const char *name,
         }
     }
     if (!xDBLMUL_2x4x1x1w_prepare(P_norm, Q_norm, PpQ_norm, PmQ_norm, A_affine,
-                                      P51, Q51, PmQ51, A24plus, C24)) {
+                                      P_vec, Q51, PmQ51, A24plus, C24)) {
         printf("2x4 %s: prepare rejected input\n", name);
         return 0;
     }
@@ -3593,6 +3644,27 @@ run_2x4_case(const char *name,
     }
 
     for (int lane = 0; lane < 2; lane++) {
+        {
+            const uint64_t *v[4] = { vector_R51[lane].X.re, vector_R51[lane].X.im,
+                                     vector_R51[lane].Z.re, vector_R51[lane].Z.im };
+            for (int c = 0; c < 4; c++) {
+                int less = 0, greater = 0;
+                for (int i = FP51_LIMBS - 1; i >= 0; i--) {
+                    if (v[c][i] > FP51_MASK) {
+                        printf("xDBLMUL %s: uncarried output\n", name);
+                        return 0;
+                    }
+                    if (!less && !greater) {
+                        less = v[c][i] < P51[i];
+                        greater = v[c][i] > P51[i];
+                    }
+                }
+                if (!less) {
+                    printf("xDBLMUL %s: noncanonical output\n", name);
+                    return 0;
+                }
+            }
+        }
         ec51to64(&vector_R64[lane], &vector_R51[lane]);
         if (!ec_is_equal(&scalar_R[lane], &vector_R64[lane])) {
             printf("2x4 %s lane %d: mismatch\n", name, lane);
@@ -3608,6 +3680,46 @@ test_kats(void)
 {
     digit_t k[2][NWORDS_ORDER], l[2][NWORDS_ORDER];
     unsigned kbits[2] = { XDBLMUL_SMALL_BITS, XDBLMUL_SMALL_BITS };
+
+    /* Force either xADD output coordinate to zero, in every packed point.
+     * P=Q gives Z=0; (X_Q:Z_Q)=(Z_P:X_P) gives X=0. Inputs are nonzero. */
+    for (unsigned coord = 0; coord < 2; coord++) {
+        for (unsigned bad = 0; bad < 4; bad++) {
+            ec_curve_t curve[2];
+            ec_point_t P[2], Q[2], D[2], exceptional;
+            ec_point_51t pv[4], qv[4], dv[4], out[4];
+            ec_point_51t pn[2], qn[2], sn[2], dn[2];
+            fp2_vec_t a[4], c[4], affine[2];
+            digit_t km[4][NWORDS_ORDER] = {{0}}, lm[4][NWORDS_ORDER] = {{0}};
+            xdbmul_1x4x2x1w_package_t pack;
+
+            prepare_inputs(P, Q, D, pv, qv, dv, a, c, curve);
+            for (unsigned lane = 0; lane < 4; lane++) {
+                if (lane >= 2) {
+                    pv[lane] = pv[lane - 2]; qv[lane] = qv[lane - 2];
+                    dv[lane] = dv[lane - 2];
+                    a[lane] = a[lane - 2]; c[lane] = c[lane - 2];
+                }
+                km[lane][0] = 2; lm[lane][0] = 4;
+            }
+            exceptional = P[bad % 2];
+            if (coord == 0) {
+                exceptional.x = P[bad % 2].z;
+                exceptional.z = P[bad % 2].x;
+            }
+            ec64to51(&qv[bad], &exceptional);
+            if (xDBLMUL_1x4x2x1w_prepare(&pack, &pv[bad], km[bad],
+                                         &qv[bad], lm[bad], &dv[bad], 8,
+                                         &a[bad], &c[bad]) ||
+                xDBLMUL_2x4x1x1w_prepare(pn, qn, sn, dn, affine,
+                                         &pv[bad & 2u], &qv[bad & 2u],
+                                         &dv[bad & 2u], &a[bad & 2u], &c[bad & 2u]) ||
+                xDBLMUL_4x_4x2x1w(out, pv, km, qv, lm, dv, 8, a, c)) {
+                printf("FAIL (xADD zero coordinate=%u point=%u)\n", coord, bad);
+                return 0;
+            }
+        }
+    }
 
     set_small_scalar(k[0], 2);
     set_small_scalar(l[0], 4);

@@ -1513,6 +1513,8 @@ make_real_gluing_eval_fixture(theta_gluing_t *phi, jac_point_t P[4], jac_point_t
     xyK2_8.P1 = xyQ8;
     xyK2_8.P2 = xyP8;
     gluing_comput(phi, &E12, &xyK1_8, &xyK2_8);
+    /* The scalar ADDComponents oracle reads the fixture domain. */
+    phi->domain = E12;
 
     P[0] = xyP;
     P[1] = xyQ;
@@ -1555,7 +1557,14 @@ check_gluing_eval_components_vs_legacy_ref(void)
     fp8_t PX, PY, PZ, QX, QY, QZ, Av, U, V, W;
     vfp2_t yyxx;
 
+    /* Detect a fixture that leaves its curve domain uninitialized. */
+    memset(&phi.domain, 0xa5, sizeof(phi.domain));
     if (!make_real_gluing_eval_fixture(&phi, P, K, A, yy, xx)) {
+        return 0;
+    }
+
+    if (!fp2_is_zero(&phi.domain.E1.A) || !fp2_is_zero(&phi.domain.E2.A)) {
+        puts("real gluing fixture domain mismatch: expected A = 0 on both curves");
         return 0;
     }
 
