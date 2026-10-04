@@ -1218,7 +1218,10 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     printf("]\n");
 #endif
     //换成两个2x4x1x1的xmuls，是否可以节省一些时间
-    xMUL_4x2x1x1w(&pts[0],&pts[1],&pts1[0],&pts1[1],omega_scalar,omega_inv_scalar,POWER_OF_2 - 2,&EB_A24.X,&EAB_A24.X,&EB_A24.Z,&EAB_A24.Z);
+    xMUL_4x1x2x1w(&pts[0], &pts[1], &pts1[0], &pts1[1],
+        (const digit_t *const[]){omega_scalar, omega_inv_scalar, omega_scalar, omega_inv_scalar}, POWER_OF_2 - 2,
+        (const fp2_52t *const[]){&EB_A24.X, &EB_A24.X, &EAB_A24.X, &EAB_A24.X},
+        (const fp2_52t *const[]){&EB_A24.Z, &EB_A24.Z, &EAB_A24.Z, &EAB_A24.Z});
     // 取相反的差分点
     ec_point_52t PaQ1,PaQ2;
     vxadd_2x4x1x1w(&PaQ1,&PaQ2,&E0_two.P,&E0_two.Q,&E0_two.PmQ,&EA_two.P,&EA_two.Q,&EA_two.PmQ);

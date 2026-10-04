@@ -397,29 +397,15 @@ run_scalar_case(const xmul4_boundary_t *boundary, const xmul4_case_t *test_case,
     fp2_52to64_local(&eab_a24_64.x, &boundary->eab_a24_x);
     fp2_52to64_local(&eab_a24_64.z, &boundary->eab_a24_z);
 
-    xMUL_4x2x1x1w(&vec_out52[0],
-                  &vec_out52[1],
-                  &vec_out52[2],
-                  &vec_out52[3],
-                  test_case->w1,
-                  test_case->w2,
-                  test_case->kbits,
-                  &boundary->eb_a24_x,
-                  &boundary->eab_a24_x,
-                  &boundary->eb_a24_z,
-                  &boundary->eab_a24_z);
+    xMUL_4x1x2x1w(&vec_out52[0], &vec_out52[1], &vec_out52[2], &vec_out52[3],
+        (const digit_t *const[]){test_case->w1, test_case->w2, test_case->w1, test_case->w2}, test_case->kbits,
+        (const fp2_52t *const[]){&boundary->eb_a24_x, &boundary->eb_a24_x, &boundary->eab_a24_x, &boundary->eab_a24_x},
+        (const fp2_52t *const[]){&boundary->eb_a24_z, &boundary->eb_a24_z, &boundary->eab_a24_z, &boundary->eab_a24_z});
 
-    xMUL_4x2x1x1w(&exp_out52[0],
-                  &exp_out52[1],
-                  &exp_out52[2],
-                  &exp_out52[3],
-                  test_case->w1,
-                  test_case->w2,
-                  test_case->kbits,
-                  &boundary->eb_a24_x,
-                  &boundary->eab_a24_x,
-                  &boundary->eb_a24_z,
-                  &boundary->eab_a24_z);
+    xMUL_4x1x2x1w(&exp_out52[0], &exp_out52[1], &exp_out52[2], &exp_out52[3],
+        (const digit_t *const[]){test_case->w1, test_case->w2, test_case->w1, test_case->w2}, test_case->kbits,
+        (const fp2_52t *const[]){&boundary->eb_a24_x, &boundary->eb_a24_x, &boundary->eab_a24_x, &boundary->eab_a24_x},
+        (const fp2_52t *const[]){&boundary->eb_a24_z, &boundary->eb_a24_z, &boundary->eab_a24_z, &boundary->eab_a24_z});
 
     for (int lane = 0; lane < 4; lane++) {
         const digit_t *lane_scalar = (lane == 0 || lane == 2) ? test_case->w1 : test_case->w2;

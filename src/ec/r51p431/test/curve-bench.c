@@ -2274,7 +2274,7 @@ run_vector_4x(const xmulv3_4x_input_t *in, ec_point_t out[4], ec_point_t outp[4]
     ec_point_51t vec_out[4];
     ec_point_51t vec_outp[4];
 
-    xMULv3_4x2x1x1w(&vec_out[0], &vec_out[1], &vec_out[2], &vec_out[3],
+    xMULv3_4x1x2x1w(&vec_out[0], &vec_out[1], &vec_out[2], &vec_out[3],
                     &vec_outp[0], &vec_outp[1], &vec_outp[2], &vec_outp[3],
                     &in->vec_in[0], &in->vec_in[1], &in->vec_in[2], &in->vec_in[3],
                     in->w1, in->w2, 64 * 7,
@@ -2409,7 +2409,7 @@ main(int argc, char **argv)
 
     printf("xMULv3 4x bench: fixture=E0 BASIS_EVEN.P/Q/P/Q, bits=%d\n", 64 * 7);
     printf("outer=%d inner=%d units=%s\n", outer_loops, inner_loops, BENCH_UNITS);
-    printf("timings compare 4 scalar xMULv3 calls against 1 vector xMULv3_4x2x1x1w call\n");
+    printf("timings compare 4 scalar xMULv3 calls against 1 vector xMULv3_4x1x2x1w call\n");
     printf("  %-24s median=%12.2f avg=%12.2f per_lane=%12.2f checksum=%016llx\n",
            "scalar_xMULv3_4calls",
            scalar_median,
@@ -2417,7 +2417,7 @@ main(int argc, char **argv)
            scalar_median / 4.0,
            (unsigned long long)scalar_checksum);
     printf("  %-24s median=%12.2f avg=%12.2f per_lane=%12.2f speedup=%6.3fx checksum=%016llx\n",
-           "vector_xMULv3_4x2x1x1w",
+           "vector_xMULv3_4x1x2x1w",
            vector_median,
            vector_average,
            vector_median / 4.0,
@@ -2469,9 +2469,9 @@ main(int argc, char **argv)
 #define prepare_input xmul_bench_prepare_input
 #define run_scalar_1x xmul_bench_run_scalar_1x
 #define run_xmul_2x xmul_bench_run_xmul_2x
-#define run_xmul_4x2x1x1 xmul_bench_run_xmul_4x2x1x1
+#define run_xmul_4x1x2x1 xmul_bench_run_xmul_4x1x2x1
 #define run_xmul_8x xmul_bench_run_xmul_8x
-#define run_xmulv3_4x2x1x1 xmul_bench_run_xmulv3_4x2x1x1
+#define run_xmulv3_4x1x2x1 xmul_bench_run_xmulv3_4x1x2x1
 #define xmul_bench_case_t xmul_bench_xmul_bench_case_t
 #define xmul_vector_input_t xmul_bench_xmul_vector_input_t
 #define xorshift64 xmul_bench_xorshift64
@@ -2668,16 +2668,15 @@ run_xmul_2x(const xmul_vector_input_t *in, ec_point_51t out[8])
 }
 
 static void
-run_xmul_4x2x1x1(const xmul_vector_input_t *in, ec_point_51t out[8])
+run_xmul_4x1x2x1(const xmul_vector_input_t *in, ec_point_51t out[8])
 {
     ec_point_51t tmp[4];
 
     memcpy(tmp, in->vec_in, sizeof(tmp));
-    xMUL_4x2x1x1w(&tmp[0], &tmp[1], &tmp[2], &tmp[3],
-                  in->scalar[0], in->scalar[1],
-                  XMUL_BENCH_BITS,
-                  &in->A24plus[0], &in->A24plus[2],
-                  &in->C24[0], &in->C24[2]);
+    xMUL_4x1x2x1w(&tmp[0], &tmp[1], &tmp[2], &tmp[3],
+        (const digit_t *const[]){in->scalar[0], in->scalar[1], in->scalar[0], in->scalar[1]}, XMUL_BENCH_BITS,
+        (const fp2_vec_t *const[]){&in->A24plus[0], &in->A24plus[0], &in->A24plus[2], &in->A24plus[2]},
+        (const fp2_vec_t *const[]){&in->C24[0], &in->C24[0], &in->C24[2], &in->C24[2]});
     memcpy(out, tmp, sizeof(tmp));
 }
 
@@ -2688,11 +2687,11 @@ run_xmul_8x(const xmul_vector_input_t *in, ec_point_51t out[8])
 }
 
 static void
-run_xmulv3_4x2x1x1(const xmul_vector_input_t *in, ec_point_51t out[8])
+run_xmulv3_4x1x2x1(const xmul_vector_input_t *in, ec_point_51t out[8])
 {
     ec_point_51t successor[4];
 
-    xMULv3_4x2x1x1w(&out[0], &out[1], &out[2], &out[3],
+    xMULv3_4x1x2x1w(&out[0], &out[1], &out[2], &out[3],
                     &successor[0], &successor[1], &successor[2], &successor[3],
                     &in->vec_in[0], &in->vec_in[1], &in->vec_in[2], &in->vec_in[3],
                     in->scalar[0], in->scalar[1],
@@ -2772,9 +2771,9 @@ main(int argc, char **argv)
     static const xmul_bench_case_t bench_cases[] = {
         { "scalar_xMULv2_1x", 1, run_scalar_1x },
         { "xMUL_2x4x1x1w", 2, run_xmul_2x },
-        { "xMUL_4x2x1x1w", 4, run_xmul_4x2x1x1 },
+        { "xMUL_4x1x2x1w", 4, run_xmul_4x1x2x1 },
         { "xMUL_8x1x1x1w", 8, run_xmul_8x },
-        { "xMULv3_4x2x1x1w+succ", 4, run_xmulv3_4x2x1x1 },
+        { "xMULv3_4x1x2x1w+succ", 4, run_xmulv3_4x1x2x1 },
     };
     enum { NUM_CASES = sizeof(bench_cases) / sizeof(bench_cases[0]) };
 
@@ -2843,9 +2842,9 @@ main(int argc, char **argv)
 #undef prepare_input
 #undef run_scalar_1x
 #undef run_xmul_2x
-#undef run_xmul_4x2x1x1
+#undef run_xmul_4x1x2x1
 #undef run_xmul_8x
-#undef run_xmulv3_4x2x1x1
+#undef run_xmulv3_4x1x2x1
 #undef xmul_bench_case_t
 #undef xmul_vector_input_t
 #undef xorshift64

@@ -577,7 +577,7 @@ check_production_doubling(const fixture_t *fixture)
                 DBL(&doubled[lane], &points[lane], &fixture->curve[lane]);
                 ADD(&added[lane], &points[lane], &next[lane], &fixture->curve[lane]);
             }
-            xDBLADD_4x2x1x1w(&X, &Z, &Xnext, &Znext, &XD, &ZD, &A24, &C24);
+            xDBLADD_4x1x2x1w(&X, &Z, &Xnext, &Znext, &XD, &ZD, &A24, &C24);
             if (!compare_xz("xDBLADD doubled", &X, &Z, doubled, step) ||
                 !compare_xz("xDBLADD added", &Xnext, &Znext, added, step)) {
                 fprintf(stderr, "fixture=%s dirty=%d\n", fixture->name, dirty);
@@ -665,7 +665,7 @@ run_poke_stack(packed_jacobian_t out[STACK_CAPACITY], const stack_job_t *job)
         Xnext[slot] = Xnext[slot - 1];
         Znext[slot] = Znext[slot - 1];
         for (int j = 0; j < job->strategy[slot - 1]; j++) {
-            xDBLADD_4x2x1x1w(&X[slot], &Z[slot], &Xnext[slot], &Znext[slot],
+            xDBLADD_4x1x2x1w(&X[slot], &Z[slot], &Xnext[slot], &Znext[slot],
                               &X[0], &Z[0], &job->A24, &job->C24);
         }
     }

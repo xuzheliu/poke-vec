@@ -770,10 +770,9 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ibz_init(&inverse);
     ibz_invmod(&inverse, &TORSION_PLUS_3POWER, &TORSION_PLUS_2POWER);
 
-    ec_point_51t pre_mul_in[8], pre_mul_out[8];
-    fp2_vec_t pre_mul_A24[8], pre_mul_C24[8];
+    ec_point_51t pre_mul[6];
+    digit_t pre_mul_k[2][NWORDS_ORDER] = {{0}};
     fp2_vec_t E01_aff[2];
-    digit_t pre_mul_k[8][NWORDS_ORDER] = {{0}};
     E01_aff[0] = E0_affine_A;
     {
         fp2_t a = E1.C;
@@ -781,35 +780,29 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
         fp2_mul(&a, &E1.A, &a);
         fp2_64to51(&E01_aff[1], &a);
     }
-    ec64to51(&pre_mul_in[0], &T1.P1);
-    ec64to51(&pre_mul_in[1], &T2.P1);
-    ec64to51(&pre_mul_in[2], &T1m2.P1);
-    pre_mul_in[3] = E0_two_51[0];
-    pre_mul_in[4] = E0_two_51[1];
-    pre_mul_in[5] = E0_two_51[2];
+    ec64to51(&pre_mul[0], &T1.P1);
+    ec64to51(&pre_mul[1], &T2.P1);
+    ec64to51(&pre_mul[2], &T1m2.P1);
+    pre_mul[3] = E0_two_51[0];
+    pre_mul[4] = E0_two_51[1];
+    pre_mul[5] = E0_two_51[2];
     ibz_to_digits(pre_mul_k[0], &q);
-    memcpy(pre_mul_k[1], pre_mul_k[0], sizeof(pre_mul_k[1]));
-    memcpy(pre_mul_k[2], pre_mul_k[0], sizeof(pre_mul_k[2]));
-    ibz_to_digits(pre_mul_k[3], &inverse);
-    memcpy(pre_mul_k[4], pre_mul_k[3], sizeof(pre_mul_k[4]));
-    memcpy(pre_mul_k[5], pre_mul_k[3], sizeof(pre_mul_k[5]));
-    for (int lane = 0; lane < 8; lane++) {
-        const ec_point_51t *a24 = lane < 3 ? &curve_A24_51 : &E1_A24_51;
-        pre_mul_A24[lane] = a24->X;
-        pre_mul_C24[lane] = a24->Z;
-        if (lane >= 6) {
-            pre_mul_in[lane] = pre_mul_in[lane - 3];
-            memcpy(pre_mul_k[lane], pre_mul_k[lane - 3], sizeof(pre_mul_k[lane]));
-        }
-    }
-    xMUL_8x1x1x1w(pre_mul_out, pre_mul_in, pre_mul_k, POWER_OF_2,
-                  pre_mul_A24, pre_mul_C24);
-    ec51to64(&T1.P1, &pre_mul_out[0]);
-    ec51to64(&T2.P1, &pre_mul_out[1]);
-    ec51to64(&T1m2.P1, &pre_mul_out[2]);
-    ec51to64(&E0_two.P, &pre_mul_out[3]);
-    ec51to64(&E0_two.Q, &pre_mul_out[4]);
-    ec51to64(&E0_two.PmQ, &pre_mul_out[5]);
+    ibz_to_digits(pre_mul_k[1], &inverse);
+
+    // Three E0/q tasks and one E1/inverse task, then the remaining two E1 tasks.
+    xMUL_4x1x2x1w(&pre_mul[0], &pre_mul[1], &pre_mul[2], &pre_mul[3],
+        (const digit_t *const[]){pre_mul_k[0], pre_mul_k[0], pre_mul_k[0], pre_mul_k[1]},
+        POWER_OF_2,
+        (const fp2_vec_t *const[]){&curve_A24_51.X, &curve_A24_51.X, &curve_A24_51.X, &E1_A24_51.X},
+        (const fp2_vec_t *const[]){&curve_A24_51.Z, &curve_A24_51.Z, &curve_A24_51.Z, &E1_A24_51.Z});
+    xMUL_2x4x1x1w(&pre_mul[4], &pre_mul[5], &pre_mul[4], &pre_mul[5],
+        pre_mul_k[1], pre_mul_k[1], POWER_OF_2, &E01_aff[1], &E01_aff[1]);
+    ec51to64(&T1.P1, &pre_mul[0]);
+    ec51to64(&T2.P1, &pre_mul[1]);
+    ec51to64(&T1m2.P1, &pre_mul[2]);
+    ec51to64(&E0_two.P, &pre_mul[3]);
+    ec51to64(&E0_two.Q, &pre_mul[4]);
+    ec51to64(&E0_two.PmQ, &pre_mul[5]);
 
     T1.P2 = E0_two.P;
     T2.P2 = E0_two.Q;
@@ -1214,7 +1207,10 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     // MASK USING:XMUL PB=omega*Φ(P) QB=omega_inv*Φ(Q) PAB=omega*φ(PAB) QAB=omega_inv*φ(QAB)
     // sth wrong here A24 is not normalized _A24 is not normalized
     //换成两个2x4x1x1的xmuls，是否可以节省一些时间
-    xMUL_4x2x1x1w(&pts[0],&pts[1],&pts1[0],&pts1[1],omega_scalar,omega_inv_scalar,POWER_OF_2 - 2,&EB_A24.X,&EAB_A24.X,&EB_A24.Z,&EAB_A24.Z);
+    xMUL_4x1x2x1w(&pts[0], &pts[1], &pts1[0], &pts1[1],
+        (const digit_t *const[]){omega_scalar, omega_inv_scalar, omega_scalar, omega_inv_scalar}, POWER_OF_2 - 2,
+        (const fp2_vec_t *const[]){&EB_A24.X, &EB_A24.X, &EAB_A24.X, &EAB_A24.X},
+        (const fp2_vec_t *const[]){&EB_A24.Z, &EB_A24.Z, &EAB_A24.Z, &EAB_A24.Z});
     // 取相反的差分点
     ec_point_51t PaQ1,PaQ2;
     vxadd_2x4x1x1w(&PaQ1,&PaQ2,&E0_two.P,&E0_two.Q,&E0_two.PmQ,&EA_two.P,&EA_two.Q,&EA_two.PmQ);

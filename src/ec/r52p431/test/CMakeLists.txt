@@ -40,3 +40,7 @@ set(CURVE_BENCH_TARGET curve-bench_${SVARIANT_LOWER})
 add_executable(${CURVE_BENCH_TARGET} curve-bench.c)
 target_include_directories(${CURVE_BENCH_TARGET} PRIVATE ${EC_POKE_LVL1_TEST_INCLUDE_DIRS} ${INC_GF_OPT})
 target_link_libraries(${CURVE_BENCH_TARGET} ${EC_POKE_LVL1_TEST_LIBS})
+
+ec_poke_lvl1_add_test(xmul4.test ${PROJECT_SOURCE_DIR}/src/ec/test/xmul4-test.c)
+target_compile_definitions(xmul4.test_${SVARIANT_LOWER} PRIVATE XMUL_RADIX52)
+target_link_options(xmul4.test_${SVARIANT_LOWER} PRIVATE -Wl,--wrap=fp2_batched_inv)

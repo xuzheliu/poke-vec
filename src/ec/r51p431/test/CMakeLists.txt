@@ -42,3 +42,6 @@ target_link_libraries(${CURVE_BENCH_TARGET} ${EC_POKE_LVL1_TEST_LIBS})
 target_compile_definitions(curve-correctness.test_${SVARIANT_LOWER} PRIVATE
     $<$<CONFIG:Debug>:VEC3_ISOG_TRACE=1>
 )
+
+ec_poke_lvl1_add_test(xmul4.test ${PROJECT_SOURCE_DIR}/src/ec/test/xmul4-test.c)
+target_link_options(xmul4.test_${SVARIANT_LOWER} PRIVATE -Wl,--wrap=fp2_batched_inv)

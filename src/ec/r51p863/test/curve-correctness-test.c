@@ -41,7 +41,7 @@
 #define test_vxadd_2x vec_ec_test_vxadd_2x
 #define test_xMUL_2x4x1x1w vec_ec_test_xMUL_2x4x1x1w
 #define test_xMUL_8x1x1x1w vec_ec_test_xMUL_8x1x1x1w
-#define test_xMULv3_4x2x1x1w vec_ec_test_xMULv3_4x2x1x1w
+#define test_xMULv3_4x1x2x1w vec_ec_test_xMULv3_4x1x2x1w
 #define unpack_eval2_local vec_ec_unpack_eval2_local
 #define unpack_eval4_local vec_ec_unpack_eval4_local
 #define unpack_eval8_local vec_ec_unpack_eval8_local
@@ -58,7 +58,7 @@
  *   - vec_3isog vs ec_eval_three
  *   - xMUL_2x4x1x1w vs xMULv2
  *   - xMUL_8x1x1x1w vs xMULv2
- *   - xMULv3_4x2x1x1w vs xMULv3
+ *   - xMULv3_4x1x2x1w vs xMULv3
  *   - vxadd_2x4x1x1w vs xADD
  *   - ladder3pt_2x4x1x1w vs ec_ladder3pt
  *   - vec_biscalar_8x1w vs xDBLMUL
@@ -1166,13 +1166,13 @@ static int test_xMUL_8x1x1x1w(int round)
     return pass;
 }
 
-static int test_xMULv3_4x2x1x1w(int round)
+static int test_xMULv3_4x1x2x1w(int round)
 {
     enum {
         XMULV3_BITS = OMEGA_BITS,
         XMULV3_WORDS = (OMEGA_BITS + 63) / 64
     };
-    printf("  Testing xMULv3_4x2x1x1w vs xMULv3...\n");
+    printf("  Testing xMULv3_4x1x2x1w vs xMULv3...\n");
 
     uint64_t seed_w = UINT64_C(0x7e11c0d97a42f531) ^ (uint64_t)(round + 1);
     uint64_t seed_winv = UINT64_C(0x5a88f91de063b72d) ^ (uint64_t)(round + 1);
@@ -1210,7 +1210,7 @@ static int test_xMULv3_4x2x1x1w(int round)
     fp2_64to51_local(&A24_51, &A24.x);
     fp2_64to51_local(&C24_51, &A24.z);
 
-    xMULv3_4x2x1x1w(&vec_k[0], &vec_k[1], &vec_k[2], &vec_k[3],
+    xMULv3_4x1x2x1w(&vec_k[0], &vec_k[1], &vec_k[2], &vec_k[3],
                     &vec_k1[0], &vec_k1[1], &vec_k1[2], &vec_k1[3],
                     &vec_in[0], &vec_in[1], &vec_in[2], &vec_in[3],
                     omega_scalar, omega_inv_scalar, XMULV3_BITS,
@@ -1259,7 +1259,7 @@ static int test_xMULv3_4x2x1x1w(int round)
             if (bits < 64 * NWORDS_ORDER) {
                 dirty[bits / 64] |= (digit_t)1 << (bits % 64);
             }
-            xMULv3_4x2x1x1w(&vec_k[0], &vec_k[1], &vec_k[2], &vec_k[3],
+            xMULv3_4x1x2x1w(&vec_k[0], &vec_k[1], &vec_k[2], &vec_k[3],
                             &vec_k1[0], &vec_k1[1], &vec_k1[2], &vec_k1[3],
                             &vec_in[0], &vec_in[1], &vec_in[2], &vec_in[3],
                             dirty, dirty, bits, &A24_51, &A24_51, &C24_51, &C24_51);
@@ -1276,8 +1276,10 @@ static int test_xMULv3_4x2x1x1w(int round)
                 }
             }
             memcpy(vec_k, vec_in, sizeof(vec_k));
-            xMUL_4x2x1x1w(&vec_k[0], &vec_k[1], &vec_k[2], &vec_k[3],
-                          dirty, dirty, bits, &A24_51, &A24_51, &C24_51, &C24_51);
+            xMUL_4x1x2x1w(&vec_k[0], &vec_k[1], &vec_k[2], &vec_k[3],
+        (const digit_t *const[]){dirty, dirty, dirty, dirty}, bits,
+        (const fp2_vec_t *const[]){&A24_51, &A24_51, &A24_51, &A24_51},
+        (const fp2_vec_t *const[]){&C24_51, &C24_51, &C24_51, &C24_51});
             for (int lane = 0; lane < 4; lane++) {
                 ec_point_t got;
                 ec51to64(&got, &vec_k[lane]);
@@ -1286,7 +1288,7 @@ static int test_xMULv3_4x2x1x1w(int round)
         }
     }
 
-    printf("  xMULv3_4x2x1x1w overall: %s\n", pass ? "PASS" : "FAIL");
+    printf("  xMULv3_4x1x2x1w overall: %s\n", pass ? "PASS" : "FAIL");
     return pass;
 }
 
@@ -1906,7 +1908,7 @@ int main(int argc, char *argv[])
         if (test_vxadd_2x(round)) test_results[0]++;
         if (test_xMUL_2x4x1x1w(round)) test_results[1]++;
         if (test_xMUL_8x1x1x1w(round)) test_results[2]++;
-        if (test_xMULv3_4x2x1x1w(round)) test_results[3]++;
+        if (test_xMULv3_4x1x2x1w(round)) test_results[3]++;
         if (test_lift_point_from_y_and_next_4x2x1w(round)) test_results[4]++;
         if (test_recover_y_from_p_and_pmQ_2x4x1w(round)) test_results[5]++;
         if (test_3isog(round)) test_results[6]++;
@@ -1920,7 +1922,7 @@ int main(int argc, char *argv[])
     printf("  vxadd_2x4x1x1w:      %d/%d passed\n", test_results[0], loops);
     printf("  xMUL_2x4x1x1w:       %d/%d passed\n", test_results[1], loops);
     printf("  xMUL_8x1x1x1w:       %d/%d passed\n", test_results[2], loops);
-    printf("  xMULv3_4x2x1x1w:     %d/%d passed\n", test_results[3], loops);
+    printf("  xMULv3_4x1x2x1w:     %d/%d passed\n", test_results[3], loops);
     printf("  lift_point_from_y_and_next_4x2x1w: %d/%d passed\n", test_results[4], loops);
     printf("  recover_y_from_p_and_pmQ_2x4x1w: %d/%d passed\n", test_results[5], loops);
     printf("  vec_3isog:           %d/%d passed\n", test_results[6], loops);
@@ -1978,7 +1980,7 @@ int main(int argc, char *argv[])
 #undef test_vxadd_2x
 #undef test_xMUL_2x4x1x1w
 #undef test_xMUL_8x1x1x1w
-#undef test_xMULv3_4x2x1x1w
+#undef test_xMULv3_4x1x2x1w
 #undef unpack_eval2_local
 #undef unpack_eval4_local
 #undef unpack_eval8_local

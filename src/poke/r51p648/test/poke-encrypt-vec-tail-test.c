@@ -275,17 +275,10 @@ build_frozen_tail_fixture(poke_encrypt_vec_fixture_t *fixture,
     copy_ec_point_51t_local(&ea_two_isog[1], &pts1[1]);
     copy_ec_point_51t_local(&ea_two_isog[2], &pts1[2]);
 
-    xMUL_4x2x1x1w(&pts[0],
-                  &pts[1],
-                  &pts1[0],
-                  &pts1[1],
-                  fixture->omega_scalar,
-                  fixture->omega_inv_scalar,
-                  POWER_OF_2,
-                  &fixture->EB_A24.X,
-                  &fixture->EAB_A24.X,
-                  &fixture->EB_A24.Z,
-                  &fixture->EAB_A24.Z);
+    xMUL_4x1x2x1w(&pts[0], &pts[1], &pts1[0], &pts1[1],
+        (const digit_t *const[]){fixture->omega_scalar, fixture->omega_inv_scalar, fixture->omega_scalar, fixture->omega_inv_scalar}, POWER_OF_2,
+        (const fp2_vec_t *const[]){&fixture->EB_A24.X, &fixture->EB_A24.X, &fixture->EAB_A24.X, &fixture->EAB_A24.X},
+        (const fp2_vec_t *const[]){&fixture->EB_A24.Z, &fixture->EB_A24.Z, &fixture->EAB_A24.Z, &fixture->EAB_A24.Z});
 
     for (int i = 0; i < 6; ++i) {
         copy_ec_point_51t_local(&fixture->pts[i], &pts[i]);

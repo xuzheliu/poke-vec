@@ -430,45 +430,18 @@ __wrap_xMUL_2x4x1x1w(ec_point_51t *Q0,
     profile_wrapper_end(POKE_COMPONENT_STAGE_SCALAR, start, active);
 }
 
-void __real_xMUL_4x2x1x1w(ec_point_51t *P1,
-                           ec_point_51t *P2,
-                           ec_point_51t *P3,
-                           ec_point_51t *P4,
-                           const digit_t w1[NWORDS_ORDER],
-                           const digit_t w2[NWORDS_ORDER],
-                           unsigned kbits,
-                           const fp2_vec_t *A24,
-                           const fp2_vec_t *A24_second,
-                           const fp2_vec_t *C24,
-                           const fp2_vec_t *C24_second);
+void __real_xMUL_4x1x2x1w(ec_point_51t *P1, ec_point_51t *P2,
+    ec_point_51t *P3, ec_point_51t *P4, const digit_t *const k[4],
+    unsigned kbits, const fp2_vec_t *const A24[4], const fp2_vec_t *const C24[4]);
 
 void
-__wrap_xMUL_4x2x1x1w(ec_point_51t *P1,
-                      ec_point_51t *P2,
-                      ec_point_51t *P3,
-                      ec_point_51t *P4,
-                      const digit_t w1[NWORDS_ORDER],
-                      const digit_t w2[NWORDS_ORDER],
-                      unsigned kbits,
-                      const fp2_vec_t *A24,
-                      const fp2_vec_t *A24_second,
-                      const fp2_vec_t *C24,
-                      const fp2_vec_t *C24_second)
+__wrap_xMUL_4x1x2x1w(ec_point_51t *P1, ec_point_51t *P2,
+    ec_point_51t *P3, ec_point_51t *P4, const digit_t *const k[4],
+    unsigned kbits, const fp2_vec_t *const A24[4], const fp2_vec_t *const C24[4])
 {
     uint64_t start = 0;
     int active = profile_wrapper_begin(&start);
-
-    __real_xMUL_4x2x1x1w(P1,
-                         P2,
-                         P3,
-                         P4,
-                         w1,
-                         w2,
-                         kbits,
-                         A24,
-                         A24_second,
-                         C24,
-                         C24_second);
+    __real_xMUL_4x1x2x1w(P1, P2, P3, P4, k, kbits, A24, C24);
     profile_wrapper_end(POKE_COMPONENT_STAGE_SCALAR, start, active);
 }
 
@@ -787,10 +760,10 @@ validate_expected_stages(poke_component_profile_op_t operation,
     static const unsigned
         expected_calls[POKE_COMPONENT_OP_COUNT][POKE_COMPONENT_STAGE_COUNT] = {
 #if POKE_COMPONENT_PROFILE_LVL1
-        { 1, 1, 1, 1, 1, 6, 4, 3, 0 },
+        { 1, 1, 1, 1, 1, 6, 5, 3, 0 },
 #else
-        /* KeyGen uses two eight-lane batches and one torsion-check xMUL. */
-        { 1, 1, 1, 1, 1, 6, 3, 3, 0 },
+        /* KeyGen uses a four-plus-two batch, an eight-lane batch and a torsion check. */
+        { 1, 1, 1, 1, 1, 6, 4, 3, 0 },
 #endif
         { 0, 2, 0, 0, 0, 1, 2, 1, 1 },
         { 0, 0, 1, 1, 1, 5, 4, 2, 1 }

@@ -1639,7 +1639,7 @@ recover_tate_coordinates(digit_t *scalarP1,
     step_input[1] = input->point51[DLOG_POINT_Q];
     step_input[2] = step_input[0];
     step_input[3] = step_input[1];
-    xMULv3_4x2x1x1w(&step_x[0],
+    xMULv3_4x1x2x1w(&step_x[0],
                      &step_x[1],
                      &step_x[2],
                      &step_x[3],

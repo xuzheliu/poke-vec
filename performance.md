@@ -523,3 +523,37 @@ III/V `xMUL_8x1x1x1w` 已改为八个独立 lane 的 Montgomery ladder，删除�
 | V | 723,189.875 | 844,261.20 | 14.34% |
 
 以上为开发重测的实际接口比较，2×4 使用预备仿射 A，八路使用预备射影 A24/C24；完整协议本轮只验证接入和计数，未测定 KeyGen 加速比。此前表中 III/V 八路数值对应旧转发实现，保留为历史快照。原始记录、边界、哈希及验证保存在八路接入的本地归档中，其他入口及旧四路命名的检查记录在其 `audit.md`。
+
+### 2026-10-04: existing 4x1x2x1 + 2x4x1x1 versus 8x1x1x1, six results
+
+On a common legal six-instance workload, existing four-plus-two reduced batch
+TSC ticks by 13.19% / 15.59% / 11.27% at levels I / III / V with affine tail
+coefficients ready. Including one E1 affine preparation gives reductions of
+6.22% / 7.58% / 4.61%. All six outputs passed scalar oracles; five repeated
+processes, three saved fixtures, CPU 7, Release Clang 21.1.8.
+
+The existing four-way API couples `[E0,E0,E1,E1]` curves with `[k0,k1,k0,k1]`
+scalars. It cannot directly express four of KeyGen's three `E0/q` plus three
+`E1/inverse` tasks. The benchmark changes two scalar assignments to obtain a
+legal common workload, so these numbers are not a production KeyGen speedup.
+See [inputs, boundaries and raw results](performance-data/2026-10-04-xmul6/README.md).
+
+### 2026-10-05: independent four-way API, actual KeyGen six-instance inputs
+
+Generalized `xMUL_4x1x2x1w` to four independent scalar/curve inputs on all four
+vector backends; existing production callers and profile wrappers are adapted.
+With the original captured KeyGen first batches (no altered scalar assignment),
+four-plus-two reduces six-result batch TSC ticks by 13.17% / 12.80% / 10.38%
+at levels I / III / V when E1 affine coefficients are ready. Charging one E1
+normalization gives 6.24% / 4.88% / 3.84%. KeyGen routing is unchanged; these
+are batch measurements, not full-protocol speedups. This supersedes the input
+restriction in the preceding 2026-10-04 entry.
+See [implementation, validation and raw data](performance-data/2026-10-05-xmul4-independent/README.md).
+
+### 2026-10-05: KeyGen first-batch production routing
+
+RADIX-51 I/III/V now route the first six-instance batch through four-plus-two.
+III/V reuse E01_aff[1]; I prepares E1 affine A once. Six points are updated in
+place with two scalar arrays; dummy inputs are removed. Production scalar-oracle
+checks and protocol/KAT coverage pass; component-profile counts are updated.
+[Validation logs](performance-data/2026-10-05-keygen42/README.md).

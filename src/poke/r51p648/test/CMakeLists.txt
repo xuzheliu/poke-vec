@@ -143,9 +143,9 @@ set(VEC3ISOG_COMPARE_RENAMES
     "xADD_4x1x2x1w=xADD_4x1x2x1w_ecx_compare"
     "xDBL_4x2x1x1w=xDBL_4x2x1x1w_ecx_compare"
     "xADD_4x2x1x1w=xADD_4x2x1x1w_ecx_compare"
-    "xMUL_4x2x1x1w=xMUL_4x2x1x1w_ecx_compare"
-    "xMULv3_4x2x1x1w=xMULv3_4x2x1x1w_ecx_compare"
-    "xDBLADD_4x2x1x1w=xDBLADD_4x2x1x1w_ecx_compare"
+    "xMUL_4x1x2x1w=xMUL_4x1x2x1w_ecx_compare"
+    "xMULv3_4x1x2x1w=xMULv3_4x1x2x1w_ecx_compare"
+    "xDBLADD_4x1x2x1w=xDBLADD_4x1x2x1w_ecx_compare"
     "xDBLMUL_4x_4x2x1w=xDBLMUL_4x_4x2x1w_ecx_compare"
     "xADD_8x1x1x1w=xADD_8x1x1x1w_ecx_compare"
     "xDBL_8x1x1x1w=xDBL_8x1x1x1w_ecx_compare"
@@ -237,7 +237,7 @@ if(POKE_COMPONENT_PROFILE AND NOT MSVC)
         -Wl,--wrap=ec_dlog_weil_5_pairing_parallel_51
         -Wl,--wrap=ec_dlog_weil_35_pairing_parallel_51
         -Wl,--wrap=xMUL_2x4x1x1w
-        -Wl,--wrap=xMUL_4x2x1x1w
+        -Wl,--wrap=xMUL_4x1x2x1w
         -Wl,--wrap=xMUL_8x1x1x1w
         -Wl,--wrap=xDBLMUL_1x4x2x1w_package
         -Wl,--wrap=xDBLMUL_1x4x2x1w
@@ -251,5 +251,6 @@ if(POKE_COMPONENT_PROFILE AND NOT MSVC)
 endif()
 
 poke_lvl3_add_opt_test(xmul8-protocol.test ${PROJECT_SOURCE_DIR}/src/poke/test/xmul8-protocol-test.c)
-target_link_options(xmul8-protocol.test_${SVARIANT_LOWER} PRIVATE -Wl,--wrap=xMUL_8x1x1x1w)
+target_link_options(xmul8-protocol.test_${SVARIANT_LOWER} PRIVATE -Wl,--wrap=xMUL_8x1x1x1w
+    -Wl,--wrap=xMUL_4x1x2x1w -Wl,--wrap=xMUL_2x4x1x1w)
 poke_lvl3_set_test_labels(xmul8-protocol.test "poke;poke_lvl3;vector;ec-protocol-shaped;opt")

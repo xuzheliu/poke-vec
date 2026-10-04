@@ -661,7 +661,7 @@ gluingisogeny(theta_chain_handoff_52t *handoff,
         stack_Xp[gluing_stack_len] = stack_Xp[gluing_stack_len - 1];
         stack_Zp[gluing_stack_len] = stack_Zp[gluing_stack_len - 1];
         for (int j = 0; j < d; j++) {
-            xDBLADD_4x2x1x1w(&stack_X[gluing_stack_len],
+            xDBLADD_4x1x2x1w(&stack_X[gluing_stack_len],
                               &stack_Z[gluing_stack_len],
                               &stack_Xp[gluing_stack_len],
                               &stack_Zp[gluing_stack_len],

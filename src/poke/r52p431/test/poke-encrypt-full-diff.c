@@ -326,17 +326,10 @@ main(void)
     ea_xy.Q = pts1[4];
     ea_xy.PmQ = pts1[5];
 
-    xMUL_4x2x1x1w(&pts[0],
-                  &pts[1],
-                  &pts1[0],
-                  &pts1[1],
-                  omega_scalar,
-                  omega_inv_scalar,
-                  POWER_OF_2,
-                  &eb_a24.X,
-                  &eab_a24.X,
-                  &eb_a24.Z,
-                  &eab_a24.Z);
+    xMUL_4x1x2x1w(&pts[0], &pts[1], &pts1[0], &pts1[1],
+        (const digit_t *const[]){omega_scalar, omega_inv_scalar, omega_scalar, omega_inv_scalar}, POWER_OF_2,
+        (const fp2_52t *const[]){&eb_a24.X, &eb_a24.X, &eab_a24.X, &eab_a24.X},
+        (const fp2_52t *const[]){&eb_a24.Z, &eb_a24.Z, &eab_a24.Z, &eab_a24.Z});
     xMUL(&scalar_xmul_eb_p, &checkpoints.E0_two_after_eval.P, omega_scalar, &checkpoints.EB);
     xMUL(&scalar_xmul_eb_q, &checkpoints.E0_two_after_eval.Q, omega_inv_scalar, &checkpoints.EB);
     xMUL(&scalar_xmul_eab_p, &checkpoints.EA_two_after_eval.P, omega_scalar, &checkpoints.EAB);

@@ -56,3 +56,6 @@ target_link_libraries(${CURVE_BENCH_TARGET} ${EC_POKE_LVL5_TEST_LIBS})
 # Projective eight-lane multiplication must not normalize through scalar inversion.
 ec_poke_lvl5_add_test(xmul8.test ${PROJECT_SOURCE_DIR}/src/ec/test/xmul8-test.c)
 target_link_options(xmul8.test_${SVARIANT_LOWER} PRIVATE -Wl,--wrap=fp2_batched_inv)
+
+ec_poke_lvl5_add_test(xmul4.test ${PROJECT_SOURCE_DIR}/src/ec/test/xmul4-test.c)
+target_link_options(xmul4.test_${SVARIANT_LOWER} PRIVATE -Wl,--wrap=fp2_batched_inv)

@@ -55,13 +55,13 @@ void xDBL_4x1x2x1w(fp8_t *QX, fp8_t *QZ,
 }
 
 // -----------------------------------------------------------------------------
-// xDBLADD_4x2x1x1w: 4-way combined double-and-add over fp8_t.
+// xDBLADD_4x1x2x1w: 4-way combined double-and-add over fp8_t.
 //
 // Each projective coordinate is one fp8_t holding four fp2 values, matching
 // pack_fp2_4x2x1_local: lanes 7..0 = < P0.im | P0.re | P1.im | P1.re | P2.im | P2.re | P3.im | P3.re >.
 // This path intentionally uses the fp2_*_4x2x1w primitive family, whose fp8_t
 // ABI stores real parts in even lanes and imaginary parts in odd lanes.
-void xDBLADD_4x2x1x1w(fp8_t *R0X, fp8_t *R0Z,
+void xDBLADD_4x1x2x1w(fp8_t *R0X, fp8_t *R0Z,
                        fp8_t *R1X, fp8_t *R1Z,
                        const fp8_t *XPQ, const fp8_t *ZPQ,
                        const fp8_t *A24, const fp8_t *C24)
@@ -843,21 +843,21 @@ xDBLMUL_4x_4x2x1w(ec_point_51t S[4],
     return 1;
 }
 
-// xMUL_4x2x1x1w: experimental 4-way scalar multiplication over fp8_t.
+// xMUL_4x1x2x1w: independent 4-way scalar multiplication over fp8_t.
 //
-// Slots 0/1 use (A24,C24), slots 2/3 use (_A24,_C24); slots 0/2 use w1,
-// slots 1/3 use w2.
-void xMUL_4x2x1x1w(ec_point_51t *P1, ec_point_51t *P2,
+// Four independent scalars and projective curve constants. Each scalar points
+// to NWORDS_ORDER words. The public kbits bounds all four ladders.
+// Each instance occupies one real/imaginary lane pair; swaps select both lanes.
+void xMUL_4x1x2x1w(ec_point_51t *P1, ec_point_51t *P2,
                    ec_point_51t *P3, ec_point_51t *P4,
-                   const digit_t w1[7], const digit_t w2[7],
-                   unsigned kbits,
-                   const fp2_vec_t *A24, const fp2_vec_t *_A24,
-                   const fp2_vec_t *C24, const fp2_vec_t *_C24)
+                   const digit_t *const k[4], unsigned kbits,
+                   const fp2_vec_t *const A24[4],
+                   const fp2_vec_t *const C24[4])
 {
     enum { SCALAR_WORDS = 7, SCALAR_MAXBITS = 64 * SCALAR_WORDS };
     fp8_t R0X, R0Z, R1X, R1Z;
     fp8_t XPQ, ZPQ, A24v, C24v;
-    digit_t prev1 = 0, prev2 = 0;
+    digit_t prev[4] = {0};
 
     if (kbits > SCALAR_MAXBITS) kbits = SCALAR_MAXBITS;
 
@@ -876,47 +876,26 @@ void xMUL_4x2x1x1w(ec_point_51t *P1, ec_point_51t *P2,
                            P3->Z.im[i], P3->Z.re[i],
                            P4->Z.im[i], P4->Z.re[i]);
 
-        A24v.limb[i] = _SET(A24->im[i], A24->re[i],
-                            A24->im[i], A24->re[i],
-                            _A24->im[i], _A24->re[i],
-                            _A24->im[i], _A24->re[i]);
-        C24v.limb[i] = _SET(C24->im[i], C24->re[i],
-                            C24->im[i], C24->re[i],
-                            _C24->im[i], _C24->re[i],
-                            _C24->im[i], _C24->re[i]);
+        A24v.limb[i] = _SET(A24[0]->im[i], A24[0]->re[i],
+                            A24[1]->im[i], A24[1]->re[i],
+                            A24[2]->im[i], A24[2]->re[i],
+                            A24[3]->im[i], A24[3]->re[i]);
+        C24v.limb[i] = _SET(C24[0]->im[i], C24[0]->re[i],
+                            C24[1]->im[i], C24[1]->re[i],
+                            C24[2]->im[i], C24[2]->re[i],
+                            C24[3]->im[i], C24[3]->re[i]);
     }
 
     XPQ = R1X;
     ZPQ = R1Z;
 
-    if (kbits == 0) {
-        get_channel_8x1w(P1->X.re, &R0X, 6);
-        get_channel_8x1w(P1->X.im, &R0X, 7);
-        get_channel_8x1w(P1->Z.re, &R0Z, 6);
-        get_channel_8x1w(P1->Z.im, &R0Z, 7);
-        get_channel_8x1w(P2->X.re, &R0X, 4);
-        get_channel_8x1w(P2->X.im, &R0X, 5);
-        get_channel_8x1w(P2->Z.re, &R0Z, 4);
-        get_channel_8x1w(P2->Z.im, &R0Z, 5);
-        get_channel_8x1w(P3->X.re, &R0X, 2);
-        get_channel_8x1w(P3->X.im, &R0X, 3);
-        get_channel_8x1w(P3->Z.re, &R0Z, 2);
-        get_channel_8x1w(P3->Z.im, &R0Z, 3);
-        get_channel_8x1w(P4->X.re, &R0X, 0);
-        get_channel_8x1w(P4->X.im, &R0X, 1);
-        get_channel_8x1w(P4->Z.re, &R0Z, 0);
-        get_channel_8x1w(P4->Z.im, &R0Z, 1);
-        return;
-    }
-
     for (int bit_index = (int)kbits - 1; bit_index >= 0; bit_index--) {
-        digit_t bit1 = scalar_getbit_7x64(w1, (unsigned)bit_index);
-        digit_t bit2 = scalar_getbit_7x64(w2, (unsigned)bit_index);
-        digit_t swap1 = bit1 ^ prev1;
-        digit_t swap2 = bit2 ^ prev2;
-        const __mmask8 m1 = ((__mmask8)(0 - (swap1 & 1))) & 0xCC;
-        const __mmask8 m2 = ((__mmask8)(0 - (swap2 & 1))) & 0x33;
-        const __mmask8 smask = m1 | m2;
+        __mmask8 smask = 0;
+        for (int lane = 0; lane < 4; lane++) {
+            digit_t bit = (k[lane][bit_index >> 6] >> (bit_index & 63)) & 1;
+            smask |= (__mmask8)((bit ^ prev[lane]) * 3u << (6 - 2*lane));
+            prev[lane] = bit;
+        }
 
         for (int i = 0; i < FP51_LIMBS; i++) {
             __m512i c;
@@ -929,16 +908,15 @@ void xMUL_4x2x1x1w(ec_point_51t *P1, ec_point_51t *P2,
             R1Z.limb[i] = VXOR(R1Z.limb[i], c);
         }
 
-        xDBLADD_4x2x1x1w(&R0X, &R0Z, &R1X, &R1Z, &XPQ, &ZPQ, &A24v, &C24v);
+        xDBLADD_4x1x2x1w(&R0X, &R0Z, &R1X, &R1Z, &XPQ, &ZPQ, &A24v, &C24v);
 
-        prev1 = bit1;
-        prev2 = bit2;
     }
 
     {
-        const __mmask8 m1 = ((__mmask8)(0 - (prev1 & 1))) & 0xCC;
-        const __mmask8 m2 = ((__mmask8)(0 - (prev2 & 1))) & 0x33;
-        const __mmask8 smask = m1 | m2;
+        __mmask8 smask = 0;
+        for (int lane = 0; lane < 4; lane++) {
+            smask |= (__mmask8)(prev[lane] * 3u << (6 - 2*lane));
+        }
 
         for (int i = 0; i < FP51_LIMBS; i++) {
             __m512i c;
@@ -970,13 +948,13 @@ void xMUL_4x2x1x1w(ec_point_51t *P1, ec_point_51t *P2,
     get_channel_8x1w(P4->Z.im, &R0Z, 1);
 }
 
-// xMULv3_4x2x1x1w: compute 4 x-only ladder outputs and their successors.
+// xMULv3_4x1x2x1w: compute 4 x-only ladder outputs and their successors.
 //
 // Slots 0/1 use (A24,C24), slots 2/3 use (_A24,_C24); slots 0/2 use w1,
 // slots 1/3 use w2.  R0 holds x([s]P), and R1 holds x([s+1]P).
 // Coordinates use the fp8_t 4x2x1w layout:
 //   lanes 7..0 = < P0.im | P0.re | P1.im | P1.re | P2.im | P2.re | P3.im | P3.re >.
-void xMULv3_4x2x1x1w(ec_point_51t *Q1, ec_point_51t *Q2,
+void xMULv3_4x1x2x1w(ec_point_51t *Q1, ec_point_51t *Q2,
                      ec_point_51t *Q3, ec_point_51t *Q4,
                      ec_point_51t *Q1p, ec_point_51t *Q2p,
                      ec_point_51t *Q3p, ec_point_51t *Q4p,
@@ -1042,7 +1020,7 @@ void xMULv3_4x2x1x1w(ec_point_51t *Q1, ec_point_51t *Q2,
             R1Z.limb[i] = VXOR(R1Z.limb[i], c);
         }
 
-        xDBLADD_4x2x1x1w(&R0X, &R0Z, &R1X, &R1Z, &XPQ, &ZPQ, &A24v, &C24v);
+        xDBLADD_4x1x2x1w(&R0X, &R0Z, &R1X, &R1Z, &XPQ, &ZPQ, &A24v, &C24v);
 
         prev1 = bit1;
         prev2 = bit2;

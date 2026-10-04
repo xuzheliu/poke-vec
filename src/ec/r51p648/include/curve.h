@@ -53,13 +53,16 @@ typedef struct ec_curve_51t
     ec_point_51t A24; // the point (A+2C:4C)
     bool is_A24_computed_and_normalized;
 } ec_curve_51t;
-void xMUL_4x2x1x1w(ec_point_51t *P1, ec_point_51t *P2,
+/* Four independent in-place ladders; k[i] has NWORDS_ORDER words.
+ * Projective A24[i]=A_i+2C_i, C24[i]=4C_i; carried inputs/outputs <2p.
+ * Public kbits is clamped to 64*NWORDS_ORDER; zero bits returns infinity.
+ * The four output points must be distinct objects. */
+void xMUL_4x1x2x1w(ec_point_51t *P1, ec_point_51t *P2,
                    ec_point_51t *P3, ec_point_51t *P4,
-                   const digit_t w1[NWORDS_ORDER], const digit_t w2[NWORDS_ORDER],
-                   unsigned kbits,
-                   const fp2_vec_t *A24, const fp2_vec_t *_A24,
-                   const fp2_vec_t *C24, const fp2_vec_t *_C24);
-void xMULv3_4x2x1x1w(ec_point_51t *Q1, ec_point_51t *Q2,
+                   const digit_t *const k[4], unsigned kbits,
+                   const fp2_vec_t *const A24[4],
+                   const fp2_vec_t *const C24[4]);
+void xMULv3_4x1x2x1w(ec_point_51t *Q1, ec_point_51t *Q2,
                            ec_point_51t *Q3, ec_point_51t *Q4,
                            ec_point_51t *Q1p, ec_point_51t *Q2p,
                            ec_point_51t *Q3p, ec_point_51t *Q4p,
@@ -88,7 +91,7 @@ void recover_y_from_p_and_pmQ_2x4x1w(fp8_t *yQ,
 void xDBL_4x1x2x1w(fp8_t *QX, fp8_t *QZ,
                    const fp8_t *PX, const fp8_t *PZ,
                    const fp8_t *A24, const fp8_t *C24);
-void xDBLADD_4x2x1x1w(fp8_t *R0X, fp8_t *R0Z,
+void xDBLADD_4x1x2x1w(fp8_t *R0X, fp8_t *R0Z,
                        fp8_t *R1X, fp8_t *R1Z,
                        const fp8_t *XPQ, const fp8_t *ZPQ,
                        const fp8_t *A24, const fp8_t *C24);
