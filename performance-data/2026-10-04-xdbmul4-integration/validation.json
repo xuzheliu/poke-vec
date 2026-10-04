@@ -1,9 +1,0 @@
-{
-  "status": "PASS",
-  "checks": 5050,
-  "measurement_invocations": 45,
-  "ctest": "62/62",
-  "table_rows": 6,
-  "source_fingerprints": 490,
-  "notes": "range proofs are documented separately; executed oracle/range/alias checks and six-result production routing passed"
-}

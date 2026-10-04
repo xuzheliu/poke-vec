@@ -1,5 +1,0 @@
-fp_mul 96.382 TSC_ticks/call
-fp_sqr 96.690 TSC_ticks/call
-fp2_mul 301.184 TSC_ticks/call
-fp2_sqr 215.313 TSC_ticks/call
-checksum 6148eba4f434a7f4

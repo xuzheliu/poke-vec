@@ -1,7 +1,0 @@
-
-=== curve correctness: xdbmul ===
-xDBLMUL_1x4x2x1w / xDBLMUL_2x4x1x1w correctness: PASS (20 random rounds, 3 protocol-width rounds)
-xDBLMUL_4x_4x2x1w / xDBLMUL_4x2x1x1w correctness: PASS (20 random rounds)
-=== curve correctness: xdbmul PASS ===
-
-CURVE_CORRECTNESS_STATUS=PASS

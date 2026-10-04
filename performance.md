@@ -1,6 +1,6 @@
 # POKÉ 性能记录与论文 Benchmark
 
-本文随实现一起提交。各节结果对应所列测量日期和源码指纹；集成前、四路 xDBLMUL 集成后及后续八路 xMUL 修改分别保留自己的测量快照。提交材料的范围与检查说明见 [材料说明](performance-data/submission-README.md)。
+各节结果对应所列测量日期和源码指纹；集成前、四路 xDBLMUL 集成后及后续八路 xMUL 修改分别保留自己的测量快照。原始日志与归档保存在测量机器的本地 `performance-data/` 下，性能材料以本文提交。
 
 ## ASM 与 AVX-512 对比（集成前快照）
 
@@ -12,9 +12,9 @@ ASM 使用匹配协议源码 [poke_modified.c](src/poke/ref/pokex/poke_modified.
 
 | 等级 | 测量日期 | 数据来源 |
 |---|---|---|
-| I | 2026-10-04 | [本轮重测数据](performance-data/2026-10-04-current-benchmarks/README.md) |
-| III | 2026-10-04 | [本轮重测数据](performance-data/2026-10-04-current-benchmarks/README.md) |
-| V | 2026-10-04 | [本轮重测数据](performance-data/2026-10-04-current-benchmarks/README.md) |
+| I | 2026-10-04 | 本轮重测数据 |
+| III | 2026-10-04 | 本轮重测数据 |
+| V | 2026-10-04 | 本轮重测数据 |
 
 平台为原生 Linux（Ubuntu 26.04.1 LTS、Linux 7.0）、AMD Ryzen 7 9700X，绑定 CPU 7，SMT 和 boost 关闭。
 编译器为 Clang 21.1.8，Release 使用 `-O3 -march=native -mtune=native -funroll-loops -fno-vectorize -fno-slp-vectorize`。
@@ -235,7 +235,7 @@ fixture 为 E0，5 型使用 `BASIS_C` / `FIVEpF`，35 型使用 `BASIS_CHALLENG
 | V | ec_dlog_weil_35 | 156,616,886.00 | 42,754,651.20 | 3.66× |
 
 三个等级的曲线正确性检查 3/3 和独立 smoke 均通过；每轮 5/35 型的四个标量均与标量 oracle 一致，计时输出 checksum 也一致。
-[dlog 原始命令与日志](performance-data/2026-10-04-current-benchmarks/dlog/records.json)、[环境与源码指纹](performance-data/2026-10-04-current-benchmarks/dlog/environment.json)、[未作表格舍入的汇总](performance-data/2026-10-04-current-benchmarks/dlog/summary.json)、[独立校验](performance-data/2026-10-04-current-benchmarks/dlog/validation.json)。
+原始命令、日志、环境指纹、未舍入汇总及独立校验保存在本地 `2026-10-04-current-benchmarks/dlog/` 归档中。
 
 ### Cubical ladder
 
@@ -432,7 +432,7 @@ GluingEval 每次调用处理两个 theta 点；上表 gluing 的每点耗时为
 ### AVXSIKE-LL 与 PQCrypto-SIDH v3.4
 
 在同一机器上比较 AVXSIKE-LL 与 PQCrypto-SIDH 的 x64 ASM 后端，数据日期为 10-04，第三方程序使用 GCC 15.2.0。
-每组取五轮中位数，每轮 100 次；每对 ASM/AVX 输出 checksum 相同。本轮从本地第三方源码重新编译两个后端，构建来源见 [第三方环境记录](performance-data/2026-10-04-current-benchmarks/avxsike/environment.json)。
+每组取五轮中位数，每轮 100 次；每对 ASM/AVX 输出 checksum 相同。本轮从本地第三方源码重新编译两个后端，构建来源记录在本地归档的 `avxsike/environment.json`。
 单位为 Mcycles；KEM 汇总为 KeyGen、Encaps、Decaps 三个中位数之和。
 
 | 参数 | 操作 | ASM | AVXSIKE-LL | ASM/AVX |
@@ -454,18 +454,26 @@ GluingEval 每次调用处理两个 theta 点；上表 gluing 的每点耗时为
 | p751 | Decaps | 32.319 | 12.783 | 2.53× |
 | p751 | KEM | 80.960 | 28.666 | 2.82× |
 
-### 原始数据、命令与验证
+### 本地原始数据、命令与验证
+
+本节记录对应的本地归档位置：
+
+- 集成前测量：`performance-data/2026-10-04-current-benchmarks/`，其中 `extra/`、`avxsike/`、`dlog/` 分别保存补充、第三方和完整 Weil 离散对数记录。
+- 四路 xDBLMUL 集成：`performance-data/2026-10-04-xdbmul4-integration/`。
+- 八路 xMUL 接入：`performance-data/2026-10-04-xmul8/`。
+
+各目录中的 `summary.json`、`records.json`、`environment.json` 和验证日志保存数值、命令、指纹及执行结果。
 
 | 归档 | 数值和原始记录 | 验证 |
 |---|---|---|
-| 10-04 主测量 | [summary](performance-data/2026-10-04-current-benchmarks/summary.json)、[命令与日志](performance-data/2026-10-04-current-benchmarks/records.json) | [validation](performance-data/2026-10-04-current-benchmarks/validation.json) |
-| 10-04 theta/RADIX 补充 | [summary](performance-data/2026-10-04-current-benchmarks/extra/summary.json)、[命令与日志](performance-data/2026-10-04-current-benchmarks/extra/records.json) | 上述 validation，含公式 oracle |
-| 10-04 AVXSIKE | [summary](performance-data/2026-10-04-current-benchmarks/avxsike/summary.json)、[命令与日志](performance-data/2026-10-04-current-benchmarks/avxsike/records.json) | 上述 validation，含 checksum 比对 |
-| 10-04 ec_dlog_weil 补测 | [summary](performance-data/2026-10-04-current-benchmarks/dlog/summary.json)、[命令与日志](performance-data/2026-10-04-current-benchmarks/dlog/records.json) | [dlog validation](performance-data/2026-10-04-current-benchmarks/dlog/validation.json) |
+| 10-04 主测量 | `summary.json`、`records.json` | `validation.json` |
+| 10-04 theta/RADIX 补充 | `summary.json`、`records.json` | 主测量 `validation.json`，含公式 oracle |
+| 10-04 AVXSIKE | `summary.json`、`records.json` | 主测量 `validation.json`，含 checksum 比对 |
+| 10-04 ec_dlog_weil 补测 | `summary.json`、`records.json` | `dlog/validation.json` |
 
 
 上述集成前快照包含 342 次测量调用：主实验 222 次、补充实验 65 次、第三方实验 40 次、ec_dlog_weil 补测 15 次。Vector 完整 CTest 62/62、ASM 相关检查 6/6、RADIX-52 相关检查 3/3、参考 C 曲线检查 5/5，以及三个等级的 C/ASM/Vector profile smoke 共 9/9 均已通过；ec_dlog_weil 新构建的曲线正确性检查 3/3 也已通过。每条实际命令、循环参数、退出码、运行时长和原始 stdout 路径均记录在对应 `records.json`。
-集成前快照的覆盖和表格行数见 [文档清单](performance-data/2026-10-04-current-benchmarks/manifest.json)。
+集成前快照的覆盖和表格行数记录在本地归档的 `manifest.json`。
 
 ## xDBLMUL 四路内核集成后（2026-10-04）
 
@@ -501,7 +509,7 @@ Level V 的 `R=2^867`、`R/p≈27.6143`。乘法实部绝对分子 `<16p²`，�
 
 验证：Release 全部 62 项 CTest 通过，包括三等级 GF/EC/HD、KAT、协议往返和生产输入 oracle。新增检查覆盖四种标量奇偶组合、零/一位标量、协议长位宽、七类接近 p/2p 的输入、非规范代表、全部输出别名，以及 E0/非 E0 混合曲线。三个等级生产测试捕获每次 KeyGen 的一个四路批次和一个短位宽两路尾批，并逐一比较六个结果。
 
-[完整范围推导、构建与审查记录](performance-data/2026-10-04-xdbmul4-integration/README.md)、[原始命令与日志](performance-data/2026-10-04-xdbmul4-integration/records.json)、[源码/二进制指纹](performance-data/2026-10-04-xdbmul4-integration/environment.json)、[未舍入汇总](performance-data/2026-10-04-xdbmul4-integration/summary.json)、[独立校验](performance-data/2026-10-04-xdbmul4-integration/validation.json)。
+完整范围推导、构建与审查说明保存在四路集成的本地归档 `README.md`；原始命令、未舍入汇总和源码/二进制指纹分别保存在 `records.json`、`summary.json` 和 `environment.json`。
 
 ## 2026-10-04：III/V 真八路 xMUL 接入
 
@@ -514,4 +522,4 @@ III/V `xMUL_8x1x1x1w` 已改为八个独立 lane 的 Montgomery ladder，删除�
 | III | 293,419.85 | 341,160.20 | 13.99% |
 | V | 723,189.875 | 844,261.20 | 14.34% |
 
-以上为开发重测的实际接口比较，2×4 使用预备仿射 A，八路使用预备射影 A24/C24；完整协议本轮只验证接入和计数，未测定 KeyGen 加速比。此前表中 III/V 八路数值对应旧转发实现，保留为历史快照。原始记录、边界、哈希及验证见 [本轮记录](performance-data/2026-10-04-xmul8/README.md)，其他入口及旧四路命名检查见 [排查结果](performance-data/2026-10-04-xmul8/audit.md)。
+以上为开发重测的实际接口比较，2×4 使用预备仿射 A，八路使用预备射影 A24/C24；完整协议本轮只验证接入和计数，未测定 KeyGen 加速比。此前表中 III/V 八路数值对应旧转发实现，保留为历史快照。原始记录、边界、哈希及验证保存在八路接入的本地归档中，其他入口及旧四路命名的检查记录在其 `audit.md`。

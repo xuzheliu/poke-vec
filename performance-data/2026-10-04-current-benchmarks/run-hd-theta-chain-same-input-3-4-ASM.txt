@@ -1,1 +1,0 @@
-hd theta-chain-same-input avg cycles: ref_strategy_6eval=45165949.37 vector_prepare_compute_writeback=9460825.99 speedup=4.77x chain_reps=200 sink=0
