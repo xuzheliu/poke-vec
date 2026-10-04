@@ -129,6 +129,7 @@ poke_lvl1_set_test_labels(poke-encrypt-biscalar-tail.test "poke;poke_lvl1;vector
 poke_lvl1_add_opt_test(xdbmul-protocol-input.test xdbmul-protocol-input-test.c 3)
 if(NOT MSVC)
     target_link_options(xdbmul-protocol-input.test_${SVARIANT_LOWER} PRIVATE
+        -Wl,--wrap=xDBLMUL_4x2x1x1w
         -Wl,--wrap=xDBLMUL_1x4x2x1w_package
         -Wl,--wrap=xDBLMUL_2x4x1x1w
     )
@@ -182,6 +183,7 @@ set(VEC3ISOG_COMPARE_RENAMES
     "xDBLMUL_4x2x1x1w=xDBLMUL_4x2x1x1w_ecx_compare"
     "xADD_8x1x1x1w=xADD_8x1x1x1w_ecx_compare"
     "xDBL_8x1x1x1w=xDBL_8x1x1x1w_ecx_compare"
+    "xDBL_E0_8x1x1x1w=xDBL_E0_8x1x1x1w_ecx_compare"
     "xDBLMUL_8x1x1x1w=xDBLMUL_8x1x1x1w_ecx_compare"
     "xMUL_8x1x1x1w=xMUL_8x1x1x1w_ecx_compare"
     "vec_biscalar_8x1w=vec_biscalar_8x1w_ecx_compare"

@@ -95,6 +95,7 @@ poke_lvl3_set_test_labels(poke-encrypt-biscalar-tail.test "poke;poke_lvl3;vector
 poke_lvl3_add_opt_test(xdbmul-protocol-input.test xdbmul-protocol-input-test.c 3)
 if(NOT MSVC)
     target_link_options(xdbmul-protocol-input.test_${SVARIANT_LOWER} PRIVATE
+        -Wl,--wrap=xDBLMUL_4x2x1x1w
         -Wl,--wrap=xDBLMUL_1x4x2x1w_package
         -Wl,--wrap=xDBLMUL_2x4x1x1w
     )
@@ -137,6 +138,9 @@ poke_lvl3_add_opt_test(poke-encrypt-comparison.test poke-encrypt-comparison.c 1)
 poke_lvl3_set_test_labels(poke-encrypt-comparison.test "poke;poke_lvl3;test-helper;opt")
 
 set(VEC3ISOG_COMPARE_RENAMES
+    "xDBLMUL_4x2x1x1w=xDBLMUL_4x2x1x1w_ecx_compare"
+    "xDBL_4x1x2x1w=xDBL_4x1x2x1w_ecx_compare"
+    "xADD_4x1x2x1w=xADD_4x1x2x1w_ecx_compare"
     "xDBL_4x2x1x1w=xDBL_4x2x1x1w_ecx_compare"
     "xADD_4x2x1x1w=xADD_4x2x1x1w_ecx_compare"
     "xMUL_4x2x1x1w=xMUL_4x2x1x1w_ecx_compare"
@@ -145,6 +149,7 @@ set(VEC3ISOG_COMPARE_RENAMES
     "xDBLMUL_4x_4x2x1w=xDBLMUL_4x_4x2x1w_ecx_compare"
     "xADD_8x1x1x1w=xADD_8x1x1x1w_ecx_compare"
     "xDBL_8x1x1x1w=xDBL_8x1x1x1w_ecx_compare"
+    "xDBL_E0_8x1x1x1w=xDBL_E0_8x1x1x1w_ecx_compare"
     "xDBLMUL_8x1x1x1w=xDBLMUL_8x1x1x1w_ecx_compare"
     "xMUL_8x1x1x1w=xMUL_8x1x1x1w_ecx_compare"
     "vec_biscalar_8x1w=vec_biscalar_8x1w_ecx_compare"

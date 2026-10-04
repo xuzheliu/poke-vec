@@ -1242,6 +1242,50 @@ static int test_xMULv3_4x2x1x1w(int round)
         }
     }
 
+    /* Bits above kbits must not enter either ladder result. */
+    if (round == 0) {
+        const unsigned lengths[] = {0, 1, 63, 64, 65, OMEGA_BITS,
+                                        64 * NWORDS_ORDER, 64 * NWORDS_ORDER + 1};
+        for (unsigned t = 0; t < sizeof(lengths) / sizeof(lengths[0]); t++) {
+            const unsigned bits = lengths[t];
+            digit_t masked[NWORDS_ORDER] = {0};
+            digit_t dirty[NWORDS_ORDER] = {0};
+            if (bits >= 64 * NWORDS_ORDER) {
+                memset(masked, 0xff, sizeof(masked));
+            } else if (bits != 0) {
+                masked[0] = 1;
+            }
+            memcpy(dirty, masked, sizeof(dirty));
+            if (bits < 64 * NWORDS_ORDER) {
+                dirty[bits / 64] |= (digit_t)1 << (bits % 64);
+            }
+            xMULv3_4x2x1x1w(&vec_k[0], &vec_k[1], &vec_k[2], &vec_k[3],
+                            &vec_k1[0], &vec_k1[1], &vec_k1[2], &vec_k1[3],
+                            &vec_in[0], &vec_in[1], &vec_in[2], &vec_in[3],
+                            dirty, dirty, bits, &A24_51, &A24_51, &C24_51, &C24_51);
+            for (int lane = 0; lane < 4; lane++) {
+                ec_point_t got, next;
+                xMULv3(&scalar_k[lane], &scalar_k1[lane], &scalar_in[lane],
+                       masked, NWORDS_ORDER, &curve);
+                ec51to64(&got, &vec_k[lane]);
+                ec51to64(&next, &vec_k1[lane]);
+                if (!cmp_point(&scalar_k[lane], &got) ||
+                    !cmp_point(&scalar_k1[lane], &next)) {
+                    printf("    kbits=%u lane=%d ignored-tail: FAIL\n", bits, lane);
+                    pass = 0;
+                }
+            }
+            memcpy(vec_k, vec_in, sizeof(vec_k));
+            xMUL_4x2x1x1w(&vec_k[0], &vec_k[1], &vec_k[2], &vec_k[3],
+                          dirty, dirty, bits, &A24_51, &A24_51, &C24_51, &C24_51);
+            for (int lane = 0; lane < 4; lane++) {
+                ec_point_t got;
+                ec51to64(&got, &vec_k[lane]);
+                if (!cmp_point(&scalar_k[lane], &got)) pass = 0;
+            }
+        }
+    }
+
     printf("  xMULv3_4x2x1x1w overall: %s\n", pass ? "PASS" : "FAIL");
     return pass;
 }
@@ -1702,6 +1746,136 @@ static int test_biscalar_8x(int round)
 // Main Function
 // ============================================================================
 
+static int
+test_biscalar_curves(void)
+{
+    ec_curve_t curves[2] = { CURVE_E0, CURVE_E0 };
+    ec_basis_t basis[2];
+    ec_point_t a24[2], expected, actual;
+    fp2_vec_t a[2], c[2];
+    ec_point_51t P[8], Q[8], PQ[8], out[8];
+    digit_t k[8][NWORDS_ORDER] = {{0}}, l[8][NWORDS_ORDER] = {{0}};
+    fp2_t scale;
+
+    basis[0] = BASIS_EVEN;
+    {
+        ec_point_51t kernel, curve51, points[3];
+        AC_to_A24(&a24[0], &curves[0]);
+        ec64to51(&kernel, &BASIS_THREE.P);
+        ec64to51(&curve51, &a24[0]);
+        ec64to51(&points[0], &basis[0].P);
+        ec64to51(&points[1], &basis[0].Q);
+        ec64to51(&points[2], &basis[0].PmQ);
+        vec_3isog_strategy(&kernel, &curve51, points, 3, POWER_OF_3);
+        ec51to64(&a24[1], &curve51);
+        A24_to_AC(&curves[1], &a24[1]);
+        curves[1].is_A24_computed_and_normalized = false;
+        ec_curve_normalize_A24(&curves[1]);
+        ec51to64(&basis[1].P, &points[0]);
+        ec51to64(&basis[1].Q, &points[1]);
+        ec51to64(&basis[1].PmQ, &points[2]);
+        if (fp2_is_zero(&curves[1].A)) return 0;
+    }
+    for (int j = 0; j < 2; j++) {
+        AC_to_A24(&a24[j], &curves[j]);
+        fp2_set_small(&scale, 3 + j);
+        fp2_mul(&a24[j].x, &a24[j].x, &scale);
+        fp2_mul(&a24[j].z, &a24[j].z, &scale);
+        fp2_64to51(&a[j], &a24[j].x);
+        fp2_64to51(&c[j], &a24[j].z);
+    }
+    /* Cover masks ff, f0, 0f, 00 with scaled projective curve constants. */
+    for (int pattern = 0; pattern < 4; pattern++) {
+        for (int lane = 0; lane < 8; lane++) {
+            int j = (pattern >> (lane / 4)) & 1;
+            ec64to51(&P[lane], &basis[j].P);
+            ec64to51(&Q[lane], &basis[j].Q);
+            ec64to51(&PQ[lane], &basis[j].PmQ);
+            k[lane][0] = lane + 2;
+            l[lane][0] = 2 * lane + 1;
+        }
+        vec_biscalar_8x1w(out, P, Q, PQ, (const uint64_t *)k, (const uint64_t *)l,
+                           &a[pattern & 1], &c[pattern & 1], 8,
+                           &a[pattern >> 1], &c[pattern >> 1]);
+        for (int lane = 0; lane < 8; lane++) {
+            int j = (pattern >> (lane / 4)) & 1;
+            if (!xDBLMUL_bounded(&expected, &basis[j].P, k[lane], &basis[j].Q,
+                                  l[lane], &basis[j].PmQ, &curves[j], 8)) return 0;
+            ec51to64(&actual, &out[lane]);
+            if (!cmp_point(&actual, &expected)) {
+                printf("FAIL biscalar curve pattern %d lane %d\n", pattern, lane);
+                return 0;
+            }
+        }
+    }
+    printf("Biscalar E0/generic curves and projective scales: PASS\n");
+    return 1;
+}
+
+static int
+test_e0_doubling(void)
+{
+    vpoint_proj_t P, Q, alias;
+    ec_point_51t in[8], out;
+    ec_curve_t curve = CURVE_E0;
+    ec_point_t scalar, expected, actual, AC;
+    AC.x = curve.A;
+    AC.z = curve.C;
+
+    for (int lane = 0; lane < 8; lane++) {
+        scalar = (lane & 1) ? BASIS_EVEN.Q : BASIS_EVEN.P;
+        if (lane == 0) ec_set_zero(&scalar);
+        if (lane == 1) fp2_set_small(&scalar.x, 0);
+        ec64to51(&in[lane], &scalar);
+        if (lane >= 4) {
+            for (int i = 0; i < FP51_LIMBS; i++) {
+                in[lane].X.re[i] = P51_X2[i];
+                in[lane].X.im[i] = P51_X2[i];
+                in[lane].Z.re[i] = P51_X2[i];
+                in[lane].Z.im[i] = P51_X2[i];
+            }
+            in[lane].X.re[0] -= lane;
+            in[lane].X.im[0] -= lane + 1;
+            in[lane].Z.re[0] -= lane + 2;
+            in[lane].Z.im[0] -= lane + 3;
+        }
+    }
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        P.X.re.limb[i] = _SET(in[7].X.re[i], in[6].X.re[i], in[5].X.re[i], in[4].X.re[i], in[3].X.re[i], in[2].X.re[i], in[1].X.re[i], in[0].X.re[i]);
+        P.X.im.limb[i] = _SET(in[7].X.im[i], in[6].X.im[i], in[5].X.im[i], in[4].X.im[i], in[3].X.im[i], in[2].X.im[i], in[1].X.im[i], in[0].X.im[i]);
+        P.Z.re.limb[i] = _SET(in[7].Z.re[i], in[6].Z.re[i], in[5].Z.re[i], in[4].Z.re[i], in[3].Z.re[i], in[2].Z.re[i], in[1].Z.re[i], in[0].Z.re[i]);
+        P.Z.im.limb[i] = _SET(in[7].Z.im[i], in[6].Z.im[i], in[5].Z.im[i], in[4].Z.im[i], in[3].Z.im[i], in[2].Z.im[i], in[1].Z.im[i], in[0].Z.im[i]);
+    }
+    alias = P;
+    xDBL_E0_8x1x1x1w(&P, &Q);
+    xDBL_E0_8x1x1x1w(&alias, &alias);
+    if (memcmp(&Q, &alias, sizeof(Q)) != 0) return 0;
+    for (int lane = 0; lane < 8; lane++) {
+        get_channel_8x1w(out.X.re, &Q.X.re, lane);
+        get_channel_8x1w(out.X.im, &Q.X.im, lane);
+        get_channel_8x1w(out.Z.re, &Q.Z.re, lane);
+        get_channel_8x1w(out.Z.im, &Q.Z.im, lane);
+        const uint64_t *coord[4] = { out.X.re, out.X.im, out.Z.re, out.Z.im };
+        for (int j = 0; j < 4; j++) {
+            int i = FP51_LIMBS - 1;
+            while (i > 0 && coord[j][i] == P51_X2[i]) i--;
+            if (coord[j][i] >= P51_X2[i]) return 0;
+            for (i = 0; i < FP51_LIMBS - 1; i++) {
+                if (coord[j][i] >> 51) return 0;
+            }
+        }
+        ec51to64(&scalar, &in[lane]);
+        xDBL(&expected, &scalar, &AC);
+        ec51to64(&actual, &out);
+        if (!cmp_point(&expected, &actual)) {
+            printf("FAIL E0 doubling lane %d\n", lane);
+            return 0;
+        }
+    }
+    printf("E0 doubling, boundary representatives and aliasing: PASS\n");
+    return 1;
+}
+
 int main(int argc, char *argv[])
 {
     int loops = 10;
@@ -1723,7 +1897,7 @@ int main(int argc, char *argv[])
     int eval_width_pass = test_3isog_lower_width_eval_kernels();
     printf("\n");
 
-    int all_pass = conv_pass && pack_pass && strategy_pass && eval_width_pass;
+    int all_pass = test_e0_doubling() && test_biscalar_curves() && conv_pass && pack_pass && strategy_pass && eval_width_pass;
     int test_results[7] = {0};
 
     for (int round = 0; round < loops; round++) {
@@ -3859,6 +4033,131 @@ main(int argc, char **argv)
 
 
 
+#include <gmp.h>
+
+static int
+xdbmul4_range(const vfp2_t *a)
+{
+    mpz_t p, value;
+    uint64_t limbs[FP51_LIMBS];
+    int ok = 1;
+    mpz_inits(p, value, NULL);
+    for (int i = FP51_LIMBS - 1; i >= 0; i--) {
+        mpz_mul_2exp(p, p, 51);
+        mpz_add_ui(p, p, P51[i]);
+    }
+    mpz_mul_2exp(p, p, 1);
+    for (int component = 0; component < 2; component++) {
+        const fp8_t *v = component ? &a->im : &a->re;
+        for (int lane = 0; lane < 8; lane++) {
+            get_channel_8x1w(limbs, v, lane);
+            mpz_set_ui(value, 0);
+            for (int i = FP51_LIMBS - 1; i >= 0; i--) {
+                ok &= limbs[i] <= ((UINT64_C(1) << 51) - 1);
+                mpz_mul_2exp(value, value, 51);
+                mpz_add_ui(value, value, limbs[i]);
+            }
+            ok &= mpz_cmp(value, p) < 0;
+        }
+    }
+    mpz_clears(p, value, NULL);
+    return ok;
+}
+
+// Raw Montgomery representatives at both sides of p and the [2p] boundary.
+static int
+xdbmul4_boundaries(void)
+{
+    mpz_t prime, values[7], word;
+    ec_point_51t raw[4][4], output[4];
+    vfp2_t packed[4], result;
+    mpz_inits(prime, word, NULL);
+    for (int i = FP51_LIMBS - 1; i >= 0; i--) {
+        mpz_mul_2exp(prime, prime, 51);
+        mpz_add_ui(prime, prime, P51[i]);
+    }
+    for (int i = 0; i < 7; i++) mpz_init(values[i]);
+    mpz_set_ui(values[0], 0);
+    mpz_set_ui(values[1], 1);
+    mpz_sub_ui(values[2], prime, 1);
+    mpz_set(values[3], prime);
+    mpz_add_ui(values[4], prime, 1);
+    mpz_mul_2exp(values[5], prime, 1);
+    mpz_sub_ui(values[5], values[5], 2);
+    mpz_add_ui(values[6], values[5], 1);
+
+    for (int round = 0; round < 7; round++) {
+        for (int input = 0; input < 4; input++) {
+            for (int lane = 0; lane < 4; lane++) {
+                uint64_t *parts[4] = { raw[input][lane].X.re, raw[input][lane].X.im,
+                                       raw[input][lane].Z.re, raw[input][lane].Z.im };
+                for (int component = 0; component < 4; component++) {
+                    mpz_set(word, values[(round + input + lane + component) % 7]);
+                    for (int limb = 0; limb < FP51_LIMBS; limb++) {
+                        parts[component][limb] = mpz_get_ui(word) & FP51_MASK;
+                        mpz_tdiv_q_2exp(word, word, 51);
+                    }
+                }
+            }
+            vec_ec_pack_eval4_local(&packed[input], raw[input]);
+        }
+        // Input 3 supplies (A+2C,4C). Test formulas even for arbitrary coordinates.
+        for (int operation = 0; operation < 2; operation++) {
+            for (int alias = -1; alias < (operation ? 2 : 3); alias++) {
+                vfp2_t inputs[4];
+                memcpy(inputs, packed, sizeof(inputs));
+                int dst_slot = alias < 0 ? -1 : (operation && alias == 1 ? 3 : alias);
+                vfp2_t *dst = dst_slot < 0 ? &result : &inputs[dst_slot];
+                if (operation) xDBL_4x2x1x1w(dst, &inputs[0], &inputs[3]);
+                else xADD_4x2x1x1w(dst, &inputs[0], &inputs[1], &inputs[2]);
+                if (!xdbmul4_range(dst)) {
+                    printf("packed formula range failure round=%d op=%d alias=%d\n",
+                           round, operation, alias);
+                    goto fail;
+                }
+                vec_ec_unpack_eval4_local(output, dst);
+                for (int lane = 0; lane < 4; lane++) {
+                    ec_point_t P, Q, D, A24, expected, actual;
+                    ec51to64(&P, &raw[0][lane]);
+                    ec51to64(&Q, &raw[1][lane]);
+                    ec51to64(&D, &raw[2][lane]);
+                    ec51to64(&A24, &raw[3][lane]);
+                    ec51to64(&actual, &output[lane]);
+                    if (operation) xDBL_A24(&expected, &P, &A24);
+                    else xADD(&expected, &P, &Q, &D);
+                    if (!fp2_is_equal(&expected.x, &actual.x) ||
+                        !fp2_is_equal(&expected.z, &actual.z)) {
+                        printf("packed formula oracle failure round=%d op=%d lane=%d alias=%d\n",
+                               round, operation, lane, alias);
+                        goto fail;
+                    }
+                }
+            }
+        }
+    }
+    for (int i = 0; i < 7; i++) mpz_clear(values[i]);
+    mpz_clears(prime, word, NULL);
+    return 1;
+fail:
+    for (int i = 0; i < 7; i++) mpz_clear(values[i]);
+    mpz_clears(prime, word, NULL);
+    return 0;
+}
+
+static void
+xdbmul4_add_p(vfp2_t *a)
+{
+    for (int component = 0; component < 2; component++) {
+        fp8_t *v = component ? &a->im : &a->re;
+        __m512i carry = VZERO;
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            __m512i sum = VADD(VADD(v->limb[i], VSET1(P51[i])), carry);
+            carry = VSRA(sum, 51);
+            v->limb[i] = VAND(sum, VSET1((UINT64_C(1) << 51) - 1));
+        }
+    }
+}
+
 enum {
     XDBLMUL4_LANES = 4,
     XDBLMUL4_BITS = POWER_OF_2
@@ -3902,7 +4201,7 @@ static int
 prepare_vectors(ec_point_t P[XDBLMUL4_LANES],
                 ec_point_t Q[XDBLMUL4_LANES],
                 ec_point_t PmQ[XDBLMUL4_LANES],
-                ec_point_51t P51[XDBLMUL4_LANES],
+                ec_point_51t points_P51[XDBLMUL4_LANES],
                 ec_point_51t Q51[XDBLMUL4_LANES],
                 ec_point_51t PmQ51[XDBLMUL4_LANES],
                 fp2_vec_t A24plus[XDBLMUL4_LANES],
@@ -3932,7 +4231,7 @@ prepare_vectors(ec_point_t P[XDBLMUL4_LANES],
     copy_ec_point_local(&PmQ[3], &BASIS_C.PmQ);
 
     for (int lane = 0; lane < XDBLMUL4_LANES; lane++) {
-        ec64to51(&P51[lane], &P[lane]);
+        ec64to51(&points_P51[lane], &P[lane]);
         ec64to51(&Q51[lane], &Q[lane]);
         ec64to51(&PmQ51[lane], &PmQ[lane]);
     }
@@ -3948,12 +4247,44 @@ run_case(const char *name,
 {
     ec_curve_t curve[XDBLMUL4_LANES];
     ec_point_t P[XDBLMUL4_LANES], Q[XDBLMUL4_LANES], PmQ[XDBLMUL4_LANES];
-    ec_point_t scalar_R[XDBLMUL4_LANES], vector_R64[XDBLMUL4_LANES];
-    ec_point_51t P51[XDBLMUL4_LANES], Q51[XDBLMUL4_LANES], PmQ51[XDBLMUL4_LANES];
-    ec_point_51t vector_R51[XDBLMUL4_LANES];
+    ec_point_t scalar_R[XDBLMUL4_LANES], vector_R64[XDBLMUL4_LANES], packed_R64[XDBLMUL4_LANES];
+    ec_point_51t points_P51[XDBLMUL4_LANES], Q51[XDBLMUL4_LANES], PmQ51[XDBLMUL4_LANES];
+    ec_point_51t vector_R51[XDBLMUL4_LANES], packed_R51[XDBLMUL4_LANES], A24_51[XDBLMUL4_LANES];
     fp2_vec_t A24plus[XDBLMUL4_LANES], C24[XDBLMUL4_LANES];
+    vfp2_t vP, vQ, vxPQ, vA24plus_C24, vS;
 
-    prepare_vectors(P, Q, PmQ, P51, Q51, PmQ51, A24plus, C24, curve);
+    prepare_vectors(P, Q, PmQ, points_P51, Q51, PmQ51, A24plus, C24, curve);
+    if (strcmp(name, "mixed-curves") == 0) {
+        ec_isog_odd_t phi;
+        ec_curve_t image;
+        ec_point_t points[12];
+        phi.curve = CURVE_E0;
+        phi.ker_plus = BASIS_THREE.P;
+        ec_set_zero(&phi.ker_minus);
+        for (int i = 0; i < P_LEN + M_LEN; i++) phi.degree[i] = 0;
+        phi.degree[0] = POWER_OF_3;
+        for (int lane = 0; lane < 4; lane++) {
+            points[3*lane] = P[lane];
+            points[3*lane+1] = Q[lane];
+            points[3*lane+2] = PmQ[lane];
+        }
+        ec_eval_three(&image, &phi, points, 12);
+        if (fp2_is_zero(&image.A)) return 0;
+        for (int lane = 1; lane < 4; lane += 2) {
+            ec_point_t A24;
+            P[lane] = points[3*lane];
+            Q[lane] = points[3*lane+1];
+            PmQ[lane] = points[3*lane+2];
+            curve[lane] = image;
+            ec_curve_normalize_A24(&curve[lane]); // scalar biladder requires cached affine A24.
+            ec64to51(&points_P51[lane], &P[lane]);
+            ec64to51(&Q51[lane], &Q[lane]);
+            ec64to51(&PmQ51[lane], &PmQ[lane]);
+            AC_to_A24(&A24, &curve[lane]);
+            fp2_64to51_local(&A24plus[lane], &A24.x);
+            fp2_64to51_local(&C24[lane], &A24.z);
+        }
+    }
 
     for (int lane = 0; lane < XDBLMUL4_LANES; lane++) {
         if (!xDBLMUL_bounded(&scalar_R[lane], &P[lane], k[lane], &Q[lane], l[lane],
@@ -3963,8 +4294,23 @@ run_case(const char *name,
         }
     }
 
-    if (!xDBLMUL_4x_4x2x1w(vector_R51, P51, k, Q51, l, PmQ51, kbits, A24plus, C24)) {
+    if (!xDBLMUL_4x_4x2x1w(vector_R51, points_P51, k, Q51, l, PmQ51, kbits, A24plus, C24)) {
         printf("case %s: vector xDBLMUL_4x rejected input\n", name);
+        return 0;
+    }
+
+    for (int lane = 0; lane < XDBLMUL4_LANES; lane++) {
+        A24_51[lane].X = A24plus[lane];
+        A24_51[lane].Z = C24[lane];
+    }
+    vec_ec_pack_eval4_local(&vP, points_P51);
+    vec_ec_pack_eval4_local(&vQ, Q51);
+    vec_ec_pack_eval4_local(&vxPQ, PmQ51);
+    vec_ec_pack_eval4_local(&vA24plus_C24, A24_51);
+    xDBLMUL_4x2x1x1w(&vS, &vP, k, &vQ, l, &vxPQ, kbits, &vA24plus_C24);
+    vec_ec_unpack_eval4_local(packed_R51, &vS);
+    if (!xdbmul4_range(&vS)) {
+        printf("case %s: packed output exceeds carried [2p] contract\n", name);
         return 0;
     }
 
@@ -3974,8 +4320,47 @@ run_case(const char *name,
             printf("case %s lane %d: mismatch\n", name, lane);
             return 0;
         }
+        ec51to64(&packed_R64[lane], &packed_R51[lane]);
+        if (!ec_is_equal(&scalar_R[lane], &packed_R64[lane])) {
+            printf("case %s packed lane %d: mismatch\n", name, lane);
+            return 0;
+        }
     }
 
+    for (int alias = 0; alias < 4; alias++) {
+        vfp2_t pp = vP, qq = vQ, dd = vxPQ, aa = vA24plus_C24;
+        vfp2_t *dst = alias == 0 ? &pp : (alias == 1 ? &qq : (alias == 2 ? &dd : &aa));
+        xDBLMUL_4x2x1x1w(dst, &pp, k, &qq, l, &dd, kbits, &aa);
+        vec_ec_unpack_eval4_local(packed_R51, dst);
+        if (!xdbmul4_range(dst)) return 0;
+        for (int lane = 0; lane < 4; lane++) {
+            ec51to64(&packed_R64[lane], &packed_R51[lane]);
+            if (!ec_is_equal(&scalar_R[lane], &packed_R64[lane])) {
+                printf("case %s alias %d lane %d: mismatch\n", name, alias, lane);
+                return 0;
+            }
+        }
+    }
+    fp_condsub_8x1w(&vP.re, &vP.re, P51);
+    fp_condsub_8x1w(&vP.im, &vP.im, P51);
+    fp_condsub_8x1w(&vQ.re, &vQ.re, P51);
+    fp_condsub_8x1w(&vQ.im, &vQ.im, P51);
+    fp_condsub_8x1w(&vxPQ.re, &vxPQ.re, P51);
+    fp_condsub_8x1w(&vxPQ.im, &vxPQ.im, P51);
+    fp_condsub_8x1w(&vA24plus_C24.re, &vA24plus_C24.re, P51);
+    fp_condsub_8x1w(&vA24plus_C24.im, &vA24plus_C24.im, P51);
+    xdbmul4_add_p(&vP); xdbmul4_add_p(&vQ);
+    xdbmul4_add_p(&vxPQ); xdbmul4_add_p(&vA24plus_C24);
+    xDBLMUL_4x2x1x1w(&vS, &vP, k, &vQ, l, &vxPQ, kbits, &vA24plus_C24);
+    vec_ec_unpack_eval4_local(packed_R51, &vS);
+    if (!xdbmul4_range(&vS)) return 0;
+    for (int lane = 0; lane < 4; lane++) {
+        ec51to64(&packed_R64[lane], &packed_R51[lane]);
+        if (!ec_is_equal(&scalar_R[lane], &packed_R64[lane])) {
+            printf("case %s lazy lane %d: mismatch\n", name, lane);
+            return 0;
+        }
+    }
     return 1;
 }
 
@@ -4007,13 +4392,13 @@ test_random(unsigned loops)
         for (int lane = 0; lane < XDBLMUL4_LANES; lane++) {
             randombytes((unsigned char *)k[lane], sizeof(k[lane]));
             randombytes((unsigned char *)l[lane], sizeof(l[lane]));
-            mask_scalar_to_bits(k[lane], XDBLMUL4_BITS);
-            mask_scalar_to_bits(l[lane], XDBLMUL4_BITS);
+            mask_scalar_to_bits(k[lane], THREEpF_bitlen);
+            mask_scalar_to_bits(l[lane], THREEpF_bitlen);
             k[lane][0] |= 2;
             l[lane][0] |= 2;
         }
 
-        if (!run_case("random", k, l, XDBLMUL4_BITS)) {
+        if (!run_case("random-long", k, l, THREEpF_bitlen)) {
             printf("random round %u failed\n", round);
             return 0;
         }
@@ -4031,6 +4416,15 @@ main(int argc, char **argv)
         loops = (unsigned)atoi(argv[1]);
     }
 
+    if (!xdbmul4_boundaries()) return 1;
+    {
+        digit_t k[4][NWORDS_ORDER] = {{0}}, l[4][NWORDS_ORDER] = {{0}};
+        k[1][0] = 1; l[2][0] = 1; k[3][0] = 1; l[3][0] = 1;
+        if (!run_case("zero-and-one-bit", k, l, 1)) return 1;
+        for (int lane = 0; lane < 4; lane++) { k[lane][0] = 11+lane; l[lane][0] = 21+lane; }
+        if (!run_case("mixed-curves", k, l, THREEpF_bitlen)) return 1;
+    }
+
     if (!test_parity_kats()) {
         return 1;
     }
@@ -4039,7 +4433,7 @@ main(int argc, char **argv)
         return 1;
     }
 
-    printf("xDBLMUL_4x_4x2x1w correctness: PASS (%u random rounds)\n", loops);
+    printf("xDBLMUL_4x_4x2x1w / xDBLMUL_4x2x1x1w correctness: PASS (%u random rounds)\n", loops);
     return 0;
 }
 

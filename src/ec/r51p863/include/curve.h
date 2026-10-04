@@ -149,6 +149,8 @@ int xDBLMUL_4x_4x2x1w(ec_point_51t S[4],
                       const fp2_vec_t C24[4]);
 // -----------------------------------------------------------------------------
 void xADD_8x1x1x1w(vpoint_proj_t *P,const vpoint_proj_t *Q,const vfp2_t *XPQ, const vfp2_t *ZPQ);
+/* A=0, carried coordinates <2p in/out; P and Q may alias. */
+void xDBL_E0_8x1x1x1w(const vpoint_proj_t *P, vpoint_proj_t *Q);
 void xDBL_8x1x1x1w(const vpoint_proj_t *P, vpoint_proj_t *Q, const vfp2_t *A24plus, const vfp2_t *C24);
 void xMUL_8x1x1x1w(ec_point_51t Q[8],
                    const ec_point_51t P[8],
@@ -172,6 +174,30 @@ void eval_3_isog_8x1x1x1w(vpoint_proj_t *Q, const vfp2_t *coeff);
 // (1x4x2x1)-way curve/isogeny arithmetic.
 
 void xDBLADD_1x4x2x1w(fp8_t *x3z3x2z2, const fp8_t *z1x1_A);
+
+// -----------------------------------------------------------------------------
+// (4x2x1x1)-way curve arithmetic (based on (8x1x1)-way Fp2 arithmetic).
+// Lanes 7..0: X0,Z0,X1,Z1,X2,Z2,X3,Z3, separately for re/im.
+// All input/output components are carried and <2p in RADIX-51 Montgomery form.
+// Curve pairs contain (A+2C,4C). Exact output/input aliasing is supported.
+// xDBLMUL uses 1<=kbits<=64*NWORDS_ORDER (larger values are clamped);
+// scalar rows contain no bits above kbits. P-Q supplies each differential point.
+
+void xADD_4x2x1x1w(vfp2_t *R,
+                    const vfp2_t *P,
+                    const vfp2_t *Q,
+                    const vfp2_t *xPQ);
+void xDBL_4x2x1x1w(vfp2_t *Q,
+                    const vfp2_t *P,
+                    const vfp2_t *A24plus_C24);
+void xDBLMUL_4x2x1x1w(vfp2_t *S,
+                       const vfp2_t *P,
+                       const digit_t k[4][NWORDS_ORDER],
+                       const vfp2_t *Q,
+                       const digit_t l[4][NWORDS_ORDER],
+                       const vfp2_t *xPQ,
+                       unsigned kbits,
+                       const vfp2_t *A24plus_C24);
 
 // -----------------------------------------------------------------------------
 // (2x4x1x1)-way curve/isogeny arithmetic.

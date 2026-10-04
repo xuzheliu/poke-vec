@@ -18,7 +18,7 @@
 #elif FP51_LIMBS == 13
 #include <fpx.h>
 #define BACKEND_NAME "r51p648"
-#define STACK_XDBL xDBL_4x2x1x1w
+#define STACK_XDBL xDBL_4x1x2x1w
 #elif FP51_LIMBS == 17
 #include <fpx.h>
 #define BACKEND_NAME "r51p863"

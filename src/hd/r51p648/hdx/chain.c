@@ -304,10 +304,10 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
         // order 8, and their [4] images are distinct nonzero points on each E.
         fp8_t X2, Z2, X0, Z0, other_X, other_Z, lhs, rhs;
         const __m512i other_kernel = VSET(3, 2, 1, 0, 7, 6, 5, 4);
-        xDBL_4x2x1x1w(&X2, &Z2, &top_X,
+        xDBL_4x1x2x1w(&X2, &Z2, &top_X,
                        &top_Z, A24, C24);
-        xDBL_4x2x1x1w(&X2, &Z2, &X2, &Z2, A24, C24);
-        xDBL_4x2x1x1w(&X0, &Z0, &X2, &Z2, A24, C24);
+        xDBL_4x1x2x1w(&X2, &Z2, &X2, &Z2, A24, C24);
+        xDBL_4x1x2x1w(&X0, &Z0, &X2, &Z2, A24, C24);
         fp8_t *coords[] = { &Z2, &Z0, &X0 };
         unsigned zero[3];
         for (int part = 0; part < 3; part++) {

@@ -9,17 +9,6 @@
 #include "fp2.h"
 #include "fpx.h"
 
-static void
-fp2_vec_half_boundary(fp2_vec_t *out, const fp2_vec_t *in)
-{
-    fp2_t a;
-
-    fp2_51to64(&a, in);
-    fp_half(&a.re, &a.re);
-    fp_half(&a.im, &a.im);
-    fp2_64to51(out, &a);
-}
-
 static int
 fp2_vec_is_a0_a24_pair(const fp2_vec_t *A24plus, const fp2_vec_t *C24)
 {
@@ -31,17 +20,6 @@ fp2_vec_is_a0_a24_pair(const fp2_vec_t *A24plus, const fp2_vec_t *C24)
     return fp2_is_equal(&a, &c) == 0xffffffffu;
 }
 
-static void
-fp2_vec_use_a0_doubling_scale(fp2_vec_t *A24plus, fp2_vec_t *C24)
-{
-    if (!fp2_vec_is_a0_a24_pair(A24plus, C24)) {
-        return;
-    }
-
-    fp2_vec_half_boundary(A24plus, A24plus);
-    fp2_vec_half_boundary(C24, C24);
-}
-
 // -----------------------------------------------------------------------------
 // 64-bit-word scalar bit accessor (little-endian words)
 static inline digit_t scalar_getbit_64(const digit_t k[NWORDS_ORDER], unsigned i)
@@ -50,7 +28,7 @@ static inline digit_t scalar_getbit_64(const digit_t k[NWORDS_ORDER], unsigned i
 }
 
 // -----------------------------------------------------------------------------
-// xDBL_4x2x1x1w: 4-way projective point doubling over fp8_t.
+// xDBL_4x1x2x1w: 4-way projective point doubling over fp8_t.
 //
 // Each projective coordinate is one fp8_t holding four fp2 values, matching
 // pack_fp2_4x2x1_local: lanes 7..0 = < P0.im | P0.re | P1.im | P1.re | P2.im | P2.re | P3.im | P3.re >.
@@ -58,7 +36,7 @@ static inline digit_t scalar_getbit_64(const digit_t k[NWORDS_ORDER], unsigned i
 // ABI stores real parts in even lanes and imaginary parts in odd lanes.
 // The projective formula covers A=0 too; no scalar E0 rescaling is needed.
 // Inputs are carried and below 2p; outputs remain below 2p.
-void xDBL_4x2x1x1w(fp8_t *QX, fp8_t *QZ,
+void xDBL_4x1x2x1w(fp8_t *QX, fp8_t *QZ,
                    const fp8_t *PX, const fp8_t *PZ,
                    const fp8_t *A24, const fp8_t *C24)
 {
@@ -115,13 +93,13 @@ void xDBLADD_4x2x1x1w(fp8_t *R0X, fp8_t *R0Z,
 }
 
 // -----------------------------------------------------------------------------
-// xADD_4x2x1x1w: 4-way differential addition over fp8_t.
+// xADD_4x1x2x1w: 4-way differential addition over fp8_t.
 //
 // INPUT  P,Q,D : four projective x-only points in 4x2x1w fp2 layout.
 // OUTPUT R     : R = P + Q, using D = P - Q.
 //   lanes 7..0 = < P0.im | P0.re | P1.im | P1.re | P2.im | P2.re | P3.im | P3.re >.
 void
-xADD_4x2x1x1w(fp8_t *RX, fp8_t *RZ,
+xADD_4x1x2x1w(fp8_t *RX, fp8_t *RZ,
               const fp8_t *PX, const fp8_t *PZ,
               const fp8_t *QX, const fp8_t *QZ,
               const fp8_t *XD, const fp8_t *ZD)
@@ -1290,49 +1268,23 @@ void xDBL_8x1x1x1w(const vpoint_proj_t *P, vpoint_proj_t *Q, const vfp2_t *A24pl
   fp2_mul_8x1x1w(&Q->Z, &Q->Z, &t1);          // Z2 = [A24plus*[(X1+Z1)^2-(X1-Z1)^2] + C24*(X1-Z1)^2]*[(X1+Z1)^2-(X1-Z1)^2]
 }
 
-static void
-vpoint_get_lane_51(ec_point_51t *out, const vpoint_proj_t *P, int lane);
-
-static void
-xDBL_E0_51(ec_point_51t *Q, const ec_point_51t *P)
-{
-    fp2_t x, z, t0, t1, t2;
-
-    fp2_51to64(&x, &P->X);
-    fp2_51to64(&z, &P->Z);
-    fp2_add(&t0, &x, &z);
-    fp2_sqr(&t0, &t0);
-    fp2_sub(&t1, &x, &z);
-    fp2_sqr(&t1, &t1);
-    fp2_sub(&t2, &t0, &t1);
-    fp2_add(&t1, &t1, &t1);
-    fp2_mul(&x, &t0, &t1);
-    fp2_add(&z, &t1, &t2);
-    fp2_mul(&z, &z, &t2);
-    fp2_64to51(&Q->X, &x);
-    fp2_64to51(&Q->Z, &z);
-}
-
-static void
+void
 xDBL_E0_8x1x1x1w(const vpoint_proj_t *P, vpoint_proj_t *Q)
 {
-    ec_point_51t lane[8];
+    vfp2_t u, v, d, sum, twice;
 
-    for (int i = 0; i < 8; i++) {
-        vpoint_get_lane_51(&lane[i], P, i);
-        xDBL_E0_51(&lane[i], &lane[i]);
-    }
+    /* X,Z <2p; sums/differences <4p; U,V <2p. */
+    mp2_add_8x1x1w(&u, &P->X, &P->Z);
+    mp2_subadd2p_8x1x1w(&v, &P->X, &P->Z);
+    fp2_sqr_8x1x1w(&u, &u);
+    fp2_sqr_8x1x1w(&v, &v);
+    mp2_subadd2p_8x1x1w(&d, &u, &v);
+    mp2_add_8x1x1w(&sum, &u, &v);
+    mp2_add_8x1x1w(&twice, &v, &v);
 
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        Q->X.re.limb[i] = _SET(lane[7].X.re[i], lane[6].X.re[i], lane[5].X.re[i], lane[4].X.re[i],
-                               lane[3].X.re[i], lane[2].X.re[i], lane[1].X.re[i], lane[0].X.re[i]);
-        Q->X.im.limb[i] = _SET(lane[7].X.im[i], lane[6].X.im[i], lane[5].X.im[i], lane[4].X.im[i],
-                               lane[3].X.im[i], lane[2].X.im[i], lane[1].X.im[i], lane[0].X.im[i]);
-        Q->Z.re.limb[i] = _SET(lane[7].Z.re[i], lane[6].Z.re[i], lane[5].Z.re[i], lane[4].Z.re[i],
-                               lane[3].Z.re[i], lane[2].Z.re[i], lane[1].Z.re[i], lane[0].Z.re[i]);
-        Q->Z.im.limb[i] = _SET(lane[7].Z.im[i], lane[6].Z.im[i], lane[5].Z.im[i], lane[4].Z.im[i],
-                               lane[3].Z.im[i], lane[2].Z.im[i], lane[1].Z.im[i], lane[0].Z.im[i]);
-    }
+    /* X2 = 2UV, Z2 = (U-V)(U+V). Products 2x4 and 4x4; outputs <2p. */
+    fp2_mul_8x1x1w(&Q->X, &u, &twice);
+    fp2_mul_8x1x1w(&Q->Z, &d, &sum);
 }
 // -----------------------------------------------------------------------------
 // Vectorized Helpers for xDBLMUL
@@ -1369,15 +1321,6 @@ static void vec_swap_points_8x1x1x1w(vpoint_proj_t *P, vpoint_proj_t *Q, __mmask
         P->Z.im.limb[i] = VMBLEND(mask, tmp, Q->Z.im.limb[i]);
         Q->Z.im.limb[i] = VMBLEND(mask, Q->Z.im.limb[i], tmp);
     }
-}
-
-static void
-vpoint_get_lane_51(ec_point_51t *out, const vpoint_proj_t *P, int lane)
-{
-    get_channel_8x1w(out->X.re, &P->X.re, lane);
-    get_channel_8x1w(out->X.im, &P->X.im, lane);
-    get_channel_8x1w(out->Z.re, &P->Z.re, lane);
-    get_channel_8x1w(out->Z.im, &P->Z.im, lane);
 }
 
 static void
@@ -2554,20 +2497,14 @@ void vec_biscalar_8x1w(ec_point_51t *S, const ec_point_51t *P, const ec_point_51
     int i;
     vpoint_proj_t R,vP,vQ,vPmQ;
     vfp2_t vA24,vC24;
-    fp2_vec_t A24plus0 = *A24plus;
-    fp2_vec_t C240 = *C24;
-    fp2_vec_t A24plus1 = *_A24plus;
-    fp2_vec_t C241 = *_C24;
     __mmask8 e0_dbl_mask = 0;
 
-    if (fp2_vec_is_a0_a24_pair(&A24plus0, &C240)) {
+    if (fp2_vec_is_a0_a24_pair(A24plus, C24)) {
         e0_dbl_mask |= 0x0f;
     }
-    if (fp2_vec_is_a0_a24_pair(&A24plus1, &C241)) {
+    if (fp2_vec_is_a0_a24_pair(_A24plus, _C24)) {
         e0_dbl_mask |= 0xf0;
     }
-    fp2_vec_use_a0_doubling_scale(&A24plus0, &C240);
-    fp2_vec_use_a0_doubling_scale(&A24plus1, &C241);
 
     // Pack eight RADIX-51 projective points.  _SET arguments map P[7]..P[0]
     // onto physical channels 7..0.
@@ -2584,10 +2521,10 @@ void vec_biscalar_8x1w(ec_point_51t *S, const ec_point_51t *P, const ec_point_51
         vPmQ.X.im.limb[i]=_SET(PmQ[7].X.im[i],PmQ[6].X.im[i],PmQ[5].X.im[i],PmQ[4].X.im[i],PmQ[3].X.im[i],PmQ[2].X.im[i],PmQ[1].X.im[i],PmQ[0].X.im[i]);
         vPmQ.Z.re.limb[i]=_SET(PmQ[7].Z.re[i],PmQ[6].Z.re[i],PmQ[5].Z.re[i],PmQ[4].Z.re[i],PmQ[3].Z.re[i],PmQ[2].Z.re[i],PmQ[1].Z.re[i],PmQ[0].Z.re[i]);
         vPmQ.Z.im.limb[i]=_SET(PmQ[7].Z.im[i],PmQ[6].Z.im[i],PmQ[5].Z.im[i],PmQ[4].Z.im[i],PmQ[3].Z.im[i],PmQ[2].Z.im[i],PmQ[1].Z.im[i],PmQ[0].Z.im[i]);
-        vA24.re.limb[i]=_SET(A24plus1.re[i],A24plus1.re[i],A24plus1.re[i],A24plus1.re[i],A24plus0.re[i],A24plus0.re[i],A24plus0.re[i],A24plus0.re[i]);
-        vA24.im.limb[i]=_SET(A24plus1.im[i],A24plus1.im[i],A24plus1.im[i],A24plus1.im[i],A24plus0.im[i],A24plus0.im[i],A24plus0.im[i],A24plus0.im[i]);
-        vC24.re.limb[i]=_SET(C241.re[i],C241.re[i],C241.re[i],C241.re[i],C240.re[i],C240.re[i],C240.re[i],C240.re[i]);
-        vC24.im.limb[i]=_SET(C241.im[i],C241.im[i],C241.im[i],C241.im[i],C240.im[i],C240.im[i],C240.im[i],C240.im[i]);
+        vA24.re.limb[i]=_SET(_A24plus->re[i],_A24plus->re[i],_A24plus->re[i],_A24plus->re[i],A24plus->re[i],A24plus->re[i],A24plus->re[i],A24plus->re[i]);
+        vA24.im.limb[i]=_SET(_A24plus->im[i],_A24plus->im[i],_A24plus->im[i],_A24plus->im[i],A24plus->im[i],A24plus->im[i],A24plus->im[i],A24plus->im[i]);
+        vC24.re.limb[i]=_SET(_C24->re[i],_C24->re[i],_C24->re[i],_C24->re[i],C24->re[i],C24->re[i],C24->re[i],C24->re[i]);
+        vC24.im.limb[i]=_SET(_C24->im[i],_C24->im[i],_C24->im[i],_C24->im[i],C24->im[i],C24->im[i],C24->im[i],C24->im[i]);
     }
     xDBLMUL_8x1x1x1w_masked(&R,&vP,k,&vQ,l,&vPmQ,kbits,&vA24,&vC24,e0_dbl_mask);
     for (i=0;i<8;i++){
@@ -2627,6 +2564,298 @@ static void mp2_hadamard_8x1x1w(vfp2_t *r, const vfp2_t *a)
 {
   mp_hadamard_8x1w(&r->re, &a->re);
   mp_hadamard_8x1w(&r->im, &a->im);
+}
+
+// -----------------------------------------------------------------------------
+// [Kp] means each carried real/imaginary component is in [0,Kp).
+// Point coordinates and curve constants enter and leave in [2p].
+// 4-way xADD with 2-way Fp2 parallelism inside each point operation.
+//
+// INPUT  P,Q,xPQ lanes 7..0 =
+//   < XP0 | ZP0 | XP1 | ZP1 | XP2 | ZP2 | XP3 | ZP3 >,
+//   < XQ0 | ZQ0 | XQ1 | ZQ1 | XQ2 | ZQ2 | XQ3 | ZQ3 >,
+//   < XD0 | ZD0 | XD1 | ZD1 | XD2 | ZD2 | XD3 | ZD3 >.
+// OUTPUT R lanes 7..0 =
+//   < XR0 | ZR0 | XR1 | ZR1 | XR2 | ZR2 | XR3 | ZR3 >.
+void
+xADD_4x2x1x1w(vfp2_t *R,
+               const vfp2_t *P,
+               const vfp2_t *Q,
+               const vfp2_t *xPQ)
+{
+  vfp2_t t1, t2;
+
+  mp2_hadamard_8x1x1w(&t1, P); // t1 = < a0 | b0 | ... | a3 | b3 > [4p]
+  mp2_hadamard_8x1x1w(&t2, Q); // t2 = < c0 | d0 | ... | c3 | d3 > [4p]
+
+  // t2 = < d0 | c0 | ... | d3 | c3 > [4p]
+  for (int i = 0; i < FP51_LIMBS; i++) {
+    t2.re.limb[i] = VSHUF(t2.re.limb[i], 0x4E);
+    t2.im.limb[i] = VSHUF(t2.im.limb[i], 0x4E);
+  }
+  fp2_mul_8x1x1w(&t1, &t1, &t2); // t1 = < u | v > [2p], [4p]*[4p], AB=16
+
+  mp2_hadamard_8x1x1w(&t1, &t1); // t1 = < u0+v0 | u0-v0+2p | ... > [4p]
+  fp2_sqr_8x1x1w(&t1, &t1);      // t1 = < r0 | s0 | ... | r3 | s3 > [2p]
+
+  // t2 = < ZD0 | XD0 | ... | ZD3 | XD3 > [2p]
+  for (int i = 0; i < FP51_LIMBS; i++) {
+    t2.re.limb[i] = VSHUF(xPQ->re.limb[i], 0x4E);
+    t2.im.limb[i] = VSHUF(xPQ->im.limb[i], 0x4E);
+  }
+  fp2_mul_8x1x1w(R, &t1, &t2); // R = < ZD*r | XD*s > [2p], [2p]*[2p], AB=4
+}
+
+// -----------------------------------------------------------------------------
+// 4-way xDBL with 2-way Fp2 parallelism inside each point operation.
+// A24plus is A+2C and C24 is 4C; neither coordinate is affine-normalized here.
+//
+// INPUT  P lanes 7..0 =
+//   < XP0 | ZP0 | XP1 | ZP1 | XP2 | ZP2 | XP3 | ZP3 >.
+// INPUT  A24plus_C24 lanes 7..0 =
+//   < A24plus0 | C24_0 | ... | A24plus3 | C24_3 >.
+// OUTPUT Q lanes 7..0 =
+//   < XQ0 | ZQ0 | XQ1 | ZQ1 | XQ2 | ZQ2 | XQ3 | ZQ3 >.
+void
+xDBL_4x2x1x1w(vfp2_t *Q,
+               const vfp2_t *P,
+               const vfp2_t *A24plus_C24)
+{
+  vfp2_t t1, t2, t3, t4;
+
+  mp2_hadamard_8x1x1w(&t1, P); // t1 = < X+Z | X-Z+2p > [4p]
+  fp2_sqr_8x1x1w(&t1, &t1);    // t1 = < a=(X+Z)^2 | b=(X-Z)^2 > [2p], input [4p]
+
+  mp2_hadamard_8x1x1w(&t2, &t1); // t2 = < a+b | d=a-b+2p > [4p]
+
+  // t3 = < b [2p] | d [4p] >; t4 = < C24 | A24plus > [2p].
+  for (int i = 0; i < FP51_LIMBS; i++) {
+    t3.re.limb[i] = VSHUF(t1.re.limb[i], 0x4E);
+    t3.im.limb[i] = VSHUF(t1.im.limb[i], 0x4E);
+    t3.re.limb[i] = VMBLEND(0x55, t3.re.limb[i], t2.re.limb[i]);
+    t3.im.limb[i] = VMBLEND(0x55, t3.im.limb[i], t2.im.limb[i]);
+    t4.re.limb[i] = VSHUF(A24plus_C24->re.limb[i], 0x4E);
+    t4.im.limb[i] = VSHUF(A24plus_C24->im.limb[i], 0x4E);
+  }
+  fp2_mul_8x1x1w(&t3, &t3, &t4); // t3 = < u=C24*b | v=A24plus*d > [2p], AB<=8
+
+  mp2_hadamard_8x1x1w(&t4, &t3); // t4 = < u+v | u-v+2p > [4p]
+
+  // t4 = < u [2p] | u+v [4p] >; Q = < a [2p] | d [4p] >.
+  for (int i = 0; i < FP51_LIMBS; i++) {
+    t4.re.limb[i] = VSHUF(t4.re.limb[i], 0x4E);
+    t4.im.limb[i] = VSHUF(t4.im.limb[i], 0x4E);
+    t4.re.limb[i] = VMBLEND(0x55, t3.re.limb[i], t4.re.limb[i]);
+    t4.im.limb[i] = VMBLEND(0x55, t3.im.limb[i], t4.im.limb[i]);
+    Q->re.limb[i] = VMBLEND(0x55, t1.re.limb[i], t2.re.limb[i]);
+    Q->im.limb[i] = VMBLEND(0x55, t1.im.limb[i], t2.im.limb[i]);
+  }
+  fp2_mul_8x1x1w(Q, &t4, Q); // Q = < u*a | (u+v)*d > [2p], AB<=16
+}
+
+// E0: A=0. With a=(X+Z)^2 and b=(X-Z)^2, common scaling cancels C:
+// (X2:Z2) = (2ab : (a+b)(a-b)). All components enter/leave in [2p].
+static void
+xDBL_E0_4x2x1x1w(vfp2_t *Q, const vfp2_t *P)
+{
+  vfp2_t t1, t2, t3, t4;
+
+  mp2_hadamard_8x1x1w(&t1, P); // < X+Z | X-Z+2p > [4p]
+  fp2_sqr_8x1x1w(&t1, &t1); // < a | b > [2p], square input [4p]
+  mp2_hadamard_8x1x1w(&t2, &t1); // < a+b | d=a-b+2p > [4p]
+  mp2_add_8x1x1w(&t3, &t1, &t1); // < 2a | 2b > [4p], carried
+  for (int i = 0; i < FP51_LIMBS; i++) {
+    t3.re.limb[i] = VSHUF(t3.re.limb[i], 0x4E);
+    t3.im.limb[i] = VSHUF(t3.im.limb[i], 0x4E);
+    t4.re.limb[i] = VSHUF(t2.re.limb[i], 0x4E);
+    t4.im.limb[i] = VSHUF(t2.im.limb[i], 0x4E);
+    t3.re.limb[i] = VMBLEND(0x55, t3.re.limb[i], t4.re.limb[i]);
+    t3.im.limb[i] = VMBLEND(0x55, t3.im.limb[i], t4.im.limb[i]);
+    Q->re.limb[i] = VMBLEND(0x55, t1.re.limb[i], t2.re.limb[i]);
+    Q->im.limb[i] = VMBLEND(0x55, t1.im.limb[i], t2.im.limb[i]);
+  }
+  // t3 = < 2b [4p] | a+b [4p] >; Q = < a [2p] | d [4p] >.
+  fp2_mul_8x1x1w(Q, &t3, Q); // < 2ab | (a+b)d > [2p], AB<=16
+}
+
+// -----------------------------------------------------------------------------
+// Four independent double-scalar multiplications S_i = [k_i]P_i + [l_i]Q_i.
+// INPUT/OUTPUT point lanes 7..0 =
+//   < X0 | Z0 | X1 | Z1 | X2 | Z2 | X3 | Z3 >.
+// A24plus_C24 lanes 7..0 =
+//   < A24plus0 | C24_0 | ... | A24plus3 | C24_3 >,
+// where A24plus = A+2C and C24 = 4C.
+void
+xDBLMUL_4x2x1x1w(vfp2_t *S,
+                  const vfp2_t *P,
+                  const digit_t k[4][NWORDS_ORDER],
+                  const vfp2_t *Q,
+                  const digit_t l[4][NWORDS_ORDER],
+                  const vfp2_t *xPQ,
+                  unsigned kbits,
+                  const vfp2_t *A24plus_C24)
+{
+  uint8_t r_table[4][2 * (64 * NWORDS_ORDER)];
+  uint8_t sigma[4][2];
+  uint8_t k0[4];
+  uint8_t l0[4];
+  vfp2_t state[2][3], D1, D2, F1, F2;
+  vfp2_t *R = state[0], *T = state[1], *W;
+  unsigned mask_sigma0 = 0;
+  int all_e0 = 1;
+
+  if (kbits > (64 * NWORDS_ORDER)) {
+    kbits = (64 * NWORDS_ORDER);
+  }
+  assert(kbits > 0);
+
+  // Curve coefficients are public. Select the E0 formula once per batch;
+  // mixtures containing a non-E0 curve use the generic four-lane formula.
+  for (int lane = 0; lane < 4; lane++) {
+    fp2_vec_t a, c;
+    get_channel_8x1w(a.re, &A24plus_C24->re, 7 - 2*lane);
+    get_channel_8x1w(a.im, &A24plus_C24->im, 7 - 2*lane);
+    get_channel_8x1w(c.re, &A24plus_C24->re, 6 - 2*lane);
+    get_channel_8x1w(c.im, &A24plus_C24->im, 6 - 2*lane);
+    all_e0 &= fp2_vec_is_a0_a24_pair(&a, &c);
+  }
+
+  xdbmul4_recode(r_table, sigma, k0, l0, k, l, kbits);
+
+  // R0 = (1:0) [2p]; R1/R2, D1/D2, F1/F2 remain [2p].
+  for (int i = 0; i < FP51_LIMBS; i++) {
+    R[0].re.limb[i] = VSET(ONE_51[i], 0, ONE_51[i], 0,
+                           ONE_51[i], 0, ONE_51[i], 0);
+    R[0].im.limb[i] = VZERO;
+  }
+
+  for (int lane = 0; lane < 4; lane++) {
+    mask_sigma0 |= (unsigned)(sigma[lane][0] & 1u) << lane;
+  }
+  {
+    const __mmask8 smask = xdbmul_mask4(mask_sigma0);
+
+    // R1 = sigma0 ? Q : P; R2 = sigma0 ? P : Q; D1/D2/F2 [2p].
+    for (int i = 0; i < FP51_LIMBS; i++) {
+      R[1].re.limb[i] = VMBLEND(smask, P->re.limb[i], Q->re.limb[i]);
+      R[1].im.limb[i] = VMBLEND(smask, P->im.limb[i], Q->im.limb[i]);
+      R[2].re.limb[i] = VMBLEND(smask, Q->re.limb[i], P->re.limb[i]);
+      R[2].im.limb[i] = VMBLEND(smask, Q->im.limb[i], P->im.limb[i]);
+      D1.re.limb[i] = R[1].re.limb[i];
+      D1.im.limb[i] = R[1].im.limb[i];
+      D2.re.limb[i] = R[2].re.limb[i];
+      D2.im.limb[i] = R[2].im.limb[i];
+      F2.re.limb[i] = xPQ->re.limb[i];
+      F2.im.limb[i] = xPQ->im.limb[i];
+    }
+  }
+
+  xADD_4x2x1x1w(&R[2], &R[1], &R[2], xPQ); // R2 = P+Q [2p]
+  F1 = R[2]; // P+Q [2p], including all FP51_LIMBS.
+
+  for (int bit_index = (int)kbits - 1; bit_index >= 0; bit_index--) {
+    unsigned mask_h_bit0 = 0;
+    unsigned mask_h_bit1 = 0;
+    unsigned mask_r_odd = 0;
+
+    for (int lane = 0; lane < 4; lane++) {
+      const uint8_t r0 = r_table[lane][2 * (unsigned)bit_index];
+      const uint8_t r1 = r_table[lane][2 * (unsigned)bit_index + 1];
+      const uint8_t h = (uint8_t)(r0 + r1);
+
+      mask_h_bit0 |= (unsigned)(h & 1u) << lane;
+      mask_h_bit1 |= (unsigned)(h >> 1) << lane;
+      mask_r_odd |= (unsigned)(r1 & 1u) << lane;
+    }
+
+    {
+      const __mmask8 h0mask = xdbmul_mask4(mask_h_bit0);
+      const __mmask8 h1mask = xdbmul_mask4(mask_h_bit1);
+
+      // T0 = R[h] [2p], with h in {0,1,2}.
+      for (int i = 0; i < FP51_LIMBS; i++) {
+        T[0].re.limb[i] = VMBLEND(h0mask, R[0].re.limb[i], R[1].re.limb[i]);
+        T[0].im.limb[i] = VMBLEND(h0mask, R[0].im.limb[i], R[1].im.limb[i]);
+        T[0].re.limb[i] = VMBLEND(h1mask, T[0].re.limb[i], R[2].re.limb[i]);
+        T[0].im.limb[i] = VMBLEND(h1mask, T[0].im.limb[i], R[2].im.limb[i]);
+      }
+    }
+    if (all_e0) {
+      xDBL_E0_4x2x1x1w(&T[0], &T[0]); // T0 [2p] -> [2p], one product
+    } else {
+      xDBL_4x2x1x1w(&T[0], &T[0], A24plus_C24); // T0 [2p] -> [2p]
+    }
+
+    {
+      const __mmask8 rmask = xdbmul_mask4(mask_r_odd);
+
+      // T1/T2 are the adjacent state pair selected by r_{2i+1}.
+      for (int i = 0; i < FP51_LIMBS; i++) {
+        T[1].re.limb[i] = VMBLEND(rmask, R[0].re.limb[i], R[1].re.limb[i]);
+        T[1].im.limb[i] = VMBLEND(rmask, R[0].im.limb[i], R[1].im.limb[i]);
+        T[2].re.limb[i] = VMBLEND(rmask, R[1].re.limb[i], R[2].re.limb[i]);
+        T[2].im.limb[i] = VMBLEND(rmask, R[1].im.limb[i], R[2].im.limb[i]);
+      }
+
+      // Swap the adjacent edge differences for instances with r_{2i+1}=1.
+      for (int i = 0; i < FP51_LIMBS; i++) {
+        __m512i c;
+
+        c = VMXOR(VZERO, rmask, D1.re.limb[i], D2.re.limb[i]);
+        D1.re.limb[i] = VXOR(D1.re.limb[i], c);
+        D2.re.limb[i] = VXOR(D2.re.limb[i], c);
+        c = VMXOR(VZERO, rmask, D1.im.limb[i], D2.im.limb[i]);
+        D1.im.limb[i] = VXOR(D1.im.limb[i], c);
+        D2.im.limb[i] = VXOR(D2.im.limb[i], c);
+      }
+    }
+
+    xADD_4x2x1x1w(&T[1], &T[1], &T[2], &D1); // T1 [2p]
+    xADD_4x2x1x1w(&T[2], &R[0], &R[2], &F1); // T2 [2p]
+
+    {
+      const __mmask8 h0mask = xdbmul_mask4(mask_h_bit0);
+
+      // Swap P+Q/P-Q diagonal differences for instances with h odd.
+      for (int i = 0; i < FP51_LIMBS; i++) {
+        __m512i c;
+
+        c = VMXOR(VZERO, h0mask, F1.re.limb[i], F2.re.limb[i]);
+        F1.re.limb[i] = VXOR(F1.re.limb[i], c);
+        F2.re.limb[i] = VXOR(F2.re.limb[i], c);
+        c = VMXOR(VZERO, h0mask, F1.im.limb[i], F2.im.limb[i]);
+        F1.im.limb[i] = VXOR(F1.im.limb[i], c);
+        F2.im.limb[i] = VXOR(F2.im.limb[i], c);
+      }
+    }
+
+    W = R;
+    R = T;
+    T = W;
+  }
+
+  {
+    unsigned mask_both_even = 0;
+    unsigned mask_both_odd = 0;
+
+    for (int lane = 0; lane < 4; lane++) {
+      mask_both_even |= (unsigned)((k0[lane] ^ 1u) & (l0[lane] ^ 1u)) << lane;
+      mask_both_odd |= (unsigned)(k0[lane] & l0[lane]) << lane;
+    }
+
+    {
+      const __mmask8 evenmask = xdbmul_mask4(mask_both_even);
+      const __mmask8 oddmask = xdbmul_mask4(mask_both_odd);
+
+      // S [2p]: select R0/R1/R2 by scalar parity, preserving carried limbs.
+      for (int i = 0; i < FP51_LIMBS; i++) {
+        S->re.limb[i] = VMBLEND(evenmask, R[1].re.limb[i], R[0].re.limb[i]);
+        S->im.limb[i] = VMBLEND(evenmask, R[1].im.limb[i], R[0].im.limb[i]);
+        S->re.limb[i] = VMBLEND(oddmask, S->re.limb[i], R[2].re.limb[i]);
+        S->im.limb[i] = VMBLEND(oddmask, S->im.limb[i], R[2].im.limb[i]);
+      }
+    }
+  }
 }
 
 // INPUT  a = < H | G | F | E | D | C | B | A >

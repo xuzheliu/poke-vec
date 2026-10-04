@@ -123,8 +123,8 @@ changeofbasis_1x8x1x1w(vfp2_t out[THETA_MATRIX_COLUMNS],
     memset(one.im, 0, sizeof(one.im));
 
     // K8 -> K4 -> K2 with two packed xDBL calls, then derive the ProductToTheta matrix.
-    xDBL_4x2x1x1w(&K4X, &K4Z, K8X, K8Z, A24, C24);
-    xDBL_4x2x1x1w(&K2X, &K2Z, &K4X, &K4Z, A24, C24);
+    xDBL_4x1x2x1w(&K4X, &K4Z, K8X, K8Z, A24, C24);
+    xDBL_4x1x2x1w(&K2X, &K2Z, &K4X, &K4Z, A24, C24);
 
     {
         const int re_lane = 6 - 2 * (int)(0);

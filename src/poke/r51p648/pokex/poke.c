@@ -41,9 +41,8 @@ thetachain(ec_point_51t out_curve[2],
     vfp2_t chain_out[HD_OPT_CHAIN_FIXED_SLOTS];
     int inv_offset = 0;
 
-    // Keygen folds C[0/1] into the same batch inversion as the kernel Z values.
-    // Decrypt already needs affine A for xMUL, so it supplies A_aff_in and only
-    // batches the four kernel Zs plus the two T1m2 Zs here.
+    // Reuse affine curve parameters prepared for xMUL when supplied.
+    // Otherwise include both curve denominators in the kernel Z batch.
     // Scalar preparation stays in the ASM Montgomery domain until packing.
     fp2_t inv64[8], a64[2], x64[4], y64[2], iy64[2], t, c;
     if (A_aff_in == 0) {
@@ -488,9 +487,12 @@ endomorphism_apply_basis(ec_basis_t *three_basis,
     digit_t even_l[3][NWORDS_ORDER] = {{ 0 }};
     ec_basis_t in_three, in_even;
     ec_point_51t P_norm[2], Q_norm[2], PpQ_norm[2], PmQ_norm[2];
-    ec_point_51t out[2];
+    ec_point_51t out[4], A24_51;
+    ec_point_t A24;
+    vfp2_t vP, vQ, vD, vA24, vS;
+    digit_t k4[4][NWORDS_ORDER], l4[4][NWORDS_ORDER];
     fp2_vec_t A_affine[2];
-    const unsigned kbits[2] = { THREEpF_bitlen, POWER_OF_2 };
+    const unsigned kbits[2] = { POWER_OF_2, POWER_OF_2 };
     ec_point_t *three_out[3] = { &three_basis->P, &three_basis->Q, &three_basis->PmQ };
     ec_point_t *even_out[3] = { &even_basis->P, &even_basis->Q, &even_basis->PmQ };
     int ok = 1;
@@ -519,35 +521,71 @@ endomorphism_apply_basis(ec_basis_t *three_basis,
         goto cleanup;
     }
 
+    // Four lanes: three-basis P/Q/P-Q, then even-basis P.
+    // The tail contains even-basis Q/P-Q, both with the shorter 2-power width.
     for (int i = 0; i < 3; i++) {
-        digit_t k[2][NWORDS_ORDER] = {{ 0 }};
-        digit_t l[2][NWORDS_ORDER] = {{ 0 }};
-
-        memcpy(k[0], three_k[i], sizeof(k[0]));
-        memcpy(l[0], three_l[i], sizeof(l[0]));
-        memcpy(k[1], even_k[i], sizeof(k[1]));
-        memcpy(l[1], even_l[i], sizeof(l[1]));
-
-        for (int lane = 0; lane < 2; lane++) {
-            xdbmul_1x4x2x1w_package_t pack;
-
-            if (!xDBLMUL_1x4x2x1w_package(&pack,
-                                          &P_norm[lane],
-                                          k[lane],
-                                          &Q_norm[lane],
-                                          l[lane],
-                                          &PpQ_norm[lane],
-                                          &PmQ_norm[lane],
-                                          kbits[lane],
-                                          &A_affine[lane]) ||
-                !xDBLMUL_1x4x2x1w(&out[lane], &pack)) {
-                ok = 0;
-                goto cleanup;
-            }
-        }
-        ec51to64(three_out[i], &out[0]);
-        ec51to64(even_out[i], &out[1]);
+        memcpy(k4[i], three_k[i], sizeof(k4[i]));
+        memcpy(l4[i], three_l[i], sizeof(l4[i]));
     }
+    memcpy(k4[3], even_k[0], sizeof(k4[3]));
+    memcpy(l4[3], even_l[0], sizeof(l4[3]));
+    AC_to_A24(&A24, curve);
+    ec64to51(&A24_51, &A24); // (A+2C,4C), carried [2p].
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        vP.re.limb[i] = VSET(P_norm[0].X.re[i], P_norm[0].Z.re[i],
+                             P_norm[0].X.re[i], P_norm[0].Z.re[i],
+                             P_norm[0].X.re[i], P_norm[0].Z.re[i],
+                             P_norm[1].X.re[i], P_norm[1].Z.re[i]);
+        vP.im.limb[i] = VSET(P_norm[0].X.im[i], P_norm[0].Z.im[i],
+                             P_norm[0].X.im[i], P_norm[0].Z.im[i],
+                             P_norm[0].X.im[i], P_norm[0].Z.im[i],
+                             P_norm[1].X.im[i], P_norm[1].Z.im[i]);
+        vQ.re.limb[i] = VSET(Q_norm[0].X.re[i], Q_norm[0].Z.re[i],
+                             Q_norm[0].X.re[i], Q_norm[0].Z.re[i],
+                             Q_norm[0].X.re[i], Q_norm[0].Z.re[i],
+                             Q_norm[1].X.re[i], Q_norm[1].Z.re[i]);
+        vQ.im.limb[i] = VSET(Q_norm[0].X.im[i], Q_norm[0].Z.im[i],
+                             Q_norm[0].X.im[i], Q_norm[0].Z.im[i],
+                             Q_norm[0].X.im[i], Q_norm[0].Z.im[i],
+                             Q_norm[1].X.im[i], Q_norm[1].Z.im[i]);
+        vD.re.limb[i] = VSET(PmQ_norm[0].X.re[i], PmQ_norm[0].Z.re[i],
+                             PmQ_norm[0].X.re[i], PmQ_norm[0].Z.re[i],
+                             PmQ_norm[0].X.re[i], PmQ_norm[0].Z.re[i],
+                             PmQ_norm[1].X.re[i], PmQ_norm[1].Z.re[i]);
+        vD.im.limb[i] = VSET(PmQ_norm[0].X.im[i], PmQ_norm[0].Z.im[i],
+                             PmQ_norm[0].X.im[i], PmQ_norm[0].Z.im[i],
+                             PmQ_norm[0].X.im[i], PmQ_norm[0].Z.im[i],
+                             PmQ_norm[1].X.im[i], PmQ_norm[1].Z.im[i]);
+        vA24.re.limb[i] = VSET(A24_51.X.re[i], A24_51.Z.re[i],
+                               A24_51.X.re[i], A24_51.Z.re[i],
+                               A24_51.X.re[i], A24_51.Z.re[i],
+                               A24_51.X.re[i], A24_51.Z.re[i]);
+        vA24.im.limb[i] = VSET(A24_51.X.im[i], A24_51.Z.im[i],
+                               A24_51.X.im[i], A24_51.Z.im[i],
+                               A24_51.X.im[i], A24_51.Z.im[i],
+                               A24_51.X.im[i], A24_51.Z.im[i]);
+    }
+    xDBLMUL_4x2x1x1w(&vS, &vP, k4, &vQ, l4, &vD, THREEpF_bitlen, &vA24);
+    for (int i = 0; i < 4; i++) {
+        get_channel_8x1w(out[i].X.re, &vS.re, 7 - 2*i);
+        get_channel_8x1w(out[i].X.im, &vS.im, 7 - 2*i);
+        get_channel_8x1w(out[i].Z.re, &vS.re, 6 - 2*i);
+        get_channel_8x1w(out[i].Z.im, &vS.im, 6 - 2*i);
+        ec51to64(i < 3 ? three_out[i] : even_out[0], &out[i]);
+    }
+
+    P_norm[0] = P_norm[1];
+    Q_norm[0] = Q_norm[1];
+    PpQ_norm[0] = PpQ_norm[1];
+    PmQ_norm[0] = PmQ_norm[1];
+    A_affine[0] = A_affine[1];
+    if (!xDBLMUL_2x4x1x1w(out, P_norm, &even_k[1], Q_norm, &even_l[1],
+                           PpQ_norm, PmQ_norm, kbits, A_affine)) {
+        ok = 0;
+        goto cleanup;
+    }
+    ec51to64(even_out[1], &out[0]);
+    ec51to64(even_out[2], &out[1]);
 
 cleanup:
     ibz_finalize(&pow_two);
@@ -722,9 +760,16 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ibz_init(&inverse);
     ibz_invmod(&inverse, &TORSION_PLUS_3POWER, &TORSION_PLUS_2POWER);
 
-    ec_point_51t pre_mul_in[8], pre_mul_out[8];
-    fp2_vec_t pre_mul_A24[8], pre_mul_C24[8];
-    digit_t pre_mul_k[8][NWORDS_ORDER] = {{0}};
+    ec_point_51t pre_mul_in[6], pre_mul_out[6];
+    fp2_vec_t E01_aff[2];
+    digit_t pre_mul_k[6][NWORDS_ORDER] = {{0}};
+    E01_aff[0] = E0_affine_A;
+    {
+        fp2_t a = E1.C;
+        fp2_inv(&a);
+        fp2_mul(&a, &E1.A, &a);
+        fp2_64to51(&E01_aff[1], &a);
+    }
     ec64to51(&pre_mul_in[0], &T1.P1);
     ec64to51(&pre_mul_in[1], &T2.P1);
     ec64to51(&pre_mul_in[2], &T1m2.P1);
@@ -737,19 +782,12 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ibz_to_digits(pre_mul_k[3], &inverse);
     memcpy(pre_mul_k[4], pre_mul_k[3], sizeof(pre_mul_k[4]));
     memcpy(pre_mul_k[5], pre_mul_k[3], sizeof(pre_mul_k[5]));
-    for (int lane = 0; lane < 8; lane++) {
-        if (lane < 3) {
-            pre_mul_A24[lane] = curve_A24_51.X;
-            pre_mul_C24[lane] = curve_A24_51.Z;
-        } else {
-            if (lane >= 6) {
-                pre_mul_in[lane] = pre_mul_in[3 + (lane % 3)];
-            }
-            pre_mul_A24[lane] = E1_A24_51.X;
-            pre_mul_C24[lane] = E1_A24_51.Z;
-        }
+    for (int lane = 0; lane < 6; lane += 2) {
+        xMUL_2x4x1x1w(&pre_mul_out[lane], &pre_mul_out[lane + 1],
+                       &pre_mul_in[lane], &pre_mul_in[lane + 1],
+                       pre_mul_k[lane], pre_mul_k[lane + 1], POWER_OF_2,
+                       &E01_aff[lane / 3], &E01_aff[(lane + 1) / 3]);
     }
-    xMUL_8x1x1x1w(pre_mul_out, pre_mul_in, pre_mul_k, POWER_OF_2, pre_mul_A24, pre_mul_C24);
     ec51to64(&T1.P1, &pre_mul_out[0]);
     ec51to64(&T2.P1, &pre_mul_out[1]);
     ec51to64(&T1m2.P1, &pre_mul_out[2]);
@@ -844,7 +882,7 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
                    out_point1_51,
                    out_point2_51,
                    chain_A_aff,
-                   0,
+                   E01_aff,
                    chain_A51,
                    chain_C51,
                    chain_kernel51,
@@ -926,22 +964,10 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ibz_init(&cofactor);
     ibz_invmod(&cofactor, &TORSION_PLUS_23POWER, &TORSION_PLUS_CPOWER);
     ibz_mul(&cofactor, &cofactor, &TORSION_PLUS_23POWER);
-    ec_point_51t pk_mul_in[8], pk_mul_out[8];
-    fp2_vec_t E2_A24_X, E2_A24_Z;
-    fp2_vec_t pk_mul_A24[8], pk_mul_C24[8];
-    digit_t pk_mul_k[8][NWORDS_ORDER] = {{0}};
+    ec_point_51t pk_mul_in[6], pk_mul_out[6];
+    digit_t pk_mul_k[6][NWORDS_ORDER] = {{0}};
     ibz_t combined_scalar;
     ibz_init(&combined_scalar);
-    {
-        fp2_t a, x, z;
-        fp2_51to64(&a, &chain_A_aff[1]);
-        fp2_set_one(&z);
-        fp2_add(&x, &z, &z);
-        fp2_add(&z, &x, &x);
-        fp2_add(&x, &a, &x);
-        fp2_64to51(&E2_A24_X, &x);
-        fp2_64to51(&E2_A24_Z, &z);
-    }
 
     ibz_mul(&combined_scalar, &cofactor, &delta);
     ibz_mod(&combined_scalar, &combined_scalar, &TORSION_PLUS_3CPOWER);
@@ -958,14 +984,15 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     pk_mul_in[0] = imPQ23x51[0];
     pk_mul_in[1] = imPQ23x51[1];
     pk_mul_in[2] = imPQ23x51[2];
-    for (int lane = 0; lane < 8; lane++) {
-        if (lane >= 3) {
-            pk_mul_in[lane] = pk_mul_in[lane % 3];
-        }
-        pk_mul_A24[lane] = E2_A24_X;
-        pk_mul_C24[lane] = E2_A24_Z;
+    for (int lane = 3; lane < 6; lane++) {
+        pk_mul_in[lane] = pk_mul_in[lane - 3];
     }
-    xMUL_8x1x1x1w(pk_mul_out, pk_mul_in, pk_mul_k, THREE_FIVE_bitlen, pk_mul_A24, pk_mul_C24);
+    for (int lane = 0; lane < 6; lane += 2) {
+        xMUL_2x4x1x1w(&pk_mul_out[lane], &pk_mul_out[lane + 1],
+                       &pk_mul_in[lane], &pk_mul_in[lane + 1],
+                       pk_mul_k[lane], pk_mul_k[lane + 1], THREE_FIVE_bitlen,
+                       &chain_A_aff[1], &chain_A_aff[1]);
+    }
     ec51to64(&pk->PQxy.P, &pk_mul_out[0]);
     ec51to64(&pk->PQxy.Q, &pk_mul_out[1]);
     ec51to64(&pk->PQxy.PmQ, &pk_mul_out[2]);
@@ -1022,8 +1049,14 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     mp_51to64(&pk->EA.A.im, &chain_A_aff[1].im);
     fp2_set_one(&pk->EA.C);
 
-    ec51to64(&pk->EA.A24, &(ec_point_51t){ .X = E2_A24_X, .Z = E2_A24_Z });
-    ec_normalize_point(&pk->EA.A24);
+    /* C=1: normalized A24 is (A+2)/4, with no inversion. */
+    fp2_add(&pk->EA.A24.x, &pk->EA.C, &pk->EA.C);
+    fp2_add(&pk->EA.A24.x, &pk->EA.A24.x, &pk->EA.A);
+    fp_half(&pk->EA.A24.x.re, &pk->EA.A24.x.re);
+    fp_half(&pk->EA.A24.x.im, &pk->EA.A24.x.im);
+    fp_half(&pk->EA.A24.x.re, &pk->EA.A24.x.re);
+    fp_half(&pk->EA.A24.x.im, &pk->EA.A24.x.im);
+    fp2_set_one(&pk->EA.A24.z);
     pk->EA.is_A24_computed_and_normalized = true;
 
     ibz_finalize(&three_m1_order);
