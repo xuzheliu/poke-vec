@@ -1,0 +1,13 @@
+FULL oracle PASS fixtures=6 methods=2 exact_field_values=all raw_lt2p=yes limbs=51 inputs_unchanged=yes
+SAMPLE test=reference_vs_rewrite pair=0 a=7372 b=6422
+SAMPLE test=reference_vs_rewrite pair=1 a=7334 b=6460
+SAMPLE test=reference_vs_rewrite pair=2 a=7448 b=6460
+FULL test=reference_vs_rewrite a=7372.00 b=6460.00 ratio=1.141176 paired_ratio=1.147929 pairs=3 unit=TSC_ticks
+SAMPLE test=reference_vs_reference pair=0 a=7372 b=7334
+SAMPLE test=reference_vs_reference pair=1 a=7296 b=7334
+SAMPLE test=reference_vs_reference pair=2 a=7410 b=7296
+FULL test=reference_vs_reference a=7372.00 b=7334.00 ratio=1.005181 paired_ratio=1.005181 pairs=3 unit=TSC_ticks
+SAMPLE test=rewrite_vs_rewrite pair=0 a=6460 b=6422
+SAMPLE test=rewrite_vs_rewrite pair=1 a=6422 b=6422
+SAMPLE test=rewrite_vs_rewrite pair=2 a=6422 b=6460
+FULL test=rewrite_vs_rewrite a=6422.00 b=6422.00 ratio=1.000000 paired_ratio=1.000000 pairs=3 unit=TSC_ticks

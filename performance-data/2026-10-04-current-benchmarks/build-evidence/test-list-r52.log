@@ -1,0 +1,19 @@
+Test project /home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/r52
+  Test  #1: curve-correctness.test_poke_lvl1
+  Test  #2: id2iso_test
+  Test  #3: hd-correctness.test_poke_lvl1
+  Test  #4: poke-test_poke_lvl1
+  Test  #5: poke-kem-test_poke_lvl1
+  Test  #6: xmul-4way-protocol.test_poke_lvl1
+  Test  #7: poke-vxadd-xadd.test_poke_lvl1
+  Test  #8: poke-encrypt-vec-layout.test_poke_lvl1
+  Test  #9: poke-encrypt-vec-tail.test_poke_lvl1
+  Test #10: poke-encrypt-biscalar-tail.test_poke_lvl1
+  Test #11: xdbmul-protocol-input.test_poke_lvl1
+  Test #12: cubical-postmix-protocol-input.test_poke_lvl1
+  Test #13: poke-encrypt-full-diff.test_poke_lvl1
+  Test #14: poke-encrypt-comparison.test_poke_lvl1
+  Test #15: vec3isog-protocol-diff.test_poke_lvl1
+  Test #16: poke-pke-kat_poke_lvl1
+
+Total Tests: 16

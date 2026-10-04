@@ -1,0 +1,962 @@
+{
+  "field": {
+    "1": {
+      "fp_mul": 96.399,
+      "fp_sqr": 96.7,
+      "fp2_mul": 301.431,
+      "fp2_sqr": 215.378,
+      "fpmul_mont_8x1w": 227.24,
+      "fp8_rdc": 92.4,
+      "fpmul_mont_8x1w(a,a)": 242.24,
+      "fp4_mont_mul": 190.21,
+      "fp4_redc(copy)": 127.51,
+      "fp_ref_frommont": 45.18,
+      "fp2_mul_8x1x1w": 517.35,
+      "fp2_mul_8x1x1w_2rdc": 939.18,
+      "fp2_sqr_8x1x1w": 397.5,
+      "fp2_mul_4x2x1w": 350.86,
+      "fp2_mul_4x2x1w_1rdc": 626.41,
+      "fp2_sqr_4x2x1w": 241.4,
+      "fp2_mul_2x2x2w": 343.22,
+      "fp2_sqr_2x2x2w": 250.24
+    },
+    "3": {
+      "fp_mul": 247.436,
+      "fp_sqr": 238.604,
+      "fp2_mul": 760.376,
+      "fp2_sqr": 524.344,
+      "fpmul_mont_8x1w": 312.23,
+      "fp8_rdc": 157.49,
+      "fpmul_mont_8x1w(a,a)": 323.37,
+      "fp4_mont_mul": 362.11,
+      "fp4_redc": 159.87,
+      "fp_ref_frommont": 117.21,
+      "fp2_mul_8x1x1w": 1085.28,
+      "fp2_mul_8x1x1w_2rdc": 1967.58,
+      "fp2_sqr_8x1x1w": 687.94,
+      "fp2_mul_4x2x1w": 620.89,
+      "fp2_mul_4x2x1w_1rdc": 1291.42,
+      "fp2_sqr_4x2x1w": 386.93,
+      "fp2_mul_2x2x2w": 621.78,
+      "fp2_sqr_2x2x2w": 434.02
+    },
+    "5": {
+      "fp_mul": 412.857,
+      "fp_sqr": 364.993,
+      "fp2_mul": 1301.775,
+      "fp2_sqr": 865.577,
+      "fpmul_mont_8x1w": 839.52,
+      "fp8_rdc": 241.23,
+      "fpmul_mont_8x1w(a,a)": 841.66,
+      "fp4_mont_mul": 543.5,
+      "fp4_redc": 240.48,
+      "fp_ref_frommont": 185.85,
+      "fp2_mul_8x1x1w": 2039.03,
+      "fp2_mul_8x1x1w_2rdc": 3965.82,
+      "fp2_sqr_8x1x1w": 1442.48,
+      "fp2_mul_4x2x1w": 1137.88,
+      "fp2_mul_4x2x1w_1rdc": 2479.17,
+      "fp2_sqr_4x2x1w": 868.79,
+      "fp2_mul_2x2x2w": 1071.89,
+      "fp2_sqr_2x2x2w": 723.1,
+      "fp2_sqr2p_8x1x1w": 1182.26,
+      "fp2_sqr4p_8x1x1w": 1286.9,
+      "fp2_sqr2p_4x2x1w": 705.36,
+      "fp2_sqr4p_4x2x1w": 756.98,
+      "fp2_mullazy_8x1x1w": 1884.09,
+      "fp2_mullazy_4x2x1w": 1051.33,
+      "fp2_mul2p_2x2x2w": 1010.25
+    }
+  },
+  "curve": {
+    "1": {
+      "cubical": {
+        "ref_biext_2x": [
+          13290530.4,
+          1329053.04
+        ],
+        "cladder2x": [
+          3242251.2,
+          324225.12
+        ],
+        "cladder2x_mixed": [
+          5018112.8,
+          501811.28
+        ],
+        "cladder2x_direct": [
+          6553008.8,
+          655300.88
+        ],
+        "ref_biext_4x": [
+          5315341.2,
+          1328835.3
+        ],
+        "cladder4x": [
+          1385913.2,
+          346478.3
+        ],
+        "ref_biext_8x": [
+          10626187.0,
+          1328273.38
+        ],
+        "cladder8x": [
+          2243911.4,
+          280488.92
+        ]
+      },
+      "xmul": {
+        "scalar_xMULv2_1x": [
+          447814.8,
+          447814.8
+        ],
+        "xMUL_2x4x1x1w": [
+          232529.6,
+          116264.8
+        ],
+        "xMUL_4x2x1x1w": [
+          466092.8,
+          116523.2
+        ],
+        "xMUL_8x1x1x1w": [
+          799261.6,
+          99907.7
+        ],
+        "xMULv3_4x2x1x1w+succ": [
+          464743.8,
+          116185.95
+        ],
+        "scalar_xMULv3_4calls": [
+          6254701.2,
+          1563675.3
+        ],
+        "vector_xMULv3_4x2x1x1w": [
+          1630785.2,
+          407696.3
+        ]
+      },
+      "xdbmul": {
+        "scalar_xDBLMUL_1x": [
+          644734.6,
+          644734.6
+        ],
+        "scalar_xDBLMUL_2x": [
+          1289537.6,
+          644768.8
+        ],
+        "xDBLMUL_1x_4x2x1w": [
+          293211.8,
+          293211.8
+        ],
+        "xDBLMUL_1x4x2x1w": [
+          253205.4,
+          253205.4
+        ],
+        "xDBLMUL_2x_4x2x1w": [
+          532858.8,
+          266429.4
+        ],
+        "xDBLMUL_2x4x1x1w": [
+          427036.4,
+          213518.2
+        ],
+        "xDBLMUL_4x_active1": [
+          758244.4,
+          758244.4
+        ],
+        "xDBLMUL_4x_active2": [
+          758176.0,
+          379088.0
+        ],
+        "xDBLMUL_4x_4x2x1w": [
+          758202.6,
+          189550.65
+        ],
+        "xDBLMUL_4x2x1x1w": [
+          660782.0,
+          165195.5
+        ],
+        "xDBLMUL_6x_2+2+2": [
+          1281873.0,
+          213645.5
+        ],
+        "xDBLMUL_6x_4+2": [
+          1091303.0,
+          181883.83
+        ],
+        "vec_biscalar_7of8": [
+          1174382.4,
+          167768.91
+        ],
+        "vec_biscalar_8x1w": [
+          1174150.6,
+          146768.83
+        ],
+        "xDBLMUL_3x_2+1": [
+          683027.2,
+          227675.73
+        ],
+        "xDBLMUL_3x_4pad": [
+          660101.8,
+          220033.93
+        ],
+        "xDBLMUL_8x_4+4": [
+          1321408.2,
+          165176.02
+        ]
+      },
+      "ladder3pt": {
+        "ec_ladder3pt_1x": [
+          1442936.0,
+          1442936.0
+        ],
+        "ec_ladder3pt_2calls": [
+          2886058.2,
+          1443029.1
+        ],
+        "ladder3pt_2x4x1x1w": [
+          829657.8,
+          414828.9
+        ]
+      },
+      "vec3isog": {
+        "ec_eval_three": [
+          4982081.2,
+          830346.87
+        ],
+        "vec_3isog": [
+          28618351.0,
+          4769725.17
+        ],
+        "vec_3isog_strategy": [
+          2067523.0,
+          344587.17
+        ]
+      }
+    },
+    "3": {
+      "cubical": {
+        "ref_biext_2x": [
+          55867193.4,
+          5586719.34
+        ],
+        "cladder2x": [
+          9879870.8,
+          987987.08
+        ],
+        "cladder2x_direct": [
+          16326806.4,
+          1632680.64
+        ],
+        "ref_biext_4x": [
+          22342400.2,
+          5585600.05
+        ],
+        "cladder4x": [
+          3739523.0,
+          934880.75
+        ],
+        "ref_biext_8x": [
+          44702979.6,
+          5587872.45
+        ],
+        "cladder8x": [
+          6608101.2,
+          826012.65
+        ]
+      },
+      "xmul": {
+        "scalar_xMULv2_1x": [
+          1987707.8,
+          1987707.8
+        ],
+        "xMUL_2x4x1x1w": [
+          675370.2,
+          337685.1
+        ],
+        "xMUL_4x2x1x1w": [
+          1294865.2,
+          323716.3
+        ],
+        "xMUL_8x1x1x1w": [
+          2933303.6,
+          366662.95
+        ],
+        "xMULv3_4x2x1x1w+succ": [
+          1303206.2,
+          325801.55
+        ],
+        "scalar_xMULv3_4calls": [
+          7937204.4,
+          1984301.1
+        ],
+        "vector_xMULv3_4x2x1x1w": [
+          1313606.8,
+          328401.7
+        ]
+      },
+      "xdbmul": {
+        "scalar_xDBLMUL_1x": [
+          2631017.4,
+          2631017.4
+        ],
+        "scalar_xDBLMUL_2x": [
+          5259804.2,
+          2629902.1
+        ],
+        "xDBLMUL_1x_4x2x1w": [
+          816183.0,
+          816183.0
+        ],
+        "xDBLMUL_1x4x2x1w": [
+          708776.0,
+          708776.0
+        ],
+        "xDBLMUL_2x_4x2x1w": [
+          1617116.6,
+          808558.3
+        ],
+        "xDBLMUL_2x4x1x1w": [
+          1291015.8,
+          645507.9
+        ],
+        "xDBLMUL_4x_active1": [
+          2069548.4,
+          2069548.4
+        ],
+        "xDBLMUL_4x_active2": [
+          2069514.2,
+          1034757.1
+        ],
+        "xDBLMUL_4x": [
+          2069628.2,
+          517407.05
+        ],
+        "vec_biscalar_7of8": [
+          3339063.8,
+          477009.11
+        ],
+        "vec_biscalar_8x1w": [
+          3337376.6,
+          417172.08
+        ]
+      },
+      "ladder3pt": {
+        "ec_ladder3pt_1x": [
+          6761248.8,
+          6761248.8
+        ],
+        "ec_ladder3pt_2calls": [
+          13517979.4,
+          6758989.7
+        ],
+        "ladder3pt_2x4x1x1w": [
+          2578364.6,
+          1289182.3
+        ]
+      },
+      "vec3isog": {
+        "ec_eval_three": [
+          22076457.2,
+          3679409.53
+        ],
+        "vec_3isog": [
+          111240090.4,
+          18540015.07
+        ],
+        "vec_3isog_strategy": [
+          6022426.2,
+          1003737.7
+        ]
+      }
+    },
+    "5": {
+      "cubical": {
+        "ref_biext_2x": [
+          121109275.6,
+          12110927.56
+        ],
+        "cladder2x": [
+          44984814.2,
+          4498481.42
+        ],
+        "cladder2x_direct": [
+          50172239.8,
+          5017223.98
+        ],
+        "ref_biext_4x": [
+          48444547.0,
+          12111136.75
+        ],
+        "cladder4x": [
+          9995352.8,
+          2498838.2
+        ],
+        "ref_biext_8x": [
+          96919163.4,
+          12114895.43
+        ],
+        "cladder8x": [
+          32134928.0,
+          4016866.0
+        ]
+      },
+      "xmul": {
+        "scalar_xMULv2_1x": [
+          4257033.6,
+          4257033.6
+        ],
+        "xMUL_2x4x1x1w": [
+          1671293.2,
+          835646.6
+        ],
+        "xMUL_4x2x1x1w": [
+          3479120.4,
+          869780.1
+        ],
+        "xMUL_8x1x1x1w": [
+          7132246.6,
+          891530.82
+        ],
+        "xMULv3_4x2x1x1w+succ": [
+          3470403.2,
+          867600.8
+        ],
+        "scalar_xMULv3_4calls": [
+          17049722.2,
+          4262430.55
+        ],
+        "vector_xMULv3_4x2x1x1w": [
+          3483357.4,
+          870839.35
+        ]
+      },
+      "xdbmul": {
+        "scalar_xDBLMUL_1x": [
+          5745562.0,
+          5745562.0
+        ],
+        "scalar_xDBLMUL_2x": [
+          11495596.6,
+          5747798.3
+        ],
+        "xDBLMUL_1x_4x2x1w": [
+          2557369.6,
+          2557369.6
+        ],
+        "xDBLMUL_1x4x2x1w": [
+          1897313.4,
+          1897313.4
+        ],
+        "xDBLMUL_2x_4x2x1w": [
+          4450978.0,
+          2225489.0
+        ],
+        "xDBLMUL_2x4x1x1w": [
+          2957293.0,
+          1478646.5
+        ],
+        "xDBLMUL_4x_active1": [
+          5247727.8,
+          5247727.8
+        ],
+        "xDBLMUL_4x_active2": [
+          5248126.8,
+          2624063.4
+        ],
+        "xDBLMUL_4x": [
+          5247382.0,
+          1311845.5
+        ],
+        "vec_biscalar_7of8": [
+          8131855.6,
+          1161693.66
+        ],
+        "vec_biscalar_8x1w": [
+          8130134.2,
+          1016266.78
+        ]
+      },
+      "ladder3pt": {
+        "ec_ladder3pt_1x": [
+          13740518.8,
+          13740518.8
+        ],
+        "ec_ladder3pt_2calls": [
+          27478005.2,
+          13739002.6
+        ],
+        "ladder3pt_2x4x1x1w": [
+          11461879.2,
+          5730939.6
+        ]
+      },
+      "vec3isog": {
+        "ec_eval_three": [
+          49520859.0,
+          8253476.5
+        ],
+        "vec_3isog": [
+          331333802.8,
+          55222300.47
+        ],
+        "vec_3isog_strategy": [
+          20705649.0,
+          3450941.5
+        ]
+      }
+    }
+  },
+  "chain": {
+    "1": [
+      10990470.96,
+      3009366.49
+    ],
+    "3": [
+      45133939.12,
+      9464905.48
+    ],
+    "5": [
+      100155157.9,
+      22937996.81
+    ]
+  },
+  "protocol": {
+    "1": {
+      "original-C": {
+        "keygen": 219415230.0,
+        "encrypt": 53159454.0,
+        "decrypt": 75442141.0,
+        "K+E+D": 348016825.0
+      },
+      "matched-ASM": {
+        "keygen": 78969757.0,
+        "encrypt": 19544350.0,
+        "decrypt": 23888662.0,
+        "K+E+D": 122402769.0
+      },
+      "Vector": {
+        "keygen": 31807577.0,
+        "encrypt": 6347691.0,
+        "decrypt": 9139513.0,
+        "K+E+D": 47294781.0
+      }
+    },
+    "3": {
+      "original-C": {
+        "keygen": 776792181.0,
+        "encrypt": 188378027.0,
+        "decrypt": 269165609.0,
+        "K+E+D": 1234335817.0
+      },
+      "matched-ASM": {
+        "keygen": 308424283.0,
+        "encrypt": 82666701.0,
+        "decrypt": 95963490.0,
+        "K+E+D": 487054474.0
+      },
+      "Vector": {
+        "keygen": 101235800.0,
+        "encrypt": 19198455.0,
+        "decrypt": 32135859.0,
+        "K+E+D": 152570114.0
+      }
+    },
+    "5": {
+      "original-C": {
+        "keygen": 1700543529.0,
+        "encrypt": 401198718.0,
+        "decrypt": 613846870.0,
+        "K+E+D": 2715589117.0
+      },
+      "matched-ASM": {
+        "keygen": 724803944.0,
+        "encrypt": 183723160.0,
+        "decrypt": 210998591.0,
+        "K+E+D": 1119525695.0
+      },
+      "Vector": {
+        "keygen": 253656194.0,
+        "encrypt": 45505494.0,
+        "decrypt": 73882944.0,
+        "K+E+D": 373044632.0
+      }
+    }
+  },
+  "profile": {
+    "1": {
+      "C": {
+        "keygen/full": 165622598.492,
+        "keygen/integer_representation": 12535034.54,
+        "keygen/three_isogeny_chain": 9147316.528,
+        "keygen/two_two_isogeny_chain": 25058091.024,
+        "keygen/torsion_basis_generation": 9459810.972,
+        "keygen/weil_pairing_discrete_logarithms": 52319994.86,
+        "keygen/double_scalar_multiplication": 29694880.055999998,
+        "keygen/scalar_multiplication": 25656988.732,
+        "keygen/integer_modular_inversion": 5960.376,
+        "keygen/hash_xof": 0.0,
+        "keygen/covered_subtotal": 163878077.088,
+        "keygen/other_uninstrumented": 1744521.404,
+        "keygen/adjusted_without_common_heavy": 143627752.98000002,
+        "encrypt/full": 42815726.168,
+        "encrypt/integer_representation": 0.0,
+        "encrypt/three_isogeny_chain": 22068377.564,
+        "encrypt/two_two_isogeny_chain": 0.0,
+        "encrypt/torsion_basis_generation": 0.0,
+        "encrypt/weil_pairing_discrete_logarithms": 0.0,
+        "encrypt/double_scalar_multiplication": 12249577.552,
+        "encrypt/scalar_multiplication": 7925190.016,
+        "encrypt/integer_modular_inversion": 3162.056,
+        "encrypt/hash_xof": 2303.332,
+        "encrypt/covered_subtotal": 42248610.52,
+        "encrypt/other_uninstrumented": 567115.648,
+        "encrypt/adjusted_without_common_heavy": 42815726.168,
+        "decrypt/full": 54798504.656,
+        "decrypt/integer_representation": 0.0,
+        "decrypt/three_isogeny_chain": 0.0,
+        "decrypt/two_two_isogeny_chain": 25060265.992,
+        "decrypt/torsion_basis_generation": 8962342.332,
+        "decrypt/weil_pairing_discrete_logarithms": 11274707.236,
+        "decrypt/double_scalar_multiplication": 3638023.1,
+        "decrypt/scalar_multiplication": 5576781.58,
+        "decrypt/integer_modular_inversion": 6199.0160000000005,
+        "decrypt/hash_xof": 2177.096,
+        "decrypt/covered_subtotal": 54520496.352,
+        "decrypt/other_uninstrumented": 278008.304,
+        "decrypt/adjusted_without_common_heavy": 45836162.324
+      },
+      "ASM": {
+        "keygen/full": 81704103.544,
+        "keygen/integer_representation": 12553578.996,
+        "keygen/three_isogeny_chain": 4134881.004,
+        "keygen/two_two_isogeny_chain": 11379171.896,
+        "keygen/torsion_basis_generation": 4220872.192,
+        "keygen/weil_pairing_discrete_logarithms": 23315305.992000002,
+        "keygen/double_scalar_multiplication": 13809353.14,
+        "keygen/scalar_multiplication": 11675862.292,
+        "keygen/integer_modular_inversion": 5639.276,
+        "keygen/hash_xof": 0.0,
+        "keygen/covered_subtotal": 81094664.788,
+        "keygen/other_uninstrumented": 609438.756,
+        "keygen/adjusted_without_common_heavy": 64929652.356,
+        "encrypt/full": 19366062.664,
+        "encrypt/integer_representation": 0.0,
+        "encrypt/three_isogeny_chain": 9960666.932,
+        "encrypt/two_two_isogeny_chain": 0.0,
+        "encrypt/torsion_basis_generation": 0.0,
+        "encrypt/weil_pairing_discrete_logarithms": 0.0,
+        "encrypt/double_scalar_multiplication": 5681781.812,
+        "encrypt/scalar_multiplication": 3482127.036,
+        "encrypt/integer_modular_inversion": 3119.8,
+        "encrypt/hash_xof": 2303.94,
+        "encrypt/covered_subtotal": 19129999.52,
+        "encrypt/other_uninstrumented": 236063.144,
+        "encrypt/adjusted_without_common_heavy": 19366062.664,
+        "decrypt/full": 24331867.02,
+        "decrypt/integer_representation": 0.0,
+        "decrypt/three_isogeny_chain": 0.0,
+        "decrypt/two_two_isogeny_chain": 11412207.272,
+        "decrypt/torsion_basis_generation": 3910132.208,
+        "decrypt/weil_pairing_discrete_logarithms": 4695112.724,
+        "decrypt/double_scalar_multiplication": 1656521.688,
+        "decrypt/scalar_multiplication": 2536632.468,
+        "decrypt/integer_modular_inversion": 6107.0560000000005,
+        "decrypt/hash_xof": 2198.604,
+        "decrypt/covered_subtotal": 24218912.02,
+        "decrypt/other_uninstrumented": 112955.0,
+        "decrypt/adjusted_without_common_heavy": 20421734.812
+      },
+      "Vector": {
+        "keygen/full": 34953541.748,
+        "keygen/integer_representation": 12732680.368,
+        "keygen/three_isogeny_chain": 1837508.392,
+        "keygen/two_two_isogeny_chain": 2963650.552,
+        "keygen/torsion_basis_generation": 4122105.252,
+        "keygen/weil_pairing_discrete_logarithms": 5422773.28,
+        "keygen/double_scalar_multiplication": 3694260.136,
+        "keygen/scalar_multiplication": 3366817.936,
+        "keygen/integer_modular_inversion": 5495.331999999999,
+        "keygen/hash_xof": 0.0,
+        "keygen/covered_subtotal": 34145291.248,
+        "keygen/other_uninstrumented": 808250.5,
+        "keygen/adjusted_without_common_heavy": 18098756.128,
+        "encrypt/full": 6345172.892,
+        "encrypt/integer_representation": 0.0,
+        "encrypt/three_isogeny_chain": 3983930.412,
+        "encrypt/two_two_isogeny_chain": 0.0,
+        "encrypt/torsion_basis_generation": 0.0,
+        "encrypt/weil_pairing_discrete_logarithms": 0.0,
+        "encrypt/double_scalar_multiplication": 1278642.696,
+        "encrypt/scalar_multiplication": 935555.5160000001,
+        "encrypt/integer_modular_inversion": 3162.7400000000002,
+        "encrypt/hash_xof": 2189.18,
+        "encrypt/covered_subtotal": 6203480.544,
+        "encrypt/other_uninstrumented": 141692.348,
+        "encrypt/adjusted_without_common_heavy": 6345172.892,
+        "decrypt/full": 9595905.464,
+        "decrypt/integer_representation": 0.0,
+        "decrypt/three_isogeny_chain": 0.0,
+        "decrypt/two_two_isogeny_chain": 2959003.4560000002,
+        "decrypt/torsion_basis_generation": 3916656.048,
+        "decrypt/weil_pairing_discrete_logarithms": 1260434.7680000002,
+        "decrypt/double_scalar_multiplication": 373412.852,
+        "decrypt/scalar_multiplication": 777630.556,
+        "decrypt/integer_modular_inversion": 6113.44,
+        "decrypt/hash_xof": 2063.248,
+        "decrypt/covered_subtotal": 9295314.368,
+        "decrypt/other_uninstrumented": 300591.096,
+        "decrypt/adjusted_without_common_heavy": 5679249.416
+      }
+    },
+    "3": {
+      "C": {
+        "keygen/full": 572357704.528,
+        "keygen/integer_representation": 39476643.672,
+        "keygen/three_isogeny_chain": 33847694.324,
+        "keygen/two_two_isogeny_chain": 91076178.14,
+        "keygen/torsion_basis_generation": 33874506.744,
+        "keygen/weil_pairing_discrete_logarithms": 187941531.944,
+        "keygen/double_scalar_multiplication": 88754048.528,
+        "keygen/scalar_multiplication": 91041084.076,
+        "keygen/integer_modular_inversion": 10794.28,
+        "keygen/hash_xof": 0.0,
+        "keygen/covered_subtotal": 566022481.708,
+        "keygen/other_uninstrumented": 6335222.82,
+        "keygen/adjusted_without_common_heavy": 499006554.112,
+        "encrypt/full": 154277454.0,
+        "encrypt/integer_representation": 0.0,
+        "encrypt/three_isogeny_chain": 81100061.244,
+        "encrypt/two_two_isogeny_chain": 0.0,
+        "encrypt/torsion_basis_generation": 0.0,
+        "encrypt/weil_pairing_discrete_logarithms": 0.0,
+        "encrypt/double_scalar_multiplication": 42890746.984,
+        "encrypt/scalar_multiplication": 28208606.88,
+        "encrypt/integer_modular_inversion": 4615.024,
+        "encrypt/hash_xof": 3444.7,
+        "encrypt/covered_subtotal": 152207474.832,
+        "encrypt/other_uninstrumented": 2069979.168,
+        "encrypt/adjusted_without_common_heavy": 154277454.0,
+        "decrypt/full": 198232077.408,
+        "decrypt/integer_representation": 0.0,
+        "decrypt/three_isogeny_chain": 0.0,
+        "decrypt/two_two_isogeny_chain": 91073955.672,
+        "decrypt/torsion_basis_generation": 32472687.58,
+        "decrypt/weil_pairing_discrete_logarithms": 41057574.544,
+        "decrypt/double_scalar_multiplication": 12797959.048,
+        "decrypt/scalar_multiplication": 19790065.904,
+        "decrypt/integer_modular_inversion": 10406.984,
+        "decrypt/hash_xof": 3250.0640000000003,
+        "decrypt/covered_subtotal": 197205899.796,
+        "decrypt/other_uninstrumented": 1026177.612,
+        "decrypt/adjusted_without_common_heavy": 165759389.828
+      },
+      "ASM": {
+        "keygen/full": 329271956.16400003,
+        "keygen/integer_representation": 43372145.196,
+        "keygen/three_isogeny_chain": 18576966.14,
+        "keygen/two_two_isogeny_chain": 45817646.292,
+        "keygen/torsion_basis_generation": 17875584.18,
+        "keygen/weil_pairing_discrete_logarithms": 101867802.7,
+        "keygen/double_scalar_multiplication": 48493536.144,
+        "keygen/scalar_multiplication": 51236274.152,
+        "keygen/integer_modular_inversion": 10138.78,
+        "keygen/hash_xof": 0.0,
+        "keygen/covered_subtotal": 327250093.584,
+        "keygen/other_uninstrumented": 2021862.58,
+        "keygen/adjusted_without_common_heavy": 268024226.788,
+        "encrypt/full": 83845934.328,
+        "encrypt/integer_representation": 0.0,
+        "encrypt/three_isogeny_chain": 44256113.660000004,
+        "encrypt/two_two_isogeny_chain": 0.0,
+        "encrypt/torsion_basis_generation": 0.0,
+        "encrypt/weil_pairing_discrete_logarithms": 0.0,
+        "encrypt/double_scalar_multiplication": 23424272.132,
+        "encrypt/scalar_multiplication": 15378690.44,
+        "encrypt/integer_modular_inversion": 4572.54,
+        "encrypt/hash_xof": 3426.764,
+        "encrypt/covered_subtotal": 83067075.536,
+        "encrypt/other_uninstrumented": 778858.792,
+        "encrypt/adjusted_without_common_heavy": 83845934.328,
+        "decrypt/full": 99164511.428,
+        "decrypt/integer_representation": 0.0,
+        "decrypt/three_isogeny_chain": 0.0,
+        "decrypt/two_two_isogeny_chain": 45793209.404,
+        "decrypt/torsion_basis_generation": 16916089.5,
+        "decrypt/weil_pairing_discrete_logarithms": 18297138.548,
+        "decrypt/double_scalar_multiplication": 6629085.484,
+        "decrypt/scalar_multiplication": 11134377.872,
+        "decrypt/integer_modular_inversion": 10233.172,
+        "decrypt/hash_xof": 3216.7,
+        "decrypt/covered_subtotal": 98783350.68,
+        "decrypt/other_uninstrumented": 381160.74799999996,
+        "decrypt/adjusted_without_common_heavy": 82248421.928
+      },
+      "Vector": {
+        "keygen/full": 111069403.368,
+        "keygen/integer_representation": 41985570.416,
+        "keygen/three_isogeny_chain": 5527775.412,
+        "keygen/two_two_isogeny_chain": 9371071.092,
+        "keygen/torsion_basis_generation": 17439501.88,
+        "keygen/weil_pairing_discrete_logarithms": 16408329.852,
+        "keygen/double_scalar_multiplication": 8858894.172,
+        "keygen/scalar_multiplication": 8807645.396,
+        "keygen/integer_modular_inversion": 8749.423999999999,
+        "keygen/hash_xof": 0.0,
+        "keygen/covered_subtotal": 108407537.644,
+        "keygen/other_uninstrumented": 2661865.724,
+        "keygen/adjusted_without_common_heavy": 51644331.072,
+        "encrypt/full": 18901354.964,
+        "encrypt/integer_representation": 0.0,
+        "encrypt/three_isogeny_chain": 12094310.540000001,
+        "encrypt/two_two_isogeny_chain": 0.0,
+        "encrypt/torsion_basis_generation": 0.0,
+        "encrypt/weil_pairing_discrete_logarithms": 0.0,
+        "encrypt/double_scalar_multiplication": 3691264.292,
+        "encrypt/scalar_multiplication": 2669006.608,
+        "encrypt/integer_modular_inversion": 4514.628,
+        "encrypt/hash_xof": 3217.08,
+        "encrypt/covered_subtotal": 18462313.148,
+        "encrypt/other_uninstrumented": 439041.816,
+        "encrypt/adjusted_without_common_heavy": 18901354.964,
+        "decrypt/full": 34431753.184,
+        "decrypt/integer_representation": 0.0,
+        "decrypt/three_isogeny_chain": 0.0,
+        "decrypt/two_two_isogeny_chain": 9372994.120000001,
+        "decrypt/torsion_basis_generation": 16773375.484000001,
+        "decrypt/weil_pairing_discrete_logarithms": 4018028.648,
+        "decrypt/double_scalar_multiplication": 1006134.588,
+        "decrypt/scalar_multiplication": 2245625.1240000003,
+        "decrypt/integer_modular_inversion": 10292.072,
+        "decrypt/hash_xof": 3085.3720000000003,
+        "decrypt/covered_subtotal": 33429535.408,
+        "decrypt/other_uninstrumented": 1002217.776,
+        "decrypt/adjusted_without_common_heavy": 17658377.7
+      }
+    },
+    "5": {
+      "C": {
+        "keygen/full": 1332571078.936,
+        "keygen/integer_representation": 113891766.652,
+        "keygen/three_isogeny_chain": 72994592.31199999,
+        "keygen/two_two_isogeny_chain": 206656751.28,
+        "keygen/torsion_basis_generation": 78442396.95199999,
+        "keygen/weil_pairing_discrete_logarithms": 437252183.276,
+        "keygen/double_scalar_multiplication": 214244878.788,
+        "keygen/scalar_multiplication": 187585130.248,
+        "keygen/integer_modular_inversion": 16897.688,
+        "keygen/hash_xof": 0.0,
+        "keygen/covered_subtotal": 1311084597.1959999,
+        "keygen/other_uninstrumented": 21486481.74,
+        "keygen/adjusted_without_common_heavy": 1140236915.332,
+        "encrypt/full": 329397077.016,
+        "encrypt/integer_representation": 0.0,
+        "encrypt/three_isogeny_chain": 173518228.232,
+        "encrypt/two_two_isogeny_chain": 0.0,
+        "encrypt/torsion_basis_generation": 0.0,
+        "encrypt/weil_pairing_discrete_logarithms": 0.0,
+        "encrypt/double_scalar_multiplication": 88071642.324,
+        "encrypt/scalar_multiplication": 60697488.084,
+        "encrypt/integer_modular_inversion": 6161.928,
+        "encrypt/hash_xof": 4543.66,
+        "encrypt/covered_subtotal": 322298064.228,
+        "encrypt/other_uninstrumented": 7099012.788,
+        "encrypt/adjusted_without_common_heavy": 329397077.016,
+        "decrypt/full": 469327373.148,
+        "decrypt/integer_representation": 0.0,
+        "decrypt/three_isogeny_chain": 0.0,
+        "decrypt/two_two_isogeny_chain": 206629411.724,
+        "decrypt/torsion_basis_generation": 73056309.936,
+        "decrypt/weil_pairing_discrete_logarithms": 116239034.024,
+        "decrypt/double_scalar_multiplication": 29083376.38,
+        "decrypt/scalar_multiplication": 40764919.368,
+        "decrypt/integer_modular_inversion": 13547.76,
+        "decrypt/hash_xof": 4354.192,
+        "decrypt/covered_subtotal": 465790953.384,
+        "decrypt/other_uninstrumented": 3536419.764,
+        "decrypt/adjusted_without_common_heavy": 396271063.212
+      },
+      "ASM": {
+        "keygen/full": 753136326.0,
+        "keygen/integer_representation": 117856576.224,
+        "keygen/three_isogeny_chain": 41742941.86,
+        "keygen/two_two_isogeny_chain": 101827166.184,
+        "keygen/torsion_basis_generation": 37504029.32,
+        "keygen/weil_pairing_discrete_logarithms": 219042513.612,
+        "keygen/double_scalar_multiplication": 120170545.48799999,
+        "keygen/scalar_multiplication": 110970180.732,
+        "keygen/integer_modular_inversion": 16174.851999999999,
+        "keygen/hash_xof": 0.0,
+        "keygen/covered_subtotal": 749130128.272,
+        "keygen/other_uninstrumented": 4006197.728,
+        "keygen/adjusted_without_common_heavy": 597775720.456,
+        "encrypt/full": 183617975.088,
+        "encrypt/integer_representation": 0.0,
+        "encrypt/three_isogeny_chain": 98925982.084,
+        "encrypt/two_two_isogeny_chain": 0.0,
+        "encrypt/torsion_basis_generation": 0.0,
+        "encrypt/weil_pairing_discrete_logarithms": 0.0,
+        "encrypt/double_scalar_multiplication": 50017377.64,
+        "encrypt/scalar_multiplication": 33110503.368,
+        "encrypt/integer_modular_inversion": 6128.564,
+        "encrypt/hash_xof": 4413.928,
+        "encrypt/covered_subtotal": 182064405.584,
+        "encrypt/other_uninstrumented": 1553569.504,
+        "encrypt/adjusted_without_common_heavy": 183617975.088,
+        "decrypt/full": 215596762.608,
+        "decrypt/integer_representation": 0.0,
+        "decrypt/three_isogeny_chain": 0.0,
+        "decrypt/two_two_isogeny_chain": 101759009.384,
+        "decrypt/torsion_basis_generation": 36191184.42,
+        "decrypt/weil_pairing_discrete_logarithms": 38764485.9,
+        "decrypt/double_scalar_multiplication": 14012455.54,
+        "decrypt/scalar_multiplication": 24083286.068,
+        "decrypt/integer_modular_inversion": 13379.116,
+        "decrypt/hash_xof": 4283.132,
+        "decrypt/covered_subtotal": 214828083.56,
+        "decrypt/other_uninstrumented": 768679.048,
+        "decrypt/adjusted_without_common_heavy": 179405578.188
+      },
+      "Vector": {
+        "keygen/full": 274064199.26,
+        "keygen/integer_representation": 106289011.804,
+        "keygen/three_isogeny_chain": 13376016.34,
+        "keygen/two_two_isogeny_chain": 22680619.808,
+        "keygen/torsion_basis_generation": 35795661.268,
+        "keygen/weil_pairing_discrete_logarithms": 42573934.98,
+        "keygen/double_scalar_multiplication": 26207432.184,
+        "keygen/scalar_multiplication": 21800857.108,
+        "keygen/integer_modular_inversion": 15383.539999999999,
+        "keygen/hash_xof": 0.0,
+        "keygen/covered_subtotal": 268738917.032,
+        "keygen/other_uninstrumented": 5325282.228,
+        "keygen/adjusted_without_common_heavy": 131979526.188,
+        "encrypt/full": 45712860.836,
+        "encrypt/integer_representation": 0.0,
+        "encrypt/three_isogeny_chain": 28803409.86,
+        "encrypt/two_two_isogeny_chain": 0.0,
+        "encrypt/torsion_basis_generation": 0.0,
+        "encrypt/weil_pairing_discrete_logarithms": 0.0,
+        "encrypt/double_scalar_multiplication": 9136666.8,
+        "encrypt/scalar_multiplication": 6896236.884,
+        "encrypt/integer_modular_inversion": 6107.74,
+        "encrypt/hash_xof": 4207.892,
+        "encrypt/covered_subtotal": 44846629.176,
+        "encrypt/other_uninstrumented": 866231.66,
+        "encrypt/adjusted_without_common_heavy": 45712860.836,
+        "decrypt/full": 77252405.368,
+        "decrypt/integer_representation": 0.0,
+        "decrypt/three_isogeny_chain": 0.0,
+        "decrypt/two_two_isogeny_chain": 23053313.016,
+        "decrypt/torsion_basis_generation": 34757170.668,
+        "decrypt/weil_pairing_discrete_logarithms": 9059090.256000001,
+        "decrypt/double_scalar_multiplication": 2793376.58,
+        "decrypt/scalar_multiplication": 5553829.124,
+        "decrypt/integer_modular_inversion": 13467.807999999999,
+        "decrypt/hash_xof": 4206.068,
+        "decrypt/covered_subtotal": 75234453.52,
+        "decrypt/other_uninstrumented": 2017951.848,
+        "decrypt/adjusted_without_common_heavy": 42495234.7
+      }
+    }
+  }
+}

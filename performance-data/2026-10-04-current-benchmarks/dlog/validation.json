@@ -1,0 +1,13 @@
+{
+  "status": "PASS",
+  "invocations": 15,
+  "raw_logs_checked": 15,
+  "numeric_checks": 114,
+  "document_rows": 6,
+  "correctness_tests": 3,
+  "source_hashes": "PASS",
+  "binary_hashes": "PASS",
+  "checksums": "PASS",
+  "unit": "TSC ticks",
+  "interface": "ordinary, non-_51"
+}

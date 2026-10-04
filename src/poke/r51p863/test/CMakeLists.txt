@@ -244,3 +244,7 @@ if(POKE_COMPONENT_PROFILE AND NOT MSVC)
     poke_lvl5_set_test_labels(poke-component-profile
         "poke;poke_lvl5;benchmark;component-profile;vector;opt")
 endif()
+
+poke_lvl5_add_opt_test(xmul8-protocol.test ${PROJECT_SOURCE_DIR}/src/poke/test/xmul8-protocol-test.c)
+target_link_options(xmul8-protocol.test_${SVARIANT_LOWER} PRIVATE -Wl,--wrap=xMUL_8x1x1x1w)
+poke_lvl5_set_test_labels(xmul8-protocol.test "poke;poke_lvl5;vector;ec-protocol-shaped;opt")

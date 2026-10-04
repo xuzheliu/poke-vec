@@ -1,0 +1,25 @@
+Test project /home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/original-ASM
+    Start  2: poke_test_gf_poke_lvl1_asm
+    Start  4: poke_test_gf_poke_lvl3_asm
+    Start  6: poke_test_gf_poke_lvl5_asm
+    Start 25: poke-pke-kat_poke_lvl1
+1/6 Test  #2: poke_test_gf_poke_lvl1_asm .......   Passed    0.01 sec
+    Start 26: poke-pke-kat_poke_lvl3
+2/6 Test  #4: poke_test_gf_poke_lvl3_asm .......   Passed    0.02 sec
+    Start 27: poke-pke-kat_poke_lvl5
+3/6 Test  #6: poke_test_gf_poke_lvl5_asm .......   Passed    0.04 sec
+4/6 Test #25: poke-pke-kat_poke_lvl1 ...........   Passed    0.20 sec
+5/6 Test #26: poke-pke-kat_poke_lvl3 ...........   Passed    0.74 sec
+6/6 Test #27: poke-pke-kat_poke_lvl5 ...........   Passed    1.66 sec
+
+100% tests passed, 0 tests failed out of 6
+
+Label Time Summary:
+kat          =   2.60 sec*proc (3 tests)
+pke          =   2.60 sec*proc (3 tests)
+poke         =   2.60 sec*proc (3 tests)
+poke_lvl1    =   0.20 sec*proc (1 test)
+poke_lvl3    =   0.74 sec*proc (1 test)
+poke_lvl5    =   1.66 sec*proc (1 test)
+
+Total Test time (real) =   1.69 sec

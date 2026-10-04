@@ -1,0 +1,18 @@
+
+=== curve benchmark: cubical ===
+cubical ladder bench: prod_weil_dlog35 fixture, one measured batch = 5 Weil pairs = 10 logical THREE_FIVE_pF ladders, bitlen=299
+outer=21 inner=10 units=cycles
+per_2x_bit is one production Weil pair per scalar bit; per_ladder_bit is one logical ladder per scalar bit
+cladder2x_direct uses the direct biextension_vec.c loop over fp2_*_2x4x1w and A24.x; cladder2x uses the curve.c packed-state path and curve.A
+cladder4x uses the first 2 Weil pairs as 4 directed ladder jobs and is normalized per logical ladder
+cladder8x uses the first 4 Weil pairs as 8 directed ladder jobs and is normalized per logical ladder
+  ref_biext_2x       batch_median= 13297955.60 per_2x=  2659591.12 per_2x_bit=   8894.95 per_ladder=  1329795.56 per_ladder_bit=   4447.48 avg_per_2x=  2659465.86 avg_per_ladder=  1329732.93 cycles speedup= 1.000x checksum=1f0b209adea27fe5
+  cladder2x          batch_median=  3245526.80 per_2x=   649105.36 per_2x_bit=   2170.92 per_ladder=   324552.68 per_ladder_bit=   1085.46 avg_per_2x=   648994.65 avg_per_ladder=   324497.33 cycles speedup= 4.097x checksum=87a9152a23266bcb
+  cladder2x_mixed    batch_median=  5018112.80 per_2x=  1003622.56 per_2x_bit=   3356.60 per_ladder=   501811.28 per_ladder_bit=   1678.30 avg_per_2x=  1004260.24 avg_per_ladder=   502130.12 cycles speedup= 2.650x checksum=87a9152f9e9c9149
+  cladder2x_direct   batch_median=  6553328.00 per_2x=  1310665.60 per_2x_bit=   4383.50 per_ladder=   655332.80 per_ladder_bit=   2191.75 avg_per_2x=  1311259.45 avg_per_ladder=   655629.72 cycles speedup= 2.029x checksum=622bd01bc5e0703d
+  ref_biext_4x       batch_median=  5318168.40 per_ladder=  1329542.10 per_ladder_bit=   4446.63 avg_per_ladder=  1329576.71 cycles speedup= 1.000x checksum=5b1dcee6f028bfc0
+  cladder4x          batch_median=  1385632.00 per_ladder=   346408.00 per_ladder_bit=   1158.56 avg_per_ladder=   346408.41 cycles speedup= 3.838x checksum=08446042387928d6
+  ref_biext_8x       batch_median= 10638008.80 per_ladder=  1329751.10 per_ladder_bit=   4447.33 avg_per_ladder=  1329774.58 cycles speedup= 1.000x checksum=447cb79d95fa458c
+  cladder8x          batch_median=  2246563.80 per_ladder=   280820.47 per_ladder_bit=    939.20 avg_per_ladder=   280849.38 cycles speedup= 4.735x checksum=d13008dfe6921f22
+
+CURVE_BENCH_STATUS=PASS

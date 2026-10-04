@@ -1,0 +1,154 @@
+Test project /home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/Vector
+      Start 16: hd-correctness.test_poke_lvl5
+      Start  9: curve-correctness.test_poke_lvl5
+      Start  8: curve-correctness.test_poke_lvl3
+      Start  7: curve-correctness.test_poke_lvl1
+ 1/62 Test  #7: curve-correctness.test_poke_lvl1 ................   Passed    3.40 sec
+      Start 14: hd-correctness.test_poke_lvl3
+ 2/62 Test #14: hd-correctness.test_poke_lvl3 ...................   Passed    0.86 sec
+      Start 62: poke-pke-kat_poke_lvl5
+ 3/62 Test #62: poke-pke-kat_poke_lvl5 ..........................   Passed    0.50 sec
+      Start 12: hd-correctness.test_poke_lvl1
+ 4/62 Test #12: hd-correctness.test_poke_lvl1 ...................   Passed    0.21 sec
+      Start 61: poke-pke-kat_poke_lvl3
+ 5/62 Test #61: poke-pke-kat_poke_lvl3 ..........................   Passed    0.20 sec
+      Start 60: poke-pke-kat_poke_lvl1
+ 6/62 Test #60: poke-pke-kat_poke_lvl1 ..........................   Passed    0.08 sec
+      Start  6: poke_test_gf_poke_lvl5_fp2_51_vec_scalar
+ 7/62 Test  #6: poke_test_gf_poke_lvl5_fp2_51_vec_scalar ........   Passed    0.01 sec
+      Start  4: poke_test_gf_poke_lvl3_fp2_51_vec_scalar
+ 8/62 Test  #4: poke_test_gf_poke_lvl3_fp2_51_vec_scalar ........   Passed    0.01 sec
+      Start  2: poke_test_gf_poke_lvl1_fp2_51_vec_scalar
+ 9/62 Test  #2: poke_test_gf_poke_lvl1_fp2_51_vec_scalar ........   Passed    0.00 sec
+      Start  1: poke_test_gf_poke_lvl1_fp8_51_vec_scalar
+10/62 Test  #1: poke_test_gf_poke_lvl1_fp8_51_vec_scalar ........   Passed    0.00 sec
+      Start  5: poke_test_gf_poke_lvl5_fp8_51_vec_scalar
+11/62 Test  #5: poke_test_gf_poke_lvl5_fp8_51_vec_scalar ........   Passed    0.00 sec
+      Start  3: poke_test_gf_poke_lvl3_fp8_51_vec_scalar
+12/62 Test  #3: poke_test_gf_poke_lvl3_fp8_51_vec_scalar ........   Passed    0.00 sec
+      Start 10: xdbmul-path-contract.test_poke_lvl5
+13/62 Test #10: xdbmul-path-contract.test_poke_lvl5 .............   Passed    0.00 sec
+      Start 11: id2iso_test
+14/62 Test #11: id2iso_test .....................................   Passed    0.00 sec
+      Start 13: hd-sqisign-schedule.test_poke_lvl1
+15/62 Test #13: hd-sqisign-schedule.test_poke_lvl1 ..............   Passed    0.05 sec
+      Start 15: hd-sqisign-schedule.test_poke_lvl3
+16/62 Test #15: hd-sqisign-schedule.test_poke_lvl3 ..............   Passed    0.11 sec
+      Start 17: hd-sqisign-schedule.test_poke_lvl5
+17/62 Test #17: hd-sqisign-schedule.test_poke_lvl5 ..............   Passed    0.21 sec
+      Start 18: poke-test_poke_lvl1
+18/62 Test #18: poke-test_poke_lvl1 .............................   Passed    1.35 sec
+      Start 19: poke-kem-test_poke_lvl1
+19/62 Test #19: poke-kem-test_poke_lvl1 .........................   Passed    1.74 sec
+      Start 20: poke-vector-benefit-bench_poke_lvl1
+20/62 Test #20: poke-vector-benefit-bench_poke_lvl1 .............   Passed    0.02 sec
+      Start 21: xmul-4way-protocol.test_poke_lvl1
+21/62 Test #21: xmul-4way-protocol.test_poke_lvl1 ...............   Passed    0.03 sec
+      Start 22: poke-vxadd-xadd.test_poke_lvl1
+22/62 Test #22: poke-vxadd-xadd.test_poke_lvl1 ..................   Passed    0.01 sec
+      Start 23: poke-encrypt-vec-layout.test_poke_lvl1
+23/62 Test #23: poke-encrypt-vec-layout.test_poke_lvl1 ..........   Passed    0.01 sec
+      Start 24: poke-encrypt-vec-tail.test_poke_lvl1
+24/62 Test #24: poke-encrypt-vec-tail.test_poke_lvl1 ............   Passed    0.02 sec
+      Start 25: poke-encrypt-biscalar-tail.test_poke_lvl1
+25/62 Test #25: poke-encrypt-biscalar-tail.test_poke_lvl1 .......   Passed    0.04 sec
+      Start 26: xdbmul-protocol-input.test_poke_lvl1
+26/62 Test #26: xdbmul-protocol-input.test_poke_lvl1 ............   Passed    0.05 sec
+      Start 27: cubical-postmix-protocol-input.test_poke_lvl1
+27/62 Test #27: cubical-postmix-protocol-input.test_poke_lvl1 ...   Passed    0.03 sec
+      Start 28: tate-dlog-bench_poke_lvl1
+28/62 Test #28: tate-dlog-bench_poke_lvl1 .......................   Passed    0.15 sec
+      Start 29: poke-encrypt-full-diff.test_poke_lvl1
+29/62 Test #29: poke-encrypt-full-diff.test_poke_lvl1 ...........   Passed    0.03 sec
+      Start 30: poke-encrypt-comparison.test_poke_lvl1
+30/62 Test #30: poke-encrypt-comparison.test_poke_lvl1 ..........   Passed    0.00 sec
+      Start 31: vec3isog-protocol-diff.test_poke_lvl1
+31/62 Test #31: vec3isog-protocol-diff.test_poke_lvl1 ...........   Passed    0.04 sec
+      Start 32: poke-test_poke_lvl3
+32/62 Test #32: poke-test_poke_lvl3 .............................   Passed    2.60 sec
+      Start 33: poke-kem-test_poke_lvl3
+33/62 Test  #8: curve-correctness.test_poke_lvl3 ................   Passed   11.98 sec
+      Start 34: poke-vector-benefit-bench_poke_lvl3
+34/62 Test #34: poke-vector-benefit-bench_poke_lvl3 .............   Passed    0.04 sec
+      Start 35: xmul-4way-protocol.test_poke_lvl3
+35/62 Test #35: xmul-4way-protocol.test_poke_lvl3 ...............   Passed    0.11 sec
+      Start 36: poke-vxadd-xadd.test_poke_lvl3
+36/62 Test #36: poke-vxadd-xadd.test_poke_lvl3 ..................   Passed    0.07 sec
+      Start 37: poke-encrypt-vec-layout.test_poke_lvl3
+37/62 Test #37: poke-encrypt-vec-layout.test_poke_lvl3 ..........   Passed    0.02 sec
+      Start 38: poke-encrypt-vec-tail.test_poke_lvl3
+38/62 Test #38: poke-encrypt-vec-tail.test_poke_lvl3 ............   Passed    0.08 sec
+      Start 39: poke-encrypt-biscalar-tail.test_poke_lvl3
+39/62 Test #39: poke-encrypt-biscalar-tail.test_poke_lvl3 .......   Passed    0.20 sec
+      Start 40: xdbmul-protocol-input.test_poke_lvl3
+40/62 Test #40: xdbmul-protocol-input.test_poke_lvl3 ............   Passed    0.17 sec
+      Start 41: cubical-postmix-protocol-input.test_poke_lvl3
+41/62 Test #41: cubical-postmix-protocol-input.test_poke_lvl3 ...   Passed    0.08 sec
+      Start 42: tate-dlog-bench_poke_lvl3
+42/62 Test #42: tate-dlog-bench_poke_lvl3 .......................   Passed    0.32 sec
+      Start 43: poke-encrypt-full-diff.test_poke_lvl3
+43/62 Test #43: poke-encrypt-full-diff.test_poke_lvl3 ...........   Passed    0.18 sec
+      Start 44: poke-encrypt-comparison.test_poke_lvl3
+44/62 Test  #9: curve-correctness.test_poke_lvl5 ................   Passed   13.25 sec
+      Start 45: vec3isog-protocol-diff.test_poke_lvl3
+45/62 Test #44: poke-encrypt-comparison.test_poke_lvl3 ..........   Passed    0.00 sec
+      Start 46: poke-keygen-range.test_poke_lvl5
+46/62 Test #46: poke-keygen-range.test_poke_lvl5 ................   Passed    0.05 sec
+      Start 47: poke-test_poke_lvl5
+47/62 Test #45: vec3isog-protocol-diff.test_poke_lvl3 ...........   Passed    0.18 sec
+      Start 48: poke-kem-test_poke_lvl5
+48/62 Test #47: poke-test_poke_lvl5 .............................   Passed    2.09 sec
+      Start 49: poke-vector-benefit-bench_poke_lvl5
+49/62 Test #49: poke-vector-benefit-bench_poke_lvl5 .............   Passed    0.11 sec
+      Start 50: xmul-4way-protocol.test_poke_lvl5
+50/62 Test #50: xmul-4way-protocol.test_poke_lvl5 ...............   Passed    0.33 sec
+      Start 51: poke-vxadd-xadd.test_poke_lvl5
+51/62 Test #51: poke-vxadd-xadd.test_poke_lvl5 ..................   Passed    0.23 sec
+      Start 52: poke-encrypt-vec-layout.test_poke_lvl5
+52/62 Test #52: poke-encrypt-vec-layout.test_poke_lvl5 ..........   Passed    0.05 sec
+      Start 53: poke-encrypt-vec-tail.test_poke_lvl5
+53/62 Test #53: poke-encrypt-vec-tail.test_poke_lvl5 ............   Passed    0.22 sec
+      Start 54: poke-encrypt-biscalar-tail.test_poke_lvl5
+54/62 Test #54: poke-encrypt-biscalar-tail.test_poke_lvl5 .......   Passed    0.47 sec
+      Start 55: xdbmul-protocol-input.test_poke_lvl5
+55/62 Test #55: xdbmul-protocol-input.test_poke_lvl5 ............   Passed    0.56 sec
+      Start 56: cubical-postmix-protocol-input.test_poke_lvl5
+56/62 Test #33: poke-kem-test_poke_lvl3 .........................   Passed    5.75 sec
+      Start 57: poke-encrypt-full-diff.test_poke_lvl5
+57/62 Test #56: cubical-postmix-protocol-input.test_poke_lvl5 ...   Passed    0.23 sec
+      Start 58: poke-encrypt-comparison.test_poke_lvl5
+58/62 Test #58: poke-encrypt-comparison.test_poke_lvl5 ..........   Passed    0.00 sec
+      Start 59: vec3isog-protocol-diff.test_poke_lvl5
+59/62 Test #57: poke-encrypt-full-diff.test_poke_lvl5 ...........   Passed    0.41 sec
+60/62 Test #59: vec3isog-protocol-diff.test_poke_lvl5 ...........   Passed    0.47 sec
+61/62 Test #48: poke-kem-test_poke_lvl5 .........................   Passed   14.09 sec
+62/62 Test #16: hd-correctness.test_poke_lvl5 ...................   Passed   32.49 sec
+
+100% tests passed, 0 tests failed out of 62
+
+Label Time Summary:
+benchmark             =   0.63 sec*proc (5 tests)
+correctness           =  33.92 sec*proc (6 tests)
+ec                    =  29.32 sec*proc (7 tests)
+ec-protocol-shaped    =   1.90 sec*proc (12 tests)
+encrypt-tail          =   1.10 sec*proc (9 tests)
+full-differential     =   0.62 sec*proc (3 tests)
+hd                    =  33.92 sec*proc (6 tests)
+kat                   =   0.78 sec*proc (3 tests)
+kem                   =  21.58 sec*proc (3 tests)
+opt                   =  95.17 sec*proc (52 tests)
+pairing-dlog          =   0.47 sec*proc (2 tests)
+pke                   =   0.78 sec*proc (3 tests)
+poke                  =  32.71 sec*proc (42 tests)
+poke_lvl1             =   7.26 sec*proc (18 tests)
+poke_lvl3             =  22.96 sec*proc (18 tests)
+poke_lvl5             =  65.73 sec*proc (19 tests)
+protocol-shaped       =   0.69 sec*proc (3 tests)
+regression            =   0.05 sec*proc (1 test)
+smoke                 =   6.04 sec*proc (3 tests)
+sqisign-schedule      =   0.36 sec*proc (3 tests)
+test-helper           =   0.00 sec*proc (3 tests)
+vector                =  67.55 sec*proc (43 tests)
+xdbmul                =   0.00 sec*proc (1 test)
+
+Total Test time (real) =  32.49 sec

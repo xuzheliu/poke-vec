@@ -1,0 +1,18 @@
+
+=== curve benchmark: xmul ===
+xMUL vector bench: fixture=E0, bits=256
+outer=21 inner=10 units=cycles
+  case                   lanes   median_total      avg_total      median/pt         avg/pt           checksum
+  scalar_xMULv2_1x           1     4255156.40     4255592.86     4255156.40     4255592.86   8f66ba153502fa63
+  xMUL_2x4x1x1w              2     1677293.40     1677196.59      838646.70      838598.30   7ec6c6387202b299
+  xMUL_4x2x1x1w              4     3473587.60     3474030.03      868396.90      868507.51   db0bcb1feda7f3d2
+  xMUL_8x1x1x1w              8     7132641.80     7135981.46      891580.22      891997.68   654ffc43c01576b4
+  xMULv3_4x2x1x1w+succ       4     3468339.80     3468506.28      867084.95      867126.57   db0bcb1feda7f3d2
+correctness: PASS
+xMULv3 4x bench: fixture=E0 BASIS_EVEN.P/Q/P/Q, bits=256
+outer=21 inner=10 units=cycles
+timings compare 4 scalar xMULv3 calls against 1 vector xMULv3_4x2x1x1w call
+  scalar_xMULv3_4calls     median= 17051645.00 avg= 17051572.44 per_lane=  4262911.25 checksum=0ab876eae05c608f
+  vector_xMULv3_4x2x1x1w   median=  3482722.80 avg=  3483480.81 per_lane=   870680.70 speedup= 4.896x checksum=0ab876eae05c608f
+
+CURVE_BENCH_STATUS=PASS

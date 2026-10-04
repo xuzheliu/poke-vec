@@ -1,0 +1,159 @@
+[  3%] Building C object src/intbig/ref/generic/CMakeFiles/poke_intbig_generic.dir/intbig.c.o
+[  7%] Building C object src/common/generic/CMakeFiles/poke_common_sys.dir/randombytes_system.c.o
+[ 11%] Building C object src/common/generic/CMakeFiles/poke_common_sys.dir/aes_c.c.o
+[ 11%] Building C object src/precomp/ref/poke_lvl1/CMakeFiles/poke_precomp_poke_lvl1.dir/gf_constants.c.o
+[ 11%] Building ASM object src/gf/asm/poke_lvl1/CMakeFiles/poke_gf_poke_lvl1.dir/fp.S.o
+[ 14%] Building C object src/common/generic/CMakeFiles/poke_common_sys.dir/fips202.c.o
+[ 14%] Building C object src/precomp/ref/poke_lvl1/CMakeFiles/poke_precomp_poke_lvl1.dir/torsion_constants.c.o
+[ 14%] Building C object src/common/generic/CMakeFiles/poke_common_sys.dir/tools.c.o
+[ 18%] Building ASM object src/gf/asm/poke_lvl1/CMakeFiles/poke_gf_poke_lvl1.dir/fp2.S.o
+[ 22%] Building C object src/precomp/ref/poke_lvl1/CMakeFiles/poke_precomp_poke_lvl1.dir/endomorphism_action.c.o
+[ 22%] Building C object src/precomp/ref/poke_lvl1/CMakeFiles/poke_precomp_poke_lvl1.dir/klpt_constants.c.o
+[ 22%] Building C object src/gf/asm/poke_lvl1/CMakeFiles/poke_gf_poke_lvl1.dir/constants.c.o
+[ 22%] Linking C static library libpoke_intbig_generic.a
+[ 25%] Building C object src/precomp/ref/poke_lvl1/CMakeFiles/poke_precomp_poke_lvl1.dir/quaternion_data.c.o
+[ 29%] Building C object src/gf/asm/poke_lvl1/CMakeFiles/poke_gf_poke_lvl1.dir/__/fp_exp.c.o
+[ 29%] Building C object src/gf/asm/poke_lvl1/CMakeFiles/poke_gf_poke_lvl1.dir/__/__/ref/gfx/fp.c.o
+[ 29%] Linking C static library libpoke_precomp_poke_lvl1.a
+[ 29%] Built target poke_intbig_generic
+[ 33%] Building C object src/gf/asm/poke_lvl1/CMakeFiles/poke_gf_poke_lvl1.dir/__/__/ref/gfx/fp2.c.o
+[ 33%] Building C object src/gf/asm/poke_lvl1/CMakeFiles/poke_gf_poke_lvl1.dir/__/__/ref/gfx/mp.c.o
+[ 33%] Built target poke_precomp_poke_lvl1
+[ 33%] Building C object src/quaternion/ref/generic/CMakeFiles/poke_quaternion_generic.dir/algebra.c.o
+[ 37%] Building C object src/quaternion/ref/generic/CMakeFiles/poke_quaternion_generic.dir/ideal.c.o
+[ 37%] Building C object src/quaternion/ref/generic/CMakeFiles/poke_quaternion_generic.dir/dim4.c.o
+[ 40%] Building C object src/quaternion/ref/generic/CMakeFiles/poke_quaternion_generic.dir/dim2.c.o
+[ 40%] Building C object src/quaternion/ref/generic/CMakeFiles/poke_quaternion_generic.dir/integers.c.o
+[ 44%] Building C object src/quaternion/ref/generic/CMakeFiles/poke_quaternion_generic.dir/lattice.c.o
+[ 44%] Building C object src/quaternion/ref/generic/CMakeFiles/poke_quaternion_generic.dir/finit.c.o
+[ 48%] Building C object src/quaternion/ref/generic/CMakeFiles/poke_quaternion_generic.dir/printer.c.o
+[ 51%] Linking C static library libpoke_gf_poke_lvl1.a
+[ 51%] Built target poke_gf_poke_lvl1
+[ 51%] Building C object src/quaternion/ref/generic/CMakeFiles/poke_quaternion_generic.dir/lll.c.o
+[ 55%] Building C object src/quaternion/ref/generic/CMakeFiles/poke_quaternion_generic.dir/matkermod.c.o
+[ 59%] Building C object src/ec/ref/poke_lvl1/CMakeFiles/poke_ec_poke_lvl1.dir/__/ecx/kps.c.o
+[ 59%] Building C object src/ec/ref/poke_lvl1/CMakeFiles/poke_ec_poke_lvl1.dir/__/poke_ecx/ec.c.o
+[ 62%] Building C object src/ec/ref/poke_lvl1/CMakeFiles/poke_ec_poke_lvl1.dir/__/ecx/xisog.c.o
+[ 62%] Building C object src/ec/ref/poke_lvl1/CMakeFiles/poke_ec_poke_lvl1.dir/__/ecx/xeval.c.o
+[ 66%] Building C object src/ec/ref/poke_lvl1/CMakeFiles/poke_ec_poke_lvl1.dir/__/ecx/isog_chains.c.o
+[ 66%] Building C object src/ec/ref/poke_lvl1/CMakeFiles/poke_ec_poke_lvl1.dir/__/poke_ecx/basis.c.o
+[ 66%] Linking C static library libpoke_quaternion_generic.a
+[ 70%] Building C object src/ec/ref/poke_lvl1/CMakeFiles/poke_ec_poke_lvl1.dir/__/poke_ecx/biextension.c.o
+[ 70%] Built target poke_quaternion_generic
+[ 70%] Building C object src/ec/ref/poke_lvl1/CMakeFiles/poke_ec_poke_lvl1.dir/__/poke_ecx/biextension35_batched.c.o
+[ 74%] Building C object src/ec/ref/poke_lvl1/CMakeFiles/poke_ec_poke_lvl1.dir/__/poke_ecx/profile.c.o
+[ 77%] Building C object src/klpt/ref/poke_lvl1/CMakeFiles/poke_klpt_poke_lvl1.dir/__/klptx/tools.c.o
+[ 77%] Linking C static library libpoke_klpt_poke_lvl1.a
+[ 77%] Built target poke_klpt_poke_lvl1
+[ 77%] Linking C static library libpoke_ec_poke_lvl1.a
+[ 77%] Built target poke_ec_poke_lvl1
+[ 81%] Building C object src/id2iso/ref/poke_lvl1/CMakeFiles/poke_id2iso_poke_lvl1.dir/__/id2isox/id2iso.c.o
+[ 85%] Building C object src/hd/ref/poke_lvl1/CMakeFiles/poke_hd_poke_lvl1.dir/__/hdx/hd.c.o
+[ 85%] Building C object src/hd/ref/poke_lvl1/CMakeFiles/poke_hd_poke_lvl1.dir/__/hdx/theta_structure.c.o
+[ 88%] Building C object src/hd/ref/poke_lvl1/CMakeFiles/poke_hd_poke_lvl1.dir/__/hdx/theta_isogenies.c.o
+[ 88%] Linking C static library libpoke_id2iso_poke_lvl1.a
+[ 88%] Built target poke_id2iso_poke_lvl1
+[ 92%] Linking C static library libpoke_common_sys.a
+[ 92%] Linking C static library libpoke_hd_poke_lvl1.a
+[ 92%] Built target poke_hd_poke_lvl1
+[ 92%] Built target poke_common_sys
+[ 92%] Building C object src/poke/ref/poke_lvl1/CMakeFiles/poke_poke_poke_lvl1.dir/__/pokex/poke_modified.c.o
+[ 96%] Linking C static library libpoke_poke_poke_lvl1.a
+[ 96%] Built target poke_poke_poke_lvl1
+[ 96%] Building C object src/poke/ref/poke_lvl1/test/CMakeFiles/poke-test_poke_lvl1.dir/__/__/pokex/test/poke-test.c.o
+[100%] Linking C executable poke-test_poke_lvl1
+[100%] Built target poke-test_poke_lvl1
+[  0%] Building C object src/precomp/ref/poke_lvl3/CMakeFiles/poke_precomp_poke_lvl3.dir/gf_constants.c.o
+[  3%] Building C object src/precomp/ref/poke_lvl3/CMakeFiles/poke_precomp_poke_lvl3.dir/torsion_constants.c.o
+[  3%] Building C object src/precomp/ref/poke_lvl3/CMakeFiles/poke_precomp_poke_lvl3.dir/endomorphism_action.c.o
+[  3%] Building ASM object src/gf/asm/poke_lvl3/CMakeFiles/poke_gf_poke_lvl3.dir/fp.S.o
+[  7%] Built target poke_intbig_generic
+[ 17%] Built target poke_common_sys
+[ 21%] Building C object src/precomp/ref/poke_lvl3/CMakeFiles/poke_precomp_poke_lvl3.dir/klpt_constants.c.o
+[ 39%] Built target poke_quaternion_generic
+[ 39%] Building C object src/precomp/ref/poke_lvl3/CMakeFiles/poke_precomp_poke_lvl3.dir/quaternion_data.c.o
+[ 42%] Building ASM object src/gf/asm/poke_lvl3/CMakeFiles/poke_gf_poke_lvl3.dir/fp2.S.o
+[ 42%] Building C object src/gf/asm/poke_lvl3/CMakeFiles/poke_gf_poke_lvl3.dir/constants.c.o
+[ 42%] Building C object src/klpt/ref/poke_lvl3/CMakeFiles/poke_klpt_poke_lvl3.dir/__/klptx/tools.c.o
+[ 46%] Building C object src/gf/asm/poke_lvl3/CMakeFiles/poke_gf_poke_lvl3.dir/__/__/ref/gfx/fp.c.o
+[ 46%] Building C object src/gf/asm/poke_lvl3/CMakeFiles/poke_gf_poke_lvl3.dir/__/fp_exp.c.o
+[ 50%] Building C object src/gf/asm/poke_lvl3/CMakeFiles/poke_gf_poke_lvl3.dir/__/__/ref/gfx/fp2.c.o
+[ 53%] Linking C static library libpoke_precomp_poke_lvl3.a
+[ 53%] Building C object src/gf/asm/poke_lvl3/CMakeFiles/poke_gf_poke_lvl3.dir/__/__/ref/gfx/mp.c.o
+[ 57%] Built target poke_precomp_poke_lvl3
+[ 60%] Linking C static library libpoke_klpt_poke_lvl3.a
+[ 60%] Built target poke_klpt_poke_lvl3
+[ 64%] Linking C static library libpoke_gf_poke_lvl3.a
+[ 64%] Built target poke_gf_poke_lvl3
+[ 67%] Building C object src/ec/ref/poke_lvl3/CMakeFiles/poke_ec_poke_lvl3.dir/__/poke_ecx/ec.c.o
+[ 67%] Building C object src/ec/ref/poke_lvl3/CMakeFiles/poke_ec_poke_lvl3.dir/__/ecx/kps.c.o
+[ 71%] Building C object src/ec/ref/poke_lvl3/CMakeFiles/poke_ec_poke_lvl3.dir/__/ecx/xisog.c.o
+[ 71%] Building C object src/ec/ref/poke_lvl3/CMakeFiles/poke_ec_poke_lvl3.dir/__/ecx/xeval.c.o
+[ 75%] Building C object src/ec/ref/poke_lvl3/CMakeFiles/poke_ec_poke_lvl3.dir/__/ecx/isog_chains.c.o
+[ 75%] Building C object src/ec/ref/poke_lvl3/CMakeFiles/poke_ec_poke_lvl3.dir/__/poke_ecx/basis.c.o
+[ 75%] Building C object src/ec/ref/poke_lvl3/CMakeFiles/poke_ec_poke_lvl3.dir/__/poke_ecx/biextension.c.o
+[ 78%] Building C object src/ec/ref/poke_lvl3/CMakeFiles/poke_ec_poke_lvl3.dir/__/poke_ecx/biextension35_batched.c.o
+[ 78%] Building C object src/ec/ref/poke_lvl3/CMakeFiles/poke_ec_poke_lvl3.dir/__/poke_ecx/profile.c.o
+[ 82%] Linking C static library libpoke_ec_poke_lvl3.a
+[ 82%] Built target poke_ec_poke_lvl3
+[ 85%] Building C object src/hd/ref/poke_lvl3/CMakeFiles/poke_hd_poke_lvl3.dir/__/hdx/hd.c.o
+[ 89%] Building C object src/hd/ref/poke_lvl3/CMakeFiles/poke_hd_poke_lvl3.dir/__/hdx/theta_structure.c.o
+[ 89%] Building C object src/id2iso/ref/poke_lvl3/CMakeFiles/poke_id2iso_poke_lvl3.dir/__/id2isox/id2iso.c.o
+[ 92%] Building C object src/hd/ref/poke_lvl3/CMakeFiles/poke_hd_poke_lvl3.dir/__/hdx/theta_isogenies.c.o
+[ 92%] Linking C static library libpoke_id2iso_poke_lvl3.a
+[ 92%] Built target poke_id2iso_poke_lvl3
+[ 92%] Linking C static library libpoke_hd_poke_lvl3.a
+[ 92%] Built target poke_hd_poke_lvl3
+[ 92%] Building C object src/poke/ref/poke_lvl3/CMakeFiles/poke_poke_poke_lvl3.dir/__/pokex/poke_modified.c.o
+[ 96%] Linking C static library libpoke_poke_poke_lvl3.a
+[ 96%] Built target poke_poke_poke_lvl3
+[ 96%] Building C object src/poke/ref/poke_lvl3/test/CMakeFiles/poke-test_poke_lvl3.dir/__/__/pokex/test/poke-test.c.o
+[100%] Linking C executable poke-test_poke_lvl3
+[100%] Built target poke-test_poke_lvl3
+[  3%] Building C object src/precomp/ref/poke_lvl5/CMakeFiles/poke_precomp_poke_lvl5.dir/gf_constants.c.o
+[  3%] Building C object src/precomp/ref/poke_lvl5/CMakeFiles/poke_precomp_poke_lvl5.dir/torsion_constants.c.o
+[  7%] Built target poke_intbig_generic
+[ 11%] Building C object src/precomp/ref/poke_lvl5/CMakeFiles/poke_precomp_poke_lvl5.dir/endomorphism_action.c.o
+[ 11%] Building ASM object src/gf/asm/poke_lvl5/CMakeFiles/poke_gf_poke_lvl5.dir/fp.S.o
+[ 23%] Built target poke_common_sys
+[ 23%] Building C object src/precomp/ref/poke_lvl5/CMakeFiles/poke_precomp_poke_lvl5.dir/klpt_constants.c.o
+[ 42%] Built target poke_quaternion_generic
+[ 42%] Building C object src/precomp/ref/poke_lvl5/CMakeFiles/poke_precomp_poke_lvl5.dir/quaternion_data.c.o
+[ 42%] Building C object src/klpt/ref/poke_lvl5/CMakeFiles/poke_klpt_poke_lvl5.dir/__/klptx/tools.c.o
+[ 46%] Building C object src/gf/asm/poke_lvl5/CMakeFiles/poke_gf_poke_lvl5.dir/constants.c.o
+[ 46%] Building ASM object src/gf/asm/poke_lvl5/CMakeFiles/poke_gf_poke_lvl5.dir/fp2.S.o
+[ 46%] Building C object src/gf/asm/poke_lvl5/CMakeFiles/poke_gf_poke_lvl5.dir/__/fp_exp.c.o
+[ 50%] Linking C static library libpoke_precomp_poke_lvl5.a
+[ 53%] Building C object src/gf/asm/poke_lvl5/CMakeFiles/poke_gf_poke_lvl5.dir/__/__/ref/gfx/fp.c.o
+[ 53%] Building C object src/gf/asm/poke_lvl5/CMakeFiles/poke_gf_poke_lvl5.dir/__/__/ref/gfx/fp2.c.o
+[ 57%] Building C object src/gf/asm/poke_lvl5/CMakeFiles/poke_gf_poke_lvl5.dir/__/__/ref/gfx/mp.c.o
+[ 57%] Built target poke_precomp_poke_lvl5
+[ 61%] Linking C static library libpoke_klpt_poke_lvl5.a
+[ 61%] Built target poke_klpt_poke_lvl5
+[ 61%] Linking C static library libpoke_gf_poke_lvl5.a
+[ 61%] Built target poke_gf_poke_lvl5
+[ 61%] Building C object src/ec/ref/poke_lvl5/CMakeFiles/poke_ec_poke_lvl5.dir/__/poke_ecx/ec.c.o
+[ 65%] Building C object src/ec/ref/poke_lvl5/CMakeFiles/poke_ec_poke_lvl5.dir/__/ecx/kps.c.o
+[ 65%] Building C object src/ec/ref/poke_lvl5/CMakeFiles/poke_ec_poke_lvl5.dir/__/ecx/xisog.c.o
+[ 69%] Building C object src/ec/ref/poke_lvl5/CMakeFiles/poke_ec_poke_lvl5.dir/__/ecx/xeval.c.o
+[ 73%] Building C object src/ec/ref/poke_lvl5/CMakeFiles/poke_ec_poke_lvl5.dir/__/poke_ecx/basis.c.o
+[ 73%] Building C object src/ec/ref/poke_lvl5/CMakeFiles/poke_ec_poke_lvl5.dir/__/ecx/isog_chains.c.o
+[ 73%] Building C object src/ec/ref/poke_lvl5/CMakeFiles/poke_ec_poke_lvl5.dir/__/poke_ecx/biextension.c.o
+[ 76%] Building C object src/ec/ref/poke_lvl5/CMakeFiles/poke_ec_poke_lvl5.dir/__/poke_ecx/biextension35_batched.c.o
+[ 76%] Building C object src/ec/ref/poke_lvl5/CMakeFiles/poke_ec_poke_lvl5.dir/__/poke_ecx/profile.c.o
+[ 80%] Linking C static library libpoke_ec_poke_lvl5.a
+[ 80%] Built target poke_ec_poke_lvl5
+[ 84%] Building C object src/hd/ref/poke_lvl5/CMakeFiles/poke_hd_poke_lvl5.dir/__/hdx/hd.c.o
+[ 88%] Building C object src/id2iso/ref/poke_lvl5/CMakeFiles/poke_id2iso_poke_lvl5.dir/__/id2isox/id2iso.c.o
+[ 88%] Building C object src/hd/ref/poke_lvl5/CMakeFiles/poke_hd_poke_lvl5.dir/__/hdx/theta_structure.c.o
+[ 92%] Building C object src/hd/ref/poke_lvl5/CMakeFiles/poke_hd_poke_lvl5.dir/__/hdx/theta_isogenies.c.o
+[ 92%] Linking C static library libpoke_id2iso_poke_lvl5.a
+[ 92%] Built target poke_id2iso_poke_lvl5
+[ 92%] Linking C static library libpoke_hd_poke_lvl5.a
+[ 92%] Built target poke_hd_poke_lvl5
+[ 92%] Building C object src/poke/ref/poke_lvl5/CMakeFiles/poke_poke_poke_lvl5.dir/__/pokex/poke_modified.c.o
+[ 96%] Linking C static library libpoke_poke_poke_lvl5.a
+[ 96%] Built target poke_poke_poke_lvl5
+[ 96%] Building C object src/poke/ref/poke_lvl5/test/CMakeFiles/poke-test_poke_lvl5.dir/__/__/pokex/test/poke-test.c.o
+[100%] Linking C executable poke-test_poke_lvl5
+[100%] Built target poke-test_poke_lvl5

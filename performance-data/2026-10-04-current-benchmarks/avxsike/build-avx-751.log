@@ -1,0 +1,66 @@
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c: In function ‘xTPL_1x2x2x2w’:
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1449:3: warning: ‘vec_blend_4x2w’ accessing 960 bytes in a region of size 512 [-Wstringop-overflow=]
+ 1449 |   vec_blend_4x2w(t3, t2, t1, 0x0F);       //  t3 = (X+Z)^2            | 4XZ                 [2p]
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1449:3: note: referencing argument 1 of type ‘__m512i[15]’
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1449:3: warning: ‘vec_blend_4x2w’ reading 960 bytes from a region of size 512 [-Wstringop-overread]
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1449:3: note: referencing argument 2 of type ‘const __m512i[15]’
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1449:3: warning: ‘vec_blend_4x2w’ reading 960 bytes from a region of size 512 [-Wstringop-overread]
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1449:3: note: referencing argument 3 of type ‘const __m512i[15]’
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1275:13: note: in a call to function ‘vec_blend_4x2w’
+ 1275 | static void vec_blend_4x2w(vfelm_t r, const vfelm_t a, const vfelm_t b, const __mmask8 mask)
+      |             ^~~~~~~~~~~~~~
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1456:3: warning: ‘vec_blend_4x2w’ accessing 960 bytes in a region of size 512 [-Wstringop-overflow=]
+ 1456 |   vec_blend_4x2w(t2, t3, t1, 0x0F);       //  t2 = 2(X+Z)^2           | 4X^2                [2p]
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1456:3: note: referencing argument 1 of type ‘__m512i[15]’
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1456:3: warning: ‘vec_blend_4x2w’ reading 960 bytes from a region of size 512 [-Wstringop-overread]
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1456:3: note: referencing argument 2 of type ‘const __m512i[15]’
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1456:3: warning: ‘vec_blend_4x2w’ reading 960 bytes from a region of size 512 [-Wstringop-overread]
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1456:3: note: referencing argument 3 of type ‘const __m512i[15]’
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1275:13: note: in a call to function ‘vec_blend_4x2w’
+ 1275 | static void vec_blend_4x2w(vfelm_t r, const vfelm_t a, const vfelm_t b, const __mmask8 mask)
+      |             ^~~~~~~~~~~~~~
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c: In function ‘get_3_isog_1x2x2x2w’:
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1586:3: warning: ‘vec_blend_4x2w’ accessing 960 bytes in a region of size 512 [-Wstringop-overflow=]
+ 1586 |   vec_blend_4x2w(t3, t1, P, 0x0F);      //          t3 = 2X                 | Z             [2p]
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1586:3: note: referencing argument 1 of type ‘__m512i[15]’
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1586:3: warning: ‘vec_blend_4x2w’ reading 960 bytes from a region of size 512 [-Wstringop-overread]
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1586:3: note: referencing argument 2 of type ‘const __m512i[15]’
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1586:3: note: referencing argument 3 of type ‘const __m512i[15]’
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1275:13: note: in a call to function ‘vec_blend_4x2w’
+ 1275 | static void vec_blend_4x2w(vfelm_t r, const vfelm_t a, const vfelm_t b, const __mmask8 mask)
+      |             ^~~~~~~~~~~~~~
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1588:3: warning: ‘vec_blend_4x2w’ accessing 960 bytes in a region of size 512 [-Wstringop-overflow=]
+ 1588 |   vec_blend_4x2w(t1, t3, t1, 0x0F);     //          t1 = 4X^2               | -4XZ          [2p]
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1588:3: note: referencing argument 1 of type ‘__m512i[15]’
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1588:3: warning: ‘vec_blend_4x2w’ reading 960 bytes from a region of size 512 [-Wstringop-overread]
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1588:3: note: referencing argument 2 of type ‘const __m512i[15]’
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1588:3: warning: ‘vec_blend_4x2w’ reading 960 bytes from a region of size 512 [-Wstringop-overread]
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1588:3: note: referencing argument 3 of type ‘const __m512i[15]’
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1275:13: note: in a call to function ‘vec_blend_4x2w’
+ 1275 | static void vec_blend_4x2w(vfelm_t r, const vfelm_t a, const vfelm_t b, const __mmask8 mask)
+      |             ^~~~~~~~~~~~~~
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1596:3: warning: ‘vec_blend_4x2w’ accessing 960 bytes in a region of size 512 [-Wstringop-overflow=]
+ 1596 |   vec_blend_4x2w(t5, t5, t3, 0x0F);     //         !t5 = 8X^2+8XZ           | 4X^2          [2p]
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1596:3: note: referencing argument 1 of type ‘__m512i[15]’
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1596:3: warning: ‘vec_blend_4x2w’ reading 960 bytes from a region of size 512 [-Wstringop-overread]
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1596:3: note: referencing argument 2 of type ‘const __m512i[15]’
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1596:3: warning: ‘vec_blend_4x2w’ reading 960 bytes from a region of size 512 [-Wstringop-overread]
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1596:3: note: referencing argument 3 of type ‘const __m512i[15]’
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1275:13: note: in a call to function ‘vec_blend_4x2w’
+ 1275 | static void vec_blend_4x2w(vfelm_t r, const vfelm_t a, const vfelm_t b, const __mmask8 mask)
+      |             ^~~~~~~~~~~~~~
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c: In function ‘eval_4_isog_1x2x2x2w’:
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1645:3: warning: ‘vec_blend_4x2w’ accessing 960 bytes in a region of size 512 [-Wstringop-overflow=]
+ 1645 |   vec_blend_4x2w(t2, coeff[2], coeff[0], 0x0F);   // t2 = cf2         | cf0                   [2p]
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1645:3: note: referencing argument 1 of type ‘__m512i[15]’
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1645:3: note: referencing argument 2 of type ‘const __m512i[15]’
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1645:3: note: referencing argument 3 of type ‘const __m512i[15]’
+/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/avxsike/source/avxsike-41b537440f90ac2cc3d3d672734cf82e2fdeaf57/AVXSIKE-LL/SIKEp751/src/curve.c:1275:13: note: in a call to function ‘vec_blend_4x2w’
+ 1275 | static void vec_blend_4x2w(vfelm_t r, const vfelm_t a, const vfelm_t b, const __mmask8 mask)
+      |             ^~~~~~~~~~~~~~

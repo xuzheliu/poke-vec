@@ -1,0 +1,17 @@
+{
+  "finished": "2026-10-04T06:07:00.145415-07:00",
+  "controls_after": {
+    "/sys/devices/system/cpu/cpufreq/boost": "0",
+    "/sys/devices/system/cpu/smt/active": "0",
+    "/sys/devices/system/cpu/cpu7/cpufreq/scaling_min_freq": "2992921",
+    "/sys/devices/system/cpu/cpu7/cpufreq/scaling_available_governors": "performance powersave",
+    "/sys/devices/system/cpu/cpu7/cpufreq/scaling_governor": "powersave",
+    "/sys/devices/system/cpu/cpu7/cpufreq/scaling_cur_freq": "3833281",
+    "/sys/devices/system/cpu/cpu7/cpufreq/scaling_setspeed": "<unsupported>",
+    "/sys/devices/system/cpu/cpu7/cpufreq/scaling_max_freq": "5582301",
+    "/sys/devices/system/cpu/cpu7/cpufreq/scaling_driver": "amd-pstate-epp"
+  },
+  "sources_unchanged": true,
+  "binaries_unchanged": true,
+  "invocations": 222
+}

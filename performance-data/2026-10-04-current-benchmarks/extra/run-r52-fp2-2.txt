@@ -1,0 +1,24 @@
+fp2 interface benchmark
+  loops: outer=21 inner=10000
+  units: cycles
+  note: vector fp2 mul/sqr rows accept lazy inputs below 8p and return below 2p.
+  note: 2x4x1 rows use one fp8_52 with active lanes 0/2/4/6.
+
+  fp2_add             add call median=    61.39 avg=    61.52 cycles | fp2 median=    61.39 avg=    61.52 | checksum=dc6c1bb84a71aeff
+  fp2_sub             sub call median=    55.09 avg=    55.43 cycles | fp2 median=    55.09 avg=    55.43 | checksum=a965a9f8e247d325
+  fp2_mul             mul call median=   686.00 avg=   686.06 cycles | fp2 median=   686.00 avg=   686.06 | checksum=5cafcad83d905d14
+  fp2_sqr             sqr call median=   454.29 avg=   454.38 cycles | fp2 median=   454.29 avg=   454.38 | checksum=94ebbfcfee92514f
+  fp2_add_8x1x1w      add call median=    81.96 avg=    81.87 cycles | fp2 median=    10.25 avg=    10.23 | checksum=c863cd65d171b761
+  fp2_sub_8x1x1w      sub call median=    83.82 avg=    83.91 cycles | fp2 median=    10.48 avg=    10.49 | checksum=908cf6de7e33068e
+  fp2_mul_8x1x1w      mul call median=   721.42 avg=   721.65 cycles | fp2 median=    90.18 avg=    90.21 | checksum=bed96889f05d79f5
+  fp2_mul_8x1x1w_2rdc mul call median=  1153.88 avg=  1154.16 cycles | fp2 median=   144.23 avg=   144.27 | checksum=bed96889f05d79f5
+  fp2_sqr_8x1x1w      sqr call median=   572.96 avg=   572.42 cycles | fp2 median=    71.62 avg=    71.55 | checksum=594f7d4b798b8a9e
+  fp2_mul_4x2x1w      mul call median=   400.81 avg=   400.94 cycles | fp2 median=   100.20 avg=   100.24 | checksum=a8633d60ce371b4a
+  fp2_mul_4x2x1w_1rdc mul call median=   720.67 avg=   720.77 cycles | fp2 median=   180.17 avg=   180.19 | checksum=a8633d60ce371b4a
+  fp2_sqr_4x2x1w      sqr call median=   321.74 avg=   321.56 cycles | fp2 median=    80.43 avg=    80.39 | checksum=0ee68f96f4951d52
+  fp2_add_2x4x1w      add call median=    77.90 avg=    77.83 cycles | fp2 median=    38.95 avg=    38.91 | checksum=66a67fda4cd339e0
+  fp2_sub_2x4x1w      sub call median=    85.31 avg=    85.43 cycles | fp2 median=    42.66 avg=    42.71 | checksum=556be3fc90988e36
+  fp2_mul_2x4x1w      mul call median=   364.52 avg=   364.69 cycles | fp2 median=   182.26 avg=   182.35 | checksum=5f320c5f107ffe64
+  fp2_sqr_2x4x1w      sqr call median=   383.90 avg=   383.95 cycles | fp2 median=   191.95 avg=   191.98 | checksum=777a76b62066826c
+  fp2_mul_2x2x2w      mul call median=   429.99 avg=   430.08 cycles | fp2 median=   215.00 avg=   215.04 | checksum=3edb31ba8fd09136
+  fp2_sqr_2x2x2w      sqr call median=   328.83 avg=   328.87 cycles | fp2 median=   164.41 avg=   164.44 | checksum=f5601455c9d4cb53

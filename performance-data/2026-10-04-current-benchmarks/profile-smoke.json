@@ -1,0 +1,41 @@
+[
+  {
+    "tag": "C",
+    "command": [
+      "ctest",
+      "--test-dir",
+      "performance-data/2026-10-04-current-benchmarks/builds/profile-C",
+      "--output-on-failure",
+      "-R",
+      "^poke-component-profile_poke_lvl[135]$"
+    ],
+    "returncode": 0,
+    "log": "build-evidence/profile-smoke-C.log"
+  },
+  {
+    "tag": "ASM",
+    "command": [
+      "ctest",
+      "--test-dir",
+      "performance-data/2026-10-04-current-benchmarks/builds/profile-ASM",
+      "--output-on-failure",
+      "-R",
+      "^poke-component-profile_poke_lvl[135]$"
+    ],
+    "returncode": 0,
+    "log": "build-evidence/profile-smoke-ASM.log"
+  },
+  {
+    "tag": "Vector",
+    "command": [
+      "ctest",
+      "--test-dir",
+      "performance-data/2026-10-04-current-benchmarks/builds/profile-Vector",
+      "--output-on-failure",
+      "-R",
+      "^poke-component-profile_poke_lvl[135]$"
+    ],
+    "returncode": 0,
+    "log": "build-evidence/profile-smoke-Vector.log"
+  }
+]

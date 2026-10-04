@@ -1,0 +1,10 @@
+
+=== curve benchmark: ladder3pt ===
+ladder3pt vector bench: fixture=E0 BASIS_THREE, bits=704
+outer=21 inner=10 units=cycles
+  case                    outs   median_total      avg_total     median/out        avg/out       vs_ref           checksum
+  ec_ladder3pt_1x            1     6765637.80     6765646.12     6765637.80     6765646.12         1.00x   e428fd56caf270b6
+  ec_ladder3pt_2calls        2    13529349.00    13530899.94     6764674.50     6765449.97         1.00x   16399db9f78c1236
+  ladder3pt_2x4x1x1w         2     2578364.60     2578013.91     1289182.30     1289006.96         5.25x   837aec7995eca1ac
+
+CURVE_BENCH_STATUS=PASS

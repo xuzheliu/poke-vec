@@ -789,8 +789,8 @@ validate_expected_stages(poke_component_profile_op_t operation,
 #if POKE_COMPONENT_PROFILE_LVL1
         { 1, 1, 1, 1, 1, 6, 4, 3, 0 },
 #else
-        /* KeyGen uses two three-call xMUL batches and two other xMUL calls. */
-        { 1, 1, 1, 1, 1, 6, 8, 3, 0 },
+        /* KeyGen uses two eight-lane batches and one torsion-check xMUL. */
+        { 1, 1, 1, 1, 1, 6, 3, 3, 0 },
 #endif
         { 0, 2, 0, 0, 0, 1, 2, 1, 1 },
         { 0, 0, 1, 1, 1, 5, 4, 2, 1 }

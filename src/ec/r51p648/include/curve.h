@@ -152,6 +152,9 @@ void xADD_8x1x1x1w(vpoint_proj_t *P,const vpoint_proj_t *Q,const vfp2_t *XPQ, co
 /* A=0, carried coordinates <2p in/out; P and Q may alias. */
 void xDBL_E0_8x1x1x1w(const vpoint_proj_t *P, vpoint_proj_t *Q);
 void xDBL_8x1x1x1w(const vpoint_proj_t *P, vpoint_proj_t *Q, const vfp2_t *A24plus, const vfp2_t *C24);
+/* Eight independent projective ladders. Carried coordinates/constants <2p;
+ * outputs <2p, Q == P supported. kbits is public and clamped to 64*NWORDS_ORDER.
+ * A24plus/C24 represent (A+2C:4C); no affine normalization is performed. */
 void xMUL_8x1x1x1w(ec_point_51t Q[8],
                    const ec_point_51t P[8],
                    const digit_t k[8][NWORDS_ORDER],

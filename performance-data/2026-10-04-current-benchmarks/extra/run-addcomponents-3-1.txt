@@ -1,0 +1,5 @@
+SQIsign-on-ARM schedule correctness PASS backend=r51p648
+sqisign ADDComponents paired median backend=r51p648 fixture=E0_even_basis lanes=4 shared_Q=1 boundary=packed_Jacobian_P_Q_A->packed_U_V_W field=4x2x1w mul_calls=11 sqr_calls=5 poke=9131.28 alg11=9156.22 paired_alg11_over_poke=1.00280 pairs=2001 inner=64 units=cycles order=AB/BA warmup_pairs=4 includes=kernel_reductions excludes=input_pack
+sqisign ADDComponents paired median backend=r51p648 fixture=nonzero_A lanes=4 shared_Q=1 boundary=packed_Jacobian_P_Q_A->packed_U_V_W field=4x2x1w mul_calls=11 sqr_calls=5 poke=9131.28 alg11=9156.81 paired_alg11_over_poke=1.00280 pairs=2001 inner=64 units=cycles order=AB/BA warmup_pairs=4 includes=kernel_reductions excludes=input_pack
+sqisign ADDComponents paired median backend=r51p648 fixture=mixed_E0_nonzero_A lanes=4 shared_Q=1 boundary=packed_Jacobian_P_Q_A->packed_U_V_W field=4x2x1w mul_calls=11 sqr_calls=5 poke=9131.88 alg11=9156.81 paired_alg11_over_poke=1.00280 pairs=2001 inner=64 units=cycles order=AB/BA warmup_pairs=4 includes=kernel_reductions excludes=input_pack
+sink=0

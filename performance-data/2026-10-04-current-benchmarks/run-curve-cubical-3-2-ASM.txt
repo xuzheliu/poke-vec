@@ -1,0 +1,17 @@
+
+=== curve benchmark: cubical ===
+cubical ladder bench: prod_weil_dlog35 fixture, one measured batch = 5 Weil pairs = 10 logical THREE_FIVE_pF ladders, bitlen=448
+outer=21 inner=10 units=cycles
+per_2x_bit is one production Weil pair per scalar bit; per_ladder_bit is one logical ladder per scalar bit
+cladder2x_direct uses the direct biextension_vec.c loop over fp2_*_2x4x1w and A24.x; cladder2x uses the curve.c packed-state path and curve.A
+cladder4x uses the first 2 Weil pairs as 4 directed ladder jobs and is normalized per logical ladder
+cladder8x uses the first 4 Weil pairs as 8 directed ladder jobs and is normalized per logical ladder
+  ref_biext_2x       batch_median= 55855934.00 per_2x= 11171186.80 per_2x_bit=  24935.68 per_ladder=  5585593.40 per_ladder_bit=  12467.84 avg_per_2x= 11172406.46 avg_per_ladder=  5586203.23 cycles speedup= 1.000x checksum=e60a53f7796df9a6
+  cladder2x          batch_median=  9874569.80 per_2x=  1974913.96 per_2x_bit=   4408.29 per_ladder=   987456.98 per_ladder_bit=   2204.15 avg_per_2x=  1974193.91 avg_per_ladder=   987096.96 cycles speedup= 5.657x checksum=b6b6b01fecbdb736
+  cladder2x_direct   batch_median= 16323302.80 per_2x=  3264660.56 per_2x_bit=   7287.19 per_ladder=  1632330.28 per_ladder_bit=   3643.59 avg_per_2x=  3265093.22 avg_per_ladder=  1632546.61 cycles speedup= 3.422x checksum=2972297321eeec4b
+  ref_biext_4x       batch_median= 22337236.00 per_ladder=  5584309.00 per_ladder_bit=  12464.98 avg_per_ladder=  5584421.78 cycles speedup= 1.000x checksum=5888c7925bf8af2a
+  cladder4x          batch_median=  3738314.60 per_ladder=   934578.65 per_ladder_bit=   2086.11 avg_per_ladder=   934773.94 cycles speedup= 5.975x checksum=a94e29cdaeb89736
+  ref_biext_8x       batch_median= 44680620.40 per_ladder=  5585077.55 per_ladder_bit=  12466.69 avg_per_ladder=  5585422.42 cycles speedup= 1.000x checksum=4c5209924d0c2a45
+  cladder8x          batch_median=  6598206.00 per_ladder=   824775.75 per_ladder_bit=   1841.02 avg_per_ladder=   824894.18 cycles speedup= 6.772x checksum=66b9f56881bf2e9f
+
+CURVE_BENCH_STATUS=PASS

@@ -1,0 +1,10 @@
+
+=== curve benchmark: vec3isog ===
+vec3isog bench: fixture=E0 3^e chain, eval_points=6, e=243
+outer=21 inner=10 units=cycles
+timings include per-iteration input copies so each call starts from the same fixture
+  ec_eval_three        median= 22076457.20 avg= 22075766.69 per_point=  3679409.53 cycles speedup= 1.000x checksum=c79ce210f34b6476
+  vec_3isog            median=111213304.20 avg=111211005.92 per_point= 18535550.70 cycles speedup= 0.199x checksum=2497834b6a9e5f54
+  vec_3isog_strategy   median=  6011440.40 avg=  6014470.81 per_point=  1001906.73 cycles speedup= 3.672x checksum=6006dc89599b6754
+
+CURVE_BENCH_STATUS=PASS

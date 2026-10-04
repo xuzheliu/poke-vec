@@ -1,0 +1,39 @@
+[  5%] Built target poke_intbig_generic
+[ 22%] Built target poke_gf_poke_lvl1
+[ 33%] Built target poke_precomp_poke_lvl1
+[ 38%] Built target poke_common_sys
+[ 55%] Built target poke_quaternion_generic
+[ 77%] Built target poke_ec_poke_lvl1
+[ 77%] Built target poke_klpt_poke_lvl1
+[ 83%] Built target poke_id2iso_poke_lvl1
+[ 94%] Built target poke_hd_poke_lvl1
+[ 94%] Built target poke_poke_poke_lvl1
+[100%] Building C object src/poke/r51p431/test/CMakeFiles/poke-component-profile_poke_lvl1.dir/__/__/ref/pokex/test/poke-component-profile.c.o
+[100%] Linking C executable poke-component-profile_poke_lvl1
+[100%] Built target poke-component-profile_poke_lvl1
+[  5%] Built target poke_intbig_generic
+[ 15%] Built target poke_precomp_poke_lvl3
+[ 20%] Built target poke_common_sys
+[ 35%] Built target poke_quaternion_generic
+[ 50%] Built target poke_gf_poke_lvl3
+[ 55%] Built target poke_klpt_poke_lvl3
+[ 75%] Built target poke_ec_poke_lvl3
+[ 80%] Built target poke_id2iso_poke_lvl3
+[ 95%] Built target poke_hd_poke_lvl3
+[100%] Built target poke_poke_poke_lvl3
+[100%] Building C object src/poke/r51p648/test/CMakeFiles/poke-component-profile_poke_lvl3.dir/__/__/ref/pokex/test/poke-component-profile.c.o
+[100%] Linking C executable poke-component-profile_poke_lvl3
+[100%] Built target poke-component-profile_poke_lvl3
+[  5%] Built target poke_intbig_generic
+[ 15%] Built target poke_precomp_poke_lvl5
+[ 31%] Built target poke_gf_poke_lvl5
+[ 36%] Built target poke_common_sys
+[ 52%] Built target poke_quaternion_generic
+[ 73%] Built target poke_ec_poke_lvl5
+[ 78%] Built target poke_klpt_poke_lvl5
+[ 78%] Built target poke_id2iso_poke_lvl5
+[ 89%] Built target poke_hd_poke_lvl5
+[ 94%] Built target poke_poke_poke_lvl5
+[100%] Building C object src/poke/r51p863/test/CMakeFiles/poke-component-profile_poke_lvl5.dir/__/__/ref/pokex/test/poke-component-profile.c.o
+[100%] Linking C executable poke-component-profile_poke_lvl5
+[100%] Built target poke-component-profile_poke_lvl5

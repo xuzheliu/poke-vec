@@ -1,0 +1,3581 @@
+{
+  "1": {
+    "kernels": {
+      "scalar_xDBLMUL_1x": {
+        "lanes": 1,
+        "median_total": 645901.2,
+        "median_per_point": 645901.2,
+        "run_medians": [
+          646220.4,
+          645506.0,
+          645901.2,
+          646554.8,
+          644814.4
+        ],
+        "checksums": [
+          "b043c612c9d43569",
+          "b043c612c9d43569",
+          "b043c612c9d43569",
+          "b043c612c9d43569",
+          "b043c612c9d43569"
+        ]
+      },
+      "scalar_xDBLMUL_2x": {
+        "lanes": 2,
+        "median_total": 1290943.6,
+        "median_per_point": 645471.8,
+        "run_medians": [
+          1293527.6,
+          1290480.0,
+          1290943.6,
+          1292843.6,
+          1289773.2
+        ],
+        "checksums": [
+          "7f4dfdefe21fd8de",
+          "7f4dfdefe21fd8de",
+          "7f4dfdefe21fd8de",
+          "7f4dfdefe21fd8de",
+          "7f4dfdefe21fd8de"
+        ]
+      },
+      "xDBLMUL_1x_4x2x1w": {
+        "lanes": 1,
+        "median_total": 356987.2,
+        "median_per_point": 356987.2,
+        "run_medians": [
+          357754.8,
+          356987.2,
+          357253.2,
+          355938.4,
+          355132.8
+        ],
+        "checksums": [
+          "46b81743fd636c49",
+          "46b81743fd636c49",
+          "46b81743fd636c49",
+          "46b81743fd636c49",
+          "46b81743fd636c49"
+        ]
+      },
+      "xDBLMUL_1x4x2x1w": {
+        "lanes": 1,
+        "median_total": 187165.2,
+        "median_per_point": 187165.2,
+        "run_medians": [
+          187393.2,
+          187066.4,
+          187165.2,
+          187309.6,
+          187112.0
+        ],
+        "checksums": [
+          "d6caeb99739eb565",
+          "d6caeb99739eb565",
+          "d6caeb99739eb565",
+          "d6caeb99739eb565",
+          "d6caeb99739eb565"
+        ]
+      },
+      "xDBLMUL_2x_4x2x1w": {
+        "lanes": 2,
+        "median_total": 580115.6,
+        "median_per_point": 290057.8,
+        "run_medians": [
+          580328.4,
+          581901.6,
+          580115.6,
+          580070.0,
+          579902.8
+        ],
+        "checksums": [
+          "bf3394ce2baccf26",
+          "bf3394ce2baccf26",
+          "bf3394ce2baccf26",
+          "bf3394ce2baccf26",
+          "bf3394ce2baccf26"
+        ]
+      },
+      "xDBLMUL_2x4x1x1w": {
+        "lanes": 2,
+        "median_total": 350527.2,
+        "median_per_point": 175263.6,
+        "run_medians": [
+          350527.2,
+          353080.8,
+          350405.6,
+          348961.6,
+          353985.2
+        ],
+        "checksums": [
+          "ec66d1f9234c7ebd",
+          "ec66d1f9234c7ebd",
+          "ec66d1f9234c7ebd",
+          "ec66d1f9234c7ebd",
+          "ec66d1f9234c7ebd"
+        ]
+      },
+      "xDBLMUL_4x_active1": {
+        "lanes": 1,
+        "median_total": 756694.0,
+        "median_per_point": 756694.0,
+        "run_medians": [
+          756830.8,
+          756694.0,
+          756306.4,
+          756412.8,
+          758122.8
+        ],
+        "checksums": [
+          "46b81743fd636c49",
+          "46b81743fd636c49",
+          "46b81743fd636c49",
+          "46b81743fd636c49",
+          "46b81743fd636c49"
+        ]
+      },
+      "xDBLMUL_4x_active2": {
+        "lanes": 2,
+        "median_total": 756724.4,
+        "median_per_point": 378362.2,
+        "run_medians": [
+          757233.6,
+          756276.0,
+          756032.8,
+          756724.4,
+          758601.6
+        ],
+        "checksums": [
+          "bf3394ce2baccf26",
+          "bf3394ce2baccf26",
+          "bf3394ce2baccf26",
+          "bf3394ce2baccf26",
+          "bf3394ce2baccf26"
+        ]
+      },
+      "xDBLMUL_4x_4x2x1w": {
+        "lanes": 4,
+        "median_total": 756785.2,
+        "median_per_point": 189196.3,
+        "run_medians": [
+          756861.2,
+          756336.8,
+          755835.2,
+          756785.2,
+          758753.6
+        ],
+        "checksums": [
+          "032a16514da59583",
+          "032a16514da59583",
+          "032a16514da59583",
+          "032a16514da59583",
+          "032a16514da59583"
+        ]
+      },
+      "xDBLMUL_4x2x1x1w": {
+        "lanes": 4,
+        "median_total": 583490.0,
+        "median_per_point": 145872.5,
+        "run_medians": [
+          584470.4,
+          581141.6,
+          583718.0,
+          581552.0,
+          583490.0
+        ],
+        "checksums": [
+          "9754b4d950576387",
+          "9754b4d950576387",
+          "9754b4d950576387",
+          "9754b4d950576387",
+          "9754b4d950576387"
+        ]
+      },
+      "xDBLMUL_6x_2+2+2": {
+        "lanes": 6,
+        "median_total": 1048754.4,
+        "median_per_point": 174792.4,
+        "run_medians": [
+          1045896.8,
+          1055214.4,
+          1048754.4,
+          1045402.8,
+          1059842.8
+        ],
+        "checksums": [
+          "e3e9d96ef2bd2967",
+          "e3e9d96ef2bd2967",
+          "e3e9d96ef2bd2967",
+          "e3e9d96ef2bd2967",
+          "e3e9d96ef2bd2967"
+        ]
+      },
+      "xDBLMUL_6x_4+2": {
+        "lanes": 6,
+        "median_total": 939246.0,
+        "median_per_point": 156541.0,
+        "run_medians": [
+          938493.6,
+          939876.8,
+          938873.6,
+          939246.0,
+          943190.4
+        ],
+        "checksums": [
+          "d79e3dd96cf2d6ae",
+          "d79e3dd96cf2d6ae",
+          "d79e3dd96cf2d6ae",
+          "d79e3dd96cf2d6ae",
+          "d79e3dd96cf2d6ae"
+        ]
+      },
+      "vec_biscalar_8x1w": {
+        "lanes": 8,
+        "median_total": 1171456.4,
+        "median_per_point": 146432.05,
+        "run_medians": [
+          1174428.0,
+          1171137.2,
+          1171456.4,
+          1171965.6,
+          1171076.4
+        ],
+        "checksums": [
+          "6e59eace356497e8",
+          "6e59eace356497e8",
+          "6e59eace356497e8",
+          "6e59eace356497e8",
+          "6e59eace356497e8"
+        ]
+      }
+    },
+    "profiles": {
+      "before": {
+        "keygen/full": {
+          "samples": 100,
+          "mean": 32849031.98,
+          "run_means": [
+            29739442.2,
+            32640341.3,
+            32569287.0,
+            34329198.1,
+            34966891.3
+          ],
+          "calls": 1.0
+        },
+        "keygen/integer_representation": {
+          "samples": 100,
+          "mean": 10480536.42,
+          "run_means": [
+            7894353.7,
+            9911880.1,
+            10177547.6,
+            11675363.2,
+            12743537.5
+          ],
+          "calls": 1.0
+        },
+        "keygen/three_isogeny_chain": {
+          "samples": 100,
+          "mean": 1840148.86,
+          "run_means": [
+            1838075.2,
+            1838422.9,
+            1849530.3,
+            1832789.4,
+            1841926.5
+          ],
+          "calls": 1.0
+        },
+        "keygen/two_two_isogeny_chain": {
+          "samples": 100,
+          "mean": 2968374.56,
+          "run_means": [
+            2970802.0,
+            2967011.5,
+            2969086.3,
+            2971727.3,
+            2963245.7
+          ],
+          "calls": 1.0
+        },
+        "keygen/torsion_basis_generation": {
+          "samples": 100,
+          "mean": 4257511.26,
+          "run_means": [
+            3719639.5,
+            4633917.6,
+            4270422.9,
+            4535319.0,
+            4128257.3
+          ],
+          "calls": 1.0
+        },
+        "keygen/weil_pairing_discrete_logarithms": {
+          "samples": 100,
+          "mean": 5420203.72,
+          "run_means": [
+            5422248.5,
+            5421471.4,
+            5420403.6,
+            5419324.4,
+            5417570.7
+          ],
+          "calls": 1.0
+        },
+        "keygen/double_scalar_multiplication": {
+          "samples": 100,
+          "mean": 3700693.08,
+          "run_means": [
+            3710162.3,
+            3688040.6,
+            3697514.0,
+            3717735.7,
+            3690012.8
+          ],
+          "calls": 6.0
+        },
+        "keygen/scalar_multiplication": {
+          "samples": 100,
+          "mean": 3365748.54,
+          "run_means": [
+            3364546.6,
+            3365462.4,
+            3367721.5,
+            3363435.1,
+            3367577.1
+          ],
+          "calls": 4.0
+        },
+        "keygen/integer_modular_inversion": {
+          "samples": 100,
+          "mean": 5818.18,
+          "run_means": [
+            5964.1,
+            5777.9,
+            5764.6,
+            5741.8,
+            5842.5
+          ],
+          "calls": 3.0
+        },
+        "keygen/hash_xof": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "keygen/covered_subtotal": {
+          "samples": 100,
+          "mean": 32039034.62,
+          "run_means": [
+            28925791.9,
+            31831984.4,
+            31757990.8,
+            33521435.9,
+            34157970.1
+          ],
+          "calls": 0.0
+        },
+        "keygen/other_uninstrumented": {
+          "samples": 100,
+          "mean": 809997.36,
+          "run_means": [
+            813650.3,
+            808356.9,
+            811296.2,
+            807762.2,
+            808921.2
+          ],
+          "calls": 0.0
+        },
+        "keygen/adjusted_without_common_heavy": {
+          "samples": 100,
+          "mean": 18110984.3,
+          "run_means": [
+            18125449.0,
+            18094543.6,
+            18121316.5,
+            18118515.9,
+            18095096.5
+          ],
+          "calls": 0.0
+        },
+        "encrypt/full": {
+          "samples": 100,
+          "mean": 6346961.02,
+          "run_means": [
+            6350085.0,
+            6358659.7,
+            6334554.4,
+            6348521.3,
+            6342984.7
+          ],
+          "calls": 1.0
+        },
+        "encrypt/integer_representation": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/three_isogeny_chain": {
+          "samples": 100,
+          "mean": 3985405.04,
+          "run_means": [
+            3986754.8,
+            3998892.0,
+            3976496.7,
+            3985569.2,
+            3979312.5
+          ],
+          "calls": 2.0
+        },
+        "encrypt/two_two_isogeny_chain": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/torsion_basis_generation": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/weil_pairing_discrete_logarithms": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/double_scalar_multiplication": {
+          "samples": 100,
+          "mean": 1278445.78,
+          "run_means": [
+            1280271.3,
+            1277092.6,
+            1276893.1,
+            1279397.3,
+            1278574.6
+          ],
+          "calls": 1.0
+        },
+        "encrypt/scalar_multiplication": {
+          "samples": 100,
+          "mean": 935488.94,
+          "run_means": [
+            935413.7,
+            935968.5,
+            936120.5,
+            935630.3,
+            934311.7
+          ],
+          "calls": 2.0
+        },
+        "encrypt/integer_modular_inversion": {
+          "samples": 100,
+          "mean": 3146.02,
+          "run_means": [
+            3026.7,
+            3188.2,
+            3129.3,
+            3142.6,
+            3243.3
+          ],
+          "calls": 1.0
+        },
+        "encrypt/hash_xof": {
+          "samples": 100,
+          "mean": 2142.44,
+          "run_means": [
+            2135.6,
+            2090.0,
+            2093.8,
+            2173.6,
+            2219.2
+          ],
+          "calls": 1.0
+        },
+        "encrypt/covered_subtotal": {
+          "samples": 100,
+          "mean": 6204628.22,
+          "run_means": [
+            6207602.1,
+            6217231.3,
+            6194733.4,
+            6205913.0,
+            6197661.3
+          ],
+          "calls": 0.0
+        },
+        "encrypt/other_uninstrumented": {
+          "samples": 100,
+          "mean": 142332.8,
+          "run_means": [
+            142482.9,
+            141428.4,
+            139821.0,
+            142608.3,
+            145323.4
+          ],
+          "calls": 0.0
+        },
+        "encrypt/adjusted_without_common_heavy": {
+          "samples": 100,
+          "mean": 6346961.02,
+          "run_means": [
+            6350085.0,
+            6358659.7,
+            6334554.4,
+            6348521.3,
+            6342984.7
+          ],
+          "calls": 0.0
+        },
+        "decrypt/full": {
+          "samples": 100,
+          "mean": 9570402.22,
+          "run_means": [
+            9698954.7,
+            9368858.2,
+            9526307.4,
+            9594648.5,
+            9663242.3
+          ],
+          "calls": 1.0
+        },
+        "decrypt/integer_representation": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "decrypt/three_isogeny_chain": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "decrypt/two_two_isogeny_chain": {
+          "samples": 100,
+          "mean": 2962502.04,
+          "run_means": [
+            2968170.5,
+            2958856.7,
+            2960298.8,
+            2967072.3,
+            2958111.9
+          ],
+          "calls": 1.0
+        },
+        "decrypt/torsion_basis_generation": {
+          "samples": 100,
+          "mean": 3887081.94,
+          "run_means": [
+            4009674.5,
+            3687957.0,
+            3844106.6,
+            3907619.8,
+            3986051.8
+          ],
+          "calls": 1.0
+        },
+        "decrypt/weil_pairing_discrete_logarithms": {
+          "samples": 100,
+          "mean": 1260366.52,
+          "run_means": [
+            1259658.2,
+            1260332.7,
+            1261305.5,
+            1261161.1,
+            1259375.1
+          ],
+          "calls": 1.0
+        },
+        "decrypt/double_scalar_multiplication": {
+          "samples": 100,
+          "mean": 373565.84,
+          "run_means": [
+            374218.3,
+            373114.4,
+            373380.4,
+            373598.9,
+            373517.2
+          ],
+          "calls": 5.0
+        },
+        "decrypt/scalar_multiplication": {
+          "samples": 100,
+          "mean": 777570.82,
+          "run_means": [
+            777143.7,
+            779269.8,
+            777702.3,
+            776761.8,
+            776976.5
+          ],
+          "calls": 4.0
+        },
+        "decrypt/integer_modular_inversion": {
+          "samples": 100,
+          "mean": 6147.64,
+          "run_means": [
+            6156.0,
+            6344.1,
+            6043.9,
+            6138.9,
+            6055.3
+          ],
+          "calls": 2.0
+        },
+        "decrypt/hash_xof": {
+          "samples": 100,
+          "mean": 2104.06,
+          "run_means": [
+            2086.2,
+            2088.1,
+            2078.6,
+            2164.1,
+            2103.3
+          ],
+          "calls": 1.0
+        },
+        "decrypt/covered_subtotal": {
+          "samples": 100,
+          "mean": 9269338.86,
+          "run_means": [
+            9397107.4,
+            9067962.8,
+            9224916.1,
+            9294516.9,
+            9362191.1
+          ],
+          "calls": 0.0
+        },
+        "decrypt/other_uninstrumented": {
+          "samples": 100,
+          "mean": 301063.36,
+          "run_means": [
+            301847.3,
+            300895.4,
+            301391.3,
+            300131.6,
+            301051.2
+          ],
+          "calls": 0.0
+        },
+        "decrypt/adjusted_without_common_heavy": {
+          "samples": 100,
+          "mean": 5683320.28,
+          "run_means": [
+            5689280.2,
+            5680901.2,
+            5682200.8,
+            5687028.7,
+            5677190.5
+          ],
+          "calls": 0.0
+        }
+      },
+      "after": {
+        "keygen/full": {
+          "samples": 100,
+          "mean": 37808169.54,
+          "run_means": [
+            36768425.7,
+            38438377.5,
+            38111647.8,
+            37870484.6,
+            37851912.1
+          ],
+          "calls": 1.0
+        },
+        "keygen/integer_representation": {
+          "samples": 100,
+          "mean": 16154578.62,
+          "run_means": [
+            14956444.7,
+            16932022.9,
+            16242607.9,
+            16139979.4,
+            16501838.2
+          ],
+          "calls": 1.0
+        },
+        "keygen/three_isogeny_chain": {
+          "samples": 100,
+          "mean": 1839254.34,
+          "run_means": [
+            1853079.5,
+            1833399.3,
+            1832295.4,
+            1834465.2,
+            1843032.3
+          ],
+          "calls": 1.0
+        },
+        "keygen/two_two_isogeny_chain": {
+          "samples": 100,
+          "mean": 2968096.78,
+          "run_means": [
+            2966688.5,
+            2967049.5,
+            2968655.0,
+            2967192.0,
+            2970898.9
+          ],
+          "calls": 1.0
+        },
+        "keygen/torsion_basis_generation": {
+          "samples": 100,
+          "mean": 4132788.42,
+          "run_means": [
+            4272674.4,
+            3973333.2,
+            4360104.8,
+            4233027.1,
+            3824802.6
+          ],
+          "calls": 1.0
+        },
+        "keygen/weil_pairing_discrete_logarithms": {
+          "samples": 100,
+          "mean": 5418933.0,
+          "run_means": [
+            5421264.3,
+            5415596.6,
+            5419096.4,
+            5419438.4,
+            5419269.3
+          ],
+          "calls": 1.0
+        },
+        "keygen/double_scalar_multiplication": {
+          "samples": 100,
+          "mean": 3115577.06,
+          "run_means": [
+            3119851.3,
+            3135486.4,
+            3110404.5,
+            3103245.3,
+            3108897.8
+          ],
+          "calls": 6.0
+        },
+        "keygen/scalar_multiplication": {
+          "samples": 100,
+          "mean": 3362801.64,
+          "run_means": [
+            3363687.8,
+            3364170.4,
+            3363646.0,
+            3355187.2,
+            3367316.8
+          ],
+          "calls": 4.0
+        },
+        "keygen/integer_modular_inversion": {
+          "samples": 100,
+          "mean": 5983.1,
+          "run_means": [
+            5969.8,
+            6080.0,
+            5924.2,
+            5977.4,
+            5964.1
+          ],
+          "calls": 3.0
+        },
+        "keygen/hash_xof": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "keygen/covered_subtotal": {
+          "samples": 100,
+          "mean": 36998012.96,
+          "run_means": [
+            35959660.3,
+            37627138.3,
+            37302734.2,
+            37058512.0,
+            37042020.0
+          ],
+          "calls": 0.0
+        },
+        "keygen/other_uninstrumented": {
+          "samples": 100,
+          "mean": 810156.58,
+          "run_means": [
+            808765.4,
+            811239.2,
+            808913.6,
+            811972.6,
+            809892.1
+          ],
+          "calls": 0.0
+        },
+        "keygen/adjusted_without_common_heavy": {
+          "samples": 100,
+          "mean": 17520802.5,
+          "run_means": [
+            17539306.6,
+            17533021.4,
+            17508935.1,
+            17497478.1,
+            17525271.3
+          ],
+          "calls": 0.0
+        },
+        "encrypt/full": {
+          "samples": 100,
+          "mean": 6341025.42,
+          "run_means": [
+            6346095.0,
+            6339733.8,
+            6334373.9,
+            6341675.6,
+            6343248.8
+          ],
+          "calls": 1.0
+        },
+        "encrypt/integer_representation": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/three_isogeny_chain": {
+          "samples": 100,
+          "mean": 3979301.48,
+          "run_means": [
+            3984797.8,
+            3974739.2,
+            3974912.1,
+            3979384.7,
+            3982673.6
+          ],
+          "calls": 2.0
+        },
+        "encrypt/two_two_isogeny_chain": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/torsion_basis_generation": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/weil_pairing_discrete_logarithms": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/double_scalar_multiplication": {
+          "samples": 100,
+          "mean": 1279179.18,
+          "run_means": [
+            1280121.2,
+            1281145.3,
+            1276927.3,
+            1279790.6,
+            1277911.5
+          ],
+          "calls": 1.0
+        },
+        "encrypt/scalar_multiplication": {
+          "samples": 100,
+          "mean": 934364.14,
+          "run_means": [
+            934174.9,
+            934325.0,
+            934254.7,
+            934543.5,
+            934522.6
+          ],
+          "calls": 2.0
+        },
+        "encrypt/integer_modular_inversion": {
+          "samples": 100,
+          "mean": 3179.08,
+          "run_means": [
+            3169.2,
+            3212.9,
+            3136.9,
+            3155.9,
+            3220.5
+          ],
+          "calls": 1.0
+        },
+        "encrypt/hash_xof": {
+          "samples": 100,
+          "mean": 2223.0,
+          "run_means": [
+            2207.8,
+            2186.9,
+            2143.2,
+            2363.6,
+            2213.5
+          ],
+          "calls": 1.0
+        },
+        "encrypt/covered_subtotal": {
+          "samples": 100,
+          "mean": 6198246.88,
+          "run_means": [
+            6204470.9,
+            6195609.3,
+            6191374.2,
+            6199238.3,
+            6200541.7
+          ],
+          "calls": 0.0
+        },
+        "encrypt/other_uninstrumented": {
+          "samples": 100,
+          "mean": 142778.54,
+          "run_means": [
+            141624.1,
+            144124.5,
+            142999.7,
+            142437.3,
+            142707.1
+          ],
+          "calls": 0.0
+        },
+        "encrypt/adjusted_without_common_heavy": {
+          "samples": 100,
+          "mean": 6341025.42,
+          "run_means": [
+            6346095.0,
+            6339733.8,
+            6334373.9,
+            6341675.6,
+            6343248.8
+          ],
+          "calls": 0.0
+        },
+        "decrypt/full": {
+          "samples": 100,
+          "mean": 9520970.68,
+          "run_means": [
+            9306029.0,
+            9343481.8,
+            9565217.5,
+            9748882.9,
+            9641242.2
+          ],
+          "calls": 1.0
+        },
+        "decrypt/integer_representation": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "decrypt/three_isogeny_chain": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "decrypt/two_two_isogeny_chain": {
+          "samples": 100,
+          "mean": 2960629.02,
+          "run_means": [
+            2960935.3,
+            2960319.7,
+            2961294.4,
+            2961425.5,
+            2959170.2
+          ],
+          "calls": 1.0
+        },
+        "decrypt/torsion_basis_generation": {
+          "samples": 100,
+          "mean": 3839101.24,
+          "run_means": [
+            3626246.9,
+            3661647.7,
+            3884342.9,
+            4062129.7,
+            3961139.0
+          ],
+          "calls": 1.0
+        },
+        "decrypt/weil_pairing_discrete_logarithms": {
+          "samples": 100,
+          "mean": 1260003.62,
+          "run_means": [
+            1259819.7,
+            1259954.6,
+            1259943.2,
+            1259445.4,
+            1260855.2
+          ],
+          "calls": 1.0
+        },
+        "decrypt/double_scalar_multiplication": {
+          "samples": 100,
+          "mean": 374552.7,
+          "run_means": [
+            375046.7,
+            374062.5,
+            374649.6,
+            374309.5,
+            374695.2
+          ],
+          "calls": 5.0
+        },
+        "decrypt/scalar_multiplication": {
+          "samples": 100,
+          "mean": 777269.86,
+          "run_means": [
+            775063.2,
+            778164.0,
+            776005.6,
+            781186.9,
+            775929.6
+          ],
+          "calls": 4.0
+        },
+        "decrypt/integer_modular_inversion": {
+          "samples": 100,
+          "mean": 6319.02,
+          "run_means": [
+            6408.7,
+            6119.9,
+            6266.2,
+            6602.5,
+            6197.8
+          ],
+          "calls": 2.0
+        },
+        "decrypt/hash_xof": {
+          "samples": 100,
+          "mean": 2111.28,
+          "run_means": [
+            2114.7,
+            2088.1,
+            2128.0,
+            2110.9,
+            2114.7
+          ],
+          "calls": 1.0
+        },
+        "decrypt/covered_subtotal": {
+          "samples": 100,
+          "mean": 9219986.74,
+          "run_means": [
+            9005635.2,
+            9042356.5,
+            9264629.9,
+            9447210.4,
+            9340101.7
+          ],
+          "calls": 0.0
+        },
+        "decrypt/other_uninstrumented": {
+          "samples": 100,
+          "mean": 300983.94,
+          "run_means": [
+            300393.8,
+            301125.3,
+            300587.6,
+            301672.5,
+            301140.5
+          ],
+          "calls": 0.0
+        },
+        "decrypt/adjusted_without_common_heavy": {
+          "samples": 100,
+          "mean": 5681869.44,
+          "run_means": [
+            5679782.1,
+            5681834.1,
+            5680874.6,
+            5686753.2,
+            5680103.2
+          ],
+          "calls": 0.0
+        }
+      }
+    }
+  },
+  "3": {
+    "kernels": {
+      "scalar_xDBLMUL_1x": {
+        "lanes": 1,
+        "median_total": 2637124.0,
+        "median_per_point": 2637124.0,
+        "run_medians": [
+          2637124.0,
+          2636143.6,
+          2635968.8,
+          2641995.6,
+          2647285.2
+        ],
+        "checksums": [
+          "13dc2d9f93a1467f",
+          "13dc2d9f93a1467f",
+          "13dc2d9f93a1467f",
+          "13dc2d9f93a1467f",
+          "13dc2d9f93a1467f"
+        ]
+      },
+      "scalar_xDBLMUL_2x": {
+        "lanes": 2,
+        "median_total": 5284781.6,
+        "median_per_point": 2642390.8,
+        "run_medians": [
+          5279423.6,
+          5279484.4,
+          5284781.6,
+          5288771.6,
+          5301471.2
+        ],
+        "checksums": [
+          "3072351f05dcf268",
+          "3072351f05dcf268",
+          "3072351f05dcf268",
+          "3072351f05dcf268",
+          "3072351f05dcf268"
+        ]
+      },
+      "xDBLMUL_1x_4x2x1w": {
+        "lanes": 1,
+        "median_total": 848927.6,
+        "median_per_point": 848927.6,
+        "run_medians": [
+          848927.6,
+          847673.6,
+          851519.2,
+          850470.4,
+          845249.2
+        ],
+        "checksums": [
+          "36d9897632c45dc0",
+          "36d9897632c45dc0",
+          "36d9897632c45dc0",
+          "36d9897632c45dc0",
+          "36d9897632c45dc0"
+        ]
+      },
+      "xDBLMUL_1x4x2x1w": {
+        "lanes": 1,
+        "median_total": 487942.8,
+        "median_per_point": 487942.8,
+        "run_medians": [
+          486286.0,
+          487942.8,
+          487205.6,
+          490678.8,
+          489865.6
+        ],
+        "checksums": [
+          "9e8a4935592956f4",
+          "9e8a4935592956f4",
+          "9e8a4935592956f4",
+          "9e8a4935592956f4",
+          "9e8a4935592956f4"
+        ]
+      },
+      "xDBLMUL_2x_4x2x1w": {
+        "lanes": 2,
+        "median_total": 1641045.2,
+        "median_per_point": 820522.6,
+        "run_medians": [
+          1644928.8,
+          1638354.8,
+          1641045.2,
+          1638370.0,
+          1645422.8
+        ],
+        "checksums": [
+          "bb0a2037b2f650ac",
+          "bb0a2037b2f650ac",
+          "bb0a2037b2f650ac",
+          "bb0a2037b2f650ac",
+          "bb0a2037b2f650ac"
+        ]
+      },
+      "xDBLMUL_2x4x1x1w": {
+        "lanes": 2,
+        "median_total": 1038008.0,
+        "median_per_point": 519004.0,
+        "run_medians": [
+          1038380.4,
+          1038008.0,
+          1039421.6,
+          1037498.8,
+          1036564.0
+        ],
+        "checksums": [
+          "3aa15a21fd1d6b52",
+          "3aa15a21fd1d6b52",
+          "3aa15a21fd1d6b52",
+          "3aa15a21fd1d6b52",
+          "3aa15a21fd1d6b52"
+        ]
+      },
+      "xDBLMUL_4x_active1": {
+        "lanes": 1,
+        "median_total": 2066006.8,
+        "median_per_point": 2066006.8,
+        "run_medians": [
+          2065520.4,
+          2067610.4,
+          2065338.0,
+          2066333.6,
+          2066006.8
+        ],
+        "checksums": [
+          "36d9897632c45dc0",
+          "36d9897632c45dc0",
+          "36d9897632c45dc0",
+          "36d9897632c45dc0",
+          "36d9897632c45dc0"
+        ]
+      },
+      "xDBLMUL_4x_active2": {
+        "lanes": 2,
+        "median_total": 2065528.0,
+        "median_per_point": 1032764.0,
+        "run_medians": [
+          2065528.0,
+          2066052.4,
+          2064813.6,
+          2067367.2,
+          2064623.6
+        ],
+        "checksums": [
+          "bb0a2037b2f650ac",
+          "bb0a2037b2f650ac",
+          "bb0a2037b2f650ac",
+          "bb0a2037b2f650ac",
+          "bb0a2037b2f650ac"
+        ]
+      },
+      "xDBLMUL_4x_4x2x1w": {
+        "lanes": 4,
+        "median_total": 2065049.2,
+        "median_per_point": 516262.3,
+        "run_medians": [
+          2066044.8,
+          2063802.8,
+          2064327.2,
+          2065049.2,
+          2067207.6
+        ],
+        "checksums": [
+          "49300f3624822b59",
+          "49300f3624822b59",
+          "49300f3624822b59",
+          "49300f3624822b59",
+          "49300f3624822b59"
+        ]
+      },
+      "xDBLMUL_4x2x1x1w": {
+        "lanes": 4,
+        "median_total": 1702726.8,
+        "median_per_point": 425681.7,
+        "run_medians": [
+          1704452.0,
+          1710608.0,
+          1701822.4,
+          1702065.6,
+          1702726.8
+        ],
+        "checksums": [
+          "ff8b9ef46493d708",
+          "ff8b9ef46493d708",
+          "ff8b9ef46493d708",
+          "ff8b9ef46493d708",
+          "ff8b9ef46493d708"
+        ]
+      },
+      "xDBLMUL_6x_2+2+2": {
+        "lanes": 6,
+        "median_total": 3121798.8,
+        "median_per_point": 520299.8,
+        "run_medians": [
+          3118964.0,
+          3121798.8,
+          3128236.0,
+          3119594.8,
+          3125241.6
+        ],
+        "checksums": [
+          "09845edadfa864d1",
+          "09845edadfa864d1",
+          "09845edadfa864d1",
+          "09845edadfa864d1",
+          "09845edadfa864d1"
+        ]
+      },
+      "xDBLMUL_6x_4+2": {
+        "lanes": 6,
+        "median_total": 2738409.2,
+        "median_per_point": 456401.5333333334,
+        "run_medians": [
+          2740400.4,
+          2747210.0,
+          2736402.8,
+          2736866.4,
+          2738409.2
+        ],
+        "checksums": [
+          "62409ba81828d4f4",
+          "62409ba81828d4f4",
+          "62409ba81828d4f4",
+          "62409ba81828d4f4",
+          "62409ba81828d4f4"
+        ]
+      },
+      "vec_biscalar_8x1w": {
+        "lanes": 8,
+        "median_total": 3330259.2,
+        "median_per_point": 416282.4,
+        "run_medians": [
+          3327044.4,
+          3341910.0,
+          3328237.6,
+          3337950.4,
+          3330259.2
+        ],
+        "checksums": [
+          "6e6b1672764eeaf9",
+          "6e6b1672764eeaf9",
+          "6e6b1672764eeaf9",
+          "6e6b1672764eeaf9",
+          "6e6b1672764eeaf9"
+        ]
+      }
+    },
+    "profiles": {
+      "before": {
+        "keygen/full": {
+          "samples": 100,
+          "mean": 112379219.06,
+          "run_means": [
+            116604734.7,
+            112523760.8,
+            107176940.4,
+            118554353.2,
+            107036306.2
+          ],
+          "calls": 1.0
+        },
+        "keygen/integer_representation": {
+          "samples": 100,
+          "mean": 43033305.2,
+          "run_means": [
+            45593965.6,
+            44447397.3,
+            36936723.9,
+            50074171.3,
+            38114267.9
+          ],
+          "calls": 1.0
+        },
+        "keygen/three_isogeny_chain": {
+          "samples": 100,
+          "mean": 5527076.44,
+          "run_means": [
+            5524261.4,
+            5527388.8,
+            5533280.7,
+            5530778.4,
+            5519672.9
+          ],
+          "calls": 1.0
+        },
+        "keygen/two_two_isogeny_chain": {
+          "samples": 100,
+          "mean": 9372853.9,
+          "run_means": [
+            9377370.2,
+            9373471.4,
+            9378086.5,
+            9374001.5,
+            9361339.9
+          ],
+          "calls": 1.0
+        },
+        "keygen/torsion_basis_generation": {
+          "samples": 100,
+          "mean": 17718341.32,
+          "run_means": [
+            19368668.4,
+            16469623.7,
+            18578770.0,
+            16868650.3,
+            17305994.2
+          ],
+          "calls": 1.0
+        },
+        "keygen/weil_pairing_discrete_logarithms": {
+          "samples": 100,
+          "mean": 16406510.64,
+          "run_means": [
+            16388970.6,
+            16399661.9,
+            16418565.0,
+            16402709.5,
+            16422646.2
+          ],
+          "calls": 1.0
+        },
+        "keygen/double_scalar_multiplication": {
+          "samples": 100,
+          "mean": 8851991.7,
+          "run_means": [
+            8861001.5,
+            8845934.5,
+            8858744.3,
+            8841868.5,
+            8852409.7
+          ],
+          "calls": 6.0
+        },
+        "keygen/scalar_multiplication": {
+          "samples": 100,
+          "mean": 8793629.4,
+          "run_means": [
+            8807081.4,
+            8797315.4,
+            8788710.3,
+            8789555.8,
+            8785484.1
+          ],
+          "calls": 8.0
+        },
+        "keygen/integer_modular_inversion": {
+          "samples": 100,
+          "mean": 9464.28,
+          "run_means": [
+            9682.4,
+            9294.8,
+            9429.7,
+            9406.9,
+            9507.6
+          ],
+          "calls": 3.0
+        },
+        "keygen/hash_xof": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "keygen/covered_subtotal": {
+          "samples": 100,
+          "mean": 109713172.88,
+          "run_means": [
+            113931001.5,
+            109870087.8,
+            104502310.4,
+            115891142.2,
+            104371322.5
+          ],
+          "calls": 0.0
+        },
+        "keygen/other_uninstrumented": {
+          "samples": 100,
+          "mean": 2666046.18,
+          "run_means": [
+            2673733.2,
+            2653673.0,
+            2674630.0,
+            2663211.0,
+            2664983.7
+          ],
+          "calls": 0.0
+        },
+        "keygen/adjusted_without_common_heavy": {
+          "samples": 100,
+          "mean": 51627572.54,
+          "run_means": [
+            51642100.7,
+            51606739.8,
+            51661446.5,
+            51611531.6,
+            51616044.1
+          ],
+          "calls": 0.0
+        },
+        "encrypt/full": {
+          "samples": 100,
+          "mean": 18889261.92,
+          "run_means": [
+            18881671.8,
+            18901006.2,
+            18896056.7,
+            18888099.5,
+            18879475.4
+          ],
+          "calls": 1.0
+        },
+        "encrypt/integer_representation": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/three_isogeny_chain": {
+          "samples": 100,
+          "mean": 12087170.72,
+          "run_means": [
+            12083544.0,
+            12088123.0,
+            12096401.3,
+            12090613.9,
+            12077171.4
+          ],
+          "calls": 2.0
+        },
+        "encrypt/two_two_isogeny_chain": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/torsion_basis_generation": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/weil_pairing_discrete_logarithms": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/double_scalar_multiplication": {
+          "samples": 100,
+          "mean": 3688044.02,
+          "run_means": [
+            3686742.9,
+            3686022.8,
+            3689725.9,
+            3684706.1,
+            3693022.4
+          ],
+          "calls": 1.0
+        },
+        "encrypt/scalar_multiplication": {
+          "samples": 100,
+          "mean": 2664950.26,
+          "run_means": [
+            2662232.5,
+            2674947.3,
+            2664172.4,
+            2661734.7,
+            2661664.4
+          ],
+          "calls": 2.0
+        },
+        "encrypt/integer_modular_inversion": {
+          "samples": 100,
+          "mean": 4571.4,
+          "run_means": [
+            4499.2,
+            4651.2,
+            4556.2,
+            4626.5,
+            4523.9
+          ],
+          "calls": 1.0
+        },
+        "encrypt/hash_xof": {
+          "samples": 100,
+          "mean": 3330.7,
+          "run_means": [
+            3315.5,
+            3273.7,
+            3285.1,
+            3490.3,
+            3288.9
+          ],
+          "calls": 1.0
+        },
+        "encrypt/covered_subtotal": {
+          "samples": 100,
+          "mean": 18448067.1,
+          "run_means": [
+            18440334.1,
+            18457018.0,
+            18458140.9,
+            18445171.5,
+            18439671.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/other_uninstrumented": {
+          "samples": 100,
+          "mean": 441194.82,
+          "run_means": [
+            441337.7,
+            443988.2,
+            437915.8,
+            442928.0,
+            439804.4
+          ],
+          "calls": 0.0
+        },
+        "encrypt/adjusted_without_common_heavy": {
+          "samples": 100,
+          "mean": 18889261.92,
+          "run_means": [
+            18881671.8,
+            18901006.2,
+            18896056.7,
+            18888099.5,
+            18879475.4
+          ],
+          "calls": 0.0
+        },
+        "decrypt/full": {
+          "samples": 100,
+          "mean": 34277774.6,
+          "run_means": [
+            33573429.4,
+            33526598.2,
+            34462310.2,
+            33534029.1,
+            36292506.1
+          ],
+          "calls": 1.0
+        },
+        "decrypt/integer_representation": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "decrypt/three_isogeny_chain": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "decrypt/two_two_isogeny_chain": {
+          "samples": 100,
+          "mean": 9380089.86,
+          "run_means": [
+            9377123.2,
+            9369861.4,
+            9380545.1,
+            9404618.1,
+            9368301.5
+          ],
+          "calls": 1.0
+        },
+        "decrypt/torsion_basis_generation": {
+          "samples": 100,
+          "mean": 16612125.98,
+          "run_means": [
+            15900370.4,
+            15883977.2,
+            16785183.3,
+            15848912.7,
+            18642186.3
+          ],
+          "calls": 1.0
+        },
+        "decrypt/weil_pairing_discrete_logarithms": {
+          "samples": 100,
+          "mean": 4019812.14,
+          "run_means": [
+            4023802.9,
+            4013254.1,
+            4026559.8,
+            4017546.2,
+            4017897.7
+          ],
+          "calls": 1.0
+        },
+        "decrypt/double_scalar_multiplication": {
+          "samples": 100,
+          "mean": 1004533.8,
+          "run_means": [
+            1006737.8,
+            1001934.6,
+            1008027.9,
+            1002679.4,
+            1003289.3
+          ],
+          "calls": 5.0
+        },
+        "decrypt/scalar_multiplication": {
+          "samples": 100,
+          "mean": 2244077.46,
+          "run_means": [
+            2245849.4,
+            2243419.3,
+            2243656.8,
+            2243449.7,
+            2244012.1
+          ],
+          "calls": 4.0
+        },
+        "decrypt/integer_modular_inversion": {
+          "samples": 100,
+          "mean": 10438.22,
+          "run_means": [
+            10619.1,
+            10442.4,
+            10421.5,
+            10431.0,
+            10277.1
+          ],
+          "calls": 2.0
+        },
+        "decrypt/hash_xof": {
+          "samples": 100,
+          "mean": 3039.62,
+          "run_means": [
+            3057.1,
+            2988.7,
+            3026.7,
+            3089.4,
+            3036.2
+          ],
+          "calls": 1.0
+        },
+        "decrypt/covered_subtotal": {
+          "samples": 100,
+          "mean": 33274117.08,
+          "run_means": [
+            32567559.9,
+            32525877.7,
+            33457421.1,
+            32530726.5,
+            35289000.2
+          ],
+          "calls": 0.0
+        },
+        "decrypt/other_uninstrumented": {
+          "samples": 100,
+          "mean": 1003657.52,
+          "run_means": [
+            1005869.5,
+            1000720.5,
+            1004889.1,
+            1003302.6,
+            1003505.9
+          ],
+          "calls": 0.0
+        },
+        "decrypt/adjusted_without_common_heavy": {
+          "samples": 100,
+          "mean": 17665648.62,
+          "run_means": [
+            17673059.0,
+            17642621.0,
+            17677126.9,
+            17685116.4,
+            17650319.8
+          ],
+          "calls": 0.0
+        }
+      },
+      "after": {
+        "keygen/full": {
+          "samples": 100,
+          "mean": 108609690.88,
+          "run_means": [
+            123035700.8,
+            110477352.5,
+            109162246.6,
+            100093863.9,
+            100279290.6
+          ],
+          "calls": 1.0
+        },
+        "keygen/integer_representation": {
+          "samples": 100,
+          "mean": 40600344.94,
+          "run_means": [
+            54088728.8,
+            41447819.8,
+            42508428.3,
+            33405858.9,
+            31550888.9
+          ],
+          "calls": 1.0
+        },
+        "keygen/three_isogeny_chain": {
+          "samples": 100,
+          "mean": 5405072.5,
+          "run_means": [
+            5401998.3,
+            5396112.1,
+            5406252.4,
+            5410041.0,
+            5410958.7
+          ],
+          "calls": 1.0
+        },
+        "keygen/two_two_isogeny_chain": {
+          "samples": 100,
+          "mean": 9358674.96,
+          "run_means": [
+            9362077.1,
+            9354482.8,
+            9355533.5,
+            9355852.7,
+            9365428.7
+          ],
+          "calls": 1.0
+        },
+        "keygen/torsion_basis_generation": {
+          "samples": 100,
+          "mean": 16772171.34,
+          "run_means": [
+            17691557.4,
+            17815034.6,
+            15423303.2,
+            15472598.7,
+            17458362.8
+          ],
+          "calls": 1.0
+        },
+        "keygen/weil_pairing_discrete_logarithms": {
+          "samples": 100,
+          "mean": 16312746.02,
+          "run_means": [
+            16313622.3,
+            16308891.3,
+            16321245.1,
+            16310994.6,
+            16308976.8
+          ],
+          "calls": 1.0
+        },
+        "keygen/double_scalar_multiplication": {
+          "samples": 100,
+          "mean": 8754039.48,
+          "run_means": [
+            8757274.8,
+            8752376.6,
+            8751044.7,
+            8752557.1,
+            8756944.2
+          ],
+          "calls": 6.0
+        },
+        "keygen/scalar_multiplication": {
+          "samples": 100,
+          "mean": 8733987.64,
+          "run_means": [
+            8742280.0,
+            8735082.8,
+            8728467.0,
+            8722552.3,
+            8741556.1
+          ],
+          "calls": 8.0
+        },
+        "keygen/integer_modular_inversion": {
+          "samples": 100,
+          "mean": 9550.92,
+          "run_means": [
+            9657.7,
+            9294.8,
+            9598.8,
+            9536.1,
+            9667.2
+          ],
+          "calls": 3.0
+        },
+        "keygen/hash_xof": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "keygen/covered_subtotal": {
+          "samples": 100,
+          "mean": 105946587.8,
+          "run_means": [
+            120367196.4,
+            107819094.8,
+            106503873.0,
+            97439991.4,
+            97602783.4
+          ],
+          "calls": 0.0
+        },
+        "keygen/other_uninstrumented": {
+          "samples": 100,
+          "mean": 2663103.08,
+          "run_means": [
+            2668504.4,
+            2658257.7,
+            2658373.6,
+            2653872.5,
+            2676507.2
+          ],
+          "calls": 0.0
+        },
+        "keygen/adjusted_without_common_heavy": {
+          "samples": 100,
+          "mean": 51237174.6,
+          "run_means": [
+            51255414.6,
+            51214498.1,
+            51230515.1,
+            51215406.3,
+            51270038.9
+          ],
+          "calls": 0.0
+        },
+        "encrypt/full": {
+          "samples": 100,
+          "mean": 18872747.5,
+          "run_means": [
+            18863032.8,
+            18848590.9,
+            18875255.5,
+            18898293.0,
+            18878565.3
+          ],
+          "calls": 1.0
+        },
+        "encrypt/integer_representation": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/three_isogeny_chain": {
+          "samples": 100,
+          "mean": 12069487.04,
+          "run_means": [
+            12071976.8,
+            12050518.2,
+            12067120.4,
+            12087891.2,
+            12069928.6
+          ],
+          "calls": 2.0
+        },
+        "encrypt/two_two_isogeny_chain": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/torsion_basis_generation": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/weil_pairing_discrete_logarithms": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/double_scalar_multiplication": {
+          "samples": 100,
+          "mean": 3681598.08,
+          "run_means": [
+            3677060.5,
+            3683577.5,
+            3683556.6,
+            3679540.0,
+            3684255.8
+          ],
+          "calls": 1.0
+        },
+        "encrypt/scalar_multiplication": {
+          "samples": 100,
+          "mean": 2676194.46,
+          "run_means": [
+            2667543.0,
+            2670389.2,
+            2679894.9,
+            2685097.1,
+            2678048.1
+          ],
+          "calls": 2.0
+        },
+        "encrypt/integer_modular_inversion": {
+          "samples": 100,
+          "mean": 4587.74,
+          "run_means": [
+            4630.3,
+            4550.5,
+            4499.2,
+            4601.8,
+            4656.9
+          ],
+          "calls": 1.0
+        },
+        "encrypt/hash_xof": {
+          "samples": 100,
+          "mean": 3309.42,
+          "run_means": [
+            3511.2,
+            3298.4,
+            3216.7,
+            3254.7,
+            3266.1
+          ],
+          "calls": 1.0
+        },
+        "encrypt/covered_subtotal": {
+          "samples": 100,
+          "mean": 18435176.74,
+          "run_means": [
+            18424721.8,
+            18412333.8,
+            18438287.8,
+            18460384.8,
+            18440155.5
+          ],
+          "calls": 0.0
+        },
+        "encrypt/other_uninstrumented": {
+          "samples": 100,
+          "mean": 437570.76,
+          "run_means": [
+            438311.0,
+            436257.1,
+            436967.7,
+            437908.2,
+            438409.8
+          ],
+          "calls": 0.0
+        },
+        "encrypt/adjusted_without_common_heavy": {
+          "samples": 100,
+          "mean": 18872747.5,
+          "run_means": [
+            18863032.8,
+            18848590.9,
+            18875255.5,
+            18898293.0,
+            18878565.3
+          ],
+          "calls": 0.0
+        },
+        "decrypt/full": {
+          "samples": 100,
+          "mean": 34428752.4,
+          "run_means": [
+            34836885.7,
+            35605487.0,
+            34485136.8,
+            33210409.7,
+            34005842.8
+          ],
+          "calls": 1.0
+        },
+        "decrypt/integer_representation": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "decrypt/three_isogeny_chain": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "decrypt/two_two_isogeny_chain": {
+          "samples": 100,
+          "mean": 9362931.34,
+          "run_means": [
+            9374100.3,
+            9353270.6,
+            9362031.5,
+            9355400.5,
+            9369853.8
+          ],
+          "calls": 1.0
+        },
+        "decrypt/torsion_basis_generation": {
+          "samples": 100,
+          "mean": 16812464.64,
+          "run_means": [
+            17204349.9,
+            18010983.5,
+            16870550.3,
+            15604945.1,
+            16371494.4
+          ],
+          "calls": 1.0
+        },
+        "decrypt/weil_pairing_discrete_logarithms": {
+          "samples": 100,
+          "mean": 4006822.98,
+          "run_means": [
+            4011211.6,
+            4001603.3,
+            4006140.5,
+            4004620.5,
+            4010539.0
+          ],
+          "calls": 1.0
+        },
+        "decrypt/double_scalar_multiplication": {
+          "samples": 100,
+          "mean": 1002201.36,
+          "run_means": [
+            1002618.6,
+            1000963.7,
+            1002692.7,
+            1001655.3,
+            1003076.5
+          ],
+          "calls": 5.0
+        },
+        "decrypt/scalar_multiplication": {
+          "samples": 100,
+          "mean": 2227578.24,
+          "run_means": [
+            2226072.3,
+            2224274.9,
+            2227782.3,
+            2229712.7,
+            2230049.0
+          ],
+          "calls": 4.0
+        },
+        "decrypt/integer_modular_inversion": {
+          "samples": 100,
+          "mean": 10535.5,
+          "run_means": [
+            10355.0,
+            10909.8,
+            10440.5,
+            10564.0,
+            10408.2
+          ],
+          "calls": 2.0
+        },
+        "decrypt/hash_xof": {
+          "samples": 100,
+          "mean": 3141.84,
+          "run_means": [
+            3268.0,
+            3087.5,
+            3121.7,
+            3184.4,
+            3047.6
+          ],
+          "calls": 1.0
+        },
+        "decrypt/covered_subtotal": {
+          "samples": 100,
+          "mean": 33425675.9,
+          "run_means": [
+            33831975.7,
+            34605093.3,
+            33482759.5,
+            32210082.5,
+            32998468.5
+          ],
+          "calls": 0.0
+        },
+        "decrypt/other_uninstrumented": {
+          "samples": 100,
+          "mean": 1003076.5,
+          "run_means": [
+            1004910.0,
+            1000393.7,
+            1002377.3,
+            1000327.2,
+            1007374.3
+          ],
+          "calls": 0.0
+        },
+        "decrypt/adjusted_without_common_heavy": {
+          "samples": 100,
+          "mean": 17616287.76,
+          "run_means": [
+            17632535.8,
+            17594503.5,
+            17614586.5,
+            17605464.6,
+            17634348.4
+          ],
+          "calls": 0.0
+        }
+      }
+    }
+  },
+  "5": {
+    "kernels": {
+      "scalar_xDBLMUL_1x": {
+        "lanes": 1,
+        "median_total": 5667107.2,
+        "median_per_point": 5667107.2,
+        "run_medians": [
+          5671750.8,
+          5670253.6,
+          5661665.6,
+          5661057.6,
+          5667107.2
+        ],
+        "checksums": [
+          "7c458cf6be656a2c",
+          "7c458cf6be656a2c",
+          "7c458cf6be656a2c",
+          "7c458cf6be656a2c",
+          "7c458cf6be656a2c"
+        ]
+      },
+      "scalar_xDBLMUL_2x": {
+        "lanes": 2,
+        "median_total": 11332975.6,
+        "median_per_point": 5666487.8,
+        "run_medians": [
+          11330756.4,
+          11345036.8,
+          11332975.6,
+          11338219.6,
+          11332755.2
+        ],
+        "checksums": [
+          "c7a205df54e81c41",
+          "c7a205df54e81c41",
+          "c7a205df54e81c41",
+          "c7a205df54e81c41",
+          "c7a205df54e81c41"
+        ]
+      },
+      "xDBLMUL_1x_4x2x1w": {
+        "lanes": 1,
+        "median_total": 2568306.0,
+        "median_per_point": 2568306.0,
+        "run_medians": [
+          2565053.2,
+          2563639.6,
+          2568990.0,
+          2574864.8,
+          2568306.0
+        ],
+        "checksums": [
+          "3bea3631df0e47d1",
+          "3bea3631df0e47d1",
+          "3bea3631df0e47d1",
+          "3bea3631df0e47d1",
+          "3bea3631df0e47d1"
+        ]
+      },
+      "xDBLMUL_1x4x2x1w": {
+        "lanes": 1,
+        "median_total": 1829289.6,
+        "median_per_point": 1829289.6,
+        "run_medians": [
+          1828605.6,
+          1829289.6,
+          1827959.6,
+          1836198.0,
+          1830422.0
+        ],
+        "checksums": [
+          "4d2ddfd43cbd6452",
+          "4d2ddfd43cbd6452",
+          "4d2ddfd43cbd6452",
+          "4d2ddfd43cbd6452",
+          "4d2ddfd43cbd6452"
+        ]
+      },
+      "xDBLMUL_2x_4x2x1w": {
+        "lanes": 2,
+        "median_total": 4424476.8,
+        "median_per_point": 2212238.4,
+        "run_medians": [
+          4424902.4,
+          4420616.0,
+          4422698.4,
+          4424476.8,
+          4437214.4
+        ],
+        "checksums": [
+          "c7ed7bacec13cf1e",
+          "c7ed7bacec13cf1e",
+          "c7ed7bacec13cf1e",
+          "c7ed7bacec13cf1e",
+          "c7ed7bacec13cf1e"
+        ]
+      },
+      "xDBLMUL_2x4x1x1w": {
+        "lanes": 2,
+        "median_total": 2486020.8,
+        "median_per_point": 1243010.4,
+        "run_medians": [
+          2485139.2,
+          2485526.8,
+          2490140.0,
+          2486020.8,
+          2492670.8
+        ],
+        "checksums": [
+          "a047d413d1a2a36f",
+          "a047d413d1a2a36f",
+          "a047d413d1a2a36f",
+          "a047d413d1a2a36f",
+          "a047d413d1a2a36f"
+        ]
+      },
+      "xDBLMUL_4x_active1": {
+        "lanes": 1,
+        "median_total": 5207314.8,
+        "median_per_point": 5207314.8,
+        "run_medians": [
+          5205848.0,
+          5207314.8,
+          5207900.0,
+          5205984.8,
+          5208720.8
+        ],
+        "checksums": [
+          "3bea3631df0e47d1",
+          "3bea3631df0e47d1",
+          "3bea3631df0e47d1",
+          "3bea3631df0e47d1",
+          "3bea3631df0e47d1"
+        ]
+      },
+      "xDBLMUL_4x_active2": {
+        "lanes": 2,
+        "median_total": 5206380.0,
+        "median_per_point": 2603190.0,
+        "run_medians": [
+          5205186.8,
+          5206380.0,
+          5206562.4,
+          5206060.8,
+          5206957.6
+        ],
+        "checksums": [
+          "c7ed7bacec13cf1e",
+          "c7ed7bacec13cf1e",
+          "c7ed7bacec13cf1e",
+          "c7ed7bacec13cf1e",
+          "c7ed7bacec13cf1e"
+        ]
+      },
+      "xDBLMUL_4x_4x2x1w": {
+        "lanes": 4,
+        "median_total": 5206866.4,
+        "median_per_point": 1301716.6,
+        "run_medians": [
+          5204586.4,
+          5207276.8,
+          5207337.6,
+          5205513.6,
+          5206866.4
+        ],
+        "checksums": [
+          "2f4b19618bdd652e",
+          "2f4b19618bdd652e",
+          "2f4b19618bdd652e",
+          "2f4b19618bdd652e",
+          "2f4b19618bdd652e"
+        ]
+      },
+      "xDBLMUL_4x2x1x1w": {
+        "lanes": 4,
+        "median_total": 4360424.0,
+        "median_per_point": 1090106.0,
+        "run_medians": [
+          4360424.0,
+          4359914.8,
+          4361168.8,
+          4360986.4,
+          4359664.0
+        ],
+        "checksums": [
+          "389c4e9b8bdc0e6a",
+          "389c4e9b8bdc0e6a",
+          "389c4e9b8bdc0e6a",
+          "389c4e9b8bdc0e6a",
+          "389c4e9b8bdc0e6a"
+        ]
+      },
+      "xDBLMUL_6x_2+2+2": {
+        "lanes": 6,
+        "median_total": 7480018.8,
+        "median_per_point": 1246669.8,
+        "run_medians": [
+          7476294.8,
+          7478643.2,
+          7493106.0,
+          7480018.8,
+          7499307.6
+        ],
+        "checksums": [
+          "fdce1dec23fa21d0",
+          "fdce1dec23fa21d0",
+          "fdce1dec23fa21d0",
+          "fdce1dec23fa21d0",
+          "fdce1dec23fa21d0"
+        ]
+      },
+      "xDBLMUL_6x_4+2": {
+        "lanes": 6,
+        "median_total": 6842371.2,
+        "median_per_point": 1140395.2,
+        "run_medians": [
+          6841694.8,
+          6842371.2,
+          6845289.6,
+          6841656.8,
+          6849758.4
+        ],
+        "checksums": [
+          "b1cd56721ca90273",
+          "b1cd56721ca90273",
+          "b1cd56721ca90273",
+          "b1cd56721ca90273",
+          "b1cd56721ca90273"
+        ]
+      },
+      "vec_biscalar_8x1w": {
+        "lanes": 8,
+        "median_total": 8193164.8,
+        "median_per_point": 1024145.6,
+        "run_medians": [
+          8184417.2,
+          8198652.0,
+          8186340.0,
+          8193164.8,
+          8195612.0
+        ],
+        "checksums": [
+          "23a0b76fa10c58bd",
+          "23a0b76fa10c58bd",
+          "23a0b76fa10c58bd",
+          "23a0b76fa10c58bd",
+          "23a0b76fa10c58bd"
+        ]
+      }
+    },
+    "profiles": {
+      "before": {
+        "keygen/full": {
+          "samples": 100,
+          "mean": 288490695.2,
+          "run_means": [
+            309438955.2,
+            272342422.3,
+            291313943.2,
+            298730211.3,
+            270627944.0
+          ],
+          "calls": 1.0
+        },
+        "keygen/integer_representation": {
+          "samples": 100,
+          "mean": 117855838.34,
+          "run_means": [
+            138184562.3,
+            99072085.7,
+            118294832.2,
+            130361848.1,
+            103365863.4
+          ],
+          "calls": 1.0
+        },
+        "keygen/three_isogeny_chain": {
+          "samples": 100,
+          "mean": 13380444.48,
+          "run_means": [
+            13381145.2,
+            13372067.0,
+            13379262.3,
+            13392169.0,
+            13377578.9
+          ],
+          "calls": 1.0
+        },
+        "keygen/two_two_isogeny_chain": {
+          "samples": 100,
+          "mean": 22680651.5,
+          "run_means": [
+            22667237.5,
+            22692323.2,
+            22680438.7,
+            22682543.9,
+            22680714.2
+          ],
+          "calls": 1.0
+        },
+        "keygen/torsion_basis_generation": {
+          "samples": 100,
+          "mean": 38646277.4,
+          "run_means": [
+            39231200.0,
+            41278389.2,
+            41013498.8,
+            36396840.8,
+            35311458.2
+          ],
+          "calls": 1.0
+        },
+        "keygen/weil_pairing_discrete_logarithms": {
+          "samples": 100,
+          "mean": 42569531.54,
+          "run_means": [
+            42565523.3,
+            42582515.0,
+            42572528.6,
+            42563632.8,
+            42563458.0
+          ],
+          "calls": 1.0
+        },
+        "keygen/double_scalar_multiplication": {
+          "samples": 100,
+          "mean": 26226536.38,
+          "run_means": [
+            26271896.6,
+            26194902.9,
+            26253574.9,
+            26209508.2,
+            26202799.3
+          ],
+          "calls": 6.0
+        },
+        "keygen/scalar_multiplication": {
+          "samples": 100,
+          "mean": 21797929.36,
+          "run_means": [
+            21806155.6,
+            21802431.6,
+            21784628.6,
+            21798031.2,
+            21798399.8
+          ],
+          "calls": 8.0
+        },
+        "keygen/integer_modular_inversion": {
+          "samples": 100,
+          "mean": 16094.52,
+          "run_means": [
+            16254.5,
+            16060.7,
+            16017.0,
+            16163.3,
+            15977.1
+          ],
+          "calls": 3.0
+        },
+        "keygen/hash_xof": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "keygen/covered_subtotal": {
+          "samples": 100,
+          "mean": 283173303.52,
+          "run_means": [
+            304123975.0,
+            267010775.3,
+            285994781.1,
+            293420737.3,
+            265316248.9
+          ],
+          "calls": 0.0
+        },
+        "keygen/other_uninstrumented": {
+          "samples": 100,
+          "mean": 5317391.68,
+          "run_means": [
+            5314980.2,
+            5331647.0,
+            5319162.1,
+            5309474.0,
+            5311695.1
+          ],
+          "calls": 0.0
+        },
+        "keygen/adjusted_without_common_heavy": {
+          "samples": 100,
+          "mean": 131988579.46,
+          "run_means": [
+            132023192.9,
+            131991947.4,
+            132005612.2,
+            131971522.4,
+            131950622.4
+          ],
+          "calls": 0.0
+        },
+        "encrypt/full": {
+          "samples": 100,
+          "mean": 45729017.6,
+          "run_means": [
+            45725042.8,
+            45751580.1,
+            45721968.6,
+            45708805.4,
+            45737691.1
+          ],
+          "calls": 1.0
+        },
+        "encrypt/integer_representation": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/three_isogeny_chain": {
+          "samples": 100,
+          "mean": 28822921.72,
+          "run_means": [
+            28824770.8,
+            28852493.7,
+            28814246.7,
+            28795290.4,
+            28827807.0
+          ],
+          "calls": 2.0
+        },
+        "encrypt/two_two_isogeny_chain": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/torsion_basis_generation": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/weil_pairing_discrete_logarithms": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/double_scalar_multiplication": {
+          "samples": 100,
+          "mean": 9134849.26,
+          "run_means": [
+            9132517.2,
+            9129118.1,
+            9138718.8,
+            9145366.9,
+            9128525.3
+          ],
+          "calls": 1.0
+        },
+        "encrypt/scalar_multiplication": {
+          "samples": 100,
+          "mean": 6895618.7,
+          "run_means": [
+            6891702.8,
+            6890954.2,
+            6894448.3,
+            6893682.6,
+            6907305.6
+          ],
+          "calls": 2.0
+        },
+        "encrypt/integer_modular_inversion": {
+          "samples": 100,
+          "mean": 6143.84,
+          "run_means": [
+            6100.9,
+            6222.5,
+            6161.7,
+            6169.3,
+            6064.8
+          ],
+          "calls": 1.0
+        },
+        "encrypt/hash_xof": {
+          "samples": 100,
+          "mean": 4349.48,
+          "run_means": [
+            4295.9,
+            4297.8,
+            4271.2,
+            4632.2,
+            4250.3
+          ],
+          "calls": 1.0
+        },
+        "encrypt/covered_subtotal": {
+          "samples": 100,
+          "mean": 44863883.0,
+          "run_means": [
+            44859387.6,
+            44883086.3,
+            44857846.7,
+            44845141.4,
+            44873953.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/other_uninstrumented": {
+          "samples": 100,
+          "mean": 865134.6,
+          "run_means": [
+            865655.2,
+            868493.8,
+            864121.9,
+            863664.0,
+            863738.1
+          ],
+          "calls": 0.0
+        },
+        "encrypt/adjusted_without_common_heavy": {
+          "samples": 100,
+          "mean": 45729017.6,
+          "run_means": [
+            45725042.8,
+            45751580.1,
+            45721968.6,
+            45708805.4,
+            45737691.1
+          ],
+          "calls": 0.0
+        },
+        "decrypt/full": {
+          "samples": 100,
+          "mean": 78506152.06,
+          "run_means": [
+            78621002.5,
+            82179117.3,
+            76478684.1,
+            78753274.8,
+            76498681.6
+          ],
+          "calls": 1.0
+        },
+        "decrypt/integer_representation": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "decrypt/three_isogeny_chain": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "decrypt/two_two_isogeny_chain": {
+          "samples": 100,
+          "mean": 23064009.56,
+          "run_means": [
+            23039688.8,
+            23091182.6,
+            23050682.2,
+            23051960.9,
+            23086533.3
+          ],
+          "calls": 1.0
+        },
+        "decrypt/torsion_basis_generation": {
+          "samples": 100,
+          "mean": 36011147.64,
+          "run_means": [
+            36139609.3,
+            39643030.7,
+            33991066.5,
+            36285196.8,
+            33996834.9
+          ],
+          "calls": 1.0
+        },
+        "decrypt/weil_pairing_discrete_logarithms": {
+          "samples": 100,
+          "mean": 9059553.02,
+          "run_means": [
+            9069146.5,
+            9068897.6,
+            9064725.2,
+            9050167.4,
+            9044828.4
+          ],
+          "calls": 1.0
+        },
+        "decrypt/double_scalar_multiplication": {
+          "samples": 100,
+          "mean": 2791468.22,
+          "run_means": [
+            2795585.9,
+            2788329.8,
+            2790856.8,
+            2789154.4,
+            2793414.2
+          ],
+          "calls": 5.0
+        },
+        "decrypt/scalar_multiplication": {
+          "samples": 100,
+          "mean": 5548905.92,
+          "run_means": [
+            5549090.6,
+            5550642.9,
+            5547954.4,
+            5548207.1,
+            5548634.6
+          ],
+          "calls": 4.0
+        },
+        "decrypt/integer_modular_inversion": {
+          "samples": 100,
+          "mean": 13654.92,
+          "run_means": [
+            13617.3,
+            13611.6,
+            13809.2,
+            13647.7,
+            13588.8
+          ],
+          "calls": 2.0
+        },
+        "decrypt/hash_xof": {
+          "samples": 100,
+          "mean": 4253.72,
+          "run_means": [
+            4229.4,
+            4151.5,
+            4229.4,
+            4311.1,
+            4347.2
+          ],
+          "calls": 1.0
+        },
+        "decrypt/covered_subtotal": {
+          "samples": 100,
+          "mean": 76492993.0,
+          "run_means": [
+            76610967.8,
+            80159846.7,
+            74463323.7,
+            76742645.4,
+            74488181.4
+          ],
+          "calls": 0.0
+        },
+        "decrypt/other_uninstrumented": {
+          "samples": 100,
+          "mean": 2013159.06,
+          "run_means": [
+            2010034.7,
+            2019270.6,
+            2015360.4,
+            2010629.4,
+            2010500.2
+          ],
+          "calls": 0.0
+        },
+        "decrypt/adjusted_without_common_heavy": {
+          "samples": 100,
+          "mean": 42495004.42,
+          "run_means": [
+            42481393.2,
+            42536086.6,
+            42487617.6,
+            42468078.0,
+            42501846.7
+          ],
+          "calls": 0.0
+        }
+      },
+      "after": {
+        "keygen/full": {
+          "samples": 100,
+          "mean": 275438267.86,
+          "run_means": [
+            239431545.7,
+            266554361.1,
+            296189472.4,
+            268129843.0,
+            306886117.1
+          ],
+          "calls": 1.0
+        },
+        "keygen/integer_representation": {
+          "samples": 100,
+          "mean": 110657869.22,
+          "run_means": [
+            79515190.0,
+            100390507.1,
+            134650330.5,
+            98592919.0,
+            140140399.5
+          ],
+          "calls": 1.0
+        },
+        "keygen/three_isogeny_chain": {
+          "samples": 100,
+          "mean": 13349408.36,
+          "run_means": [
+            13364508.8,
+            13349580.5,
+            13343084.4,
+            13341106.5,
+            13348761.6
+          ],
+          "calls": 1.0
+        },
+        "keygen/two_two_isogeny_chain": {
+          "samples": 100,
+          "mean": 22504397.24,
+          "run_means": [
+            22481653.1,
+            22530274.1,
+            22485341.0,
+            22513603.5,
+            22511114.5
+          ],
+          "calls": 1.0
+        },
+        "keygen/torsion_basis_generation": {
+          "samples": 100,
+          "mean": 35654473.18,
+          "run_means": [
+            30867821.8,
+            36938490.9,
+            32452552.9,
+            40343247.2,
+            37670253.1
+          ],
+          "calls": 1.0
+        },
+        "keygen/weil_pairing_discrete_logarithms": {
+          "samples": 100,
+          "mean": 43355941.92,
+          "run_means": [
+            43319840.4,
+            43377598.5,
+            43353164.5,
+            43406653.3,
+            43322452.9
+          ],
+          "calls": 1.0
+        },
+        "keygen/double_scalar_multiplication": {
+          "samples": 100,
+          "mean": 22619393.22,
+          "run_means": [
+            22596445.4,
+            22647380.6,
+            22628217.2,
+            22624649.0,
+            22600273.9
+          ],
+          "calls": 6.0
+        },
+        "keygen/scalar_multiplication": {
+          "samples": 100,
+          "mean": 21967590.24,
+          "run_means": [
+            21969434.0,
+            21974326.5,
+            21963551.6,
+            21964590.9,
+            21966048.2
+          ],
+          "calls": 8.0
+        },
+        "keygen/integer_modular_inversion": {
+          "samples": 100,
+          "mean": 16009.02,
+          "run_means": [
+            15804.2,
+            15849.8,
+            16087.3,
+            15961.9,
+            16341.9
+          ],
+          "calls": 3.0
+        },
+        "keygen/hash_xof": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "keygen/covered_subtotal": {
+          "samples": 100,
+          "mean": 270125082.4,
+          "run_means": [
+            234130697.7,
+            261224008.0,
+            290892329.4,
+            262802731.3,
+            301575645.6
+          ],
+          "calls": 0.0
+        },
+        "keygen/other_uninstrumented": {
+          "samples": 100,
+          "mean": 5313185.46,
+          "run_means": [
+            5300848.0,
+            5330353.1,
+            5297143.0,
+            5327111.7,
+            5310471.5
+          ],
+          "calls": 0.0
+        },
+        "keygen/adjusted_without_common_heavy": {
+          "samples": 100,
+          "mean": 129125925.46,
+          "run_means": [
+            129048533.9,
+            129225363.1,
+            129086589.0,
+            129193676.8,
+            129075464.5
+          ],
+          "calls": 0.0
+        },
+        "encrypt/full": {
+          "samples": 100,
+          "mean": 45455080.54,
+          "run_means": [
+            45446514.2,
+            45519660.4,
+            45431131.8,
+            45446204.5,
+            45431891.8
+          ],
+          "calls": 1.0
+        },
+        "encrypt/integer_representation": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/three_isogeny_chain": {
+          "samples": 100,
+          "mean": 28669882.8,
+          "run_means": [
+            28656373.8,
+            28731376.3,
+            28658302.3,
+            28654460.5,
+            28648901.1
+          ],
+          "calls": 2.0
+        },
+        "encrypt/two_two_isogeny_chain": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/torsion_basis_generation": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/weil_pairing_discrete_logarithms": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "encrypt/double_scalar_multiplication": {
+          "samples": 100,
+          "mean": 9022686.18,
+          "run_means": [
+            9024287.5,
+            9023668.1,
+            9016423.4,
+            9026907.6,
+            9022144.3
+          ],
+          "calls": 1.0
+        },
+        "encrypt/scalar_multiplication": {
+          "samples": 100,
+          "mean": 6887716.22,
+          "run_means": [
+            6892907.4,
+            6888545.0,
+            6884954.0,
+            6886971.8,
+            6885202.9
+          ],
+          "calls": 2.0
+        },
+        "encrypt/integer_modular_inversion": {
+          "samples": 100,
+          "mean": 6101.28,
+          "run_means": [
+            6055.3,
+            6089.5,
+            6142.7,
+            6165.5,
+            6053.4
+          ],
+          "calls": 1.0
+        },
+        "encrypt/hash_xof": {
+          "samples": 100,
+          "mean": 4248.78,
+          "run_means": [
+            4299.7,
+            4227.5,
+            4202.8,
+            4256.0,
+            4257.9
+          ],
+          "calls": 1.0
+        },
+        "encrypt/covered_subtotal": {
+          "samples": 100,
+          "mean": 44590635.26,
+          "run_means": [
+            44583923.7,
+            44653906.4,
+            44570025.2,
+            44578761.4,
+            44566559.6
+          ],
+          "calls": 0.0
+        },
+        "encrypt/other_uninstrumented": {
+          "samples": 100,
+          "mean": 864445.28,
+          "run_means": [
+            862590.5,
+            865754.0,
+            861106.6,
+            867443.1,
+            865332.2
+          ],
+          "calls": 0.0
+        },
+        "encrypt/adjusted_without_common_heavy": {
+          "samples": 100,
+          "mean": 45455080.54,
+          "run_means": [
+            45446514.2,
+            45519660.4,
+            45431131.8,
+            45446204.5,
+            45431891.8
+          ],
+          "calls": 0.0
+        },
+        "decrypt/full": {
+          "samples": 100,
+          "mean": 78947718.52,
+          "run_means": [
+            79843023.6,
+            80252262.7,
+            75976326.0,
+            78898723.6,
+            79768256.7
+          ],
+          "calls": 1.0
+        },
+        "decrypt/integer_representation": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "decrypt/three_isogeny_chain": {
+          "samples": 100,
+          "mean": 0.0,
+          "run_means": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "calls": 0.0
+        },
+        "decrypt/two_two_isogeny_chain": {
+          "samples": 100,
+          "mean": 22831506.94,
+          "run_means": [
+            22809710.9,
+            22859029.2,
+            22811221.4,
+            22843274.4,
+            22834298.8
+          ],
+          "calls": 1.0
+        },
+        "decrypt/torsion_basis_generation": {
+          "samples": 100,
+          "mean": 36580544.58,
+          "run_means": [
+            37517711.6,
+            37828232.4,
+            33639572.2,
+            36496391.3,
+            37420815.4
+          ],
+          "calls": 1.0
+        },
+        "decrypt/weil_pairing_discrete_logarithms": {
+          "samples": 100,
+          "mean": 9140110.36,
+          "run_means": [
+            9131759.1,
+            9157616.2,
+            9129693.8,
+            9156766.9,
+            9124715.8
+          ],
+          "calls": 1.0
+        },
+        "decrypt/double_scalar_multiplication": {
+          "samples": 100,
+          "mean": 2801195.46,
+          "run_means": [
+            2798462.5,
+            2807103.7,
+            2800411.9,
+            2797613.2,
+            2802386.0
+          ],
+          "calls": 5.0
+        },
+        "decrypt/scalar_multiplication": {
+          "samples": 100,
+          "mean": 5548338.2,
+          "run_means": [
+            5546198.8,
+            5549377.5,
+            5545949.9,
+            5554395.4,
+            5545769.4
+          ],
+          "calls": 4.0
+        },
+        "decrypt/integer_modular_inversion": {
+          "samples": 100,
+          "mean": 13568.28,
+          "run_means": [
+            13634.4,
+            13623.0,
+            13484.3,
+            13463.4,
+            13636.3
+          ],
+          "calls": 2.0
+        },
+        "decrypt/hash_xof": {
+          "samples": 100,
+          "mean": 4152.26,
+          "run_means": [
+            4166.7,
+            4145.8,
+            4119.2,
+            4134.4,
+            4195.2
+          ],
+          "calls": 1.0
+        },
+        "decrypt/covered_subtotal": {
+          "samples": 100,
+          "mean": 76919416.08,
+          "run_means": [
+            77821644.0,
+            78219127.8,
+            73944452.7,
+            76866039.0,
+            77745816.9
+          ],
+          "calls": 0.0
+        },
+        "decrypt/other_uninstrumented": {
+          "samples": 100,
+          "mean": 2028302.44,
+          "run_means": [
+            2021379.6,
+            2033134.9,
+            2031873.3,
+            2032684.6,
+            2022439.8
+          ],
+          "calls": 0.0
+        },
+        "decrypt/adjusted_without_common_heavy": {
+          "samples": 100,
+          "mean": 42367173.94,
+          "run_means": [
+            42325312.0,
+            42424030.3,
+            42336753.8,
+            42402332.3,
+            42347441.3
+          ],
+          "calls": 0.0
+        }
+      }
+    }
+  }
+}

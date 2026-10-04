@@ -1,0 +1,42 @@
+[  5%] Built target poke_intbig_generic
+[ 16%] Built target poke_precomp_poke_lvl1
+[ 22%] Built target poke_common_sys
+[ 38%] Built target poke_gf_poke_lvl1
+[ 55%] Built target poke_quaternion_generic
+[ 55%] Building C object src/ec/r51p431/CMakeFiles/poke_ec_poke_lvl1.dir/vec_ecx/curve.c.o
+[ 55%] Built target poke_klpt_poke_lvl1
+[ 61%] Linking C static library libpoke_ec_poke_lvl1.a
+[ 77%] Built target poke_ec_poke_lvl1
+[ 83%] Built target poke_id2iso_poke_lvl1
+[ 94%] Built target poke_hd_poke_lvl1
+[ 94%] Built target poke_poke_poke_lvl1
+[ 94%] Linking C executable poke-component-profile_poke_lvl1
+[100%] Built target poke-component-profile_poke_lvl1
+[  5%] Built target poke_intbig_generic
+[ 10%] Built target poke_common_sys
+[ 20%] Built target poke_precomp_poke_lvl3
+[ 35%] Built target poke_gf_poke_lvl3
+[ 50%] Built target poke_quaternion_generic
+[ 50%] Building C object src/ec/r51p648/CMakeFiles/poke_ec_poke_lvl3.dir/vec_ecx/curve.c.o
+[ 55%] Built target poke_klpt_poke_lvl3
+[ 55%] Linking C static library libpoke_ec_poke_lvl3.a
+[ 75%] Built target poke_ec_poke_lvl3
+[ 80%] Built target poke_id2iso_poke_lvl3
+[ 95%] Built target poke_hd_poke_lvl3
+[100%] Built target poke_poke_poke_lvl3
+[100%] Linking C executable poke-component-profile_poke_lvl3
+[100%] Built target poke-component-profile_poke_lvl3
+[  5%] Built target poke_intbig_generic
+[ 15%] Built target poke_precomp_poke_lvl5
+[ 21%] Built target poke_common_sys
+[ 36%] Built target poke_gf_poke_lvl5
+[ 52%] Built target poke_quaternion_generic
+[ 52%] Building C object src/ec/r51p863/CMakeFiles/poke_ec_poke_lvl5.dir/vec_ecx/curve.c.o
+[ 57%] Built target poke_klpt_poke_lvl5
+[ 57%] Linking C static library libpoke_ec_poke_lvl5.a
+[ 78%] Built target poke_ec_poke_lvl5
+[ 78%] Built target poke_id2iso_poke_lvl5
+[ 89%] Built target poke_hd_poke_lvl5
+[ 94%] Built target poke_poke_poke_lvl5
+[ 94%] Linking C executable poke-component-profile_poke_lvl5
+[100%] Built target poke-component-profile_poke_lvl5

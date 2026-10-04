@@ -1,0 +1,20 @@
+
+=== curve benchmark: dlog ===
+ec_dlog_weil_5 correctness: PASS
+ec_dlog_weil_35 correctness: PASS
+dlog Weil bench: ref Oracle ec_dlog_weil_* vs pairing_parallel + fp2_dlog_4x
+outer=21 inner=10 units=cycles
+  ref_ec_dlog_weil_5                 median=  4835712.80 avg=  4837744.90 checksum=58d551d11491114f
+  opt_ec_dlog_weil_5_pairing_parallel median=  1355574.00 avg=  1355754.59 speedup= 3.567x checksum=58d551d11491114f
+  ref_ec_dlog_weil_35                median= 17726840.40 avg= 17728739.68 checksum=3a78d9bcd27b73a0
+  opt_ec_dlog_weil_35_pairing_parallel median=  5512690.40 avg=  5512959.66 speedup= 3.216x checksum=3a78d9bcd27b73a0
+breakdown estimate: opt total minus dlog-only, units=cycles
+  fp2_dlog_5e_4x_only                median=   148815.60 avg=   148973.57 checksum=b90e0b856738e25d
+  opt_ec_dlog_weil_5                 front=  1206758.40 ( 89.0%) dlog=   148815.60 ( 11.0%)
+  fp2_dlog_35_4x_only                median=  1826606.80 avg=  1826632.13 checksum=d0ab2ea15d5dadbc
+  opt_ec_dlog_weil_35                front=  3686083.60 ( 66.9%) dlog=  1826606.80 ( 33.1%)
+mp4 reconstruction microbench: inner=10000 units=cycles
+  mp4_reconstruct_5_digits           median=     5203.83 avg=     5204.78 checksum=7f2167c3b826f268
+  mp4_reconstruct_35_digits          median=    35045.24 avg=    35059.97 checksum=cdfcc68649ccfb36
+
+CURVE_BENCH_STATUS=PASS

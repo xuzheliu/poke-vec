@@ -1,0 +1,18 @@
+Test project /home/xuzheliu/桌面/poke./poke/build-xmul8-profile
+    Start 28: poke-component-profile_poke_lvl3
+1/2 Test #28: poke-component-profile_poke_lvl3 ...   Passed    0.08 sec
+    Start 44: poke-component-profile_poke_lvl5
+2/2 Test #44: poke-component-profile_poke_lvl5 ...   Passed    0.24 sec
+
+100% tests passed, 0 tests failed out of 2
+
+Label Time Summary:
+benchmark            =   0.32 sec*proc (2 tests)
+component-profile    =   0.32 sec*proc (2 tests)
+opt                  =   0.32 sec*proc (2 tests)
+poke                 =   0.32 sec*proc (2 tests)
+poke_lvl3            =   0.08 sec*proc (1 test)
+poke_lvl5            =   0.24 sec*proc (1 test)
+vector               =   0.32 sec*proc (2 tests)
+
+Total Test time (real) =   0.32 sec

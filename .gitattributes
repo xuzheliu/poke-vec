@@ -1,0 +1,4 @@
+# Preserve captured stdout, build configuration and source patches byte-for-byte.
+performance-data/2026-10-04-current-benchmarks/** -whitespace
+performance-data/2026-10-04-xdbmul4-integration/** -whitespace
+performance-data/2026-10-04-xmul8/** -whitespace

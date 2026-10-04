@@ -1,0 +1,4 @@
+KeyGen median=4430724.00 mean=4432437.04 TSC_ticks
+Encaps median=7260128.00 mean=7260249.60 TSC_ticks
+Decaps median=7738795.00 mean=7739081.52 TSC_ticks
+correctness=PASS samples=100 warmup=10 checksum=58a8735f1c1b9c02

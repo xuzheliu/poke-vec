@@ -1,0 +1,27 @@
+[  6%] Built target poke_intbig_generic
+[ 18%] Built target poke_common_sys
+[ 31%] Built target poke_precomp_poke_lvl1
+[ 50%] Built target poke_gf_poke_lvl1
+[ 68%] Built target poke_quaternion_generic
+[ 93%] Built target poke_ec_poke_lvl1
+[ 93%] Building C object src/ec/r51p431/test/CMakeFiles/curve-correctness.test_poke_lvl1.dir/curve-correctness-test.c.o
+[100%] Linking C executable curve-correctness.test_poke_lvl1
+[100%] Built target curve-correctness.test_poke_lvl1
+[  6%] Built target poke_intbig_generic
+[ 20%] Built target poke_common_sys
+[ 33%] Built target poke_precomp_poke_lvl3
+[ 53%] Built target poke_gf_poke_lvl3
+[ 73%] Built target poke_quaternion_generic
+[100%] Built target poke_ec_poke_lvl3
+[100%] Building C object src/ec/r51p648/test/CMakeFiles/curve-correctness.test_poke_lvl3.dir/curve-correctness-test.c.o
+[100%] Linking C executable curve-correctness.test_poke_lvl3
+[100%] Built target curve-correctness.test_poke_lvl3
+[  6%] Built target poke_intbig_generic
+[ 18%] Built target poke_common_sys
+[ 31%] Built target poke_precomp_poke_lvl5
+[ 43%] Built target poke_gf_poke_lvl5
+[ 62%] Built target poke_quaternion_generic
+[ 93%] Built target poke_ec_poke_lvl5
+[100%] Building C object src/ec/r51p863/test/CMakeFiles/curve-correctness.test_poke_lvl5.dir/curve-correctness-test.c.o
+[100%] Linking C executable curve-correctness.test_poke_lvl5
+[100%] Built target curve-correctness.test_poke_lvl5

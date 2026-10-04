@@ -1,0 +1,92 @@
+{
+  "r51p431": {
+    "endomorphism_sha256": "38be104f4854c63d39623731661c7b522b3179fe6c43946e5b3183d14c834ada",
+    "double_scalar_calls": [
+      "xDBLMUL_4x2x1x1w",
+      "xDBLMUL_2x4x1x1w",
+      "xDBLMUL_2x4x1x1w",
+      "xDBLMUL_1x4x2x1w_package",
+      "xDBLMUL_1x4x2x1w",
+      "xDBLMUL_1x4x2x1w_package",
+      "xDBLMUL_1x4x2x1w",
+      "vec_biscalar_8x1w",
+      "xDBLMUL_1x4x2x1w_package",
+      "xDBLMUL_1x4x2x1w",
+      "xDBLMUL_2x4x1x1w",
+      "xDBLMUL_1x4x2x1w_package",
+      "xDBLMUL_1x4x2x1w",
+      "xDBLMUL_bounded"
+    ],
+    "single_scalar_calls": [
+      "xMUL_2x4x1x1w",
+      "xMUL_8x1x1x1w",
+      "xMUL_8x1x1x1w",
+      "xMUL_2x4x1x1w",
+      "xMUL_4x2x1x1w",
+      "xMUL_2x4x1x1w",
+      "xMUL_2x4x1x1w",
+      "xMUL_2x4x1x1w",
+      "xMUL_2x4x1x1w"
+    ]
+  },
+  "r51p648": {
+    "endomorphism_sha256": "38be104f4854c63d39623731661c7b522b3179fe6c43946e5b3183d14c834ada",
+    "double_scalar_calls": [
+      "xDBLMUL_4x2x1x1w",
+      "xDBLMUL_2x4x1x1w",
+      "xDBLMUL_2x4x1x1w",
+      "xDBLMUL_1x4x2x1w_package",
+      "xDBLMUL_1x4x2x1w",
+      "xDBLMUL_1x4x2x1w_package",
+      "xDBLMUL_1x4x2x1w",
+      "vec_biscalar_8x1w",
+      "xDBLMUL_1x4x2x1w_package",
+      "xDBLMUL_1x4x2x1w",
+      "xDBLMUL_2x4x1x1w",
+      "xDBLMUL_1x4x2x1w_package",
+      "xDBLMUL_1x4x2x1w",
+      "xDBLMUL_bounded"
+    ],
+    "single_scalar_calls": [
+      "xMUL_2x4x1x1w",
+      "xMUL_2x4x1x1w",
+      "xMUL_2x4x1x1w",
+      "xMUL_2x4x1x1w",
+      "xMUL_4x2x1x1w",
+      "xMUL_2x4x1x1w",
+      "xMUL_2x4x1x1w",
+      "xMUL_2x4x1x1w",
+      "xMUL_2x4x1x1w"
+    ]
+  },
+  "r51p863": {
+    "endomorphism_sha256": "38be104f4854c63d39623731661c7b522b3179fe6c43946e5b3183d14c834ada",
+    "double_scalar_calls": [
+      "xDBLMUL_4x2x1x1w",
+      "xDBLMUL_2x4x1x1w",
+      "xDBLMUL_2x4x1x1w",
+      "xDBLMUL_1x4x2x1w_package",
+      "xDBLMUL_1x4x2x1w",
+      "xDBLMUL_1x4x2x1w_package",
+      "xDBLMUL_1x4x2x1w",
+      "vec_biscalar_8x1w",
+      "xDBLMUL_1x4x2x1w_package",
+      "xDBLMUL_1x4x2x1w",
+      "xDBLMUL_2x4x1x1w",
+      "xDBLMUL_1x4x2x1w_package",
+      "xDBLMUL_1x4x2x1w",
+      "xDBLMUL_bounded"
+    ],
+    "single_scalar_calls": [
+      "xMUL_2x4x1x1w",
+      "xMUL_2x4x1x1w",
+      "xMUL_2x4x1x1w",
+      "xMUL_2x4x1x1w",
+      "xMUL_4x2x1x1w",
+      "xMUL_2x4x1x1w",
+      "xMUL_2x4x1x1w",
+      "xMUL_2x4x1x1w",
+      "xMUL_2x4x1x1w"
+    ]
+  }
+}

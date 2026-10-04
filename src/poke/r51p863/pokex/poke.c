@@ -770,9 +770,10 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ibz_init(&inverse);
     ibz_invmod(&inverse, &TORSION_PLUS_3POWER, &TORSION_PLUS_2POWER);
 
-    ec_point_51t pre_mul_in[6], pre_mul_out[6];
+    ec_point_51t pre_mul_in[8], pre_mul_out[8];
+    fp2_vec_t pre_mul_A24[8], pre_mul_C24[8];
     fp2_vec_t E01_aff[2];
-    digit_t pre_mul_k[6][NWORDS_ORDER] = {{0}};
+    digit_t pre_mul_k[8][NWORDS_ORDER] = {{0}};
     E01_aff[0] = E0_affine_A;
     {
         fp2_t a = E1.C;
@@ -792,12 +793,17 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ibz_to_digits(pre_mul_k[3], &inverse);
     memcpy(pre_mul_k[4], pre_mul_k[3], sizeof(pre_mul_k[4]));
     memcpy(pre_mul_k[5], pre_mul_k[3], sizeof(pre_mul_k[5]));
-    for (int lane = 0; lane < 6; lane += 2) {
-        xMUL_2x4x1x1w(&pre_mul_out[lane], &pre_mul_out[lane + 1],
-                       &pre_mul_in[lane], &pre_mul_in[lane + 1],
-                       pre_mul_k[lane], pre_mul_k[lane + 1], POWER_OF_2,
-                       &E01_aff[lane / 3], &E01_aff[(lane + 1) / 3]);
+    for (int lane = 0; lane < 8; lane++) {
+        const ec_point_51t *a24 = lane < 3 ? &curve_A24_51 : &E1_A24_51;
+        pre_mul_A24[lane] = a24->X;
+        pre_mul_C24[lane] = a24->Z;
+        if (lane >= 6) {
+            pre_mul_in[lane] = pre_mul_in[lane - 3];
+            memcpy(pre_mul_k[lane], pre_mul_k[lane - 3], sizeof(pre_mul_k[lane]));
+        }
     }
+    xMUL_8x1x1x1w(pre_mul_out, pre_mul_in, pre_mul_k, POWER_OF_2,
+                  pre_mul_A24, pre_mul_C24);
     ec51to64(&T1.P1, &pre_mul_out[0]);
     ec51to64(&T2.P1, &pre_mul_out[1]);
     ec51to64(&T1m2.P1, &pre_mul_out[2]);
@@ -978,8 +984,9 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ibz_init(&cofactor);
     ibz_invmod(&cofactor, &TORSION_PLUS_23POWER, &TORSION_PLUS_CPOWER);
     ibz_mul(&cofactor, &cofactor, &TORSION_PLUS_23POWER);
-    ec_point_51t pk_mul_in[6], pk_mul_out[6];
-    digit_t pk_mul_k[6][NWORDS_ORDER] = {{0}};
+    ec_point_51t pk_mul_in[8], pk_mul_out[8];
+    fp2_vec_t pk_mul_A24[8], pk_mul_C24[8];
+    digit_t pk_mul_k[8][NWORDS_ORDER] = {{0}};
     ibz_t combined_scalar;
     ibz_init(&combined_scalar);
 
@@ -1001,12 +1008,29 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     for (int lane = 3; lane < 6; lane++) {
         pk_mul_in[lane] = pk_mul_in[lane - 3];
     }
-    for (int lane = 0; lane < 6; lane += 2) {
-        xMUL_2x4x1x1w(&pk_mul_out[lane], &pk_mul_out[lane + 1],
-                       &pk_mul_in[lane], &pk_mul_in[lane + 1],
-                       pk_mul_k[lane], pk_mul_k[lane + 1], THREE_FIVE_bitlen,
-                       &chain_A_aff[1], &chain_A_aff[1]);
+    {
+        fp2_t a, x, z;
+        fp2_51to64(&a, &chain_A_aff[1]);
+        fp2_set_one(&z);
+        fp2_add(&x, &z, &z);
+        fp2_add(&z, &x, &x);
+        fp2_add(&x, &a, &x);
+        fp2_64to51(&pk_mul_A24[0], &x);
+        fp2_64to51(&pk_mul_C24[0], &z);
     }
+    /* Fill the last two lanes with the independent P2/Q2 multiplications.
+     * alpha,beta <2^(POWER_OF_2-2); leading zero bits up to THREE_FIVE_bitlen
+     * preserve their values and keep the entire batch on one public schedule. */
+    ec64to51(&pk_mul_in[6], &tmp_basis.P);
+    ec64to51(&pk_mul_in[7], &tmp_basis.Q);
+    memcpy(pk_mul_k[6], sk->alpha, sizeof(pk_mul_k[6]));
+    memcpy(pk_mul_k[7], sk->beta, sizeof(pk_mul_k[7]));
+    for (int lane = 0; lane < 8; lane++) {
+        pk_mul_A24[lane] = pk_mul_A24[0];
+        pk_mul_C24[lane] = pk_mul_C24[0];
+    }
+    xMUL_8x1x1x1w(pk_mul_out, pk_mul_in, pk_mul_k, THREE_FIVE_bitlen,
+                  pk_mul_A24, pk_mul_C24);
     ec51to64(&pk->PQxy.P, &pk_mul_out[0]);
     ec51to64(&pk->PQxy.Q, &pk_mul_out[1]);
     ec51to64(&pk->PQxy.PmQ, &pk_mul_out[2]);
@@ -1016,22 +1040,13 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ibz_finalize(&combined_scalar);
 
     // Compute P2, Q2
-    ec_point_51t pq2_P, pq2_Q, pq2_PmQ, pq2_PpQ, pq2_out[2];
+    ec_point_51t pq2_P, pq2_Q, pq2_PmQ, pq2_PpQ, pq2_out;
     ec_point_t pq2_PpQ64;
     xdbmul_1x4x2x1w_package_t pq2_pack;
     ec64to51(&pq2_P, &tmp_basis.P);
     ec64to51(&pq2_Q, &tmp_basis.Q);
-    xMUL_2x4x1x1w(&pq2_out[0],
-                  &pq2_out[1],
-                  &pq2_P,
-                  &pq2_Q,
-                  sk->alpha,
-                  sk->beta,
-                  POWER_OF_2,
-                  &chain_A_aff[1],
-                  &chain_A_aff[1]);
-    ec51to64(&pk->PQ2.P, &pq2_out[0]);
-    ec51to64(&pk->PQ2.Q, &pq2_out[1]);
+    ec51to64(&pk->PQ2.P, &pk_mul_out[6]);
+    ec51to64(&pk->PQ2.Q, &pk_mul_out[7]);
     xADD(&pq2_PpQ64, &tmp_basis.P, &tmp_basis.Q, &tmp_basis.PmQ);
     ec64to51(&pq2_PmQ, &tmp_basis.PmQ);
     ec64to51(&pq2_PpQ, &pq2_PpQ64);
@@ -1055,11 +1070,11 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
         fprintf(stderr, "keygen fail: pq2 package\n");
         return 0;
     }
-    if (!xDBLMUL_1x4x2x1w(&pq2_out[0], &pq2_pack)) {
+    if (!xDBLMUL_1x4x2x1w(&pq2_out, &pq2_pack)) {
         fprintf(stderr, "keygen fail: pq2 xdbmul\n");
         return 0;
     }
-    ec51to64(&pk->PQ2.PmQ, &pq2_out[0]);
+    ec51to64(&pk->PQ2.PmQ, &pq2_out);
 
     pk->EA = E01.E2;
     mp_51to64(&pk->EA.A.re, &chain_A_aff[1].re);

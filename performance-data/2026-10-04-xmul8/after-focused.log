@@ -1,0 +1,22 @@
+Test project /home/xuzheliu/桌面/poke./poke/build-xmul8
+    Start  9: xmul8.test_poke_lvl3
+1/4 Test  #9: xmul8.test_poke_lvl3 .............   Passed    0.19 sec
+    Start 12: xmul8.test_poke_lvl5
+2/4 Test #12: xmul8.test_poke_lvl5 .............   Passed    0.40 sec
+    Start 48: xmul8-protocol.test_poke_lvl3
+3/4 Test #48: xmul8-protocol.test_poke_lvl3 ....   Passed    0.12 sec
+    Start 63: xmul8-protocol.test_poke_lvl5
+4/4 Test #63: xmul8-protocol.test_poke_lvl5 ....   Passed    0.27 sec
+
+100% tests passed, 0 tests failed out of 4
+
+Label Time Summary:
+ec                    =   0.59 sec*proc (2 tests)
+ec-protocol-shaped    =   0.38 sec*proc (2 tests)
+opt                   =   0.97 sec*proc (4 tests)
+poke                  =   0.38 sec*proc (2 tests)
+poke_lvl3             =   0.30 sec*proc (2 tests)
+poke_lvl5             =   0.67 sec*proc (2 tests)
+vector                =   0.97 sec*proc (4 tests)
+
+Total Test time (real) =   0.98 sec

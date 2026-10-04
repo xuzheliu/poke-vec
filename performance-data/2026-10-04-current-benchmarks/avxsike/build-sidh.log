@@ -1,0 +1,30 @@
+gcc -c -O3 -fno-tree-vectorize -fno-tree-slp-vectorize -mtune=native -std=gnu11 -march=native -D _AMD64_ -D __NIX__ -D _FAST_ -D _MULX_ -D _ADX_ src/P434/AMD64/fp_x64.c -o objs434/fp_x64.o
+gcc -c -O3 -fno-tree-vectorize -fno-tree-slp-vectorize -mtune=native -std=gnu11 -march=native -D _AMD64_ -D __NIX__ -D _FAST_ -D _MULX_ -D _ADX_ src/P434/AMD64/fp_x64_asm.S -o objs434/fp_x64_asm.o
+gcc -c -O3 -fno-tree-vectorize -fno-tree-slp-vectorize -mtune=native -std=gnu11 -march=native -D _AMD64_ -D __NIX__ -D _FAST_ -D _MULX_ -D _ADX_ src/P434/P434.c -o objs434/P434.o
+gcc -c -O3 -fno-tree-vectorize -fno-tree-slp-vectorize -mtune=native -std=gnu11 -march=native -D _AMD64_ -D __NIX__ -D _FAST_ -D _MULX_ -D _ADX_ src/random/random.c -o objs/random.o
+gcc -c -O3 -fno-tree-vectorize -fno-tree-slp-vectorize -mtune=native -std=gnu11 -march=native -D _AMD64_ -D __NIX__ -D _FAST_ -D _MULX_ -D _ADX_ src/sha3/fips202.c -o objs/fips202.o
+gcc -c -O3 -fno-tree-vectorize -fno-tree-slp-vectorize -mtune=native -std=gnu11 -march=native -D _AMD64_ -D __NIX__ -D _FAST_ -D _MULX_ -D _ADX_ src/P503/P503.c -o objs503/P503.o
+gcc -c -O3 -fno-tree-vectorize -fno-tree-slp-vectorize -mtune=native -std=gnu11 -march=native -D _AMD64_ -D __NIX__ -D _FAST_ -D _MULX_ -D _ADX_ src/P503/AMD64/fp_x64.c -o objs503/fp_x64.o
+gcc -c -O3 -fno-tree-vectorize -fno-tree-slp-vectorize -mtune=native -std=gnu11 -march=native -D _AMD64_ -D __NIX__ -D _FAST_ -D _MULX_ -D _ADX_ src/P503/AMD64/fp_x64_asm.S -o objs503/fp_x64_asm.o
+gcc -c -O3 -fno-tree-vectorize -fno-tree-slp-vectorize -mtune=native -std=gnu11 -march=native -D _AMD64_ -D __NIX__ -D _FAST_ -D _MULX_ -D _ADX_ src/P610/P610.c -o objs610/P610.o
+gcc -c -O3 -fno-tree-vectorize -fno-tree-slp-vectorize -mtune=native -std=gnu11 -march=native -D _AMD64_ -D __NIX__ -D _FAST_ -D _MULX_ -D _ADX_ src/P610/AMD64/fp_x64.c -o objs610/fp_x64.o
+gcc -c -O3 -fno-tree-vectorize -fno-tree-slp-vectorize -mtune=native -std=gnu11 -march=native -D _AMD64_ -D __NIX__ -D _FAST_ -D _MULX_ -D _ADX_ src/P610/AMD64/fp_x64_asm.S -o objs610/fp_x64_asm.o
+gcc -c -O3 -fno-tree-vectorize -fno-tree-slp-vectorize -mtune=native -std=gnu11 -march=native -D _AMD64_ -D __NIX__ -D _FAST_ -D _MULX_ -D _ADX_ src/P751/P751.c -o objs751/P751.o
+gcc -c -O3 -fno-tree-vectorize -fno-tree-slp-vectorize -mtune=native -std=gnu11 -march=native -D _AMD64_ -D __NIX__ -D _FAST_ -D _MULX_ -D _ADX_ src/P751/AMD64/fp_x64.c -o objs751/fp_x64.o
+gcc -c -O3 -fno-tree-vectorize -fno-tree-slp-vectorize -mtune=native -std=gnu11 -march=native -D _AMD64_ -D __NIX__ -D _FAST_ -D _MULX_ -D _ADX_ src/P751/AMD64/fp_x64_asm.S -o objs751/fp_x64_asm.o
+rm -rf lib434 sike434 sidh434
+mkdir lib434 sike434 sidh434
+ar rcs lib434/libsidh.a objs434/P434.o objs434/fp_x64.o objs434/fp_x64_asm.o objs/random.o objs/fips202.o
+ranlib lib434/libsidh.a
+rm -rf lib503 sike503 sidh503
+mkdir lib503 sike503 sidh503
+ar rcs lib503/libsidh.a objs503/P503.o objs503/fp_x64.o objs503/fp_x64_asm.o objs/random.o objs/fips202.o
+ranlib lib503/libsidh.a
+rm -rf lib610 sike610 sidh610
+mkdir lib610 sike610 sidh610
+ar rcs lib610/libsidh.a objs610/P610.o objs610/fp_x64.o objs610/fp_x64_asm.o objs/random.o objs/fips202.o
+ranlib lib610/libsidh.a
+rm -rf lib751 sike751 sidh751
+mkdir lib751 sike751 sidh751
+ar rcs lib751/libsidh.a objs751/P751.o objs751/fp_x64.o objs751/fp_x64_asm.o objs/random.o objs/fips202.o
+ranlib lib751/libsidh.a

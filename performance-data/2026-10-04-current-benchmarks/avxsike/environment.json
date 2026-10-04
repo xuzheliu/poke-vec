@@ -1,0 +1,16 @@
+{
+  "cpu": 7,
+  "unit": "TSC ticks",
+  "ASLR": "disabled",
+  "note": "All third-party binaries freshly rebuilt from copied local source. All timing rerun.",
+  "binary_hashes": {
+    "avx-434": "6a60188cf564e664462cf14ae793aa31953458fbe26b1ae9809d6152f73704d1",
+    "asm-610": "a32bc0eea2776c59508f753b491e0deae2a532ba75114eb01355cfc0770e6943",
+    "avx-610": "ece5a812ded898538696ebbc064053b301dec6ef9be52855b3604fe75d47ed1c",
+    "asm-434": "016eba3cf220a5e5d83de1e54fdbabf6a9520d753c9018a6ef88e9d2a39782b6",
+    "avx-503": "9a67a6d9e5a8ba3aee2c1bb71082bcbd1be425ba9119756f1a15d1f30b4310c9",
+    "asm-503": "2aa7fd83f0680dbf76ba95ef479040ca56dc1668c036e6cf8fc9bdffb8061bac",
+    "asm-751": "1cd5c778a9b6e1fbcfff4846d9df4c3fe58afbbee22c72d6e9d2e46853d441ca",
+    "avx-751": "7e321a5289d781206107adbad05a4ee4ac01a90402187b6de5d475175f82d8ab"
+  }
+}

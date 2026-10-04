@@ -1,0 +1,20 @@
+
+=== curve benchmark: dlog ===
+ec_dlog_weil_5 correctness: PASS
+ec_dlog_weil_35 correctness: PASS
+dlog Weil bench: ref Oracle ec_dlog_weil_* vs pairing_parallel + fp2_dlog_4x
+outer=1 inner=1 units=cycles
+  ref_ec_dlog_weil_5                 median= 17726468.00 avg= 17726468.00 checksum=48c26a68fde422e1
+  opt_ec_dlog_weil_5_pairing_parallel median=  4367644.00 avg=  4367644.00 speedup= 4.059x checksum=48c26a68fde422e1
+  ref_ec_dlog_weil_35                median= 73822638.00 avg= 73822638.00 checksum=9393530fab946ec0
+  opt_ec_dlog_weil_35_pairing_parallel median= 16715402.00 avg= 16715402.00 speedup= 4.416x checksum=9393530fab946ec0
+breakdown estimate: opt total minus dlog-only, units=cycles
+  fp2_dlog_5e_4x_only                median=   458166.00 avg=   458166.00 checksum=1c977ae205b7a28b
+  opt_ec_dlog_weil_5                 front=  3909478.00 ( 89.5%) dlog=   458166.00 ( 10.5%)
+  fp2_dlog_35_4x_only                median=  5400142.00 avg=  5400142.00 checksum=352bc7ab469c92eb
+  opt_ec_dlog_weil_35                front= 11315260.00 ( 67.7%) dlog=  5400142.00 ( 32.3%)
+mp4 reconstruction microbench: inner=1000 units=cycles
+  mp4_reconstruct_5_digits           median=    11250.93 avg=    11250.93 checksum=08ed3b2b8dd3e767
+  mp4_reconstruct_35_digits          median=    83635.26 avg=    83635.26 checksum=f6b8fd70e9267b71
+
+CURVE_BENCH_STATUS=PASS

@@ -1,0 +1,36 @@
+Test project /home/xuzheliu/桌面/poke./poke/build-xdbmul
+    Start  7: curve-correctness.test_poke_lvl1
+    Start  8: curve-correctness.test_poke_lvl3
+    Start  9: curve-correctness.test_poke_lvl5
+1/9 Test  #7: curve-correctness.test_poke_lvl1 ...   Passed    3.03 sec
+    Start 12: hd-correctness.test_poke_lvl1
+2/9 Test #12: hd-correctness.test_poke_lvl1 ......   Passed    0.21 sec
+    Start 14: hd-correctness.test_poke_lvl3
+3/9 Test #14: hd-correctness.test_poke_lvl3 ......   Passed    0.77 sec
+    Start 16: hd-correctness.test_poke_lvl5
+4/9 Test  #8: curve-correctness.test_poke_lvl3 ...   Passed   12.37 sec
+    Start 60: poke-pke-kat_poke_lvl1
+5/9 Test #60: poke-pke-kat_poke_lvl1 .............   Passed    0.07 sec
+    Start 61: poke-pke-kat_poke_lvl3
+6/9 Test #61: poke-pke-kat_poke_lvl3 .............   Passed    0.20 sec
+    Start 62: poke-pke-kat_poke_lvl5
+7/9 Test #62: poke-pke-kat_poke_lvl5 .............   Passed    0.49 sec
+8/9 Test  #9: curve-correctness.test_poke_lvl5 ...   Passed   13.80 sec
+9/9 Test #16: hd-correctness.test_poke_lvl5 ......   Passed   29.56 sec
+
+100% tests passed, 0 tests failed out of 9
+
+Label Time Summary:
+correctness    =  30.54 sec*proc (3 tests)
+ec             =  29.20 sec*proc (3 tests)
+hd             =  30.54 sec*proc (3 tests)
+kat            =   0.77 sec*proc (3 tests)
+opt            =  59.74 sec*proc (6 tests)
+pke            =   0.77 sec*proc (3 tests)
+poke           =   0.77 sec*proc (3 tests)
+poke_lvl1      =   3.31 sec*proc (3 tests)
+poke_lvl3      =  13.34 sec*proc (3 tests)
+poke_lvl5      =  43.86 sec*proc (3 tests)
+vector         =  59.74 sec*proc (6 tests)
+
+Total Test time (real) =  33.57 sec

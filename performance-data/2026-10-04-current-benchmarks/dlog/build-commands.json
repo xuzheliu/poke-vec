@@ -1,0 +1,103 @@
+[
+  {
+    "command": [
+      "cmake",
+      "-S",
+      "/home/xuzheliu/桌面/poke./poke",
+      "-B",
+      "/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/dlog/build",
+      "-DCMAKE_C_COMPILER=clang",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+      "-DCMAKE_C_FLAGS=-march=native -mtune=native -fno-vectorize -fno-slp-vectorize",
+      "-DPOKE_BUILD_TYPE=opt",
+      "-DPOKE_OPT_LVL1_BACKEND=r51p431",
+      "-DPOKE_MATCHED_BASELINE=OFF",
+      "-DPOKE_COMPONENT_PROFILE=OFF",
+      "-DPOKE_REF_PROFILE=OFF"
+    ],
+    "log": "configure.log",
+    "returncode": 0
+  },
+  {
+    "command": [
+      "cmake",
+      "--build",
+      "/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/dlog/build",
+      "-j",
+      "6",
+      "--target",
+      "curve-bench_poke_lvl1",
+      "curve-bench_poke_lvl3",
+      "curve-bench_poke_lvl5",
+      "curve-correctness.test_poke_lvl1",
+      "curve-correctness.test_poke_lvl3",
+      "curve-correctness.test_poke_lvl5"
+    ],
+    "log": "build.log",
+    "returncode": 0
+  },
+  {
+    "command": [
+      "ctest",
+      "--test-dir",
+      "/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/dlog/build",
+      "--output-on-failure",
+      "-R",
+      "^curve-correctness\\.test_poke_lvl[135]$"
+    ],
+    "log": "correctness.log",
+    "returncode": 0
+  },
+  {
+    "command": [
+      "setarch",
+      "x86_64",
+      "-R",
+      "taskset",
+      "-c",
+      "7",
+      "/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/dlog/bin/curve-dlog-1",
+      "--case",
+      "dlog",
+      "1",
+      "1"
+    ],
+    "log": "smoke-1.log",
+    "returncode": 0
+  },
+  {
+    "command": [
+      "setarch",
+      "x86_64",
+      "-R",
+      "taskset",
+      "-c",
+      "7",
+      "/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/dlog/bin/curve-dlog-3",
+      "--case",
+      "dlog",
+      "1",
+      "1"
+    ],
+    "log": "smoke-3.log",
+    "returncode": 0
+  },
+  {
+    "command": [
+      "setarch",
+      "x86_64",
+      "-R",
+      "taskset",
+      "-c",
+      "7",
+      "/home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/dlog/bin/curve-dlog-5",
+      "--case",
+      "dlog",
+      "1",
+      "1"
+    ],
+    "log": "smoke-5.log",
+    "returncode": 0
+  }
+]

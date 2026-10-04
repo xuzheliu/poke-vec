@@ -1,0 +1,20 @@
+
+=== curve benchmark: xdbmul ===
+xDBLMUL vector bench: fixture=E0, bits=128
+outer=20 inner=5 units=cycles
+  case                   lanes   median_total      avg_total      median/pt         avg/pt           checksum
+  scalar_xDBLMUL_1x          1      645787.20      645583.52      645787.20      645583.52   b043c612c9d43569
+  scalar_xDBLMUL_2x          2     1292532.00     1298604.78      646266.00      649302.39   7f4dfdefe21fd8de
+  xDBLMUL_1x_4x2x1w          1      293208.00      293534.80      293208.00      293534.80   46b81743fd636c49
+  xDBLMUL_1x4x2x1w           1      187309.60      187460.46      187309.60      187460.46   d6caeb99739eb565
+  xDBLMUL_2x_4x2x1w          2      532167.20      531239.62      266083.60      265619.81   bf3394ce2baccf26
+  xDBLMUL_2x4x1x1w           2      351895.20      352046.44      175947.60      176023.22   ec66d1f9234c7ebd
+  xDBLMUL_4x_active1         1      758966.40      759168.18      758966.40      759168.18   46b81743fd636c49
+  xDBLMUL_4x_active2         2      759080.40      759095.22      379540.20      379547.61   bf3394ce2baccf26
+  xDBLMUL_4x_4x2x1w          4      759247.60      759061.02      189811.90      189765.26   032a16514da59583
+  xDBLMUL_4x2x1x1w           4      654846.40      654914.80      163711.60      163728.70   032a16514da59583
+  xDBLMUL_6x_2+2+2           6     1053276.40     1052478.02      175546.07      175413.00   e3e9d96ef2bd2967
+  xDBLMUL_6x_4+2             6     1009485.20     1009405.02      168247.53      168234.17   57425a28b07abcbc
+  vec_biscalar_8x1w          8     1168773.60     1168558.52      146096.70      146069.82   6e59eace356497e8
+
+CURVE_BENCH_STATUS=PASS

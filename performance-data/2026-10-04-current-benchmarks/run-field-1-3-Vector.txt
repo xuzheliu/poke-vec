@@ -1,0 +1,14 @@
+fpmul_mont_8x1w: total_cycles=227244864 loops=1000000 cycles/call=227.24 cycles/Fp=28.41 checksum=354454696293157501
+fp8_rdc: total_cycles=92480410 loops=1000000 cycles/call=92.48 cycles/Fp=11.56 checksum=8937053957397861275
+fpmul_mont_8x1w(a,a): total_cycles=242019910 loops=1000000 cycles/call=242.02 cycles/Fp=30.25 checksum=4702297006210614850
+fp4_mont_mul: total_cycles=190122208 loops=1000000 cycles/call=190.12 cycles/Fp=47.53 checksum=14472936332811451489
+fp4_redc(copy): total_cycles=127585114 loops=1000000 cycles/call=127.59 cycles/Fp=31.90 checksum=1490001026170035967
+fp_ref_frommont: total_cycles=45181088 loops=1000000 cycles/call=45.18 cycles/Fp=45.18 checksum=8135204033840557440
+fp2_mul_8x1x1w: total_cycles=517280016 loops=1000000 cycles/call=517.28 cycles/Fp2=64.66 checksum=11718447636930604069
+fp2_mul_8x1x1w_2rdc: total_cycles=939184706 loops=1000000 cycles/call=939.18 cycles/Fp2=117.40 checksum=11204889534779522963
+fp2_sqr_8x1x1w: total_cycles=397387850 loops=1000000 cycles/call=397.39 cycles/Fp2=49.67 checksum=4980799134547305009
+fp2_mul_4x2x1w: total_cycles=350914762 loops=1000000 cycles/call=350.91 cycles/Fp2=87.73 checksum=4336906726117670492
+fp2_mul_4x2x1w_1rdc: total_cycles=626832610 loops=1000000 cycles/call=626.83 cycles/Fp2=156.71 checksum=4336906726117670492
+fp2_sqr_4x2x1w: total_cycles=241171294 loops=1000000 cycles/call=241.17 cycles/Fp2=60.29 checksum=5260791947908290411
+fp2_mul_2x2x2w: total_cycles=343221092 loops=1000000 cycles/call=343.22 cycles/Fp2=171.61 checksum=4694930696499151421
+fp2_sqr_2x2x2w: total_cycles=250243528 loops=1000000 cycles/call=250.24 cycles/Fp2=125.12 checksum=848318139180246293

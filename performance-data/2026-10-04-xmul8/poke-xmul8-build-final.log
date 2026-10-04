@@ -1,0 +1,136 @@
+[  1%] Built target poke_common_test
+[  1%] Built target poke_intbig_generic
+[  4%] Built target poke_common_sys
+[  5%] Built target poke_precomp_poke_lvl1
+[  7%] Built target poke_precomp_poke_lvl3
+[  9%] Built target poke_precomp_poke_lvl5
+[ 12%] Built target poke_gf_poke_lvl1
+[ 15%] Built target poke_gf_poke_lvl3
+[ 16%] Built target xdbmul-path-contract.test_poke_lvl5
+[ 19%] Built target poke_gf_poke_lvl5
+[ 19%] Built target poke_test_gf_poke_lvl1_fp8_51_vec_scalar
+[ 22%] Built target poke_quaternion_generic
+[ 23%] Built target poke_test_gf_poke_lvl1_fp2_51_vec_scalar
+[ 24%] Built target poke_bench_gf_poke_lvl1_fp2_51_vec
+[ 24%] Built target poke_test_gf_poke_lvl3_fp8_51_vec_scalar
+[ 25%] Built target poke_test_gf_poke_lvl3_fp2_51_vec_scalar
+[ 26%] Built target poke_bench_gf_poke_lvl3_fp2_51_vec
+[ 27%] Built target poke_test_gf_poke_lvl5_fp8_51_vec_scalar
+[ 28%] Built target poke_bench_gf_poke_lvl5_fp2_51_vec
+[ 28%] Built target poke_test_gf_poke_lvl5_fp2_51_vec_scalar
+[ 29%] Built target poke_klpt_poke_lvl1
+[ 33%] Built target poke_ec_poke_lvl1
+[ 37%] Built target poke_ec_poke_lvl3
+[ 41%] Built target poke_ec_poke_lvl5
+[ 41%] Built target poke_klpt_poke_lvl3
+[ 42%] Built target poke_klpt_poke_lvl5
+[ 43%] Built target curve-correctness.test_poke_lvl1
+[ 44%] Built target curve-bench_poke_lvl1
+[ 44%] Built target curve-correctness.test_poke_lvl3
+[ 44%] Built target curve-bench_poke_lvl3
+[ 45%] Built target xmul8.test_poke_lvl3
+[ 46%] Built target curve-correctness.test_poke_lvl5
+[ 47%] Built target curve-bench_poke_lvl5
+[ 48%] Built target xmul8.test_poke_lvl5
+[ 48%] Built target poke_id2iso_poke_lvl1
+[ 49%] Built target poke_id2iso_poke_lvl3
+[ 50%] Built target poke_id2iso_poke_lvl5
+[ 53%] Built target poke_hd_poke_lvl1
+[ 55%] Built target poke_hd_poke_lvl3
+[ 58%] Built target poke_hd_poke_lvl5
+[ 58%] Built target id2iso_test
+[ 60%] Built target hd-correctness.test_poke_lvl1
+[ 61%] Built target hd-bench_poke_lvl1
+[ 62%] Built target hd-sqisign-schedule_poke_lvl1
+[ 64%] Built target hd-correctness.test_poke_lvl3
+[ 65%] Built target hd-bench_poke_lvl3
+[ 66%] Built target hd-sqisign-schedule_poke_lvl3
+[ 68%] Built target hd-correctness.test_poke_lvl5
+[ 69%] Built target hd-bench_poke_lvl5
+[ 70%] Built target poke_poke_poke_lvl1
+[ 71%] Built target hd-sqisign-schedule_poke_lvl5
+[ 71%] Building C object src/poke/r51p648/CMakeFiles/poke_poke_poke_lvl3.dir/pokex/poke.c.o
+[ 71%] Building C object src/poke/r51p863/CMakeFiles/poke_poke_poke_lvl5.dir/pokex/poke.c.o
+[ 72%] Built target poke-test_poke_lvl1
+[ 73%] Built target poke-kem-test_poke_lvl1
+[ 74%] Built target poke-vector-benefit-bench_poke_lvl1
+[ 74%] Built target xmul-4way-protocol.test_poke_lvl1
+[ 74%] Built target poke-vxadd-xadd.test_poke_lvl1
+[ 74%] Built target poke-encrypt-vec-layout.test_poke_lvl1
+[ 76%] Built target poke-encrypt-vec-tail.test_poke_lvl1
+[ 76%] Built target poke-encrypt-biscalar-tail.test_poke_lvl1
+[ 76%] Built target cubical-postmix-protocol-input.test_poke_lvl1
+[ 76%] Built target xdbmul-protocol-input.test_poke_lvl1
+[ 76%] Built target tate-dlog-bench_poke_lvl1
+[ 76%] Built target poke-encrypt-full-diff.test_poke_lvl1
+[ 77%] Built target poke-encrypt-comparison.test_poke_lvl1
+[ 78%] Built target vec3isog-protocol-diff.test_poke_lvl1
+[ 79%] Built target poke-pke-kat_poke_lvl1
+[ 80%] Linking C static library libpoke_poke_poke_lvl5.a
+[ 80%] Linking C static library libpoke_poke_poke_lvl3.a
+[ 80%] Built target poke_poke_poke_lvl3
+[ 80%] Built target poke_poke_poke_lvl5
+[ 80%] Linking C executable poke-kem-test_poke_lvl3
+[ 80%] Linking C executable poke-test_poke_lvl3
+[ 80%] Linking C executable poke-vector-benefit-bench_poke_lvl3
+[ 81%] Linking C executable xmul-4way-protocol.test_poke_lvl3
+[ 82%] Built target poke-test_poke_lvl3
+[ 82%] Built target poke-kem-test_poke_lvl3
+[ 82%] Built target poke-vector-benefit-bench_poke_lvl3
+[ 82%] Built target xmul-4way-protocol.test_poke_lvl3
+[ 84%] Linking C executable poke-vxadd-xadd.test_poke_lvl3
+[ 84%] Linking C executable poke-encrypt-vec-layout.test_poke_lvl3
+[ 84%] Linking C executable poke-encrypt-vec-tail.test_poke_lvl3
+[ 84%] Linking C executable poke-encrypt-biscalar-tail.test_poke_lvl3
+[ 84%] Built target poke-encrypt-vec-tail.test_poke_lvl3
+[ 84%] Built target poke-encrypt-vec-layout.test_poke_lvl3
+[ 84%] Built target poke-encrypt-biscalar-tail.test_poke_lvl3
+[ 84%] Built target poke-vxadd-xadd.test_poke_lvl3
+[ 85%] Linking C executable cubical-postmix-protocol-input.test_poke_lvl3
+[ 85%] Linking C executable xdbmul-protocol-input.test_poke_lvl3
+[ 86%] Linking C executable tate-dlog-bench_poke_lvl3
+[ 86%] Linking C executable poke-encrypt-full-diff.test_poke_lvl3
+[ 88%] Built target poke-encrypt-full-diff.test_poke_lvl3
+[ 88%] Built target xdbmul-protocol-input.test_poke_lvl3
+[ 88%] Built target tate-dlog-bench_poke_lvl3
+[ 88%] Built target cubical-postmix-protocol-input.test_poke_lvl3
+[ 88%] Linking C executable poke-keygen-debug-repro_poke_lvl5
+[ 88%] Linking C executable poke-encrypt-comparison.test_poke_lvl3
+[ 89%] Linking C executable xmul8-protocol.test_poke_lvl3
+[ 90%] Linking C executable vec3isog-protocol-diff.test_poke_lvl3
+[ 90%] Built target poke-encrypt-comparison.test_poke_lvl3
+[ 90%] Built target poke-keygen-debug-repro_poke_lvl5
+[ 90%] Built target xmul8-protocol.test_poke_lvl3
+[ 91%] Built target vec3isog-protocol-diff.test_poke_lvl3
+[ 91%] Linking C executable poke-test_poke_lvl5
+[ 92%] Linking C executable poke-vector-benefit-bench_poke_lvl5
+[ 93%] Linking C executable poke-kem-test_poke_lvl5
+[ 93%] Linking C executable xmul-4way-protocol.test_poke_lvl5
+[ 94%] Built target poke-test_poke_lvl5
+[ 94%] Built target poke-vector-benefit-bench_poke_lvl5
+[ 94%] Built target xmul-4way-protocol.test_poke_lvl5
+[ 94%] Built target poke-kem-test_poke_lvl5
+[ 94%] Linking C executable poke-vxadd-xadd.test_poke_lvl5
+[ 94%] Linking C executable poke-encrypt-vec-layout.test_poke_lvl5
+[ 94%] Linking C executable poke-encrypt-vec-tail.test_poke_lvl5
+[ 94%] Linking C executable poke-encrypt-biscalar-tail.test_poke_lvl5
+[ 95%] Built target poke-encrypt-vec-layout.test_poke_lvl5
+[ 95%] Built target poke-encrypt-vec-tail.test_poke_lvl5
+[ 96%] Built target poke-encrypt-biscalar-tail.test_poke_lvl5
+[ 96%] Built target poke-vxadd-xadd.test_poke_lvl5
+[ 96%] Linking C executable xdbmul-protocol-input.test_poke_lvl5
+[ 96%] Linking C executable cubical-postmix-protocol-input.test_poke_lvl5
+[ 97%] Linking C executable poke-encrypt-comparison.test_poke_lvl5
+[ 98%] Linking C executable poke-encrypt-full-diff.test_poke_lvl5
+[ 98%] Built target poke-encrypt-comparison.test_poke_lvl5
+[ 98%] Built target xdbmul-protocol-input.test_poke_lvl5
+[ 98%] Built target poke-encrypt-full-diff.test_poke_lvl5
+[ 98%] Built target cubical-postmix-protocol-input.test_poke_lvl5
+[ 99%] Linking C executable poke-pke-kat_poke_lvl5
+[ 99%] Linking C executable poke-pke-kat_poke_lvl3
+[ 99%] Linking C executable vec3isog-protocol-diff.test_poke_lvl5
+[ 99%] Linking C executable xmul8-protocol.test_poke_lvl5
+[ 99%] Built target poke-pke-kat_poke_lvl5
+[100%] Built target vec3isog-protocol-diff.test_poke_lvl5
+[100%] Built target poke-pke-kat_poke_lvl3
+[100%] Built target xmul8-protocol.test_poke_lvl5

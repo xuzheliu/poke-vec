@@ -1,0 +1,9308 @@
+[
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_add_8x1x1w",
+    "lines": 5,
+    "calls": [
+      "fp_condsub_8x1w",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_sub_8x1x1w",
+    "lines": 5,
+    "calls": [
+      "fp_condsub_8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "mp2_add_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "mp2_subadd2p_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "mp2_subadd4p_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_mullazy_8x1x1w",
+    "lines": 1086,
+    "calls": [
+      "VADD",
+      "VMACHI",
+      "VMACLO",
+      "VSUB",
+      "fp8_rdc",
+      "fp8_rdcsgn",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_mul_8x1x1w",
+    "lines": 4,
+    "calls": [
+      "fp2_mullazy_8x1x1w",
+      "fp_condsub_8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_sqr_8x1x1w",
+    "lines": 11,
+    "calls": [
+      "fp_condsub_8x1w",
+      "fpmul_lazy_8x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_sqr4p_8x1x1w",
+    "lines": 9,
+    "calls": [
+      "fp_condsub_8x1w",
+      "fpmul_lazy_8x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_sqr2p_8x1x1w",
+    "lines": 7,
+    "calls": [
+      "fpmul_lazy_8x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_add_4x2x1w",
+    "lines": 3,
+    "calls": [
+      "fp_condsub_8x1w",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_sub_4x2x1w",
+    "lines": 3,
+    "calls": [
+      "fp_condsub_8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_mullazy_4x2x1w",
+    "lines": 856,
+    "calls": [
+      "VADD",
+      "VMACHI",
+      "VMACLO",
+      "VMBLEND",
+      "VSHUF",
+      "VSUB",
+      "fp8_rdcsgn"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_mul_4x2x1w",
+    "lines": 4,
+    "calls": [
+      "fp2_mullazy_4x2x1w",
+      "fp_condsub_8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_sqr_4x2x1w",
+    "lines": 36,
+    "calls": [
+      "VMBLEND",
+      "VSHUF",
+      "fp_condsub_8x1w",
+      "fpmul_lazy_8x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_sqr4p_4x2x1w",
+    "lines": 35,
+    "calls": [
+      "VMBLEND",
+      "VSHUF",
+      "fp_condsub_8x1w",
+      "fpmul_lazy_8x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_sqr2p_4x2x1w",
+    "lines": 34,
+    "calls": [
+      "VMBLEND",
+      "VSHUF",
+      "fpmul_lazy_8x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_add_2x4x1w",
+    "lines": 3,
+    "calls": [
+      "fp_condsub_8x1w",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_sub_2x4x1w",
+    "lines": 3,
+    "calls": [
+      "fp_condsub_8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp_mixaddsub_8x1w",
+    "lines": 155,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMADD",
+      "VMSUB",
+      "VSET1",
+      "VSRA",
+      "VSUB"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_mul_2x4x1w",
+    "lines": 47,
+    "calls": [
+      "VPERM",
+      "VSHUF",
+      "VZPERM",
+      "fp_mixaddsub_8x1w",
+      "fpmul_mont_8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_sqr_2x4x1w",
+    "lines": 47,
+    "calls": [
+      "VPERM",
+      "VSHUF",
+      "VZPERM",
+      "fp_mixaddsub_8x1w",
+      "fpmul_mont_8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_mul2p_2x2x2w",
+    "lines": 138,
+    "calls": [
+      "VADD",
+      "VMBLEND",
+      "VPERM",
+      "VSUB",
+      "fp4_product_raw",
+      "fp4_rdcsgn"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_mul_2x2x2w",
+    "lines": 4,
+    "calls": [
+      "fp2_mul2p_2x2x2w",
+      "fp4_cond_sub_2p"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_sqr_2x2x2w",
+    "lines": 19,
+    "calls": [
+      "VADD",
+      "VPERM",
+      "VSET",
+      "VSUB",
+      "VZPERM",
+      "fp4_cond_sub_2p",
+      "fp4_mont_mul",
+      "mp_carry4x2w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_vec_select",
+    "lines": 7,
+    "calls": []
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_vec_normalize",
+    "lines": 8,
+    "calls": [
+      "fp51_carry",
+      "fp51_cond_sub_p"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_vec_is_zero",
+    "lines": 4,
+    "calls": [
+      "fp2_51to64",
+      "fp2_is_zero"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_mul_8x1x1w_2rdc",
+    "lines": 17,
+    "calls": [
+      "fp8_mp_dblsubfast_8x1w",
+      "fp8_mp_subaddfast_8x1w",
+      "fp8_mul_product",
+      "fp8_rdc",
+      "fp8_rdcsgn",
+      "fp_condsub_8x1w",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp2.c",
+    "name": "fp2_mul_4x2x1w_1rdc",
+    "lines": 62,
+    "calls": [
+      "VSHUF",
+      "fp8_mp_mixaddsub_8x1w",
+      "fp8_mul_product",
+      "fp8_rdc",
+      "fp_condsub_8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp863.c",
+    "name": "fpmul_lazy_8x1w",
+    "lines": 686,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMACHI",
+      "VMACLO",
+      "VSET1",
+      "VSHR"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp863.c",
+    "name": "fpmul_mont_8x1w",
+    "lines": 5,
+    "calls": [
+      "fp_condsub_8x1w",
+      "fpmul_lazy_8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp863.c",
+    "name": "mp_add4x2w",
+    "lines": 11,
+    "calls": [
+      "VADD",
+      "mp_carry4x2w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p863/fp863.c",
+    "name": "mp_sub4x2w",
+    "lines": 11,
+    "calls": [
+      "VSUB",
+      "mp_carry4x2w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp648.c",
+    "name": "fpmul_mont_8x1w",
+    "lines": 451,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMACHI",
+      "VMACLO",
+      "VSET1",
+      "VSHR"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp648.c",
+    "name": "mp_add4x2w",
+    "lines": 9,
+    "calls": [
+      "VADD",
+      "mp_carry4x2w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp648.c",
+    "name": "mp_sub4x2w",
+    "lines": 9,
+    "calls": [
+      "VSUB",
+      "mp_carry4x2w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp2.c",
+    "name": "fp2_add_8x1x1w",
+    "lines": 5,
+    "calls": [
+      "fp_condsub_8x1w",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp2.c",
+    "name": "fp2_sub_8x1x1w",
+    "lines": 5,
+    "calls": [
+      "fp_condsub_8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp2.c",
+    "name": "mp2_add_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp2.c",
+    "name": "mp2_subadd2p_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp2.c",
+    "name": "mp2_subadd4p_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp2.c",
+    "name": "fp2_mul_8x1x1w",
+    "lines": 680,
+    "calls": [
+      "VADD",
+      "VMACHI",
+      "VMACLO",
+      "VSUB",
+      "fp8_rdc",
+      "fp8_rdcsgn",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp2.c",
+    "name": "fp2_sqr_8x1x1w",
+    "lines": 9,
+    "calls": [
+      "fpmul_mont_8x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp2.c",
+    "name": "fp2_add_4x2x1w",
+    "lines": 3,
+    "calls": [
+      "fp_condsub_8x1w",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp2.c",
+    "name": "fp2_sub_4x2x1w",
+    "lines": 3,
+    "calls": [
+      "fp_condsub_8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp2.c",
+    "name": "fp2_mul_4x2x1w",
+    "lines": 557,
+    "calls": [
+      "VADD",
+      "VMACHI",
+      "VMACLO",
+      "VMBLEND",
+      "VSHUF",
+      "VSUB",
+      "fp8_rdcsgn"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp2.c",
+    "name": "fp2_sqr_4x2x1w",
+    "lines": 20,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMBLEND",
+      "VSET1",
+      "VSHR",
+      "VSHUF",
+      "VSRA",
+      "VSUB",
+      "fpmul_mont_8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp2.c",
+    "name": "fp2_add_2x4x1w",
+    "lines": 3,
+    "calls": [
+      "fp_condsub_8x1w",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp2.c",
+    "name": "fp2_sub_2x4x1w",
+    "lines": 3,
+    "calls": [
+      "fp_condsub_8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp2.c",
+    "name": "fp_mixaddsub_8x1w",
+    "lines": 119,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMADD",
+      "VMSUB",
+      "VSET1",
+      "VSRA",
+      "VSUB"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp2.c",
+    "name": "fp2_mul_2x4x1w",
+    "lines": 39,
+    "calls": [
+      "VPERM",
+      "VSHUF",
+      "VZPERM",
+      "fp_mixaddsub_8x1w",
+      "fpmul_mont_8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp2.c",
+    "name": "fp2_sqr_2x4x1w",
+    "lines": 39,
+    "calls": [
+      "VPERM",
+      "VSHUF",
+      "VZPERM",
+      "fp_mixaddsub_8x1w",
+      "fpmul_mont_8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp2.c",
+    "name": "fp2_mul_2x2x2w",
+    "lines": 110,
+    "calls": [
+      "VADD",
+      "VMBLEND",
+      "VPERM",
+      "VSUB",
+      "fp4_product_raw",
+      "fp4_rdcsgn"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp2.c",
+    "name": "fp2_sqr_2x2x2w",
+    "lines": 17,
+    "calls": [
+      "VADD",
+      "VPERM",
+      "VSET",
+      "VSUB",
+      "VZPERM",
+      "fp4_mont_mul",
+      "mp_carry4x2w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp2.c",
+    "name": "fp2_vec_select",
+    "lines": 7,
+    "calls": []
+  },
+  {
+    "path": "src/gf/r51p648/fp2.c",
+    "name": "fp2_vec_normalize",
+    "lines": 8,
+    "calls": [
+      "fp51_carry",
+      "fp51_cond_sub_p"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp2.c",
+    "name": "fp2_vec_is_zero",
+    "lines": 4,
+    "calls": [
+      "fp2_51to64",
+      "fp2_is_zero"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp2.c",
+    "name": "fp2_mul_8x1x1w_2rdc",
+    "lines": 15,
+    "calls": [
+      "fp8_mp_dblsubfast_8x1w",
+      "fp8_mp_subaddfast_8x1w",
+      "fp8_mul_product",
+      "fp8_rdc",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p648/fp2.c",
+    "name": "fp2_mul_4x2x1w_1rdc",
+    "lines": 49,
+    "calls": [
+      "VSHUF",
+      "fp8_mp_mixaddsub_8x1w",
+      "fp8_mul_product",
+      "fp8_rdc"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/fp431_vec.c",
+    "name": "fpmul_mont_8x1w",
+    "lines": 330,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMACHI",
+      "VMACLO",
+      "VSET1",
+      "VSHR"
+    ]
+  },
+  {
+    "path": "src/gf/r51p431/fp431.c",
+    "name": "fpmul_mont_8x1w",
+    "lines": 245,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMACHI",
+      "VMACLO",
+      "VSET1",
+      "VSHR"
+    ]
+  },
+  {
+    "path": "src/gf/r51p431/fp2.c",
+    "name": "fp2_add_8x1x1w",
+    "lines": 5,
+    "calls": [
+      "fp_condsub_8x1w",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p431/fp2.c",
+    "name": "fp2_sub_8x1x1w",
+    "lines": 5,
+    "calls": [
+      "fp_condsub_8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p431/fp2.c",
+    "name": "mp2_add_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p431/fp2.c",
+    "name": "mp2_subadd2p_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p431/fp2.c",
+    "name": "mp2_subadd4p_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p431/fp2.c",
+    "name": "fp2_mul_8x1x1w",
+    "lines": 364,
+    "calls": [
+      "VADD",
+      "VMACHI",
+      "VMACLO",
+      "VSUB",
+      "fp8_rdc",
+      "fp8_rdcaddp",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p431/fp2.c",
+    "name": "fp2_sqr_8x1x1w",
+    "lines": 9,
+    "calls": [
+      "fpmul_mont_8x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p431/fp2.c",
+    "name": "fp2_add_4x2x1w",
+    "lines": 3,
+    "calls": [
+      "fp_condsub_8x1w",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p431/fp2.c",
+    "name": "fp2_sub_4x2x1w",
+    "lines": 10,
+    "calls": [
+      "fp_condsub_8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p431/fp2.c",
+    "name": "fp2_mul_4x2x1w",
+    "lines": 316,
+    "calls": [
+      "VADD",
+      "VMACHI",
+      "VMACLO",
+      "VMBLEND",
+      "VSHUF",
+      "VSUB",
+      "fp8_rdcaddp"
+    ]
+  },
+  {
+    "path": "src/gf/r51p431/fp2.c",
+    "name": "fp2_sqr_4x2x1w",
+    "lines": 27,
+    "calls": [
+      "VMBLEND",
+      "VSHUF",
+      "fpmul_mont_8x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p431/fp2.c",
+    "name": "fp2_add_2x4x1w",
+    "lines": 4,
+    "calls": [
+      "fp_condsub_8x1w",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p431/fp2.c",
+    "name": "fp2_sub_2x4x1w",
+    "lines": 10,
+    "calls": [
+      "fp_condsub_8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p431/fp2.c",
+    "name": "fp_mixaddsub_8x1w",
+    "lines": 83,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMADD",
+      "VMSUB",
+      "VSET1",
+      "VSRA",
+      "VSUB"
+    ]
+  },
+  {
+    "path": "src/gf/r51p431/fp2.c",
+    "name": "fp2_mul_2x4x1w",
+    "lines": 31,
+    "calls": [
+      "VPERM",
+      "VSHUF",
+      "VZPERM",
+      "fp_mixaddsub_8x1w",
+      "fpmul_mont_8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p431/fp2.c",
+    "name": "fp2_sqr_2x4x1w",
+    "lines": 31,
+    "calls": [
+      "VPERM",
+      "VSHUF",
+      "VZPERM",
+      "fp_mixaddsub_8x1w",
+      "fpmul_mont_8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p431/fp2.c",
+    "name": "fp2_mul_2x2x2w",
+    "lines": 83,
+    "calls": [
+      "VADD",
+      "VMBLEND",
+      "VPERM",
+      "VSUB",
+      "fp4_product_raw",
+      "fp4_rdcsgn"
+    ]
+  },
+  {
+    "path": "src/gf/r51p431/fp2.c",
+    "name": "fp2_sqr_2x2x2w",
+    "lines": 17,
+    "calls": [
+      "VADD",
+      "VPERM",
+      "VSET",
+      "VSUB",
+      "VZPERM",
+      "fp4_mont_mul",
+      "mp_carry4x2w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p431/fp2.c",
+    "name": "fp2_vec_select",
+    "lines": 7,
+    "calls": []
+  },
+  {
+    "path": "src/gf/r51p431/fp2.c",
+    "name": "fp2_vec_normalize",
+    "lines": 8,
+    "calls": [
+      "fp51_carry",
+      "fp51_cond_sub_p"
+    ]
+  },
+  {
+    "path": "src/gf/r51p431/fp2.c",
+    "name": "fp2_vec_is_zero",
+    "lines": 4,
+    "calls": [
+      "fp2_51to64",
+      "fp2_is_zero"
+    ]
+  },
+  {
+    "path": "src/gf/r51p431/fp2.c",
+    "name": "fp2_mul_8x1x1w_2rdc",
+    "lines": 16,
+    "calls": [
+      "fp8_mp_dblsubfast_8x1w",
+      "fp8_mp_subaddfast_8x1w",
+      "fp8_mul_product",
+      "fp8_rdc",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r51p431/fp2.c",
+    "name": "fp2_mul_4x2x1w_1rdc",
+    "lines": 41,
+    "calls": [
+      "VSHUF",
+      "fp8_mp_mixaddsub_8x1w",
+      "fp8_mul_product",
+      "fp8_rdc"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_52.c",
+    "name": "fp2_52_batched_inv",
+    "lines": 20,
+    "calls": [
+      "fp2_52_copy",
+      "fp2_52_inv",
+      "fp2_52_mul"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp2_add_8x1x1w",
+    "lines": 5,
+    "calls": [
+      "fp_condsub2p_8x1w",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp2_sub_8x1x1w",
+    "lines": 5,
+    "calls": [
+      "fp_condsub2p_8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "mp2_add_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "mp2_subadd2p_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "mp2_subadd4p_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "fp_subadd4p_8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp2_mul_8x1x1w_2rdc",
+    "lines": 20,
+    "calls": [
+      "VSUB",
+      "fp8_mul_product",
+      "fp8_rdc_signed",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp2_mul_8x1x1w",
+    "lines": 268,
+    "calls": [
+      "VMACHI",
+      "VMACLO",
+      "VSUB",
+      "fp8_rdc_signed",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp2_sqr_8x1x1w",
+    "lines": 9,
+    "calls": [
+      "fp_subadd8p_8x1w",
+      "fpmul_mont_8x1w",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp8_swap_pair_halves_4x2x1w",
+    "lines": 10,
+    "calls": [
+      "VSHUF"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp8_broadcast_low_half_4x2x1w",
+    "lines": 10,
+    "calls": [
+      "VSHUF"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp8_broadcast_high_half_4x2x1w",
+    "lines": 10,
+    "calls": [
+      "VSHUF"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp2_add_4x2x1w",
+    "lines": 3,
+    "calls": [
+      "fp_condsub2p_8x1w",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp2_sub_4x2x1w",
+    "lines": 10,
+    "calls": [
+      "fp_condsub2p_8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp2_add_4x2x1w_raw",
+    "lines": 2,
+    "calls": [
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp2_sub_4x2x1w_add2p",
+    "lines": 2,
+    "calls": [
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp2_mul_4x2x1w_1rdc",
+    "lines": 19,
+    "calls": [
+      "VADD",
+      "VMBLEND",
+      "VSUB",
+      "fp8_broadcast_high_half_4x2x1w",
+      "fp8_broadcast_low_half_4x2x1w",
+      "fp8_mul_product",
+      "fp8_rdc_signed",
+      "fp8_swap_pair_halves_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp2_mul_4x2x1w",
+    "lines": 497,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMACHI",
+      "VMACLO",
+      "VMBLEND",
+      "VSET1",
+      "VSHR",
+      "VSRA",
+      "VSUB",
+      "fp8_broadcast_high_half_4x2x1w",
+      "fp8_broadcast_low_half_4x2x1w",
+      "fp8_swap_pair_halves_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp2_sqr_4x2x1w",
+    "lines": 14,
+    "calls": [
+      "VMBLEND",
+      "fp8_broadcast_high_half_4x2x1w",
+      "fp8_broadcast_low_half_4x2x1w",
+      "fp_subadd8p_8x1w",
+      "fpmul_mont_8x1w",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp_mixaddsub_8x1w",
+    "lines": 25,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMADD",
+      "VMSUB",
+      "VSET1",
+      "VSRA",
+      "VSUB"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp2_add_2x4x1w",
+    "lines": 4,
+    "calls": [
+      "fp_condsub2p_8x1w",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp2_sub_2x4x1w",
+    "lines": 10,
+    "calls": [
+      "fp_condsub2p_8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp2_add_2x4x1w_raw",
+    "lines": 3,
+    "calls": [
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp2_sub_2x4x1w_add2p",
+    "lines": 2,
+    "calls": [
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp2_mul_2x4x1w",
+    "lines": 9,
+    "calls": [
+      "fp8_broadcast_low_half_4x2x1w",
+      "fp8_perm0220",
+      "fp8_permz1z0",
+      "fp8_permz3z2",
+      "fp_mixaddsub_8x1w",
+      "fpmul_mont_8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp2_sqr_2x4x1w",
+    "lines": 10,
+    "calls": [
+      "fp8_broadcast_low_half_4x2x1w",
+      "fp8_perm0220",
+      "fp8_permz1z0",
+      "fp8_permz3z2",
+      "fp_mixaddsub_8x1w",
+      "fpmul_mont_8x1w"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp4_repeat_low_pair_2x2x2w",
+    "lines": 6,
+    "calls": [
+      "_mm512_permutex_epi64"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp4_repeat_high_pair_2x2x2w",
+    "lines": 6,
+    "calls": [
+      "_mm512_permutex_epi64"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp4_swap_pairs_2x2x2w",
+    "lines": 6,
+    "calls": [
+      "_mm512_permutex_epi64"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp2_mul_2x2x2w",
+    "lines": 19,
+    "calls": [
+      "VADD",
+      "VMBLEND",
+      "VSUB",
+      "fp4_mul_product",
+      "fp4_rdc",
+      "fp4_repeat_high_pair_2x2x2w",
+      "fp4_repeat_low_pair_2x2x2w",
+      "fp4_swap_pairs_2x2x2w",
+      "fp8_product_normalize_mod_pR"
+    ]
+  },
+  {
+    "path": "src/gf/r52p431/gfx/fp2_vec.c",
+    "name": "fp2_sqr_2x2x2w",
+    "lines": 17,
+    "calls": [
+      "VADD",
+      "VSET",
+      "VSUB",
+      "_mm512_maskz_permutex_epi64",
+      "_mm512_permutex_epi64",
+      "fp4_mont_mul",
+      "mp_carry4x2w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/biextension_vec.c",
+    "name": "cadd_4x2x1w",
+    "lines": 14,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/biextension_vec.c",
+    "name": "cdbl_4x2x1w",
+    "lines": 12,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/biextension_vec.c",
+    "name": "cadd_2x4x1w",
+    "lines": 16,
+    "calls": [
+      "fp2_mul_2x4x1w",
+      "fp2_sqr_2x4x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/biextension_vec.c",
+    "name": "cdbl_2x4x1w",
+    "lines": 14,
+    "calls": [
+      "fp2_mul_2x4x1w",
+      "fp2_sqr_2x4x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/biextension_vec.c",
+    "name": "cadd_8x1x1x1w",
+    "lines": 14,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/biextension_vec.c",
+    "name": "cdbl_8x1x1x1w",
+    "lines": 12,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/biextension_vec.c",
+    "name": "ladder_8x1x1x1w",
+    "lines": 100,
+    "calls": [
+      "VSET",
+      "VSET1",
+      "cadd_8x1x1x1w",
+      "cdbl_8x1x1x1w",
+      "get_channel_8x1w",
+      "memset"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/biextension_vec.c",
+    "name": "cladder_4x1x2x1w",
+    "lines": 117,
+    "calls": [
+      "VSET",
+      "cadd_4x2x1w",
+      "cdbl_4x2x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/biextension_vec.c",
+    "name": "ladder2x_direct_2x1x4x1w",
+    "lines": 106,
+    "calls": [
+      "VSET",
+      "cadd_2x4x1w",
+      "cdbl_2x4x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "fp2_vec_is_a0_a24_pair",
+    "lines": 7,
+    "calls": [
+      "fp2_51to64",
+      "fp2_add",
+      "fp2_is_equal"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xDBL_4x1x2x1w",
+    "lines": 15,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xDBLADD_4x2x1x1w",
+    "lines": 23,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xADD_4x1x2x1w",
+    "lines": 15,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "fp2_vec_is_zero_raw",
+    "lines": 8,
+    "calls": []
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "fp8_pair_sumdiff_4x2w",
+    "lines": 13,
+    "calls": [
+      "VMBLEND",
+      "VPERM",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xdbmul_addpair_4x2x1w",
+    "lines": 127,
+    "calls": [
+      "VMBLEND",
+      "VOR",
+      "VSET",
+      "VSET1",
+      "VXOR",
+      "_mm512_cmpeq_epi64_mask",
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "fp8_pair_sumdiff_4x2w",
+      "get_channel_8x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xDBLMUL_4x_4x2x1w",
+    "lines": 285,
+    "calls": [
+      "VMBLEND",
+      "VMXOR",
+      "VOR",
+      "VSET",
+      "VSET1",
+      "VXOR",
+      "_SET",
+      "_mm512_cmpeq_epi64_mask",
+      "ec_point_51_has_zero_coordinate",
+      "get_channel_8x1w",
+      "xADD_4x1x2x1w",
+      "xDBL_4x1x2x1w",
+      "xdbmul4_recode",
+      "xdbmul_mask4"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xMUL_4x2x1x1w",
+    "lines": 115,
+    "calls": [
+      "VMXOR",
+      "VXOR",
+      "_SET",
+      "get_channel_8x1w",
+      "scalar_getbit_7x64",
+      "xDBLADD_4x2x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xMULv3_4x2x1x1w",
+    "lines": 112,
+    "calls": [
+      "VMXOR",
+      "VXOR",
+      "_SET",
+      "get_channel_8x1w",
+      "scalar_getbit_7x64",
+      "xDBLADD_4x2x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "lift_point_from_y_and_next_4x2x1w",
+    "lines": 29,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "recover_y_from_p_and_pmQ_2x4x1w",
+    "lines": 21,
+    "calls": [
+      "_SET",
+      "fp2_add_2x4x1w",
+      "fp2_mul_2x4x1w",
+      "fp2_sqr_2x4x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xADD_8x1x1x1w",
+    "lines": 14,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xDBL_8x1x1x1w",
+    "lines": 12,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xDBL_E0_8x1x1x1w",
+    "lines": 15,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "vec_select_point_8x1x1x1w",
+    "lines": 7,
+    "calls": [
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "vec_swap_points_8x1x1x1w",
+    "lines": 20,
+    "calls": [
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "vpoint_set_infty_8x1x1x1w",
+    "lines": 7,
+    "calls": [
+      "VSET1"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xDBLMUL_2x4x1x1w_prepare",
+    "lines": 45,
+    "calls": [
+      "ec_point_51_has_zero_coordinate",
+      "fp2_51to64",
+      "fp2_64to51",
+      "fp2_add",
+      "fp2_batched_inv",
+      "fp2_mul",
+      "fp2_set_one",
+      "fp2_sub",
+      "fp2_vec_is_zero_raw",
+      "xdbmul2_normalize_point",
+      "xdbmul_addpair_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xDBLMUL_1x4x2x1w_package",
+    "lines": 95,
+    "calls": [
+      "VSET",
+      "ec_point_51_has_zero_coordinate",
+      "fp2_vec_is_zero_raw",
+      "fp2_vec_select",
+      "memcpy",
+      "memset",
+      "xdbmul_recode",
+      "xdbmul_small"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xDBLMUL_1x4x2x1w_prepare",
+    "lines": 39,
+    "calls": [
+      "ec_point_51_has_zero_coordinate",
+      "fp2_51to64",
+      "fp2_64to51",
+      "fp2_add",
+      "fp2_batched_inv",
+      "fp2_mul",
+      "fp2_set_one",
+      "fp2_sub",
+      "fp2_vec_is_zero_raw",
+      "xDBLMUL_1x4x2x1w_package",
+      "xdbmul2_normalize_point",
+      "xdbmul_addpair_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xDBLMUL_1x4x2x1w",
+    "lines": 219,
+    "calls": [
+      "VMBLEND",
+      "VPERM",
+      "VPERMV",
+      "VSET",
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "fp2_vec_select",
+      "fp_condsub_8x1w",
+      "get_channel_8x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xDBLMUL_2x4x1x1w",
+    "lines": 374,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "ec_point_51_has_zero_coordinate",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "fp2_vec_is_zero_raw",
+      "fp2_vec_select",
+      "fp_condsub_8x1w",
+      "get_channel_8x1w",
+      "memcpy",
+      "memset",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w",
+      "mp_subadd8x1w",
+      "xdbmul_recode",
+      "xdbmul_small"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xMUL_8x1x1x1w",
+    "lines": 75,
+    "calls": [
+      "VSET",
+      "get_channel_8x1w",
+      "scalar_getbit_7x64",
+      "vec_swap_points_8x1x1x1w",
+      "vpoint_set_infty_8x1x1x1w",
+      "xADD_8x1x1x1w",
+      "xDBL_8x1x1x1w",
+      "xmul8_scalar_swap_mask"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "scalar_clear_biscalar_tail_bits_8x1w",
+    "lines": 9,
+    "calls": [
+      "UINT64_C"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xDBLMUL_8x1x1x1w_masked",
+    "lines": 227,
+    "calls": [
+      "VSET1",
+      "assert",
+      "memcpy",
+      "scalar_clear_biscalar_tail_bits_8x1w",
+      "vec_select_point_8x1x1x1w",
+      "vec_swap_points_8x1x1x1w",
+      "xADD_8x1x1x1w",
+      "xDBL_8x1x1x1w",
+      "xDBL_E0_8x1x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xDBLMUL_8x1x1x1w",
+    "lines": 2,
+    "calls": [
+      "xDBLMUL_8x1x1x1w_masked"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "vec_biscalar_8x1w",
+    "lines": 34,
+    "calls": [
+      "_SET",
+      "fp2_vec_is_a0_a24_pair",
+      "get_channel_8x1w",
+      "xDBLMUL_8x1x1x1w_masked"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "mp_hadamard_8x1w",
+    "lines": 51,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMBLEND",
+      "VMSUB",
+      "VSET1",
+      "VSHUF",
+      "VSRA"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "mp2_hadamard_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "mp_hadamard_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xADD_4x2x1x1w",
+    "lines": 22,
+    "calls": [
+      "VSHUF",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_hadamard_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xDBL_4x2x1x1w",
+    "lines": 31,
+    "calls": [
+      "VMBLEND",
+      "VSHUF",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_hadamard_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xDBL_E0_4x2x1x1w",
+    "lines": 19,
+    "calls": [
+      "VMBLEND",
+      "VSHUF",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_hadamard_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xDBLMUL_4x2x1x1w",
+    "lines": 162,
+    "calls": [
+      "VMBLEND",
+      "VMXOR",
+      "VSET",
+      "VXOR",
+      "assert",
+      "fp2_vec_is_a0_a24_pair",
+      "get_channel_8x1w",
+      "xADD_4x2x1x1w",
+      "xDBL_4x2x1x1w",
+      "xDBL_E0_4x2x1x1w",
+      "xdbmul4_recode",
+      "xdbmul_mask4"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "fpalign2_8x1w",
+    "lines": 13,
+    "calls": [
+      "VPERM"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "fp2align2_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "fpalign2_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "fppremix_8x1w",
+    "lines": 36,
+    "calls": [
+      "VMBLEND",
+      "VSHUF"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "fp2premix_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "fppremix_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "fppostmix_8x1w",
+    "lines": 135,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMBLEND",
+      "VSET1",
+      "VSHUF",
+      "VSRA",
+      "VSUB"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "fp2postmix_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "fppostmix_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xDBLADD_2x4x1x1w",
+    "lines": 11,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "fp2align2_8x1x1w",
+      "fp2postmix_8x1x1w",
+      "fp2premix_8x1x1w",
+      "mp2_hadamard_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xMUL_2x4x1x1w",
+    "lines": 72,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "_SET",
+      "get_channel_8x1w",
+      "scalar_getbit_7x64",
+      "xDBLADD_2x4x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "fpalign_xadd_8x1w",
+    "lines": 11,
+    "calls": [
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "fp2align_xadd_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "fpalign_xadd_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "xADD_2x4x1x1w",
+    "lines": 24,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "fp2align_xadd_8x1x1w",
+      "mp2_hadamard_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "vxadd_2x4x1x1w",
+    "lines": 26,
+    "calls": [
+      "_SET",
+      "get_channel_8x1w",
+      "xADD_2x4x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "swap_points_2x4x1x1w",
+    "lines": 18,
+    "calls": [
+      "VMBLEND",
+      "VPERM"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/curve.c",
+    "name": "ladder3pt_2x4x1x1w",
+    "lines": 35,
+    "calls": [
+      "_SET",
+      "get_channel_8x1w",
+      "swap_points_2x4x1x1w",
+      "xDBLADD_2x4x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/cubical_ladder_vec.c",
+    "name": "CDBL2CADD_2x4x1x1w",
+    "lines": 102,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMADD",
+      "VMMOV",
+      "VMSUB",
+      "VPERM",
+      "VSET",
+      "VSET1",
+      "VSRA",
+      "_mm512_permutex2var_epi64",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/cubical_ladder_vec.c",
+    "name": "cubical_postmix_8x1w",
+    "lines": 28,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMADD",
+      "VMSUB",
+      "VSET",
+      "VSET1",
+      "VSRA",
+      "_mm512_permutex2var_epi64"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/cubical_ladder_vec.c",
+    "name": "cubical_ladder2x4x1x1w",
+    "lines": 106,
+    "calls": [
+      "CDBL2CADD_2x4x1x1w",
+      "VMMOV",
+      "VMPERM",
+      "_SET",
+      "cubical_postmix_8x1w",
+      "fp_condsub_8x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/cubical_ladder_vec.c",
+    "name": "mp_hadamard_8x1w",
+    "lines": 51,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMBLEND",
+      "VMSUB",
+      "VSET1",
+      "VSHUF",
+      "VSRA"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/cubical_ladder_vec.c",
+    "name": "CDBL2CADD_mixed_2x4x1x1w",
+    "lines": 123,
+    "calls": [
+      "VMBLEND",
+      "VMMOV",
+      "VPERM",
+      "VPERMV",
+      "VSET",
+      "fp2_mul_4x2x1w",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_4x2x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w",
+      "mp_add8x1w",
+      "mp_hadamard_8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/cubical_ladder_vec.c",
+    "name": "cubical_ladder2x_mixed_2x4x1x1w",
+    "lines": 102,
+    "calls": [
+      "CDBL2CADD_mixed_2x4x1x1w",
+      "VMMOV",
+      "VMPERM",
+      "_SET",
+      "fp_condsub_8x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "dlog_digit_mask_4x",
+    "lines": 8,
+    "calls": [
+      "dlog_ct_eq_u8"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_set_one_4x2x1w",
+    "lines": 4,
+    "calls": [
+      "_SET"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_pack_4x2x1w_51",
+    "lines": 11,
+    "calls": [
+      "_SET"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_unpack_4x2x1w_51",
+    "lines": 8,
+    "calls": [
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_broadcast_4x2x1w_51",
+    "lines": 11,
+    "calls": [
+      "_SET"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_conj_4x2x1w",
+    "lines": 10,
+    "calls": [
+      "VMBLEND",
+      "memset",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_select_4x2x1w",
+    "lines": 6,
+    "calls": [
+      "VMBLEND",
+      "dlog_fp2_lane_mask"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_is_one_mask_4x_packed",
+    "lines": 12,
+    "calls": [
+      "VCMPEQM",
+      "dlog_fp2_lane_mask_from_eq",
+      "fp2_set_one_4x2x1w",
+      "fp_condsub_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_is_one_mask_4x_packed_2p",
+    "lines": 24,
+    "calls": [
+      "VCMPEQM",
+      "_SET",
+      "dlog_fp2_lane_mask_from_eq"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_is_one_mask_4x2x1w",
+    "lines": 2,
+    "calls": [
+      "fp2_is_one_mask_4x_packed_2p"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_pow3_4x2x1w",
+    "lines": 5,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_pow5_4x2x1w",
+    "lines": 6,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_pow_radix_4x2x1w",
+    "lines": 6,
+    "calls": [
+      "fp2_pow3_4x2x1w",
+      "fp2_pow5_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_power_by_digit_4x2x1w",
+    "lines": 16,
+    "calls": [
+      "dlog_digit_mask_4x",
+      "fp2_mul_4x2x1w",
+      "fp2_select_4x2x1w",
+      "fp2_set_one_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_factor_and_pow_radix_4x2x1w",
+    "lines": 20,
+    "calls": [
+      "dlog_digit_mask_4x",
+      "fp2_mul_4x2x1w",
+      "fp2_select_4x2x1w",
+      "fp2_set_one_4x2x1w",
+      "fp2_sqr_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_pe_rec_4x2x1w",
+    "lines": 49,
+    "calls": [
+      "dlog_select_u8",
+      "fp2_dlog_pe_rec_4x2x1w",
+      "fp2_factor_and_pow_radix_4x2x1w",
+      "fp2_is_one_mask_4x2x1w",
+      "fp2_mul_4x2x1w",
+      "fp2_pow_radix_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_pe_digits_4x2x1w",
+    "lines": 9,
+    "calls": [
+      "fp2_conj_4x2x1w",
+      "fp2_dlog_pe_rec_4x2x1w",
+      "memset"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "mp4_accumulate_base3_digits_and_pow_4x2x1w",
+    "lines": 26,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_pow3_4x2x1w",
+      "fp2_power_by_digit_4x2x1w",
+      "fp2_set_one_4x2x1w",
+      "memcpy",
+      "mp4_add",
+      "mp4_term_from_digit_multiples",
+      "mp_mul3",
+      "mp_multiples_for_weight"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_tate_35_4x51",
+    "lines": 14,
+    "calls": [
+      "divide_order_by_small",
+      "fp2_dlog_35e_4x51"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_5e_4x51",
+    "lines": 13,
+    "calls": [
+      "assert",
+      "fp2_broadcast_4x2x1w_51",
+      "fp2_dlog_pe_digits_4x2x1w",
+      "fp2_pack_4x2x1w_51",
+      "mp4_write_radix_digits"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_5e_4x",
+    "lines": 9,
+    "calls": [
+      "fp2_64to51_local",
+      "fp2_dlog_5e_4x51"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_35_4x51",
+    "lines": 7,
+    "calls": [
+      "fp2_dlog_35e_4x51"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_35_4x",
+    "lines": 9,
+    "calls": [
+      "fp2_64to51_local",
+      "fp2_dlog_35_4x51"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "dlog_pairing_parallel",
+    "lines": 10,
+    "calls": [
+      "assemble_pairings",
+      "prepare_pairing_input",
+      "run_vector_ladders"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "dlog_pairing_parallel_51",
+    "lines": 10,
+    "calls": [
+      "assemble_pairings_51",
+      "prepare_pairing_input_51",
+      "run_vector_ladders"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "ec_dlog_weil_5_pairing_parallel",
+    "lines": 22,
+    "calls": [
+      "assert",
+      "dlog_pairing_parallel",
+      "ec_biscalar_mul",
+      "ec_is_equal",
+      "fp2_dlog_5e_4x"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "ec_dlog_weil_35_pairing_parallel",
+    "lines": 22,
+    "calls": [
+      "assert",
+      "dlog_pairing_parallel",
+      "ec_biscalar_mul",
+      "ec_is_equal",
+      "fp2_dlog_35_4x"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "ec_dlog_weil_5_pairing_parallel_51",
+    "lines": 14,
+    "calls": [
+      "assert",
+      "dlog_pairing_parallel_51",
+      "fp2_dlog_5e_4x51"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "ec_dlog_weil_35_pairing_parallel_51",
+    "lines": 14,
+    "calls": [
+      "assert",
+      "dlog_pairing_parallel_51",
+      "fp2_dlog_35_4x51"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "mp_hadamard_8x1w",
+    "lines": 51,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMBLEND",
+      "VMSUB",
+      "VSET1",
+      "VSHUF",
+      "VSRA"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "mp2_hadamard_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "mp_hadamard_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "mp2_hadamard_2x2x2w",
+    "lines": 43,
+    "calls": [
+      "VADD",
+      "VALIGNR",
+      "VAND",
+      "VMADD",
+      "VMBLEND",
+      "VMSUB",
+      "VSET",
+      "VSET1",
+      "VSHUF",
+      "VSRA"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "fp2mix1_2x2x2w",
+    "lines": 17,
+    "calls": [
+      "VALIGNR",
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "fp2mix3_2x2x2w",
+    "lines": 23,
+    "calls": [
+      "VALIGNR",
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "vec_blend_4x2w",
+    "lines": 10,
+    "calls": [
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "fp2mix4_2x2x2w",
+    "lines": 24,
+    "calls": [
+      "VALIGNR",
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "fp2mix5_2x2x2w",
+    "lines": 28,
+    "calls": [
+      "VALIGNR",
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "fp2mix6_2x2x2w",
+    "lines": 24,
+    "calls": [
+      "VALIGNR",
+      "VMBLEND",
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "mp2_addsub_2x2x2w",
+    "lines": 39,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMADD",
+      "VMBLEND",
+      "VMSUB",
+      "VSET",
+      "VSET1",
+      "VSHUF",
+      "VSRA"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "fp2align_2x2x2w",
+    "lines": 11,
+    "calls": [
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "mp_sub_p2_4x2w",
+    "lines": 30,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMADD",
+      "VSET",
+      "VSET1",
+      "VSHUF",
+      "VSRA",
+      "VSUB"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "vec_alignr4_4x2w",
+    "lines": 10,
+    "calls": [
+      "VALIGNR"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "fp2mix8_2x2x2w",
+    "lines": 29,
+    "calls": [
+      "VALIGNR",
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "fp4_carry2_4x2w",
+    "lines": 17,
+    "calls": [
+      "VMADD",
+      "VMAND",
+      "VSET1",
+      "VSHUF",
+      "VSRA"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "fp2addsub_2x2x2w_lazy4",
+    "lines": 34,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMADD",
+      "VMBLEND",
+      "VMSUB",
+      "VSET",
+      "VSET1",
+      "VSHUF",
+      "VSRA",
+      "fp4_cond_sub_4p_local"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "get_3_isog_1x2x2x2w",
+    "lines": 30,
+    "calls": [
+      "fp2_mul_2x2x2w",
+      "fp2_sqr_2x2x2w",
+      "fp2mix3_2x2x2w",
+      "fp2mix8_2x2x2w",
+      "mp2_addsub_2x2x2w",
+      "mp2_hadamard_2x2x2w",
+      "mp_add4x2w",
+      "vec_alignr4_4x2w",
+      "vec_blend_4x2w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "xTPL_1x2x2x2w",
+    "lines": 35,
+    "calls": [
+      "fp2_mul_2x2x2w",
+      "fp2_sqr_2x2x2w",
+      "fp2align_2x2x2w",
+      "fp2mix1_2x2x2w",
+      "fp2mix3_2x2x2w",
+      "fp2mix4_2x2x2w",
+      "fp2mix5_2x2x2w",
+      "fp2mix6_2x2x2w",
+      "mp2_addsub_2x2x2w",
+      "mp2_hadamard_2x2x2w",
+      "mp_add4x2w",
+      "mp_sub_p2_4x2w",
+      "vec_blend_4x2w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "eval_3_isog_1x2x2x2w",
+    "lines": 33,
+    "calls": [
+      "_SET",
+      "eval_3_isog_4x2x1x1w",
+      "eval_3isog_pack_coeff4_poke",
+      "get_channel_4x2w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "eval_3_isog_2x2x2x1w",
+    "lines": 42,
+    "calls": [
+      "_SET",
+      "eval_3_isog_4x2x1x1w",
+      "eval_3isog_pack_coeff4_poke",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "eval_3_isog_4x2x1x1w",
+    "lines": 9,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_hadamard_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "eval_3_isog_8x1x1x1w",
+    "lines": 18,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_batch8_poke",
+    "lines": 31,
+    "calls": [
+      "_SET",
+      "eval_3_isog_8x1x1x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_batch4_poke",
+    "lines": 24,
+    "calls": [
+      "_SET",
+      "eval_3_isog_4x2x1x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_batch2_poke",
+    "lines": 22,
+    "calls": [
+      "_SET",
+      "eval_3_isog_4x2x1x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_batch1_poke",
+    "lines": 14,
+    "calls": [
+      "_SET",
+      "eval_3_isog_4x2x1x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_batch8_padded_poke",
+    "lines": 16,
+    "calls": [
+      "assert",
+      "eval_3isog_batch8_poke"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_batch4_padded_poke",
+    "lines": 16,
+    "calls": [
+      "assert",
+      "eval_3isog_batch4_poke"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_parallel_poke",
+    "lines": 62,
+    "calls": [
+      "assert",
+      "eval_3isog_batch1_poke",
+      "eval_3isog_batch2_poke",
+      "eval_3isog_batch4_poke",
+      "eval_3isog_batch8_poke",
+      "eval_3isog_pack_coeff4_poke",
+      "eval_3isog_pack_coeff8_poke",
+      "eval_3isog_unpack_coeff_words_poke"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_parallel_poke_highpar",
+    "lines": 44,
+    "calls": [
+      "assert",
+      "eval_3isog_batch4_padded_poke",
+      "eval_3isog_batch8_padded_poke",
+      "eval_3isog_batch8_poke",
+      "eval_3isog_pack_coeff4_poke",
+      "eval_3isog_pack_coeff8_poke",
+      "eval_3isog_unpack_coeff_words_poke"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "vec_3isog",
+    "lines": 105,
+    "calls": [
+      "VSET1",
+      "_SET",
+      "eval_3_isog_8x1x1x1w",
+      "get_3_isog_1x2x2x2w",
+      "get_channel_4x2w",
+      "get_channel_8x1w",
+      "xTPLe"
+    ]
+  },
+  {
+    "path": "src/ec/r51p431/vec_ecx/vec3isog.c",
+    "name": "vec_3isog_strategy",
+    "lines": 86,
+    "calls": [
+      "_SET",
+      "assert",
+      "defined",
+      "eval_3isog_parallel_poke_highpar",
+      "get_3_isog_1x2x2x2w",
+      "get_channel_4x2w",
+      "vec_3isog",
+      "xTPLe"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/biextension_vec.c",
+    "name": "vfp2_set_zero_8x1x1x1w",
+    "lines": 2,
+    "calls": [
+      "memset"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/biextension_vec.c",
+    "name": "vfp2_set_one_8x1x1x1w",
+    "lines": 5,
+    "calls": [
+      "VSET1"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/biextension_vec.c",
+    "name": "vpoint_set_zero_8x1x1x1w",
+    "lines": 3,
+    "calls": [
+      "vfp2_set_one_8x1x1x1w",
+      "vfp2_set_zero_8x1x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/biextension_vec.c",
+    "name": "point_pack_4x2x1w",
+    "lines": 19,
+    "calls": [
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/biextension_vec.c",
+    "name": "point_unpack_4x2x1w",
+    "lines": 15,
+    "calls": [
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/biextension_vec.c",
+    "name": "point_set_zero_4x2x1w",
+    "lines": 23,
+    "calls": [
+      "VSET",
+      "fp2_52_set_one",
+      "fp2_52_set_zero"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/biextension_vec.c",
+    "name": "point_pack_2x4x1w",
+    "lines": 15,
+    "calls": [
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/biextension_vec.c",
+    "name": "point_unpack_2x4x1w",
+    "lines": 15,
+    "calls": [
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/biextension_vec.c",
+    "name": "point_set_zero_2x4x1w",
+    "lines": 19,
+    "calls": [
+      "VSET",
+      "fp2_52_set_one",
+      "fp2_52_set_zero"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/biextension_vec.c",
+    "name": "cadd_4x1x2x1w",
+    "lines": 14,
+    "calls": [
+      "fp2_add_4x2x1w_raw",
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "fp2_sub_4x2x1w_add2p"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/biextension_vec.c",
+    "name": "cdbl_4x1x2x1w",
+    "lines": 12,
+    "calls": [
+      "fp2_add_4x2x1w_raw",
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "fp2_sub_4x2x1w_add2p"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/biextension_vec.c",
+    "name": "cadd_2x1x4x1w",
+    "lines": 16,
+    "calls": [
+      "fp2_add_2x4x1w_raw",
+      "fp2_mul_2x4x1w",
+      "fp2_sqr_2x4x1w",
+      "fp2_sub_2x4x1w_add2p"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/biextension_vec.c",
+    "name": "cdbl_2x1x4x1w",
+    "lines": 14,
+    "calls": [
+      "fp2_add_2x4x1w_raw",
+      "fp2_mul_2x4x1w",
+      "fp2_sqr_2x4x1w",
+      "fp2_sub_2x4x1w_add2p"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/biextension_vec.c",
+    "name": "cadd_8x1x1x1w",
+    "lines": 14,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/biextension_vec.c",
+    "name": "cdbl_8x1x1x1w",
+    "lines": 12,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/biextension_vec.c",
+    "name": "ladder_8x1x1x1w",
+    "lines": 108,
+    "calls": [
+      "VSET",
+      "cadd_8x1x1x1w",
+      "cdbl_8x1x1x1w",
+      "get_channel_8x1w",
+      "vpoint_set_zero_8x1x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/biextension_vec.c",
+    "name": "cladder_4x1x2x1w",
+    "lines": 65,
+    "calls": [
+      "VSET",
+      "cadd_4x1x2x1w",
+      "cdbl_4x1x2x1w",
+      "point_pack_4x2x1w",
+      "point_set_zero_4x2x1w",
+      "point_unpack_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/biextension_vec.c",
+    "name": "ladder2x_direct_2x1x4x1w",
+    "lines": 58,
+    "calls": [
+      "VSET",
+      "cadd_2x1x4x1w",
+      "cdbl_2x1x4x1w",
+      "point_pack_2x4x1w",
+      "point_set_zero_2x4x1w",
+      "point_unpack_2x4x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "xDBL_4x2x1x1w",
+    "lines": 13,
+    "calls": [
+      "fp2_add_4x2x1w_raw",
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "fp2_sub_4x2x1w_add2p"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "xDBLADD_4x2x1x1w",
+    "lines": 23,
+    "calls": [
+      "fp2_add_4x2x1w_raw",
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "fp2_sub_4x2x1w_add2p"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "xADD_4x2x1x1w",
+    "lines": 15,
+    "calls": [
+      "fp2_add_4x2x1w_raw",
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "fp2_sub_4x2x1w_add2p"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "fp8_pair_sumdiff_4x2w",
+    "lines": 13,
+    "calls": [
+      "VMBLEND",
+      "VPERM",
+      "fp2_add_4x2x1w_raw",
+      "fp2_sub_4x2x1w_add2p"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "xdbmul_xadd_pair_4x2x1w",
+    "lines": 124,
+    "calls": [
+      "VMBLEND",
+      "VSET",
+      "fp2_add_4x2x1w_raw",
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "fp2_sub_4x2x1w_add2p",
+      "fp8_pair_sumdiff_4x2w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "xDBLMUL_4x_4x2x1w",
+    "lines": 123,
+    "calls": [
+      "VSET",
+      "ec_point_52_has_zero_coordinate",
+      "xdbmul4_any_zero_coordinate",
+      "xdbmul4_pack_point",
+      "xdbmul4_recode",
+      "xdbmul4_select_point",
+      "xdbmul4_set_infty",
+      "xdbmul4_swap_points",
+      "xdbmul4_unpack_point",
+      "xdbmul4_xadd",
+      "xdbmul4_xdbl"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "xMUL_4x2x1x1w",
+    "lines": 115,
+    "calls": [
+      "VMXOR",
+      "VXOR",
+      "_SET",
+      "get_channel_8x1w",
+      "scalar_getbit_7x64",
+      "xDBLADD_4x2x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "xMULv3_4x2x1x1w",
+    "lines": 112,
+    "calls": [
+      "VMXOR",
+      "VXOR",
+      "_SET",
+      "get_channel_8x1w",
+      "scalar_getbit_7x64",
+      "xDBLADD_4x2x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "lift_point_from_y_and_next_4x2x1w",
+    "lines": 29,
+    "calls": [
+      "fp2_add_4x2x1w_raw",
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "fp2_sub_4x2x1w_add2p"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "recover_y_from_p_and_pmQ_2x4x1w",
+    "lines": 21,
+    "calls": [
+      "_SET",
+      "fp2_add_2x4x1w",
+      "fp2_add_2x4x1w_raw",
+      "fp2_mul_2x4x1w",
+      "fp2_sqr_2x4x1w",
+      "fp2_sub_2x4x1w_add2p",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "xADD_8x1x1x1w",
+    "lines": 14,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "xDBL_8x1x1x1w",
+    "lines": 12,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "vec_select_point_8x1x1x1w",
+    "lines": 7,
+    "calls": [
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "vec_swap_points_8x1x1x1w",
+    "lines": 20,
+    "calls": [
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "vpoint_set_infty_8x1x1x1w",
+    "lines": 7,
+    "calls": [
+      "VSET1"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "xDBLMUL_2x4x1x1w_prepare",
+    "lines": 46,
+    "calls": [
+      "ec_point_52_has_zero_coordinate",
+      "ec_point_52_normalize_boundary",
+      "fp2_52_add",
+      "fp2_52_batched_inv",
+      "fp2_52_is_zero_raw",
+      "fp2_52_mul",
+      "fp2_52_normalize",
+      "fp2_52_set_one",
+      "fp2_52_sub",
+      "xdbmul2_normalize_point",
+      "xdbmul_xadd_pair_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "xDBLMUL_1x4x2x1w_package",
+    "lines": 67,
+    "calls": [
+      "VSET",
+      "ec_point_52_has_zero_coordinate",
+      "ec_point_52_select_bit",
+      "ec_point_52_set_infty",
+      "fp2_52_is_zero_raw",
+      "memset",
+      "xdbmul_recode_one",
+      "xdbmul_select_kbits1"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "xDBLMUL_1x4x2x1w_prepare",
+    "lines": 39,
+    "calls": [
+      "ec_point_52_has_zero_coordinate",
+      "ec_point_52_normalize_boundary",
+      "fp2_52_add",
+      "fp2_52_batched_inv",
+      "fp2_52_is_zero_raw",
+      "fp2_52_mul",
+      "fp2_52_normalize",
+      "fp2_52_set_one",
+      "fp2_52_sub",
+      "xDBLMUL_1x4x2x1w_package",
+      "xdbmul2_normalize_point",
+      "xdbmul_xadd_pair_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "xDBLMUL_1x4x2x1w",
+    "lines": 195,
+    "calls": [
+      "VMBLEND",
+      "VPERM",
+      "VPERMV",
+      "VSET",
+      "ec_point_52_normalize_boundary",
+      "ec_point_52_select_bit",
+      "fp2_52_select",
+      "fp2_52_set_zero",
+      "fp2_add_4x2x1w_raw",
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "fp2_sub_4x2x1w_add2p",
+      "fp_condsub4p_8x1w",
+      "get_channel_8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "xDBLMUL_2x4x1x1w",
+    "lines": 313,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "ec_point_52_has_zero_coordinate",
+      "ec_point_52_normalize_boundary",
+      "ec_point_52_select_bit",
+      "ec_point_52_set_infty",
+      "fp2_52_is_zero_raw",
+      "fp2_52_select",
+      "fp2_52_set_zero",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "fp_condsub4p_8x1w",
+      "get_channel_8x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w",
+      "mp2_subadd4p_8x1x1w",
+      "xdbmul_recode_one",
+      "xdbmul_select_kbits1"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "xMUL_8x1x1x1w",
+    "lines": 83,
+    "calls": [
+      "VSET",
+      "get_channel_8x1w",
+      "scalar_getbit_7x64",
+      "vec_swap_points_8x1x1x1w",
+      "vpoint_set_infty_8x1x1x1w",
+      "xADD_8x1x1x1w",
+      "xDBL_8x1x1x1w",
+      "xmul8_scalar_swap_mask"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "scalar_clear_biscalar_tail_bits_8x1w",
+    "lines": 9,
+    "calls": [
+      "UINT64_C"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "xDBLMUL_8x1x1x1w",
+    "lines": 216,
+    "calls": [
+      "VSET1",
+      "assert",
+      "memcpy",
+      "scalar_clear_biscalar_tail_bits_8x1w",
+      "vec_select_point_8x1x1x1w",
+      "vec_swap_points_8x1x1x1w",
+      "xADD_8x1x1x1w",
+      "xDBL_8x1x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "vec_biscalar_8x1w",
+    "lines": 31,
+    "calls": [
+      "_SET",
+      "get_channel_8x1w",
+      "xDBLMUL_8x1x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "mp_hadamard_8x1w",
+    "lines": 51,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMBLEND",
+      "VMSUB",
+      "VSET1",
+      "VSHUF",
+      "VSRA"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "mp2_hadamard_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "mp_hadamard_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "fpalign2_8x1w",
+    "lines": 13,
+    "calls": [
+      "VPERM"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "fp2align2_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "fpalign2_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "fppremix_8x1w",
+    "lines": 36,
+    "calls": [
+      "VMBLEND",
+      "VSHUF"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "fp2premix_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "fppremix_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "fppostmix_8x1w",
+    "lines": 135,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMBLEND",
+      "VSET1",
+      "VSHUF",
+      "VSRA",
+      "VSUB"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "fp2postmix_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "fppostmix_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "xDBLADD_2x4x1x1w",
+    "lines": 11,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "fp2align2_8x1x1w",
+      "fp2postmix_8x1x1w",
+      "fp2premix_8x1x1w",
+      "mp2_hadamard_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "xMUL_2x4x1x1w",
+    "lines": 72,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "_SET",
+      "get_channel_8x1w",
+      "scalar_getbit_7x64",
+      "xDBLADD_2x4x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "fpalign_xadd_8x1w",
+    "lines": 11,
+    "calls": [
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "fp2align_xadd_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "fpalign_xadd_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "xADD_2x4x1x1w",
+    "lines": 24,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "fp2align_xadd_8x1x1w",
+      "mp2_hadamard_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "vxadd_2x4x1x1w",
+    "lines": 26,
+    "calls": [
+      "_SET",
+      "get_channel_8x1w",
+      "xADD_2x4x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "swap_points_2x4x1x1w",
+    "lines": 18,
+    "calls": [
+      "VMBLEND",
+      "VPERM"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/curve.c",
+    "name": "ladder3pt_2x4x1x1w",
+    "lines": 35,
+    "calls": [
+      "_SET",
+      "get_channel_8x1w",
+      "swap_points_2x4x1x1w",
+      "xDBLADD_2x4x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/cubical_ladder_vec.c",
+    "name": "mp_hadamard_8x1w",
+    "lines": 51,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMBLEND",
+      "VMSUB",
+      "VSET1",
+      "VSHUF",
+      "VSRA"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/cubical_ladder_vec.c",
+    "name": "mp2_hadamard_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "mp_hadamard_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/cubical_ladder_vec.c",
+    "name": "cubical_pack_m1_l_base_8x1x1w",
+    "lines": 14,
+    "calls": [
+      "_SET"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/cubical_ladder_vec.c",
+    "name": "CDBL2CADD_2x4x1x1w",
+    "lines": 100,
+    "calls": [
+      "VMBLEND",
+      "VMMOV",
+      "VMPERM",
+      "VPERM",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_hadamard_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/cubical_ladder_vec.c",
+    "name": "cubical_dbl_postmix_terms_8x1x1w",
+    "lines": 18,
+    "calls": [
+      "VPERM",
+      "fp2_add_8x1x1w",
+      "fp2_sub_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/cubical_ladder_vec.c",
+    "name": "fp2postmix_cubical_8x1x1w",
+    "lines": 25,
+    "calls": [
+      "VMPERM",
+      "VPERM",
+      "cubical_dbl_postmix_terms_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/cubical_ladder_vec.c",
+    "name": "CDBL2CADD_fused_2x4x1x1w",
+    "lines": 110,
+    "calls": [
+      "VMBLEND",
+      "VPERM",
+      "VPERMV",
+      "VSET",
+      "fp2_add_4x2x1w_raw",
+      "fp2_mul_4x2x1w",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_4x2x1w",
+      "fp2_sqr_8x1x1w",
+      "fp2_sub_4x2x1w",
+      "fp2_sub_4x2x1w_add2p",
+      "fp_condsub2p_8x1w",
+      "fp_condsub4p_8x1w",
+      "mp2_add_8x1x1w",
+      "mp2_hadamard_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/cubical_ladder_vec.c",
+    "name": "cubical_swap_ladder2x_8x1x1w",
+    "lines": 26,
+    "calls": [
+      "VMMOV",
+      "VMPERM"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/cubical_ladder_vec.c",
+    "name": "cubical_pack_ladder2x_8x1x1w",
+    "lines": 14,
+    "calls": [
+      "_SET"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/cubical_ladder_vec.c",
+    "name": "cubical_ladder2x_2x4x1x1w",
+    "lines": 41,
+    "calls": [
+      "CDBL2CADD_2x4x1x1w",
+      "cubical_pack_ladder2x_8x1x1w",
+      "cubical_pack_m1_l_base_8x1x1w",
+      "cubical_swap_ladder2x_8x1x1w",
+      "ec_point_52_set_infty",
+      "fp2postmix_cubical_8x1x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/cubical_ladder_vec.c",
+    "name": "cubical_ladder2x_fused_2x4x1x1w",
+    "lines": 37,
+    "calls": [
+      "CDBL2CADD_fused_2x4x1x1w",
+      "cubical_pack_ladder2x_8x1x1w",
+      "cubical_pack_m1_l_base_8x1x1w",
+      "cubical_swap_ladder2x_8x1x1w",
+      "ec_point_52_set_infty",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "dlog_digit_mask_4x",
+    "lines": 8,
+    "calls": [
+      "dlog_ct_eq_u8"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_set_one_4x2x1w",
+    "lines": 4,
+    "calls": [
+      "_SET"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_pack_4x2x1w_52",
+    "lines": 11,
+    "calls": [
+      "_SET"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_broadcast_4x2x1w_52",
+    "lines": 11,
+    "calls": [
+      "_SET"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_conj_4x2x1w",
+    "lines": 10,
+    "calls": [
+      "VMBLEND",
+      "memset",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_select_4x2x1w",
+    "lines": 6,
+    "calls": [
+      "VMBLEND",
+      "dlog_fp2_lane_mask"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_is_one_mask_4x_packed",
+    "lines": 12,
+    "calls": [
+      "VCMPEQM",
+      "dlog_fp2_lane_mask_from_eq",
+      "fp2_set_one_4x2x1w",
+      "fp_condsubp_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_is_one_mask_4x_packed_2p",
+    "lines": 24,
+    "calls": [
+      "VCMPEQM",
+      "_SET",
+      "dlog_fp2_lane_mask_from_eq"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_is_one_mask_4x2x1w",
+    "lines": 2,
+    "calls": [
+      "fp2_is_one_mask_4x_packed_2p"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_pow3_4x2x1w",
+    "lines": 5,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_pow5_4x2x1w",
+    "lines": 6,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_pow_radix_4x2x1w",
+    "lines": 6,
+    "calls": [
+      "fp2_pow3_4x2x1w",
+      "fp2_pow5_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_power_by_digit_4x2x1w",
+    "lines": 16,
+    "calls": [
+      "dlog_digit_mask_4x",
+      "fp2_mul_4x2x1w",
+      "fp2_select_4x2x1w",
+      "fp2_set_one_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_factor_and_pow_radix_4x2x1w",
+    "lines": 20,
+    "calls": [
+      "dlog_digit_mask_4x",
+      "fp2_mul_4x2x1w",
+      "fp2_select_4x2x1w",
+      "fp2_set_one_4x2x1w",
+      "fp2_sqr_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_pe_rec_4x2x1w",
+    "lines": 49,
+    "calls": [
+      "dlog_select_u8",
+      "fp2_dlog_pe_rec_4x2x1w",
+      "fp2_factor_and_pow_radix_4x2x1w",
+      "fp2_is_one_mask_4x2x1w",
+      "fp2_mul_4x2x1w",
+      "fp2_pow_radix_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_pe_digits_4x2x1w",
+    "lines": 9,
+    "calls": [
+      "fp2_conj_4x2x1w",
+      "fp2_dlog_pe_rec_4x2x1w",
+      "memset"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "mp4_accumulate_base3_digits_and_pow_4x2x1w",
+    "lines": 26,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_pow3_4x2x1w",
+      "fp2_power_by_digit_4x2x1w",
+      "fp2_set_one_4x2x1w",
+      "memcpy",
+      "mp4_add",
+      "mp4_term_from_digit_multiples",
+      "mp_mul3",
+      "mp_multiples_for_weight"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_5e_4x52",
+    "lines": 13,
+    "calls": [
+      "assert",
+      "fp2_broadcast_4x2x1w_52",
+      "fp2_dlog_pe_digits_4x2x1w",
+      "fp2_pack_4x2x1w_52",
+      "mp4_write_radix_digits"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_5e_4x",
+    "lines": 9,
+    "calls": [
+      "fp2_64to52_local",
+      "fp2_dlog_5e_4x52"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_35_4x52",
+    "lines": 44,
+    "calls": [
+      "fp2_broadcast_4x2x1w_52",
+      "fp2_conj_4x2x1w",
+      "fp2_dlog_pe_digits_4x2x1w",
+      "fp2_mul_4x2x1w",
+      "fp2_pack_4x2x1w_52",
+      "fp2_pow3_4x2x1w",
+      "fp2_pow5_4x2x1w",
+      "mp4_accumulate_base3_digits_and_pow_4x2x1w",
+      "mp4_add_weighted_digits",
+      "mp4_store",
+      "mp4_zero"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_35_4x",
+    "lines": 9,
+    "calls": [
+      "fp2_64to52_local",
+      "fp2_dlog_35_4x52"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "dlog_pairing_parallel",
+    "lines": 10,
+    "calls": [
+      "assemble_pairings",
+      "prepare_pairing_input",
+      "run_vector_ladders"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "dlog_pairing_parallel_52",
+    "lines": 10,
+    "calls": [
+      "assemble_pairings_52",
+      "prepare_pairing_input_52",
+      "run_vector_ladders"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "ec_dlog_weil_5_pairing_parallel",
+    "lines": 22,
+    "calls": [
+      "assert",
+      "dlog_pairing_parallel",
+      "ec_biscalar_mul",
+      "ec_is_equal",
+      "fp2_dlog_5e_4x"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "ec_dlog_weil_35_pairing_parallel",
+    "lines": 22,
+    "calls": [
+      "assert",
+      "dlog_pairing_parallel",
+      "ec_biscalar_mul",
+      "ec_is_equal",
+      "fp2_dlog_35_4x"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "ec_dlog_weil_5_pairing_parallel_52",
+    "lines": 14,
+    "calls": [
+      "assert",
+      "dlog_pairing_parallel_52",
+      "fp2_dlog_5e_4x52"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/dlog_weil_parallel.c",
+    "name": "ec_dlog_weil_35_pairing_parallel_52",
+    "lines": 14,
+    "calls": [
+      "assert",
+      "dlog_pairing_parallel_52",
+      "fp2_dlog_35_4x52"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "mp_hadamard_8x1w",
+    "lines": 51,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMBLEND",
+      "VMSUB",
+      "VSET1",
+      "VSHUF",
+      "VSRA"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "mp2_hadamard_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "mp_hadamard_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "mp2_hadamard_2x2x2w",
+    "lines": 46,
+    "calls": [
+      "VADD",
+      "VALIGNR",
+      "VAND",
+      "VMADD",
+      "VMAND",
+      "VMBLEND",
+      "VMSUB",
+      "VSET",
+      "VSET1",
+      "VSHUF",
+      "VSRA"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "fp2mix1_2x2x2w",
+    "lines": 17,
+    "calls": [
+      "VALIGNR",
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "fp2mix3_2x2x2w",
+    "lines": 23,
+    "calls": [
+      "VALIGNR",
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "fp2addsub_2x2x2w",
+    "lines": 64,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMADD",
+      "VMAND",
+      "VMBLEND",
+      "VSET",
+      "VSET1",
+      "VSHUF",
+      "VSRA",
+      "VSUB",
+      "VZSHUF"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "vec_blend_4x2w",
+    "lines": 10,
+    "calls": [
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "fp2mix4_2x2x2w",
+    "lines": 24,
+    "calls": [
+      "VALIGNR",
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "fp2mix5_2x2x2w",
+    "lines": 28,
+    "calls": [
+      "VALIGNR",
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "fp2mix6_2x2x2w",
+    "lines": 24,
+    "calls": [
+      "VALIGNR",
+      "VMBLEND",
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "mp2_addsub_2x2x2w",
+    "lines": 42,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMADD",
+      "VMAND",
+      "VMBLEND",
+      "VMSUB",
+      "VSET",
+      "VSET1",
+      "VSHUF",
+      "VSRA"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "fp2align_2x2x2w",
+    "lines": 11,
+    "calls": [
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "mp_sub_p2_4x2w",
+    "lines": 30,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMADD",
+      "VSET",
+      "VSET1",
+      "VSHUF",
+      "VSRA",
+      "VSUB"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "vec_alignr4_4x2w",
+    "lines": 10,
+    "calls": [
+      "VALIGNR"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "fp2mix8_2x2x2w",
+    "lines": 29,
+    "calls": [
+      "VALIGNR",
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "fp4_carry2_4x2w",
+    "lines": 17,
+    "calls": [
+      "VMADD",
+      "VMAND",
+      "VSET1",
+      "VSHUF",
+      "VSRA"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "fpadd_4x2w",
+    "lines": 20,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VSET",
+      "VSHUF",
+      "VSRA",
+      "VSUB",
+      "VZMOV",
+      "fp4_carry2_4x2w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "fp2addsub_2x2x2w_lazy4",
+    "lines": 34,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMADD",
+      "VMBLEND",
+      "VMSUB",
+      "VSET",
+      "VSET1",
+      "VSHUF",
+      "VSRA",
+      "fp4_cond_sub_4p_local"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "get_3_isog_1x2x2x2w",
+    "lines": 28,
+    "calls": [
+      "fp2_mul_2x2x2w",
+      "fp2_sqr_2x2x2w",
+      "fp2addsub_2x2x2w",
+      "fp2mix3_2x2x2w",
+      "fp2mix8_2x2x2w",
+      "fpadd_4x2w",
+      "mp2_addsub_2x2x2w",
+      "mp2_hadamard_2x2x2w",
+      "vec_alignr4_4x2w",
+      "vec_blend_4x2w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "xTPL_1x2x2x2w",
+    "lines": 34,
+    "calls": [
+      "fp2_mul_2x2x2w",
+      "fp2_sqr_2x2x2w",
+      "fp2addsub_2x2x2w",
+      "fp2align_2x2x2w",
+      "fp2mix1_2x2x2w",
+      "fp2mix3_2x2x2w",
+      "fp2mix4_2x2x2w",
+      "fp2mix5_2x2x2w",
+      "fp2mix6_2x2x2w",
+      "fpadd_4x2w",
+      "mp2_addsub_2x2x2w",
+      "mp2_hadamard_2x2x2w",
+      "mp_sub_p2_4x2w",
+      "vec_blend_4x2w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "eval_3_isog_1x2x2x2w",
+    "lines": 33,
+    "calls": [
+      "_SET",
+      "eval_3_isog_4x2x1x1w",
+      "eval_3isog_pack_coeff4_poke",
+      "get_channel_4x2w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "eval_3_isog_2x2x2x1w",
+    "lines": 42,
+    "calls": [
+      "_SET",
+      "eval_3_isog_4x2x1x1w",
+      "eval_3isog_pack_coeff4_poke",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "eval_3_isog_4x2x1x1w",
+    "lines": 9,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_hadamard_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "eval_3_isog_8x1x1x1w",
+    "lines": 18,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_batch8_poke",
+    "lines": 31,
+    "calls": [
+      "_SET",
+      "eval_3_isog_8x1x1x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_batch4_poke",
+    "lines": 24,
+    "calls": [
+      "_SET",
+      "eval_3_isog_4x2x1x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_batch2_poke",
+    "lines": 22,
+    "calls": [
+      "_SET",
+      "eval_3_isog_4x2x1x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_batch1_poke",
+    "lines": 14,
+    "calls": [
+      "_SET",
+      "eval_3_isog_4x2x1x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_batch8_padded_poke",
+    "lines": 16,
+    "calls": [
+      "assert",
+      "eval_3isog_batch8_poke"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_batch4_padded_poke",
+    "lines": 16,
+    "calls": [
+      "assert",
+      "eval_3isog_batch4_poke"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_parallel_poke",
+    "lines": 62,
+    "calls": [
+      "assert",
+      "eval_3isog_batch1_poke",
+      "eval_3isog_batch2_poke",
+      "eval_3isog_batch4_poke",
+      "eval_3isog_batch8_poke",
+      "eval_3isog_pack_coeff4_poke",
+      "eval_3isog_pack_coeff8_poke",
+      "eval_3isog_unpack_coeff_words_poke"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_parallel_poke_highpar",
+    "lines": 44,
+    "calls": [
+      "assert",
+      "eval_3isog_batch4_padded_poke",
+      "eval_3isog_batch8_padded_poke",
+      "eval_3isog_batch8_poke",
+      "eval_3isog_pack_coeff4_poke",
+      "eval_3isog_pack_coeff8_poke",
+      "eval_3isog_unpack_coeff_words_poke"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "vec_3isog",
+    "lines": 105,
+    "calls": [
+      "VSET1",
+      "_SET",
+      "eval_3_isog_8x1x1x1w",
+      "get_3_isog_1x2x2x2w",
+      "get_channel_4x2w",
+      "get_channel_8x1w",
+      "xTPLe"
+    ]
+  },
+  {
+    "path": "src/ec/r52p431/vec_ecx/vec3isog.c",
+    "name": "vec_3isog_strategy",
+    "lines": 86,
+    "calls": [
+      "_SET",
+      "assert",
+      "defined",
+      "eval_3isog_parallel_poke_highpar",
+      "get_3_isog_1x2x2x2w",
+      "get_channel_4x2w",
+      "vec_3isog",
+      "xTPLe"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/biextension_vec.c",
+    "name": "cadd_4x2x1w",
+    "lines": 14,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/biextension_vec.c",
+    "name": "cdbl_4x2x1w",
+    "lines": 12,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/biextension_vec.c",
+    "name": "cadd_2x4x1w",
+    "lines": 16,
+    "calls": [
+      "fp2_mul_2x4x1w",
+      "fp2_sqr_2x4x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/biextension_vec.c",
+    "name": "cdbl_2x4x1w",
+    "lines": 14,
+    "calls": [
+      "fp2_mul_2x4x1w",
+      "fp2_sqr_2x4x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/biextension_vec.c",
+    "name": "cadd_8x1x1x1w",
+    "lines": 14,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/biextension_vec.c",
+    "name": "cdbl_8x1x1x1w",
+    "lines": 12,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/biextension_vec.c",
+    "name": "ladder_8x1x1x1w",
+    "lines": 100,
+    "calls": [
+      "VSET",
+      "VSET1",
+      "cadd_8x1x1x1w",
+      "cdbl_8x1x1x1w",
+      "get_channel_8x1w",
+      "memset"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/biextension_vec.c",
+    "name": "cladder_4x1x2x1w",
+    "lines": 117,
+    "calls": [
+      "VSET",
+      "cadd_4x2x1w",
+      "cdbl_4x2x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/biextension_vec.c",
+    "name": "ladder2x_direct_2x1x4x1w",
+    "lines": 106,
+    "calls": [
+      "VSET",
+      "cadd_2x4x1w",
+      "cdbl_2x4x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "fp2_vec_is_a0_a24_pair",
+    "lines": 7,
+    "calls": [
+      "fp2_51to64",
+      "fp2_add",
+      "fp2_is_equal"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xDBL_4x1x2x1w",
+    "lines": 13,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xDBLADD_4x2x1x1w",
+    "lines": 23,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xADD_4x1x2x1w",
+    "lines": 15,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "fp2_vec_is_zero_raw",
+    "lines": 8,
+    "calls": []
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "fp8_pair_sumdiff_4x2w",
+    "lines": 13,
+    "calls": [
+      "VMBLEND",
+      "VPERM",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xdbmul_addpair_4x2x1w",
+    "lines": 127,
+    "calls": [
+      "VMBLEND",
+      "VOR",
+      "VSET",
+      "VSET1",
+      "VXOR",
+      "_mm512_cmpeq_epi64_mask",
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "fp8_pair_sumdiff_4x2w",
+      "get_channel_8x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xDBLMUL_4x_4x2x1w",
+    "lines": 282,
+    "calls": [
+      "VMBLEND",
+      "VMXOR",
+      "VOR",
+      "VSET",
+      "VSET1",
+      "VXOR",
+      "_SET",
+      "_mm512_cmpeq_epi64_mask",
+      "ec_point_51_has_zero_coordinate",
+      "get_channel_8x1w",
+      "xdbmul4_recode",
+      "xdbmul_add4",
+      "xdbmul_dbl4",
+      "xdbmul_mask4"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xMUL_4x2x1x1w",
+    "lines": 115,
+    "calls": [
+      "VMXOR",
+      "VXOR",
+      "_SET",
+      "get_channel_8x1w",
+      "scalar_getbit_64",
+      "xDBLADD_4x2x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xMULv3_4x2x1x1w",
+    "lines": 112,
+    "calls": [
+      "VMXOR",
+      "VXOR",
+      "_SET",
+      "get_channel_8x1w",
+      "scalar_getbit_64",
+      "xDBLADD_4x2x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "lift_point_from_y_and_next_4x2x1w",
+    "lines": 29,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "recover_y_from_p_and_pmQ_2x4x1w",
+    "lines": 21,
+    "calls": [
+      "_SET",
+      "fp2_add_2x4x1w",
+      "fp2_mul_2x4x1w",
+      "fp2_sqr_2x4x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xADD_8x1x1x1w",
+    "lines": 14,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xDBL_8x1x1x1w",
+    "lines": 12,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xDBL_E0_8x1x1x1w",
+    "lines": 15,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "vec_select_point_8x1x1x1w",
+    "lines": 7,
+    "calls": [
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "vec_swap_points_8x1x1x1w",
+    "lines": 20,
+    "calls": [
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xDBLMUL_2x4x1x1w_prepare",
+    "lines": 45,
+    "calls": [
+      "ec_point_51_has_zero_coordinate",
+      "fp2_51to64",
+      "fp2_64to51",
+      "fp2_add",
+      "fp2_batched_inv",
+      "fp2_mul",
+      "fp2_set_one",
+      "fp2_sub",
+      "fp2_vec_is_zero_raw",
+      "xdbmul2_normalize_point",
+      "xdbmul_addpair_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xDBLMUL_1x4x2x1w_package",
+    "lines": 100,
+    "calls": [
+      "VSET",
+      "ec_point_51_has_zero_coordinate",
+      "fp2_vec_is_zero_raw",
+      "fp2_vec_select",
+      "memcpy",
+      "memset",
+      "xdbmul_recode",
+      "xdbmul_small"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xDBLMUL_1x4x2x1w_prepare",
+    "lines": 39,
+    "calls": [
+      "ec_point_51_has_zero_coordinate",
+      "fp2_51to64",
+      "fp2_64to51",
+      "fp2_add",
+      "fp2_batched_inv",
+      "fp2_mul",
+      "fp2_set_one",
+      "fp2_sub",
+      "fp2_vec_is_zero_raw",
+      "xDBLMUL_1x4x2x1w_package",
+      "xdbmul2_normalize_point",
+      "xdbmul_addpair_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xDBLMUL_1x4x2x1w",
+    "lines": 219,
+    "calls": [
+      "VMBLEND",
+      "VPERM",
+      "VPERMV",
+      "VSET",
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "fp2_vec_select",
+      "fp_condsub_8x1w",
+      "get_channel_8x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xDBLMUL_2x4x1x1w",
+    "lines": 374,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "ec_point_51_has_zero_coordinate",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "fp2_vec_is_zero_raw",
+      "fp2_vec_select",
+      "fp_condsub_8x1w",
+      "get_channel_8x1w",
+      "memcpy",
+      "memset",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w",
+      "mp_subadd8x1w",
+      "xdbmul_recode",
+      "xdbmul_small"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xMUL_8x1x1x1w",
+    "lines": 82,
+    "calls": [
+      "VSET",
+      "VSET1",
+      "get_channel_8x1w",
+      "scalar_getbit_64",
+      "vec_swap_points_8x1x1x1w",
+      "xADD_8x1x1x1w",
+      "xDBL_8x1x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "scalar_clear_biscalar_tail_bits_8x1w",
+    "lines": 9,
+    "calls": [
+      "UINT64_C"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xDBLMUL_8x1x1x1w_masked",
+    "lines": 226,
+    "calls": [
+      "VSET1",
+      "assert",
+      "memcpy",
+      "scalar_clear_biscalar_tail_bits_8x1w",
+      "vec_select_point_8x1x1x1w",
+      "vec_swap_points_8x1x1x1w",
+      "xADD_8x1x1x1w",
+      "xDBL_8x1x1x1w",
+      "xDBL_E0_8x1x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xDBLMUL_8x1x1x1w",
+    "lines": 2,
+    "calls": [
+      "xDBLMUL_8x1x1x1w_masked"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "vec_biscalar_8x1w",
+    "lines": 40,
+    "calls": [
+      "_SET",
+      "fp2_vec_is_a0_a24_pair",
+      "get_channel_8x1w",
+      "xDBLMUL_8x1x1x1w_masked"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "mp_hadamard_8x1w",
+    "lines": 15,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMBLEND",
+      "VMSUB",
+      "VSET1",
+      "VSHUF",
+      "VSRA"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "mp2_hadamard_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "mp_hadamard_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xADD_4x2x1x1w",
+    "lines": 22,
+    "calls": [
+      "VSHUF",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_hadamard_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xDBL_4x2x1x1w",
+    "lines": 31,
+    "calls": [
+      "VMBLEND",
+      "VSHUF",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_hadamard_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xDBL_E0_4x2x1x1w",
+    "lines": 19,
+    "calls": [
+      "VMBLEND",
+      "VSHUF",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_hadamard_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xDBLMUL_4x2x1x1w",
+    "lines": 162,
+    "calls": [
+      "VMBLEND",
+      "VMXOR",
+      "VSET",
+      "VXOR",
+      "assert",
+      "fp2_vec_is_a0_a24_pair",
+      "get_channel_8x1w",
+      "xADD_4x2x1x1w",
+      "xDBL_4x2x1x1w",
+      "xDBL_E0_4x2x1x1w",
+      "xdbmul4_recode",
+      "xdbmul_mask4"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "fpalign2_8x1w",
+    "lines": 4,
+    "calls": [
+      "VPERM"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "fp2align2_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "fpalign2_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "fppremix_8x1w",
+    "lines": 7,
+    "calls": [
+      "VMBLEND",
+      "VSHUF"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "fp2premix_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "fppremix_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "fppostmix_8x1w",
+    "lines": 63,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMBLEND",
+      "VSET1",
+      "VSHUF",
+      "VSRA",
+      "VSUB"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "fp2postmix_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "fppostmix_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xDBLADD_2x4x1x1w",
+    "lines": 11,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "fp2align2_8x1x1w",
+      "fp2postmix_8x1x1w",
+      "fp2premix_8x1x1w",
+      "mp2_hadamard_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xMUL_2x4x1x1w",
+    "lines": 72,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "_SET",
+      "get_channel_8x1w",
+      "scalar_getbit_64",
+      "xDBLADD_2x4x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "fpalign_xadd_8x1w",
+    "lines": 5,
+    "calls": [
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "fp2align_xadd_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "fpalign_xadd_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "xADD_2x4x1x1w",
+    "lines": 24,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "fp2align_xadd_8x1x1w",
+      "mp2_hadamard_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "vxadd_2x4x1x1w",
+    "lines": 26,
+    "calls": [
+      "_SET",
+      "get_channel_8x1w",
+      "xADD_2x4x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "swap_points_2x4x1x1w",
+    "lines": 18,
+    "calls": [
+      "VMBLEND",
+      "VPERM"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/curve.c",
+    "name": "ladder3pt_2x4x1x1w",
+    "lines": 35,
+    "calls": [
+      "_SET",
+      "get_channel_8x1w",
+      "swap_points_2x4x1x1w",
+      "xDBLADD_2x4x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/cubical_ladder_vec.c",
+    "name": "CDBL2CADD_2x4x1x1w",
+    "lines": 89,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMADD",
+      "VMMOV",
+      "VMSUB",
+      "VPERM",
+      "VSET",
+      "VSET1",
+      "VSRA",
+      "_mm512_permutex2var_epi64",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/cubical_ladder_vec.c",
+    "name": "cubical_postmix_8x1w",
+    "lines": 27,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMADD",
+      "VMSUB",
+      "VSET",
+      "VSET1",
+      "VSRA",
+      "_mm512_permutex2var_epi64"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/cubical_ladder_vec.c",
+    "name": "cubical_ladder2x4x1x1w",
+    "lines": 106,
+    "calls": [
+      "CDBL2CADD_2x4x1x1w",
+      "VMMOV",
+      "VMPERM",
+      "_SET",
+      "cubical_postmix_8x1w",
+      "fp_condsub_8x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "dlog_digit_mask_4x",
+    "lines": 8,
+    "calls": [
+      "dlog_ct_eq_u8"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_set_one_4x2x1w",
+    "lines": 4,
+    "calls": [
+      "_SET"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_pack_4x2x1w_51",
+    "lines": 11,
+    "calls": [
+      "_SET"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_unpack_4x2x1w_51",
+    "lines": 8,
+    "calls": [
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_broadcast_4x2x1w_51",
+    "lines": 11,
+    "calls": [
+      "_SET"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_conj_4x2x1w",
+    "lines": 10,
+    "calls": [
+      "VMBLEND",
+      "memset",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_select_4x2x1w",
+    "lines": 6,
+    "calls": [
+      "VMBLEND",
+      "dlog_fp2_lane_mask"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_is_one_mask_4x_packed",
+    "lines": 12,
+    "calls": [
+      "VCMPEQM",
+      "dlog_fp2_lane_mask_from_eq",
+      "fp2_set_one_4x2x1w",
+      "fp_condsub_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_is_one_mask_4x_packed_2p",
+    "lines": 2,
+    "calls": [
+      "fp2_is_one_mask_4x_packed"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_is_one_mask_4x2x1w",
+    "lines": 2,
+    "calls": [
+      "fp2_is_one_mask_4x_packed_2p"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_pow3_4x2x1w",
+    "lines": 5,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_pow5_4x2x1w",
+    "lines": 6,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_pow_radix_4x2x1w",
+    "lines": 6,
+    "calls": [
+      "fp2_pow3_4x2x1w",
+      "fp2_pow5_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_power_by_digit_4x2x1w",
+    "lines": 16,
+    "calls": [
+      "dlog_digit_mask_4x",
+      "fp2_mul_4x2x1w",
+      "fp2_select_4x2x1w",
+      "fp2_set_one_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_factor_and_pow_radix_4x2x1w",
+    "lines": 20,
+    "calls": [
+      "dlog_digit_mask_4x",
+      "fp2_mul_4x2x1w",
+      "fp2_select_4x2x1w",
+      "fp2_set_one_4x2x1w",
+      "fp2_sqr_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_pe_rec_4x2x1w",
+    "lines": 49,
+    "calls": [
+      "dlog_select_u8",
+      "fp2_dlog_pe_rec_4x2x1w",
+      "fp2_factor_and_pow_radix_4x2x1w",
+      "fp2_is_one_mask_4x2x1w",
+      "fp2_mul_4x2x1w",
+      "fp2_pow_radix_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_pe_digits_4x2x1w",
+    "lines": 9,
+    "calls": [
+      "fp2_conj_4x2x1w",
+      "fp2_dlog_pe_rec_4x2x1w",
+      "memset"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "mp4_accumulate_base3_digits_and_pow_4x2x1w",
+    "lines": 26,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_pow3_4x2x1w",
+      "fp2_power_by_digit_4x2x1w",
+      "fp2_set_one_4x2x1w",
+      "memcpy",
+      "mp4_add",
+      "mp4_term_from_digit_multiples",
+      "mp_mul3",
+      "mp_multiples_for_weight"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_tate_35_4x51",
+    "lines": 7,
+    "calls": [
+      "fp2_dlog_35e_4x51"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_5e_4x51",
+    "lines": 13,
+    "calls": [
+      "assert",
+      "fp2_broadcast_4x2x1w_51",
+      "fp2_dlog_pe_digits_4x2x1w",
+      "fp2_pack_4x2x1w_51",
+      "mp4_write_radix_digits"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_5e_4x",
+    "lines": 9,
+    "calls": [
+      "fp2_64to51_local",
+      "fp2_dlog_5e_4x51"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_35_4x51",
+    "lines": 7,
+    "calls": [
+      "fp2_dlog_35e_4x51"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_35_4x",
+    "lines": 9,
+    "calls": [
+      "fp2_64to51_local",
+      "fp2_dlog_35_4x51"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "dlog_pairing_parallel",
+    "lines": 10,
+    "calls": [
+      "assemble_pairings",
+      "prepare_pairing_input",
+      "run_vector_ladders"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "dlog_pairing_parallel_51",
+    "lines": 10,
+    "calls": [
+      "assemble_pairings_51",
+      "prepare_pairing_input_51",
+      "run_vector_ladders"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "ec_dlog_weil_5_pairing_parallel",
+    "lines": 22,
+    "calls": [
+      "assert",
+      "dlog_pairing_parallel",
+      "ec_biscalar_mul",
+      "ec_is_equal",
+      "fp2_dlog_5e_4x"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "ec_dlog_weil_35_pairing_parallel",
+    "lines": 22,
+    "calls": [
+      "assert",
+      "dlog_pairing_parallel",
+      "ec_biscalar_mul",
+      "ec_is_equal",
+      "fp2_dlog_35_4x"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "ec_dlog_weil_5_pairing_parallel_51",
+    "lines": 14,
+    "calls": [
+      "assert",
+      "dlog_pairing_parallel_51",
+      "fp2_dlog_5e_4x51"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/dlog_weil_parallel.c",
+    "name": "ec_dlog_weil_35_pairing_parallel_51",
+    "lines": 14,
+    "calls": [
+      "assert",
+      "dlog_pairing_parallel_51",
+      "fp2_dlog_35_4x51"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "mp_hadamard_8x1w",
+    "lines": 15,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMBLEND",
+      "VMSUB",
+      "VSET1",
+      "VSHUF",
+      "VSRA"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "mp2_hadamard_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "mp_hadamard_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "fp4_const_4x2w",
+    "lines": 5,
+    "calls": [
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "fp4_carry_4x2w",
+    "lines": 12,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMADD",
+      "VSET1",
+      "VSHUF",
+      "VSRA"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "fp4_carry2_4x2w",
+    "lines": 23,
+    "calls": [
+      "VMADD",
+      "VMAND",
+      "VSET1",
+      "VSRA",
+      "VZSHUF"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "mp2_hadamard_2x2x2w",
+    "lines": 9,
+    "calls": [
+      "VADD",
+      "VALIGNR",
+      "VMBLEND",
+      "VMSUB",
+      "fp4_carry_4x2w",
+      "fp4_const_4x2w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "fp2mix1_2x2x2w",
+    "lines": 6,
+    "calls": [
+      "VALIGNR",
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "fp2mix3_2x2x2w",
+    "lines": 7,
+    "calls": [
+      "VALIGNR",
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "vec_blend_4x2w",
+    "lines": 4,
+    "calls": [
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "fp2mix4_2x2x2w",
+    "lines": 7,
+    "calls": [
+      "VALIGNR",
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "fp2mix5_2x2x2w",
+    "lines": 8,
+    "calls": [
+      "VALIGNR",
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "fp2mix6_2x2x2w",
+    "lines": 9,
+    "calls": [
+      "VALIGNR",
+      "VMBLEND",
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "mp2_addsub_2x2x2w",
+    "lines": 9,
+    "calls": [
+      "VADD",
+      "VMBLEND",
+      "VMSUB",
+      "fp4_carry_4x2w",
+      "fp4_const_4x2w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "fp2align_2x2x2w",
+    "lines": 6,
+    "calls": [
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "mp_sub_p2_4x2w",
+    "lines": 16,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMADD",
+      "VSET1",
+      "VSHUF",
+      "VSRA",
+      "VSUB",
+      "fp4_const_4x2w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "vec_alignr4_4x2w",
+    "lines": 4,
+    "calls": [
+      "VALIGNR"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "fp2mix8_2x2x2w",
+    "lines": 8,
+    "calls": [
+      "VALIGNR",
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "fp2addsub_2x2x2w_lazy4",
+    "lines": 9,
+    "calls": [
+      "VADD",
+      "VMBLEND",
+      "VMSUB",
+      "fp4_carry_4x2w",
+      "fp4_cond_sub_4p_local",
+      "fp4_const_4x2w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "get_3_isog_1x2x2x2w",
+    "lines": 30,
+    "calls": [
+      "fp2_mul_2x2x2w",
+      "fp2_sqr_2x2x2w",
+      "fp2mix3_2x2x2w",
+      "fp2mix8_2x2x2w",
+      "mp2_addsub_2x2x2w",
+      "mp2_hadamard_2x2x2w",
+      "mp_add4x2w",
+      "vec_alignr4_4x2w",
+      "vec_blend_4x2w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "xTPL_1x2x2x2w",
+    "lines": 35,
+    "calls": [
+      "fp2_mul_2x2x2w",
+      "fp2_sqr_2x2x2w",
+      "fp2align_2x2x2w",
+      "fp2mix1_2x2x2w",
+      "fp2mix3_2x2x2w",
+      "fp2mix4_2x2x2w",
+      "fp2mix5_2x2x2w",
+      "fp2mix6_2x2x2w",
+      "mp2_addsub_2x2x2w",
+      "mp2_hadamard_2x2x2w",
+      "mp_add4x2w",
+      "mp_sub_p2_4x2w",
+      "vec_blend_4x2w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "eval_3_isog_1x2x2x2w",
+    "lines": 33,
+    "calls": [
+      "_SET",
+      "eval_3_isog_4x2x1x1w",
+      "eval_3isog_pack_coeff4_poke",
+      "get_channel_4x2w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "eval_3_isog_2x2x2x1w",
+    "lines": 42,
+    "calls": [
+      "_SET",
+      "eval_3_isog_4x2x1x1w",
+      "eval_3isog_pack_coeff4_poke",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "eval_3_isog_4x2x1x1w",
+    "lines": 9,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_hadamard_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "eval_3_isog_8x1x1x1w",
+    "lines": 18,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_batch8_poke",
+    "lines": 31,
+    "calls": [
+      "_SET",
+      "eval_3_isog_8x1x1x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_batch4_poke",
+    "lines": 24,
+    "calls": [
+      "_SET",
+      "eval_3_isog_4x2x1x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_batch2_poke",
+    "lines": 22,
+    "calls": [
+      "_SET",
+      "eval_3_isog_4x2x1x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_batch1_poke",
+    "lines": 14,
+    "calls": [
+      "_SET",
+      "eval_3_isog_4x2x1x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_batch8_padded_poke",
+    "lines": 16,
+    "calls": [
+      "assert",
+      "eval_3isog_batch8_poke"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_batch4_padded_poke",
+    "lines": 16,
+    "calls": [
+      "assert",
+      "eval_3isog_batch4_poke"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_parallel_poke",
+    "lines": 62,
+    "calls": [
+      "assert",
+      "eval_3isog_batch1_poke",
+      "eval_3isog_batch2_poke",
+      "eval_3isog_batch4_poke",
+      "eval_3isog_batch8_poke",
+      "eval_3isog_pack_coeff4_poke",
+      "eval_3isog_pack_coeff8_poke",
+      "eval_3isog_unpack_coeff_words_poke"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_parallel_poke_highpar",
+    "lines": 44,
+    "calls": [
+      "assert",
+      "eval_3isog_batch4_padded_poke",
+      "eval_3isog_batch8_padded_poke",
+      "eval_3isog_batch8_poke",
+      "eval_3isog_pack_coeff4_poke",
+      "eval_3isog_pack_coeff8_poke",
+      "eval_3isog_unpack_coeff_words_poke"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "vec_3isog",
+    "lines": 105,
+    "calls": [
+      "VSET1",
+      "_SET",
+      "eval_3_isog_8x1x1x1w",
+      "get_3_isog_1x2x2x2w",
+      "get_channel_4x2w",
+      "get_channel_8x1w",
+      "xTPLe"
+    ]
+  },
+  {
+    "path": "src/ec/r51p648/vec_ecx/vec3isog.c",
+    "name": "vec_3isog_strategy",
+    "lines": 86,
+    "calls": [
+      "_SET",
+      "assert",
+      "defined",
+      "eval_3isog_parallel_poke_highpar",
+      "get_3_isog_1x2x2x2w",
+      "get_channel_4x2w",
+      "vec_3isog",
+      "xTPLe"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/biextension_vec.c",
+    "name": "cadd_4x2x1w",
+    "lines": 14,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_mullazy_4x2x1w",
+      "fp2_sqr4p_4x2x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/biextension_vec.c",
+    "name": "cdbl_4x2x1w",
+    "lines": 12,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_mullazy_4x2x1w",
+      "fp2_sqr4p_4x2x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/biextension_vec.c",
+    "name": "cadd_2x4x1w",
+    "lines": 16,
+    "calls": [
+      "fp2_mul_2x4x1w",
+      "fp2_sqr_2x4x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/biextension_vec.c",
+    "name": "cdbl_2x4x1w",
+    "lines": 14,
+    "calls": [
+      "fp2_mul_2x4x1w",
+      "fp2_sqr_2x4x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/biextension_vec.c",
+    "name": "cadd_8x1x1x1w",
+    "lines": 14,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_mullazy_8x1x1w",
+      "fp2_sqr4p_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/biextension_vec.c",
+    "name": "cdbl_8x1x1x1w",
+    "lines": 12,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_mullazy_8x1x1w",
+      "fp2_sqr4p_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/biextension_vec.c",
+    "name": "ladder_8x1x1x1w",
+    "lines": 100,
+    "calls": [
+      "VSET",
+      "VSET1",
+      "cadd_8x1x1x1w",
+      "cdbl_8x1x1x1w",
+      "get_channel_8x1w",
+      "memset"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/biextension_vec.c",
+    "name": "cladder_4x1x2x1w",
+    "lines": 117,
+    "calls": [
+      "VSET",
+      "cadd_4x2x1w",
+      "cdbl_4x2x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/biextension_vec.c",
+    "name": "ladder2x_direct_2x1x4x1w",
+    "lines": 106,
+    "calls": [
+      "VSET",
+      "cadd_2x4x1w",
+      "cdbl_2x4x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "ec_reduce_4x2x1w_lt8p_to_lt4p",
+    "lines": 2,
+    "calls": [
+      "fp_condsub_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "ec_reduce_8x1x1w_lt8p_to_lt4p",
+    "lines": 3,
+    "calls": [
+      "fp_condsub_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "fp2_vec_is_a0_a24_pair",
+    "lines": 7,
+    "calls": [
+      "fp2_51to64",
+      "fp2_add",
+      "fp2_is_equal"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xDBL_4x1x2x1w",
+    "lines": 16,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_mullazy_4x2x1w",
+      "fp2_sqr4p_4x2x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xDBLADD_4x2x1x1w",
+    "lines": 23,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_mullazy_4x2x1w",
+      "fp2_sqr4p_4x2x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xADD_4x1x2x1w",
+    "lines": 15,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_mullazy_4x2x1w",
+      "fp2_sqr4p_4x2x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "fp2_vec_is_zero_raw",
+    "lines": 8,
+    "calls": []
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "fp8_pair_sumdiff_4x2w",
+    "lines": 13,
+    "calls": [
+      "VMBLEND",
+      "VPERM",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xdbmul_addpair_4x2x1w",
+    "lines": 127,
+    "calls": [
+      "VMBLEND",
+      "VOR",
+      "VSET",
+      "VSET1",
+      "VXOR",
+      "_mm512_cmpeq_epi64_mask",
+      "fp2_mul_4x2x1w",
+      "fp2_mullazy_4x2x1w",
+      "fp2_sqr4p_4x2x1w",
+      "fp8_pair_sumdiff_4x2w",
+      "get_channel_8x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xDBLMUL_4x_4x2x1w",
+    "lines": 285,
+    "calls": [
+      "VMBLEND",
+      "VMXOR",
+      "VOR",
+      "VSET",
+      "VSET1",
+      "VXOR",
+      "_SET",
+      "_mm512_cmpeq_epi64_mask",
+      "ec_point_51_has_zero_coordinate",
+      "get_channel_8x1w",
+      "xADD_4x1x2x1w",
+      "xDBL_4x1x2x1w",
+      "xdbmul4_recode",
+      "xdbmul_mask4"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xMUL_4x2x1x1w",
+    "lines": 95,
+    "calls": [
+      "VMXOR",
+      "VXOR",
+      "_SET",
+      "get_channel_8x1w",
+      "scalar_getbit_64",
+      "xDBLADD_4x2x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xMULv3_4x2x1x1w",
+    "lines": 112,
+    "calls": [
+      "VMXOR",
+      "VXOR",
+      "_SET",
+      "get_channel_8x1w",
+      "scalar_getbit_64",
+      "xDBLADD_4x2x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "lift_point_from_y_and_next_4x2x1w",
+    "lines": 29,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_mullazy_4x2x1w",
+      "fp2_sqr2p_4x2x1w",
+      "fp2_sqr4p_4x2x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "recover_y_from_p_and_pmQ_2x4x1w",
+    "lines": 21,
+    "calls": [
+      "_SET",
+      "fp2_add_2x4x1w",
+      "fp2_mul_2x4x1w",
+      "fp2_sqr_2x4x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xADD_8x1x1x1w",
+    "lines": 14,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_mullazy_8x1x1w",
+      "fp2_sqr4p_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xDBL_8x1x1x1w",
+    "lines": 12,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_mullazy_8x1x1w",
+      "fp2_sqr4p_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xDBL_E0_8x1x1x1w",
+    "lines": 15,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr4p_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "vec_select_point_8x1x1x1w",
+    "lines": 7,
+    "calls": [
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "vec_swap_points_8x1x1x1w",
+    "lines": 20,
+    "calls": [
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xDBLMUL_2x4x1x1w_prepare",
+    "lines": 45,
+    "calls": [
+      "ec_point_51_has_zero_coordinate",
+      "fp2_51to64",
+      "fp2_64to51",
+      "fp2_add",
+      "fp2_batched_inv",
+      "fp2_mul",
+      "fp2_set_one",
+      "fp2_sub",
+      "fp2_vec_is_zero_raw",
+      "xdbmul2_normalize_point",
+      "xdbmul_addpair_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xDBLMUL_1x4x2x1w_package",
+    "lines": 100,
+    "calls": [
+      "VSET",
+      "ec_point_51_has_zero_coordinate",
+      "fp2_vec_is_zero_raw",
+      "fp2_vec_select",
+      "memcpy",
+      "memset",
+      "xdbmul_recode",
+      "xdbmul_small"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xDBLMUL_1x4x2x1w_prepare",
+    "lines": 39,
+    "calls": [
+      "ec_point_51_has_zero_coordinate",
+      "fp2_51to64",
+      "fp2_64to51",
+      "fp2_add",
+      "fp2_batched_inv",
+      "fp2_mul",
+      "fp2_set_one",
+      "fp2_sub",
+      "fp2_vec_is_zero_raw",
+      "xDBLMUL_1x4x2x1w_package",
+      "xdbmul2_normalize_point",
+      "xdbmul_addpair_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xDBLMUL_1x4x2x1w",
+    "lines": 221,
+    "calls": [
+      "VMBLEND",
+      "VPERM",
+      "VPERMV",
+      "VSET",
+      "ec_reduce_4x2x1w_lt8p_to_lt4p",
+      "fp2_mul_4x2x1w",
+      "fp2_sqr4p_4x2x1w",
+      "fp2_vec_select",
+      "fp_condsub_8x1w",
+      "get_channel_8x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xDBLMUL_2x4x1x1w",
+    "lines": 374,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "ec_point_51_has_zero_coordinate",
+      "ec_reduce_8x1x1w_lt8p_to_lt4p",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr4p_8x1x1w",
+      "fp2_vec_is_zero_raw",
+      "fp2_vec_select",
+      "fp_condsub_8x1w",
+      "get_channel_8x1w",
+      "memcpy",
+      "memset",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w",
+      "mp2_subadd4p_8x1x1w",
+      "xdbmul_recode",
+      "xdbmul_small"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xMUL_8x1x1x1w",
+    "lines": 82,
+    "calls": [
+      "VSET",
+      "VSET1",
+      "get_channel_8x1w",
+      "scalar_getbit_64",
+      "vec_swap_points_8x1x1x1w",
+      "xADD_8x1x1x1w",
+      "xDBL_8x1x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "scalar_clear_biscalar_tail_bits_8x1w",
+    "lines": 9,
+    "calls": [
+      "UINT64_C"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xDBLMUL_8x1x1x1w_masked",
+    "lines": 226,
+    "calls": [
+      "VSET1",
+      "assert",
+      "memcpy",
+      "scalar_clear_biscalar_tail_bits_8x1w",
+      "vec_select_point_8x1x1x1w",
+      "vec_swap_points_8x1x1x1w",
+      "xADD_8x1x1x1w",
+      "xDBL_8x1x1x1w",
+      "xDBL_E0_8x1x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xDBLMUL_8x1x1x1w",
+    "lines": 2,
+    "calls": [
+      "xDBLMUL_8x1x1x1w_masked"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "vec_biscalar_8x1w",
+    "lines": 40,
+    "calls": [
+      "_SET",
+      "fp2_vec_is_a0_a24_pair",
+      "get_channel_8x1w",
+      "xDBLMUL_8x1x1x1w_masked"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "mp_hadamard_8x1w",
+    "lines": 15,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMBLEND",
+      "VMSUB",
+      "VSET1",
+      "VSHUF",
+      "VSRA"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "mp2_hadamard_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "mp_hadamard_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xADD_4x2x1x1w",
+    "lines": 22,
+    "calls": [
+      "VSHUF",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr4p_8x1x1w",
+      "mp2_hadamard_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xDBL_4x2x1x1w",
+    "lines": 31,
+    "calls": [
+      "VMBLEND",
+      "VSHUF",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr4p_8x1x1w",
+      "mp2_hadamard_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xDBL_E0_4x2x1x1w",
+    "lines": 19,
+    "calls": [
+      "VMBLEND",
+      "VSHUF",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr4p_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_hadamard_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xDBLMUL_4x2x1x1w",
+    "lines": 162,
+    "calls": [
+      "VMBLEND",
+      "VMXOR",
+      "VSET",
+      "VXOR",
+      "assert",
+      "fp2_vec_is_a0_a24_pair",
+      "get_channel_8x1w",
+      "xADD_4x2x1x1w",
+      "xDBL_4x2x1x1w",
+      "xDBL_E0_4x2x1x1w",
+      "xdbmul4_recode",
+      "xdbmul_mask4"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "fpalign2_8x1w",
+    "lines": 4,
+    "calls": [
+      "VPERM"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "fp2align2_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "fpalign2_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "fppremix_8x1w",
+    "lines": 7,
+    "calls": [
+      "VMBLEND",
+      "VSHUF"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "fp2premix_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "fppremix_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "fppostmix_8x1w",
+    "lines": 63,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMBLEND",
+      "VSET1",
+      "VSHUF",
+      "VSRA",
+      "VSUB"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "fp2postmix_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "fppostmix_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xDBLADD_2x4x1x1w",
+    "lines": 11,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr4p_8x1x1w",
+      "fp2align2_8x1x1w",
+      "fp2postmix_8x1x1w",
+      "fp2premix_8x1x1w",
+      "mp2_hadamard_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xMUL_2x4x1x1w",
+    "lines": 72,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "_SET",
+      "get_channel_8x1w",
+      "scalar_getbit_64",
+      "xDBLADD_2x4x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "fpalign_xadd_8x1w",
+    "lines": 5,
+    "calls": [
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "fp2align_xadd_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "fpalign_xadd_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "xADD_2x4x1x1w",
+    "lines": 24,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_mullazy_8x1x1w",
+      "fp2_sqr4p_8x1x1w",
+      "fp2align_xadd_8x1x1w",
+      "mp2_hadamard_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "vxadd_2x4x1x1w",
+    "lines": 26,
+    "calls": [
+      "_SET",
+      "get_channel_8x1w",
+      "xADD_2x4x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "swap_points_2x4x1x1w",
+    "lines": 18,
+    "calls": [
+      "VMBLEND",
+      "VPERM"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/curve.c",
+    "name": "ladder3pt_2x4x1x1w",
+    "lines": 35,
+    "calls": [
+      "_SET",
+      "get_channel_8x1w",
+      "swap_points_2x4x1x1w",
+      "xDBLADD_2x4x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/cubical_ladder_vec.c",
+    "name": "CDBL2CADD_2x4x1x1w",
+    "lines": 89,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMADD",
+      "VMMOV",
+      "VMSUB",
+      "VPERM",
+      "VSET",
+      "VSET1",
+      "VSRA",
+      "_mm512_permutex2var_epi64",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr4p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/cubical_ladder_vec.c",
+    "name": "cubical_postmix_8x1w",
+    "lines": 32,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMADD",
+      "VMSUB",
+      "VSET",
+      "VSET1",
+      "VSRA",
+      "_mm512_permutex2var_epi64",
+      "fp_condsub_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/cubical_ladder_vec.c",
+    "name": "cubical_ladder2x4x1x1w",
+    "lines": 96,
+    "calls": [
+      "CDBL2CADD_2x4x1x1w",
+      "VMMOV",
+      "VMPERM",
+      "_SET",
+      "cubical_postmix_8x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "dlog_digit_mask_4x",
+    "lines": 8,
+    "calls": [
+      "dlog_ct_eq_u8"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_set_one_4x2x1w",
+    "lines": 4,
+    "calls": [
+      "_SET"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_pack_4x2x1w_51",
+    "lines": 11,
+    "calls": [
+      "_SET"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_broadcast_4x2x1w_51",
+    "lines": 11,
+    "calls": [
+      "_SET"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_conj_4x2x1w",
+    "lines": 10,
+    "calls": [
+      "VMBLEND",
+      "memset",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_select_4x2x1w",
+    "lines": 6,
+    "calls": [
+      "VMBLEND",
+      "dlog_fp2_lane_mask"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_is_one_mask_4x_packed",
+    "lines": 12,
+    "calls": [
+      "VCMPEQM",
+      "dlog_fp2_lane_mask_from_eq",
+      "fp2_set_one_4x2x1w",
+      "fp_condsub_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_is_one_mask_4x_packed_2p",
+    "lines": 2,
+    "calls": [
+      "fp2_is_one_mask_4x_packed"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_is_one_mask_4x2x1w",
+    "lines": 2,
+    "calls": [
+      "fp2_is_one_mask_4x_packed_2p"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_pow3_4x2x1w",
+    "lines": 5,
+    "calls": [
+      "fp2_mullazy_4x2x1w",
+      "fp2_sqr2p_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_pow5_4x2x1w",
+    "lines": 6,
+    "calls": [
+      "fp2_mullazy_4x2x1w",
+      "fp2_sqr2p_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_pow_radix_4x2x1w",
+    "lines": 6,
+    "calls": [
+      "fp2_pow3_4x2x1w",
+      "fp2_pow5_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_power_by_digit_4x2x1w",
+    "lines": 16,
+    "calls": [
+      "dlog_digit_mask_4x",
+      "fp2_mullazy_4x2x1w",
+      "fp2_select_4x2x1w",
+      "fp2_set_one_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_factor_and_pow_radix_4x2x1w",
+    "lines": 20,
+    "calls": [
+      "dlog_digit_mask_4x",
+      "fp2_mullazy_4x2x1w",
+      "fp2_select_4x2x1w",
+      "fp2_set_one_4x2x1w",
+      "fp2_sqr2p_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_pe_rec_4x2x1w",
+    "lines": 49,
+    "calls": [
+      "dlog_select_u8",
+      "fp2_dlog_pe_rec_4x2x1w",
+      "fp2_factor_and_pow_radix_4x2x1w",
+      "fp2_is_one_mask_4x2x1w",
+      "fp2_mullazy_4x2x1w",
+      "fp2_pow_radix_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_pe_digits_4x2x1w",
+    "lines": 9,
+    "calls": [
+      "fp2_conj_4x2x1w",
+      "fp2_dlog_pe_rec_4x2x1w",
+      "memset"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "mp4_accumulate_base3_digits_and_pow_4x2x1w",
+    "lines": 26,
+    "calls": [
+      "fp2_mullazy_4x2x1w",
+      "fp2_pow3_4x2x1w",
+      "fp2_power_by_digit_4x2x1w",
+      "fp2_set_one_4x2x1w",
+      "memcpy",
+      "mp4_add",
+      "mp4_term_from_digit_multiples",
+      "mp_mul3",
+      "mp_multiples_for_weight"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_5e_4x51",
+    "lines": 13,
+    "calls": [
+      "assert",
+      "fp2_broadcast_4x2x1w_51",
+      "fp2_dlog_pe_digits_4x2x1w",
+      "fp2_pack_4x2x1w_51",
+      "mp4_write_radix_digits"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_5e_4x",
+    "lines": 9,
+    "calls": [
+      "fp2_64to51_local",
+      "fp2_dlog_5e_4x51"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_35_4x51",
+    "lines": 44,
+    "calls": [
+      "fp2_broadcast_4x2x1w_51",
+      "fp2_conj_4x2x1w",
+      "fp2_dlog_pe_digits_4x2x1w",
+      "fp2_mullazy_4x2x1w",
+      "fp2_pack_4x2x1w_51",
+      "fp2_pow3_4x2x1w",
+      "fp2_pow5_4x2x1w",
+      "mp4_accumulate_base3_digits_and_pow_4x2x1w",
+      "mp4_add_weighted_digits",
+      "mp4_store",
+      "mp4_zero"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "fp2_dlog_35_4x",
+    "lines": 9,
+    "calls": [
+      "fp2_64to51_local",
+      "fp2_dlog_35_4x51"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "dlog_pairing_parallel",
+    "lines": 10,
+    "calls": [
+      "assemble_pairings",
+      "prepare_pairing_input",
+      "run_vector_ladders"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "dlog_pairing_parallel_51",
+    "lines": 10,
+    "calls": [
+      "assemble_pairings_51",
+      "prepare_pairing_input_51",
+      "run_vector_ladders"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "ec_dlog_weil_5_pairing_parallel",
+    "lines": 22,
+    "calls": [
+      "assert",
+      "dlog_pairing_parallel",
+      "ec_biscalar_mul",
+      "ec_is_equal",
+      "fp2_dlog_5e_4x"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "ec_dlog_weil_35_pairing_parallel",
+    "lines": 22,
+    "calls": [
+      "assert",
+      "dlog_pairing_parallel",
+      "ec_biscalar_mul",
+      "ec_is_equal",
+      "fp2_dlog_35_4x"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "ec_dlog_weil_5_pairing_parallel_51",
+    "lines": 14,
+    "calls": [
+      "assert",
+      "dlog_pairing_parallel_51",
+      "fp2_dlog_5e_4x51"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/dlog_weil_parallel.c",
+    "name": "ec_dlog_weil_35_pairing_parallel_51",
+    "lines": 14,
+    "calls": [
+      "assert",
+      "dlog_pairing_parallel_51",
+      "fp2_dlog_35_4x51"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "mp_hadamard_8x1w",
+    "lines": 15,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMBLEND",
+      "VMSUB",
+      "VSET1",
+      "VSHUF",
+      "VSRA"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "mp2_hadamard_8x1x1w",
+    "lines": 3,
+    "calls": [
+      "mp_hadamard_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "fp4_const_4x2w",
+    "lines": 5,
+    "calls": [
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "fp4_carry_4x2w",
+    "lines": 12,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMADD",
+      "VSET1",
+      "VSHUF",
+      "VSRA"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "fp4_carry2_4x2w",
+    "lines": 23,
+    "calls": [
+      "VMADD",
+      "VMAND",
+      "VSET1",
+      "VSRA",
+      "VZSHUF"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "mp2_hadamard_2x2x2w",
+    "lines": 9,
+    "calls": [
+      "VADD",
+      "VALIGNR",
+      "VMBLEND",
+      "VMSUB",
+      "fp4_carry_4x2w",
+      "fp4_const_4x2w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "fp2mix1_2x2x2w",
+    "lines": 6,
+    "calls": [
+      "VALIGNR",
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "fp2mix3_2x2x2w",
+    "lines": 7,
+    "calls": [
+      "VALIGNR",
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "fp2addsub_2x2x2w",
+    "lines": 21,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMADD",
+      "VMBLEND",
+      "VSHUF",
+      "VSRA",
+      "VSUB",
+      "fp4_carry2_4x2w",
+      "fp4_const_4x2w",
+      "mp_carry4x2w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "vec_blend_4x2w",
+    "lines": 4,
+    "calls": [
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "fp2mix4_2x2x2w",
+    "lines": 7,
+    "calls": [
+      "VALIGNR",
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "fp2mix5_2x2x2w",
+    "lines": 8,
+    "calls": [
+      "VALIGNR",
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "fp2mix6_2x2x2w",
+    "lines": 9,
+    "calls": [
+      "VALIGNR",
+      "VMBLEND",
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "mp2_addsub_2x2x2w",
+    "lines": 8,
+    "calls": [
+      "VADD",
+      "VMBLEND",
+      "VMSUB",
+      "fp4_carry_4x2w",
+      "fp4_const_4x2w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "fp2align_2x2x2w",
+    "lines": 6,
+    "calls": [
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "mp_sub_p2_4x2w",
+    "lines": 16,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMADD",
+      "VSET1",
+      "VSHUF",
+      "VSRA",
+      "VSUB",
+      "fp4_const_4x2w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "vec_alignr4_4x2w",
+    "lines": 4,
+    "calls": [
+      "VALIGNR"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "fp2mix8_2x2x2w",
+    "lines": 8,
+    "calls": [
+      "VALIGNR",
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "fpadd_4x2w",
+    "lines": 18,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VSHUF",
+      "VSRA",
+      "VSUB",
+      "VZMOV",
+      "fp4_carry2_4x2w",
+      "fp4_const_4x2w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "fp2addsub_2x2x2w_lazy4",
+    "lines": 9,
+    "calls": [
+      "VADD",
+      "VMBLEND",
+      "VMSUB",
+      "fp4_carry_4x2w",
+      "fp4_cond_sub_4p_local",
+      "fp4_const_4x2w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "get_3_isog_1x2x2x2w",
+    "lines": 28,
+    "calls": [
+      "fp2_mul_2x2x2w",
+      "fp2_sqr_2x2x2w",
+      "fp2addsub_2x2x2w",
+      "fp2mix3_2x2x2w",
+      "fp2mix8_2x2x2w",
+      "fpadd_4x2w",
+      "mp2_addsub_2x2x2w",
+      "mp2_hadamard_2x2x2w",
+      "vec_alignr4_4x2w",
+      "vec_blend_4x2w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "xTPL_1x2x2x2w",
+    "lines": 34,
+    "calls": [
+      "fp2_mul2p_2x2x2w",
+      "fp2_mul_2x2x2w",
+      "fp2_sqr_2x2x2w",
+      "fp2addsub_2x2x2w",
+      "fp2align_2x2x2w",
+      "fp2mix1_2x2x2w",
+      "fp2mix3_2x2x2w",
+      "fp2mix4_2x2x2w",
+      "fp2mix5_2x2x2w",
+      "fp2mix6_2x2x2w",
+      "fpadd_4x2w",
+      "mp2_addsub_2x2x2w",
+      "mp2_hadamard_2x2x2w",
+      "mp_sub_p2_4x2w",
+      "vec_blend_4x2w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "eval_3_isog_1x2x2x2w",
+    "lines": 33,
+    "calls": [
+      "_SET",
+      "eval_3_isog_4x2x1x1w",
+      "eval_3isog_pack_coeff4_poke",
+      "get_channel_4x2w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "eval_3_isog_2x2x2x1w",
+    "lines": 42,
+    "calls": [
+      "_SET",
+      "eval_3_isog_4x2x1x1w",
+      "eval_3isog_pack_coeff4_poke",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "eval_3_isog_4x2x1x1w",
+    "lines": 9,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_mullazy_8x1x1w",
+      "fp2_sqr4p_8x1x1w",
+      "mp2_hadamard_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "eval_3_isog_8x1x1x1w",
+    "lines": 18,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_mullazy_8x1x1w",
+      "fp2_sqr4p_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_batch8_poke",
+    "lines": 31,
+    "calls": [
+      "_SET",
+      "eval_3_isog_8x1x1x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_batch4_poke",
+    "lines": 24,
+    "calls": [
+      "_SET",
+      "eval_3_isog_4x2x1x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_batch2_poke",
+    "lines": 22,
+    "calls": [
+      "_SET",
+      "eval_3_isog_4x2x1x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_batch1_poke",
+    "lines": 14,
+    "calls": [
+      "_SET",
+      "eval_3_isog_4x2x1x1w",
+      "get_channel_8x1w"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_batch8_padded_poke",
+    "lines": 16,
+    "calls": [
+      "assert",
+      "eval_3isog_batch8_poke"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_batch4_padded_poke",
+    "lines": 16,
+    "calls": [
+      "assert",
+      "eval_3isog_batch4_poke"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_parallel_poke",
+    "lines": 62,
+    "calls": [
+      "assert",
+      "eval_3isog_batch1_poke",
+      "eval_3isog_batch2_poke",
+      "eval_3isog_batch4_poke",
+      "eval_3isog_batch8_poke",
+      "eval_3isog_pack_coeff4_poke",
+      "eval_3isog_pack_coeff8_poke",
+      "eval_3isog_unpack_coeff_words_poke"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "eval_3isog_parallel_poke_highpar",
+    "lines": 44,
+    "calls": [
+      "assert",
+      "eval_3isog_batch4_padded_poke",
+      "eval_3isog_batch8_padded_poke",
+      "eval_3isog_batch8_poke",
+      "eval_3isog_pack_coeff4_poke",
+      "eval_3isog_pack_coeff8_poke",
+      "eval_3isog_unpack_coeff_words_poke"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "vec_3isog",
+    "lines": 105,
+    "calls": [
+      "VSET1",
+      "_SET",
+      "eval_3_isog_8x1x1x1w",
+      "get_3_isog_1x2x2x2w",
+      "get_channel_4x2w",
+      "get_channel_8x1w",
+      "xTPLe"
+    ]
+  },
+  {
+    "path": "src/ec/r51p863/vec_ecx/vec3isog.c",
+    "name": "vec_3isog_strategy",
+    "lines": 86,
+    "calls": [
+      "_SET",
+      "assert",
+      "defined",
+      "eval_3isog_parallel_poke_highpar",
+      "get_3_isog_1x2x2x2w",
+      "get_channel_4x2w",
+      "vec_3isog",
+      "xTPLe"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/gluing_step.c",
+    "name": "gluing_broadcast_product_coord_2x",
+    "lines": 24,
+    "calls": [
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/gluing_step.c",
+    "name": "jac_addcomponents_4x2x1w",
+    "lines": 35,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "fp_condsub_8x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/gluing_step.c",
+    "name": "changeofbasis_1x8x1x1w",
+    "lines": 510,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "VSET1",
+      "fp2_51to64",
+      "fp2_64to51",
+      "fp2_add_8x1x1w",
+      "fp2_batched_inv",
+      "fp2_mul_8x1x1w",
+      "fp2_sub_8x1x1w",
+      "get_channel_8x1w",
+      "memcpy",
+      "memset",
+      "mp2_subadd2p_8x1x1w",
+      "xDBL_4x1x2x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/gluing_step.c",
+    "name": "gluing_product_to_theta_2x_lazy",
+    "lines": 20,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "gluing_broadcast_product_coord_2x",
+      "mp2_add_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/gluing_step.c",
+    "name": "gluing_product_to_theta_2x",
+    "lines": 3,
+    "calls": [
+      "gluing_product_to_theta_2x_lazy",
+      "gluing_vfp2_reduce_lt8p_to_lt2p"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/gluing_step.c",
+    "name": "gluing_codomain1x8x1x1w",
+    "lines": 45,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "VZMOV",
+      "_mm512_permutex2var_epi64",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "gluing_product_to_theta_2x_lazy",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w",
+      "mp2_subadd4p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/gluing_step.c",
+    "name": "gluing_eval_components_sqisign_2x",
+    "lines": 192,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "fp2_sub_8x1x1w",
+      "fp_condsub_8x1w",
+      "gluing_broadcast_product_coord_2x",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w",
+      "mp2_subadd4p_8x1x1w",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/gluing_step.c",
+    "name": "gluing_eval_components_2x",
+    "lines": 84,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_mul_8x1x1w",
+      "fp_condsub_8x1w",
+      "gluing_broadcast_product_coord_2x",
+      "mp2_add_8x1x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w",
+      "theta_hadamard_2x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/gluing_step.c",
+    "name": "gluing_eval_2x",
+    "lines": 5,
+    "calls": [
+      "gluing_eval_components_2x",
+      "jac_addcomponents_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/gluing_step.c",
+    "name": "gluing_eval_special_2x",
+    "lines": 17,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "fp_condsub_8x1w",
+      "gluing_product_to_theta_2x_lazy",
+      "theta_hadamard_2x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/gluing_step.c",
+    "name": "gluing_product_to_theta_4x_lazy",
+    "lines": 42,
+    "calls": [
+      "VPERMV",
+      "VSET",
+      "fp2_mul_8x1x1w",
+      "mp2_add_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/gluing_step.c",
+    "name": "gluing_product_to_theta_4x",
+    "lines": 4,
+    "calls": [
+      "gluing_product_to_theta_4x_lazy",
+      "gluing_vfp2_reduce_lt8p_to_lt2p"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/chain.c",
+    "name": "theta_chain_product_point_from_4x2x1w",
+    "lines": 24,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/chain.c",
+    "name": "theta_chain_hadamard_2x51",
+    "lines": 44,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMADD",
+      "VMSUB",
+      "VPERM",
+      "VSET1",
+      "VSRA",
+      "fp_condsub_8x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/chain.c",
+    "name": "theta_chain_select_splitting_matrix_2x51",
+    "lines": 58,
+    "calls": [
+      "VMBLEND",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/chain.c",
+    "name": "theta_chain_apply_splitting_slot_2x51",
+    "lines": 28,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_add_8x1x1w",
+      "fp2_mul_8x1x1w",
+      "mp2_add_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/chain.c",
+    "name": "theta_chain_high_half_to_1x4x2x1w",
+    "lines": 8,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/chain.c",
+    "name": "theta_chain_keep_high_half_2x51",
+    "lines": 5,
+    "calls": [
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/chain.c",
+    "name": "theta_chain_compute1x",
+    "lines": 250,
+    "calls": [
+      "VCMPEQM",
+      "VPERMV",
+      "VSET",
+      "and",
+      "assert",
+      "expected",
+      "fp2_add_4x2x1w",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_4x2x1w",
+      "fp2_sub_4x2x1w",
+      "fp_condsub_8x1w",
+      "fprintf",
+      "generic_codomain_8torsion1x4x2x1w",
+      "generic_eval_2x_no_h",
+      "generic_eval_hp",
+      "generic_eval_hp_no_h",
+      "get_index_splitting_zero_mask_1x",
+      "gluingisogeny",
+      "theta_chain_apply_splitting_slot_2x51",
+      "theta_chain_high_half_to_1x4x2x1w",
+      "theta_chain_keep_high_half_2x51",
+      "theta_chain_select_splitting_matrix_2x51",
+      "theta_dbl_2x",
+      "theta_precomp_1x4x2x1w_3m1s",
+      "theta_product_point_to_montgomery_2x",
+      "theta_to_product_1x4x2x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/generic_step.c",
+    "name": "theta_lazy_hadamard_4x",
+    "lines": 36,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMSUB",
+      "VPERMV",
+      "VSET",
+      "VSET1",
+      "VSHR",
+      "VSRA",
+      "VSUB"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/generic_step.c",
+    "name": "theta_lazy_hadamard_8x",
+    "lines": 46,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VSET1",
+      "VSHR",
+      "VSRA",
+      "VSUB"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/generic_step.c",
+    "name": "theta_lazy_hadamard_high_8x1x1w",
+    "lines": 8,
+    "calls": [
+      "VMBLEND",
+      "theta_hadamard_2x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/generic_step.c",
+    "name": "theta_precomp_1x8x1x1w",
+    "lines": 112,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "fp_condsub_8x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w",
+      "mp2_subadd4p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/generic_step.c",
+    "name": "theta_precomp_1x4x2x1w",
+    "lines": 80,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "fp_condsub_8x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/generic_step.c",
+    "name": "theta_precomp_1x4x2x1w_3m1s",
+    "lines": 37,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "theta_hadamard_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/generic_step.c",
+    "name": "theta_codomain_8torsion_1x8x1x1w",
+    "lines": 60,
+    "calls": [
+      "VPERMV",
+      "VSET",
+      "_mm512_permutex2var_epi64",
+      "_mm512_shuffle_i64x2",
+      "assert",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "splittingdection",
+      "theta_hadamard_2x",
+      "theta_lazy_hadamard_high_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/generic_step.c",
+    "name": "generic_codomain_8torsion1x4x2x1w",
+    "lines": 91,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "_mm512_permutex2var_epi64",
+      "assert",
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_8x1x1w",
+      "splittingdection",
+      "theta_hadamard_2x",
+      "theta_hadamard_4x2x1w",
+      "theta_lazy_hadamard_high_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/generic_step.c",
+    "name": "theta_dbl_2x",
+    "lines": 9,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_hadamard_2x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/generic_step.c",
+    "name": "generic_eval_2x",
+    "lines": 7,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_hadamard_2x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/generic_step.c",
+    "name": "generic_eval_2x_no_h",
+    "lines": 7,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_hadamard_2x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/generic_step.c",
+    "name": "generic_eval_4x",
+    "lines": 9,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_lazy_hadamard_4x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/generic_step.c",
+    "name": "generic_eval_4x_no_h",
+    "lines": 6,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_lazy_hadamard_4x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/generic_step.c",
+    "name": "generic_eval_8x",
+    "lines": 13,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_lazy_hadamard_8x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/generic_step.c",
+    "name": "theta_pack_4x_from_2x_slots",
+    "lines": 11,
+    "calls": [
+      "VSET",
+      "_mm512_permutex2var_epi64"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/generic_step.c",
+    "name": "theta_pack_8x_coord_from_2x_slots",
+    "lines": 13,
+    "calls": [
+      "VMBLEND",
+      "VSET",
+      "_mm512_permutex2var_epi64"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/generic_step.c",
+    "name": "theta_pack_8x_from_2x_slots",
+    "lines": 5,
+    "calls": [
+      "theta_pack_8x_coord_from_2x_slots"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/spiliting_step.c",
+    "name": "get_index_splitting_candidates_1x",
+    "lines": 125,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_sqr_8x1x1w",
+      "fp_condsub_8x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w",
+      "mp2_subadd4p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/spiliting_step.c",
+    "name": "theta_to_product_1x4x2x1w",
+    "lines": 27,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_add_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "fp2_sub_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/spiliting_step.c",
+    "name": "theta_product_point_to_montgomery_2x",
+    "lines": 30,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_add_8x1x1w",
+      "fp2_mul_8x1x1w",
+      "fp2_sub_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/spiliting_step.c",
+    "name": "theta_product_point_to_montgomery_4x",
+    "lines": 59,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_add_8x1x1w",
+      "fp2_mul_8x1x1w",
+      "fp2_sub_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/spiliting_step.c",
+    "name": "theta_product_point_to_montgomery_4x2x1w_lazy",
+    "lines": 12,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/spiliting_step.c",
+    "name": "theta_product_point_to_montgomery_4x2x1w",
+    "lines": 6,
+    "calls": [
+      "fp_condsub_8x1w",
+      "theta_product_point_to_montgomery_4x2x1w_lazy"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/spiliting_step.c",
+    "name": "theta_product_point_to_montgomery_8x",
+    "lines": 12,
+    "calls": [
+      "fp2_add_8x1x1w",
+      "fp2_mul_8x1x1w",
+      "fp2_sub_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p431/hdx/spiliting_step.c",
+    "name": "get_index_splitting_zero_mask_1x",
+    "lines": 22,
+    "calls": [
+      "fp8_zero_mod_p_mask_8x1x1w",
+      "get_index_splitting_candidates_1x"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/gluing_step.c",
+    "name": "gluing_broadcast_product_coord_2x",
+    "lines": 24,
+    "calls": [
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/gluing_step.c",
+    "name": "jac_addcomponents_4x2x1w",
+    "lines": 35,
+    "calls": [
+      "fp2_add_4x2x1w_raw",
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "fp2_sub_4x2x1w_add2p",
+      "fp_condsub2p_8x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/gluing_step.c",
+    "name": "gluing_pack_change_matrix_4x",
+    "lines": 31,
+    "calls": [
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/gluing_step.c",
+    "name": "changeofbasis_1x8x1x1w",
+    "lines": 573,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_52_batched_inv",
+      "fp2_52_set_one",
+      "fp2_52_set_zero",
+      "fp2_add_8x1x1w",
+      "fp2_mul_8x1x1w",
+      "fp2_sub_8x1x1w",
+      "get_channel_8x1w",
+      "gluing_pack_change_matrix_4x",
+      "memset",
+      "mp2_subadd2p_8x1x1w",
+      "xDBL_4x2x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/gluing_step.c",
+    "name": "gluing_changeofbasis_1x8x1x1w",
+    "lines": 95,
+    "calls": [
+      "VSET",
+      "changeofbasis_1x8x1x1w",
+      "fp2_add",
+      "mp_64to52"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/gluing_step.c",
+    "name": "gluing_product_to_theta_2x_lazy",
+    "lines": 20,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "gluing_broadcast_product_coord_2x",
+      "mp2_add_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/gluing_step.c",
+    "name": "gluing_product_to_theta_2x",
+    "lines": 3,
+    "calls": [
+      "gluing_product_to_theta_2x_lazy",
+      "gluing_vfp2_reduce_lt8p_to_lt2p"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/gluing_step.c",
+    "name": "gluing_codomain1x8x1x1w",
+    "lines": 53,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "gluing_product_to_theta_2x_lazy",
+      "memset",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w",
+      "mp2_subadd4p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/gluing_step.c",
+    "name": "gluing_eval_components_2x",
+    "lines": 114,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_mul_8x1x1w",
+      "fp_condsub2p_8x1w",
+      "fp_condsub4p_8x1w",
+      "gluing_product_to_theta_2x_lazy",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w",
+      "mp2_subadd4p_8x1x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/gluing_step.c",
+    "name": "gluing_eval_2x",
+    "lines": 5,
+    "calls": [
+      "gluing_eval_components_2x",
+      "jac_addcomponents_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/gluing_step.c",
+    "name": "gluing_eval_special_2x",
+    "lines": 70,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "fp_condsub2p_8x1w",
+      "fp_condsub4p_8x1w",
+      "gluing_product_to_theta_2x_lazy",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w",
+      "mp2_subadd4p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/gluing_step.c",
+    "name": "gluing_product_to_theta_4x_lazy",
+    "lines": 42,
+    "calls": [
+      "VPERMV",
+      "VSET",
+      "fp2_mul_8x1x1w",
+      "mp2_add_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/gluing_step.c",
+    "name": "gluing_product_to_theta_4x",
+    "lines": 4,
+    "calls": [
+      "gluing_product_to_theta_4x_lazy",
+      "gluing_vfp2_reduce_lt8p_to_lt2p"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/chain.c",
+    "name": "theta_chain_change_matrix_2x_from_4x",
+    "lines": 16,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/chain.c",
+    "name": "theta_chain_product_point_from_4x2x1w",
+    "lines": 24,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/chain.c",
+    "name": "theta_chain_hadamard_2x52",
+    "lines": 33,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_add_8x1x1w",
+      "fp2_sub_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/chain.c",
+    "name": "theta_chain_apply_splitting_slot_2x52",
+    "lines": 66,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_add_8x1x1w",
+      "fp2_mul_8x1x1w",
+      "mp2_add_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/chain.c",
+    "name": "theta_chain_high_half_to_1x4x2x1w",
+    "lines": 8,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/chain.c",
+    "name": "theta_chain_keep_high_half_2x52",
+    "lines": 5,
+    "calls": [
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/chain.c",
+    "name": "theta_chain_first_gluing_state_2x52",
+    "lines": 67,
+    "calls": [
+      "VPERMV",
+      "VSET",
+      "fp2_52_set_zero",
+      "get_channel_8x1w",
+      "theta_chain_hadamard_2x52",
+      "theta_chain_high_half_to_1x4x2x1w",
+      "theta_chain_keep_high_half_2x52",
+      "theta_precomp_1x4x2x1w_3m1s"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/chain.c",
+    "name": "theta_chain_prepare_compute1x_inputs_52_core",
+    "lines": 212,
+    "calls": [
+      "VSET",
+      "fp2_52_add",
+      "fp2_52_batched_inv",
+      "fp2_52_is_zero",
+      "fp2_52_mul",
+      "fp2_52_normalize",
+      "fp2_52_sqr",
+      "fp2_52_sqrt",
+      "get_channel_8x1w",
+      "recover_y_from_p_and_pmQ_2x4x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/chain.c",
+    "name": "theta_chain_prepare_compute1x_inputs_52_with_precomputed_affine_A",
+    "lines": 14,
+    "calls": [
+      "theta_chain_prepare_compute1x_inputs_52_core"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/chain.c",
+    "name": "theta_chain_prepare_compute1x_inputs_with_affine_A",
+    "lines": 48,
+    "calls": [
+      "ec64to52",
+      "mp_64to52",
+      "theta_chain_prepare_compute1x_inputs_52_core"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/chain.c",
+    "name": "theta_chain_compute1x",
+    "lines": 156,
+    "calls": [
+      "VPERMV",
+      "VSET",
+      "generic_eval_hp",
+      "generic_eval_hp_no_h",
+      "get_index_splitting_1x",
+      "gluingisogeny",
+      "theta_chain_apply_splitting_slot_2x52",
+      "theta_chain_high_half_to_1x4x2x1w",
+      "theta_chain_keep_high_half_2x52",
+      "theta_codomain_8torsion_1x4x2x1w_3m4",
+      "theta_dbl_2x",
+      "theta_precomp_1x4x2x1w_3m1s",
+      "theta_product_point_to_montgomery_2x",
+      "theta_to_product_1x4x2x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/generic_step.c",
+    "name": "theta_pair_hadamard_8x1x1w",
+    "lines": 19,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/generic_step.c",
+    "name": "theta_lazy_hadamard_vfp2_2x",
+    "lines": 19,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "mp2_add_8x1x1w",
+      "mp2_subadd4p_8x1x1w",
+      "theta_pair_hadamard_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/generic_step.c",
+    "name": "theta_lazy_hadamard_2x",
+    "lines": 2,
+    "calls": [
+      "theta_lazy_hadamard_vfp2_2x"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/generic_step.c",
+    "name": "theta_lazy_hadamard_4x",
+    "lines": 7,
+    "calls": [
+      "mp2_add_8x1x1w",
+      "mp2_subadd4p_8x1x1w",
+      "theta_pair_hadamard_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/generic_step.c",
+    "name": "theta_lazy_hadamard_8x",
+    "lines": 12,
+    "calls": [
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w",
+      "mp2_subadd4p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/generic_step.c",
+    "name": "theta_lazy_hadamard_high_8x1x1w",
+    "lines": 8,
+    "calls": [
+      "VMBLEND",
+      "theta_lazy_hadamard_vfp2_2x"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/generic_step.c",
+    "name": "theta_precomp_1x8x1x1w",
+    "lines": 112,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "fp_condsub4p_8x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w",
+      "mp2_subadd4p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/generic_step.c",
+    "name": "theta_precomp_1x4x2x1w",
+    "lines": 80,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_add_4x2x1w_raw",
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "fp2_sub_4x2x1w_add2p",
+      "fp_condsub4p_8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/generic_step.c",
+    "name": "theta_precomp_1x4x2x1w_3m1s",
+    "lines": 58,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_add_4x2x1w_raw",
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "fp2_sub_4x2x1w_add2p",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/generic_step.c",
+    "name": "theta_codomain_8torsion_1x8x1x1w",
+    "lines": 62,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_lazy_hadamard_2x",
+      "theta_lazy_hadamard_high_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/generic_step.c",
+    "name": "theta_codomain_8torsion_1x4x2x1w_3m4",
+    "lines": 77,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_lazy_hadamard_2x",
+      "theta_lazy_hadamard_high_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/generic_step.c",
+    "name": "theta_dbl_2x",
+    "lines": 9,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_lazy_hadamard_2x"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/generic_step.c",
+    "name": "generic_eval_2x",
+    "lines": 7,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_lazy_hadamard_2x"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/generic_step.c",
+    "name": "generic_eval_2x_no_h",
+    "lines": 7,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_lazy_hadamard_2x"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/generic_step.c",
+    "name": "generic_eval_4x",
+    "lines": 9,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_lazy_hadamard_4x"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/generic_step.c",
+    "name": "generic_eval_4x_no_h",
+    "lines": 6,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_lazy_hadamard_4x"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/generic_step.c",
+    "name": "generic_eval_8x",
+    "lines": 13,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_lazy_hadamard_8x"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/generic_step.c",
+    "name": "theta_pack_4x_from_2x_slots",
+    "lines": 21,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/generic_step.c",
+    "name": "theta_pack_8x_coord_from_2x_slots",
+    "lines": 23,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/generic_step.c",
+    "name": "theta_pack_8x_from_2x_slots",
+    "lines": 5,
+    "calls": [
+      "theta_pack_8x_coord_from_2x_slots"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/spiliting_step.c",
+    "name": "get_index_splitting_candidates_1x",
+    "lines": 125,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_sqr_8x1x1w",
+      "fp_condsub2p_8x1w",
+      "fp_condsub4p_8x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w",
+      "mp2_subadd4p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/spiliting_step.c",
+    "name": "theta_to_product_1x4x2x1w",
+    "lines": 27,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_add_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "fp2_sub_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/spiliting_step.c",
+    "name": "theta_product_point_to_montgomery_2x",
+    "lines": 30,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_add_8x1x1w",
+      "fp2_mul_8x1x1w",
+      "fp2_sub_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/spiliting_step.c",
+    "name": "theta_product_point_to_montgomery_4x",
+    "lines": 59,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_add_8x1x1w",
+      "fp2_mul_8x1x1w",
+      "fp2_sub_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/spiliting_step.c",
+    "name": "theta_product_point_to_montgomery_4x2x1w_lazy",
+    "lines": 12,
+    "calls": [
+      "fp2_add_4x2x1w_raw",
+      "fp2_mul_4x2x1w",
+      "fp2_sub_4x2x1w_add2p"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/spiliting_step.c",
+    "name": "theta_product_point_to_montgomery_4x2x1w",
+    "lines": 6,
+    "calls": [
+      "fp_condsub2p_8x1w",
+      "theta_product_point_to_montgomery_4x2x1w_lazy"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/spiliting_step.c",
+    "name": "theta_product_point_to_montgomery_8x",
+    "lines": 12,
+    "calls": [
+      "fp2_add_8x1x1w",
+      "fp2_mul_8x1x1w",
+      "fp2_sub_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/spiliting_step.c",
+    "name": "fp8_zero_mod_p_mask_8x1x1w",
+    "lines": 12,
+    "calls": [
+      "fp52_is_zero_splitting_boundary",
+      "fp52_normalize_boundary",
+      "fp8_unpack_8elements"
+    ]
+  },
+  {
+    "path": "src/hd/r52p431/hdx/spiliting_step.c",
+    "name": "get_index_splitting_1x",
+    "lines": 34,
+    "calls": [
+      "__builtin_ctz",
+      "fp8_zero_mod_p_mask_8x1x1w",
+      "get_index_splitting_candidates_1x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/gluing_step.c",
+    "name": "gluing_broadcast_product_coord_2x",
+    "lines": 24,
+    "calls": [
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/gluing_step.c",
+    "name": "jac_addcomponents_4x2x1w",
+    "lines": 35,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "fp_condsub_8x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/gluing_step.c",
+    "name": "changeofbasis_1x8x1x1w",
+    "lines": 510,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "VSET1",
+      "fp2_51to64",
+      "fp2_64to51",
+      "fp2_add_8x1x1w",
+      "fp2_batched_inv",
+      "fp2_mul_8x1x1w",
+      "fp2_sub_8x1x1w",
+      "get_channel_8x1w",
+      "memcpy",
+      "memset",
+      "mp2_subadd2p_8x1x1w",
+      "xDBL_4x1x2x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/gluing_step.c",
+    "name": "gluing_product_to_theta_2x_lazy",
+    "lines": 20,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "gluing_broadcast_product_coord_2x",
+      "mp2_add_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/gluing_step.c",
+    "name": "gluing_product_to_theta_2x",
+    "lines": 3,
+    "calls": [
+      "gluing_product_to_theta_2x_lazy",
+      "gluing_vfp2_reduce_lt8p_to_lt2p"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/gluing_step.c",
+    "name": "gluing_codomain1x8x1x1w",
+    "lines": 45,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "VZMOV",
+      "_mm512_permutex2var_epi64",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "gluing_product_to_theta_2x_lazy",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w",
+      "mp2_subadd4p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/gluing_step.c",
+    "name": "gluing_eval_components_sqisign_2x",
+    "lines": 192,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "fp2_sub_8x1x1w",
+      "fp_condsub_8x1w",
+      "gluing_broadcast_product_coord_2x",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w",
+      "mp2_subadd4p_8x1x1w",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/gluing_step.c",
+    "name": "gluing_eval_components_2x",
+    "lines": 84,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_mul_8x1x1w",
+      "fp_condsub_8x1w",
+      "gluing_broadcast_product_coord_2x",
+      "mp2_add_8x1x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w",
+      "theta_hadamard_2x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/gluing_step.c",
+    "name": "gluing_eval_2x",
+    "lines": 5,
+    "calls": [
+      "gluing_eval_components_2x",
+      "jac_addcomponents_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/gluing_step.c",
+    "name": "gluing_eval_special_2x",
+    "lines": 17,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "fp_condsub_8x1w",
+      "gluing_product_to_theta_2x_lazy",
+      "theta_hadamard_2x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/gluing_step.c",
+    "name": "gluing_product_to_theta_4x_lazy",
+    "lines": 42,
+    "calls": [
+      "VPERMV",
+      "VSET",
+      "fp2_mul_8x1x1w",
+      "mp2_add_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/gluing_step.c",
+    "name": "gluing_product_to_theta_4x",
+    "lines": 4,
+    "calls": [
+      "gluing_product_to_theta_4x_lazy",
+      "gluing_vfp2_reduce_lt8p_to_lt2p"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/chain.c",
+    "name": "theta_chain_product_point_from_4x2x1w",
+    "lines": 24,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/chain.c",
+    "name": "theta_chain_hadamard_2x51",
+    "lines": 44,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMADD",
+      "VMSUB",
+      "VPERM",
+      "VSET1",
+      "VSRA",
+      "fp_condsub_8x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/chain.c",
+    "name": "theta_chain_select_splitting_matrix_2x51",
+    "lines": 53,
+    "calls": [
+      "VMBLEND",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/chain.c",
+    "name": "theta_chain_apply_splitting_slot_2x51",
+    "lines": 28,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_add_8x1x1w",
+      "fp2_mul_8x1x1w",
+      "mp2_add_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/chain.c",
+    "name": "theta_chain_high_half_to_1x4x2x1w",
+    "lines": 8,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/chain.c",
+    "name": "theta_chain_keep_high_half_2x51",
+    "lines": 5,
+    "calls": [
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/chain.c",
+    "name": "theta_chain_compute1x",
+    "lines": 243,
+    "calls": [
+      "VCMPEQM",
+      "VPERMV",
+      "VSET",
+      "and",
+      "assert",
+      "expected",
+      "fp2_add_4x2x1w",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_4x2x1w",
+      "fp2_sub_4x2x1w",
+      "fp_condsub_8x1w",
+      "fprintf",
+      "generic_codomain_8torsion1x4x2x1w",
+      "generic_eval_2x_no_h",
+      "generic_eval_hp",
+      "generic_eval_hp_no_h",
+      "get_index_splitting_zero_mask_1x",
+      "gluingisogeny",
+      "theta_chain_apply_splitting_slot_2x51",
+      "theta_chain_high_half_to_1x4x2x1w",
+      "theta_chain_keep_high_half_2x51",
+      "theta_chain_select_splitting_matrix_2x51",
+      "theta_dbl_2x",
+      "theta_precomp_1x4x2x1w_3m1s",
+      "theta_product_point_to_montgomery_2x",
+      "theta_to_product_1x4x2x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/generic_step.c",
+    "name": "theta_lazy_hadamard_4x",
+    "lines": 36,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMSUB",
+      "VPERMV",
+      "VSET",
+      "VSET1",
+      "VSHR",
+      "VSRA",
+      "VSUB"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/generic_step.c",
+    "name": "theta_lazy_hadamard_8x",
+    "lines": 46,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VSET1",
+      "VSHR",
+      "VSRA",
+      "VSUB"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/generic_step.c",
+    "name": "theta_lazy_hadamard_high_8x1x1w",
+    "lines": 8,
+    "calls": [
+      "VMBLEND",
+      "theta_hadamard_2x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/generic_step.c",
+    "name": "theta_precomp_1x8x1x1w",
+    "lines": 112,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "fp_condsub_8x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w",
+      "mp2_subadd4p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/generic_step.c",
+    "name": "theta_precomp_1x4x2x1w",
+    "lines": 80,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "fp_condsub_8x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/generic_step.c",
+    "name": "theta_precomp_1x4x2x1w_3m1s",
+    "lines": 37,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "theta_hadamard_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/generic_step.c",
+    "name": "theta_codomain_8torsion_1x8x1x1w",
+    "lines": 60,
+    "calls": [
+      "VPERMV",
+      "VSET",
+      "_mm512_permutex2var_epi64",
+      "_mm512_shuffle_i64x2",
+      "assert",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "splittingdection",
+      "theta_hadamard_2x",
+      "theta_lazy_hadamard_high_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/generic_step.c",
+    "name": "generic_codomain_8torsion1x4x2x1w",
+    "lines": 91,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "_mm512_permutex2var_epi64",
+      "assert",
+      "fp2_mul_4x2x1w",
+      "fp2_sqr_8x1x1w",
+      "splittingdection",
+      "theta_hadamard_2x",
+      "theta_hadamard_4x2x1w",
+      "theta_lazy_hadamard_high_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/generic_step.c",
+    "name": "theta_dbl_2x",
+    "lines": 9,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_hadamard_2x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/generic_step.c",
+    "name": "generic_eval_2x",
+    "lines": 7,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_hadamard_2x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/generic_step.c",
+    "name": "generic_eval_2x_no_h",
+    "lines": 7,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_hadamard_2x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/generic_step.c",
+    "name": "generic_eval_4x",
+    "lines": 9,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_lazy_hadamard_4x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/generic_step.c",
+    "name": "generic_eval_4x_no_h",
+    "lines": 6,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_lazy_hadamard_4x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/generic_step.c",
+    "name": "generic_eval_8x",
+    "lines": 13,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_lazy_hadamard_8x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/generic_step.c",
+    "name": "theta_pack_4x_from_2x_slots",
+    "lines": 11,
+    "calls": [
+      "VSET",
+      "_mm512_permutex2var_epi64"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/generic_step.c",
+    "name": "theta_pack_8x_coord_from_2x_slots",
+    "lines": 13,
+    "calls": [
+      "VMBLEND",
+      "VSET",
+      "_mm512_permutex2var_epi64"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/generic_step.c",
+    "name": "theta_pack_8x_from_2x_slots",
+    "lines": 5,
+    "calls": [
+      "theta_pack_8x_coord_from_2x_slots"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/spiliting_step.c",
+    "name": "get_index_splitting_candidates_1x",
+    "lines": 125,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_sqr_8x1x1w",
+      "fp_condsub_8x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w",
+      "mp2_subadd4p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/spiliting_step.c",
+    "name": "theta_to_product_1x4x2x1w",
+    "lines": 27,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_add_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "fp2_sub_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/spiliting_step.c",
+    "name": "theta_product_point_to_montgomery_2x",
+    "lines": 30,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_add_8x1x1w",
+      "fp2_mul_8x1x1w",
+      "fp2_sub_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/spiliting_step.c",
+    "name": "theta_product_point_to_montgomery_4x",
+    "lines": 59,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_add_8x1x1w",
+      "fp2_mul_8x1x1w",
+      "fp2_sub_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/spiliting_step.c",
+    "name": "theta_product_point_to_montgomery_4x2x1w_lazy",
+    "lines": 12,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/spiliting_step.c",
+    "name": "theta_product_point_to_montgomery_4x2x1w",
+    "lines": 6,
+    "calls": [
+      "fp_condsub_8x1w",
+      "theta_product_point_to_montgomery_4x2x1w_lazy"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/spiliting_step.c",
+    "name": "theta_product_point_to_montgomery_8x",
+    "lines": 12,
+    "calls": [
+      "fp2_add_8x1x1w",
+      "fp2_mul_8x1x1w",
+      "fp2_sub_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/spiliting_step.c",
+    "name": "get_index_splitting_zero_mask_1x",
+    "lines": 22,
+    "calls": [
+      "fp8_zero_mod_p_mask_8x1x1w",
+      "get_index_splitting_candidates_1x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p648/hdx/spiliting_step.c",
+    "name": "get_index_splitting_is_unique_1x",
+    "lines": 5,
+    "calls": [
+      "get_index_splitting_zero_mask_1x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/gluing_step.c",
+    "name": "gluing_broadcast_product_coord_2x",
+    "lines": 24,
+    "calls": [
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/gluing_step.c",
+    "name": "jac_addcomponents_4x2x1w",
+    "lines": 35,
+    "calls": [
+      "fp2_mullazy_4x2x1w",
+      "fp2_sqr2p_4x2x1w",
+      "fp2_sqr4p_4x2x1w",
+      "fp_condsub_8x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/gluing_step.c",
+    "name": "changeofbasis_1x8x1x1w",
+    "lines": 510,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "VSET1",
+      "fp2_51to64",
+      "fp2_64to51",
+      "fp2_add_8x1x1w",
+      "fp2_batched_inv",
+      "fp2_mul_8x1x1w",
+      "fp2_sub_8x1x1w",
+      "get_channel_8x1w",
+      "memcpy",
+      "memset",
+      "mp2_subadd2p_8x1x1w",
+      "xDBL_4x1x2x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/gluing_step.c",
+    "name": "gluing_product_to_theta_2x_lazy",
+    "lines": 20,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "gluing_broadcast_product_coord_2x",
+      "mp2_add_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/gluing_step.c",
+    "name": "gluing_product_to_theta_2x",
+    "lines": 3,
+    "calls": [
+      "gluing_product_to_theta_2x_lazy",
+      "gluing_vfp2_reduce_lt8p_to_lt2p"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/gluing_step.c",
+    "name": "gluing_codomain1x8x1x1w",
+    "lines": 57,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_add_8x1x1w",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "fp2_sub_8x1x1w",
+      "gluing_product_to_theta_2x_lazy",
+      "memset",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/gluing_step.c",
+    "name": "gluing_eval_components_sqisign_2x",
+    "lines": 195,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_add_8x1x1w",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "fp2_sub_8x1x1w",
+      "fp_condsub_8x1w",
+      "gluing_broadcast_product_coord_2x",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w",
+      "mp2_subadd4p_8x1x1w",
+      "mp_add8x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/gluing_step.c",
+    "name": "gluing_eval_components_2x",
+    "lines": 84,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_mul_8x1x1w",
+      "gluing_broadcast_product_coord_2x",
+      "gluing_vfp2_reduce_lt8p_to_lt2p",
+      "gluing_vfp2_reduce_lt8p_to_lt4p",
+      "mp2_add_8x1x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w",
+      "theta_hadamard_2x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/gluing_step.c",
+    "name": "gluing_eval_2x",
+    "lines": 5,
+    "calls": [
+      "gluing_eval_components_2x",
+      "jac_addcomponents_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/gluing_step.c",
+    "name": "gluing_eval_special_2x",
+    "lines": 18,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "fp_condsub_8x1w",
+      "gluing_product_to_theta_2x_lazy",
+      "gluing_vfp2_reduce_lt8p_to_lt4p",
+      "theta_hadamard_2x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/gluing_step.c",
+    "name": "gluing_product_to_theta_4x_lazy",
+    "lines": 42,
+    "calls": [
+      "VPERMV",
+      "VSET",
+      "fp2_mul_8x1x1w",
+      "mp2_add_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/gluing_step.c",
+    "name": "gluing_product_to_theta_4x",
+    "lines": 4,
+    "calls": [
+      "gluing_product_to_theta_4x_lazy",
+      "gluing_vfp2_reduce_lt8p_to_lt2p"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/chain.c",
+    "name": "theta_chain_product_point_from_4x2x1w",
+    "lines": 24,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/chain.c",
+    "name": "theta_chain_hadamard_2x51",
+    "lines": 33,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_add_8x1x1w",
+      "fp2_sub_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/chain.c",
+    "name": "theta_chain_select_splitting_matrix_2x51",
+    "lines": 53,
+    "calls": [
+      "VMBLEND",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/chain.c",
+    "name": "theta_chain_apply_splitting_slot_2x51",
+    "lines": 31,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_add_8x1x1w",
+      "fp2_mul_8x1x1w",
+      "mp2_add_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/chain.c",
+    "name": "theta_chain_high_half_to_1x4x2x1w",
+    "lines": 8,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/chain.c",
+    "name": "theta_chain_keep_high_half_2x51",
+    "lines": 5,
+    "calls": [
+      "VMBLEND"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/chain.c",
+    "name": "theta_chain_compute1x",
+    "lines": 246,
+    "calls": [
+      "VCMPEQM",
+      "VPERMV",
+      "VSET",
+      "and",
+      "assert",
+      "expected",
+      "fp2_add_4x2x1w",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_4x2x1w",
+      "fp2_sub_4x2x1w",
+      "fp_condsub_8x1w",
+      "fprintf",
+      "generic_codomain_8torsion1x4x2x1w",
+      "generic_eval_2x_no_h",
+      "generic_eval_hp_2p",
+      "generic_eval_hp_no_h_2p",
+      "get_index_splitting_zero_mask_1x",
+      "gluingisogeny",
+      "theta_chain_apply_splitting_slot_2x51",
+      "theta_chain_high_half_to_1x4x2x1w",
+      "theta_chain_keep_high_half_2x51",
+      "theta_chain_select_splitting_matrix_2x51",
+      "theta_dbl_2x",
+      "theta_precomp_1x4x2x1w_3m1s",
+      "theta_product_point_to_montgomery_2x",
+      "theta_to_product_1x4x2x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/generic_step.c",
+    "name": "theta_reduce_8x1x1w_lt8p_to_lt4p",
+    "lines": 3,
+    "calls": [
+      "fp_condsub_8x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/generic_step.c",
+    "name": "theta_lazy_hadamard_4x",
+    "lines": 36,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VMSUB",
+      "VPERMV",
+      "VSET",
+      "VSET1",
+      "VSHR",
+      "VSRA",
+      "VSUB"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/generic_step.c",
+    "name": "theta_lazy_hadamard_8x",
+    "lines": 46,
+    "calls": [
+      "VADD",
+      "VAND",
+      "VSET1",
+      "VSHR",
+      "VSRA",
+      "VSUB"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/generic_step.c",
+    "name": "theta_lazy_hadamard_high_8x1x1w",
+    "lines": 8,
+    "calls": [
+      "VMBLEND",
+      "theta_hadamard_2x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/generic_step.c",
+    "name": "theta_precomp_1x8x1x1w",
+    "lines": 110,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_mul_8x1x1w",
+      "fp2_sqr4p_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w",
+      "mp2_subadd4p_8x1x1w",
+      "theta_reduce_8x1x1w_lt8p_to_lt4p"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/generic_step.c",
+    "name": "theta_precomp_1x4x2x1w",
+    "lines": 80,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_mul_4x2x1w",
+      "fp2_mullazy_4x2x1w",
+      "fp2_sqr2p_4x2x1w",
+      "fp2_sqr4p_4x2x1w",
+      "fp2_sqr_4x2x1w",
+      "fp_condsub_8x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/generic_step.c",
+    "name": "theta_precomp_1x4x2x1w_3m1s",
+    "lines": 38,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_mul_4x2x1w",
+      "fp2_mullazy_4x2x1w",
+      "fp2_sqr4p_4x2x1w",
+      "fp_condsub_8x1w",
+      "theta_hadamard_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/generic_step.c",
+    "name": "theta_codomain_8torsion_1x8x1x1w",
+    "lines": 63,
+    "calls": [
+      "VPERMV",
+      "VSET",
+      "_mm512_permutex2var_epi64",
+      "_mm512_shuffle_i64x2",
+      "assert",
+      "fp2_mul_8x1x1w",
+      "fp2_mullazy_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "splittingdection",
+      "theta_hadamard_2x",
+      "theta_lazy_hadamard_high_8x1x1w",
+      "theta_reduce_8x1x1w_lt8p_to_lt4p"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/generic_step.c",
+    "name": "generic_codomain_8torsion1x4x2x1w",
+    "lines": 92,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "_mm512_permutex2var_epi64",
+      "assert",
+      "fp2_mul_4x2x1w",
+      "fp2_mullazy_4x2x1w",
+      "fp2_sqr_8x1x1w",
+      "splittingdection",
+      "theta_hadamard_2x",
+      "theta_hadamard_4x2x1w",
+      "theta_lazy_hadamard_high_8x1x1w",
+      "theta_reduce_8x1x1w_lt8p_to_lt4p"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/generic_step.c",
+    "name": "theta_dbl_2x",
+    "lines": 9,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_mullazy_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_hadamard_2x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/generic_step.c",
+    "name": "generic_eval_2x",
+    "lines": 11,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_hadamard_2x",
+      "theta_reduce_8x1x1w_lt8p_to_lt4p"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/generic_step.c",
+    "name": "generic_eval_2x_no_h",
+    "lines": 11,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_hadamard_2x",
+      "theta_reduce_8x1x1w_lt8p_to_lt4p"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/generic_step.c",
+    "name": "generic_eval_4x",
+    "lines": 17,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_lazy_hadamard_4x",
+      "theta_reduce_8x1x1w_lt8p_to_lt4p"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/generic_step.c",
+    "name": "generic_eval_4x_no_h",
+    "lines": 15,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_lazy_hadamard_4x",
+      "theta_reduce_8x1x1w_lt8p_to_lt4p"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/generic_step.c",
+    "name": "generic_eval_8x",
+    "lines": 23,
+    "calls": [
+      "fp2_mul_8x1x1w",
+      "fp2_sqr_8x1x1w",
+      "theta_lazy_hadamard_8x",
+      "theta_reduce_8x1x1w_lt8p_to_lt4p"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/generic_step.c",
+    "name": "theta_pack_4x_from_2x_slots",
+    "lines": 11,
+    "calls": [
+      "VSET",
+      "_mm512_permutex2var_epi64"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/generic_step.c",
+    "name": "theta_pack_8x_coord_from_2x_slots",
+    "lines": 13,
+    "calls": [
+      "VMBLEND",
+      "VSET",
+      "_mm512_permutex2var_epi64"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/generic_step.c",
+    "name": "theta_pack_8x_from_2x_slots",
+    "lines": 5,
+    "calls": [
+      "theta_pack_8x_coord_from_2x_slots"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/spiliting_step.c",
+    "name": "get_index_splitting_candidates_1x",
+    "lines": 125,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_sqr4p_8x1x1w",
+      "fp_condsub_8x1w",
+      "mp2_add_8x1x1w",
+      "mp2_subadd2p_8x1x1w",
+      "mp2_subadd4p_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/spiliting_step.c",
+    "name": "theta_to_product_1x4x2x1w",
+    "lines": 27,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_add_4x2x1w",
+      "fp2_sqr2p_4x2x1w",
+      "fp2_sqr4p_4x2x1w",
+      "fp2_sub_4x2x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/spiliting_step.c",
+    "name": "theta_product_point_to_montgomery_2x",
+    "lines": 30,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_add_8x1x1w",
+      "fp2_mul_8x1x1w",
+      "fp2_sub_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/spiliting_step.c",
+    "name": "theta_product_point_to_montgomery_4x",
+    "lines": 59,
+    "calls": [
+      "VMBLEND",
+      "VPERMV",
+      "VSET",
+      "fp2_add_8x1x1w",
+      "fp2_mul_8x1x1w",
+      "fp2_sub_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/spiliting_step.c",
+    "name": "theta_product_point_to_montgomery_4x2x1w_lazy",
+    "lines": 12,
+    "calls": [
+      "fp2_mul_4x2x1w",
+      "mp_add8x1w",
+      "mp_subadd8x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/spiliting_step.c",
+    "name": "theta_product_point_to_montgomery_4x2x1w",
+    "lines": 6,
+    "calls": [
+      "fp_condsub_8x1w",
+      "theta_product_point_to_montgomery_4x2x1w_lazy"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/spiliting_step.c",
+    "name": "theta_product_point_to_montgomery_8x",
+    "lines": 12,
+    "calls": [
+      "fp2_add_8x1x1w",
+      "fp2_mul_8x1x1w",
+      "fp2_sub_8x1x1w"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/spiliting_step.c",
+    "name": "get_index_splitting_zero_mask_1x",
+    "lines": 22,
+    "calls": [
+      "fp8_zero_mod_p_mask_8x1x1w",
+      "get_index_splitting_candidates_1x"
+    ]
+  },
+  {
+    "path": "src/hd/r51p863/hdx/spiliting_step.c",
+    "name": "get_index_splitting_is_unique_1x",
+    "lines": 5,
+    "calls": [
+      "get_index_splitting_zero_mask_1x"
+    ]
+  }
+]

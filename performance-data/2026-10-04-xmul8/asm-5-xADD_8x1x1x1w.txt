@@ -1,0 +1,86 @@
+
+build-xmul8/src/ec/r51p863/test/curve-bench_poke_lvl5:     file format elf64-x86-64
+
+
+Disassembly of section .init:
+
+Disassembly of section .plt:
+
+Disassembly of section .plt.got:
+
+Disassembly of section .text:
+
+0000000000050800 <xADD_8x1x1x1w>:
+   50800:	push   %rbp
+   50801:	mov    %rsp,%rbp
+   50804:	push   %r15
+   50806:	push   %r14
+   50808:	push   %r13
+   5080a:	push   %r12
+   5080c:	push   %rbx
+   5080d:	and    $0xffffffffffffffc0,%rsp
+   50811:	sub    $0x1a00,%rsp
+   50818:	mov    %rcx,0x30(%rsp)
+   5081d:	mov    %rdx,0x38(%rsp)
+   50822:	mov    %rsi,%r15
+   50825:	mov    %rdi,%r12
+   50828:	lea    0x880(%rdi),%r14
+   5082f:	lea    0x40(%rsp),%rdi
+   50834:	mov    %r12,%rsi
+   50837:	mov    %r14,%rdx
+   5083a:	call   aae80 <mp2_add_8x1x1w>
+   5083f:	lea    0x880(%r15),%r13
+   50846:	lea    0x1140(%rsp),%rbx
+   5084e:	mov    %rbx,%rdi
+   50851:	mov    %r15,%rsi
+   50854:	mov    %r13,%rdx
+   50857:	call   ab3b0 <mp2_subadd2p_8x1x1w>
+   5085c:	lea    0x40(%rsp),%rdi
+   50861:	mov    %rdi,%rsi
+   50864:	mov    %rbx,%rdx
+   50867:	call   b0e40 <fp2_mul_8x1x1w>
+   5086c:	mov    %rbx,%rdi
+   5086f:	mov    %r12,%rsi
+   50872:	mov    %r14,%rdx
+   50875:	call   ab3b0 <mp2_subadd2p_8x1x1w>
+   5087a:	lea    0x8c0(%rsp),%rdi
+   50882:	mov    %r15,%rsi
+   50885:	mov    %r13,%rdx
+   50888:	call   aae80 <mp2_add_8x1x1w>
+   5088d:	mov    %rbx,%rdi
+   50890:	mov    %rbx,%rsi
+   50893:	lea    0x8c0(%rsp),%rdx
+   5089b:	call   b0e40 <fp2_mul_8x1x1w>
+   508a0:	mov    %r12,%rdi
+   508a3:	lea    0x40(%rsp),%r15
+   508a8:	mov    %r15,%rsi
+   508ab:	mov    %rbx,%rdx
+   508ae:	call   aae80 <mp2_add_8x1x1w>
+   508b3:	mov    %r14,%rdi
+   508b6:	mov    %r15,%rsi
+   508b9:	mov    %rbx,%rdx
+   508bc:	call   ab3b0 <mp2_subadd2p_8x1x1w>
+   508c1:	mov    %r12,%rdi
+   508c4:	mov    %r12,%rsi
+   508c7:	call   b28c0 <fp2_sqr4p_8x1x1w>
+   508cc:	mov    %r14,%rdi
+   508cf:	mov    %r14,%rsi
+   508d2:	call   b28c0 <fp2_sqr4p_8x1x1w>
+   508d7:	mov    %r12,%rdi
+   508da:	mov    %r12,%rsi
+   508dd:	mov    0x30(%rsp),%rdx
+   508e2:	call   ac0d0 <fp2_mullazy_8x1x1w>
+   508e7:	mov    %r14,%rdi
+   508ea:	mov    %r14,%rsi
+   508ed:	mov    0x38(%rsp),%rdx
+   508f2:	call   ac0d0 <fp2_mullazy_8x1x1w>
+   508f7:	lea    -0x28(%rbp),%rsp
+   508fb:	pop    %rbx
+   508fc:	pop    %r12
+   508fe:	pop    %r13
+   50900:	pop    %r14
+   50902:	pop    %r15
+   50904:	pop    %rbp
+   50905:	ret
+
+Disassembly of section .fini:

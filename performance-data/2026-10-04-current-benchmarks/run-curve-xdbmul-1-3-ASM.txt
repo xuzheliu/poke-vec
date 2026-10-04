@@ -1,0 +1,24 @@
+
+=== curve benchmark: xdbmul ===
+xDBLMUL vector bench: fixture=E0, bits=128
+outer=21 inner=10 units=cycles
+  case                   lanes   median_total      avg_total      median/pt         avg/pt           checksum
+  scalar_xDBLMUL_1x          1      644734.60      644666.20      644734.60      644666.20   0c1913c23fcaa3b5
+  scalar_xDBLMUL_2x          2     1289815.00     1290009.52      644907.50      645004.76   df5d5e9c54261a91
+  xDBLMUL_1x_4x2x1w          1      293094.00      293071.38      293094.00      293071.38   f54c6712fe808d56
+  xDBLMUL_1x4x2x1w           1      253205.40      253036.93      253205.40      253036.93   43098f415b17bec9
+  xDBLMUL_2x_4x2x1w          2      533763.20      533796.13      266881.60      266898.07   3e7ae83fd7478e5c
+  xDBLMUL_2x4x1x1w           2      429768.60      429634.51      214884.30      214817.26   4df9aed18e277dcc
+  xDBLMUL_4x_active1         1      758027.80      758087.70      758027.80      758087.70   f54c6712fe808d56
+  xDBLMUL_4x_active2         2      757712.40      758221.78      378856.20      379110.89   3e7ae83fd7478e5c
+  xDBLMUL_4x_4x2x1w          4      758202.60      758130.22      189550.65      189532.55   4f81bea57e053f5a
+  xDBLMUL_4x2x1x1w           4      660782.00      660614.98      165195.50      165153.75   4f81bea57e053f5a
+  xDBLMUL_6x_2+2+2           6     1289575.60     1289539.41      214929.27      214923.23   dc4c6c0d84b480a5
+  xDBLMUL_6x_4+2             6     1092021.20     1092224.77      182003.53      182037.46   0e65924903484075
+  vec_biscalar_7of8          7     1174382.40     1174747.02      167768.91      167821.00   0f340f11f9da8fba
+  vec_biscalar_8x1w          8     1174150.60     1174220.99      146768.83      146777.62   cd80eefdc405fe0f
+  xDBLMUL_3x_2+1             3      683547.80      683454.97      227849.27      227818.32   67cdc39eb31e49ee
+  xDBLMUL_3x_4pad            3      660101.80      659731.93      220033.93      219910.64   ccab60165e6d5e2d
+  xDBLMUL_8x_4+4             8     1321408.20     1321485.29      165176.02      165185.66   ec0dda1fdf46e3c0
+
+CURVE_BENCH_STATUS=PASS

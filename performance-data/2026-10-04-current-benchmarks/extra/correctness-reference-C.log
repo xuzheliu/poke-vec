@@ -1,0 +1,15 @@
+Test project /home/xuzheliu/桌面/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/original-C
+    Start 1: biextension.test_poke_lvl1
+1/5 Test #1: biextension.test_poke_lvl1 .......   Passed    0.73 sec
+    Start 2: xmulv3.test_poke_lvl1
+2/5 Test #2: xmulv3.test_poke_lvl1 ............   Passed    0.01 sec
+    Start 3: add-components.test_poke_lvl1
+3/5 Test #3: add-components.test_poke_lvl1 ....   Passed    0.01 sec
+    Start 4: biextension.test_poke_lvl3
+4/5 Test #4: biextension.test_poke_lvl3 .......   Passed    2.70 sec
+    Start 5: biextension.test_poke_lvl5
+5/5 Test #5: biextension.test_poke_lvl5 .......   Passed    5.69 sec
+
+100% tests passed, 0 tests failed out of 5
+
+Total Test time (real) =   9.14 sec

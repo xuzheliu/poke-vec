@@ -52,3 +52,7 @@ set(CURVE_BENCH_TARGET curve-bench_${SVARIANT_LOWER})
 add_executable(${CURVE_BENCH_TARGET} curve-bench.c)
 target_include_directories(${CURVE_BENCH_TARGET} PRIVATE ${EC_POKE_LVL5_TEST_INCLUDE_DIRS} ${INC_GF_OPT})
 target_link_libraries(${CURVE_BENCH_TARGET} ${EC_POKE_LVL5_TEST_LIBS})
+
+# Projective eight-lane multiplication must not normalize through scalar inversion.
+ec_poke_lvl5_add_test(xmul8.test ${PROJECT_SOURCE_DIR}/src/ec/test/xmul8-test.c)
+target_link_options(xmul8.test_${SVARIANT_LOWER} PRIVATE -Wl,--wrap=fp2_batched_inv)

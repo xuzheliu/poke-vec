@@ -1,0 +1,7 @@
+{
+  "avxsike_commit": "41b537440f90ac2cc3d3d672734cf82e2fdeaf57",
+  "sidh_tag": "v3.4",
+  "archives": {},
+  "scope": "SIKE KEM single instance low latency, deterministic identical input stream, optimized encapsulation, same common harness",
+  "compiler": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0\nCopyright (C) 2025 Free Software Foundation, Inc.\nThis is free software; see the source for copying conditions.  There is NO\nwarranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n\n"
+}

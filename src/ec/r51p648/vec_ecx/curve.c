@@ -1324,29 +1324,6 @@ static void vec_swap_points_8x1x1x1w(vpoint_proj_t *P, vpoint_proj_t *Q, __mmask
 }
 
 static void
-xmul8_a24_to_affine(fp2_vec_t A_affine[8],
-                    const fp2_vec_t A24plus[8],
-                    const fp2_vec_t C24[8])
-{
-    fp2_t inv[8], two, a;
-
-    for (int lane = 0; lane < 8; lane++) {
-        fp2_51to64(&inv[lane], &C24[lane]);
-    }
-    fp2_batched_inv(inv, 8);
-    fp2_set_one(&two);
-    fp2_add(&two, &two, &two);
-    for (int lane = 0; lane < 8; lane++) {
-        fp2_51to64(&a, &A24plus[lane]);
-        fp2_mul(&a, &a, &inv[lane]);
-        fp2_add(&a, &a, &a);
-        fp2_add(&a, &a, &a);
-        fp2_sub(&a, &a, &two);
-        fp2_64to51(&A_affine[lane], &a);
-    }
-}
-
-static void
 xdbmul2_normalize_point(ec_point_51t *R, const ec_point_51t *P, const fp2_t *inv_z)
 {
     fp2_t x;
@@ -2199,6 +2176,11 @@ xDBLMUL_2x4x1x1w(ec_point_51t S[2],
     return 1;
 }
 
+/* Eight independent Montgomery ladders, lane i = instance i.
+ * Coordinates/constants are carried <2p. xADD/xDBL sums are <4p;
+ * products have AB<=16 and squares take <4p, returning <2p each bit.
+ * Curve constants stay projective: no inversion or scalar field conversion.
+ * Pack all inputs before output stores, including when Q == P. */
 void
 xMUL_8x1x1x1w(ec_point_51t Q[8],
               const ec_point_51t P[8],
@@ -2207,17 +2189,87 @@ xMUL_8x1x1x1w(ec_point_51t Q[8],
               const fp2_vec_t A24plus[8],
               const fp2_vec_t C24[8])
 {
-    fp2_vec_t A_affine[8];
+    enum { SCALAR_WORDS = NWORDS_ORDER, SCALAR_MAXBITS = 64 * SCALAR_WORDS };
+    vpoint_proj_t R0, R1;
+    vpoint_proj_t doubled_R0, added_R1;
+    vfp2_t XPQ, ZPQ, A24plusv, C24v;
+    digit_t prev[8] = { 0 };
 
-    xmul8_a24_to_affine(A_affine, A24plus, C24);
-    xMUL_2x4x1x1w(&Q[0], &Q[1], &P[0], &P[1],
-                  k[0], k[1], kbits, &A_affine[0], &A_affine[1]);
-    xMUL_2x4x1x1w(&Q[2], &Q[3], &P[2], &P[3],
-                  k[2], k[3], kbits, &A_affine[2], &A_affine[3]);
-    xMUL_2x4x1x1w(&Q[4], &Q[5], &P[4], &P[5],
-                  k[4], k[5], kbits, &A_affine[4], &A_affine[5]);
-    xMUL_2x4x1x1w(&Q[6], &Q[7], &P[6], &P[7],
-                  k[6], k[7], kbits, &A_affine[6], &A_affine[7]);
+    if (kbits > SCALAR_MAXBITS) {
+        kbits = SCALAR_MAXBITS;
+    }
+
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        R0.X.re.limb[i] = VSET1(ONE_51[i]);
+        R0.X.im.limb[i] = VZERO;
+        R0.Z.re.limb[i] = VZERO;
+        R0.Z.im.limb[i] = VZERO;
+    }
+    // Pack eight projective points in physical lane order for the vector kernel:
+    // lanes 7..0 = in[7] | in[6] | ... | in[0].
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        R1.X.re.limb[i] = VSET(P[7].X.re[i], P[6].X.re[i], P[5].X.re[i], P[4].X.re[i],
+                               P[3].X.re[i], P[2].X.re[i], P[1].X.re[i], P[0].X.re[i]);
+        R1.X.im.limb[i] = VSET(P[7].X.im[i], P[6].X.im[i], P[5].X.im[i], P[4].X.im[i],
+                               P[3].X.im[i], P[2].X.im[i], P[1].X.im[i], P[0].X.im[i]);
+        R1.Z.re.limb[i] = VSET(P[7].Z.re[i], P[6].Z.re[i], P[5].Z.re[i], P[4].Z.re[i],
+                               P[3].Z.re[i], P[2].Z.re[i], P[1].Z.re[i], P[0].Z.re[i]);
+        R1.Z.im.limb[i] = VSET(P[7].Z.im[i], P[6].Z.im[i], P[5].Z.im[i], P[4].Z.im[i],
+                               P[3].Z.im[i], P[2].Z.im[i], P[1].Z.im[i], P[0].Z.im[i]);
+    }
+    XPQ = R1.X;
+    ZPQ = R1.Z;
+    // lanes 7..0 = in[7] | in[6] | ... | in[0].
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        A24plusv.re.limb[i] = VSET(A24plus[7].re[i], A24plus[6].re[i], A24plus[5].re[i], A24plus[4].re[i],
+                                   A24plus[3].re[i], A24plus[2].re[i], A24plus[1].re[i], A24plus[0].re[i]);
+        A24plusv.im.limb[i] = VSET(A24plus[7].im[i], A24plus[6].im[i], A24plus[5].im[i], A24plus[4].im[i],
+                                   A24plus[3].im[i], A24plus[2].im[i], A24plus[1].im[i], A24plus[0].im[i]);
+    }
+    // lanes 7..0 = in[7] | in[6] | ... | in[0].
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        C24v.re.limb[i] = VSET(C24[7].re[i], C24[6].re[i], C24[5].re[i], C24[4].re[i],
+                               C24[3].re[i], C24[2].re[i], C24[1].re[i], C24[0].re[i]);
+        C24v.im.limb[i] = VSET(C24[7].im[i], C24[6].im[i], C24[5].im[i], C24[4].im[i],
+                               C24[3].im[i], C24[2].im[i], C24[1].im[i], C24[0].im[i]);
+    }
+
+    for (int bit_index = (int)kbits - 1; bit_index >= 0; bit_index--) {
+        const unsigned ubit_index = (unsigned)bit_index;
+        __mmask8 smask = 0;
+        for (int lane = 0; lane < 8; lane++) {
+            digit_t bit = scalar_getbit_64(k[lane], ubit_index);
+            smask |= (__mmask8)((bit ^ prev[lane]) << lane);
+            prev[lane] = bit;
+        }
+
+        vec_swap_points_8x1x1x1w(&R0, &R1, smask);
+
+        added_R1 = R1;
+        xADD_8x1x1x1w(&added_R1, &R0, &XPQ, &ZPQ);
+        xDBL_8x1x1x1w(&R0, &doubled_R0, &A24plusv, &C24v);
+        R0 = doubled_R0;
+        R1 = added_R1;
+
+    }
+
+    {
+        __mmask8 smask = 0;
+
+        for (int lane = 0; lane < 8; lane++) {
+            smask |= (__mmask8)((uint8_t)(0 - (uint8_t)(prev[lane] & 1)) &
+                                (uint8_t)(1u << lane));
+        }
+        vec_swap_points_8x1x1x1w(&R0, &R1, smask);
+    }
+
+    // Extract physical lanes 0..7 from the vector result into scalar projective points.
+    for (int lane = 0; lane < 8; lane++) {
+        get_channel_8x1w(Q[lane].X.re, &R0.X.re, lane);
+        get_channel_8x1w(Q[lane].X.im, &R0.X.im, lane);
+        get_channel_8x1w(Q[lane].Z.re, &R0.Z.re, lane);
+        get_channel_8x1w(Q[lane].Z.im, &R0.Z.im, lane);
+    }
 }
 
 // -----------------------------------------------------------------------------

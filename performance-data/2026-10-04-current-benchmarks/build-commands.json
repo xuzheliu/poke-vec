@@ -1,0 +1,546 @@
+[
+  {
+    "command": [
+      "cmake",
+      "-S",
+      "/home/xuzheliu/\u684c\u9762/poke./poke",
+      "-B",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/original-C",
+      "-DCMAKE_C_COMPILER=clang",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+      "-DCMAKE_C_FLAGS=-march=native -mtune=native -fno-vectorize -fno-slp-vectorize",
+      "-DPOKE_BUILD_TYPE=ref",
+      "-DPOKE_MATCHED_BASELINE=OFF",
+      "-DPOKE_COMPONENT_PROFILE=OFF",
+      "-DPOKE_REF_PROFILE=OFF"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/configure-original-C.log"
+  },
+  {
+    "command": [
+      "cmake",
+      "--build",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/original-C",
+      "-j",
+      "6"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/build-original-C.log"
+  },
+  {
+    "command": [
+      "ctest",
+      "--test-dir",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/original-C",
+      "-N"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/test-list-original-C.log"
+  },
+  {
+    "command": [
+      "ctest",
+      "--test-dir",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/original-C",
+      "--output-on-failure",
+      "-j",
+      "4",
+      "-R",
+      "(^poke_test_gf|curve-correctness|hd-correctness|poke-pke-kat|hd-.*(contract|boundary|generic-step|gluing-step)|xdbmul-path-contract)"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/correctness-original-C.log"
+  },
+  {
+    "command": [
+      "cmake",
+      "-S",
+      "/home/xuzheliu/\u684c\u9762/poke./poke",
+      "-B",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/original-ASM",
+      "-DCMAKE_C_COMPILER=clang",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+      "-DCMAKE_C_FLAGS=-march=native -mtune=native -fno-vectorize -fno-slp-vectorize",
+      "-DPOKE_BUILD_TYPE=asm",
+      "-DPOKE_MATCHED_BASELINE=OFF",
+      "-DPOKE_COMPONENT_PROFILE=OFF",
+      "-DPOKE_REF_PROFILE=OFF"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/configure-original-ASM.log"
+  },
+  {
+    "command": [
+      "cmake",
+      "--build",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/original-ASM",
+      "-j",
+      "6"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/build-original-ASM.log"
+  },
+  {
+    "command": [
+      "ctest",
+      "--test-dir",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/original-ASM",
+      "-N"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/test-list-original-ASM.log"
+  },
+  {
+    "command": [
+      "ctest",
+      "--test-dir",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/original-ASM",
+      "--output-on-failure",
+      "-j",
+      "4",
+      "-R",
+      "(^poke_test_gf|curve-correctness|hd-correctness|poke-pke-kat|hd-.*(contract|boundary|generic-step|gluing-step)|xdbmul-path-contract)"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/correctness-original-ASM.log"
+  },
+  {
+    "command": [
+      "cmake",
+      "-S",
+      "/home/xuzheliu/\u684c\u9762/poke./poke",
+      "-B",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/matched-C",
+      "-DCMAKE_C_COMPILER=clang",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+      "-DCMAKE_C_FLAGS=-march=native -mtune=native -fno-vectorize -fno-slp-vectorize",
+      "-DPOKE_BUILD_TYPE=ref",
+      "-DPOKE_MATCHED_BASELINE=ON",
+      "-DPOKE_COMPONENT_PROFILE=OFF",
+      "-DPOKE_REF_PROFILE=OFF"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/configure-matched-C.log"
+  },
+  {
+    "command": [
+      "cmake",
+      "--build",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/matched-C",
+      "-j",
+      "6",
+      "--target",
+      "poke-test_poke_lvl1",
+      "poke-test_poke_lvl3",
+      "poke-test_poke_lvl5"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/build-matched-C.log"
+  },
+  {
+    "command": [
+      "cmake",
+      "-S",
+      "/home/xuzheliu/\u684c\u9762/poke./poke",
+      "-B",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/matched-ASM",
+      "-DCMAKE_C_COMPILER=clang",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+      "-DCMAKE_C_FLAGS=-march=native -mtune=native -fno-vectorize -fno-slp-vectorize",
+      "-DPOKE_BUILD_TYPE=asm",
+      "-DPOKE_MATCHED_BASELINE=ON",
+      "-DPOKE_COMPONENT_PROFILE=OFF",
+      "-DPOKE_REF_PROFILE=OFF"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/configure-matched-ASM.log"
+  },
+  {
+    "command": [
+      "cmake",
+      "--build",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/matched-ASM",
+      "-j",
+      "6",
+      "--target",
+      "poke-test_poke_lvl1",
+      "poke-test_poke_lvl3",
+      "poke-test_poke_lvl5"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/build-matched-ASM.log"
+  },
+  {
+    "command": [
+      "cmake",
+      "-S",
+      "/home/xuzheliu/\u684c\u9762/poke./poke",
+      "-B",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/Vector",
+      "-DCMAKE_C_COMPILER=clang",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+      "-DCMAKE_C_FLAGS=-march=native -mtune=native -fno-vectorize -fno-slp-vectorize",
+      "-DPOKE_BUILD_TYPE=opt",
+      "-DPOKE_MATCHED_BASELINE=OFF",
+      "-DPOKE_COMPONENT_PROFILE=OFF",
+      "-DPOKE_REF_PROFILE=OFF"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/configure-Vector.log"
+  },
+  {
+    "command": [
+      "cmake",
+      "--build",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/Vector",
+      "-j",
+      "6"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/build-Vector.log"
+  },
+  {
+    "command": [
+      "ctest",
+      "--test-dir",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/Vector",
+      "-N"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/test-list-Vector.log"
+  },
+  {
+    "command": [
+      "ctest",
+      "--test-dir",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/Vector",
+      "--output-on-failure",
+      "-j",
+      "4",
+      "-R",
+      "(^poke_test_gf|curve-correctness|hd-correctness|poke-pke-kat|hd-.*(contract|boundary|generic-step|gluing-step)|xdbmul-path-contract)"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/correctness-Vector.log"
+  },
+  {
+    "command": [
+      "cmake",
+      "-S",
+      "/home/xuzheliu/\u684c\u9762/poke./poke",
+      "-B",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/profile-C",
+      "-DCMAKE_C_COMPILER=clang",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+      "-DCMAKE_C_FLAGS=-march=native -mtune=native -fno-vectorize -fno-slp-vectorize",
+      "-DPOKE_BUILD_TYPE=ref",
+      "-DPOKE_MATCHED_BASELINE=ON",
+      "-DPOKE_COMPONENT_PROFILE=ON",
+      "-DPOKE_REF_PROFILE=OFF"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/configure-profile-C.log"
+  },
+  {
+    "command": [
+      "cmake",
+      "--build",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/profile-C",
+      "-j",
+      "6",
+      "--target",
+      "poke-component-profile_poke_lvl1",
+      "poke-component-profile_poke_lvl3",
+      "poke-component-profile_poke_lvl5"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/build-profile-C.log"
+  },
+  {
+    "command": [
+      "cmake",
+      "-S",
+      "/home/xuzheliu/\u684c\u9762/poke./poke",
+      "-B",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/profile-ASM",
+      "-DCMAKE_C_COMPILER=clang",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+      "-DCMAKE_C_FLAGS=-march=native -mtune=native -fno-vectorize -fno-slp-vectorize",
+      "-DPOKE_BUILD_TYPE=asm",
+      "-DPOKE_MATCHED_BASELINE=ON",
+      "-DPOKE_COMPONENT_PROFILE=ON",
+      "-DPOKE_REF_PROFILE=OFF"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/configure-profile-ASM.log"
+  },
+  {
+    "command": [
+      "cmake",
+      "--build",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/profile-ASM",
+      "-j",
+      "6",
+      "--target",
+      "poke-component-profile_poke_lvl1",
+      "poke-component-profile_poke_lvl3",
+      "poke-component-profile_poke_lvl5"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/build-profile-ASM.log"
+  },
+  {
+    "command": [
+      "cmake",
+      "-S",
+      "/home/xuzheliu/\u684c\u9762/poke./poke",
+      "-B",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/profile-Vector",
+      "-DCMAKE_C_COMPILER=clang",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+      "-DCMAKE_C_FLAGS=-march=native -mtune=native -fno-vectorize -fno-slp-vectorize",
+      "-DPOKE_BUILD_TYPE=opt",
+      "-DPOKE_MATCHED_BASELINE=OFF",
+      "-DPOKE_COMPONENT_PROFILE=ON",
+      "-DPOKE_REF_PROFILE=OFF"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/configure-profile-Vector.log"
+  },
+  {
+    "command": [
+      "cmake",
+      "--build",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/profile-Vector",
+      "-j",
+      "6",
+      "--target",
+      "poke-component-profile_poke_lvl1",
+      "poke-component-profile_poke_lvl3",
+      "poke-component-profile_poke_lvl5"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/build-profile-Vector.log"
+  },
+  {
+    "command": [
+      "cmake",
+      "-S",
+      "/home/xuzheliu/\u684c\u9762/poke./poke",
+      "-B",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/r52",
+      "-DCMAKE_C_COMPILER=clang",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+      "-DCMAKE_C_FLAGS=-march=native -mtune=native -fno-vectorize -fno-slp-vectorize",
+      "-DPOKE_BUILD_TYPE=opt",
+      "-DPOKE_MATCHED_BASELINE=OFF",
+      "-DPOKE_COMPONENT_PROFILE=OFF",
+      "-DPOKE_REF_PROFILE=OFF",
+      "-DPOKE_ACTIVE_VARIANTS=poke_lvl1",
+      "-DPOKE_OPT_LVL1_BACKEND=r52p431"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/configure-r52.log"
+  },
+  {
+    "command": [
+      "cmake",
+      "--build",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/r52",
+      "-j",
+      "6"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/build-r52.log"
+  },
+  {
+    "command": [
+      "ctest",
+      "--test-dir",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/r52",
+      "-N"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/test-list-r52.log"
+  },
+  {
+    "command": [
+      "ctest",
+      "--test-dir",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/r52",
+      "--output-on-failure",
+      "-j",
+      "4",
+      "-R",
+      "(^poke_test_gf|curve-correctness|hd-correctness|poke-pke-kat|hd-.*(contract|boundary|generic-step|gluing-step)|xdbmul-path-contract)"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/correctness-r52.log"
+  },
+  {
+    "command": [
+      "clang",
+      "-O3",
+      "-DNDEBUG",
+      "-march=native",
+      "-mtune=native",
+      "-fno-vectorize",
+      "-fno-slp-vectorize",
+      "-funroll-loops",
+      "-DRADIX_64",
+      "-DTARGET_AMD64",
+      "-DTARGET_OS_UNIX",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/src/gf/ref/include",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/src/gf/ref/poke_lvl1/include",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/src/common/generic/include",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/src/precomp/ref/poke_lvl1/include",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/include",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/src/gf/asm/test/bench_fp.c",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/original-C/src/gf/ref/poke_lvl1/libpoke_gf_poke_lvl1.a",
+      "-o",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/bin/gf-C-1"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/compile-gf-C-1.log"
+  },
+  {
+    "command": [
+      "clang",
+      "-O3",
+      "-DNDEBUG",
+      "-march=native",
+      "-mtune=native",
+      "-fno-vectorize",
+      "-fno-slp-vectorize",
+      "-funroll-loops",
+      "-DRADIX_64",
+      "-DTARGET_AMD64",
+      "-DTARGET_OS_UNIX",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/src/gf/ref/include",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/src/gf/ref/poke_lvl3/include",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/src/common/generic/include",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/src/precomp/ref/poke_lvl3/include",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/include",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/src/gf/asm/test/bench_fp.c",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/original-C/src/gf/ref/poke_lvl3/libpoke_gf_poke_lvl3.a",
+      "-o",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/bin/gf-C-3"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/compile-gf-C-3.log"
+  },
+  {
+    "command": [
+      "clang",
+      "-O3",
+      "-DNDEBUG",
+      "-march=native",
+      "-mtune=native",
+      "-fno-vectorize",
+      "-fno-slp-vectorize",
+      "-funroll-loops",
+      "-DRADIX_64",
+      "-DTARGET_AMD64",
+      "-DTARGET_OS_UNIX",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/src/gf/ref/include",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/src/gf/ref/poke_lvl5/include",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/src/common/generic/include",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/src/precomp/ref/poke_lvl5/include",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/include",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/src/gf/asm/test/bench_fp.c",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/original-C/src/gf/ref/poke_lvl5/libpoke_gf_poke_lvl5.a",
+      "-o",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/bin/gf-C-5"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/compile-gf-C-5.log"
+  },
+  {
+    "command": [
+      "clang",
+      "-O3",
+      "-DNDEBUG",
+      "-march=native",
+      "-mtune=native",
+      "-fno-vectorize",
+      "-fno-slp-vectorize",
+      "-funroll-loops",
+      "-DRADIX_64",
+      "-DTARGET_AMD64",
+      "-DTARGET_OS_UNIX",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/src/gf/ref/include",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/src/gf/ref/poke_lvl1/include",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/src/common/generic/include",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/src/precomp/ref/poke_lvl1/include",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/include",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/src/gf/asm/test/bench_fp.c",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/original-ASM/src/gf/asm/poke_lvl1/libpoke_gf_poke_lvl1.a",
+      "-o",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/bin/gf-ASM-1"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/compile-gf-ASM-1.log"
+  },
+  {
+    "command": [
+      "clang",
+      "-O3",
+      "-DNDEBUG",
+      "-march=native",
+      "-mtune=native",
+      "-fno-vectorize",
+      "-fno-slp-vectorize",
+      "-funroll-loops",
+      "-DRADIX_64",
+      "-DTARGET_AMD64",
+      "-DTARGET_OS_UNIX",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/src/gf/ref/include",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/src/gf/ref/poke_lvl3/include",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/src/common/generic/include",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/src/precomp/ref/poke_lvl3/include",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/include",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/src/gf/asm/test/bench_fp.c",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/original-ASM/src/gf/asm/poke_lvl3/libpoke_gf_poke_lvl3.a",
+      "-o",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/bin/gf-ASM-3"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/compile-gf-ASM-3.log"
+  },
+  {
+    "command": [
+      "clang",
+      "-O3",
+      "-DNDEBUG",
+      "-march=native",
+      "-mtune=native",
+      "-fno-vectorize",
+      "-fno-slp-vectorize",
+      "-funroll-loops",
+      "-DRADIX_64",
+      "-DTARGET_AMD64",
+      "-DTARGET_OS_UNIX",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/src/gf/ref/include",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/src/gf/ref/poke_lvl5/include",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/src/common/generic/include",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/src/precomp/ref/poke_lvl5/include",
+      "-I/home/xuzheliu/\u684c\u9762/poke./poke/include",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/src/gf/asm/test/bench_fp.c",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/builds/original-ASM/src/gf/asm/poke_lvl5/libpoke_gf_poke_lvl5.a",
+      "-o",
+      "/home/xuzheliu/\u684c\u9762/poke./poke/performance-data/2026-10-04-current-benchmarks/bin/gf-ASM-5"
+    ],
+    "cwd": "/home/xuzheliu/\u684c\u9762/poke./poke",
+    "log": "build-evidence/compile-gf-ASM-5.log"
+  }
+]

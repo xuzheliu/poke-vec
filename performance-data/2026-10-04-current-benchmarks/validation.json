@@ -1,0 +1,12 @@
+{
+  "status": "PASS",
+  "invocations": 342,
+  "raw_logs_checked": 342,
+  "numeric_checks": 1134,
+  "benchmark_tables": 15,
+  "benchmark_rows": 189,
+  "links": 22,
+  "source_hashes": "PASS",
+  "binary_hashes": "PASS",
+  "all_data_current_run": true
+}
