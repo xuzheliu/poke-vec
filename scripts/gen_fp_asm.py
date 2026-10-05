@@ -405,10 +405,56 @@ def prime_field(n, z):
     return s
 
 
+def extension_square(n, z):
+    """Share one expanded product body between the two square components.
+
+    Both factors are below 2p, so T < 4p^2 < pR and one final subtraction
+    suffices. Stage every input before either output to preserve aliases.
+    The outer frame aligns rsp to 16 bytes before each SysV call.
+    """
+    assert n in (11, 14)
+    frame = (32*n + 15) // 16 * 16 + 8
+    s = prologue("fp2_sqr", frame, True)
+    s += ["    // Frame: a0+a1, a0-a1+p, 2*a0, a1. All factors are below 2p.",
+          "    mov rbx, rdi"]
+    for kind in range(3):
+        for i in range(n):
+            op = ("sub" if i == 0 else "sbb") if kind == 1 else ("add" if i == 0 else "adc")
+            rhs = 8*i if kind == 2 else 8*(n+i)
+            s += [f"    mov rax, [rsi+{8*i}]", f"    {op} rax, [rsi+{rhs}]",
+                  f"    mov [rsp+{8*(kind*n+i)}], rax"]
+        if kind == 1:
+            for i in range(n):
+                op = "add" if i == 0 else "adc"
+                s += [f"    mov rax, [rsp+{8*(n+i)}]", f"    {op} rax, [rip+p+{8*i}]",
+                      f"    mov [rsp+{8*(n+i)}], rax"]
+    for i in range(n):
+        s += [f"    mov rax, [rsi+{8*(n+i)}]", f"    mov [rsp+{8*(3*n+i)}], rax"]
+    s += ["    // Re=(a0+a1)*(a0-a1+p)/R; Im=(2*a0)*a1/R, both canonical.",
+          "    mov rsi, rsp", f"    lea rdx, [rsp+{8*n}]", "    call fp2_product",
+          f"    lea rdi, [rbx+{8*n}]", f"    lea rsi, [rsp+{16*n}]",
+          f"    lea rdx, [rsp+{24*n}]", "    call fp2_product"]
+    s += epilogue("fp2_sqr", frame, True)
+
+    # Private product: a,b < 2p, u < a+p < 3p between rounds, output < p.
+    # Keep the public fp_mul input contract canonical; square alone uses this.
+    frame = (8*(n+1) + 15) // 16 * 16 + (16 if n == 11 else 0)
+    s += ["\n    // Internal Montgomery product: inputs < 2p, output < p.",
+          ".hidden fp2_product"] + prologue("fp2_product", frame, True)
+    s += ["    mov rcx, rdx"]
+    code, acc = montgomery(n, z, [([f"[rsi+{8*i}]" for i in range(n)],
+                                  [f"[rcx+{8*i}]" for i in range(n)])], 0)
+    s += code + normalize(acc, [f"[rdi+{8*i}]" for i in range(n)])
+    return s + epilogue("fp2_product", frame, True)
+
+
 def extension_field(n, z):
     s = []
     for name in ["fp2_mul", "fp2_sqr"]:
         square = name == "fp2_sqr"
+        if square and n != 7:
+            s += extension_square(n, z)
+            continue
         loop = n == 14 and not square
         slots = 4 if square else 2
         base = slots * n * 8

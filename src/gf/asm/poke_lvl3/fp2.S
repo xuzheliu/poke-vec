@@ -2908,9 +2908,10 @@ fp2_sqr:
     push r15
     .cfi_def_cfa_offset 56
     .cfi_offset r15, -56
-    sub rsp, 464
-    .cfi_def_cfa_offset 520
-    // Frame: a0+a1, a0-a1+p, 2*a0, saved real part, accumulator.
+    sub rsp, 360
+    .cfi_def_cfa_offset 416
+    // Frame: a0+a1, a0-a1+p, 2*a0, a1. All factors are below 2p.
+    mov rbx, rdi
     mov rax, [rsi+0]
     add rax, [rsi+88]
     mov [rsp+0], rax
@@ -3043,1855 +3044,37 @@ fp2_sqr:
     mov rax, [rsi+80]
     adc rax, [rsi+80]
     mov [rsp+256], rax
-
-    // Real component; postpone output writes to permit all input aliases.
-    mov [rsp+448], rdi
-    mov rdx, [rsp+88]
-    xor eax, eax
-    mulx rbx, rax, [rsp+0]
-    mov [rsp+352], rax
-    mov [rsp+360], rbx
-    mulx rbx, rax, [rsp+8]
-    mov rbp, [rsp+360]
-    adox rbp, rax
-    mov [rsp+360], rbp
-    mov [rsp+368], rbx
-    mulx rbx, rax, [rsp+16]
-    mov rbp, [rsp+368]
-    adox rbp, rax
-    mov [rsp+368], rbp
-    mov r8, rbx
-    mulx rbx, rax, [rsp+24]
-    adox r8, rax
-    mov r9, rbx
-    mulx rbx, rax, [rsp+32]
-    adox r9, rax
-    mov r10, rbx
-    mulx rbx, rax, [rsp+40]
-    adox r10, rax
-    mov r11, rbx
-    mulx rbx, rax, [rsp+48]
-    adox r11, rax
-    mov r12, rbx
-    mulx rbx, rax, [rsp+56]
-    adox r12, rax
-    mov r13, rbx
-    mulx rbx, rax, [rsp+64]
-    adox r13, rax
-    mov r14, rbx
-    mulx rbx, rax, [rsp+72]
-    adox r14, rax
-    mov r15, rbx
-    mulx rbx, rax, [rsp+80]
-    adox r15, rax
-    mov rdi, rbx
-    mov eax, 0
-    adox rdi, rax
-    mov rdx, [rsp+352]
-    mov QWORD PTR [rsp+352], 0
-    xor eax, eax
-    mulx rbx, rax, [rip+fp_h+0]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rip+fp_h+8]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rip+fp_h+16]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rip+fp_h+24]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rip+fp_h+32]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rip+fp_h+40]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rip+fp_h+48]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rip+fp_h+56]
-    adcx r15, rax
-    adox rdi, rbx
-    mov eax, 0
-    adcx rdi, rax
-    mov rdx, [rsp+96]
-    xor eax, eax
-    mulx rbx, rax, [rsp+0]
-    mov rbp, [rsp+360]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+8]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rsp+16]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rsp+24]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rsp+32]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rsp+40]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rsp+48]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rsp+56]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rsp+64]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rsp+72]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rsp+80]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mov eax, 0
-    adcx rbp, rax
-    mov rdx, [rsp+360]
-    mov QWORD PTR [rsp+360], 0
-    xor eax, eax
-    mulx rbx, rax, [rip+fp_h+0]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rip+fp_h+8]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rip+fp_h+16]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rip+fp_h+24]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rip+fp_h+32]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rip+fp_h+40]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rip+fp_h+48]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rip+fp_h+56]
-    adcx rdi, rax
-    adox rbp, rbx
-    mov eax, 0
-    adcx rbp, rax
-    mov rdx, [rsp+104]
-    xor eax, eax
-    mulx rbx, rax, [rsp+0]
-    mov [rsp+352], rbp
-    mov rbp, [rsp+368]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rsp+8]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rsp+16]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rsp+24]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rsp+32]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rsp+40]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rsp+48]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rsp+56]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rsp+64]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rsp+72]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+80]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mov eax, 0
-    adcx rbp, rax
-    mov rdx, [rsp+368]
-    mov QWORD PTR [rsp+368], 0
-    xor eax, eax
-    mulx rbx, rax, [rip+fp_h+0]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rip+fp_h+8]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rip+fp_h+16]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rip+fp_h+24]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rip+fp_h+32]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rip+fp_h+40]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rip+fp_h+48]
-    adcx rdi, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+56]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mov eax, 0
-    adcx rbp, rax
-    mov rdx, [rsp+112]
-    xor eax, eax
-    mulx rbx, rax, [rsp+0]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rsp+8]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rsp+16]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rsp+24]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rsp+32]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rsp+40]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rsp+48]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rsp+56]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rsp+64]
-    adcx rdi, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+72]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+80]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mov eax, 0
-    adcx rbp, rax
-    mov rdx, r8
-    xor r8, r8
-    xor eax, eax
-    mulx rbx, rax, [rip+fp_h+0]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rip+fp_h+8]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rip+fp_h+16]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rip+fp_h+24]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rip+fp_h+32]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rip+fp_h+40]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+48]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+56]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mov eax, 0
-    adcx rbp, rax
-    mov rdx, [rsp+120]
-    xor eax, eax
-    mulx rbx, rax, [rsp+0]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rsp+8]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rsp+16]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rsp+24]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rsp+32]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rsp+40]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rsp+48]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rsp+56]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+64]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+72]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+80]
-    adcx rbp, rax
-    adox r8, rbx
-    mov eax, 0
-    adcx r8, rax
-    mov rdx, r9
-    xor r9, r9
-    xor eax, eax
-    mulx rbx, rax, [rip+fp_h+0]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rip+fp_h+8]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rip+fp_h+16]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rip+fp_h+24]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rip+fp_h+32]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+40]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+48]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+56]
-    adcx rbp, rax
-    adox r8, rbx
-    mov eax, 0
-    adcx r8, rax
-    mov rdx, [rsp+128]
-    xor eax, eax
-    mulx rbx, rax, [rsp+0]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rsp+8]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rsp+16]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rsp+24]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rsp+32]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rsp+40]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rsp+48]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+56]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+64]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+72]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rsp+80]
-    adcx r8, rax
-    adox r9, rbx
-    mov eax, 0
-    adcx r9, rax
-    mov rdx, r10
-    xor r10, r10
-    xor eax, eax
-    mulx rbx, rax, [rip+fp_h+0]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rip+fp_h+8]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rip+fp_h+16]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rip+fp_h+24]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+32]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+40]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+48]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rip+fp_h+56]
-    adcx r8, rax
-    adox r9, rbx
-    mov eax, 0
-    adcx r9, rax
-    mov rdx, [rsp+136]
-    xor eax, eax
-    mulx rbx, rax, [rsp+0]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rsp+8]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rsp+16]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rsp+24]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rsp+32]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rsp+40]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+48]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+56]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+64]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rsp+72]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rsp+80]
-    adcx r9, rax
-    adox r10, rbx
-    mov eax, 0
-    adcx r10, rax
-    mov rdx, r11
-    xor r11, r11
-    xor eax, eax
-    mulx rbx, rax, [rip+fp_h+0]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rip+fp_h+8]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rip+fp_h+16]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+24]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+32]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+40]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rip+fp_h+48]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rip+fp_h+56]
-    adcx r9, rax
-    adox r10, rbx
-    mov eax, 0
-    adcx r10, rax
-    mov rdx, [rsp+144]
-    xor eax, eax
-    mulx rbx, rax, [rsp+0]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rsp+8]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rsp+16]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rsp+24]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rsp+32]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+40]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+48]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+56]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rsp+64]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rsp+72]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rsp+80]
-    adcx r10, rax
-    adox r11, rbx
-    mov eax, 0
-    adcx r11, rax
-    mov rdx, r12
-    xor r12, r12
-    xor eax, eax
-    mulx rbx, rax, [rip+fp_h+0]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rip+fp_h+8]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+16]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+24]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+32]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rip+fp_h+40]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rip+fp_h+48]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rip+fp_h+56]
-    adcx r10, rax
-    adox r11, rbx
-    mov eax, 0
-    adcx r11, rax
-    mov rdx, [rsp+152]
-    xor eax, eax
-    mulx rbx, rax, [rsp+0]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rsp+8]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rsp+16]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rsp+24]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+32]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+40]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+48]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rsp+56]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rsp+64]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rsp+72]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rsp+80]
-    adcx r11, rax
-    adox r12, rbx
-    mov eax, 0
-    adcx r12, rax
-    mov rdx, r13
-    xor r13, r13
-    xor eax, eax
-    mulx rbx, rax, [rip+fp_h+0]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+8]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+16]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+24]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rip+fp_h+32]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rip+fp_h+40]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rip+fp_h+48]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rip+fp_h+56]
-    adcx r11, rax
-    adox r12, rbx
-    mov eax, 0
-    adcx r12, rax
-    mov rdx, [rsp+160]
-    xor eax, eax
-    mulx rbx, rax, [rsp+0]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rsp+8]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rsp+16]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+24]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+32]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+40]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rsp+48]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rsp+56]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rsp+64]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rsp+72]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rsp+80]
-    adcx r12, rax
-    adox r13, rbx
-    mov eax, 0
-    adcx r13, rax
-    mov rdx, r14
-    xor r14, r14
-    xor eax, eax
-    mulx rbx, rax, [rip+fp_h+0]
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+8]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+16]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rip+fp_h+24]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rip+fp_h+32]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rip+fp_h+40]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rip+fp_h+48]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rip+fp_h+56]
-    adcx r12, rax
-    adox r13, rbx
-    mov eax, 0
-    adcx r13, rax
-    mov rdx, [rsp+168]
-    xor eax, eax
-    mulx rbx, rax, [rsp+0]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rsp+8]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+16]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+24]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rsp+32]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rsp+40]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rsp+48]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rsp+56]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rsp+64]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rsp+72]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rsp+80]
-    adcx r13, rax
-    adox r14, rbx
-    mov eax, 0
-    adcx r14, rax
-    mov rdx, r15
-    xor r15, r15
-    xor eax, eax
-    mulx rbx, rax, [rip+fp_h+0]
-    mov [rsp+368], rbp
-    mov rbp, [rsp+360]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+8]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rip+fp_h+16]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rip+fp_h+24]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rip+fp_h+32]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rip+fp_h+40]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rip+fp_h+48]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rip+fp_h+56]
-    adcx r13, rax
-    adox r14, rbx
-    mov eax, 0
-    adcx r14, rax
-    mov [rsp+368], rbp
-    mov [rsp+376], rdi
-    mov rdi, [rsp+448]
-
-    // Canonicalize u < 2p; select the original on subtraction borrow.
-    mov rax, [rsp+376]
-    sub rax, [rip+p+0]
+    mov rax, [rsi+88]
     mov [rsp+264], rax
-    mov rax, [rsp+352]
-    sbb rax, [rip+p+8]
+    mov rax, [rsi+96]
     mov [rsp+272], rax
-    mov rax, [rsp+360]
-    sbb rax, [rip+p+16]
+    mov rax, [rsi+104]
     mov [rsp+280], rax
-    mov rax, [rsp+368]
-    sbb rax, [rip+p+24]
+    mov rax, [rsi+112]
     mov [rsp+288], rax
-    mov rax, r8
-    sbb rax, [rip+p+32]
+    mov rax, [rsi+120]
     mov [rsp+296], rax
-    mov rax, r9
-    sbb rax, [rip+p+40]
+    mov rax, [rsi+128]
     mov [rsp+304], rax
-    mov rax, r10
-    sbb rax, [rip+p+48]
+    mov rax, [rsi+136]
     mov [rsp+312], rax
-    mov rax, r11
-    sbb rax, [rip+p+56]
+    mov rax, [rsi+144]
     mov [rsp+320], rax
-    mov rax, r12
-    sbb rax, [rip+p+64]
+    mov rax, [rsi+152]
     mov [rsp+328], rax
-    mov rax, r13
-    sbb rax, [rip+p+72]
+    mov rax, [rsi+160]
     mov [rsp+336], rax
-    mov rax, r14
-    sbb rax, [rip+p+80]
+    mov rax, [rsi+168]
     mov [rsp+344], rax
-    mov rax, [rsp+264]
-    cmovc rax, [rsp+376]
-    mov [rsp+264], rax
-    mov rax, [rsp+272]
-    cmovc rax, [rsp+352]
-    mov [rsp+272], rax
-    mov rax, [rsp+280]
-    cmovc rax, [rsp+360]
-    mov [rsp+280], rax
-    mov rax, [rsp+288]
-    cmovc rax, [rsp+368]
-    mov [rsp+288], rax
-    mov rax, [rsp+296]
-    cmovc rax, r8
-    mov [rsp+296], rax
-    mov rax, [rsp+304]
-    cmovc rax, r9
-    mov [rsp+304], rax
-    mov rax, [rsp+312]
-    cmovc rax, r10
-    mov [rsp+312], rax
-    mov rax, [rsp+320]
-    cmovc rax, r11
-    mov [rsp+320], rax
-    mov rax, [rsp+328]
-    cmovc rax, r12
-    mov [rsp+328], rax
-    mov rax, [rsp+336]
-    cmovc rax, r13
-    mov [rsp+336], rax
-    mov rax, [rsp+344]
-    cmovc rax, r14
-    mov [rsp+344], rax
-
-    // Imaginary component; both inputs have been consumed before the store.
-    mov [rsp+448], rdi
-    mov rdx, [rsp+176]
-    xor eax, eax
-    mulx rbx, rax, [rsi+88]
-    mov [rsp+352], rax
-    mov [rsp+360], rbx
-    mulx rbx, rax, [rsi+96]
-    mov rbp, [rsp+360]
-    adox rbp, rax
-    mov [rsp+360], rbp
-    mov [rsp+368], rbx
-    mulx rbx, rax, [rsi+104]
-    mov rbp, [rsp+368]
-    adox rbp, rax
-    mov [rsp+368], rbp
-    mov r8, rbx
-    mulx rbx, rax, [rsi+112]
-    adox r8, rax
-    mov r9, rbx
-    mulx rbx, rax, [rsi+120]
-    adox r9, rax
-    mov r10, rbx
-    mulx rbx, rax, [rsi+128]
-    adox r10, rax
-    mov r11, rbx
-    mulx rbx, rax, [rsi+136]
-    adox r11, rax
-    mov r12, rbx
-    mulx rbx, rax, [rsi+144]
-    adox r12, rax
-    mov r13, rbx
-    mulx rbx, rax, [rsi+152]
-    adox r13, rax
-    mov r14, rbx
-    mulx rbx, rax, [rsi+160]
-    adox r14, rax
-    mov r15, rbx
-    mulx rbx, rax, [rsi+168]
-    adox r15, rax
-    mov rdi, rbx
-    mov eax, 0
-    adox rdi, rax
-    mov rdx, [rsp+352]
-    mov QWORD PTR [rsp+352], 0
-    xor eax, eax
-    mulx rbx, rax, [rip+fp_h+0]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rip+fp_h+8]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rip+fp_h+16]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rip+fp_h+24]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rip+fp_h+32]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rip+fp_h+40]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rip+fp_h+48]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rip+fp_h+56]
-    adcx r15, rax
-    adox rdi, rbx
-    mov eax, 0
-    adcx rdi, rax
-    mov rdx, [rsp+184]
-    xor eax, eax
-    mulx rbx, rax, [rsi+88]
-    mov rbp, [rsp+360]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+96]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rsi+104]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rsi+112]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rsi+120]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rsi+128]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rsi+136]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rsi+144]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rsi+152]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rsi+160]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rsi+168]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mov eax, 0
-    adcx rbp, rax
-    mov rdx, [rsp+360]
-    mov QWORD PTR [rsp+360], 0
-    xor eax, eax
-    mulx rbx, rax, [rip+fp_h+0]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rip+fp_h+8]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rip+fp_h+16]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rip+fp_h+24]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rip+fp_h+32]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rip+fp_h+40]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rip+fp_h+48]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rip+fp_h+56]
-    adcx rdi, rax
-    adox rbp, rbx
-    mov eax, 0
-    adcx rbp, rax
-    mov rdx, [rsp+192]
-    xor eax, eax
-    mulx rbx, rax, [rsi+88]
-    mov [rsp+352], rbp
-    mov rbp, [rsp+368]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rsi+96]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rsi+104]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rsi+112]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rsi+120]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rsi+128]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rsi+136]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rsi+144]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rsi+152]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rsi+160]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+168]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mov eax, 0
-    adcx rbp, rax
-    mov rdx, [rsp+368]
-    mov QWORD PTR [rsp+368], 0
-    xor eax, eax
-    mulx rbx, rax, [rip+fp_h+0]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rip+fp_h+8]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rip+fp_h+16]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rip+fp_h+24]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rip+fp_h+32]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rip+fp_h+40]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rip+fp_h+48]
-    adcx rdi, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+56]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mov eax, 0
-    adcx rbp, rax
-    mov rdx, [rsp+200]
-    xor eax, eax
-    mulx rbx, rax, [rsi+88]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rsi+96]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rsi+104]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rsi+112]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rsi+120]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rsi+128]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rsi+136]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rsi+144]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rsi+152]
-    adcx rdi, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+160]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+168]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mov eax, 0
-    adcx rbp, rax
-    mov rdx, r8
-    xor r8, r8
-    xor eax, eax
-    mulx rbx, rax, [rip+fp_h+0]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rip+fp_h+8]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rip+fp_h+16]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rip+fp_h+24]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rip+fp_h+32]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rip+fp_h+40]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+48]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+56]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mov eax, 0
-    adcx rbp, rax
-    mov rdx, [rsp+208]
-    xor eax, eax
-    mulx rbx, rax, [rsi+88]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rsi+96]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rsi+104]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rsi+112]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rsi+120]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rsi+128]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rsi+136]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rsi+144]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+152]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+160]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+168]
-    adcx rbp, rax
-    adox r8, rbx
-    mov eax, 0
-    adcx r8, rax
-    mov rdx, r9
-    xor r9, r9
-    xor eax, eax
-    mulx rbx, rax, [rip+fp_h+0]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rip+fp_h+8]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rip+fp_h+16]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rip+fp_h+24]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rip+fp_h+32]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+40]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+48]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+56]
-    adcx rbp, rax
-    adox r8, rbx
-    mov eax, 0
-    adcx r8, rax
-    mov rdx, [rsp+216]
-    xor eax, eax
-    mulx rbx, rax, [rsi+88]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rsi+96]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rsi+104]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rsi+112]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rsi+120]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rsi+128]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rsi+136]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+144]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+152]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+160]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rsi+168]
-    adcx r8, rax
-    adox r9, rbx
-    mov eax, 0
-    adcx r9, rax
-    mov rdx, r10
-    xor r10, r10
-    xor eax, eax
-    mulx rbx, rax, [rip+fp_h+0]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rip+fp_h+8]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rip+fp_h+16]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rip+fp_h+24]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+32]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+40]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+48]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rip+fp_h+56]
-    adcx r8, rax
-    adox r9, rbx
-    mov eax, 0
-    adcx r9, rax
-    mov rdx, [rsp+224]
-    xor eax, eax
-    mulx rbx, rax, [rsi+88]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rsi+96]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rsi+104]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rsi+112]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rsi+120]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rsi+128]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+136]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+144]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+152]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rsi+160]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rsi+168]
-    adcx r9, rax
-    adox r10, rbx
-    mov eax, 0
-    adcx r10, rax
-    mov rdx, r11
-    xor r11, r11
-    xor eax, eax
-    mulx rbx, rax, [rip+fp_h+0]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rip+fp_h+8]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rip+fp_h+16]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+24]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+32]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+40]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rip+fp_h+48]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rip+fp_h+56]
-    adcx r9, rax
-    adox r10, rbx
-    mov eax, 0
-    adcx r10, rax
-    mov rdx, [rsp+232]
-    xor eax, eax
-    mulx rbx, rax, [rsi+88]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rsi+96]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rsi+104]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rsi+112]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rsi+120]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+128]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+136]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+144]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rsi+152]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rsi+160]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rsi+168]
-    adcx r10, rax
-    adox r11, rbx
-    mov eax, 0
-    adcx r11, rax
-    mov rdx, r12
-    xor r12, r12
-    xor eax, eax
-    mulx rbx, rax, [rip+fp_h+0]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rip+fp_h+8]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+16]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+24]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+32]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rip+fp_h+40]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rip+fp_h+48]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rip+fp_h+56]
-    adcx r10, rax
-    adox r11, rbx
-    mov eax, 0
-    adcx r11, rax
-    mov rdx, [rsp+240]
-    xor eax, eax
-    mulx rbx, rax, [rsi+88]
-    adcx r13, rax
-    adox r14, rbx
-    mulx rbx, rax, [rsi+96]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rsi+104]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rsi+112]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+120]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+128]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+136]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rsi+144]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rsi+152]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rsi+160]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rsi+168]
-    adcx r11, rax
-    adox r12, rbx
-    mov eax, 0
-    adcx r12, rax
-    mov rdx, r13
-    xor r13, r13
-    xor eax, eax
-    mulx rbx, rax, [rip+fp_h+0]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+8]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+16]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+24]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rip+fp_h+32]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rip+fp_h+40]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rip+fp_h+48]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rip+fp_h+56]
-    adcx r11, rax
-    adox r12, rbx
-    mov eax, 0
-    adcx r12, rax
-    mov rdx, [rsp+248]
-    xor eax, eax
-    mulx rbx, rax, [rsi+88]
-    adcx r14, rax
-    adox r15, rbx
-    mulx rbx, rax, [rsi+96]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rsi+104]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+112]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+120]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+128]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rsi+136]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rsi+144]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rsi+152]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rsi+160]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rsi+168]
-    adcx r12, rax
-    adox r13, rbx
-    mov eax, 0
-    adcx r13, rax
-    mov rdx, r14
-    xor r14, r14
-    xor eax, eax
-    mulx rbx, rax, [rip+fp_h+0]
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+8]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+16]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rip+fp_h+24]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rip+fp_h+32]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rip+fp_h+40]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rip+fp_h+48]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rip+fp_h+56]
-    adcx r12, rax
-    adox r13, rbx
-    mov eax, 0
-    adcx r13, rax
-    mov rdx, [rsp+256]
-    xor eax, eax
-    mulx rbx, rax, [rsi+88]
-    adcx r15, rax
-    adox rdi, rbx
-    mulx rbx, rax, [rsi+96]
-    adcx rdi, rax
-    mov [rsp+368], rbp
-    mov rbp, [rsp+352]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+104]
-    adcx rbp, rax
-    mov [rsp+352], rbp
-    mov rbp, [rsp+360]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+112]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rsi+120]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rsi+128]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rsi+136]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rsi+144]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rsi+152]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rsi+160]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rsi+168]
-    adcx r13, rax
-    adox r14, rbx
-    mov eax, 0
-    adcx r14, rax
-    mov rdx, r15
-    xor r15, r15
-    xor eax, eax
-    mulx rbx, rax, [rip+fp_h+0]
-    mov [rsp+368], rbp
-    mov rbp, [rsp+360]
-    adcx rbp, rax
-    mov [rsp+360], rbp
-    mov rbp, [rsp+368]
-    adox rbp, rbx
-    mulx rbx, rax, [rip+fp_h+8]
-    adcx rbp, rax
-    adox r8, rbx
-    mulx rbx, rax, [rip+fp_h+16]
-    adcx r8, rax
-    adox r9, rbx
-    mulx rbx, rax, [rip+fp_h+24]
-    adcx r9, rax
-    adox r10, rbx
-    mulx rbx, rax, [rip+fp_h+32]
-    adcx r10, rax
-    adox r11, rbx
-    mulx rbx, rax, [rip+fp_h+40]
-    adcx r11, rax
-    adox r12, rbx
-    mulx rbx, rax, [rip+fp_h+48]
-    adcx r12, rax
-    adox r13, rbx
-    mulx rbx, rax, [rip+fp_h+56]
-    adcx r13, rax
-    adox r14, rbx
-    mov eax, 0
-    adcx r14, rax
-    mov [rsp+368], rbp
-    mov [rsp+376], rdi
-    mov rdi, [rsp+448]
-
-    // Canonicalize u < 2p; select the original on subtraction borrow.
-    mov rax, [rsp+376]
-    sub rax, [rip+p+0]
-    mov [rdi+88], rax
-    mov rax, [rsp+352]
-    sbb rax, [rip+p+8]
-    mov [rdi+96], rax
-    mov rax, [rsp+360]
-    sbb rax, [rip+p+16]
-    mov [rdi+104], rax
-    mov rax, [rsp+368]
-    sbb rax, [rip+p+24]
-    mov [rdi+112], rax
-    mov rax, r8
-    sbb rax, [rip+p+32]
-    mov [rdi+120], rax
-    mov rax, r9
-    sbb rax, [rip+p+40]
-    mov [rdi+128], rax
-    mov rax, r10
-    sbb rax, [rip+p+48]
-    mov [rdi+136], rax
-    mov rax, r11
-    sbb rax, [rip+p+56]
-    mov [rdi+144], rax
-    mov rax, r12
-    sbb rax, [rip+p+64]
-    mov [rdi+152], rax
-    mov rax, r13
-    sbb rax, [rip+p+72]
-    mov [rdi+160], rax
-    mov rax, r14
-    sbb rax, [rip+p+80]
-    mov [rdi+168], rax
-    mov rax, [rdi+88]
-    cmovc rax, [rsp+376]
-    mov [rdi+88], rax
-    mov rax, [rdi+96]
-    cmovc rax, [rsp+352]
-    mov [rdi+96], rax
-    mov rax, [rdi+104]
-    cmovc rax, [rsp+360]
-    mov [rdi+104], rax
-    mov rax, [rdi+112]
-    cmovc rax, [rsp+368]
-    mov [rdi+112], rax
-    mov rax, [rdi+120]
-    cmovc rax, r8
-    mov [rdi+120], rax
-    mov rax, [rdi+128]
-    cmovc rax, r9
-    mov [rdi+128], rax
-    mov rax, [rdi+136]
-    cmovc rax, r10
-    mov [rdi+136], rax
-    mov rax, [rdi+144]
-    cmovc rax, r11
-    mov [rdi+144], rax
-    mov rax, [rdi+152]
-    cmovc rax, r12
-    mov [rdi+152], rax
-    mov rax, [rdi+160]
-    cmovc rax, r13
-    mov [rdi+160], rax
-    mov rax, [rdi+168]
-    cmovc rax, r14
-    mov [rdi+168], rax
-    mov rax, [rsp+264]
-    mov [rdi+0], rax
-    mov rax, [rsp+272]
-    mov [rdi+8], rax
-    mov rax, [rsp+280]
-    mov [rdi+16], rax
-    mov rax, [rsp+288]
-    mov [rdi+24], rax
-    mov rax, [rsp+296]
-    mov [rdi+32], rax
-    mov rax, [rsp+304]
-    mov [rdi+40], rax
-    mov rax, [rsp+312]
-    mov [rdi+48], rax
-    mov rax, [rsp+320]
-    mov [rdi+56], rax
-    mov rax, [rsp+328]
-    mov [rdi+64], rax
-    mov rax, [rsp+336]
-    mov [rdi+72], rax
-    mov rax, [rsp+344]
-    mov [rdi+80], rax
-    add rsp, 464
+    // Re=(a0+a1)*(a0-a1+p)/R; Im=(2*a0)*a1/R, both canonical.
+    mov rsi, rsp
+    lea rdx, [rsp+88]
+    call fp2_product
+    lea rdi, [rbx+88]
+    lea rsi, [rsp+176]
+    lea rdx, [rsp+264]
+    call fp2_product
+    add rsp, 360
     .cfi_def_cfa_offset 56
     pop r15
     .cfi_restore r15
@@ -4914,5 +3097,969 @@ fp2_sqr:
     ret
     .cfi_endproc
 .size fp2_sqr, .-fp2_sqr
+
+    // Internal Montgomery product: inputs < 2p, output < p.
+.hidden fp2_product
+
+.p2align 4
+.globl fp2_product
+.type fp2_product, @function
+fp2_product:
+    .cfi_startproc
+    push rbx
+    .cfi_def_cfa_offset 16
+    .cfi_offset rbx, -16
+    push rbp
+    .cfi_def_cfa_offset 24
+    .cfi_offset rbp, -24
+    push r12
+    .cfi_def_cfa_offset 32
+    .cfi_offset r12, -32
+    push r13
+    .cfi_def_cfa_offset 40
+    .cfi_offset r13, -40
+    push r14
+    .cfi_def_cfa_offset 48
+    .cfi_offset r14, -48
+    push r15
+    .cfi_def_cfa_offset 56
+    .cfi_offset r15, -56
+    sub rsp, 112
+    .cfi_def_cfa_offset 168
+    mov rcx, rdx
+    mov [rsp+96], rdi
+    mov rdx, [rcx+0]
+    xor eax, eax
+    mulx rbx, rax, [rsi+0]
+    mov [rsp+0], rax
+    mov [rsp+8], rbx
+    mulx rbx, rax, [rsi+8]
+    mov rbp, [rsp+8]
+    adox rbp, rax
+    mov [rsp+8], rbp
+    mov [rsp+16], rbx
+    mulx rbx, rax, [rsi+16]
+    mov rbp, [rsp+16]
+    adox rbp, rax
+    mov [rsp+16], rbp
+    mov r8, rbx
+    mulx rbx, rax, [rsi+24]
+    adox r8, rax
+    mov r9, rbx
+    mulx rbx, rax, [rsi+32]
+    adox r9, rax
+    mov r10, rbx
+    mulx rbx, rax, [rsi+40]
+    adox r10, rax
+    mov r11, rbx
+    mulx rbx, rax, [rsi+48]
+    adox r11, rax
+    mov r12, rbx
+    mulx rbx, rax, [rsi+56]
+    adox r12, rax
+    mov r13, rbx
+    mulx rbx, rax, [rsi+64]
+    adox r13, rax
+    mov r14, rbx
+    mulx rbx, rax, [rsi+72]
+    adox r14, rax
+    mov r15, rbx
+    mulx rbx, rax, [rsi+80]
+    adox r15, rax
+    mov rdi, rbx
+    mov eax, 0
+    adox rdi, rax
+    mov rdx, [rsp+0]
+    mov QWORD PTR [rsp+0], 0
+    xor eax, eax
+    mulx rbx, rax, [rip+fp_h+0]
+    adcx r8, rax
+    adox r9, rbx
+    mulx rbx, rax, [rip+fp_h+8]
+    adcx r9, rax
+    adox r10, rbx
+    mulx rbx, rax, [rip+fp_h+16]
+    adcx r10, rax
+    adox r11, rbx
+    mulx rbx, rax, [rip+fp_h+24]
+    adcx r11, rax
+    adox r12, rbx
+    mulx rbx, rax, [rip+fp_h+32]
+    adcx r12, rax
+    adox r13, rbx
+    mulx rbx, rax, [rip+fp_h+40]
+    adcx r13, rax
+    adox r14, rbx
+    mulx rbx, rax, [rip+fp_h+48]
+    adcx r14, rax
+    adox r15, rbx
+    mulx rbx, rax, [rip+fp_h+56]
+    adcx r15, rax
+    adox rdi, rbx
+    mov eax, 0
+    adcx rdi, rax
+    mov rdx, [rcx+8]
+    xor eax, eax
+    mulx rbx, rax, [rsi+0]
+    mov rbp, [rsp+8]
+    adcx rbp, rax
+    mov [rsp+8], rbp
+    mov rbp, [rsp+16]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+8]
+    adcx rbp, rax
+    adox r8, rbx
+    mulx rbx, rax, [rsi+16]
+    adcx r8, rax
+    adox r9, rbx
+    mulx rbx, rax, [rsi+24]
+    adcx r9, rax
+    adox r10, rbx
+    mulx rbx, rax, [rsi+32]
+    adcx r10, rax
+    adox r11, rbx
+    mulx rbx, rax, [rsi+40]
+    adcx r11, rax
+    adox r12, rbx
+    mulx rbx, rax, [rsi+48]
+    adcx r12, rax
+    adox r13, rbx
+    mulx rbx, rax, [rsi+56]
+    adcx r13, rax
+    adox r14, rbx
+    mulx rbx, rax, [rsi+64]
+    adcx r14, rax
+    adox r15, rbx
+    mulx rbx, rax, [rsi+72]
+    adcx r15, rax
+    adox rdi, rbx
+    mulx rbx, rax, [rsi+80]
+    adcx rdi, rax
+    mov [rsp+16], rbp
+    mov rbp, [rsp+0]
+    adox rbp, rbx
+    mov eax, 0
+    adcx rbp, rax
+    mov rdx, [rsp+8]
+    mov QWORD PTR [rsp+8], 0
+    xor eax, eax
+    mulx rbx, rax, [rip+fp_h+0]
+    adcx r9, rax
+    adox r10, rbx
+    mulx rbx, rax, [rip+fp_h+8]
+    adcx r10, rax
+    adox r11, rbx
+    mulx rbx, rax, [rip+fp_h+16]
+    adcx r11, rax
+    adox r12, rbx
+    mulx rbx, rax, [rip+fp_h+24]
+    adcx r12, rax
+    adox r13, rbx
+    mulx rbx, rax, [rip+fp_h+32]
+    adcx r13, rax
+    adox r14, rbx
+    mulx rbx, rax, [rip+fp_h+40]
+    adcx r14, rax
+    adox r15, rbx
+    mulx rbx, rax, [rip+fp_h+48]
+    adcx r15, rax
+    adox rdi, rbx
+    mulx rbx, rax, [rip+fp_h+56]
+    adcx rdi, rax
+    adox rbp, rbx
+    mov eax, 0
+    adcx rbp, rax
+    mov rdx, [rcx+16]
+    xor eax, eax
+    mulx rbx, rax, [rsi+0]
+    mov [rsp+0], rbp
+    mov rbp, [rsp+16]
+    adcx rbp, rax
+    adox r8, rbx
+    mulx rbx, rax, [rsi+8]
+    adcx r8, rax
+    adox r9, rbx
+    mulx rbx, rax, [rsi+16]
+    adcx r9, rax
+    adox r10, rbx
+    mulx rbx, rax, [rsi+24]
+    adcx r10, rax
+    adox r11, rbx
+    mulx rbx, rax, [rsi+32]
+    adcx r11, rax
+    adox r12, rbx
+    mulx rbx, rax, [rsi+40]
+    adcx r12, rax
+    adox r13, rbx
+    mulx rbx, rax, [rsi+48]
+    adcx r13, rax
+    adox r14, rbx
+    mulx rbx, rax, [rsi+56]
+    adcx r14, rax
+    adox r15, rbx
+    mulx rbx, rax, [rsi+64]
+    adcx r15, rax
+    adox rdi, rbx
+    mulx rbx, rax, [rsi+72]
+    adcx rdi, rax
+    mov [rsp+16], rbp
+    mov rbp, [rsp+0]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+80]
+    adcx rbp, rax
+    mov [rsp+0], rbp
+    mov rbp, [rsp+8]
+    adox rbp, rbx
+    mov eax, 0
+    adcx rbp, rax
+    mov rdx, [rsp+16]
+    mov QWORD PTR [rsp+16], 0
+    xor eax, eax
+    mulx rbx, rax, [rip+fp_h+0]
+    adcx r10, rax
+    adox r11, rbx
+    mulx rbx, rax, [rip+fp_h+8]
+    adcx r11, rax
+    adox r12, rbx
+    mulx rbx, rax, [rip+fp_h+16]
+    adcx r12, rax
+    adox r13, rbx
+    mulx rbx, rax, [rip+fp_h+24]
+    adcx r13, rax
+    adox r14, rbx
+    mulx rbx, rax, [rip+fp_h+32]
+    adcx r14, rax
+    adox r15, rbx
+    mulx rbx, rax, [rip+fp_h+40]
+    adcx r15, rax
+    adox rdi, rbx
+    mulx rbx, rax, [rip+fp_h+48]
+    adcx rdi, rax
+    mov [rsp+8], rbp
+    mov rbp, [rsp+0]
+    adox rbp, rbx
+    mulx rbx, rax, [rip+fp_h+56]
+    adcx rbp, rax
+    mov [rsp+0], rbp
+    mov rbp, [rsp+8]
+    adox rbp, rbx
+    mov eax, 0
+    adcx rbp, rax
+    mov rdx, [rcx+24]
+    xor eax, eax
+    mulx rbx, rax, [rsi+0]
+    adcx r8, rax
+    adox r9, rbx
+    mulx rbx, rax, [rsi+8]
+    adcx r9, rax
+    adox r10, rbx
+    mulx rbx, rax, [rsi+16]
+    adcx r10, rax
+    adox r11, rbx
+    mulx rbx, rax, [rsi+24]
+    adcx r11, rax
+    adox r12, rbx
+    mulx rbx, rax, [rsi+32]
+    adcx r12, rax
+    adox r13, rbx
+    mulx rbx, rax, [rsi+40]
+    adcx r13, rax
+    adox r14, rbx
+    mulx rbx, rax, [rsi+48]
+    adcx r14, rax
+    adox r15, rbx
+    mulx rbx, rax, [rsi+56]
+    adcx r15, rax
+    adox rdi, rbx
+    mulx rbx, rax, [rsi+64]
+    adcx rdi, rax
+    mov [rsp+8], rbp
+    mov rbp, [rsp+0]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+72]
+    adcx rbp, rax
+    mov [rsp+0], rbp
+    mov rbp, [rsp+8]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+80]
+    adcx rbp, rax
+    mov [rsp+8], rbp
+    mov rbp, [rsp+16]
+    adox rbp, rbx
+    mov eax, 0
+    adcx rbp, rax
+    mov rdx, r8
+    xor r8, r8
+    xor eax, eax
+    mulx rbx, rax, [rip+fp_h+0]
+    adcx r11, rax
+    adox r12, rbx
+    mulx rbx, rax, [rip+fp_h+8]
+    adcx r12, rax
+    adox r13, rbx
+    mulx rbx, rax, [rip+fp_h+16]
+    adcx r13, rax
+    adox r14, rbx
+    mulx rbx, rax, [rip+fp_h+24]
+    adcx r14, rax
+    adox r15, rbx
+    mulx rbx, rax, [rip+fp_h+32]
+    adcx r15, rax
+    adox rdi, rbx
+    mulx rbx, rax, [rip+fp_h+40]
+    adcx rdi, rax
+    mov [rsp+16], rbp
+    mov rbp, [rsp+0]
+    adox rbp, rbx
+    mulx rbx, rax, [rip+fp_h+48]
+    adcx rbp, rax
+    mov [rsp+0], rbp
+    mov rbp, [rsp+8]
+    adox rbp, rbx
+    mulx rbx, rax, [rip+fp_h+56]
+    adcx rbp, rax
+    mov [rsp+8], rbp
+    mov rbp, [rsp+16]
+    adox rbp, rbx
+    mov eax, 0
+    adcx rbp, rax
+    mov rdx, [rcx+32]
+    xor eax, eax
+    mulx rbx, rax, [rsi+0]
+    adcx r9, rax
+    adox r10, rbx
+    mulx rbx, rax, [rsi+8]
+    adcx r10, rax
+    adox r11, rbx
+    mulx rbx, rax, [rsi+16]
+    adcx r11, rax
+    adox r12, rbx
+    mulx rbx, rax, [rsi+24]
+    adcx r12, rax
+    adox r13, rbx
+    mulx rbx, rax, [rsi+32]
+    adcx r13, rax
+    adox r14, rbx
+    mulx rbx, rax, [rsi+40]
+    adcx r14, rax
+    adox r15, rbx
+    mulx rbx, rax, [rsi+48]
+    adcx r15, rax
+    adox rdi, rbx
+    mulx rbx, rax, [rsi+56]
+    adcx rdi, rax
+    mov [rsp+16], rbp
+    mov rbp, [rsp+0]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+64]
+    adcx rbp, rax
+    mov [rsp+0], rbp
+    mov rbp, [rsp+8]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+72]
+    adcx rbp, rax
+    mov [rsp+8], rbp
+    mov rbp, [rsp+16]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+80]
+    adcx rbp, rax
+    adox r8, rbx
+    mov eax, 0
+    adcx r8, rax
+    mov rdx, r9
+    xor r9, r9
+    xor eax, eax
+    mulx rbx, rax, [rip+fp_h+0]
+    adcx r12, rax
+    adox r13, rbx
+    mulx rbx, rax, [rip+fp_h+8]
+    adcx r13, rax
+    adox r14, rbx
+    mulx rbx, rax, [rip+fp_h+16]
+    adcx r14, rax
+    adox r15, rbx
+    mulx rbx, rax, [rip+fp_h+24]
+    adcx r15, rax
+    adox rdi, rbx
+    mulx rbx, rax, [rip+fp_h+32]
+    adcx rdi, rax
+    mov [rsp+16], rbp
+    mov rbp, [rsp+0]
+    adox rbp, rbx
+    mulx rbx, rax, [rip+fp_h+40]
+    adcx rbp, rax
+    mov [rsp+0], rbp
+    mov rbp, [rsp+8]
+    adox rbp, rbx
+    mulx rbx, rax, [rip+fp_h+48]
+    adcx rbp, rax
+    mov [rsp+8], rbp
+    mov rbp, [rsp+16]
+    adox rbp, rbx
+    mulx rbx, rax, [rip+fp_h+56]
+    adcx rbp, rax
+    adox r8, rbx
+    mov eax, 0
+    adcx r8, rax
+    mov rdx, [rcx+40]
+    xor eax, eax
+    mulx rbx, rax, [rsi+0]
+    adcx r10, rax
+    adox r11, rbx
+    mulx rbx, rax, [rsi+8]
+    adcx r11, rax
+    adox r12, rbx
+    mulx rbx, rax, [rsi+16]
+    adcx r12, rax
+    adox r13, rbx
+    mulx rbx, rax, [rsi+24]
+    adcx r13, rax
+    adox r14, rbx
+    mulx rbx, rax, [rsi+32]
+    adcx r14, rax
+    adox r15, rbx
+    mulx rbx, rax, [rsi+40]
+    adcx r15, rax
+    adox rdi, rbx
+    mulx rbx, rax, [rsi+48]
+    adcx rdi, rax
+    mov [rsp+16], rbp
+    mov rbp, [rsp+0]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+56]
+    adcx rbp, rax
+    mov [rsp+0], rbp
+    mov rbp, [rsp+8]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+64]
+    adcx rbp, rax
+    mov [rsp+8], rbp
+    mov rbp, [rsp+16]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+72]
+    adcx rbp, rax
+    adox r8, rbx
+    mulx rbx, rax, [rsi+80]
+    adcx r8, rax
+    adox r9, rbx
+    mov eax, 0
+    adcx r9, rax
+    mov rdx, r10
+    xor r10, r10
+    xor eax, eax
+    mulx rbx, rax, [rip+fp_h+0]
+    adcx r13, rax
+    adox r14, rbx
+    mulx rbx, rax, [rip+fp_h+8]
+    adcx r14, rax
+    adox r15, rbx
+    mulx rbx, rax, [rip+fp_h+16]
+    adcx r15, rax
+    adox rdi, rbx
+    mulx rbx, rax, [rip+fp_h+24]
+    adcx rdi, rax
+    mov [rsp+16], rbp
+    mov rbp, [rsp+0]
+    adox rbp, rbx
+    mulx rbx, rax, [rip+fp_h+32]
+    adcx rbp, rax
+    mov [rsp+0], rbp
+    mov rbp, [rsp+8]
+    adox rbp, rbx
+    mulx rbx, rax, [rip+fp_h+40]
+    adcx rbp, rax
+    mov [rsp+8], rbp
+    mov rbp, [rsp+16]
+    adox rbp, rbx
+    mulx rbx, rax, [rip+fp_h+48]
+    adcx rbp, rax
+    adox r8, rbx
+    mulx rbx, rax, [rip+fp_h+56]
+    adcx r8, rax
+    adox r9, rbx
+    mov eax, 0
+    adcx r9, rax
+    mov rdx, [rcx+48]
+    xor eax, eax
+    mulx rbx, rax, [rsi+0]
+    adcx r11, rax
+    adox r12, rbx
+    mulx rbx, rax, [rsi+8]
+    adcx r12, rax
+    adox r13, rbx
+    mulx rbx, rax, [rsi+16]
+    adcx r13, rax
+    adox r14, rbx
+    mulx rbx, rax, [rsi+24]
+    adcx r14, rax
+    adox r15, rbx
+    mulx rbx, rax, [rsi+32]
+    adcx r15, rax
+    adox rdi, rbx
+    mulx rbx, rax, [rsi+40]
+    adcx rdi, rax
+    mov [rsp+16], rbp
+    mov rbp, [rsp+0]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+48]
+    adcx rbp, rax
+    mov [rsp+0], rbp
+    mov rbp, [rsp+8]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+56]
+    adcx rbp, rax
+    mov [rsp+8], rbp
+    mov rbp, [rsp+16]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+64]
+    adcx rbp, rax
+    adox r8, rbx
+    mulx rbx, rax, [rsi+72]
+    adcx r8, rax
+    adox r9, rbx
+    mulx rbx, rax, [rsi+80]
+    adcx r9, rax
+    adox r10, rbx
+    mov eax, 0
+    adcx r10, rax
+    mov rdx, r11
+    xor r11, r11
+    xor eax, eax
+    mulx rbx, rax, [rip+fp_h+0]
+    adcx r14, rax
+    adox r15, rbx
+    mulx rbx, rax, [rip+fp_h+8]
+    adcx r15, rax
+    adox rdi, rbx
+    mulx rbx, rax, [rip+fp_h+16]
+    adcx rdi, rax
+    mov [rsp+16], rbp
+    mov rbp, [rsp+0]
+    adox rbp, rbx
+    mulx rbx, rax, [rip+fp_h+24]
+    adcx rbp, rax
+    mov [rsp+0], rbp
+    mov rbp, [rsp+8]
+    adox rbp, rbx
+    mulx rbx, rax, [rip+fp_h+32]
+    adcx rbp, rax
+    mov [rsp+8], rbp
+    mov rbp, [rsp+16]
+    adox rbp, rbx
+    mulx rbx, rax, [rip+fp_h+40]
+    adcx rbp, rax
+    adox r8, rbx
+    mulx rbx, rax, [rip+fp_h+48]
+    adcx r8, rax
+    adox r9, rbx
+    mulx rbx, rax, [rip+fp_h+56]
+    adcx r9, rax
+    adox r10, rbx
+    mov eax, 0
+    adcx r10, rax
+    mov rdx, [rcx+56]
+    xor eax, eax
+    mulx rbx, rax, [rsi+0]
+    adcx r12, rax
+    adox r13, rbx
+    mulx rbx, rax, [rsi+8]
+    adcx r13, rax
+    adox r14, rbx
+    mulx rbx, rax, [rsi+16]
+    adcx r14, rax
+    adox r15, rbx
+    mulx rbx, rax, [rsi+24]
+    adcx r15, rax
+    adox rdi, rbx
+    mulx rbx, rax, [rsi+32]
+    adcx rdi, rax
+    mov [rsp+16], rbp
+    mov rbp, [rsp+0]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+40]
+    adcx rbp, rax
+    mov [rsp+0], rbp
+    mov rbp, [rsp+8]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+48]
+    adcx rbp, rax
+    mov [rsp+8], rbp
+    mov rbp, [rsp+16]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+56]
+    adcx rbp, rax
+    adox r8, rbx
+    mulx rbx, rax, [rsi+64]
+    adcx r8, rax
+    adox r9, rbx
+    mulx rbx, rax, [rsi+72]
+    adcx r9, rax
+    adox r10, rbx
+    mulx rbx, rax, [rsi+80]
+    adcx r10, rax
+    adox r11, rbx
+    mov eax, 0
+    adcx r11, rax
+    mov rdx, r12
+    xor r12, r12
+    xor eax, eax
+    mulx rbx, rax, [rip+fp_h+0]
+    adcx r15, rax
+    adox rdi, rbx
+    mulx rbx, rax, [rip+fp_h+8]
+    adcx rdi, rax
+    mov [rsp+16], rbp
+    mov rbp, [rsp+0]
+    adox rbp, rbx
+    mulx rbx, rax, [rip+fp_h+16]
+    adcx rbp, rax
+    mov [rsp+0], rbp
+    mov rbp, [rsp+8]
+    adox rbp, rbx
+    mulx rbx, rax, [rip+fp_h+24]
+    adcx rbp, rax
+    mov [rsp+8], rbp
+    mov rbp, [rsp+16]
+    adox rbp, rbx
+    mulx rbx, rax, [rip+fp_h+32]
+    adcx rbp, rax
+    adox r8, rbx
+    mulx rbx, rax, [rip+fp_h+40]
+    adcx r8, rax
+    adox r9, rbx
+    mulx rbx, rax, [rip+fp_h+48]
+    adcx r9, rax
+    adox r10, rbx
+    mulx rbx, rax, [rip+fp_h+56]
+    adcx r10, rax
+    adox r11, rbx
+    mov eax, 0
+    adcx r11, rax
+    mov rdx, [rcx+64]
+    xor eax, eax
+    mulx rbx, rax, [rsi+0]
+    adcx r13, rax
+    adox r14, rbx
+    mulx rbx, rax, [rsi+8]
+    adcx r14, rax
+    adox r15, rbx
+    mulx rbx, rax, [rsi+16]
+    adcx r15, rax
+    adox rdi, rbx
+    mulx rbx, rax, [rsi+24]
+    adcx rdi, rax
+    mov [rsp+16], rbp
+    mov rbp, [rsp+0]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+32]
+    adcx rbp, rax
+    mov [rsp+0], rbp
+    mov rbp, [rsp+8]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+40]
+    adcx rbp, rax
+    mov [rsp+8], rbp
+    mov rbp, [rsp+16]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+48]
+    adcx rbp, rax
+    adox r8, rbx
+    mulx rbx, rax, [rsi+56]
+    adcx r8, rax
+    adox r9, rbx
+    mulx rbx, rax, [rsi+64]
+    adcx r9, rax
+    adox r10, rbx
+    mulx rbx, rax, [rsi+72]
+    adcx r10, rax
+    adox r11, rbx
+    mulx rbx, rax, [rsi+80]
+    adcx r11, rax
+    adox r12, rbx
+    mov eax, 0
+    adcx r12, rax
+    mov rdx, r13
+    xor r13, r13
+    xor eax, eax
+    mulx rbx, rax, [rip+fp_h+0]
+    adcx rdi, rax
+    mov [rsp+16], rbp
+    mov rbp, [rsp+0]
+    adox rbp, rbx
+    mulx rbx, rax, [rip+fp_h+8]
+    adcx rbp, rax
+    mov [rsp+0], rbp
+    mov rbp, [rsp+8]
+    adox rbp, rbx
+    mulx rbx, rax, [rip+fp_h+16]
+    adcx rbp, rax
+    mov [rsp+8], rbp
+    mov rbp, [rsp+16]
+    adox rbp, rbx
+    mulx rbx, rax, [rip+fp_h+24]
+    adcx rbp, rax
+    adox r8, rbx
+    mulx rbx, rax, [rip+fp_h+32]
+    adcx r8, rax
+    adox r9, rbx
+    mulx rbx, rax, [rip+fp_h+40]
+    adcx r9, rax
+    adox r10, rbx
+    mulx rbx, rax, [rip+fp_h+48]
+    adcx r10, rax
+    adox r11, rbx
+    mulx rbx, rax, [rip+fp_h+56]
+    adcx r11, rax
+    adox r12, rbx
+    mov eax, 0
+    adcx r12, rax
+    mov rdx, [rcx+72]
+    xor eax, eax
+    mulx rbx, rax, [rsi+0]
+    adcx r14, rax
+    adox r15, rbx
+    mulx rbx, rax, [rsi+8]
+    adcx r15, rax
+    adox rdi, rbx
+    mulx rbx, rax, [rsi+16]
+    adcx rdi, rax
+    mov [rsp+16], rbp
+    mov rbp, [rsp+0]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+24]
+    adcx rbp, rax
+    mov [rsp+0], rbp
+    mov rbp, [rsp+8]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+32]
+    adcx rbp, rax
+    mov [rsp+8], rbp
+    mov rbp, [rsp+16]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+40]
+    adcx rbp, rax
+    adox r8, rbx
+    mulx rbx, rax, [rsi+48]
+    adcx r8, rax
+    adox r9, rbx
+    mulx rbx, rax, [rsi+56]
+    adcx r9, rax
+    adox r10, rbx
+    mulx rbx, rax, [rsi+64]
+    adcx r10, rax
+    adox r11, rbx
+    mulx rbx, rax, [rsi+72]
+    adcx r11, rax
+    adox r12, rbx
+    mulx rbx, rax, [rsi+80]
+    adcx r12, rax
+    adox r13, rbx
+    mov eax, 0
+    adcx r13, rax
+    mov rdx, r14
+    xor r14, r14
+    xor eax, eax
+    mulx rbx, rax, [rip+fp_h+0]
+    mov [rsp+16], rbp
+    mov rbp, [rsp+0]
+    adcx rbp, rax
+    mov [rsp+0], rbp
+    mov rbp, [rsp+8]
+    adox rbp, rbx
+    mulx rbx, rax, [rip+fp_h+8]
+    adcx rbp, rax
+    mov [rsp+8], rbp
+    mov rbp, [rsp+16]
+    adox rbp, rbx
+    mulx rbx, rax, [rip+fp_h+16]
+    adcx rbp, rax
+    adox r8, rbx
+    mulx rbx, rax, [rip+fp_h+24]
+    adcx r8, rax
+    adox r9, rbx
+    mulx rbx, rax, [rip+fp_h+32]
+    adcx r9, rax
+    adox r10, rbx
+    mulx rbx, rax, [rip+fp_h+40]
+    adcx r10, rax
+    adox r11, rbx
+    mulx rbx, rax, [rip+fp_h+48]
+    adcx r11, rax
+    adox r12, rbx
+    mulx rbx, rax, [rip+fp_h+56]
+    adcx r12, rax
+    adox r13, rbx
+    mov eax, 0
+    adcx r13, rax
+    mov rdx, [rcx+80]
+    xor eax, eax
+    mulx rbx, rax, [rsi+0]
+    adcx r15, rax
+    adox rdi, rbx
+    mulx rbx, rax, [rsi+8]
+    adcx rdi, rax
+    mov [rsp+16], rbp
+    mov rbp, [rsp+0]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+16]
+    adcx rbp, rax
+    mov [rsp+0], rbp
+    mov rbp, [rsp+8]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+24]
+    adcx rbp, rax
+    mov [rsp+8], rbp
+    mov rbp, [rsp+16]
+    adox rbp, rbx
+    mulx rbx, rax, [rsi+32]
+    adcx rbp, rax
+    adox r8, rbx
+    mulx rbx, rax, [rsi+40]
+    adcx r8, rax
+    adox r9, rbx
+    mulx rbx, rax, [rsi+48]
+    adcx r9, rax
+    adox r10, rbx
+    mulx rbx, rax, [rsi+56]
+    adcx r10, rax
+    adox r11, rbx
+    mulx rbx, rax, [rsi+64]
+    adcx r11, rax
+    adox r12, rbx
+    mulx rbx, rax, [rsi+72]
+    adcx r12, rax
+    adox r13, rbx
+    mulx rbx, rax, [rsi+80]
+    adcx r13, rax
+    adox r14, rbx
+    mov eax, 0
+    adcx r14, rax
+    mov rdx, r15
+    xor r15, r15
+    xor eax, eax
+    mulx rbx, rax, [rip+fp_h+0]
+    mov [rsp+16], rbp
+    mov rbp, [rsp+8]
+    adcx rbp, rax
+    mov [rsp+8], rbp
+    mov rbp, [rsp+16]
+    adox rbp, rbx
+    mulx rbx, rax, [rip+fp_h+8]
+    adcx rbp, rax
+    adox r8, rbx
+    mulx rbx, rax, [rip+fp_h+16]
+    adcx r8, rax
+    adox r9, rbx
+    mulx rbx, rax, [rip+fp_h+24]
+    adcx r9, rax
+    adox r10, rbx
+    mulx rbx, rax, [rip+fp_h+32]
+    adcx r10, rax
+    adox r11, rbx
+    mulx rbx, rax, [rip+fp_h+40]
+    adcx r11, rax
+    adox r12, rbx
+    mulx rbx, rax, [rip+fp_h+48]
+    adcx r12, rax
+    adox r13, rbx
+    mulx rbx, rax, [rip+fp_h+56]
+    adcx r13, rax
+    adox r14, rbx
+    mov eax, 0
+    adcx r14, rax
+    mov [rsp+16], rbp
+    mov [rsp+24], rdi
+    mov rdi, [rsp+96]
+
+    // Canonicalize u < 2p; select the original on subtraction borrow.
+    mov rax, [rsp+24]
+    sub rax, [rip+p+0]
+    mov [rdi+0], rax
+    mov rax, [rsp+0]
+    sbb rax, [rip+p+8]
+    mov [rdi+8], rax
+    mov rax, [rsp+8]
+    sbb rax, [rip+p+16]
+    mov [rdi+16], rax
+    mov rax, [rsp+16]
+    sbb rax, [rip+p+24]
+    mov [rdi+24], rax
+    mov rax, r8
+    sbb rax, [rip+p+32]
+    mov [rdi+32], rax
+    mov rax, r9
+    sbb rax, [rip+p+40]
+    mov [rdi+40], rax
+    mov rax, r10
+    sbb rax, [rip+p+48]
+    mov [rdi+48], rax
+    mov rax, r11
+    sbb rax, [rip+p+56]
+    mov [rdi+56], rax
+    mov rax, r12
+    sbb rax, [rip+p+64]
+    mov [rdi+64], rax
+    mov rax, r13
+    sbb rax, [rip+p+72]
+    mov [rdi+72], rax
+    mov rax, r14
+    sbb rax, [rip+p+80]
+    mov [rdi+80], rax
+    mov rax, [rdi+0]
+    cmovc rax, [rsp+24]
+    mov [rdi+0], rax
+    mov rax, [rdi+8]
+    cmovc rax, [rsp+0]
+    mov [rdi+8], rax
+    mov rax, [rdi+16]
+    cmovc rax, [rsp+8]
+    mov [rdi+16], rax
+    mov rax, [rdi+24]
+    cmovc rax, [rsp+16]
+    mov [rdi+24], rax
+    mov rax, [rdi+32]
+    cmovc rax, r8
+    mov [rdi+32], rax
+    mov rax, [rdi+40]
+    cmovc rax, r9
+    mov [rdi+40], rax
+    mov rax, [rdi+48]
+    cmovc rax, r10
+    mov [rdi+48], rax
+    mov rax, [rdi+56]
+    cmovc rax, r11
+    mov [rdi+56], rax
+    mov rax, [rdi+64]
+    cmovc rax, r12
+    mov [rdi+64], rax
+    mov rax, [rdi+72]
+    cmovc rax, r13
+    mov [rdi+72], rax
+    mov rax, [rdi+80]
+    cmovc rax, r14
+    mov [rdi+80], rax
+    add rsp, 112
+    .cfi_def_cfa_offset 56
+    pop r15
+    .cfi_restore r15
+    .cfi_def_cfa_offset 48
+    pop r14
+    .cfi_restore r14
+    .cfi_def_cfa_offset 40
+    pop r13
+    .cfi_restore r13
+    .cfi_def_cfa_offset 32
+    pop r12
+    .cfi_restore r12
+    .cfi_def_cfa_offset 24
+    pop rbp
+    .cfi_restore rbp
+    .cfi_def_cfa_offset 16
+    pop rbx
+    .cfi_restore rbx
+    .cfi_def_cfa_offset 8
+    ret
+    .cfi_endproc
+.size fp2_product, .-fp2_product
 
 .section .note.GNU-stack,"",@progbits

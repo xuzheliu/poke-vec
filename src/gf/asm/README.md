@@ -1,8 +1,9 @@
 # Scalar x64 field backend
 
 This backend implements Fp add/subtract/negate/halve/multiply/square,
-Montgomery conversion, and fused Fp2 multiply/square in scalar BMI2/ADX
-assembly. It uses the SysV AMD64 ABI on Linux. It does not require AVX-512.
+Montgomery conversion, fused Fp2 multiplication and dedicated Fp2 squaring
+in scalar BMI2/ADX assembly. It uses the SysV AMD64 ABI on Linux. It does
+not require AVX-512.
 Fp2 componentwise operations, inversion, square roots and encoding reuse
 the reference C orchestration over these kernels. The ASM build selects a
 generated fixed exponent chain for the shared `(p-3)/4` exponentiation.
@@ -78,6 +79,18 @@ Level-V Fp2 multiplication processes two rounds per iteration, then restores
 the loop-entry mapping; each component uses seven public iterations. MULX
 leaves flags unchanged; ADCX and ADOX carry the low and high partial products
 separately. Cache flushes use MOV so neither carry chain is disturbed.
+
+Level-III/V Fp2 squaring calls one shared, fully expanded `fp2_product` body
+for its real and imaginary components. Both calls use the same Longa B=1
+product/reduction schedule as before; the shared body reduces the instruction
+working set when multiplication and squaring alternate. Level I retains both
+products inline. The internal product accepts factors below 2*p: each merged
+round has u < a+p < 3*p, and T < 4*p^2 < p*R gives a result below 2*p before
+the final conditional subtraction. This does not widen the public `fp_mul`
+contract. The square stages all four factors before the first output store,
+preserving exact aliases, and aligns the stack to 16 bytes before both calls.
+`fp2_product` preserves the SysV callee-saved registers and has no public C
+declaration.
 
 Level-I Fp squaring reuses the integrated multiply through a tail jump.
 Levels III/V use symmetric column squaring with integrated reduction, requiring
