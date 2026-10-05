@@ -306,16 +306,16 @@ static void get_channel_8x1w(fp_vec_t r, const fp8_t *a, const int ch)
   int i;
 
   for(i = 0; i < FP51_LIMBS; i++) {
-    r[i] = ((uint64_t *)&a->limb[i])[ch];
+    memcpy(&r[i], (const unsigned char *)&a->limb[i] + ch * sizeof(r[i]), sizeof(r[i]));
   }
 }
 static void get_channel_4x2w(fp_vec_t r, const fp4_t *a, const int ch)
 {
   for (int i = 0; i < FP51_PACKED_WORDS; i++) {
     const int hi = i + FP51_PACKED_WORDS;
-    r[i] = ((uint64_t *)&a->zmm[i])[ch];
+    memcpy(&r[i], (const unsigned char *)&a->zmm[i] + ch * sizeof(r[i]), sizeof(r[i]));
     if (hi < FP51_LIMBS) {
-      r[hi] = ((uint64_t *)&a->zmm[i])[ch + 1];
+      memcpy(&r[hi], (const unsigned char *)&a->zmm[i] + (ch + 1) * sizeof(r[hi]), sizeof(r[hi]));
     }
   }
 }

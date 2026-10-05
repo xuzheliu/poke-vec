@@ -347,7 +347,7 @@ static void get_channel_8x1w(fp_vec_t r, const fp8_t *a, const int ch)
   int i;
 
   for(i = 0; i < FP51_LIMBS; i++) {
-    r[i] = ((uint64_t *)&a->limb[i])[ch];
+    memcpy(&r[i], (const unsigned char *)&a->limb[i] + ch * sizeof(r[i]), sizeof(r[i]));
   }
 }
 static void get_channel_4x2w(fp_vec_t r, const fp4_t *a, const int ch)
@@ -355,10 +355,10 @@ static void get_channel_4x2w(fp_vec_t r, const fp4_t *a, const int ch)
   int i;
 
   for(i = 0; i < 5-1; i++) {
-    r[i] = ((uint64_t *)&a->zmm[i])[ch];
-    r[i+5] = ((uint64_t *)&a->zmm[i])[ch+1];
+    memcpy(&r[i], (const unsigned char *)&a->zmm[i] + ch * sizeof(r[i]), sizeof(r[i]));
+    memcpy(&r[i+5], (const unsigned char *)&a->zmm[i] + (ch+1) * sizeof(r[i+5]), sizeof(r[i+5]));
   }
-  r[i] = ((uint64_t *)&a->zmm[i])[ch];
+  memcpy(&r[i], (const unsigned char *)&a->zmm[i] + ch * sizeof(r[i]), sizeof(r[i]));
 }
 // Convert scalar projective coordinates to the RADIX-51 Montgomery domain.
 static void ec64to51(ec_point_51t *P, const ec_point_t *Q)
