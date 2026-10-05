@@ -3963,6 +3963,32 @@ test_kats(void)
         return 0;
     }
 
+    /* Opposite lane patterns exercise q, next_b1, and both difference selectors
+     * across word boundaries and at the first/last recoded bits. */
+    const digit_t patterns[4] = { UINT64_C(0), UINT64_MAX,
+                                 UINT64_C(0xaaaaaaaaaaaaaaaa), UINT64_C(0x5555555555555555) };
+    kbits[0] = kbits[1] = XDBLMUL_PROTOCOL_BITS;
+    for (unsigned a = 0; a < 4; a++) {
+        for (unsigned b = 0; b < 4; b++) {
+            for (unsigned lane = 0; lane < 2; lane++) {
+                for (unsigned w = 0; w < NWORDS_ORDER; w++) {
+                    k[lane][w] = patterns[a ^ (3 * lane)];
+                    l[lane][w] = patterns[b ^ (3 * lane)];
+                }
+                mask_scalar_to_bits(k[lane], XDBLMUL_PROTOCOL_BITS);
+                mask_scalar_to_bits(l[lane], XDBLMUL_PROTOCOL_BITS);
+                k[lane][0] |= 2;
+                l[lane][0] |= 2;
+                if (!run_1x4_case("routing-pattern", k[lane], l[lane], XDBLMUL_PROTOCOL_BITS)) {
+                    return 0;
+                }
+            }
+            if (!run_2x4_case("routing-pattern", k, l, kbits)) {
+                return 0;
+            }
+        }
+    }
+
     kbits[0] = 1;
     kbits[1] = 1;
     set_small_scalar(k[0], 0);

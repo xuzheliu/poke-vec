@@ -2864,6 +2864,192 @@ main(int argc, char **argv)
 #undef MAX_OUTER_LOOPS
 #undef XMUL_BENCH_BITS
 
+#include <assert.h>
+
+static void
+xdbmul_cswap(ec_point_t *P, ec_point_t *Q, const digit_t option)
+{ // Swap points in constant time
+  // If option = 0 then P <- P and Q <- Q, else if option = 0xFF...FF then P <- Q and Q <- P
+    digit_t temp;
+
+    for (int i = 0; i < NWORDS_FIELD; i++) {
+        temp = option & (P->x.re[i] ^ Q->x.re[i]);
+        P->x.re[i] = temp ^ P->x.re[i];
+        Q->x.re[i] = temp ^ Q->x.re[i];
+        temp = option & (P->x.im[i] ^ Q->x.im[i]);
+        P->x.im[i] = temp ^ P->x.im[i];
+        Q->x.im[i] = temp ^ Q->x.im[i];
+        temp = option & (P->z.re[i] ^ Q->z.re[i]);
+        P->z.re[i] = temp ^ P->z.re[i];
+        Q->z.re[i] = temp ^ Q->z.re[i];
+        temp = option & (P->z.im[i] ^ Q->z.im[i]);
+        P->z.im[i] = temp ^ P->z.im[i];
+        Q->z.im[i] = temp ^ Q->z.im[i];
+    }
+}
+
+/* Benchmark-only copy of xDBLMUL_bounded: replace the initial xADD by the
+ * supplied P+Q. Keep recoding, initialization, the bit loop and output intact.
+ * Point select/copy/init/zero checks and xDBL_E0 are expanded as the compiler
+ * does in the reference translation unit.
+ * Update this copy when the reference biladder changes. */
+static int
+xdbmul_precomputed(ec_point_t *S,
+        const ec_point_t *P,
+        const digit_t *k,
+        const ec_point_t *Q,
+        const digit_t *l,
+        const ec_point_t *PQ,
+        const ec_point_t *PpQ,
+        const ec_curve_t *curve,
+        const int kbits)
+{ // The Montgomery biladder
+  // Input:  projective Montgomery points P=(XP:ZP) and Q=(XQ:ZQ) such that xP=XP/ZP and xQ=XQ/ZQ, scalars k and l of
+  //         bitlength kbits, the difference PQ=P-Q=(XPQ:ZPQ), and the Montgomery curve constants (A:C).
+  // Output: projective Montgomery point S <- k*P + l*Q = (XS:ZS) such that x(k*P + l*Q)=XS/ZS.
+
+    int i, A_is_zero;
+    digit_t evens, mevens, bitk0, bitl0, maskk, maskl, temp, bs1_ip1, bs2_ip1, bs1_i, bs2_i, h;
+    digit_t sigma[2] = { 0 }, pre_sigma = 0;
+    digit_t k_t[NWORDS_ORDER], l_t[NWORDS_ORDER], one[NWORDS_ORDER] = { 0 }, r[2 * BITS] = { 0 };
+    ec_point_t DIFF1a, DIFF1b, DIFF2a, DIFF2b, R[3] = { 0 }, T[3];
+
+    // differential additions formulas are invalid in this case
+    if ((fp2_is_zero(&P->x) | fp2_is_zero(&P->z)) | (fp2_is_zero(&Q->x) | fp2_is_zero(&Q->z)) | (fp2_is_zero(&PQ->x) | fp2_is_zero(&PQ->z)))
+        return 0;
+
+    // Derive sigma according to parity
+    bitk0 = (k[0] & 1);
+    bitl0 = (l[0] & 1);
+    maskk = 0 - bitk0; // Parity masks: 0 if even, otherwise 1...1
+    maskl = 0 - bitl0;
+    sigma[0] = (bitk0 ^ 1);
+    sigma[1] = (bitl0 ^ 1);
+    evens = sigma[0] + sigma[1]; // Count number of even scalars
+    mevens = 0 - (evens & 1);    // Mask mevens <- 0 if # even of scalars = 0 or 2, otherwise mevens = 1...1
+
+    // If k and l are both even or both odd, pick sigma = (0,1)
+    sigma[0] = (sigma[0] & mevens);
+    sigma[1] = (sigma[1] & mevens) | (1 & ~mevens);
+
+    // Convert even scalars to odd
+    one[0] = 1;
+    mp_sub(k_t, k, one, NWORDS_ORDER);
+    mp_sub(l_t, l, one, NWORDS_ORDER);
+    select_ct(k_t, k_t, k, maskk, NWORDS_ORDER);
+    select_ct(l_t, l_t, l, maskl, NWORDS_ORDER);
+
+    // Scalar recoding
+    for (i = 0; i < kbits; i++) {
+        // If sigma[0] = 1 swap k_t and l_t
+        maskk = 0 - (sigma[0] ^ pre_sigma);
+        swap_ct(k_t, l_t, maskk, NWORDS_ORDER);
+
+        if (i == kbits - 1) {
+            bs1_ip1 = 0;
+            bs2_ip1 = 0;
+        } else {
+            bs1_ip1 = mp_shiftr(k_t, 1, NWORDS_ORDER);
+            bs2_ip1 = mp_shiftr(l_t, 1, NWORDS_ORDER);
+        }
+        bs1_i = k_t[0] & 1;
+        bs2_i = l_t[0] & 1;
+
+        r[2 * i] = bs1_i ^ bs1_ip1;
+        r[2 * i + 1] = bs2_i ^ bs2_ip1;
+
+        // Revert sigma if second bit, r_(2i+1), is 1
+        pre_sigma = sigma[0];
+        maskk = 0 - r[2 * i + 1];
+        select_ct(&temp, &sigma[0], &sigma[1], maskk, 1);
+        select_ct(&sigma[1], &sigma[1], &sigma[0], maskk, 1);
+        sigma[0] = temp;
+    }
+
+    // Point initialization
+    fp2_set_one(&R[0].x);
+    fp2_set_zero(&R[0].z);
+    maskk = 0 - sigma[0];
+    fp2_select(&R[1].x, &P->x, &Q->x, maskk);
+    fp2_select(&R[1].z, &P->z, &Q->z, maskk);
+    fp2_select(&R[2].x, &Q->x, &P->x, maskk);
+    fp2_select(&R[2].z, &Q->z, &P->z, maskk);
+    fp2_copy(&DIFF1a.x, &R[1].x);
+    fp2_copy(&DIFF1a.z, &R[1].z);
+    fp2_copy(&DIFF1b.x, &R[2].x);
+    fp2_copy(&DIFF1b.z, &R[2].z);
+
+    // Initialize DIFF2a <- P+Q, DIFF2b <- P-Q
+    fp2_copy(&R[2].x, &PpQ->x);
+    fp2_copy(&R[2].z, &PpQ->z);
+    if ((fp2_is_zero(&R[2].x) | fp2_is_zero(&R[2].z)))
+        return 0; // non valid formulas
+    fp2_copy(&DIFF2a.x, &R[2].x);
+    fp2_copy(&DIFF2a.z, &R[2].z);
+    fp2_copy(&DIFF2b.x, &PQ->x);
+    fp2_copy(&DIFF2b.z, &PQ->z);
+
+    A_is_zero = fp2_is_zero(&curve->A);
+
+    // Main loop
+    for (i = kbits - 1; i >= 0; i--) {
+        h = r[2 * i] + r[2 * i + 1]; // in {0, 1, 2}
+        maskk = 0 - (h & 1);
+        fp2_select(&T[0].x, &R[0].x, &R[1].x, maskk);
+        fp2_select(&T[0].z, &R[0].z, &R[1].z, maskk);
+        maskk = 0 - (h >> 1);
+        fp2_select(&T[0].x, &T[0].x, &R[2].x, maskk);
+        fp2_select(&T[0].z, &T[0].z, &R[2].z, maskk);
+        if (A_is_zero) {
+            fp2_t t0, t1, t2;
+
+            fp2_add(&t0, &T[0].x, &T[0].z);
+            fp2_sqr(&t0, &t0);
+            fp2_sub(&t1, &T[0].x, &T[0].z);
+            fp2_sqr(&t1, &t1);
+            fp2_sub(&t2, &t0, &t1);
+            fp2_add(&t1, &t1, &t1);
+            fp2_mul(&T[0].x, &t0, &t1);
+            fp2_add(&T[0].z, &t1, &t2);
+            fp2_mul(&T[0].z, &T[0].z, &t2);
+        } else {
+            assert(fp2_is_one(&curve->A24.z));
+            xDBL_A24(&T[0], &T[0], &curve->A24);
+        }
+
+        maskk = 0 - r[2 * i + 1]; // in {0, 1}
+        fp2_select(&T[1].x, &R[0].x, &R[1].x, maskk);
+        fp2_select(&T[1].z, &R[0].z, &R[1].z, maskk);
+        fp2_select(&T[2].x, &R[1].x, &R[2].x, maskk);
+        fp2_select(&T[2].z, &R[1].z, &R[2].z, maskk);
+
+        xdbmul_cswap(&DIFF1a, &DIFF1b, maskk);
+        xADD(&T[1], &T[1], &T[2], &DIFF1a);
+        xADD(&T[2], &R[0], &R[2], &DIFF2a);
+
+        // If hw (mod 2) = 1 then swap DIFF2a and DIFF2b
+        maskk = 0 - (h & 1);
+        xdbmul_cswap(&DIFF2a, &DIFF2b, maskk);
+
+        // R <- T
+        fp2_copy(&R[0].x, &T[0].x);
+        fp2_copy(&R[0].z, &T[0].z);
+        fp2_copy(&R[1].x, &T[1].x);
+        fp2_copy(&R[1].z, &T[1].z);
+        fp2_copy(&R[2].x, &T[2].x);
+        fp2_copy(&R[2].z, &T[2].z);
+    }
+
+    // Output R[evens]
+    fp2_select(&S->x, &R[0].x, &R[1].x, mevens);
+    fp2_select(&S->z, &R[0].z, &R[1].z, mevens);
+
+    maskk = 0 - (bitk0 & bitl0);
+    fp2_select(&S->x, &S->x, &R[2].x, maskk);
+    fp2_select(&S->z, &S->z, &R[2].z, maskk);
+    return 1;
+}
+
 /* ---- xdbmul_bench ---- */
 #define average_per_call xdbmul_bench_average_per_call
 #define bench_case xdbmul_bench_bench_case
@@ -2927,6 +3113,7 @@ typedef struct xdbmul_vector_input_t
     ec_point_t P[8];
     ec_point_t Q[8];
     ec_point_t PmQ[8];
+    ec_point_t PpQ[2];
     ec_point_51t P51[8];
     ec_point_51t Q51[8];
     ec_point_51t PmQ51[8];
@@ -2937,7 +3124,6 @@ typedef struct xdbmul_vector_input_t
     ec_point_51t PpQ_norm6[6];
     ec_point_51t PmQ_norm6[6];
     fp2_vec_t A_affine6[6];
-    xdbmul_1x4x2x1w_package_t pack1x4;
     vfp2_t P4;
     vfp2_t Q4;
     vfp2_t PmQ4;
@@ -3150,6 +3336,11 @@ prepare_input(xdbmul_vector_input_t *in)
     copy_ec_point_local(&in->Q[7], &BASIS_C.P);
     copy_ec_point_local(&in->PmQ[7], &BASIS_C.PmQ);
 
+    /* The scalar and vector timed paths both receive P+Q precomputed. */
+    for (int lane = 0; lane < 2; lane++) {
+        xADD(&in->PpQ[lane], &in->P[lane], &in->Q[lane], &in->PmQ[lane]);
+    }
+
     for (int lane = 0; lane < 8; lane++) {
         ec64to51(&in->P51[lane], &in->P[lane]);
         ec64to51(&in->Q51[lane], &in->Q[lane]);
@@ -3184,13 +3375,7 @@ prepare_input(xdbmul_vector_input_t *in)
             abort();
         }
     }
-    if (!xDBLMUL_1x4x2x1w_prepare(&in->pack1x4, &in->P51[0], in->k[0],
-                                  &in->Q51[0], in->l[0], &in->PmQ51[0],
-                                  XDBLMUL_BENCH_BITS, &in->A24plus[0],
-                                  &in->C24[0])) {
-        fprintf(stderr, "xDBLMUL_1x4x2x1w_prepare rejected benchmark input\n");
-        abort();
-    }
+
 }
 
 static void
@@ -3198,8 +3383,8 @@ run_scalar_1x(const xdbmul_vector_input_t *in, ec_point_51t out[8])
 {
     ec_point_t scalar_out;
 
-    xDBLMUL_bounded(&scalar_out, &in->P[0], in->k[0], &in->Q[0], in->l[0],
-                    &in->PmQ[0], &in->curve, XDBLMUL_BENCH_BITS);
+    xdbmul_precomputed(&scalar_out, &in->P[0], in->k[0], &in->Q[0], in->l[0],
+                    &in->PmQ[0], &in->PpQ[0], &in->curve, XDBLMUL_BENCH_BITS);
     ec64to51(&out[0], &scalar_out);
 }
 
@@ -3209,8 +3394,8 @@ run_scalar_2x(const xdbmul_vector_input_t *in, ec_point_51t out[8])
     for (int lane = 0; lane < 2; lane++) {
         ec_point_t scalar_out;
 
-        xDBLMUL_bounded(&scalar_out, &in->P[lane], in->k[lane], &in->Q[lane], in->l[lane],
-                        &in->PmQ[lane], &in->curve, XDBLMUL_BENCH_BITS);
+        xdbmul_precomputed(&scalar_out, &in->P[lane], in->k[lane], &in->Q[lane], in->l[lane],
+                        &in->PmQ[lane], &in->PpQ[lane], &in->curve, XDBLMUL_BENCH_BITS);
         ec64to51(&out[lane], &scalar_out);
     }
 }
@@ -3226,7 +3411,16 @@ run_xdbmul1(const xdbmul_vector_input_t *in, ec_point_51t out[8])
 static void
 run_xdbmul1_1x4(const xdbmul_vector_input_t *in, ec_point_51t out[8])
 {
-    xDBLMUL_1x4x2x1w(&out[0], &in->pack1x4);
+    xdbmul_1x4x2x1w_package_t pack;
+
+    /* Normalization is precomputed; scalar recoding and initial packing are timed. */
+    if (!xDBLMUL_1x4x2x1w_package(&pack, &in->P_norm6[0], in->k[0],
+                                  &in->Q_norm6[0], in->l[0], &in->PpQ_norm6[0],
+                                  &in->PmQ_norm6[0], XDBLMUL_BENCH_BITS,
+                                  &in->A_affine6[0]) ||
+        !xDBLMUL_1x4x2x1w(&out[0], &pack)) {
+        abort();
+    }
 }
 
 static void
@@ -3340,6 +3534,30 @@ bench_case(const xdbmul_vector_input_t *in,
 {
     uint64_t checksum = 0;
 
+    /* Retain native scalar outputs; convert only after stopping the timer. */
+    if (bench_case->run == run_scalar_1x || bench_case->run == run_scalar_2x) {
+        for (int i = 0; i < outer_loops; i++) {
+            ec_point_t out[2];
+            ec_point_51t converted[2];
+            const uint64_t start = (uint64_t)cpucycles();
+
+            for (int j = 0; j < inner_loops; j++) {
+                for (unsigned lane = 0; lane < bench_case->lanes; lane++) {
+                    xdbmul_precomputed(&out[lane], &in->P[lane], in->k[lane],
+                                      &in->Q[lane], in->l[lane], &in->PmQ[lane],
+                                      &in->PpQ[lane], &in->curve, XDBLMUL_BENCH_BITS);
+                }
+            }
+            __asm__ volatile("" : : "m"(out) : "memory");
+            runs[i] = (uint64_t)cpucycles() - start;
+            for (unsigned lane = 0; lane < bench_case->lanes; lane++) {
+                ec64to51(&converted[lane], &out[lane]);
+            }
+            checksum = mix_u64(checksum, checksum_ec51_array(converted, bench_case->lanes));
+        }
+        return checksum;
+    }
+
     for (int i = 0; i < outer_loops; i++) {
         ec_point_51t out[8] = { 0 };
         const uint64_t start = (uint64_t)cpucycles();
@@ -3348,6 +3566,7 @@ bench_case(const xdbmul_vector_input_t *in,
             bench_case->run(in, out);
         }
 
+        __asm__ volatile("" : : "m"(out) : "memory");
         runs[i] = (uint64_t)cpucycles() - start;
         checksum = mix_u64(checksum, checksum_ec51_array(out, bench_case->lanes));
     }
@@ -3418,6 +3637,9 @@ main(int argc, char **argv)
     }
 
     printf("xDBLMUL vector bench: fixture=E0, bits=%d\n", XDBLMUL_BENCH_BITS);
+    printf("xDBLMUL_1x4x2x1w / xDBLMUL_2x4x1x1w: normalized inputs; "
+           "recoding, packing and output included\n");
+    printf("scalar_xDBLMUL: P+Q precomputed; recoding/init/loop/output included; conversion excluded\n");
     printf("outer=%d inner=%d units=%s\n", outer_loops, inner_loops, BENCH_UNITS);
     printf("  %-22s %5s %14s %14s %14s %14s %18s\n",
            "case", "lanes", "median_total", "avg_total", "median/pt", "avg/pt", "checksum");
