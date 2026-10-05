@@ -820,6 +820,12 @@ benchmark_add_components(const fixture_t *fixture, unsigned pairs)
             ratio[index] = (double)elapsed[1] / (double)elapsed[0];
         }
     }
+    if (getenv("POKE_BENCH_RAW") != NULL) {
+        for (unsigned pair = 0; pair < pairs; pair++) {
+            printf("bench_pair kind=addcomponents fixture=%s index=%u inner=%u a=%.17g b=%.17g\n",
+                   fixture->name, pair, ADD_COMPONENTS_INNER, poke[pair], sqisign[pair]);
+        }
+    }
     printf("sqisign ADDComponents paired median backend=%s fixture=%s lanes=4 shared_Q=1 "
            "boundary=packed_Jacobian_P_Q_A->packed_U_V_W "
            "field=4x2x1w mul_calls=11 sqr_calls=5 "
@@ -881,6 +887,12 @@ benchmark_pair(const stack_job_t *job, const char *name, double_iter_fn method,
     unsigned one_segments = 0;
     for (unsigned i = 0; i < job->segments; i++) {
         one_segments += (job->strategy[i] == 1);
+    }
+    if (getenv("POKE_BENCH_RAW") != NULL) {
+        for (unsigned pair = 0; pair < pairs; pair++) {
+            printf("bench_pair kind=stack fixture=%s strategy=%s algorithm=%s index=%u inner=1 a=%.17g b=%.17g\n",
+                   job->fixture->name, job->strategy_name, name, pair, poke[pair], sqisign[pair]);
+        }
     }
     printf("sqisign stack paired median backend=%s fixture=%s strategy=%s algorithm=%s baseline=current "
            "e=%u lanes=4 stack_len=%u doublings_per_lane=%u one_step_segments=%u "

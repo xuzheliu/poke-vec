@@ -875,10 +875,13 @@ main(int argc, char **argv)
         return 1;
     }
 
-    if (!run_round(0, -1)) {
-        return 1;
+    for (int round = -BENCH_WARMUP; round < 0; round++) {
+        if (!run_round(0, round)) {
+            return 1;
+        }
     }
     poke_component_profile_reset();
+    printf("benchmark samples=%d warmup=%d statistic=mean\n", loops, BENCH_WARMUP);
     for (int round = 0; round < loops; round++) {
         if (!run_round(1, round)) {
             poke_component_profile_reset();

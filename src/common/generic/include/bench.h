@@ -4,6 +4,26 @@
 #include <string.h>
 #include <stdio.h>
 #include <inttypes.h>
+#include <stdint.h>
+
+#define BENCH_WARMUP 8
+
+/* Dump unsorted observations after timing; batch averages retain their divisor. */
+static inline void
+bench_samples(const char *name, const uint64_t *samples, int count, int inner)
+{
+    static unsigned series;
+
+    if (getenv("POKE_BENCH_RAW") == NULL) {
+        return;
+    }
+    printf("bench_samples name=%s series=%u count=%d inner=%d warmup=%d values=",
+           name, series++, count, inner, BENCH_WARMUP);
+    for (int i = 0; i < count; i++) {
+        printf("%s%" PRIu64, i ? "," : "", samples[i]);
+    }
+    printf("\n");
+}
 
 #if (defined(TARGET_OS_UNIX) &&                                                                    \
      (defined(TARGET_ARM) || defined(TARGET_ARM64) || defined(TARGET_OTHER))) ||                   \

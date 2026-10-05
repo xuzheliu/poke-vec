@@ -4468,19 +4468,31 @@ hd_generic_correctness(void)
         return 0;
     }
     if (which == HD_BENCH_THETA_CHAIN_SAME_INPUT) {
-        const uint64_t ref_cycles = bench_ref_chain_strategy_six_eval(&chain_fixture, chain_reps);
-        const uint64_t vector_cycles =
-            bench_opt_theta_chain_prepare_compute1x_writeback(&chain_fixture, chain_reps);
+        uint64_t ref_runs[chain_reps], vector_runs[chain_reps];
+        uint64_t ref_cycles = 0, vector_cycles = 0;
+
+        for (int r = -BENCH_WARMUP; r < chain_reps; r++) {
+            uint64_t ref, vector;
+            /* Alternate order within a process, including the warm-up calls. */
+            if (r & 1) {
+                vector = bench_opt_theta_chain_prepare_compute1x_writeback(&chain_fixture, 1);
+                ref = bench_ref_chain_strategy_six_eval(&chain_fixture, 1);
+            } else {
+                ref = bench_ref_chain_strategy_six_eval(&chain_fixture, 1);
+                vector = bench_opt_theta_chain_prepare_compute1x_writeback(&chain_fixture, 1);
+            }
+            if (r >= 0) {
+                ref_runs[r] = ref; vector_runs[r] = vector;
+                ref_cycles += ref; vector_cycles += vector;
+            }
+        }
+        bench_samples("theta_ref", ref_runs, chain_reps, 1);
+        bench_samples("theta_vector", vector_runs, chain_reps, 1);
         const double ref_average = (double)ref_cycles / (double)chain_reps;
         const double vector_average = (double)vector_cycles / (double)chain_reps;
-
         printf("hd theta-chain-same-input avg %s: ref_strategy_6eval=%.2f vector_prepare_compute_writeback=%.2f speedup=%.2fx chain_reps=%d sink=%" PRIu64 "\n",
-               BENCH_UNITS,
-               ref_average,
-               vector_average,
-               ref_average / vector_average,
-               chain_reps,
-               bench_sink);
+               BENCH_UNITS, ref_average, vector_average, ref_average / vector_average,
+               chain_reps, bench_sink);
         return 0;
     }
     if (which != HD_BENCH_GENERIC) {
@@ -4519,6 +4531,9 @@ hd_generic_correctness(void)
         bench_codomain_1x8x1x1w(&T8, NULL, 0, 1, codomain_reps);
     uint64_t codomain_1x4_3m4_direct_cycles =
         bench_codomain_1x4x2x1w_3m4(&T8, NULL, 0, 1, codomain_reps);
+    bench_codomain_scalar(&A[0], T, 0, 1, 1000);
+    bench_codomain_1x8x1x1w(&T8, &D8.c, 0, 1, 1000);
+    bench_codomain_1x4x2x1w_3m4(&T8, &D8.c, 0, 1, 1000);
     uint64_t codomain_scalar_cached_cycles =
         bench_codomain_scalar(&A[0], T, 0, 1, codomain_reps);
     uint64_t codomain_1x8_cached_cycles =

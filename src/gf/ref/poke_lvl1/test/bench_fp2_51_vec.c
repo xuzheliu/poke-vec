@@ -138,6 +138,10 @@ main(int argc, char **argv)
     r51_pack_fp2_2x2(&b2, &b51[1], &b51[0]);
 
     r4 = a4;
+    for (int i = 0; i < 1000; i++) {
+        fpmul_mont_8x1w(&r4, &r4, &b4);
+        __asm__ volatile("" : : "m"(r4) : "memory");
+    }
     uint64_t start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
         fpmul_mont_8x1w(&r4, &r4, &b4);
@@ -146,6 +150,10 @@ main(int argc, char **argv)
     print_cycles_fp("fpmul_mont_8x1w", end - start, loops, 8, checksum_fp8(&r4));
 
     fp8_mul_product(z8, &a4, &b4);
+    for (int i = 0; i < 1000; i++) {
+        fp8_rdc(&r4, z8);
+        __asm__ volatile("" : : "m"(r4) : "memory");
+    }
     start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
         fp8_rdc(&r4, z8);
@@ -154,6 +162,10 @@ main(int argc, char **argv)
     print_cycles_fp("fp8_rdc", end - start, loops, 8, checksum_fp8(&r4));
 
     r4 = a4;
+    for (int i = 0; i < 1000; i++) {
+        fpmul_mont_8x1w(&r4, &r4, &r4);
+        __asm__ volatile("" : : "m"(r4) : "memory");
+    }
     start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
         fpmul_mont_8x1w(&r4, &r4, &r4);
@@ -162,6 +174,10 @@ main(int argc, char **argv)
     print_cycles_fp("fpmul_mont_8x1w(a,a)", end - start, loops, 8, checksum_fp8(&r4));
 
     r2 = a2;
+    for (int i = 0; i < 1000; i++) {
+        fp4_mont_mul(&r2, &r2, &b2);
+        __asm__ volatile("" : : "m"(r2) : "memory");
+    }
     start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
         fp4_mont_mul(&r2, &r2, &b2);
@@ -173,6 +189,17 @@ main(int argc, char **argv)
     fp4_product_raw(z4, h4, &a2, &b2);
     for (int i = 0; i < FP51_PRODUCT_HIGH_LIMBS; i++) {
         z4[i + 1] = VADD(z4[i + 1], h4[i]);
+    }
+    for (int i = 0; i < 1000; i++) {
+#if FP51_LIMBS == 9
+        /* Level 1 REDC consumes its input; keep the timed operands stable. */
+        __m512i product[FP51_PRODUCT_LIMBS];
+        memcpy(product, z4, sizeof(product));
+        fp4_redc(&r2, product);
+#else
+        fp4_redc(&r2, z4);
+#endif
+        __asm__ volatile("" : : "m"(r2) : "memory");
     }
     start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
@@ -192,6 +219,10 @@ main(int argc, char **argv)
     print_cycles_fp("fp4_redc", end - start, loops, 4, checksum_fp4(&r2));
 #endif
 
+    for (int i = 0; i < 1000; i++) {
+        fp_frommont(&fp_r, &a64[0].re);
+        __asm__ volatile("" : : "m"(fp_r) : "memory");
+    }
     start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
         fp_frommont(&fp_r, &a64[0].re);
@@ -200,6 +231,10 @@ main(int argc, char **argv)
     print_cycles_fp("fp_ref_frommont", end - start, loops, 1, checksum_fp(&fp_r));
 
     r = a;
+    for (int i = 0; i < 1000; i++) {
+        fp2_mul_8x1x1w(&r, &r, &b);
+        __asm__ volatile("" : : "m"(r) : "memory");
+    }
     start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
         fp2_mul_8x1x1w(&r, &r, &b);
@@ -208,6 +243,10 @@ main(int argc, char **argv)
     print_cycles_fp2("fp2_mul_8x1x1w", end - start, loops, 8, checksum_vfp2(&r));
 
     r = a;
+    for (int i = 0; i < 1000; i++) {
+        fp2_mul_8x1x1w_2rdc(&r, &r, &b);
+        __asm__ volatile("" : : "m"(r) : "memory");
+    }
     start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
         fp2_mul_8x1x1w_2rdc(&r, &r, &b);
@@ -216,6 +255,10 @@ main(int argc, char **argv)
     print_cycles_fp2("fp2_mul_8x1x1w_2rdc", end - start, loops, 8, checksum_vfp2(&r));
 
     r = a;
+    for (int i = 0; i < 1000; i++) {
+        fp2_sqr_8x1x1w(&r, &r);
+        __asm__ volatile("" : : "m"(r) : "memory");
+    }
     start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
         fp2_sqr_8x1x1w(&r, &r);
@@ -224,6 +267,10 @@ main(int argc, char **argv)
     print_cycles_fp2("fp2_sqr_8x1x1w", end - start, loops, 8, checksum_vfp2(&r));
 
     r4 = a4;
+    for (int i = 0; i < 1000; i++) {
+        fp2_mul_4x2x1w(&r4, &r4, &b4);
+        __asm__ volatile("" : : "m"(r4) : "memory");
+    }
     start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
         fp2_mul_4x2x1w(&r4, &r4, &b4);
@@ -232,6 +279,10 @@ main(int argc, char **argv)
     print_cycles_fp2("fp2_mul_4x2x1w", end - start, loops, 4, checksum_fp8(&r4));
 
     r4 = a4;
+    for (int i = 0; i < 1000; i++) {
+        fp2_mul_4x2x1w_1rdc(&r4, &r4, &b4);
+        __asm__ volatile("" : : "m"(r4) : "memory");
+    }
     start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
         fp2_mul_4x2x1w_1rdc(&r4, &r4, &b4);
@@ -240,6 +291,10 @@ main(int argc, char **argv)
     print_cycles_fp2("fp2_mul_4x2x1w_1rdc", end - start, loops, 4, checksum_fp8(&r4));
 
     r4 = a4;
+    for (int i = 0; i < 1000; i++) {
+        fp2_sqr_4x2x1w(&r4, &r4);
+        __asm__ volatile("" : : "m"(r4) : "memory");
+    }
     start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
         fp2_sqr_4x2x1w(&r4, &r4);
@@ -248,6 +303,10 @@ main(int argc, char **argv)
     print_cycles_fp2("fp2_sqr_4x2x1w", end - start, loops, 4, checksum_fp8(&r4));
 
     r2 = a2;
+    for (int i = 0; i < 1000; i++) {
+        fp2_mul_2x2x2w(&r2, &r2, &b2);
+        __asm__ volatile("" : : "m"(r2) : "memory");
+    }
     start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
         fp2_mul_2x2x2w(&r2, &r2, &b2);
@@ -256,6 +315,10 @@ main(int argc, char **argv)
     print_cycles_fp2("fp2_mul_2x2x2w", end - start, loops, 2, checksum_fp4(&r2));
 
     r2 = a2;
+    for (int i = 0; i < 1000; i++) {
+        fp2_sqr_2x2x2w(&r2, &r2);
+        __asm__ volatile("" : : "m"(r2) : "memory");
+    }
     start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
         fp2_sqr_2x2x2w(&r2, &r2);
@@ -267,6 +330,10 @@ main(int argc, char **argv)
 #if FP51_LIMBS == 17
     /* Protocol range specializations; every chained result remains <2p. */
     r = a;
+    for (int i = 0; i < 1000; i++) {
+        fp2_sqr2p_8x1x1w(&r, &r);
+        __asm__ volatile("" : : "m"(r) : "memory");
+    }
     start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
         fp2_sqr2p_8x1x1w(&r, &r);
@@ -275,6 +342,10 @@ main(int argc, char **argv)
     print_cycles_fp2("fp2_sqr2p_8x1x1w", end - start, loops, 8, checksum_vfp2(&r));
 
     r = a;
+    for (int i = 0; i < 1000; i++) {
+        fp2_sqr4p_8x1x1w(&r, &r);
+        __asm__ volatile("" : : "m"(r) : "memory");
+    }
     start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
         fp2_sqr4p_8x1x1w(&r, &r);
@@ -283,6 +354,10 @@ main(int argc, char **argv)
     print_cycles_fp2("fp2_sqr4p_8x1x1w", end - start, loops, 8, checksum_vfp2(&r));
 
     r4 = a4;
+    for (int i = 0; i < 1000; i++) {
+        fp2_sqr2p_4x2x1w(&r4, &r4);
+        __asm__ volatile("" : : "m"(r4) : "memory");
+    }
     start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
         fp2_sqr2p_4x2x1w(&r4, &r4);
@@ -291,6 +366,10 @@ main(int argc, char **argv)
     print_cycles_fp2("fp2_sqr2p_4x2x1w", end - start, loops, 4, checksum_fp8(&r4));
 
     r4 = a4;
+    for (int i = 0; i < 1000; i++) {
+        fp2_sqr4p_4x2x1w(&r4, &r4);
+        __asm__ volatile("" : : "m"(r4) : "memory");
+    }
     start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
         fp2_sqr4p_4x2x1w(&r4, &r4);
@@ -299,6 +378,10 @@ main(int argc, char **argv)
     print_cycles_fp2("fp2_sqr4p_4x2x1w", end - start, loops, 4, checksum_fp8(&r4));
 
     r = a;
+    for (int i = 0; i < 1000; i++) {
+        fp2_mullazy_8x1x1w(&r, &r, &b);
+        __asm__ volatile("" : : "m"(r) : "memory");
+    }
     start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
         fp2_mullazy_8x1x1w(&r, &r, &b);
@@ -307,6 +390,10 @@ main(int argc, char **argv)
     print_cycles_fp2("fp2_mullazy_8x1x1w", end - start, loops, 8, checksum_vfp2(&r));
 
     r4 = a4;
+    for (int i = 0; i < 1000; i++) {
+        fp2_mullazy_4x2x1w(&r4, &r4, &b4);
+        __asm__ volatile("" : : "m"(r4) : "memory");
+    }
     start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
         fp2_mullazy_4x2x1w(&r4, &r4, &b4);
@@ -315,6 +402,10 @@ main(int argc, char **argv)
     print_cycles_fp2("fp2_mullazy_4x2x1w", end - start, loops, 4, checksum_fp8(&r4));
 
     r2 = a2;
+    for (int i = 0; i < 1000; i++) {
+        fp2_mul2p_2x2x2w(&r2, &r2, &b2);
+        __asm__ volatile("" : : "m"(r2) : "memory");
+    }
     start = (uint64_t)cpucycles();
     for (int i = 0; i < loops; i++) {
         fp2_mul2p_2x2x2w(&r2, &r2, &b2);

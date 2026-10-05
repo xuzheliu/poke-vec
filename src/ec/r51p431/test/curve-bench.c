@@ -56,7 +56,7 @@
 
 #define DEFAULT_OUTER_LOOPS 10
 #define DEFAULT_INNER_LOOPS 1
-#define MAX_OUTER_LOOPS 200
+#define MAX_OUTER_LOOPS 1001
 
 bool fp2_dlog_5e_4x(digit_t *scal[4], const fp2_t f[4], const fp2_t *g, int e);
 bool fp2_dlog_35_4x(digit_t *scal[4], const fp2_t f[4], const fp2_t *g);
@@ -285,7 +285,7 @@ bench_fp2_dlog_5e_4x_only(const fp2_t w[5], int outer_loops, int inner_loops, ui
     fp2_t targets[4] = { w[1], w[2], w[3], w[4] };
     uint64_t checksum = 0;
 
-    for (int i = 0; i < outer_loops; i++) {
+    for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
         digit_t q1[NWORDS_ORDER];
         digit_t p1[NWORDS_ORDER];
         digit_t q2[NWORDS_ORDER];
@@ -304,7 +304,11 @@ bench_fp2_dlog_5e_4x_only(const fp2_t w[5], int outer_loops, int inner_loops, ui
             }
         }
 
-        runs[i] = (uint64_t)cpucycles() - start;
+        const uint64_t elapsed = (uint64_t)cpucycles() - start;
+        if (i < 0) {
+            continue;
+        }
+        runs[i] = elapsed;
         checksum = mix_u64(checksum, checksum_scalars(p1, q1, p2, q2));
     }
 
@@ -317,7 +321,7 @@ bench_fp2_dlog_35_4x_only(const fp2_t w[5], int outer_loops, int inner_loops, ui
     fp2_t targets[4] = { w[1], w[2], w[3], w[4] };
     uint64_t checksum = 0;
 
-    for (int i = 0; i < outer_loops; i++) {
+    for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
         digit_t q1[NWORDS_ORDER];
         digit_t p1[NWORDS_ORDER];
         digit_t q2[NWORDS_ORDER];
@@ -336,7 +340,11 @@ bench_fp2_dlog_35_4x_only(const fp2_t w[5], int outer_loops, int inner_loops, ui
             }
         }
 
-        runs[i] = (uint64_t)cpucycles() - start;
+        const uint64_t elapsed = (uint64_t)cpucycles() - start;
+        if (i < 0) {
+            continue;
+        }
+        runs[i] = elapsed;
         checksum = mix_u64(checksum, checksum_scalars(p1, q1, p2, q2));
     }
 
@@ -486,7 +494,7 @@ bench_mp4_reconstruct_5(int outer_loops, int inner_loops, uint64_t *runs)
     uint64_t checksum = 0;
 
     fill_mp_digits(digits5, POWER_OF_5, 5);
-    for (int i = 0; i < outer_loops; i++) {
+    for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
         mp4_64_bench_t acc;
         const uint64_t start = (uint64_t)cpucycles();
 
@@ -495,7 +503,11 @@ bench_mp4_reconstruct_5(int outer_loops, int inner_loops, uint64_t *runs)
             bench_mp4_add_weighted_digits(&acc, digits5, POWER_OF_5, 5, one);
         }
 
-        runs[i] = (uint64_t)cpucycles() - start;
+        const uint64_t elapsed = (uint64_t)cpucycles() - start;
+        if (i < 0) {
+            continue;
+        }
+        runs[i] = elapsed;
         checksum = mix_u64(checksum, bench_mp4_checksum(&acc));
     }
 
@@ -512,7 +524,7 @@ bench_mp4_reconstruct_35(int outer_loops, int inner_loops, uint64_t *runs)
 
     fill_mp_digits(digits3, POWER_OF_3, 3);
     fill_mp_digits(digits5, POWER_OF_5, 5);
-    for (int i = 0; i < outer_loops; i++) {
+    for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
         mp4_64_bench_t acc;
         const uint64_t start = (uint64_t)cpucycles();
 
@@ -522,7 +534,11 @@ bench_mp4_reconstruct_35(int outer_loops, int inner_loops, uint64_t *runs)
             bench_mp4_add_weighted_digits(&acc, digits5, POWER_OF_5, 5, THREEpF);
         }
 
-        runs[i] = (uint64_t)cpucycles() - start;
+        const uint64_t elapsed = (uint64_t)cpucycles() - start;
+        if (i < 0) {
+            continue;
+        }
+        runs[i] = elapsed;
         checksum = mix_u64(checksum, bench_mp4_checksum(&acc));
     }
 
@@ -561,7 +577,7 @@ bench_dlog(dlog_fn_t fn, const dlog_bench_fixture_t *fixture, int outer_loops, i
 {
     uint64_t checksum = 0;
 
-    for (int i = 0; i < outer_loops; i++) {
+    for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
         digit_t p1[NWORDS_ORDER];
         digit_t q1[NWORDS_ORDER];
         digit_t p2[NWORDS_ORDER];
@@ -572,7 +588,11 @@ bench_dlog(dlog_fn_t fn, const dlog_bench_fixture_t *fixture, int outer_loops, i
             run_dlog(fn, fixture, p1, q1, p2, q2);
         }
 
-        runs[i] = (uint64_t)cpucycles() - start;
+        const uint64_t elapsed = (uint64_t)cpucycles() - start;
+        if (i < 0) {
+            continue;
+        }
+        runs[i] = elapsed;
         checksum = mix_u64(checksum, checksum_scalars(p1, q1, p2, q2));
     }
 
@@ -582,6 +602,7 @@ bench_dlog(dlog_fn_t fn, const dlog_bench_fixture_t *fixture, int outer_loops, i
 static double
 median_per_call(uint64_t *runs, int outer_loops, int inner_loops)
 {
+    bench_samples(__func__, runs, outer_loops, inner_loops);
     qsort(runs, (size_t)outer_loops, sizeof(uint64_t), cmp_u64);
     return (double)runs[outer_loops / 2] / (double)inner_loops;
 }
@@ -841,7 +862,7 @@ main(int argc, char **argv)
 
 #define DEFAULT_OUTER_LOOPS 20
 #define DEFAULT_INNER_LOOPS 10
-#define MAX_OUTER_LOOPS 200
+#define MAX_OUTER_LOOPS 1001
 #define NPAIR_BATCH 5
 #define NLADDER_BATCH (2 * NPAIR_BATCH)
 #define NPAIR_4X 2
@@ -1110,7 +1131,7 @@ bench_scalar_production_pairs(const bench_input_t *in, int outer_loops, int inne
     uint64_t total = 0;
     uint64_t checksum = 0;
 
-    for (int i = 0; i < outer_loops; i++) {
+    for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
         ec_point_t QnP[NPAIR_BATCH];
         ec_point_t nP[NPAIR_BATCH];
         ec_point_t PnQ[NPAIR_BATCH];
@@ -1146,7 +1167,11 @@ bench_scalar_production_pairs(const bench_input_t *in, int outer_loops, int inne
             }
         }
 
-        runs[i] = (uint64_t)cpucycles() - start;
+        const uint64_t elapsed = (uint64_t)cpucycles() - start;
+        if (i < 0) {
+            continue;
+        }
+        runs[i] = elapsed;
         total += runs[i];
         for (int pair = 0; pair < NPAIR_BATCH; pair++) {
             checksum ^= checksum_ec(&QnP[pair]) ^ checksum_ec(&nP[pair]);
@@ -1168,7 +1193,7 @@ bench_cladder2x_production_pairs(const bench_input_t *in,
     uint64_t total = 0;
     uint64_t checksum = 0;
 
-    for (int i = 0; i < outer_loops; i++) {
+    for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
         ec_point_51t QnP[NPAIR_BATCH];
         ec_point_51t nP[NPAIR_BATCH];
         ec_point_51t PnQ[NPAIR_BATCH];
@@ -1195,7 +1220,11 @@ bench_cladder2x_production_pairs(const bench_input_t *in,
             }
         }
 
-        runs[i] = (uint64_t)cpucycles() - start;
+        const uint64_t elapsed = (uint64_t)cpucycles() - start;
+        if (i < 0) {
+            continue;
+        }
+        runs[i] = elapsed;
         total += runs[i];
         for (int pair = 0; pair < NPAIR_BATCH; pair++) {
             checksum ^= checksum_ec51(&QnP[pair]) ^ checksum_ec51(&nP[pair]);
@@ -1212,7 +1241,7 @@ bench_scalar_8x_jobs(const bench_input_t *in, int outer_loops, int inner_loops, 
     uint64_t total = 0;
     uint64_t checksum = 0;
 
-    for (int i = 0; i < outer_loops; i++) {
+    for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
         ec_point_t QnP[NLADDER_8X];
         ec_point_t nP[NLADDER_8X];
         const uint64_t start = (uint64_t)cpucycles();
@@ -1247,7 +1276,11 @@ bench_scalar_8x_jobs(const bench_input_t *in, int outer_loops, int inner_loops, 
             }
         }
 
-        runs[i] = (uint64_t)cpucycles() - start;
+        const uint64_t elapsed = (uint64_t)cpucycles() - start;
+        if (i < 0) {
+            continue;
+        }
+        runs[i] = elapsed;
         total += runs[i];
         for (int lane = 0; lane < NLADDER_8X; lane++) {
             checksum ^= checksum_ec(&QnP[lane]) ^ checksum_ec(&nP[lane]);
@@ -1263,7 +1296,7 @@ bench_scalar_4x_jobs(const bench_input_t *in, int outer_loops, int inner_loops, 
     uint64_t total = 0;
     uint64_t checksum = 0;
 
-    for (int i = 0; i < outer_loops; i++) {
+    for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
         ec_point_t QnP[NLADDER_4X];
         ec_point_t nP[NLADDER_4X];
         const uint64_t start = (uint64_t)cpucycles();
@@ -1298,7 +1331,11 @@ bench_scalar_4x_jobs(const bench_input_t *in, int outer_loops, int inner_loops, 
             }
         }
 
-        runs[i] = (uint64_t)cpucycles() - start;
+        const uint64_t elapsed = (uint64_t)cpucycles() - start;
+        if (i < 0) {
+            continue;
+        }
+        runs[i] = elapsed;
         total += runs[i];
         for (int lane = 0; lane < NLADDER_4X; lane++) {
             checksum ^= checksum_ec(&QnP[lane]) ^ checksum_ec(&nP[lane]);
@@ -1346,7 +1383,7 @@ bench_cladder4x_production_jobs(const bench_input_t *in, int outer_loops, int in
     uint64_t total = 0;
     uint64_t checksum = 0;
 
-    for (int i = 0; i < outer_loops; i++) {
+    for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
         ec_point_51t P[NLADDER_4X];
         ec_point_51t Q[NLADDER_4X];
         ec_point_51t PQ[NLADDER_4X];
@@ -1363,7 +1400,11 @@ bench_cladder4x_production_jobs(const bench_input_t *in, int outer_loops, int in
             cladder_4x1x2x1w(QnP, nP, P, Q, PQ, ixP, ixQ, ixPQ, A24, THREE_FIVE_pF, THREE_FIVE_bitlen);
         }
 
-        runs[i] = (uint64_t)cpucycles() - start;
+        const uint64_t elapsed = (uint64_t)cpucycles() - start;
+        if (i < 0) {
+            continue;
+        }
+        runs[i] = elapsed;
         total += runs[i];
         for (int lane = 0; lane < NLADDER_4X; lane++) {
             checksum ^= checksum_ec51(&QnP[lane]) ^ checksum_ec51(&nP[lane]);
@@ -1411,7 +1452,7 @@ bench_cladder8x_production_jobs(const bench_input_t *in, int outer_loops, int in
     uint64_t total = 0;
     uint64_t checksum = 0;
 
-    for (int i = 0; i < outer_loops; i++) {
+    for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
         ec_point_51t P[NLADDER_8X];
         ec_point_51t Q[NLADDER_8X];
         ec_point_51t PQ[NLADDER_8X];
@@ -1428,7 +1469,11 @@ bench_cladder8x_production_jobs(const bench_input_t *in, int outer_loops, int in
             ladder_8x1x1x1w(QnP, nP, P, Q, PQ, ixP, ixQ, ixPQ, A24, THREE_FIVE_pF, THREE_FIVE_bitlen);
         }
 
-        runs[i] = (uint64_t)cpucycles() - start;
+        const uint64_t elapsed = (uint64_t)cpucycles() - start;
+        if (i < 0) {
+            continue;
+        }
+        runs[i] = elapsed;
         total += runs[i];
         for (int lane = 0; lane < NLADDER_8X; lane++) {
             checksum ^= checksum_ec51(&QnP[lane]) ^ checksum_ec51(&nP[lane]);
@@ -1441,6 +1486,7 @@ bench_cladder8x_production_jobs(const bench_input_t *in, int outer_loops, int in
 static double
 median_per_batch(uint64_t runs[MAX_OUTER_LOOPS], int outer_loops, int inner_loops)
 {
+    bench_samples(__func__, runs, outer_loops, inner_loops);
     qsort(runs, (size_t)outer_loops, sizeof(runs[0]), cmp_u64);
     return (double)runs[outer_loops / 2] / inner_loops;
 }
@@ -1685,7 +1731,7 @@ main(int argc, char **argv)
 
 #define DEFAULT_OUTER_LOOPS 20
 #define DEFAULT_INNER_LOOPS 1
-#define MAX_OUTER_LOOPS 200
+#define MAX_OUTER_LOOPS 1001
 #define EVAL_POINTS 6
 
 typedef void (*vec3isog_fn)(ec_point_51t *R,
@@ -1909,7 +1955,7 @@ bench_scalar(const vec3isog_bench_input_t *in,
     uint64_t total = 0;
     uint64_t checksum = 0;
 
-    for (int i = 0; i < outer_loops; i++) {
+    for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
         ec_curve_t image;
         ec_point_t pts[EVAL_POINTS];
         const uint64_t start = (uint64_t)cpucycles();
@@ -1921,7 +1967,11 @@ bench_scalar(const vec3isog_bench_input_t *in,
             ec_eval_three(&image, &isog, pts, EVAL_POINTS);
         }
 
-        runs[i] = (uint64_t)cpucycles() - start;
+        const uint64_t elapsed = (uint64_t)cpucycles() - start;
+        if (i < 0) {
+            continue;
+        }
+        runs[i] = elapsed;
         total += runs[i];
         for (int k = 0; k < EVAL_POINTS; k++) {
             checksum ^= checksum_ec(&pts[k]);
@@ -1943,7 +1993,7 @@ bench_vector(const vec3isog_bench_input_t *in,
     uint64_t total = 0;
     uint64_t checksum = 0;
 
-    for (int i = 0; i < outer_loops; i++) {
+    for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
         ec_point_51t kernel;
         ec_point_51t a24;
         ec_point_51t pts[EVAL_POINTS];
@@ -1956,7 +2006,11 @@ bench_vector(const vec3isog_bench_input_t *in,
             fn(&kernel, &a24, pts, POWER_OF_3);
         }
 
-        runs[i] = (uint64_t)cpucycles() - start;
+        const uint64_t elapsed = (uint64_t)cpucycles() - start;
+        if (i < 0) {
+            continue;
+        }
+        runs[i] = elapsed;
         total += runs[i];
         for (int k = 0; k < EVAL_POINTS; k++) {
             checksum ^= checksum_ec51(&pts[k]);
@@ -1971,6 +2025,7 @@ bench_vector(const vec3isog_bench_input_t *in,
 static double
 median_per_call(uint64_t runs[MAX_OUTER_LOOPS], int outer_loops, int inner_loops)
 {
+    bench_samples(__func__, runs, outer_loops, inner_loops);
     qsort(runs, (size_t)outer_loops, sizeof(runs[0]), cmp_u64);
     return (double)runs[outer_loops / 2] / (double)inner_loops;
 }
@@ -2115,7 +2170,7 @@ main(int argc, char **argv)
 
 #define DEFAULT_OUTER_LOOPS 20
 #define DEFAULT_INNER_LOOPS 10
-#define MAX_OUTER_LOOPS 200
+#define MAX_OUTER_LOOPS 1001
 
 typedef struct xmulv3_4x_input_t
 {
@@ -2315,7 +2370,7 @@ bench_scalar(const xmulv3_4x_input_t *in,
 {
     uint64_t checksum = 0;
 
-    for (int i = 0; i < outer_loops; i++) {
+    for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
         ec_point_t out[4], outp[4];
         const uint64_t start = (uint64_t)cpucycles();
 
@@ -2323,7 +2378,11 @@ bench_scalar(const xmulv3_4x_input_t *in,
             run_scalar_4x(in, out, outp);
         }
 
-        runs[i] = (uint64_t)cpucycles() - start;
+        const uint64_t elapsed = (uint64_t)cpucycles() - start;
+        if (i < 0) {
+            continue;
+        }
+        runs[i] = elapsed;
         checksum = mix_u64(checksum, checksum_ec_array(out, 4));
         checksum = mix_u64(checksum, checksum_ec_array(outp, 4));
     }
@@ -2339,7 +2398,7 @@ bench_vector(const xmulv3_4x_input_t *in,
 {
     uint64_t checksum = 0;
 
-    for (int i = 0; i < outer_loops; i++) {
+    for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
         ec_point_t out[4], outp[4];
         const uint64_t start = (uint64_t)cpucycles();
 
@@ -2347,7 +2406,11 @@ bench_vector(const xmulv3_4x_input_t *in,
             run_vector_4x(in, out, outp);
         }
 
-        runs[i] = (uint64_t)cpucycles() - start;
+        const uint64_t elapsed = (uint64_t)cpucycles() - start;
+        if (i < 0) {
+            continue;
+        }
+        runs[i] = elapsed;
         checksum = mix_u64(checksum, checksum_ec_array(out, 4));
         checksum = mix_u64(checksum, checksum_ec_array(outp, 4));
     }
@@ -2358,6 +2421,7 @@ bench_vector(const xmulv3_4x_input_t *in,
 static double
 median_per_call(uint64_t *runs, int outer_loops, int inner_loops)
 {
+    bench_samples(__func__, runs, outer_loops, inner_loops);
     qsort(runs, (size_t)outer_loops, sizeof(uint64_t), cmp_u64);
     return (double)runs[outer_loops / 2] / (double)inner_loops;
 }
@@ -2479,7 +2543,7 @@ main(int argc, char **argv)
 
 #define DEFAULT_OUTER_LOOPS 20
 #define DEFAULT_INNER_LOOPS 10
-#define MAX_OUTER_LOOPS 200
+#define MAX_OUTER_LOOPS 1001
 #define XMUL_BENCH_BITS POWER_OF_2
 
 typedef struct xmul_vector_input_t
@@ -2731,7 +2795,7 @@ bench_case(const xmul_vector_input_t *in,
 {
     uint64_t checksum = 0;
 
-    for (int i = 0; i < outer_loops; i++) {
+    for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
         ec_point_51t out[8] = { 0 };
         const uint64_t start = (uint64_t)cpucycles();
 
@@ -2739,7 +2803,11 @@ bench_case(const xmul_vector_input_t *in,
             bench_case->run(in, out);
         }
 
-        runs[i] = (uint64_t)cpucycles() - start;
+        const uint64_t elapsed = (uint64_t)cpucycles() - start;
+        if (i < 0) {
+            continue;
+        }
+        runs[i] = elapsed;
         checksum = mix_u64(checksum, checksum_ec52_array(out, bench_case->lanes));
     }
 
@@ -2749,6 +2817,7 @@ bench_case(const xmul_vector_input_t *in,
 static double
 median_per_call(uint64_t *runs, int outer_loops, int inner_loops)
 {
+    bench_samples(__func__, runs, outer_loops, inner_loops);
     qsort(runs, (size_t)outer_loops, sizeof(uint64_t), cmp_u64);
     return (double)runs[outer_loops / 2] / (double)inner_loops;
 }
@@ -3092,7 +3161,7 @@ xdbmul_precomputed(ec_point_t *S,
 
 #define DEFAULT_OUTER_LOOPS 20
 #define DEFAULT_INNER_LOOPS 5
-#define MAX_OUTER_LOOPS 200
+#define MAX_OUTER_LOOPS 1001
 #define XDBLMUL_BENCH_BITS POWER_OF_2
 
 typedef struct xdbmul_vector_input_t
@@ -3525,7 +3594,7 @@ bench_case(const xdbmul_vector_input_t *in,
 
     /* Retain native scalar outputs; convert only after stopping the timer. */
     if (bench_case->run == run_scalar_1x || bench_case->run == run_scalar_2x) {
-        for (int i = 0; i < outer_loops; i++) {
+        for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
             ec_point_t out[2];
             ec_point_51t converted[2];
             const uint64_t start = (uint64_t)cpucycles();
@@ -3538,7 +3607,11 @@ bench_case(const xdbmul_vector_input_t *in,
                 }
             }
             __asm__ volatile("" : : "m"(out) : "memory");
-            runs[i] = (uint64_t)cpucycles() - start;
+            const uint64_t elapsed = (uint64_t)cpucycles() - start;
+            if (i < 0) {
+                continue;
+            }
+            runs[i] = elapsed;
             for (unsigned lane = 0; lane < bench_case->lanes; lane++) {
                 ec64to51(&converted[lane], &out[lane]);
             }
@@ -3547,7 +3620,7 @@ bench_case(const xdbmul_vector_input_t *in,
         return checksum;
     }
 
-    for (int i = 0; i < outer_loops; i++) {
+    for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
         ec_point_51t out[8] = { 0 };
         const uint64_t start = (uint64_t)cpucycles();
 
@@ -3556,7 +3629,11 @@ bench_case(const xdbmul_vector_input_t *in,
         }
 
         __asm__ volatile("" : : "m"(out) : "memory");
-        runs[i] = (uint64_t)cpucycles() - start;
+        const uint64_t elapsed = (uint64_t)cpucycles() - start;
+        if (i < 0) {
+            continue;
+        }
+        runs[i] = elapsed;
         checksum = mix_u64(checksum, checksum_ec51_array(out, bench_case->lanes));
     }
 
@@ -3566,6 +3643,7 @@ bench_case(const xdbmul_vector_input_t *in,
 static double
 median_per_call(uint64_t *runs, int outer_loops, int inner_loops)
 {
+    bench_samples(__func__, runs, outer_loops, inner_loops);
     qsort(runs, (size_t)outer_loops, sizeof(uint64_t), cmp_u64);
     return (double)runs[outer_loops / 2] / (double)inner_loops;
 }
@@ -5020,7 +5098,7 @@ xdbmul_bench_2x_4x2x1w(ec_point_51t S[2],
 
 #define DEFAULT_OUTER_LOOPS 20
 #define DEFAULT_INNER_LOOPS 10
-#define MAX_OUTER_LOOPS 200
+#define MAX_OUTER_LOOPS 1001
 #define SCALAR_WORDS NWORDS_FIELD
 #define LADDER3PT_BENCH_BITS ((size_t)SCALAR_WORDS * RADIX)
 
@@ -5193,6 +5271,7 @@ make_stats(uint64_t runs[MAX_OUTER_LOOPS],
 {
     bench_stats_t stats;
 
+    bench_samples(__func__, runs, outer_loops, inner_loops);
     qsort(runs, (size_t)outer_loops, sizeof(runs[0]), cmp_u64);
     stats.median_call = (double)runs[outer_loops / 2] / (double)inner_loops;
     stats.average_call = (double)total / ((double)outer_loops * (double)inner_loops);
@@ -5210,7 +5289,7 @@ bench_ref_1x(const ladder3pt_input_t *in, int outer_loops, int inner_loops)
     uint64_t total = 0;
     uint64_t checksum = 0;
 
-    for (int i = 0; i < outer_loops; i++) {
+    for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
         ec_point_t out;
         ec_point_51t out51;
         const uint64_t start = (uint64_t)cpucycles();
@@ -5219,7 +5298,11 @@ bench_ref_1x(const ladder3pt_input_t *in, int outer_loops, int inner_loops)
             ec_ladder3pt(&out, (digit_t *)in->scalar, &in->p, &in->q, &in->pmq, &in->curve);
         }
 
-        runs[i] = (uint64_t)cpucycles() - start;
+        const uint64_t elapsed = (uint64_t)cpucycles() - start;
+        if (i < 0) {
+            continue;
+        }
+        runs[i] = elapsed;
         total += runs[i];
         ec64to51(&out51, &out);
         checksum = mix_u64(checksum, checksum_ec51_array(&out51, 1));
@@ -5235,7 +5318,7 @@ bench_ref_2calls(const ladder3pt_input_t *in, int outer_loops, int inner_loops)
     uint64_t total = 0;
     uint64_t checksum = 0;
 
-    for (int i = 0; i < outer_loops; i++) {
+    for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
         ec_point_t out[2];
         ec_point_51t out51[2];
         const uint64_t start = (uint64_t)cpucycles();
@@ -5245,7 +5328,11 @@ bench_ref_2calls(const ladder3pt_input_t *in, int outer_loops, int inner_loops)
             ec_ladder3pt(&out[1], (digit_t *)in->scalar, &in->q, &in->p, &in->pmq, &in->curve);
         }
 
-        runs[i] = (uint64_t)cpucycles() - start;
+        const uint64_t elapsed = (uint64_t)cpucycles() - start;
+        if (i < 0) {
+            continue;
+        }
+        runs[i] = elapsed;
         total += runs[i];
         ec64to51(&out51[0], &out[0]);
         ec64to51(&out51[1], &out[1]);
@@ -5262,7 +5349,7 @@ bench_vec_2x(const ladder3pt_input_t *in, int outer_loops, int inner_loops)
     uint64_t total = 0;
     uint64_t checksum = 0;
 
-    for (int i = 0; i < outer_loops; i++) {
+    for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
         ec_point_51t out[2];
         const uint64_t start = (uint64_t)cpucycles();
 
@@ -5274,7 +5361,11 @@ bench_vec_2x(const ladder3pt_input_t *in, int outer_loops, int inner_loops)
                                in->scalar, LADDER3PT_BENCH_BITS);
         }
 
-        runs[i] = (uint64_t)cpucycles() - start;
+        const uint64_t elapsed = (uint64_t)cpucycles() - start;
+        if (i < 0) {
+            continue;
+        }
+        runs[i] = elapsed;
         total += runs[i];
         checksum = mix_u64(checksum, checksum_ec51_array(out, 2));
     }
@@ -5396,7 +5487,7 @@ main(int argc, char **argv)
 
 #define DEFAULT_OUTER_LOOPS 30
 #define DEFAULT_INNER_LOOPS 1000
-#define MAX_OUTER_LOOPS 200
+#define MAX_OUTER_LOOPS 1001
 
 typedef struct lift_recovery_4x_input_t
 {
@@ -5677,7 +5768,7 @@ bench_scalar(const lift_recovery_4x_input_t *in,
 {
     uint64_t checksum = 0;
 
-    for (int i = 0; i < outer_loops; i++) {
+    for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
         jac_point_t out[4];
         const uint64_t start = (uint64_t)cpucycles();
 
@@ -5685,7 +5776,11 @@ bench_scalar(const lift_recovery_4x_input_t *in,
             run_scalar_4x(in, out);
         }
 
-        runs[i] = (uint64_t)cpucycles() - start;
+        const uint64_t elapsed = (uint64_t)cpucycles() - start;
+        if (i < 0) {
+            continue;
+        }
+        runs[i] = elapsed;
         for (int j = 0; j < 4; j++) {
             checksum = mix_u64(checksum, checksum_jac(&out[j]));
         }
@@ -5702,7 +5797,7 @@ bench_vector_core(const lift_recovery_4x_input_t *in,
 {
     uint64_t checksum = 0;
 
-    for (int i = 0; i < outer_loops; i++) {
+    for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
         fp8_t SX, SY, SZ;
         const uint64_t start = (uint64_t)cpucycles();
 
@@ -5710,7 +5805,11 @@ bench_vector_core(const lift_recovery_4x_input_t *in,
             run_vector_core(in, &SX, &SY, &SZ);
         }
 
-        runs[i] = (uint64_t)cpucycles() - start;
+        const uint64_t elapsed = (uint64_t)cpucycles() - start;
+        if (i < 0) {
+            continue;
+        }
+        runs[i] = elapsed;
         checksum = mix_u64(checksum, checksum_fp8_jac(&SX, &SY, &SZ));
     }
 
@@ -5725,7 +5824,7 @@ bench_vector_pack_unpack(const lift_recovery_4x_input_t *in,
 {
     uint64_t checksum = 0;
 
-    for (int i = 0; i < outer_loops; i++) {
+    for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
         jac_point_t out[4];
         const uint64_t start = (uint64_t)cpucycles();
 
@@ -5733,7 +5832,11 @@ bench_vector_pack_unpack(const lift_recovery_4x_input_t *in,
             run_vector_pack_unpack(in, out);
         }
 
-        runs[i] = (uint64_t)cpucycles() - start;
+        const uint64_t elapsed = (uint64_t)cpucycles() - start;
+        if (i < 0) {
+            continue;
+        }
+        runs[i] = elapsed;
         for (int j = 0; j < 4; j++) {
             checksum = mix_u64(checksum, checksum_jac(&out[j]));
         }
@@ -5745,6 +5848,7 @@ bench_vector_pack_unpack(const lift_recovery_4x_input_t *in,
 static double
 median_per_call(uint64_t *runs, int outer_loops, int inner_loops)
 {
+    bench_samples(__func__, runs, outer_loops, inner_loops);
     qsort(runs, (size_t)outer_loops, sizeof(uint64_t), cmp_u64);
     return (double)runs[outer_loops / 2] / (double)inner_loops;
 }
@@ -6141,6 +6245,7 @@ run_bench(const char *name, bench_fn_t fn, int outer_loops, int inner_loops)
     for (int i = 0; i < outer_loops; i++) {
         runs[i] = fn(inner_loops) / (uint64_t)(inner_loops * BENCH_INPUTS);
     }
+    bench_samples(__func__, runs, outer_loops, inner_loops);
     qsort(runs, (size_t)outer_loops, sizeof(runs[0]), cmp_u64);
     printf("radix sqrt bench %s median_%s_per_op=%" PRIu64 " outer=%d inner=%d inputs=%d sink=%" PRIu64 "\n",
            name,

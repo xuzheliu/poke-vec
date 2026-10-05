@@ -69,7 +69,7 @@ test_poke(int bench_loops)
     uint64_t encrypt_cycles[bench_loops];
     uint64_t decrypt_cycles[bench_loops];
 
-    for (int i = 0; i < bench_loops; i++) {
+    for (int i = -BENCH_WARMUP; i < bench_loops; i++) {
         randombytes(m, 32);
         cycles1 = cpucycles();
         if (!keygen(&sk, &pk)) {
@@ -77,8 +77,10 @@ test_poke(int bench_loops)
             return 1;
         }
         cycles2 = cpucycles();
-        keygen_cycles[i] = cycles2 - cycles1;
-        cycle_runs[0] += keygen_cycles[i];
+        if (i >= 0) {
+            keygen_cycles[i] = cycles2 - cycles1;
+            cycle_runs[0] += keygen_cycles[i];
+        }
 
         memset(&ct, 0, sizeof(ct));
         cycles1 = cpucycles();
@@ -87,8 +89,10 @@ test_poke(int bench_loops)
             return 1;
         }
         cycles2 = cpucycles();
-        encrypt_cycles[i] = cycles2 - cycles1;
-        cycle_runs[1] += encrypt_cycles[i];
+        if (i >= 0) {
+            encrypt_cycles[i] = cycles2 - cycles1;
+            cycle_runs[1] += encrypt_cycles[i];
+        }
 
         if (bytes_all_zero(ct.ct, sizeof(ct.ct))) {
             printf("ciphertext payload is all zero at loop %d\n", i);
@@ -110,8 +114,10 @@ test_poke(int bench_loops)
             return 1;
         }
         cycles2 = cpucycles();
-        decrypt_cycles[i] = cycles2 - cycles1;
-        cycle_runs[2] += decrypt_cycles[i];
+        if (i >= 0) {
+            decrypt_cycles[i] = cycles2 - cycles1;
+            cycle_runs[2] += decrypt_cycles[i];
+        }
 
         if (m_len != sizeof(m)) {
             printf("decrypt length mismatch at loop %d: got %zu\n", i, m_len);
@@ -125,6 +131,14 @@ test_poke(int bench_loops)
         }
     }
 
+    printf("benchmark samples=%d warmup=%d\n", bench_loops, BENCH_WARMUP);
+    if (getenv("POKE_BENCH_RAW") != NULL) {
+        for (int i = 0; i < bench_loops; i++) {
+            printf("bench_sample name=keygen index=%d ticks=%" PRIu64 "\n", i, keygen_cycles[i]);
+            printf("bench_sample name=encrypt index=%d ticks=%" PRIu64 "\n", i, encrypt_cycles[i]);
+            printf("bench_sample name=decrypt index=%d ticks=%" PRIu64 "\n", i, decrypt_cycles[i]);
+        }
+    }
     printf("test loops : %d\n", bench_loops);
     printf("  keygen takes .................................... %.6f %s\n",
             (double)(cycle_runs[0])/(bench_loops), BENCH_UNITS);
