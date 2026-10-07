@@ -239,12 +239,11 @@ void cubical_ladder2x4x1x1w(ec_point_51t *QnP,
   // Restore the public <2p boundary once, after all ladder rounds.
   fp_condsub_8x1w(&state_l.re, &state_l.re, P51_X4);
   fp_condsub_8x1w(&state_l.re, &state_l.re, P51_X2);
-  fp_condsub_8x1w(&state_l.im, &state_l.im, P51_X4);
+  /* X.im<4p; Z.im<(3+72/(R/p))p<4p. The final swap can only
+   * replace these with addition slots <2p, so no subtraction of 4p is needed. */
   fp_condsub_8x1w(&state_l.im, &state_l.im, P51_X2);
-  fp_condsub_8x1w(&state_r.re, &state_r.re, P51_X4);
-  fp_condsub_8x1w(&state_r.re, &state_r.re, P51_X2);
-  fp_condsub_8x1w(&state_r.im, &state_r.im, P51_X4);
-  fp_condsub_8x1w(&state_r.im, &state_r.im, P51_X2);
+  /* Exported right slots 5:4 and 1:0 are M/S outputs <2p.
+   * The final swap mask 0xcc never overwrites those slots. */
 
   get_channel_8x1w(QnP->X.re, &state_r.re, 5);
   get_channel_8x1w(QnP->X.im, &state_r.im, 5);

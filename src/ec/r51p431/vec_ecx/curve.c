@@ -1151,19 +1151,22 @@ recover_y_from_p_and_pmQ_2x4x1w(fp8_t *yQ,
                            0, 0, 0, ONE_51[i]);
     }
 
-    mp_add8x1w(&v2, xQ, xP);      // v2 = xQ + xP [4p], feeds next linear sum
-    mp_subadd8x1w(&v3, xQ, xP, P51_X2);    // v3 = xQ - xP [4p], consumed by sqr
-    fp2_sqr_2x4x1w(&v3, &v3);             // v3 = (xQ - xP)^2
-    fp2_mul_2x4x1w(&v3, &v3, xPmQ);       // v3 = x(P-Q)*(xQ - xP)^2
+    mp_add8x1w(&v2, xQ, xP);                  // xQ+xP <4p.
+    mp_subadd8x1w(&v3, xQ, xP, P51_X2);     // xQ-xP+2p <4p.
+    fp2_sqr_2x4x1w(&v3, &v3);               // Raw square <4p.
+    fp2_mul_2x4x1w(&v3, &v3, xPmQ);         // Raw product <4p; 4p-by-2p factors.
 
-    fp2_add_2x4x1w(&v1, A, A);            // v1 = 2A [2p], reused below
-    mp_add8x1w(&v2, &v2, &v1);    // v2 = xQ + xP + 2A [6p], consumed by direct REDC mul
-    fp2_mul_2x4x1w(&v4, xP, xQ);          // v4 = xP*xQ
-    mp_add8x1w(&v4, &v4, &one);   // v4 = xP*xQ + 1 [3p], consumed by mul
-    fp2_mul_2x4x1w(&v2, &v2, &v4);        // v2 = (xQ + xP + 2A)*(xP*xQ + 1)
-    mp_subadd8x1w(&v2, &v2, &v1, P51_X2);  // v2 = v2 - 2A [4p], feeds final subtraction
-    mp_subadd8x1w(yQ, &v3, &v2, P51_X4);   // yQ = raw numerator [6p], consumed by direct REDC mul
-    fp2_mul_2x4x1w(yQ, yQ, inv_2yP);      // yQ = raw/(2*yP)
+    mp_add8x1w(&v1, A, A);                   // 2A <4p, reused in the difference.
+    mp_add8x1w(&v2, &v2, &v1);              // xQ+xP+2A <8p.
+    fp2_mul_2x4x1w(&v4, xP, xQ);
+    /* Raw v4<4p; adding one gives <5p, accepted by the next 8p-by-5p product. */
+    mp_add8x1w(&v4, &v4, &one);             // xP*xQ+1 <5p.
+    fp2_mul_2x4x1w(&v2, &v2, &v4);          // Raw product <4p; 40p^2 < pR.
+    mp_subadd8x1w(&v2, &v2, &v1, P51_X4); // v2-2A+4p <8p.
+    mp_subadd8x1w(&v2, &v3, &v2, P51_X8);  // Numerator <12p.
+    fp2_mul_2x4x1w(yQ, &v2, inv_2yP);        // 12p-by-2p factors; raw result <4p.
+    /* The affine output joins curve coordinates with the public 2p bound. */
+    fp_condsub_8x1w(yQ, yQ, P51_X2);
 }
 
 // -----------------------------------------------------------------------------
@@ -2941,7 +2944,7 @@ static void fp2premix_8x1x1w(vfp2_t *r, vfp2_t *s, const vfp2_t *a, const vfp2_t
 // INPUT  a = < D | C | B | A >               all in [0, 2p)
 //        b = < H | G | F | E >               all in [0, 2p)
 // OUTPUT r = < D | C | F-E | 2B+A >          all in [0, 2p)
-static void fppostmix_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
+static inline void fppostmix_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b, int wide)
 {
   __m512i a0 = a->limb[0], a1 = a->limb[1], a2 = a->limb[2], a3 = a->limb[3], a4 = a->limb[4];
   __m512i a5 = a->limb[5], a6 = a->limb[6], a7 = a->limb[7], a8 = a->limb[8];
@@ -3005,7 +3008,7 @@ static void fppostmix_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
   r6 = VMBLEND(0x11, r6, t6); r7 = VMBLEND(0x11, r7, t7);
   r8 = VMBLEND(0x11, r8, t8);
 
-  // Normalize the mixed postmix output with three carry-propagation passes.
+  // Each conditional correction is followed by the final carry pass.
 
   // r = r - 2p
   r0 = VSUB(r0, vp0); r1 = VSUB(r1, vp1);
@@ -3036,32 +3039,36 @@ static void fppostmix_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
   // r =  < D  | C  | F-E | 2B+A >
   //        2p | 2p | 2p  | 4p
 
-  // r = r - 2p
-  r0 = VSUB(r0, vp0); r1 = VSUB(r1, vp1);
-  r2 = VSUB(r2, vp2); r3 = VSUB(r3, vp3);
-  r4 = VSUB(r4, vp4); r5 = VSUB(r5, vp5);
-  r6 = VSUB(r6, vp6); r7 = VSUB(r7, vp7);
-  r8 = VSUB(r8, vp8);
+  /* The imaginary postmix is <4p before the first correction; only
+   * the real component (wide=1) can still require a second subtraction. */
+  if (wide) {
+    // r = r - 2p
+    r0 = VSUB(r0, vp0); r1 = VSUB(r1, vp1);
+    r2 = VSUB(r2, vp2); r3 = VSUB(r3, vp3);
+    r4 = VSUB(r4, vp4); r5 = VSUB(r5, vp5);
+    r6 = VSUB(r6, vp6); r7 = VSUB(r7, vp7);
+    r8 = VSUB(r8, vp8);
 
-  // carry propagation
-  r1 = VADD(r1, VSRA(r0, FP51_RADIX)); r0 = VAND(r0, fp51_mask);
-  r2 = VADD(r2, VSRA(r1, FP51_RADIX)); r1 = VAND(r1, fp51_mask);
-  r3 = VADD(r3, VSRA(r2, FP51_RADIX)); r2 = VAND(r2, fp51_mask);
-  r4 = VADD(r4, VSRA(r3, FP51_RADIX)); r3 = VAND(r3, fp51_mask);
-  r5 = VADD(r5, VSRA(r4, FP51_RADIX)); r4 = VAND(r4, fp51_mask);
-  r6 = VADD(r6, VSRA(r5, FP51_RADIX)); r5 = VAND(r5, fp51_mask);
-  r7 = VADD(r7, VSRA(r6, FP51_RADIX)); r6 = VAND(r6, fp51_mask);
-  r8 = VADD(r8, VSRA(r7, FP51_RADIX)); r7 = VAND(r7, fp51_mask);
+    // carry propagation
+    r1 = VADD(r1, VSRA(r0, FP51_RADIX)); r0 = VAND(r0, fp51_mask);
+    r2 = VADD(r2, VSRA(r1, FP51_RADIX)); r1 = VAND(r1, fp51_mask);
+    r3 = VADD(r3, VSRA(r2, FP51_RADIX)); r2 = VAND(r2, fp51_mask);
+    r4 = VADD(r4, VSRA(r3, FP51_RADIX)); r3 = VAND(r3, fp51_mask);
+    r5 = VADD(r5, VSRA(r4, FP51_RADIX)); r4 = VAND(r4, fp51_mask);
+    r6 = VADD(r6, VSRA(r5, FP51_RADIX)); r5 = VAND(r5, fp51_mask);
+    r7 = VADD(r7, VSRA(r6, FP51_RADIX)); r6 = VAND(r6, fp51_mask);
+    r8 = VADD(r8, VSRA(r7, FP51_RADIX)); r7 = VAND(r7, fp51_mask);
 
-  // if r is non-negative, smask = all-0
-  // if r is     negative, smask = all-1
-  smask = VSRA(r8, 63);
-  // r = r + (2p & smask)
-  r0 = VADD(r0, VAND(vp0, smask)); r1 = VADD(r1, VAND(vp1, smask));
-  r2 = VADD(r2, VAND(vp2, smask)); r3 = VADD(r3, VAND(vp3, smask));
-  r4 = VADD(r4, VAND(vp4, smask)); r5 = VADD(r5, VAND(vp5, smask));
-  r6 = VADD(r6, VAND(vp6, smask)); r7 = VADD(r7, VAND(vp7, smask));
-  r8 = VADD(r8, VAND(vp8, smask));
+    // if r is non-negative, smask = all-0
+    // if r is     negative, smask = all-1
+    smask = VSRA(r8, 63);
+    // r = r + (2p & smask)
+    r0 = VADD(r0, VAND(vp0, smask)); r1 = VADD(r1, VAND(vp1, smask));
+    r2 = VADD(r2, VAND(vp2, smask)); r3 = VADD(r3, VAND(vp3, smask));
+    r4 = VADD(r4, VAND(vp4, smask)); r5 = VADD(r5, VAND(vp5, smask));
+    r6 = VADD(r6, VAND(vp6, smask)); r7 = VADD(r7, VAND(vp7, smask));
+    r8 = VADD(r8, VAND(vp8, smask));
+  }
   // r =  < D  | C  | F-E | 2B+A >
   //        2p | 2p | 2p  | 2p
 
@@ -3081,8 +3088,10 @@ static void fppostmix_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
 
 static void fp2postmix_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
 {
-  fppostmix_8x1w(&r->re, &a->re, &b->re);
-  fppostmix_8x1w(&r->im, &a->im, &b->im);
+  /* B.im<(1+32/(R/p))p, A.im<(1+8/(R/p))p: 2B.im+A.im<4p.
+   * The other imaginary lanes are already <4p; real lanes can reach 6p. */
+  fppostmix_8x1w(&r->re, &a->re, &b->re, 1);
+  fppostmix_8x1w(&r->im, &a->im, &b->im, 0);
 }
 
 // Here we use the algorithm presented in [HEY20] and try to keep our implementation

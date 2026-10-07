@@ -38,43 +38,6 @@ theta_chain_product_point_from_4x2x1w(vfp2_t out[THETA_PRODUCT_2X_WORDS],
     }
 }
 
-static void
-theta_chain_hadamard_2x51(theta_point_2x51_t *out, const theta_point_2x51_t *in)
-{
-    vfp2_t pair, sum, diff, diff_aligned, t;
-    const __m512i swap = VSET(6, 7, 4, 5, 2, 3, 0, 1);
-    const __m512i pair_diff_idx = VSET(7, 7, 5, 5, 3, 3, 1, 1);
-    const __m512i cdab = VSET(5, 4, 7, 6, 1, 0, 3, 2);
-    const __m512i coord_diff_idx = VSET(7, 6, 7, 6, 3, 2, 3, 2);
-
-    // H4x2 over two packed theta points.  The high half is the live null point
-    // for the first gluing state; low lanes may be scratch.
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        pair.re.limb[i] = VPERMV(swap, in->c.re.limb[i]);
-        pair.im.limb[i] = VPERMV(swap, in->c.im.limb[i]);
-    }
-    fp2_add_8x1x1w(&sum, &in->c, &pair);
-    fp2_sub_8x1x1w(&diff, &in->c, &pair);
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        diff_aligned.re.limb[i] = VPERMV(pair_diff_idx, diff.re.limb[i]);
-        diff_aligned.im.limb[i] = VPERMV(pair_diff_idx, diff.im.limb[i]);
-        t.re.limb[i] = VMBLEND(0x55, sum.re.limb[i], diff_aligned.re.limb[i]);
-        t.im.limb[i] = VMBLEND(0x55, sum.im.limb[i], diff_aligned.im.limb[i]);
-    }
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        pair.re.limb[i] = VPERMV(cdab, t.re.limb[i]);
-        pair.im.limb[i] = VPERMV(cdab, t.im.limb[i]);
-    }
-    mp2_add_8x1x1w(&sum, &t, &pair);   // sum [4p], high half feeds theta precomp sqr
-    mp2_subadd2p_8x1x1w(&diff, &t, &pair); // diff [4p], high half feeds theta precomp sqr
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        diff_aligned.re.limb[i] = VPERMV(coord_diff_idx, diff.re.limb[i]);
-        diff_aligned.im.limb[i] = VPERMV(coord_diff_idx, diff.im.limb[i]);
-        out->c.re.limb[i] = VMBLEND(0x33, sum.re.limb[i], diff_aligned.re.limb[i]);
-        out->c.im.limb[i] = VMBLEND(0x33, sum.im.limb[i], diff_aligned.im.limb[i]);
-    }
-}
-
 void
 theta_chain_select_splitting_matrix_2x51(vfp2_t matrix[4], uint32_t selector)
 {
@@ -156,12 +119,12 @@ theta_chain_apply_splitting_slot_2x51(theta_point_2x51_t *out,
             pair.re.limb[i] = VPERMV(pair_swap, prod.re.limb[i]);
             pair.im.limb[i] = VPERMV(pair_swap, prod.im.limb[i]);
         }
-        fp2_add_8x1x1w(&sum, &prod, &pair);         // sum adjacent pairs inside each point half.
+        mp2_add_8x1x1w(&sum, &prod, &pair);         // sum adjacent pairs inside each point half.
         for (int i = 0; i < FP51_LIMBS; i++) {
             cross.re.limb[i] = VPERMV(half_swap, sum.re.limb[i]);
             cross.im.limb[i] = VPERMV(half_swap, sum.im.limb[i]);
         }
-        mp2_add_8x1x1w(&row_sum, &sum, &cross); // row_sum [4p], final splitting consumers reset by sqr/mul.
+        mp2_add_8x1x1w(&row_sum, &sum, &cross); // row_sum <8p; the shared frame is narrowed after packing.
         for (int i = 0; i < FP51_LIMBS; i++) {
             out->c.re.limb[i] = VMBLEND(row_mask[row], out->c.re.limb[i], row_sum.re.limb[i]);
             out->c.im.limb[i] = VMBLEND(row_mask[row], out->c.im.limb[i], row_sum.im.limb[i]);
@@ -286,7 +249,7 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
     }
     /* Montgomery x-only coordinates of a Jacobian point are (X : Z^2). */
     top_X = K8JX;
-    fp2_sqr_4x2x1w(&top_Z, &K8JZ);
+    fp2_sqr2p_4x2x1w(&top_Z, &K8JZ);
 
 
 #ifndef NDEBUG
@@ -323,7 +286,8 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
         }
         fp2_mul_4x2x1w(&lhs, &X2, &other_Z);
         fp2_mul_4x2x1w(&rhs, &Z2, &other_X);
-        fp2_sub_4x2x1w(&lhs, &lhs, &rhs);
+        mp_subadd8x1w(&lhs, &lhs, &rhs, P51_X2);
+        fp_condsub_8x1w(&lhs, &lhs, P51_X2);
         fp_condsub_8x1w(&lhs, &lhs, P51);
         __mmask8 lanes = 0xff;
         for (int i = 0; i < FP51_LIMBS; i++) {
@@ -381,7 +345,6 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
             for (int coord = 0; coord < 4; coord++) {
                 get_channel_8x1w(T[point][coord].re, &squared.c.re, ch[point][coord]);
                 get_channel_8x1w(T[point][coord].im, &squared.c.im, ch[point][coord]);
-                fp2_vec_normalize(&T[point][coord]);
                 if (fp2_vec_is_zero(&T[point][coord])) {
                     zero_mask[point] |= (uint8_t)(1u << coord);
                 }
@@ -425,7 +388,10 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
             pre_hadamard.c.re.limb[i] = VMBLEND(0x1f, L.re.limb[i], VZERO);
             pre_hadamard.c.im.limb[i] = VMBLEND(0x1f, L.im.limb[i], VZERO);
         }
-        theta_chain_hadamard_2x51(&current_null, &pre_hadamard);
+        theta_hadamard_2x(&current_null.c, &pre_hadamard.c);
+        /* Precomputation accepts <4p; merge both H4 layers before reducing. */
+        fp_condsub_8x1w(&current_null.c.re, &current_null.c.re, P51_X4);
+        fp_condsub_8x1w(&current_null.c.im, &current_null.c.im, P51_X4);
         theta_chain_keep_high_half_2x51(&current_null, &current_null);
         {
             fp8_t A4, null4, dual4;
@@ -748,15 +714,27 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
 
     // B0 = M * current_null. Only the high half of current_null is live here.
     theta_chain_apply_splitting_slot_2x51(&B0, &current_null_work, splitting_matrix);
+    // Four raw products sum to <8p. Narrow only the shared frame; each
+    // evaluated point remains <8p until its multiplication by this <2p frame.
+    theta_chain_high_half_to_1x4x2x1w(&B0_4x, &B0);
+    fp_condsub_8x1w(&B0_4x, &B0_4x, P51_X4);
+    fp_condsub_8x1w(&B0_4x, &B0_4x, P51_X2);
+    {
+        const __m512i re_idx = VSET(6, 4, 2, 0, 6, 4, 2, 0);
+        const __m512i im_idx = VSET(7, 5, 3, 1, 7, 5, 3, 1);
+
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            B0_slot.c.re.limb[i] = VPERMV(re_idx, B0_4x.limb[i]);
+            B0_slot.c.im.limb[i] = VPERMV(im_idx, B0_4x.limb[i]);
+        }
+    }
 #ifndef NDEBUG
     {
         // Algorithm 8.44: the chosen matrix must produce a*d=b*c.
-        vfp2_t normalized = B0.c, left, right, products;
+        vfp2_t normalized = B0_slot.c, left, right, products;
         const __m512i l = VSET(7, 6, 7, 6, 7, 6, 7, 6);
         const __m512i r = VSET(4, 5, 4, 5, 4, 5, 4, 5);
         const __m512i swap = VSET(6, 7, 4, 5, 2, 3, 0, 1);
-        fp_condsub_8x1w(&normalized.re, &normalized.re, P51_X2);
-        fp_condsub_8x1w(&normalized.im, &normalized.im, P51_X2);
         for (int i = 0; i < FP51_LIMBS; i++) {
             left.re.limb[i] = VPERMV(l, normalized.re.limb[i]);
             left.im.limb[i] = VPERMV(l, normalized.im.limb[i]);
@@ -774,7 +752,6 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
         assert(equal == 0xff && "final-product: splitting matrix must give a*d=b*c");
     }
 #endif
-    theta_chain_high_half_to_1x4x2x1w(&B0_4x, &B0);
     theta_to_product_1x4x2x1w(out_curve, &B0_4x);
 #ifndef NDEBUG
     {
@@ -786,16 +763,19 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
             zero &= VCMPEQM(normalized.limb[i], VZERO);
         }
         assert(((zero & (zero >> 1)) & 0x11u) == 0 && "final-product: zero Montgomery denominator");
-        fp2_sqr_4x2x1w(&squares, out_curve);
+        fp2_sqr2p_4x2x1w(&squares, out_curve);
         const __m512i a_idx = VSET(7, 6, 7, 6, 3, 2, 3, 2);
         const __m512i c_idx = VSET(5, 4, 5, 4, 1, 0, 1, 0);
         for (int i = 0; i < FP51_LIMBS; i++) {
             a2.limb[i] = VPERMV(a_idx, squares.limb[i]);
             c2.limb[i] = VPERMV(c_idx, squares.limb[i]);
         }
-        fp2_add_4x2x1w(&c2, &c2, &c2);
-        fp2_add_4x2x1w(&c2, &c2, &c2);
-        fp2_sub_4x2x1w(&discriminant, &a2, &c2);
+        mp_add8x1w(&c2, &c2, &c2);
+        fp_condsub_8x1w(&c2, &c2, P51_X2);
+        mp_add8x1w(&c2, &c2, &c2);
+        fp_condsub_8x1w(&c2, &c2, P51_X2);
+        mp_subadd8x1w(&discriminant, &a2, &c2, P51_X2);
+        fp_condsub_8x1w(&discriminant, &discriminant, P51_X2);
         fp_condsub_8x1w(&discriminant, &discriminant, P51);
         zero = 0xff;
         for (int i = 0; i < FP51_LIMBS; i++) {
@@ -804,15 +784,6 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
         assert(((zero & (zero >> 1)) & 0x55u) == 0 && "final-product: singular Montgomery curve");
     }
 #endif
-
-    {
-        const __m512i high_to_both = VSET(7, 6, 5, 4, 7, 6, 5, 4);
-
-        for (int i = 0; i < FP51_LIMBS; i++) {
-            B0_slot.c.re.limb[i] = VPERMV(high_to_both, B0.c.re.limb[i]);
-            B0_slot.c.im.limb[i] = VPERMV(high_to_both, B0.c.im.limb[i]);
-        }
-    }
 
     for (int slot = 0; slot < 3; slot++) {
         // P_product = M * P, then write two Montgomery product points in RADIX-51.

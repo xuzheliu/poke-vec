@@ -441,17 +441,17 @@ void xTPL_1x2x2x2w(const fp4_t *P, fp4_t *Q, const fp4_t *C24_A24plus)
   fp2mix1_2x2x2w(&t4, &t1, &t2);             //  t4 = (X-Z)^2            | 4XZ
   fp2_mul_2x2x2w(&t4, C24_A24plus, &t4);//  t4 = C(X-Z)^2           | 4AXZ                [2p]
   fp2mix4_2x2x2w(&t1, &t2, &t4, &t2, &t1);     //  t1 = C(X-Z)^2           | 2X
-                                          //  t2 = (X+Z)^2            | 2X                  [2p]
+                                          //  t2 = (X+Z)^2            | 2X                  [2p|4p]
 
   // Form the two squared factors for tripling.
   fp2_mul_2x2x2w(&t1, &t1, &t2);         // !t1 = C(X^2-Z^2)^2       | 4X^2                [2p]
   vec_blend_4x2w(&t2, &t3, &t1, 0x0F);       //  t2 = 2(X+Z)^2           | 4X^2
   mp_add4x2w(&t2, &t2, &t3);         //  t2 = 4(X+Z)^2           | 4X^2+8XZ
   fp2mix5_2x2x2w(&t3, &t2, &t4, &t2);         //  t3 = C(X-Z)^2           | 4(X+Z)^2
-                                          //  t2 = 4AXZ               | 4X^2+8XZ            [2p]
+                                          //  t2 = 4AXZ               | 4X^2+8XZ            [2p|10p]
   mp2_addsub_2x2x2w(&t4, &t3, &t2, P51_X8);          // !t4 = C(X-Z)^2+4AXZ      | 4Z^2
   fp2mix6_2x2x2w(&t5, &t2, &t4, &t1);         //  t5 = C(X-Z)^2+4AXZ      | C(X-Z)^2+4AXZ
-                                          // !t2 = 4Z^2               | 4X^2                [4p|2p]
+                                          // !t2 = 4Z^2               | 4X^2                [12p|2p]
   fp2_mul_2x2x2w(&t5, &t5, &t2);         //  t5 = 4Z^2(C(X-Z)^2+4AXZ)| 4X^2(C(X-Z)^2+4AXZ) [2p]
 
   // Subtract, square, and multiply by the original projective point.

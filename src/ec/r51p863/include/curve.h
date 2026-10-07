@@ -7,6 +7,11 @@
 #include "fp.h"
 #include "fpx.h"
 #include "ec.h"
+/* Vector EC coordinates and curve constants are carried RADIX-51 Montgomery
+ * representatives in [0,2p), unless a declaration specifies a wider range.
+ * EC formulas may retain wider Fp2 M/S results internally; each +2p biased
+ * difference and each loop/output boundary establishes its own input bound.
+ * Isogeny coefficients are the explicit [0,4p) exception below. */
 typedef struct ec_point_51t
 {
     fp2_vec_t X;
@@ -82,6 +87,8 @@ void lift_point_from_y_and_next_4x2x1w(fp8_t *SX,
                                        const fp8_t *xSp,
                                        const fp8_t *zSp,
                                        const fp8_t *A);
+/* Carried active components <2p; output <2p with zero inactive lanes.
+ * yQ may alias any input, including inv_2yP. */
 void recover_y_from_p_and_pmQ_2x4x1w(fp8_t *yQ,
                                      const fp8_t *xP,
                                      const fp8_t *inv_2yP,
@@ -95,6 +102,8 @@ void xDBLADD_4x1x2x1w(fp8_t *R0X, fp8_t *R0Z,
                        fp8_t *R1X, fp8_t *R1Z,
                        const fp8_t *XPQ, const fp8_t *ZPQ,
                        const fp8_t *A24, const fp8_t *C24);
+/* RX/RZ are distinct; they may replace PX/PZ or QX/QZ, respectively.
+ * Difference coordinates XD/ZD remain live until both final products. */
 void xADD_4x1x2x1w(fp8_t *RX, fp8_t *RZ,
                    const fp8_t *PX, const fp8_t *PZ,
                    const fp8_t *QX, const fp8_t *QZ,
@@ -173,6 +182,7 @@ void xDBLMUL_8x1x1x1w(vpoint_proj_t *S,
 void vec_biscalar_8x1w(ec_point_51t *S, const ec_point_51t *P, const ec_point_51t *Q, const ec_point_51t *PmQ, const uint64_t *k,const uint64_t *l,const fp2_vec_t *A24plus, const fp2_vec_t *C24,
                                         unsigned kbits,
                                         const fp2_vec_t *_A24plus, const fp2_vec_t *_C24);
+/* coeff[0/1] components <4p; point components enter and leave below 2p. */
 void eval_3_isog_8x1x1x1w(vpoint_proj_t *Q, const vfp2_t *coeff);
 
 
@@ -287,12 +297,15 @@ void ec_dlog_weil_35_pairing_parallel_51(digit_t *scalarP1,
 // -----------------------------------------------------------------------------
 // (1x2x2x2)-way curve/isogeny arithmetic.
 void xTPL_1x2x2x2w(const fp4_t *P, fp4_t *Q, const fp4_t *C24_A24plus);
+/* Kernel/codomain coordinates <2p; coeff1_0=(X+Z,X-Z+2p) has components <4p. */
 void get_3_isog_1x2x2x2w(const fp4_t *P, fp4_t *C24_A24plus, fp4_t *coeff1_0);
+/* coeff0_1 components <4p; point components enter and leave below 2p. */
 void eval_3_isog_1x2x2x2w(fp4_t *Q, const fp4_t *coeff0_1);
 void xTPLe(fp4_t *vP,ec_point_51t *Q,const fp4_t *C24_A24plus,const int e);
 
 // -----------------------------------------------------------------------------
 // (4x2x1x1)-way curve/isogeny arithmetic.
+/* coeff0_1 components <4p; point components enter and leave below 2p. */
 void eval_3_isog_4x2x1x1w(vfp2_t *Q, const vfp2_t *coeff0_1);
 
 // -----------------------------------------------------------------------------

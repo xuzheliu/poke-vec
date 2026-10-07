@@ -1303,7 +1303,7 @@ make_domain_dual(theta_point_t *dual, const theta_structure_t *A)
 }
 
 static int
-compare_theta(const char *name, const theta_point_t got[4], const theta_point_t want[4], int n)
+compare_theta(const char *name, const theta_point_t *got, const theta_point_t *want, int n)
 {
     for (int i = 0; i < n; i++) {
         for (int c = 0; c < 4; c++) {
@@ -1527,18 +1527,46 @@ theta_to_product_scalar(theta_point_t *out, const theta_point_t *A)
 static int
 check_theta_to_product_1x4x2x1w(const theta_point_t *A)
 {
-    fp8_t A4, out4;
+    fp8_t A4, out4, p4;
     theta_point_t got, want;
 
-    pack_1x4(&A4, A);
     theta_to_product_scalar(&want, A);
-    theta_to_product_1x4x2x1w(&out4, &A4);
-    unpack_1x4(&got, &out4);
-
-    for (int c = 0; c < 4; c++) {
-        if (!fp2_is_equal(theta_coord_const(&got, c), theta_coord_const(&want, c))) {
-            printf("theta_to_product_1x4x2x1w mismatch coord=%d\n", c);
-            return 0;
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        p4.limb[i] = VSET1(P51[i]);
+    }
+    for (int lift = 0; lift < 8; lift++) {
+        pack_1x4(&A4, A);
+        for (int j = 0; j < lift; j++) {
+            mp_add8x1w(&A4, &A4, &p4);
+        }
+        for (int alias = 0; alias < 2; alias++) {
+            if (alias) {
+                out4 = A4;
+                theta_to_product_1x4x2x1w(&out4, &out4);
+            } else {
+                theta_to_product_1x4x2x1w(&out4, &A4);
+            }
+            if (!fp8_is_lt2p_local(&out4)) {
+                printf("theta_to_product output >=2p lift=%d alias=%d\n", lift, alias);
+                return 0;
+            }
+            for (int i = 0; i < FP51_LIMBS; i++) {
+                uint64_t words[8];
+                memcpy(words, &out4.limb[i], sizeof(words));
+                for (int lane = 0; lane < 8; lane++) {
+                    if ((words[lane] & ~FP51_MASK) != 0) {
+                        printf("theta_to_product uncarried output limb=%d lane=%d\n", i, lane);
+                        return 0;
+                    }
+                }
+            }
+            unpack_1x4(&got, &out4);
+            for (int c = 0; c < 4; c++) {
+                if (!fp2_is_equal(theta_coord_const(&got, c), theta_coord_const(&want, c))) {
+                    printf("theta_to_product mismatch coord=%d lift=%d alias=%d\n", c, lift, alias);
+                    return 0;
+                }
+            }
         }
     }
     return 1;
@@ -2376,15 +2404,18 @@ check_theta_chain_debug_contracts(const hd_chain_fixture_t *fixture)
             close(pipefd[0]);
             dup2(pipefd[1], STDERR_FILENO);
             close(pipefd[1]);
-            fp8_t kernel_Z = fixture->kernel_Z, product_curve;
+            fp8_t xP = fixture->xP, yP = fixture->yP, product_curve;
             vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS];
             if (fault == 1) {
-                memset(&kernel_Z, 0, sizeof(kernel_Z));
+                /* DBLW consumes the affine seeds. (0,0) has order two,
+                 * so its doubled top point cannot have exact order eight. */
+                memset(&xP, 0, sizeof(xP));
+                memset(&yP, 0, sizeof(yP));
             }
             debug_fault = fault;
-            theta_chain_compute1x(out, &product_curve, &fixture->kernel_X, &kernel_Z,
+            theta_chain_compute1x(out, &product_curve, &fixture->kernel_X, &fixture->kernel_Z,
                                   &fixture->A24, &fixture->C24, &fixture->A_lift,
-                                  &fixture->xP, &fixture->yP, fixture->eval51,
+                                  &xP, &yP, fixture->eval51,
                                   POWER_OF_2 - 2, strategies[2]);
             _exit(0);
         }
@@ -3663,22 +3694,29 @@ check_splittingdection(void)
 static int
 check_get_index_splitting_1x_index(const theta_point_2x51_t *A51, const theta_point_t *A)
 {
-    int got_i = -1, got_j = -1;
     int want_i = -1, want_j = -1;
-    int got_found = get_index_splitting_1x(&got_i, &got_j, A51);
-    int want_found = splitting_scalar_first_index(&want_i, &want_j, A);
+    const int want_found = splitting_scalar_first_index(&want_i, &want_j, A);
+    theta_point_2x51_t lifted = *A51;
+    fp8_t prime;
 
-    if (got_found != want_found) {
-        printf("get_index_splitting_1x found mismatch got=%d want=%d\n", got_found, want_found);
-        return 0;
+    for (int limb = 0; limb < FP51_LIMBS; limb++) {
+        prime.limb[limb] = VSET1(P51[limb]);
     }
-    if (got_found && (got_i != want_i || got_j != want_j)) {
-        printf("get_index_splitting_1x index mismatch got=(%d,%d) want=(%d,%d)\n",
-               got_i,
-               got_j,
-               want_i,
-               want_j);
-        return 0;
+    for (int lift = 0; lift < 2; lift++) {
+        int got_i = -1, got_j = -1;
+        if (lift) {
+            fp_condsub_8x1w(&lifted.c.re, &lifted.c.re, P51);
+            fp_condsub_8x1w(&lifted.c.im, &lifted.c.im, P51);
+            mp_add8x1w(&lifted.c.re, &lifted.c.re, &prime);
+            mp_add8x1w(&lifted.c.im, &lifted.c.im, &prime);
+        }
+        const int got_found = get_index_splitting_1x(&got_i, &got_j, &lifted);
+        if (got_found != want_found ||
+            (got_found && (got_i != want_i || got_j != want_j))) {
+            printf("get_index_splitting_1x mismatch lift=%d found=%d/%d index=(%d,%d)/(%d,%d)\n",
+                   lift, got_found, want_found, got_i, got_j, want_i, want_j);
+            return 0;
+        }
     }
     return 1;
 }
@@ -4186,6 +4224,13 @@ hd_generic_correctness(void)
         return 1;
     }
 
+    /* Zero and its p/2p/3p representatives exercise the closed 8p negation endpoint. */
+    {
+        theta_point_t zero = {0};
+        if (!check_theta_to_product_1x4x2x1w(&zero)) {
+            return 0;
+        }
+    }
     if (!check_theta_to_product_1x4x2x1w(&A[0].null_point)) {
         return 1;
     }

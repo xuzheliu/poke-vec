@@ -160,16 +160,19 @@ void gluing_product_to_theta_2x(theta_point_2x52_t *out,
 void gluing_codomain1x8x1x1w(vfp2_t *out,
                                      const vfp2_t P[THETA_PRODUCT_2X_WORDS],
                                      const vfp2_t N[THETA_MATRIX_COLUMNS]);
+// Carried output components <8p; theta squaring consumes them directly.
 void gluing_eval_special_2x(theta_point_2x52_t *out,
                             const vfp2_t P[THETA_PRODUCT_2X_WORDS],
                             const theta_point_2x52_t *I,
                             const vfp2_t N[THETA_MATRIX_COLUMNS]);
+// Carried output components <8p; theta squaring consumes them directly.
 void gluing_eval_components_2x(theta_point_2x52_t *out,
                                 const fp8_52 *add_u,
                                 const fp8_52 *add_v,
                                 const fp8_52 *add_w,
                                 const vfp2_t *yyxx,
                                 const vfp2_t N[THETA_MATRIX_COLUMNS]);
+// Carried output components <8p; theta squaring consumes them directly.
 void gluing_eval_2x(theta_point_2x52_t *out,
                     const fp8_52 *PX,
                     const fp8_52 *PY,
@@ -219,6 +222,8 @@ void theta_precomp_1x4x2x1w_3m1s(fp8_52 *null_products,
                                  const fp8_52 *A);
 // Convert one product theta-null point 0_A = V(x,y,z,t) into
 // V(A1,C1,A2,C2) for the two Montgomery product factors.
+// Inputs <8p; carried outputs <2p, including zero and noncanonical inputs.
+// A1=-2*(x^4+y^4), C1=x^4-y^4, A2=-2*(y^4+t^4), C2=y^4-t^4.
 void theta_to_product_1x4x2x1w(fp8_52 *out, const fp8_52 *A);
 void theta_product_point_to_montgomery_2x(vfp2_t *out,
                                           const theta_point_2x52_t *P,

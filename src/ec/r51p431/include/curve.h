@@ -77,6 +77,8 @@ void lift_point_from_y_and_next_4x2x1w(fp8_t *SX,
                                        const fp8_t *xSp,
                                        const fp8_t *zSp,
                                        const fp8_t *A);
+/* Carried active components <2p; output <2p with zero inactive lanes.
+ * yQ may alias any input, including inv_2yP. */
 void recover_y_from_p_and_pmQ_2x4x1w(fp8_t *yQ,
                                      const fp8_t *xP,
                                      const fp8_t *inv_2yP,
@@ -239,6 +241,8 @@ void cubical_ladder2x_mixed_2x4x1x1w(ec_point_51t *QnP,
                                      const fp2_vec_t *A,
                                      const digit_t *m,
                                      size_t mbitlen);
+/* Carried inputs/outputs <2p. Internal 2x4 coordinates remain <4p between
+ * rounds; the output point objects may alias input point objects. */
 void ladder2x_direct_2x1x4x1w(ec_point_51t *QnP,
                                     ec_point_51t *nP,
                                     ec_point_51t *PnQ,

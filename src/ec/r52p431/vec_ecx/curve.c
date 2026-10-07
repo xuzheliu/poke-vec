@@ -1155,19 +1155,22 @@ recover_y_from_p_and_pmQ_2x4x1w(fp8_52 *yQ,
                            0, 0, 0, ONE_52[i]);
     }
 
-    fp2_add_2x4x1w_raw(&v2, xQ, xP);      // v2 = xQ + xP [4p], feeds next linear sum
-    fp2_sub_2x4x1w_add2p(&v3, xQ, xP);    // v3 = xQ - xP [4p], consumed by sqr
-    fp2_sqr_2x4x1w(&v3, &v3);             // v3 = (xQ - xP)^2
-    fp2_mul_2x4x1w(&v3, &v3, xPmQ);       // v3 = x(P-Q)*(xQ - xP)^2
+    mp_add8x1w(&v2, xQ, xP);                  // xQ+xP <4p.
+    mp_subadd8x1w(&v3, xQ, xP, P52_X2);     // xQ-xP+2p <4p.
+    fp2_sqr_2x4x1w(&v3, &v3);               // Raw square <4p.
+    fp2_mul_2x4x1w(&v3, &v3, xPmQ);         // Raw product <4p; 4p-by-2p factors.
 
-    fp2_add_2x4x1w(&v1, A, A);            // v1 = 2A [2p], reused below
-    fp2_add_2x4x1w_raw(&v2, &v2, &v1);    // v2 = xQ + xP + 2A [6p], consumed by direct REDC mul
-    fp2_mul_2x4x1w(&v4, xP, xQ);          // v4 = xP*xQ
-    fp2_add_2x4x1w_raw(&v4, &v4, &one);   // v4 = xP*xQ + 1 [3p], consumed by mul
-    fp2_mul_2x4x1w(&v2, &v2, &v4);        // v2 = (xQ + xP + 2A)*(xP*xQ + 1)
-    fp2_sub_2x4x1w_add2p(&v2, &v2, &v1);  // v2 = v2 - 2A [4p], feeds final subtraction
-    mp_subadd8x1w(yQ, &v3, &v2, P52_X4);   // yQ = raw numerator [6p], consumed by direct REDC mul
-    fp2_mul_2x4x1w(yQ, yQ, inv_2yP);      // yQ = raw/(2*yP)
+    mp_add8x1w(&v1, A, A);                   // 2A <4p, reused in the difference.
+    mp_add8x1w(&v2, &v2, &v1);              // xQ+xP+2A <8p.
+    fp2_mul_2x4x1w(&v4, xP, xQ);
+    /* Raw v4<4p; adding one gives <5p, accepted by the next 8p-by-5p product. */
+    mp_add8x1w(&v4, &v4, &one);             // xP*xQ+1 <5p.
+    fp2_mul_2x4x1w(&v2, &v2, &v4);          // Raw product <4p; 40p^2 < pR.
+    mp_subadd8x1w(&v2, &v2, &v1, P52_X4); // v2-2A+4p <8p.
+    mp_subadd8x1w(&v2, &v3, &v2, P52_X8);  // Numerator <12p.
+    fp2_mul_2x4x1w(yQ, &v2, inv_2yP);        // 12p-by-2p factors; raw result <4p.
+    /* The affine output joins curve coordinates with the public 2p bound. */
+    fp_condsub2p_8x1w(yQ, yQ);
 }
 
 // -----------------------------------------------------------------------------
@@ -1937,7 +1940,8 @@ xDBLMUL_2x4x1x1w(ec_point_52t S[2],
         }
         mp2_add_8x1x1w(&DBL_Z_pair, &F_twice, &F_pair);   // DBL_Z_pair [6p]
         fp_condsub4p_8x1w(&DBL_Z_pair.re, &DBL_Z_pair.re);
-        fp_condsub4p_8x1w(&DBL_Z_pair.im, &DBL_Z_pair.im);      // DBL_Z_pair [4p]
+        /* F.im < (1+32p/R)p from 4p-by-4p inputs and ad+bc >= 0.
+         * Both sums carry fully; Z.im < (3+96p/R)p < 4p, R = 2^468. */
         for (int i = 0; i < FP52_LIMBS; i++) {
             DBL_X.re.limb[i] = VPERMV(dbl_idx, DBL_X_pair.re.limb[i]);
             DBL_X.im.limb[i] = VPERMV(dbl_idx, DBL_X_pair.im.limb[i]);
@@ -2518,7 +2522,7 @@ static void fp2premix_8x1x1w(vfp2_t *r, vfp2_t *s, const vfp2_t *a, const vfp2_t
 // INPUT  a = < D | C | B | A >               all in [0, 2p)
 //        b = < H | G | F | E >               all in [0, 2p)
 // OUTPUT r = < D | C | F-E | 2B+A >          all in [0, 2p)
-static void fppostmix_8x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
+static inline void fppostmix_8x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b, int wide)
 {
   __m512i a0 = a->limb[0], a1 = a->limb[1], a2 = a->limb[2], a3 = a->limb[3], a4 = a->limb[4];
   __m512i a5 = a->limb[5], a6 = a->limb[6], a7 = a->limb[7], a8 = a->limb[8];
@@ -2530,66 +2534,66 @@ static void fppostmix_8x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
   const __m512i vp0 = VSET1(P52_X2[0]), vp1 = VSET1(P52_X2[1]), vp2 = VSET1(P52_X2[2]);
   const __m512i vp3 = VSET1(P52_X2[3]), vp4 = VSET1(P52_X2[4]), vp5 = VSET1(P52_X2[5]);
   const __m512i vp6 = VSET1(P52_X2[6]), vp7 = VSET1(P52_X2[7]), vp8 = VSET1(P52_X2[8]);
-  const __m512i fp52_mask = VSET1(FP52_MASK); 
+  const __m512i fp52_mask = VSET1(FP52_MASK);
 
   // t = < 2D | 2C | 2B | 2A >
-  t0 = VADD(a0, a0); t1 = VADD(a1, a1); 
-  t2 = VADD(a2, a2); t3 = VADD(a3, a3); 
-  t4 = VADD(a4, a4); t5 = VADD(a5, a5); 
-  t6 = VADD(a6, a6); t7 = VADD(a7, a7); 
-  t8 = VADD(a8, a8); 
+  t0 = VADD(a0, a0); t1 = VADD(a1, a1);
+  t2 = VADD(a2, a2); t3 = VADD(a3, a3);
+  t4 = VADD(a4, a4); t5 = VADD(a5, a5);
+  t6 = VADD(a6, a6); t7 = VADD(a7, a7);
+  t8 = VADD(a8, a8);
 
   // t = < 2C | 2D | 2A | 2B >
   t0 = VSHUF(t0, 0x4E); t1 = VSHUF(t1, 0x4E);
   t2 = VSHUF(t2, 0x4E); t3 = VSHUF(t3, 0x4E);
   t4 = VSHUF(t4, 0x4E); t5 = VSHUF(t5, 0x4E);
   t6 = VSHUF(t6, 0x4E); t7 = VSHUF(t7, 0x4E);
-  t8 = VSHUF(t8, 0x4E); 
+  t8 = VSHUF(t8, 0x4E);
 
   // s = < G | H | E | F >
   s0 = VSHUF(b0, 0x4E); s1 = VSHUF(b1, 0x4E);
   s2 = VSHUF(b2, 0x4E); s3 = VSHUF(b3, 0x4E);
   s4 = VSHUF(b4, 0x4E); s5 = VSHUF(b5, 0x4E);
   s6 = VSHUF(b6, 0x4E); s7 = VSHUF(b7, 0x4E);
-  s8 = VSHUF(b8, 0x4E); 
+  s8 = VSHUF(b8, 0x4E);
 
   // t = t + a = < 2C+D | 2D+C | 2A+B | 2B+A >
   t0 = VADD(t0, a0); t1 = VADD(t1, a1);
   t2 = VADD(t2, a2); t3 = VADD(t3, a3);
   t4 = VADD(t4, a4); t5 = VADD(t5, a5);
   t6 = VADD(t6, a6); t7 = VADD(t7, a7);
-  t8 = VADD(t8, a8); 
+  t8 = VADD(t8, a8);
 
   // s = b + 2p - s = < H+2p-G | G+2p-H | F+2p-E | E+2p-F >
-  s0 = VSUB(VADD(b0, vp0), s0); s1 = VSUB(VADD(b1, vp1), s1); 
-  s2 = VSUB(VADD(b2, vp2), s2); s3 = VSUB(VADD(b3, vp3), s3); 
-  s4 = VSUB(VADD(b4, vp4), s4); s5 = VSUB(VADD(b5, vp5), s5); 
-  s6 = VSUB(VADD(b6, vp6), s6); s7 = VSUB(VADD(b7, vp7), s7); 
-  s8 = VSUB(VADD(b8, vp8), s8); 
+  s0 = VSUB(VADD(b0, vp0), s0); s1 = VSUB(VADD(b1, vp1), s1);
+  s2 = VSUB(VADD(b2, vp2), s2); s3 = VSUB(VADD(b3, vp3), s3);
+  s4 = VSUB(VADD(b4, vp4), s4); s5 = VSUB(VADD(b5, vp5), s5);
+  s6 = VSUB(VADD(b6, vp6), s6); s7 = VSUB(VADD(b7, vp7), s7);
+  s8 = VSUB(VADD(b8, vp8), s8);
 
-  // r = < D | C | F-E+2p | A > 
-  r0 = VMBLEND(0x22, a0, s0); r1 = VMBLEND(0x22, a1, s1); 
-  r2 = VMBLEND(0x22, a2, s2); r3 = VMBLEND(0x22, a3, s3); 
-  r4 = VMBLEND(0x22, a4, s4); r5 = VMBLEND(0x22, a5, s5); 
-  r6 = VMBLEND(0x22, a6, s6); r7 = VMBLEND(0x22, a7, s7); 
+  // r = < D | C | F-E+2p | A >
+  r0 = VMBLEND(0x22, a0, s0); r1 = VMBLEND(0x22, a1, s1);
+  r2 = VMBLEND(0x22, a2, s2); r3 = VMBLEND(0x22, a3, s3);
+  r4 = VMBLEND(0x22, a4, s4); r5 = VMBLEND(0x22, a5, s5);
+  r6 = VMBLEND(0x22, a6, s6); r7 = VMBLEND(0x22, a7, s7);
   r8 = VMBLEND(0x22, a8, s8);
 
   // r =  < D  | C  | F-E+2p | 2B+A >
-  //        2p | 2p | 4p     | 6p 
-  r0 = VMBLEND(0x11, r0, t0); r1 = VMBLEND(0x11, r1, t1); 
-  r2 = VMBLEND(0x11, r2, t2); r3 = VMBLEND(0x11, r3, t3); 
-  r4 = VMBLEND(0x11, r4, t4); r5 = VMBLEND(0x11, r5, t5); 
-  r6 = VMBLEND(0x11, r6, t6); r7 = VMBLEND(0x11, r7, t7); 
+  //        2p | 2p | 4p     | 6p
+  r0 = VMBLEND(0x11, r0, t0); r1 = VMBLEND(0x11, r1, t1);
+  r2 = VMBLEND(0x11, r2, t2); r3 = VMBLEND(0x11, r3, t3);
+  r4 = VMBLEND(0x11, r4, t4); r5 = VMBLEND(0x11, r5, t5);
+  r6 = VMBLEND(0x11, r6, t6); r7 = VMBLEND(0x11, r7, t7);
   r8 = VMBLEND(0x11, r8, t8);
 
-  // Normalize the mixed postmix output with three carry-propagation passes.
+  // Each conditional correction is followed by the final carry pass.
 
   // r = r - 2p
   r0 = VSUB(r0, vp0); r1 = VSUB(r1, vp1);
   r2 = VSUB(r2, vp2); r3 = VSUB(r3, vp3);
   r4 = VSUB(r4, vp4); r5 = VSUB(r5, vp5);
   r6 = VSUB(r6, vp6); r7 = VSUB(r7, vp7);
-  r8 = VSUB(r8, vp8); 
+  r8 = VSUB(r8, vp8);
 
   // carry propagation
   r1 = VADD(r1, VSRA(r0, FP52_RADIX)); r0 = VAND(r0, fp52_mask);
@@ -2601,24 +2605,50 @@ static void fppostmix_8x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
   r7 = VADD(r7, VSRA(r6, FP52_RADIX)); r6 = VAND(r6, fp52_mask);
   r8 = VADD(r8, VSRA(r7, FP52_RADIX)); r7 = VAND(r7, fp52_mask);
 
-  // if r is non-negative, smask = all-0 
+  // if r is non-negative, smask = all-0
   // if r is     negative, smask = all-1
   smask = VSRA(r8, 63);
   // r = r + (2p & smask)
-  r0 = VADD(r0, VAND(vp0, smask)); r1 = VADD(r1, VAND(vp1, smask)); 
-  r2 = VADD(r2, VAND(vp2, smask)); r3 = VADD(r3, VAND(vp3, smask)); 
-  r4 = VADD(r4, VAND(vp4, smask)); r5 = VADD(r5, VAND(vp5, smask)); 
-  r6 = VADD(r6, VAND(vp6, smask)); r7 = VADD(r7, VAND(vp7, smask)); 
-  r8 = VADD(r8, VAND(vp8, smask)); 
+  r0 = VADD(r0, VAND(vp0, smask)); r1 = VADD(r1, VAND(vp1, smask));
+  r2 = VADD(r2, VAND(vp2, smask)); r3 = VADD(r3, VAND(vp3, smask));
+  r4 = VADD(r4, VAND(vp4, smask)); r5 = VADD(r5, VAND(vp5, smask));
+  r6 = VADD(r6, VAND(vp6, smask)); r7 = VADD(r7, VAND(vp7, smask));
+  r8 = VADD(r8, VAND(vp8, smask));
   // r =  < D  | C  | F-E | 2B+A >
-  //        2p | 2p | 2p  | 4p    
+  //        2p | 2p | 2p  | 4p
 
-  // r = r - 2p
-  r0 = VSUB(r0, vp0); r1 = VSUB(r1, vp1);
-  r2 = VSUB(r2, vp2); r3 = VSUB(r3, vp3);
-  r4 = VSUB(r4, vp4); r5 = VSUB(r5, vp5);
-  r6 = VSUB(r6, vp6); r7 = VSUB(r7, vp7);
-  r8 = VSUB(r8, vp8); 
+  /* The imaginary postmix is <4p before the first correction; only
+   * the real component (wide=1) can still require a second subtraction. */
+  if (wide) {
+    // r = r - 2p
+    r0 = VSUB(r0, vp0); r1 = VSUB(r1, vp1);
+    r2 = VSUB(r2, vp2); r3 = VSUB(r3, vp3);
+    r4 = VSUB(r4, vp4); r5 = VSUB(r5, vp5);
+    r6 = VSUB(r6, vp6); r7 = VSUB(r7, vp7);
+    r8 = VSUB(r8, vp8);
+
+    // carry propagation
+    r1 = VADD(r1, VSRA(r0, FP52_RADIX)); r0 = VAND(r0, fp52_mask);
+    r2 = VADD(r2, VSRA(r1, FP52_RADIX)); r1 = VAND(r1, fp52_mask);
+    r3 = VADD(r3, VSRA(r2, FP52_RADIX)); r2 = VAND(r2, fp52_mask);
+    r4 = VADD(r4, VSRA(r3, FP52_RADIX)); r3 = VAND(r3, fp52_mask);
+    r5 = VADD(r5, VSRA(r4, FP52_RADIX)); r4 = VAND(r4, fp52_mask);
+    r6 = VADD(r6, VSRA(r5, FP52_RADIX)); r5 = VAND(r5, fp52_mask);
+    r7 = VADD(r7, VSRA(r6, FP52_RADIX)); r6 = VAND(r6, fp52_mask);
+    r8 = VADD(r8, VSRA(r7, FP52_RADIX)); r7 = VAND(r7, fp52_mask);
+
+    // if r is non-negative, smask = all-0
+    // if r is     negative, smask = all-1
+    smask = VSRA(r8, 63);
+    // r = r + (2p & smask)
+    r0 = VADD(r0, VAND(vp0, smask)); r1 = VADD(r1, VAND(vp1, smask));
+    r2 = VADD(r2, VAND(vp2, smask)); r3 = VADD(r3, VAND(vp3, smask));
+    r4 = VADD(r4, VAND(vp4, smask)); r5 = VADD(r5, VAND(vp5, smask));
+    r6 = VADD(r6, VAND(vp6, smask)); r7 = VADD(r7, VAND(vp7, smask));
+    r8 = VADD(r8, VAND(vp8, smask));
+  }
+  // r =  < D  | C  | F-E | 2B+A >
+  //        2p | 2p | 2p  | 2p
 
   // carry propagation
   r1 = VADD(r1, VSRA(r0, FP52_RADIX)); r0 = VAND(r0, fp52_mask);
@@ -2630,36 +2660,16 @@ static void fppostmix_8x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
   r7 = VADD(r7, VSRA(r6, FP52_RADIX)); r6 = VAND(r6, fp52_mask);
   r8 = VADD(r8, VSRA(r7, FP52_RADIX)); r7 = VAND(r7, fp52_mask);
 
-  // if r is non-negative, smask = all-0 
-  // if r is     negative, smask = all-1
-  smask = VSRA(r8, 63);
-  // r = r + (2p & smask)
-  r0 = VADD(r0, VAND(vp0, smask)); r1 = VADD(r1, VAND(vp1, smask)); 
-  r2 = VADD(r2, VAND(vp2, smask)); r3 = VADD(r3, VAND(vp3, smask)); 
-  r4 = VADD(r4, VAND(vp4, smask)); r5 = VADD(r5, VAND(vp5, smask)); 
-  r6 = VADD(r6, VAND(vp6, smask)); r7 = VADD(r7, VAND(vp7, smask)); 
-  r8 = VADD(r8, VAND(vp8, smask)); 
-  // r =  < D  | C  | F-E | 2B+A >
-  //        2p | 2p | 2p  | 2p 
-
-  // carry propagation
-  r1 = VADD(r1, VSRA(r0, FP52_RADIX)); r0 = VAND(r0, fp52_mask);
-  r2 = VADD(r2, VSRA(r1, FP52_RADIX)); r1 = VAND(r1, fp52_mask);
-  r3 = VADD(r3, VSRA(r2, FP52_RADIX)); r2 = VAND(r2, fp52_mask);
-  r4 = VADD(r4, VSRA(r3, FP52_RADIX)); r3 = VAND(r3, fp52_mask);
-  r5 = VADD(r5, VSRA(r4, FP52_RADIX)); r4 = VAND(r4, fp52_mask);
-  r6 = VADD(r6, VSRA(r5, FP52_RADIX)); r5 = VAND(r5, fp52_mask);
-  r7 = VADD(r7, VSRA(r6, FP52_RADIX)); r6 = VAND(r6, fp52_mask);
-  r8 = VADD(r8, VSRA(r7, FP52_RADIX)); r7 = VAND(r7, fp52_mask);
-
-  r->limb[0] = r0; r->limb[1] = r1; r->limb[2] = r2; r->limb[3] = r3; r->limb[4] = r4; 
-  r->limb[5] = r5; r->limb[6] = r6; r->limb[7] = r7; r->limb[8] = r8; 
+  r->limb[0] = r0; r->limb[1] = r1; r->limb[2] = r2; r->limb[3] = r3; r->limb[4] = r4;
+  r->limb[5] = r5; r->limb[6] = r6; r->limb[7] = r7; r->limb[8] = r8;
 }
 
 static void fp2postmix_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
 {
-  fppostmix_8x1w(&r->re, &a->re, &b->re);
-  fppostmix_8x1w(&r->im, &a->im, &b->im);
+  /* B.im<(1+32/(R/p))p, A.im<(1+8/(R/p))p: 2B.im+A.im<4p.
+   * The other imaginary lanes are already <4p; real lanes can reach 6p. */
+  fppostmix_8x1w(&r->re, &a->re, &b->re, 1);
+  fppostmix_8x1w(&r->im, &a->im, &b->im, 0);
 }
 
 // Here we use the algorithm presented in [HEY20] and try to keep our implementation 

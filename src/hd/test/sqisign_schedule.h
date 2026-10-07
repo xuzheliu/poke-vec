@@ -32,7 +32,7 @@ void VectorizedBatchedDBLWIter(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy,
 void VectorizedBatchedDoubleIter(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, const vfp2_t *tz,
                             const vfp2_t *A, const fp8_t *inv3, const vfp2_t *one, unsigned n);
 
-/* Algorithm 11's four-pair schedule with its V/lambda/U reduction boundaries,
+/* Algorithm 11's four-pair schedule with reduction at V/U outputs,
  * adapted to the RADIX-51 field bounds. Same 4x2x1w coordinate-major layout
  * as jac_addcomponents_4x2x1w: slot j is physical re=6-2*j, im=7-2*j.
  * A contains normalized A/C per pair. Inputs/outputs have carried limbs

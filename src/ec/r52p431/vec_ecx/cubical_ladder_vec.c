@@ -8,18 +8,20 @@
 #include "fp2.h"
 #include "fp2_52.h"
 
-// INPUT  a = < H | G | F | E | D | C | B | A >                              all in [0, 2p)
-// OUTPUT r = < H+G | H-G+2p | F+E | F-E+2p | D+C | D-C+2p | B+A | B-A+2p >  all in [0, 4p)
-static void mp_hadamard_8x1w(fp8_52 *r, const fp8_52 *a)
+/* Raw X/Z loop state: X.re<4p, Z.re<6p and both imaginary parts <4p.
+ * A real +8p bias gives sum<10p/difference<12p; an imaginary +4p bias
+ * gives both <8p. All intermediate limbs fit signed 64-bit arithmetic. */
+static void mp_hadamard_8x1w(fp8_52 *r, const fp8_52 *a,
+                            const uint64_t bias[FP52_LIMBS])
 {
   __m512i a0 = a->limb[0], a1 = a->limb[1], a2 = a->limb[2], a3 = a->limb[3], a4 = a->limb[4];
   __m512i a5 = a->limb[5], a6 = a->limb[6], a7 = a->limb[7], a8 = a->limb[8];
   __m512i r0, r1, r2, r3, r4, r5, r6, r7, r8;
   __m512i t0, t1, t2, t3, t4, t5, t6, t7, t8;
-  // Add 2p on subtraction lanes because lazy fp2 mul/sqr outputs are [0, 2p).
-  const __m512i vp0 = VSET1(P52_X2[0]), vp1 = VSET1(P52_X2[1]), vp2 = VSET1(P52_X2[2]);
-  const __m512i vp3 = VSET1(P52_X2[3]), vp4 = VSET1(P52_X2[4]), vp5 = VSET1(P52_X2[5]);
-  const __m512i vp6 = VSET1(P52_X2[6]), vp7 = VSET1(P52_X2[7]), vp8 = VSET1(P52_X2[8]);
+  // The caller supplies the component-specific subtraction bias.
+  const __m512i vp0 = VSET1(bias[0]), vp1 = VSET1(bias[1]), vp2 = VSET1(bias[2]);
+  const __m512i vp3 = VSET1(bias[3]), vp4 = VSET1(bias[4]), vp5 = VSET1(bias[5]);
+  const __m512i vp6 = VSET1(bias[6]), vp7 = VSET1(bias[7]), vp8 = VSET1(bias[8]);
   const __m512i fp52_mask = VSET1(FP52_MASK);
 
   // t = < Z | X | Z | X | Z | X | Z | X >
@@ -29,21 +31,21 @@ static void mp_hadamard_8x1w(fp8_52 *r, const fp8_52 *a)
   t6 = VSHUF(a6, 0x4E); t7 = VSHUF(a7, 0x4E);
   t8 = VSHUF(a8, 0x4E);
 
-  // r = < X | 2p | X | 2p | X | 2p | X | 2p >
+  // r = < X | bias | X | bias | X | bias | X | bias >
   r0 = VMBLEND(0x55, a0, vp0); r1 = VMBLEND(0x55, a1, vp1);
   r2 = VMBLEND(0x55, a2, vp2); r3 = VMBLEND(0x55, a3, vp3);
   r4 = VMBLEND(0x55, a4, vp4); r5 = VMBLEND(0x55, a5, vp5);
   r6 = VMBLEND(0x55, a6, vp6); r7 = VMBLEND(0x55, a7, vp7);
   r8 = VMBLEND(0x55, a8, vp8);
 
-  // r = < X+Z | X+2p | X+Z | X+2p | X+Z | X+2p | X+Z | X+2p >
+  // r = < X+Z | X+bias | X+Z | X+bias | X+Z | X+bias | X+Z | X+bias >
   r0 = VADD(r0, t0); r1 = VADD(r1, t1);
   r2 = VADD(r2, t2); r3 = VADD(r3, t3);
   r4 = VADD(r4, t4); r5 = VADD(r5, t5);
   r6 = VADD(r6, t6); r7 = VADD(r7, t7);
   r8 = VADD(r8, t8);
 
-  // r = < X+Z | X+2p-Z | X+Z | X+2p-Z | X+Z | X+2p-Z | X+Z | X+2p-Z >
+  // r = < X+Z | X+bias-Z | X+Z | X+bias-Z | X+Z | X+bias-Z | X+Z | X+bias-Z >
   r0 = VMSUB(r0, 0x55, r0, a0); r1 = VMSUB(r1, 0x55, r1, a1);
   r2 = VMSUB(r2, 0x55, r2, a2); r3 = VMSUB(r3, 0x55, r3, a3);
   r4 = VMSUB(r4, 0x55, r4, a4); r5 = VMSUB(r5, 0x55, r5, a5);
@@ -66,8 +68,8 @@ static void mp_hadamard_8x1w(fp8_52 *r, const fp8_52 *a)
 
 static void mp2_hadamard_8x1x1w(vfp2_t *r, const vfp2_t *a)
 {
-  mp_hadamard_8x1w(&r->re, &a->re);
-  mp_hadamard_8x1w(&r->im, &a->im);
+  mp_hadamard_8x1w(&r->re, &a->re, P52_X8);
+  mp_hadamard_8x1w(&r->im, &a->im, P52_X4);
 }
 
 static void
@@ -103,6 +105,9 @@ static void cubical_pack_m1_l_base_8x1x1w(vfp2_t m1_l_base[2],
   }
 }
 
+/* Every first square accepts re<12p/im<8p: (re+im)(re-im+8p)
+ * is nonnegative and <256p^2, and 2*re*im<192p^2. Both are <pR,
+ * so S8/S4 return <2p. Factors and carried loop values are <24p<R. */
 static void CDBL2CADD_2x4x1x1w(vfp2_t *sq1, vfp2_t *F,
                                const vfp2_t *left_raw,
                                const vfp2_t *right_raw,
@@ -120,7 +125,7 @@ static void CDBL2CADD_2x4x1x1w(vfp2_t *sq1, vfp2_t *F,
   for (int i = 0; i < FP52_LIMBS; i++) {
     left.re.limb[i] = VPERM(left.re.limb[i], 0xb1);
     left.im.limb[i] = VPERM(left.im.limb[i], 0xb1);
-  }                                                    // left/right = round input Hadamards [4p]
+  }                                                    // Round Hadamards have real <12p and imaginary <8p.
 
   fp2_mul_8x1x1w(&c, &left, &right);                   // c = pairwise product terms [2p]
 
@@ -218,13 +223,13 @@ static void cubical_dbl_postmix_terms_8x1x1w(vfp2_t *dX, vfp2_t *dZ, const vfp2_
     t1.re.limb[i] = VPERM(sq1->re.limb[i], 0xb1);    // t1 = pair reverse(sq1)
     t1.im.limb[i] = VPERM(sq1->im.limb[i], 0xb1);
   }
-  fp2_sub_8x1x1w(dX, sq1, &t1);                      // dX = sq1 - t1
+  mp2_subadd2p_8x1x1w(dX, sq1, &t1);                      // dX = sq1 - t1
   for (int i = 0; i < FP52_LIMBS; i++) {
     t2.re.limb[i] = VPERM(F->re.limb[i], 0xb1);      // t2 = pair reverse(F)
     t2.im.limb[i] = VPERM(F->im.limb[i], 0xb1);
   }
-  fp2_add_8x1x1w(&t3, F, F);                         // t3 = 2F
-  fp2_add_8x1x1w(dZ, &t3, &t2);                      // dZ = 2F + t2
+  mp2_add_8x1x1w(&t3, F, F);                         // t3 = 2F
+  mp2_add_8x1x1w(dZ, &t3, &t2);                      // dZ = 2F + t2
   // Keep the natural vector cDBL writeback, which is 4 times the scalar
   // cubicalDBL representative. Pairing callers compare this exact form against
   // biext_ladder_qq4_reference; the final Weil ratio is insensitive to this
@@ -246,6 +251,9 @@ static void fp2postmix_cubical_8x1x1w(vfp2_t *state_l_next, vfp2_t *state_r_next
         VMPERM(state_l_next->im.limb[i], 0x55,
                                    dZ.im.limb[i], 0x55);
   }
+
+  /* Keep raw X.re<4p, Z.re<6p and X.im/Z.im<4p until the next
+   * component-biased Hadamard. Z.im<(3+72/(R/p))p<4p. */
 
   for (int i = 0; i < FP52_LIMBS; i++) {
     state_r_next->re.limb[i] = VPERM(F->re.limb[i], 0xfa); // state_r_next = F/sq1 mix
@@ -358,14 +366,12 @@ static void CDBL2CADD_fused_2x4x1x1w(vfp2_t *state_l_next,
   for (int i = 0; i < FP52_LIMBS; i++) {
     d1_pair.limb[i] = VPERM(d1.limb[i], 0x4e);
   }
-  fp2_sub_4x2x1w(&dbl_x_pair, &d1, &d1_pair);       // sigma^2 - eps^2 in slots 0 and 2 [2p]
+  mp_subadd8x1w(&dbl_x_pair, &d1, &d1_pair, P52_X2);       // sigma^2 - eps^2 +2p in slots 0 and 2 [4p]
   fp2_add_4x2x1w_raw(&dbl_m_twice, &dbl_m, &dbl_m); // 2*se | 2*ae2 [4p]
   for (int i = 0; i < FP52_LIMBS; i++) {
     dbl_m_pair.limb[i] = VPERM(dbl_m.limb[i], 0x4e);
   }
   fp2_add_4x2x1w_raw(&dbl_z_pair, &dbl_m_twice, &dbl_m_pair); // 2*se + ae2 in slots 0 and 2 [6p]
-  fp_condsub4p_8x1w(&dbl_z_pair, &dbl_z_pair);
-  fp_condsub2p_8x1w(&dbl_z_pair, &dbl_z_pair);
 
   for (int i = 0; i < FP52_LIMBS; i++) {
     const __m512i dbl_x_re = VPERMV(dbl_re_idx, dbl_x_pair.limb[i]);
@@ -380,6 +386,8 @@ static void CDBL2CADD_fused_2x4x1x1w(vfp2_t *state_l_next,
     state_r_next->re.limb[i] = VMBLEND(0xaa, a0.re.limb[i], addx_re);
     state_r_next->im.limb[i] = VMBLEND(0xaa, a0.im.limb[i], addx_im);
   }
+  /* Keep X.re<4p, Z.re<6p, X.im<4p and Z.im<(3+72/(R/p))p<4p.
+   * The next Hadamard uses +8p for real and +4p for imaginary components. */
 }
 
 static void cubical_swap_ladder2x_8x1x1w(vfp2_t *state_l, vfp2_t *state_r, int swap)
@@ -472,6 +480,14 @@ void cubical_ladder2x_2x4x1x1w(ec_point_52t *QnP,
 
   cubical_swap_ladder2x_8x1x1w(&state_l, &state_r, prevbit);
 
+  /* Restore only the exported doubled node. Right slots 5:4 and 1:0
+   * remain M/S outputs <2p; the final swap mask 0xcc does not touch them. */
+  if (mbitlen) {
+    fp_condsub4p_8x1w(&state_l.re, &state_l.re);
+    fp_condsub2p_8x1w(&state_l.re, &state_l.re);
+    fp_condsub2p_8x1w(&state_l.im, &state_l.im);
+  }
+
   // Final packed lanes hold Q-nP/nP and P-nQ/nQ in state_r/state_l respectively.
   get_channel_8x1w(QnP->X.re, &state_r.re, 5);
   get_channel_8x1w(QnP->X.im, &state_r.im, 5);
@@ -524,6 +540,14 @@ void cubical_ladder2x_fused_2x4x1x1w(ec_point_52t *QnP,
   }
 
   cubical_swap_ladder2x_8x1x1w(&state_l, &state_r, prevbit);
+
+  /* Restore only the exported doubled node. Right slots 5:4 and 1:0
+   * remain M/S outputs <2p; the final swap mask 0xcc does not touch them. */
+  if (mbitlen) {
+    fp_condsub4p_8x1w(&state_l.re, &state_l.re);
+    fp_condsub2p_8x1w(&state_l.re, &state_l.re);
+    fp_condsub2p_8x1w(&state_l.im, &state_l.im);
+  }
 
   get_channel_8x1w(QnP->X.re, &state_r.re, 5);
   get_channel_8x1w(QnP->X.im, &state_r.im, 5);

@@ -210,16 +210,18 @@ cadd_2x1x4x1w(point2x_2x4x1w_t *R,
 {
     fp8_52 t0, t1, t2, t3;
 
-    // Each sum/difference is <4p and immediately consumed by mul/sqr.
+    /* Loop coordinates are <4p; sums and +4p differences are <8p.
+     * Every M/S has component products <64p^2<pR and returns raw <4p. */
 
-    fp2_add_2x4x1w_raw(&t0, &P->X, &P->Z); // t0 = XP+ZP
-    fp2_sub_2x4x1w_add2p(&t1, &P->X, &P->Z); // t1 = XP-ZP
-    fp2_add_2x4x1w_raw(&t2, &Q->X, &Q->Z); // t2 = XQ+ZQ
-    fp2_sub_2x4x1w_add2p(&t3, &Q->X, &Q->Z); // t3 = XQ-ZQ
+    mp_add8x1w(&t0, &P->X, &P->Z); // t0 = XP+ZP
+    mp_subadd8x1w(&t1, &P->X, &P->Z, P52_X4); // t1 = XP-ZP
+    mp_add8x1w(&t2, &Q->X, &Q->Z); // t2 = XQ+ZQ
+    mp_subadd8x1w(&t3, &Q->X, &Q->Z, P52_X4); // t3 = XQ-ZQ
     fp2_mul_2x4x1w(&t0, &t0, &t3);     // t0 = (XP+ZP)(XQ-ZQ)
     fp2_mul_2x4x1w(&t1, &t1, &t2);     // t1 = (XP-ZP)(XQ+ZQ)
-    fp2_add_2x4x1w_raw(&t2, &t0, &t1);     // t2 = u+v
-    fp2_sub_2x4x1w_add2p(&t3, &t0, &t1);     // t3 = u-v
+    /* The sum and +4p difference are <8p; their component products fit pR. */
+    mp_add8x1w(&t2, &t0, &t1);     // t2 = u+v
+    mp_subadd8x1w(&t3, &t0, &t1, P52_X4);     // t3 = u-v
     fp2_sqr_2x4x1w(&R->Z, &t3);        // Z = (u-v)^2
     fp2_sqr_2x4x1w(&t2, &t2);          // t2 = (u+v)^2
     fp2_mul_2x4x1w(&R->X, ixPQ, &t2);  // X = ix(P-Q)*(u+v)^2
@@ -230,16 +232,17 @@ cdbl_2x1x4x1w(point2x_2x4x1w_t *Q, const point2x_2x4x1w_t *P, const fp8_52 *A24)
 {
     fp8_52 t0, t1, t2;
 
-    // Each sum/difference is <4p and immediately consumed by mul/sqr.
+    /* Loop coordinates are <4p; sums and +4p differences are <8p.
+     * Every M/S has component products <64p^2<pR and returns raw <4p. */
 
-    fp2_add_2x4x1w_raw(&t0, &P->X, &P->Z);
+    mp_add8x1w(&t0, &P->X, &P->Z);
     fp2_sqr_2x4x1w(&t0, &t0);
-    fp2_sub_2x4x1w_add2p(&t1, &P->X, &P->Z);
+    mp_subadd8x1w(&t1, &P->X, &P->Z, P52_X4);
     fp2_sqr_2x4x1w(&t1, &t1);
-    fp2_sub_2x4x1w_add2p(&t2, &t0, &t1);
+    mp_subadd8x1w(&t2, &t0, &t1, P52_X4);
     fp2_mul_2x4x1w(&Q->X, &t0, &t1);
     fp2_mul_2x4x1w(&t0, &t2, A24);
-    fp2_add_2x4x1w_raw(&t0, &t0, &t1);
+    mp_add8x1w(&t0, &t0, &t1);
     fp2_mul_2x4x1w(&Q->Z, &t0, &t2);
 }
 
@@ -548,6 +551,31 @@ ladder2x_direct_2x1x4x1w(ec_point_52t *QnP,
         }
     }
 
-    point_unpack_2x4x1w(QnP, PnQ, &T);
-    point_unpack_2x4x1w(nP, nQ, &S0);
+    /* Pack both sparse X/Z pairs before the public <2p boundary.
+     * Lanes 7..0: high.Z.im | high.X.im | high.Z.re | high.X.re |
+     *             low.Z.im | low.X.im | low.Z.re | low.X.re. */
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        R.X.limb[i] = VMBLEND(0xaa, T.X.limb[i], VSHUF(T.Z.limb[i], 0x4E));
+        R.Z.limb[i] = VMBLEND(0xaa, S0.X.limb[i], VSHUF(S0.Z.limb[i], 0x4E));
+    }
+    if (mbitlen) {
+        fp_condsub2p_8x1w(&R.X, &R.X);
+        fp_condsub2p_8x1w(&R.Z, &R.Z);
+    }
+    get_channel_8x1w(QnP->X.re, &R.X, 0);
+    get_channel_8x1w(QnP->X.im, &R.X, 2);
+    get_channel_8x1w(QnP->Z.re, &R.X, 1);
+    get_channel_8x1w(QnP->Z.im, &R.X, 3);
+    get_channel_8x1w(PnQ->X.re, &R.X, 4);
+    get_channel_8x1w(PnQ->X.im, &R.X, 6);
+    get_channel_8x1w(PnQ->Z.re, &R.X, 5);
+    get_channel_8x1w(PnQ->Z.im, &R.X, 7);
+    get_channel_8x1w(nP->X.re, &R.Z, 0);
+    get_channel_8x1w(nP->X.im, &R.Z, 2);
+    get_channel_8x1w(nP->Z.re, &R.Z, 1);
+    get_channel_8x1w(nP->Z.im, &R.Z, 3);
+    get_channel_8x1w(nQ->X.re, &R.Z, 4);
+    get_channel_8x1w(nQ->X.im, &R.Z, 6);
+    get_channel_8x1w(nQ->Z.re, &R.Z, 5);
+    get_channel_8x1w(nQ->Z.im, &R.Z, 7);
 }

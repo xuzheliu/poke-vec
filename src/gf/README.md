@@ -56,59 +56,96 @@ low and high halves between lanes during multiplication. RADIX-51 accumulates
 IFMA high halves before doubling once at each column's consumption. The raw
 product representation and signed reducer interface remain unchanged.
 
-`fp2_mul_2x2x2w` and `fp2_sqr_2x2x2w` accept components below `4p` and
-return fully carried components below `2p`, with zero padding and output/input
-aliasing support. RADIX-51 inputs may retain the extra bit left by a partial
-carry: each limb must be below `2^52`, the IFMA operand limit. RADIX-52 inputs
-must be carried to 52-bit limbs. Squaring forms `(a0+a1)(a0-a1+4p)` and
-`(2a0)*a1` with vector signed carries. For P863, `R/p > 27` is insufficient
-to guarantee that REDC alone produces values below `2p`. Multiplication reduces
-only its first input modulo `2p`, giving a numerator below `16p² < pR`.
-Squaring performs one conditional subtraction of `2p` after REDC. P431/P648
-have enough headroom without this correction.
+`fp2_mul_2x2x2w` and `fp2_sqr_2x2x2w` support zero padding and
+output/input aliasing. P431/P648 RADIX-51 accept components below `12p`
+for both operations. P431 RADIX-52 accepts components below `12p` for
+multiplication and below `4p` for squaring. P863 multiplication uses the
+product bounds below, and its square accepts components below `4p`.
+RADIX-51 inputs may retain
+an extra bit after partial carry: each limb must be below `2^52`, the IFMA
+operand limit. RADIX-52 inputs must be carried to 52-bit limbs. Outputs are
+fully carried. Squaring forms `(a0+a1)(a0-a1+kp)` and `(2a0)*a1` before REDC,
+with `k=12` for P431/P648 RADIX-51 and `k=4` for the other two backends.
+P431/P648 return both components below `2p`. P863 preserves the natural wider
+output described below; packed multiplication does not contract its first input.
 
-The `8x1x1w` and `4x2x1w` Fp2 squares form the imaginary numerator
-`(2a0)*a1` before Montgomery reduction. For input components below `8p`,
-the real numerator `(a0+a1)*(a0-a1+8p)` is at most `144p²` and the
-imaginary numerator is below `128p²`. P431 (both radices) and P648 therefore
-return both components below `2p` without a conditional output subtraction.
-P648 prepares both packed factors in one carry pass.
+P863 uses `R=2^867` and `rho=R/p=27.6142555167`. For a nonnegative product
+integer `T`, Montgomery reduction returns `(T+m*p)/R`, with `0<=m<R`, hence
+`REDC(T)<T/R+p`. Signed real products first receive `pR` when negative;
+this requires the negative magnitude to be at most `pR`. This product-domain
+correction preserves a nonnegative result and remains part of signed REDC.
+All returned integers must fit below `R`; IFMA operand width and signed
+column accumulation bounds are separate requirements.
 
-P863 exposes `sqr2p` and `sqr4p` square entries alongside the existing `8p`
-entry. Their bias matches the input bound, and they use an uncorrected
-integrated Montgomery core. The conditional correction counts per call are:
+The P863 main `8x1x1w`, `4x2x1w`, `2x4x1w`, and `2x2x2w` multiplication/square
+kernels do no conditional input or output subtraction. Their natural output
+bounds, in multiples of `p`, are:
 
-| P863 square input | 8x1x1w | 4x2x1w |
+| Kernel and input components | Real output | Imaginary output |
 | --- | ---: | ---: |
-| `<=2p` | 0 | 0 |
-| `<=4p` | 2 | 1 |
-| `<=8p` | 4 | 2 |
+| `8x1x1w` / `4x2x1w` multiplication, `a<Ap,b<Bp` | `<2` | `<1+2AB/rho` |
+| `sqr2p`, inputs `<=2p` | `<1+9/rho` | `<1+8/rho` |
+| `sqr4p`, inputs `<=4p` | `<1+36/rho` | `<1+32/rho` |
+| generic square, inputs `<=8p` | `<1+144/rho` | `<1+128/rho` |
+| `2x2x2w` multiplication, `a<Ap,b<Bp` | `<2` | `<1+2AB/rho` |
+| `2x2x2w` square, inputs `<4p` | `<1+36/rho` | `<1+32/rho` |
+| `2x4x1w` multiplication, `a<Ap,b<Bp` | `<3+AB/rho` | `<2+2AB/rho` |
+| `2x4x1w` square, inputs `<4p` | `<3+16/rho` | `<2+32/rho` |
 
-All return both components below `2p` and support exact input/output aliasing.
-The old square's canonical base-field multiplications cost 6 and 3 conditional
-subtractions respectively, independent of the actual input bound. The public
-base-field `fpmul_mont_8x1w` keeps its existing canonical correction.
+Main multiplication accepts carried components with `A,B<=12` and `AB<=24`.
+The `2x2x2w` layout also accepts partial carries with limbs below `2^52`.
+For `8x1x1w`, `4x2x1w`, and `2x2x2w`, the real signed numerator has magnitude
+below `AB*p^2<pR`; the imaginary
+numerator is below `2AB*p^2`. Thus the largest imaginary output is below
+`2.739p`. With separate input component bounds `(Ar,Ai)p` and `(Br,Bi)p`,
+the real output is below `2p` when `max(Ar*Br,Ai*Bi)<rho`, and the imaginary
+output is below `2p` when `Ar*Bi+Ai*Br<rho`. The Karatsuba `8x1x1w` layout
+also requires each input's real-plus-imaginary sum below `R`. In particular,
+`2x4`, `2x6`, and `3x4` multiplication naturally returns below `2p`.
+The P863 `_2rdc` and `_1rdc` comparison multipliers retain carried inputs
+below `4p` and use the same natural `re<2p`, `im<(1+32/rho)p<3p`
+outputs, with no final conditional subtraction. Their benchmark rows keep
+the original operation names and timing loops.
+The former `mullazy` and packed `mul2p` entries share the default arithmetic
+and have been removed; callers state their concrete input bounds.
 
-P863 `fp2_mul_8x1x1w` and `fp2_mul_4x2x1w` accept carried components
-`a<Ap, b<Bp`, with `A,B<=12` and `AB<=24`, and return `<2p`. Signed real
-reduction needs only one `pR` correction because `AB<R/p`. The imaginary
-REDC result is `<3p` and gets one conditional `2p` subtraction. Their `mullazy`
-entries omit this subtraction: callers maintaining the `<2p` invariant must
-prove `AB<=12`. In particular `2x2`, `2x4`, and `2x6` need no correction;
-`8x2`, `6x4`, and `12x2` use the general entry without input contraction.
-These are public call-site contracts, not data-dependent dispatch.
+The square bias is `Kp` for the entry accepting components up to `Kp`.
+For `a,b<=Kp`, `(a+b)*(a-b+Kp)<=9*K^2*p^2/4` and `2ab<=2*K^2*p^2`.
+Consequently S2 returns below `2p`; S4 returns real below `2.304p` and imaginary
+below `2.159p`; S8 returns real below `6.215p` and imaginary below `5.636p`.
+Exact input/output aliasing is supported throughout.
 
-P863 packed `fp2_mul2p_2x2x2w` accepts a first operand `<2p` and a second
-operand `<4p`. It avoids the general packed multiply's input contraction.
-Three of the four xTPL multiplies use it; the multiply of two sum/difference
-terms retains the `<4p` entry. The raw packed carry allowance remains unchanged.
+Callers propagate these bounds until the next operation requires a contraction.
+For example, S8 followed by multiplication by components below `2p` has an
+imaginary numerator below `2*(6.214698+5.635288)*p^2<pR`, so both outputs return
+below `2p` without an intervening conditional subtraction. Two S4 operations
+also return below `2p` naturally: after the first, the second real numerator
+is at most `(2.303675+2)^2*p^2<pR`. Fixed-bias subtraction, Hadamard transforms,
+zero tests, and scalar/vector boundaries retain their own input contracts.
+`fp_condsub_8x1w` and packed `fp_condsub_4x2w` perform explicit caller-selected
+subtractions where needed. The packed entry first completes partial carries.
 
-The curve-local `fpadd_4x2w` uses AVXSIKE's name and fused addition modulo `2p`.
-Internal 3-isogeny stack reloads reuse carried coordinates below `2p` directly;
-scalar/vector ABI boundaries retain their own normalization requirements.
-The curve's reduced packed add/sub completes signed carry after adding back
-`2p`: masking the high top limb too early can add a spurious Montgomery radix
-`R` when the result is small. RADIX-52 additionally completes the high-half
+P431 RADIX-51 and P648 have `R/p` approximately `324005749.63887835` and
+`38309.53313509727`. Their main `8x1x1w`, `4x2x1w`, and `2x2x2w` squares
+use a `12p` bias and accept components below `12p`. For inputs below `Ap`,
+where `6<=A<=12`, the real numerator is below `(A+6)^2*p^2` and the
+imaginary numerator is below `2A^2*p^2`. With inputs below `8p`, the real
+outputs are therefore below `(1+196/rho)p`: `1.000000605p` and
+`1.005116221p`, respectively. At the full `12p` input bound, they are below
+`(1+324/rho)p`: `1.000001p` and `1.008457425p`.
+Their current multiplication/square kernels
+already avoid the P863 output contractions removed here. P431's main M8/M4
+signed core retains its unconditional `pR` bias and final conditional subtraction
+of `p`, preserving its existing output contract below `2p`.
+
+Vector Fp2 addition/subtraction uses integer `mp2_add_8x1x1w`,
+`mp2_subadd2p_8x1x1w`, and `mp2_subadd4p_8x1x1w`. Packed `4x2x1w` and
+`2x4x1w` formulas use `mp_add8x1w` and `mp_subadd8x1w` with their chosen
+bias directly. The former modular `fp2_add_*`/`fp2_sub_*` entries are removed.
+Callers maintain `0<=a-b+kp<R` and select a contraction only where the next
+operation requires it. Fixed-bias packed differences complete signed carry;
+masking the high top limb too early can add a spurious Montgomery radix `R`
+when the result is small. RADIX-52 additionally completes the high-half
 carry in its packed Hadamard and biased add/sub before the next IFMA operation;
 unlike RADIX-51, it has no spare operand bit for a partial carry.
 
@@ -118,8 +155,9 @@ carried components below `2p` are tested for equality to `0` or `p` directly
 in packed form. Adjacent real/imaginary lane masks are combined per coordinate;
 no reduction or unpacking is needed just to test for zero. Successful outputs
 retain the `<2p` range accepted by subsequent arithmetic or conversion.
-EC uses `fp_condsub_8x1w` directly with fixed subtractions of `4p`, `2p`, and `p`
-for carried xDBLMUL outputs below `6p`. Conversion to scalar arithmetic uses `mp_51to64`
+EC uses `fp_condsub_8x1w` directly with caller-selected fixed subtractions.
+Each P863 xDBLMUL iteration routes states below `2p`, so its selected output
+needs only one subtraction of `p` for canonicalization. Conversion to scalar arithmetic uses `mp_51to64`
 without prior reduction: its rescaling multiplication already returns canonical
 scalar values (the lazy integer must fit the scalar field storage width).
 Projective point normalization also involves inversion and is a separate operation.
@@ -152,14 +190,29 @@ Kernel names distinguish integer operations (`mp_add8x1w`,
 Fixed-bias packed forwarding entries and local shuffle helpers are expanded at
 their call sites. RADIX-51 header carries, mixed add/sub, and packed product
 combination use explicit fixed-limb sequences, retaining their original order.
-P863 `sqr2p`/`sqr4p` entries spell out their setup and corrections directly.
+P863 `sqr2p`/`sqr4p` entries spell out their bias and factor setup directly.
 
-P863 `fpmul_lazy_8x1w` accepts nonnegative products up to `144p²` and
-returns `<7p` without canonical correction. `fpmul_mont_8x1w` calls that
-shared core and conditionally subtracts `4p`, `2p`, then `p`, returning `<p`.
-The lazy Fp entry is used by the range-specific Fp2 squares; the canonical
-entry is used by the `2x4x1w` Fp2 multiply/square. Both have production callers.
-This Fp lazy range differs from the Fp2 `mullazy` contract above.
+P863 `fpmul_mont_8x1w` accepts nonnegative products up to `144p²` and
+returns `<7p` without conditional subtraction. Products below `pR`, including
+those of two operands below `2p`, return `<2p` directly. The `2x4x1w` Fp2
+multiply requires carried components `a<Ap,b<Bp`, `A,B<=12`, `AB<=24`; its
+square accepts components below `4p`. Component products are therefore below
+`pR` and reduce below `2p` naturally before mixed add/sub. The finish returns
+`re=REDC(ac)-REDC(bd)+2p` and `im=REDC(ad)+REDC(bc)`, both below `4p`,
+without a conditional subtraction. Outputs are fully carried and inactive
+lanes are zero, including when inputs contain nonzero inactive lanes.
+P431/P648 and RADIX-52 use the same finish with components below `12p` for
+multiply and square: their component products remain below `pR`.
+The RADIX-52 packed `2x2x2w` multiply also accepts carried components below
+`12p` and naturally returns below `2p`; its square retains inputs below `4p`.
+RADIX-52 `8x1x1w` and `4x2x1w` squares accept real components below `12p`
+and imaginary components below `8p`. Their `8p` bias gives real numerator
+`(re+4p)^2-(im-4p)^2<256p^2` and imaginary numerator `<192p^2`;
+both are below `pR` and return below `2p`. Factor carries keep every IFMA
+operand limb below `2^52`.
+The curve conversion forming `A/3` proves its product below `pR` at the call
+site. Base-field benchmarks call this uncorrected production entry, as on
+P431/P648; their dependent multiplication/square chains keep operands below `2p`.
 
 RADIX-52 fixed-bias production entries `fp_subadd4p_8x1w` and
 `fp_subadd8p_8x1w` retain their range semantics. The former duplicate

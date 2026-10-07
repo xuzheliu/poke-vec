@@ -46,15 +46,19 @@ void xDBL_4x1x2x1w(fp8_t *QX, fp8_t *QZ,
 
     mp_add8x1w(&t0, &inX, &inZ);   // t0 = X+Z [4p], consumed by sqr
     mp_subadd8x1w(&t1, &inX, &inZ, P51_X2); // t1 = X-Z [4p], consumed by sqr
-    fp2_sqr4p_4x2x1w(QX, &t0);             // QX = (X+Z)^2 [2p]
-    fp2_sqr4p_4x2x1w(QZ, &t1);             // QZ = (X-Z)^2 [2p]
-    mp_subadd8x1w(&t2, QX, QZ, P51_X2);   // t2 = (X+Z)^2-(X-Z)^2 [4p], consumed by mul
-    fp2_mullazy_4x2x1w(QZ, QZ, C24);         // QZ = C24*(X-Z)^2 [2p]
-    fp2_mullazy_4x2x1w(QX, QX, QZ);          // QX = C24*(X+Z)^2*(X-Z)^2 [2p]
-    fp2_mullazy_4x2x1w(&t3, A24, &t2);       // t3 = A24*[(X+Z)^2-(X-Z)^2] [2p]
+    fp2_sqr4p_4x2x1w(QX, &t0);             // QX = (X+Z)^2 [3p]
+    fp2_sqr4p_4x2x1w(QZ, &t1);             // QZ = (X-Z)^2 [3p]
+    /* QZ is the subtrahend of the +2p difference below. */
+    fp_condsub_8x1w(QZ, QZ, P51_X2);
+    mp_subadd8x1w(&t2, QX, QZ, P51_X2);   // t2 = (X+Z)^2-(X-Z)^2+2p [5p], consumed by mul
+    fp2_mul_4x2x1w(QZ, QZ, C24);         // QZ = C24*(X-Z)^2 [2p]
+    fp2_mul_4x2x1w(QX, QX, QZ);          // QX = C24*(X+Z)^2*(X-Z)^2 [2p]
+    fp2_mul_4x2x1w(&t3, A24, &t2);       // t3 = A24*[(X+Z)^2-(X-Z)^2] [2p]
     mp_add8x1w(&t3, &t3, QZ);    // t3 = A24*t2 + C24*(X-Z)^2 [4p], consumed by mul
-    // The 4p x 4p multiply corrects its imaginary REDC output once.
-    fp2_mul_4x2x1w(QZ, &t3, &t2);        // QZ = (A24*t2+C24*(X-Z)^2)*t2 [2p]
+    /* For raw u=(X+Z)^2, u.im<ip and u.re+u.im<2ip, i=1+32/(R/p).
+     * With d=u-v+2p and v<2p, the last imaginary numerator is bounded by
+     * (i+2)*(6+2*(2i+4)/(R/p))*p^2 <27.459p^2<pR. */
+    fp2_mul_4x2x1w(QZ, &t3, &t2); // QZ = (A24*d+C24*v)*d, naturally <2p.
 }
 
 // -----------------------------------------------------------------------------
@@ -75,24 +79,29 @@ void xDBLADD_4x1x2x1w(fp8_t *R0X, fp8_t *R0Z,
 
     mp_add8x1w(&t0, R0X, R0Z);    // t0 = X0+Z0 [4p], consumed by sqr/mul
     mp_subadd8x1w(&t1, R0X, R0Z, P51_X2);  // t1 = X0-Z0 [4p], consumed by sqr/mul
-    fp2_sqr4p_4x2x1w(R0X, &t0);             // R0X = (X0+Z0)^2 [2p]
+    fp2_sqr4p_4x2x1w(R0X, &t0);             // R0X = (X0+Z0)^2 [3p]
     mp_subadd8x1w(&t2, R1X, R1Z, P51_X2);  // t2 = X1-Z1 [4p], consumed by mul
     mp_add8x1w(R1X, R1X, R1Z);    // R1X = X1+Z1 [4p], consumed by mul
-    fp2_mul_4x2x1w(&t0, &t0, &t2);        // t0 = (X0+Z0)(X1-Z1) [2p]
-    fp2_sqr4p_4x2x1w(R0Z, &t1);             // R0Z = (X0-Z0)^2 [2p]
-    fp2_mul_4x2x1w(&t1, &t1, R1X);        // t1 = (X0-Z0)(X1+Z1) [2p]
-    mp_subadd8x1w(&t2, R0X, R0Z, P51_X2);  // t2 = (X0+Z0)^2-(X0-Z0)^2 [4p], consumed by mul
-    fp2_mullazy_4x2x1w(R0Z, R0Z, C24);        // R0Z = C24*(X0-Z0)^2 [2p]
-    fp2_mullazy_4x2x1w(R0X, R0X, R0Z);        // R0X = C24*(X0+Z0)^2*(X0-Z0)^2 [2p]
-    fp2_mullazy_4x2x1w(R1X, A24, &t2);        // R1X = A24*t2 [2p]
-    mp_subadd8x1w(R1Z, &t0, &t1, P51_X2);  // R1.Z = u-v [4p], consumed by sqr
+    fp2_mul_4x2x1w(&t0, &t0, &t2);        // t0 = (X0+Z0)(X1-Z1) [3p]
+    fp2_sqr4p_4x2x1w(R0Z, &t1);             // R0Z = (X0-Z0)^2 [3p]
+    /* R0Z is the subtrahend of the +2p difference forming t2. */
+    fp_condsub_8x1w(R0Z, R0Z, P51_X2);
+    fp2_mul_4x2x1w(&t1, &t1, R1X);        // t1 = (X0-Z0)(X1+Z1) [3p]
+    mp_subadd8x1w(&t2, R0X, R0Z, P51_X2);  // t2 = (X0+Z0)^2-(X0-Z0)^2+2p [5p], consumed by mul
+    fp2_mul_4x2x1w(R0Z, R0Z, C24);        // R0Z = C24*(X0-Z0)^2 [2p]
+    fp2_mul_4x2x1w(R0X, R0X, R0Z);        // R0X = C24*(X0+Z0)^2*(X0-Z0)^2 [2p]
+    fp2_mul_4x2x1w(R1X, A24, &t2);        // R1X = A24*t2 [2p]
+    mp_subadd8x1w(R1Z, &t0, &t1, P51_X4);  // R1.Z = u-v+4p [7p], consumed by sqr
     mp_add8x1w(R0Z, R1X, R0Z);    // R0Z = A24*t2 + C24*(X0-Z0)^2 [4p], consumed by mul
-    mp_add8x1w(R1X, &t0, &t1);    // R1X = u+v [4p], consumed by sqr
-    fp2_mul_4x2x1w(R0Z, R0Z, &t2);        // R0Z = (A24*t2+C24*(X0-Z0)^2)*t2 [2p]
-    fp2_sqr4p_4x2x1w(R1Z, R1Z);             // R1Z = (u-v)^2 [2p]
-    fp2_sqr4p_4x2x1w(R1X, R1X);             // R1X = (u+v)^2 [2p]
-    fp2_mullazy_4x2x1w(R1Z, R1Z, XPQ);        // R1Z = XPQ*(u-v)^2 [2p]
-    fp2_mullazy_4x2x1w(R1X, R1X, ZPQ);        // R1X = ZPQ*(u+v)^2 [2p]
+    mp_add8x1w(R1X, &t0, &t1);    // R1X = u+v [6p], consumed by sqr
+    /* The raw plus-square obeys u.im<ip and u.re+u.im<2ip,
+     * i=1+32/(R/p). As in xDBL, the final imaginary numerator is
+     * <(i+2)*(6+2*(2i+4)/(R/p))*p^2<27.459p^2<pR. */
+    fp2_mul_4x2x1w(R0Z, R0Z, &t2); // R0Z = (A24*d+C24*v)*d, naturally <2p.
+    fp2_sqr_4x2x1w(R1Z, R1Z);             // R1Z = (u-v)^2, components <6.215p
+    fp2_sqr_4x2x1w(R1X, R1X);             // R1X = (u+v)^2, components <6.215p
+    fp2_mul_4x2x1w(R1Z, R1Z, XPQ);        // R1Z = XPQ*(u-v)^2 [2p]
+    fp2_mul_4x2x1w(R1X, R1X, ZPQ);        // R1X = ZPQ*(u+v)^2 [2p]
 }
 
 // -----------------------------------------------------------------------------
@@ -111,16 +120,17 @@ xADD_4x1x2x1w(fp8_t *RX, fp8_t *RZ,
 
     mp_add8x1w(&t0, PX, PZ);  // t0 = XP+ZP [4p], consumed by mul
     mp_subadd8x1w(&t1, QX, QZ, P51_X2); // t1 = XQ-ZQ [4p], consumed by mul
-    fp2_mul_4x2x1w(&t0, &t0, &t1);    // t0 = (XP+ZP)(XQ-ZQ) [2p]
+    fp2_mul_4x2x1w(&t0, &t0, &t1);    // t0 = (XP+ZP)(XQ-ZQ), re<2p and im<3p
     mp_subadd8x1w(&t1, PX, PZ, P51_X2); // t1 = XP-ZP [4p], consumed by mul
     mp_add8x1w(&t2, QX, QZ);  // t2 = XQ+ZQ [4p], consumed by mul
-    fp2_mul_4x2x1w(&t1, &t1, &t2);    // t1 = (XP-ZP)(XQ+ZQ) [2p]
-    mp_add8x1w(&t2, &t0, &t1); // t2 = u+v [4p], consumed by sqr
-    mp_subadd8x1w(&t3, &t0, &t1, P51_X2); // t3 = u-v [4p], consumed by sqr
-    fp2_sqr4p_4x2x1w(&t2, &t2);         // t2 = (u+v)^2 [2p]
-    fp2_sqr4p_4x2x1w(&t3, &t3);         // t3 = (u-v)^2 [2p]
-    fp2_mullazy_4x2x1w(RX, ZD, &t2);      // RX = ZD*(u+v)^2 [2p]
-    fp2_mullazy_4x2x1w(RZ, XD, &t3);      // RZ = XD*(u-v)^2 [2p]
+    fp2_mul_4x2x1w(&t1, &t1, &t2);    // t1 = (XP-ZP)(XQ+ZQ), re<2p and im<3p
+    mp_add8x1w(&t2, &t0, &t1); // t2 = u+v [6p], consumed by the 8p square
+    mp_subadd8x1w(&t3, &t0, &t1, P51_X4); // t3 = u-v+4p [7p], consumed by the 8p square
+    fp2_sqr_4x2x1w(&t2, &t2);         // t2 = (u+v)^2, components <6.215p
+    fp2_sqr_4x2x1w(&t3, &t3);         // t3 = (u-v)^2, components <6.215p
+    /* 4*(1+144/(R/p)) < R/p: both final products return below 2p. */
+    fp2_mul_4x2x1w(RX, ZD, &t2);      // RX = ZD*(u+v)^2 [2p]
+    fp2_mul_4x2x1w(RZ, XD, &t3);      // RZ = XD*(u-v)^2 [2p]
 }
 
 /* Four Fp2 slots occupy lane pairs 7:6, 5:4, 3:2, 1:0. */
@@ -391,7 +401,7 @@ xdbmul_recode(uint8_t r_table[2 * (64 * NWORDS_ORDER)],
 }
 
 // INPUT  A slots 0..3: < a0 | a1 | a2 | a3 >, each fp2 value in 4x2 lane pairs.
-// OUTPUT R slots 0..3: < a0+a1 | a0-a1 | a2+a3 | a2-a3 >, add slots [4p], sub slots [4p].
+// Input components <3p; sums <6p and +4p differences <7p.
 static void
 fp8_pair_sumdiff_4x2w(fp8_t *R, const fp8_t *A)
 {
@@ -400,8 +410,8 @@ fp8_pair_sumdiff_4x2w(fp8_t *R, const fp8_t *A)
     for (int i = 0; i < FP51_LIMBS; i++) {
         rev.limb[i] = VPERM(A->limb[i], 0x4e);
     }
-    mp_add8x1w(&sum, A, &rev);       // sum [4p], consumed by sqr after packing
-    mp_subadd8x1w(&diff, A, &rev, P51_X2);    // diff [4p], consumed by sqr after packing
+    mp_add8x1w(&sum, A, &rev);       // sum [6p], consumed by sqr after packing
+    mp_subadd8x1w(&diff, A, &rev, P51_X4);    // diff [7p], consumed by sqr after packing
     for (int i = 0; i < FP51_LIMBS; i++) {
         diff_rev.limb[i] = VPERM(diff.limb[i], 0x4e);
         R->limb[i] = VMBLEND(0x30 | 0x03,
@@ -465,10 +475,10 @@ xdbmul_addpair_4x2x1w(ec_point_51t *R0,
         uv_right.limb[i] = VMBLEND(0xc0 | 0x0c,
                                    b_plus.limb[i], b_minus.limb[i]);
     }
-    fp2_mul_4x2x1w(&uv, &uv_left, &uv_right);    // uv = u | v for both additions [2p]
+    fp2_mul_4x2x1w(&uv, &uv_left, &uv_right);    // uv = u | v for both additions [3p]
 
     fp8_pair_sumdiff_4x2w(&sq_in, &uv);
-    fp2_sqr4p_4x2x1w(&sq, &sq_in);            // sq = (u+v)^2 | (u-v)^2 [2p]
+    fp2_sqr_4x2x1w(&sq, &sq_in);            // sq = (u+v)^2 | (u-v)^2, components <6.215p
 
     {
         const int re_lane = 6 - 2 * (int)(0);
@@ -508,7 +518,7 @@ xdbmul_addpair_4x2x1w(ec_point_51t *R0,
                              sx1.im[i], sx1.re[i],
                              sz1.im[i], sz1.re[i]);
     }
-    fp2_mullazy_4x2x1w(&out, &left, &right);    // out = E.Z*SX | E.X*SZ for both lanes [2p]
+    fp2_mul_4x2x1w(&out, &left, &right);    // out = E.Z*SX | E.X*SZ for both lanes [2p]
     // Carried components are <2p: field zero is represented by 0 or p.
     // Each adjacent lane pair contains one Fp2 coordinate (im:re).
     {
@@ -1105,32 +1115,32 @@ lift_point_from_y_and_next_4x2x1w(fp8_t *SX,
 {
     fp8_t t1, t2, t3, t4;
 
-    fp2_mullazy_4x2x1w(&t1, xP, zS);          // t1 = xP*zS [2p]
+    fp2_mul_4x2x1w(&t1, xP, zS);          // t1 = xP*zS [2p]
     mp_add8x1w(&t2, xS, &t1);     // t2 = xS + xP*zS [4p], consumed by later mul
     mp_subadd8x1w(&t3, xS, &t1, P51_X2);   // t3 = xS - xP*zS [4p], consumed by sqr
-    fp2_sqr4p_4x2x1w(&t3, &t3);             // t3 = (xS - xP*zS)^2 [2p]
-    fp2_mullazy_4x2x1w(&t3, &t3, xSp);        // t3 = xSp*(xS - xP*zS)^2 [2p]
+    fp2_sqr4p_4x2x1w(&t3, &t3);             // t3 = (xS - xP*zS)^2 [3p], followed by a 3p x 2p product
+    fp2_mul_4x2x1w(&t3, &t3, xSp);        // t3 = xSp*(xS - xP*zS)^2 [2p]
 
     mp_add8x1w(&t1, A, A);        // t1 = 2A [4p], consumed by mul
-    fp2_mullazy_4x2x1w(&t1, &t1, zS);         // t1 = 2A*zS [2p]
+    fp2_mul_4x2x1w(&t1, &t1, zS);         // t1 = 2A*zS [2p]
     mp_add8x1w(&t2, &t2, &t1);    // t2 = xS + xP*zS + 2A*zS [6p], consumed by mul
-    fp2_mullazy_4x2x1w(&t4, xP, xS);          // t4 = xP*xS [2p]
+    fp2_mul_4x2x1w(&t4, xP, xS);          // t4 = xP*xS [2p]
     mp_add8x1w(&t4, &t4, zS);     // t4 = xP*xS + zS [4p], consumed by mul
-    fp2_mul_4x2x1w(&t2, &t2, &t4);        // t2 = (xS + xP*zS + 2A*zS)*(xP*xS + zS) [2p]
-    fp2_mullazy_4x2x1w(&t1, &t1, zS);         // t1 = 2A*zS^2 [2p]
-    mp_subadd8x1w(&t2, &t2, &t1, P51_X2);  // t2 = t2 - 2A*zS^2 [4p], consumed by mul
-    fp2_mullazy_4x2x1w(&t2, &t2, zSp);        // t2 = zSp*(t2 - 2A*zS^2) [2p]
+    fp2_mul_4x2x1w(&t2, &t2, &t4);        // t2 = (xS + xP*zS + 2A*zS)*(xP*xS + zS) [3p]
+    fp2_mul_4x2x1w(&t1, &t1, zS);         // t1 = 2A*zS^2 [2p]
+    mp_subadd8x1w(&t2, &t2, &t1, P51_X2);  // t2 = t2 - 2A*zS^2+2p [5p], consumed by mul
+    fp2_mul_4x2x1w(&t2, &t2, zSp);        // t2 = zSp*(t2 - 2A*zS^2) [2p]
     mp_subadd8x1w(SY, &t2, &t3, P51_X2);   // SY = raw recovered y numerator [4p], consumed by mul
 
     mp_add8x1w(&t1, yP, yP);      // t1 = 2*yP [4p], consumed by mul
-    fp2_mullazy_4x2x1w(&t1, &t1, zS);         // t1 = 2*yP*zS [2p]
-    fp2_mullazy_4x2x1w(&t1, &t1, zSp);        // t1 = 2*yP*zS*zSp [2p]
-    fp2_mullazy_4x2x1w(SX, xS, &t1);          // SX = xS*(2*yP*zS*zSp) [2p]
-    fp2_mullazy_4x2x1w(SZ, zS, &t1);          // SZ = zS*(2*yP*zS*zSp) [2p]
+    fp2_mul_4x2x1w(&t1, &t1, zS);         // t1 = 2*yP*zS [2p]
+    fp2_mul_4x2x1w(&t1, &t1, zSp);        // t1 = 2*yP*zS*zSp [2p]
+    fp2_mul_4x2x1w(SX, xS, &t1);          // SX = xS*(2*yP*zS*zSp) [2p]
+    fp2_mul_4x2x1w(SZ, zS, &t1);          // SZ = zS*(2*yP*zS*zSp) [2p]
 
     fp2_sqr2p_4x2x1w(&t1, SZ);              // t1 = SZ^2 [2p]
-    fp2_mullazy_4x2x1w(SY, SY, &t1);          // SY = SY*SZ^2 [2p]
-    fp2_mullazy_4x2x1w(SX, SX, SZ);           // SX = SX*SZ [2p]
+    fp2_mul_4x2x1w(SY, SY, &t1);          // SY = SY*SZ^2 [2p]
+    fp2_mul_4x2x1w(SX, SX, SZ);           // SX = SX*SZ [2p]
 }
 
 // recover_y_from_p_and_pmQ_2x4x1w: Okeya-Sakurai basis y-recovery for two lanes.
@@ -1156,19 +1166,23 @@ recover_y_from_p_and_pmQ_2x4x1w(fp8_t *yQ,
                            0, 0, 0, ONE_51[i]);
     }
 
-    mp_add8x1w(&v2, xQ, xP);      // v2 = xQ + xP [4p], feeds next linear sum
-    mp_subadd8x1w(&v3, xQ, xP, P51_X2);    // v3 = xQ - xP [4p], consumed by sqr
-    fp2_sqr_2x4x1w(&v3, &v3);             // v3 = (xQ - xP)^2
-    fp2_mul_2x4x1w(&v3, &v3, xPmQ);       // v3 = x(P-Q)*(xQ - xP)^2
+    mp_add8x1w(&v2, xQ, xP);                  // xQ+xP <4p.
+    mp_subadd8x1w(&v3, xQ, xP, P51_X2);     // xQ-xP+2p <4p.
+    fp2_sqr_2x4x1w(&v3, &v3);               // Raw square <4p.
+    fp2_mul_2x4x1w(&v3, &v3, xPmQ);         // Raw product <4p; 4p-by-2p factors.
 
-    fp2_add_2x4x1w(&v1, A, A);            // v1 = 2A [2p], reused below
-    mp_add8x1w(&v2, &v2, &v1);    // v2 = xQ + xP + 2A [6p], consumed by direct REDC mul
-    fp2_mul_2x4x1w(&v4, xP, xQ);          // v4 = xP*xQ
-    mp_add8x1w(&v4, &v4, &one);   // v4 = xP*xQ + 1 [3p], consumed by mul
-    fp2_mul_2x4x1w(&v2, &v2, &v4);        // v2 = (xQ + xP + 2A)*(xP*xQ + 1)
-    mp_subadd8x1w(&v2, &v2, &v1, P51_X2);  // v2 = v2 - 2A [4p], feeds final subtraction
-    mp_subadd8x1w(yQ, &v3, &v2, P51_X4);   // yQ = raw numerator [6p], consumed by direct REDC mul
-    fp2_mul_2x4x1w(yQ, yQ, inv_2yP);      // yQ = raw/(2*yP)
+    mp_add8x1w(&v1, A, A);                   // 2A <4p, reused in the difference.
+    mp_add8x1w(&v2, &v2, &v1);              // xQ+xP+2A <8p.
+    fp2_mul_2x4x1w(&v4, xP, xQ);
+    /* The next product needs 8p-by-3p factors, so contract before adding one. */
+    fp_condsub_8x1w(&v4, &v4, P51_X2);
+    mp_add8x1w(&v4, &v4, &one);             // xP*xQ+1 <3p.
+    fp2_mul_2x4x1w(&v2, &v2, &v4);          // Raw product <4p; 24p^2 < pR.
+    mp_subadd8x1w(&v2, &v2, &v1, P51_X4); // v2-2A+4p <8p.
+    mp_subadd8x1w(&v2, &v3, &v2, P51_X8);  // Numerator <12p.
+    fp2_mul_2x4x1w(yQ, &v2, inv_2yP);        // 12p-by-2p factors; raw result <4p.
+    /* The affine output joins curve coordinates with the public 2p bound. */
+    fp_condsub_8x1w(yQ, yQ, P51_X2);
 }
 
 // -----------------------------------------------------------------------------
@@ -1183,12 +1197,13 @@ void xADD_8x1x1x1w(vpoint_proj_t *P,const vpoint_proj_t *Q,const vfp2_t *XPQ, co
   mp2_subadd2p_8x1x1w(&t1,&P->X,&P->Z);    // t1 = XP - ZP [4p], consumed by mul
   mp2_add_8x1x1w(&t2,&Q->X,&Q->Z);      // t2 = XQ + ZQ [4p], consumed by mul
   fp2_mul_8x1x1w(&t1,&t1,&t2);          // t1 = (XP - ZP)*(XQ + ZQ)
-  mp2_add_8x1x1w(&P->X,&t0,&t1);        // X(P+Q) pre-square [4p]
-  mp2_subadd2p_8x1x1w(&P->Z,&t0,&t1);      // Z(P+Q) pre-square [4p]
-  fp2_sqr4p_8x1x1w(&P->X,&P->X);              // X(P+Q) = [ (XP + ZP)*(XQ - ZQ) + (XP - ZP)*(XQ + ZQ) ]^2
-  fp2_sqr4p_8x1x1w(&P->Z,&P->Z);              // Z(P+Q) = [ (XP + ZP)*(XQ - ZQ) - (XP - ZP)*(XQ + ZQ) ]^2
-  fp2_mullazy_8x1x1w(&P->X,&P->X, ZPQ);     // X(P+Q) = [ ... ]^2 * ZPQ
-  fp2_mullazy_8x1x1w(&P->Z,&P->Z, XPQ);     // Z(P+Q) = [ ... ]^2 * XPQ
+  mp2_add_8x1x1w(&P->X,&t0,&t1);        // X(P+Q) pre-square [6p]
+  mp2_subadd4p_8x1x1w(&P->Z,&t0,&t1);      // Z(P+Q) pre-square [7p], +4p keeps the difference nonnegative
+  fp2_sqr_8x1x1w(&P->X,&P->X);              // X(P+Q) = [ (XP + ZP)*(XQ - ZQ) + (XP - ZP)*(XQ + ZQ) ]^2
+  fp2_sqr_8x1x1w(&P->Z,&P->Z);              // Z(P+Q) = [ (XP + ZP)*(XQ - ZQ) - (XP - ZP)*(XQ + ZQ) ]^2
+  /* Raw S8 is <(1+144/(R/p))p; multiplying by <2p returns below 2p. */
+  fp2_mul_8x1x1w(&P->X,&P->X, ZPQ);     // X(P+Q) = [ ... ]^2 * ZPQ
+  fp2_mul_8x1x1w(&P->Z,&P->Z, XPQ);     // Z(P+Q) = [ ... ]^2 * XPQ
 }
 void xDBL_8x1x1x1w(const vpoint_proj_t *P, vpoint_proj_t *Q, const vfp2_t *A24plus, const vfp2_t *C24)
 {
@@ -1196,13 +1211,19 @@ void xDBL_8x1x1x1w(const vpoint_proj_t *P, vpoint_proj_t *Q, const vfp2_t *A24pl
   mp2_subadd2p_8x1x1w(&t0, &P->X, &P->Z); // t0 = X1-Z1 [4p], consumed by sqr
   mp2_add_8x1x1w(&t1, &P->X, &P->Z);   // t1 = X1+Z1 [4p], consumed by sqr
   fp2_sqr4p_8x1x1w(&t0, &t0);                  // t0 = (X1-Z1)^2
-  fp2_sqr4p_8x1x1w(&t1, &t1);                  // t1 = (X1+Z1)^2
-  fp2_mullazy_8x1x1w(&Q->Z, C24, &t0);           // Z2 = C24*(X1-Z1)^2
-  fp2_mullazy_8x1x1w(&Q->X, &t1, &Q->Z);          // X2 = C24*(X1-Z1)^2*(X1+Z1)^2
-  mp2_subadd2p_8x1x1w(&t1, &t1, &t0);     // t1 = (X1+Z1)^2-(X1-Z1)^2 [4p], consumed by mul
-  fp2_mullazy_8x1x1w(&t0, A24plus, &t1);         // t0 = A24plus*[(X1+Z1)^2-(X1-Z1)^2]
+  /* The later +2p difference subtracts t0, so t0 must be below 2p. */
+  fp_condsub_8x1w(&t0.re, &t0.re, P51_X2);
+  fp_condsub_8x1w(&t0.im, &t0.im, P51_X2);
+  fp2_sqr4p_8x1x1w(&t1, &t1);                  // t1 = (X1+Z1)^2 [3p]
+  fp2_mul_8x1x1w(&Q->Z, C24, &t0);           // Z2 = C24*(X1-Z1)^2
+  fp2_mul_8x1x1w(&Q->X, &t1, &Q->Z);          // X2 = C24*(X1-Z1)^2*(X1+Z1)^2
+  mp2_subadd2p_8x1x1w(&t1, &t1, &t0);     // t1 = (X1+Z1)^2 [3p]-(X1-Z1)^2 [4p], consumed by mul
+  fp2_mul_8x1x1w(&t0, A24plus, &t1);         // t0 = A24plus*[(X1+Z1)^2-(X1-Z1)^2]
   mp2_add_8x1x1w(&Q->Z, &Q->Z, &t0);    // Z2 pre-mul [4p]
-  fp2_mul_8x1x1w(&Q->Z, &Q->Z, &t1);          // Z2 = [A24plus*[(X1+Z1)^2-(X1-Z1)^2] + C24*(X1-Z1)^2]*[(X1+Z1)^2-(X1-Z1)^2]
+  /* The raw plus-square u has u.im<ip and u.re+u.im<2ip,
+   * i=1+32/(R/p). With v<2p and d=u-v+2p, the final imaginary numerator
+   * is <(i+2)*(6+2*(2i+4)/(R/p))*p^2<27.459p^2<pR. */
+  fp2_mul_8x1x1w(&Q->Z, &Q->Z, &t1); // Z2 = (A24plus*d+C24*v)*d, naturally <2p.
 }
 
 void
@@ -1210,16 +1231,22 @@ xDBL_E0_8x1x1x1w(const vpoint_proj_t *P, vpoint_proj_t *Q)
 {
     vfp2_t u, v, d, sum, twice;
 
-    /* X,Z <2p; sums/differences <4p; U,V <2p. */
+    /* X,Z<2p; the raw plus-square u<(1+36/(R/p))p<2.304p. */
     mp2_add_8x1x1w(&u, &P->X, &P->Z);
     mp2_subadd2p_8x1x1w(&v, &P->X, &P->Z);
     fp2_sqr4p_8x1x1w(&u, &u);
     fp2_sqr4p_8x1x1w(&v, &v);
+    /* The +2p difference subtracts v, so v must be below 2p. */
+    fp_condsub_8x1w(&v.re, &v.re, P51_X2);
+    fp_condsub_8x1w(&v.im, &v.im, P51_X2);
     mp2_subadd2p_8x1x1w(&d, &u, &v);
     mp2_add_8x1x1w(&sum, &u, &v);
     mp2_add_8x1x1w(&twice, &v, &v);
 
-    /* X2 = 2UV, Z2 = (U-V)(U+V). Products 2x4 and 4x4; outputs <2p. */
+    /* With v<2p, d and sum are <4.304p; twice<4p. Q.X has AB<9.216.
+     * For r=1+36/(R/p), i=1+32/(R/p), Q.Z's imaginary numerator is
+     * 2ur*ui-2vr*vi+2p*(ur+ui+vr+vi) < (2ri+2r+2i+4)p^2 <22.878p^2.
+     * Both products therefore return <2p without an output correction. */
     fp2_mul_8x1x1w(&Q->X, &u, &twice);
     fp2_mul_8x1x1w(&Q->Z, &d, &sum);
 }
@@ -1570,6 +1597,8 @@ xDBLMUL_1x4x2x1w(ec_point_51t *S,
         }
 
         fp2_mul_4x2x1w(&c, &left, &right);
+        /* The following Hadamard uses +2p differences of the products. */
+        fp_condsub_8x1w(&c, &c, P51_X2);
 
         /* h = [rp, rm, up, um], both addition sums/differences <4p. */
         for (int i = 0; i < FP51_LIMBS; i++) {
@@ -1589,6 +1618,8 @@ xDBLMUL_1x4x2x1w(ec_point_51t *S,
             sq0_in.limb[i] = _mm512_permutex2var_epi64(t, idxr, h.limb[i]);
         }
         fp2_sqr4p_4x2x1w(&sq0, &sq0_in);
+        /* The sigma/epsilon Hadamard below uses a +2p difference of these squares. */
+        fp_condsub_8x1w(&sq0, &sq0, P51_X2);
 
         /* u = [rm^2, um^2, sigma, epsilon]. Preserve both addition results.
          * sigma/epsilon are <4p; the difference adds 2p. */
@@ -1606,7 +1637,9 @@ xDBLMUL_1x4x2x1w(ec_point_51t *S,
         for (int i = 0; i < FP51_LIMBS; i++) {
             sq1_in.limb[i] = _mm512_permutex2var_epi64(u.limb[i], idxs, h.limb[i]);
         }
-        fp2_sqr4p_4x2x1w(&sq1, &sq1_in); // [rp^2, up^2, sigma^2, epsilon^2], <2p.
+        fp2_sqr4p_4x2x1w(&sq1, &sq1_in); // [rp^2, up^2, sigma^2, epsilon^2], <3p.
+        /* These squares feed the +2p postmix difference and the next loop state. */
+        fp_condsub_8x1w(&sq1, &sq1, P51_X2);
 
         /* Final products: [xD1*rm^2, xD2*um^2, sigma*epsilon, A*epsilon^2]. */
         for (int i = 0; i < FP51_LIMBS; i++) {
@@ -1614,11 +1647,13 @@ xDBLMUL_1x4x2x1w(ec_point_51t *S,
             m1_l.limb[i] = VMMOV(m1_l.limb[i], 0x0c, u.limb[i]);
             m1_r.limb[i] = _mm512_permutex2var_epi64(u.limb[i], idxm, sq1.limb[i]);
         }
+        /* The sigma*epsilon slot can reach 3p; the other products are <2p.
+         * Its doubled contribution is contracted with D below. */
         fp2_mul_4x2x1w(&F, &m1_l, &m1_r);
         sd2 ^= q;
 
         /* D = [sigma^2-epsilon^2+2p, 2*sigma*epsilon+A*epsilon^2] repeated.
-         * X<4p, Z<6p; A12 = [A1.X, A1.Z, A2.X, A2.Z], each <2p. */
+         * X<4p, Z<8p; A12 = [A1.X, A1.Z, A2.X, A2.Z], each <2p. */
         for (int i = 0; i < FP51_LIMBS; i++) {
             __m512i p = _mm512_permutex2var_epi64(sq1.limb[i], idxp, F.limb[i]);
             __m512i q = _mm512_permutex2var_epi64(sq1.limb[i], idxq, F.limb[i]);
@@ -1702,14 +1737,13 @@ xDBLMUL_1x4x2x1w(ec_point_51t *S,
         }
     }
 
-    // Only the selected output coordinates need canonicalization: each is <6p.
+    /* Every round routes D<2p and A12<2p into both states; selection preserves
+     * that bound, so the scalar export only needs canonicalization modulo p. */
     {
         fp8_t out;
         for (int i = 0; i < FP51_LIMBS; i++) {
             out.limb[i] = VSET(0, 0, 0, 0, S->Z.im[i], S->Z.re[i], S->X.im[i], S->X.re[i]);
         }
-        fp_condsub_8x1w(&out, &out, P51_X4);
-        fp_condsub_8x1w(&out, &out, P51_X2);
         fp_condsub_8x1w(&out, &out, P51);
         get_channel_8x1w(S->X.re, &out, 0);
         get_channel_8x1w(S->X.im, &out, 1);
@@ -1945,6 +1979,8 @@ xDBLMUL_2x4x1x1w(ec_point_51t S[2],
         }
 
         fp2_mul_8x1x1w(&c, &left, &right);
+        /* The following Hadamard uses +2p differences of the products. */
+        fp_condsub_8x1w(&c.im, &c.im, P51_X2);
 
         /* h = [rp, rm, up, um], both addition sums/differences <4p. */
         for (int i = 0; i < FP51_LIMBS; i++) {
@@ -1972,6 +2008,9 @@ xDBLMUL_2x4x1x1w(ec_point_51t S[2],
             sq0_in.im.limb[i] = _mm512_permutex2var_epi64(ti, idxr, h.im.limb[i]);
         }
         fp2_sqr4p_8x1x1w(&sq0, &sq0_in);
+        /* The sigma/epsilon Hadamard below uses a +2p difference of these squares. */
+        fp_condsub_8x1w(&sq0.re, &sq0.re, P51_X2);
+        fp_condsub_8x1w(&sq0.im, &sq0.im, P51_X2);
 
         /* u = [rm^2, um^2, sigma, epsilon]. Preserve both addition results.
          * sigma/epsilon are <4p; the difference adds 2p. */
@@ -1996,7 +2035,10 @@ xDBLMUL_2x4x1x1w(ec_point_51t S[2],
             sq1_in.re.limb[i] = _mm512_permutex2var_epi64(u.re.limb[i], idxs, h.re.limb[i]);
             sq1_in.im.limb[i] = _mm512_permutex2var_epi64(u.im.limb[i], idxs, h.im.limb[i]);
         }
-        fp2_sqr4p_8x1x1w(&sq1, &sq1_in); // [rp^2, up^2, sigma^2, epsilon^2], <2p.
+        fp2_sqr4p_8x1x1w(&sq1, &sq1_in); // [rp^2, up^2, sigma^2, epsilon^2], <3p.
+        /* These squares feed the +2p postmix difference and the next loop state. */
+        fp_condsub_8x1w(&sq1.re, &sq1.re, P51_X2);
+        fp_condsub_8x1w(&sq1.im, &sq1.im, P51_X2);
 
         /* Final products: [xD1*rm^2, xD2*um^2, sigma*epsilon, A*epsilon^2]. */
         for (int i = 0; i < FP51_LIMBS; i++) {
@@ -2007,11 +2049,13 @@ xDBLMUL_2x4x1x1w(ec_point_51t S[2],
             m1_l.im.limb[i] = VMMOV(m1_l.im.limb[i], 0x22, u.im.limb[i]);
             m1_r.im.limb[i] = _mm512_permutex2var_epi64(u.im.limb[i], idxm, sq1.im.limb[i]);
         }
+        /* The sigma*epsilon slot can reach 3p; the other products are <2p.
+         * Its doubled contribution is contracted with D below. */
         fp2_mul_8x1x1w(&F, &m1_l, &m1_r);
         sd2[0] ^= q[0]; sd2[1] ^= q[1];
 
         /* D = [sigma^2-epsilon^2+2p, 2*sigma*epsilon+A*epsilon^2] repeated.
-         * X<4p, Z<6p; A12 = [A1.X, A1.Z, A2.X, A2.Z], each <2p. */
+         * X<4p, Z<8p; A12 = [A1.X, A1.Z, A2.X, A2.Z], each <2p. */
         for (int i = 0; i < FP51_LIMBS; i++) {
             __m512i pr = _mm512_permutex2var_epi64(sq1.re.limb[i], idxp, F.re.limb[i]);
             __m512i qr = _mm512_permutex2var_epi64(sq1.re.limb[i], idxq, F.re.limb[i]);
@@ -2084,15 +2128,14 @@ xDBLMUL_2x4x1x1w(ec_point_51t S[2],
         }
     }
 
-    // Only the selected output coordinates need canonicalization: each is <6p.
+    /* Every round routes D<2p and A12<2p into both states; selection preserves
+     * that bound, so the scalar export only needs canonicalization modulo p. */
     {
         fp8_t out;
         for (int i = 0; i < FP51_LIMBS; i++) {
             out.limb[i] = VSET(S[1].Z.im[i], S[1].Z.re[i], S[1].X.im[i], S[1].X.re[i],
                                S[0].Z.im[i], S[0].Z.re[i], S[0].X.im[i], S[0].X.re[i]);
         }
-        fp_condsub_8x1w(&out, &out, P51_X4);
-        fp_condsub_8x1w(&out, &out, P51_X2);
         fp_condsub_8x1w(&out, &out, P51);
         get_channel_8x1w(S[0].X.re, &out, 0);
         get_channel_8x1w(S[0].X.im, &out, 1);
@@ -2523,15 +2566,15 @@ void vec_biscalar_8x1w(ec_point_51t *S, const ec_point_51t *P, const ec_point_51
 // where each curve/isogeny operation performs 4 Fp2 operations, and each Fp2
 // operation performs 1 Fp operations and each Fp operation uses 1 lane.
 
-// INPUT  a = < H | G | F | E | D | C | B | A >                              all in [0, 2p)
-// OUTPUT r = < H+G | H-G+2p | F+E | F-E+2p | D+C | D-C+2p | B+A | B-A+2p >  all in [0, 4p)
-static void mp_hadamard_8x1w(fp8_t *r, const fp8_t *a)
+// Adjacent pairs become sum/difference with the supplied nonnegative bias.
+// Inputs <2p with bias=2p give outputs <4p; inputs <3p with bias=4p give <7p.
+static void mp_hadamard_8x1w(fp8_t *r, const fp8_t *a, const uint64_t bias[FP51_LIMBS])
 {
   const __m512i fp51_mask = VSET1(FP51_MASK);
 
   for (int i = 0; i < FP51_LIMBS; i++) {
     __m512i t = VSHUF(a->limb[i], 0x4E);
-    __m512i ri = VMBLEND(0x55, a->limb[i], VSET1(P51_X2[i]));
+    __m512i ri = VMBLEND(0x55, a->limb[i], VSET1(bias[i]));
 
     ri = VADD(ri, t);
     r->limb[i] = VMSUB(ri, 0x55, ri, a->limb[i]);
@@ -2543,18 +2586,18 @@ static void mp_hadamard_8x1w(fp8_t *r, const fp8_t *a)
   }
 }
 
-static void mp2_hadamard_8x1x1w(vfp2_t *r, const vfp2_t *a)
+static void mp2_hadamard_8x1x1w(vfp2_t *r, const vfp2_t *a, const uint64_t bias[FP51_LIMBS])
 {
-  mp_hadamard_8x1w(&r->re, &a->re);
-  mp_hadamard_8x1w(&r->im, &a->im);
+  mp_hadamard_8x1w(&r->re, &a->re, bias);
+  mp_hadamard_8x1w(&r->im, &a->im, bias);
 }
 
 // -----------------------------------------------------------------------------
 // [Kp] means each carried real/imaginary component is in [0,Kp).
 // Point coordinates and curve constants enter and leave in [2p].
-// Level V: R=2^867, 24p<R; the largest multiplication has AB=16.
-// Ordinary fp2_mul repairs its lazy imaginary [3p] result to [2p].
-// The [4p] square variant returns [2p]; every Hadamard receives [2p].
+// Level V: R=2^867, 24p<R; M/S results are contracted only at consumers.
+// Fp2 multiplication retains its natural imaginary [3p] result.
+// Hadamard callers select +2p or +4p from the incoming range.
 // 4-way xADD with 2-way Fp2 parallelism inside each point operation.
 //
 // INPUT  P,Q,xPQ lanes 7..0 =
@@ -2571,25 +2614,25 @@ xADD_4x2x1x1w(vfp2_t *R,
 {
   vfp2_t t1, t2;
 
-  mp2_hadamard_8x1x1w(&t1, P); // t1 = < a0 | b0 | ... | a3 | b3 > [4p]
-  mp2_hadamard_8x1x1w(&t2, Q); // t2 = < c0 | d0 | ... | c3 | d3 > [4p]
+  mp2_hadamard_8x1x1w(&t1, P, P51_X2); // t1 = < a0 | b0 | ... | a3 | b3 > [4p]
+  mp2_hadamard_8x1x1w(&t2, Q, P51_X2); // t2 = < c0 | d0 | ... | c3 | d3 > [4p]
 
   // t2 = < d0 | c0 | ... | d3 | c3 > [4p]
   for (int i = 0; i < FP51_LIMBS; i++) {
     t2.re.limb[i] = VSHUF(t2.re.limb[i], 0x4E);
     t2.im.limb[i] = VSHUF(t2.im.limb[i], 0x4E);
   }
-  fp2_mul_8x1x1w(&t1, &t1, &t2); // t1 = < u | v > [2p], [4p]*[4p], AB=16
+  fp2_mul_8x1x1w(&t1, &t1, &t2); // t1 = < u | v > [3p], [4p]*[4p], AB=16
 
-  mp2_hadamard_8x1x1w(&t1, &t1); // t1 = < u0+v0 | u0-v0+2p | ... > [4p]
-  fp2_sqr4p_8x1x1w(&t1, &t1);      // t1 = < r0 | s0 | ... | r3 | s3 > [2p]
+  mp2_hadamard_8x1x1w(&t1, &t1, P51_X4); // t1 = < u0+v0 | u0-v0+4p | ... > [7p]
+  fp2_sqr_8x1x1w(&t1, &t1);      // t1 = < r0 | s0 | ... | r3 | s3 > [7p]
 
   // t2 = < ZD0 | XD0 | ... | ZD3 | XD3 > [2p]
   for (int i = 0; i < FP51_LIMBS; i++) {
     t2.re.limb[i] = VSHUF(xPQ->re.limb[i], 0x4E);
     t2.im.limb[i] = VSHUF(xPQ->im.limb[i], 0x4E);
   }
-  fp2_mul_8x1x1w(R, &t1, &t2); // R = < ZD*r | XD*s > [2p], [2p]*[2p], AB=4
+  fp2_mul_8x1x1w(R, &t1, &t2); // R = < ZD*r | XD*s > [2p], raw S8 times [2p], naturally <2p
 }
 
 // -----------------------------------------------------------------------------
@@ -2609,10 +2652,13 @@ xDBL_4x2x1x1w(vfp2_t *Q,
 {
   vfp2_t t1, t2, t3, t4;
 
-  mp2_hadamard_8x1x1w(&t1, P); // t1 = < X+Z | X-Z+2p > [4p]
-  fp2_sqr4p_8x1x1w(&t1, &t1);    // t1 = < a=(X+Z)^2 | b=(X-Z)^2 > [2p], input [4p]
+  mp2_hadamard_8x1x1w(&t1, P, P51_X2); // t1 = < X+Z | X-Z+2p > [4p]
+  fp2_sqr4p_8x1x1w(&t1, &t1);    // t1 = < a=(X+Z)^2 | b=(X-Z)^2 > [3p], input [4p]
+  /* The following a/b Hadamard uses a +2p difference of these squares. */
+  fp_condsub_8x1w(&t1.re, &t1.re, P51_X2);
+  fp_condsub_8x1w(&t1.im, &t1.im, P51_X2);
 
-  mp2_hadamard_8x1x1w(&t2, &t1); // t2 = < a+b | d=a-b+2p > [4p]
+  mp2_hadamard_8x1x1w(&t2, &t1, P51_X2); // t2 = < a+b | d=a-b+2p > [4p]
 
   // t3 = < b [2p] | d [4p] >; t4 = < C24 | A24plus > [2p].
   for (int i = 0; i < FP51_LIMBS; i++) {
@@ -2625,7 +2671,7 @@ xDBL_4x2x1x1w(vfp2_t *Q,
   }
   fp2_mul_8x1x1w(&t3, &t3, &t4); // t3 = < u=C24*b | v=A24plus*d > [2p], AB<=8
 
-  mp2_hadamard_8x1x1w(&t4, &t3); // t4 = < u+v | u-v+2p > [4p]
+  mp2_hadamard_8x1x1w(&t4, &t3, P51_X2); // t4 = < u+v | u-v+2p > [4p]
 
   // t4 = < u [2p] | u+v [4p] >; Q = < a [2p] | d [4p] >.
   for (int i = 0; i < FP51_LIMBS; i++) {
@@ -2636,6 +2682,8 @@ xDBL_4x2x1x1w(vfp2_t *Q,
     Q->re.limb[i] = VMBLEND(0x55, t1.re.limb[i], t2.re.limb[i]);
     Q->im.limb[i] = VMBLEND(0x55, t1.im.limb[i], t2.im.limb[i]);
   }
+  /* u.im<(1+8/(R/p))p and v.im<(1+16/(R/p))p. The Z product's
+   * imaginary numerator is <(24+96/(R/p))p^2<pR, so both outputs are <2p. */
   fp2_mul_8x1x1w(Q, &t4, Q); // Q = < u*a | (u+v)*d > [2p], AB<=16
 }
 
@@ -2646,9 +2694,12 @@ xDBL_E0_4x2x1x1w(vfp2_t *Q, const vfp2_t *P)
 {
   vfp2_t t1, t2, t3, t4;
 
-  mp2_hadamard_8x1x1w(&t1, P); // < X+Z | X-Z+2p > [4p]
-  fp2_sqr4p_8x1x1w(&t1, &t1); // < a | b > [2p], square input [4p]
-  mp2_hadamard_8x1x1w(&t2, &t1); // < a+b | d=a-b+2p > [4p]
+  mp2_hadamard_8x1x1w(&t1, P, P51_X2); // < X+Z | X-Z+2p > [4p]
+  fp2_sqr4p_8x1x1w(&t1, &t1); // < a | b > [3p], square input [4p]
+  /* The following a/b Hadamard uses a +2p difference of these squares. */
+  fp_condsub_8x1w(&t1.re, &t1.re, P51_X2);
+  fp_condsub_8x1w(&t1.im, &t1.im, P51_X2);
+  mp2_hadamard_8x1x1w(&t2, &t1, P51_X2); // < a+b | d=a-b+2p > [4p]
   mp2_add_8x1x1w(&t3, &t1, &t1); // < 2a | 2b > [4p], carried
   for (int i = 0; i < FP51_LIMBS; i++) {
     t3.re.limb[i] = VSHUF(t3.re.limb[i], 0x4E);
@@ -2661,6 +2712,8 @@ xDBL_E0_4x2x1x1w(vfp2_t *Q, const vfp2_t *P)
     Q->im.limb[i] = VMBLEND(0x55, t1.im.limb[i], t2.im.limb[i]);
   }
   // t3 = < 2b [4p] | a+b [4p] >; Q = < a [2p] | d [4p] >.
+  /* The Z imaginary numerator is 2ar*ai-2br*bi+2p*(ar+ai+br+bi)
+   * <20p^2<pR; the X numerator is <16p^2. Both outputs are naturally <2p. */
   fp2_mul_8x1x1w(Q, &t3, Q); // < 2ab | (a+b)d > [2p], AB<=16
 }
 
@@ -2880,9 +2933,9 @@ static void fp2premix_8x1x1w(vfp2_t *r, vfp2_t *s, const vfp2_t *a, const vfp2_t
   fppremix_8x1w(&r->im, &s->im, &a->im, &b->im, &c->im);
 }
 
-// INPUT  a = < D | C | B | A >               all in [0, 2p)
-//        b = < H | G | F | E >               all in [0, 2p)
-// OUTPUT r = < D | C | F-E | 2B+A >          all in [0, 2p)
+// INPUT  a = < D | C | B | A >: D,C,A<2p and B<3p.
+//        b = < H | G | F | E >: all components <2p.
+// OUTPUT r = < D | C | F-E | 2B+A >: carried components <2p.
 static void fppostmix_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
 {
   __m512i smask;
@@ -2900,9 +2953,9 @@ static void fppostmix_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
 
   // Normalize the mixed postmix output with three carry-propagation passes.
 
-  // r = r - 2p
+  // r = r - 4p
   for (int i = 0; i < FP51_LIMBS; i++) {
-    r->limb[i] = VSUB(r->limb[i], VSET1(P51_X2[i]));
+    r->limb[i] = VSUB(r->limb[i], VSET1(P51_X4[i]));
   }
 
   // carry propagation
@@ -2914,12 +2967,11 @@ static void fppostmix_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
   // if r is non-negative, smask = all-0
   // if r is     negative, smask = all-1
   smask = VSRA(r->limb[FP51_LIMBS - 1], 63);
-  // r = r + (2p & smask)
+  // r = r + (4p & smask)
   for (int i = 0; i < FP51_LIMBS; i++) {
-    r->limb[i] = VADD(r->limb[i], VAND(VSET1(P51_X2[i]), smask));
+    r->limb[i] = VADD(r->limb[i], VAND(VSET1(P51_X4[i]), smask));
   }
-  // r =  < D  | C  | F-E | 2B+A >
-  //        2p | 2p | 2p  | 4p
+  // Mixed output was <8p; the first correction leaves every lane <4p.
 
   // r = r - 2p
   for (int i = 0; i < FP51_LIMBS; i++) {
@@ -2961,13 +3013,20 @@ void xDBLADD_2x4x1x1w(vfp2_t *x3z3x2z2, const vfp2_t *z1x1_A)
 {
   vfp2_t z2x2x2z2, x5z5x4z4, z1x1x2A, x5z5z2z4, x7z7x6z6;
 
-  mp2_hadamard_8x1x1w(x3z3x2z2, x3z3x2z2);            // x3z3x2z2 = x3+z3 | x3-z3 | x2+z2 | x2-z2
+  mp2_hadamard_8x1x1w(x3z3x2z2, x3z3x2z2, P51_X2);            // x3z3x2z2 = x3+z3 | x3-z3 | x2+z2 | x2-z2
   fp2align2_8x1x1w(&z2x2x2z2, x3z3x2z2);               // z2x2x2z2 = x2-z2 | x2+z2 | x2+z2 | x2-z2
   fp2_mul_8x1x1w(x3z3x2z2, x3z3x2z2, &z2x2x2z2);   // x3z3x2z2 = (x3+z3)(x2-z2) | (x3-z3)(x2+z2) | (x2+z2)^2 | (x2-z2)^2
-  mp2_hadamard_8x1x1w(x3z3x2z2, x3z3x2z2);            // x3z3x2z2 = 2(x2x3-z2z3) | 2(x2z3-x3z2) | 2(x2^2+z2^2) | 4x2z2
+  /* The next Hadamard uses a +2p difference of these products. */
+  fp_condsub_8x1w(&x3z3x2z2->im, &x3z3x2z2->im, P51_X2);
+  mp2_hadamard_8x1x1w(x3z3x2z2, x3z3x2z2, P51_X2);            // x3z3x2z2 = 2(x2x3-z2z3) | 2(x2z3-x3z2) | 2(x2^2+z2^2) | 4x2z2
   fp2_sqr4p_8x1x1w(&x5z5x4z4, x3z3x2z2);             // x5z5x4z4 = 4(x2x3-z2z3)^2 | 4(x2z3-x3z2)^2 | 4(x2^2+z2^2)^2 | 16 x2^2 z2^2
+  /* The later postmix forms a +2p difference of these squares. */
+  fp_condsub_8x1w(&x5z5x4z4.re, &x5z5x4z4.re, P51_X2);
+  fp_condsub_8x1w(&x5z5x4z4.im, &x5z5x4z4.im, P51_X2);
   fp2premix_8x1x1w(&z1x1x2A, &x5z5z2z4, z1x1_A, x3z3x2z2, &x5z5x4z4); // z1x1x2A = z1 | x1 | 2(x2^2+z2^2) | A, x5z5z2z4 = 4(x2x3-z2z3)^2 | 4(x2z3-x3z2)^2 | 4x2z2 | 16 x2^2 z2^2
   fp2_mul_8x1x1w(&x7z7x6z6, &z1x1x2A, &x5z5z2z4);    // x7z7x6z6 = z1(x2x3-z2z3)^2 | x1(x2z3-x3z2)^2 | 2x2z2(x2^2+z2^2) | 4A x2^2 z2^2
+  /* Only sigma*epsilon can reach 3p. Postmix accepts 2B+A<8p and
+   * restores the next loop's <2p bound with one 4p and one 2p correction. */
   fp2postmix_8x1x1w(x3z3x2z2, &x7z7x6z6, &x5z5x4z4);    // x3z3x2z2 = z1(x2x3-z2z3)^2 | x1(x2z3-x3z2)^2 | 4(x2^2-z2^2)^2 | 4x2z2(x2^2+z2^2+A x2^2 z2^2)
 }
 
@@ -3084,7 +3143,7 @@ void xADD_2x4x1x1w(vfp2_t *xQzQxPzP, const vfp2_t *zPQxPQ)
 
     // t = [XQ+ZQ, XQ-ZQ, XP+ZP, XP-ZP]
     // reuse xQzQxPzP as t
-    mp2_hadamard_8x1x1w(xQzQxPzP, xQzQxPzP);
+    mp2_hadamard_8x1x1w(xQzQxPzP, xQzQxPzP, P51_X2);
 
     // a = [XP-ZP, XP+ZP, XP+ZP, XP-ZP]
     fp2align_xadd_8x1x1w(&a, xQzQxPzP);
@@ -3095,14 +3154,14 @@ void xADD_2x4x1x1w(vfp2_t *xQzQxPzP, const vfp2_t *zPQxPQ)
 
     // h = [ u+v, u-v, *, * ], where u=(XQ+ZQ)(XP-ZP), v=(XQ-ZQ)(XP+ZP).
     // reuse xQzQxPzP as h
-    mp2_hadamard_8x1x1w(xQzQxPzP, xQzQxPzP);
+    mp2_hadamard_8x1x1w(xQzQxPzP, xQzQxPzP, P51_X4);
 
     // s = [ (u+v)^2, (u-v)^2, *, * ]
     // reuse xQzQxPzP as s
-    fp2_sqr4p_8x1x1w(xQzQxPzP, xQzQxPzP);
+    fp2_sqr_8x1x1w(xQzQxPzP, xQzQxPzP);
     //   X(P+Q) = ZPQ*(u+v)^2
     //   Z(P+Q) = XPQ*(u-v)^2
-    fp2_mullazy_8x1x1w(xQzQxPzP, xQzQxPzP, zPQxPQ);
+    fp2_mul_8x1x1w(xQzQxPzP, xQzQxPzP, zPQxPQ);
 }
 void vxadd_2x4x1x1w(ec_point_51t *R, ec_point_51t *_R, const ec_point_51t *P, const ec_point_51t *Q, const ec_point_51t *PQ,
                                          const ec_point_51t *_P, const ec_point_51t *_Q,const ec_point_51t *_PQ)

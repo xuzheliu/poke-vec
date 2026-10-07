@@ -39,6 +39,9 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x51
         X0.im.limb[i] = VMBLEND(0x0f, A->c.im.limb[i], t4.im.limb[i]);
     }
     fp2_sqr4p_8x1x1w(&Y0, &X0);            // Y0 = a2 | b2 | c2 | d2 | (a+b)^2 | (a-b)^2 | (c+d)^2 | (c-d)^2.
+    /* H4 requires each input component below 2p. */
+    fp_condsub_8x1w(&Y0.re, &Y0.re, P51_X2);
+    fp_condsub_8x1w(&Y0.im, &Y0.im, P51_X2);
 
     // H0 = H4(a2,b2,c2,d2) | H4((a+b)^2,(a-b)^2,(c+d)^2,(c-d)^2).
     for (int i = 0; i < FP51_LIMBS; i++) {
@@ -78,6 +81,9 @@ get_index_splitting_candidates_1x(vfp2_t *C0, vfp2_t *C1, const theta_point_2x51
         X1.im.limb[i] = VMBLEND(0x55, t2.im.limb[i], t3.im.limb[i]);
     }
     fp2_sqr4p_8x1x1w(&Y1, &X1);            // Y1 = (a+c)^2 | (a-c)^2 | ... | (b-c)^2.
+    /* H4 requires each input component below 2p. */
+    fp_condsub_8x1w(&Y1.re, &Y1.re, P51_X2);
+    fp_condsub_8x1w(&Y1.im, &Y1.im, P51_X2);
 
     // H1 high half contains 4(ac+bd), *, 4(ac-bd), *.  Low half contains 4(ad+bc), *, 4(ad-bc), *.
     for (int i = 0; i < FP51_LIMBS; i++) {
@@ -147,7 +153,9 @@ theta_to_product_1x4x2x1w(fp8_t *out, const fp8_t *A)
     const __m512i yt_r = VSET(5, 4, 5, 4, 1, 0, 1, 0);
 
     fp2_sqr4p_4x2x1w(&t1, A);                         // t1 = V(x^2, y^2, z^2, t^2).
-    fp2_sqr2p_4x2x1w(&t2, &t1);                       // t2 = V(x^4, y^4, z^4, t^4).
+    /* First square: re<2.304p, im<2.159p. A second +4p square has
+     * real numerator <=(2.304+2)^2 p^2<pR and 2re*im<pR. */
+    fp2_sqr4p_4x2x1w(&t2, &t1);                       // Fourth powers return naturally below 2p.
 
     // t3 = V(x^4, x^4, y^4, y^4), t4 = V(y^4, y^4, t^4, t^4).
     for (int i = 0; i < FP51_LIMBS; i++) {
@@ -155,19 +163,22 @@ theta_to_product_1x4x2x1w(fp8_t *out, const fp8_t *A)
         t4.limb[i] = VPERMV(yt_r, t2.limb[i]);
     }
 
-    fp2_add_4x2x1w(&t5, &t3, &t4);                  // t5 = V(x4+y4, x4+y4, y4+t4, y4+t4).
-    fp2_sub_4x2x1w(&t6, &t3, &t4);                  // t6 = V(x4-y4, x4-y4, y4-t4, y4-t4).
-    fp2_add_4x2x1w(&t5, &t5, &t5);                  // t5 = V(2*(x4+y4), *, 2*(y4+t4), *).
-
+    /* Fourth powers are <2p. Keep sum<4p and 2*sum<8p until packing. */
+    mp_add8x1w(&t5, &t3, &t4);
+    mp_subadd8x1w(&t6, &t3, &t4, P51_X2); // C1,C2 <4p.
+    mp_add8x1w(&t5, &t5, &t5);
     for (int i = 0; i < FP51_LIMBS; i++) {
         t0.limb[i] = VZERO;
     }
-    fp2_sub_4x2x1w(&t5, &t0, &t5);                  // t5 = V(A1, A1, A2, A2).
+    mp_subadd8x1w(&t5, &t0, &t5, P51_X8); // A1,A2 <=8p; zero sum gives exactly 8p.
 
-    // out = V(A1, C1, A2, C2).  Select full fp2 pairs 0 and 2 from t5.
+    // Pack A1|C1|A2|C2 before recovering the public output bound <2p.
     for (int i = 0; i < FP51_LIMBS; i++) {
         out->limb[i] = VMBLEND(0xcc, t6.limb[i], t5.limb[i]);
     }
+    fp_condsub_8x1w(out, out, P51_X8);
+    fp_condsub_8x1w(out, out, P51_X4);
+    fp_condsub_8x1w(out, out, P51_X2);
 }
 
 // INPUT  P.c : channels 7..0 = x0 | y0 | z0 | t0 | x1 | y1 | z1 | t1.
@@ -194,19 +205,23 @@ theta_product_point_to_montgomery_2x(vfp2_t *out,
     }
 
     fp2_mul_8x1x1w(&t2, &t0, &t1);                  // t2 = bx | ay | dy | bt for both points.
+    fp_condsub_8x1w(&t2.im, &t2.im, P51_X2); // The following +/-2p arithmetic requires <2p.
 
     for (int i = 0; i < FP51_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(swap, t2.re.limb[i]);
         t3.im.limb[i] = VPERMV(swap, t2.im.limb[i]);
     }
-    fp2_add_8x1x1w(&t4, &t2, &t3);                  // t4 = X1 | X1 | X2 | X2 for both points.
-    fp2_sub_8x1x1w(&t5, &t3, &t2);                  // t5 high pair lanes = Z1, Z2 for each point.
+    mp2_add_8x1x1w(&t4, &t2, &t3);                  // t4 = X1 | X1 | X2 | X2 for both points.
+    mp2_subadd2p_8x1x1w(&t5, &t3, &t2);                  // t5 high pair lanes = Z1, Z2 for each point.
     for (int i = 0; i < FP51_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(diff_idx, t5.re.limb[i]);
         t3.im.limb[i] = VPERMV(diff_idx, t5.im.limb[i]);
         out->re.limb[i] = VMBLEND(0x55, t4.re.limb[i], t3.re.limb[i]);
         out->im.limb[i] = VMBLEND(0x55, t4.im.limb[i], t3.im.limb[i]);
     }
+    /* X/Z are <4p; narrow the packed output once per component. */
+    fp_condsub_8x1w(&out->re, &out->re, P51_X2);
+    fp_condsub_8x1w(&out->im, &out->im, P51_X2);
 }
 
 // INPUT  P[THETA_4X_XY]: x0 | y0 | x1 | y1 | x2 | y2 | x3 | y3.
@@ -234,19 +249,22 @@ theta_product_point_to_montgomery_4x(vfp2_t out[THETA_MONT_4X_WORDS],
         t1.im.limb[i] = P[THETA_4X_XY].im.limb[i];
     }
     fp2_mul_8x1x1w(&t2, &t0, &t1);                  // t2 = bx0 | ay0 | ... | bx3 | ay3.
+    fp_condsub_8x1w(&t2.im, &t2.im, P51_X2); // The following +/-2p arithmetic requires <2p.
 
     for (int i = 0; i < FP51_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(swap, t2.re.limb[i]);
         t3.im.limb[i] = VPERMV(swap, t2.im.limb[i]);
     }
-    fp2_add_8x1x1w(&t4, &t2, &t3);                  // t4 = X1 duplicated in each pair.
-    fp2_sub_8x1x1w(&t5, &t3, &t2);                  // t5 high pair lanes = Z1.
+    mp2_add_8x1x1w(&t4, &t2, &t3);                  // t4 = X1 duplicated in each pair.
+    mp2_subadd2p_8x1x1w(&t5, &t3, &t2);                  // t5 high pair lanes = Z1.
     for (int i = 0; i < FP51_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(diff_idx, t5.re.limb[i]);
         t3.im.limb[i] = VPERMV(diff_idx, t5.im.limb[i]);
         out[THETA_MONT_P1_XZ].re.limb[i] = VMBLEND(0x55, t4.re.limb[i], t3.re.limb[i]);
         out[THETA_MONT_P1_XZ].im.limb[i] = VMBLEND(0x55, t4.im.limb[i], t3.im.limb[i]);
     }
+    fp_condsub_8x1w(&out[THETA_MONT_P1_XZ].re, &out[THETA_MONT_P1_XZ].re, P51_X2);
+    fp_condsub_8x1w(&out[THETA_MONT_P1_XZ].im, &out[THETA_MONT_P1_XZ].im, P51_X2);
 
     // Second factor: t0 = d | b and t1 = y | t for four points.
     for (int i = 0; i < FP51_LIMBS; i++) {
@@ -265,19 +283,22 @@ theta_product_point_to_montgomery_4x(vfp2_t out[THETA_MONT_4X_WORDS],
         t1.im.limb[i] = VMBLEND(0x55, t6.im.limb[i], t7.im.limb[i]);
     }
     fp2_mul_8x1x1w(&t2, &t0, &t1);                  // t2 = dy0 | bt0 | ... | dy3 | bt3.
+    fp_condsub_8x1w(&t2.im, &t2.im, P51_X2); // The following +/-2p arithmetic requires <2p.
 
     for (int i = 0; i < FP51_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(swap, t2.re.limb[i]);
         t3.im.limb[i] = VPERMV(swap, t2.im.limb[i]);
     }
-    fp2_add_8x1x1w(&t4, &t2, &t3);                  // t4 = X2 duplicated in each pair.
-    fp2_sub_8x1x1w(&t5, &t3, &t2);                  // t5 high pair lanes = Z2.
+    mp2_add_8x1x1w(&t4, &t2, &t3);                  // t4 = X2 duplicated in each pair.
+    mp2_subadd2p_8x1x1w(&t5, &t3, &t2);                  // t5 high pair lanes = Z2.
     for (int i = 0; i < FP51_LIMBS; i++) {
         t3.re.limb[i] = VPERMV(diff_idx, t5.re.limb[i]);
         t3.im.limb[i] = VPERMV(diff_idx, t5.im.limb[i]);
         out[THETA_MONT_P2_XZ].re.limb[i] = VMBLEND(0x55, t4.re.limb[i], t3.re.limb[i]);
         out[THETA_MONT_P2_XZ].im.limb[i] = VMBLEND(0x55, t4.im.limb[i], t3.im.limb[i]);
     }
+    fp_condsub_8x1w(&out[THETA_MONT_P2_XZ].re, &out[THETA_MONT_P2_XZ].re, P51_X2);
+    fp_condsub_8x1w(&out[THETA_MONT_P2_XZ].im, &out[THETA_MONT_P2_XZ].im, P51_X2);
 }
 
 // INPUT  P/A[THETA_COORD_*] : direct 4x2x1w theta coordinates.
@@ -291,9 +312,13 @@ theta_product_point_to_montgomery_4x2x1w_lazy(fp8_t out[THETA_MONT_COORDS],
     fp8_t t0, t1, t2, t3;
 
     fp2_mul_4x2x1w(&t0, &A[THETA_COORD_Y], &P[THETA_COORD_X]); // t0 = b*x [2p].
+    fp_condsub_8x1w(&t0, &t0, P51_X2); // The following +/-2p arithmetic requires <2p.
     fp2_mul_4x2x1w(&t1, &A[THETA_COORD_X], &P[THETA_COORD_Y]); // t1 = a*y [2p].
+    fp_condsub_8x1w(&t1, &t1, P51_X2); // The following +/-2p arithmetic requires <2p.
     fp2_mul_4x2x1w(&t2, &A[THETA_COORD_T], &P[THETA_COORD_Y]); // t2 = d*y [2p].
+    fp_condsub_8x1w(&t2, &t2, P51_X2); // The following +/-2p arithmetic requires <2p.
     fp2_mul_4x2x1w(&t3, &A[THETA_COORD_Y], &P[THETA_COORD_T]); // t3 = b*t [2p].
+    fp_condsub_8x1w(&t3, &t3, P51_X2); // The following +/-2p arithmetic requires <2p.
 
     mp_add8x1w(&out[THETA_MONT_X1], &t0, &t1); // X1 = b*x + a*y [4p].
     mp_subadd8x1w(&out[THETA_MONT_Z1], &t1, &t0, P51_X2); // Z1 = a*y - b*x [4p].
@@ -323,14 +348,27 @@ theta_product_point_to_montgomery_8x(vfp2_t out[THETA_MONT_COORDS],
     vfp2_t t0, t1, t2, t3;
 
     fp2_mul_8x1x1w(&t0, &A[THETA_COORD_Y], &P[THETA_COORD_X]); // t0 = b*x [2p].
+    fp_condsub_8x1w(&t0.im, &t0.im, P51_X2); // The following +/-2p arithmetic requires <2p.
     fp2_mul_8x1x1w(&t1, &A[THETA_COORD_X], &P[THETA_COORD_Y]); // t1 = a*y [2p].
+    fp_condsub_8x1w(&t1.im, &t1.im, P51_X2); // The following +/-2p arithmetic requires <2p.
     fp2_mul_8x1x1w(&t2, &A[THETA_COORD_T], &P[THETA_COORD_Y]); // t2 = d*y [2p].
+    fp_condsub_8x1w(&t2.im, &t2.im, P51_X2); // The following +/-2p arithmetic requires <2p.
     fp2_mul_8x1x1w(&t3, &A[THETA_COORD_Y], &P[THETA_COORD_T]); // t3 = b*t [2p].
+    fp_condsub_8x1w(&t3.im, &t3.im, P51_X2); // The following +/-2p arithmetic requires <2p.
 
-    fp2_add_8x1x1w(&out[THETA_MONT_X1], &t0, &t1); // X1 = b*x + a*y.
-    fp2_sub_8x1x1w(&out[THETA_MONT_Z1], &t1, &t0); // Z1 = a*y - b*x.
-    fp2_add_8x1x1w(&out[THETA_MONT_X2], &t2, &t3); // X2 = d*y + b*t.
-    fp2_sub_8x1x1w(&out[THETA_MONT_Z2], &t3, &t2); // Z2 = b*t - d*y.
+    mp2_add_8x1x1w(&out[THETA_MONT_X1], &t0, &t1); // X1 = b*x + a*y.
+    fp_condsub_8x1w(&out[THETA_MONT_X1].re, &out[THETA_MONT_X1].re, P51_X2);
+
+    fp_condsub_8x1w(&out[THETA_MONT_X1].im, &out[THETA_MONT_X1].im, P51_X2);
+    mp2_subadd2p_8x1x1w(&out[THETA_MONT_Z1], &t1, &t0); // Z1 = a*y - b*x.
+    fp_condsub_8x1w(&out[THETA_MONT_Z1].re, &out[THETA_MONT_Z1].re, P51_X2);
+    fp_condsub_8x1w(&out[THETA_MONT_Z1].im, &out[THETA_MONT_Z1].im, P51_X2);
+    mp2_add_8x1x1w(&out[THETA_MONT_X2], &t2, &t3); // X2 = d*y + b*t.
+    fp_condsub_8x1w(&out[THETA_MONT_X2].re, &out[THETA_MONT_X2].re, P51_X2);
+    fp_condsub_8x1w(&out[THETA_MONT_X2].im, &out[THETA_MONT_X2].im, P51_X2);
+    mp2_subadd2p_8x1x1w(&out[THETA_MONT_Z2], &t3, &t2); // Z2 = b*t - d*y.
+    fp_condsub_8x1w(&out[THETA_MONT_Z2].re, &out[THETA_MONT_Z2].re, P51_X2);
+    fp_condsub_8x1w(&out[THETA_MONT_Z2].im, &out[THETA_MONT_Z2].im, P51_X2);
 }
 
 
@@ -341,19 +379,17 @@ theta_product_point_to_montgomery_8x(vfp2_t out[THETA_MONT_COORDS],
 #define HD_OPT_MAYBE_UNUSED
 #endif
 
-// Splitting candidates are in [0, 2p). Canonicalize all eight lanes once, then
-// intersect the fixed limb comparisons to obtain the physical zero mask.
+// Carried candidates in [0, 2p) represent zero exactly as 0 or p.
 static HD_OPT_MAYBE_UNUSED __mmask8
 fp8_zero_mod_p_mask_8x1x1w(const fp8_t *A)
 {
-    fp8_t reduced;
-    __mmask8 mask = 0xff;
+    __m512i zero = VZERO, prime = VZERO;
 
-    fp_condsub_8x1w(&reduced, A, P51);
     for (int i = 0; i < FP51_LIMBS; i++) {
-        mask &= VCMPEQM(reduced.limb[i], VZERO);
+        zero = VOR(zero, A->limb[i]);
+        prime = VOR(prime, VXOR(A->limb[i], VSET1(P51[i])));
     }
-    return mask;
+    return VCMPEQM(zero, VZERO) | VCMPEQM(prime, VZERO);
 }
 
 uint32_t

@@ -66,3 +66,18 @@ target_include_directories(poke_bench_gf_${SVARIANT_LOWER}_fp2_interfaces PRIVAT
 )
 
 endif()
+
+if(POKE_LVL1_GF_BACKEND MATCHES "^r(51|52)p431$")
+    add_executable(poke_test_gf_${SVARIANT_LOWER}_fp2_sparse test_fp2_sparse.c)
+    target_link_libraries(poke_test_gf_${SVARIANT_LOWER}_fp2_sparse
+        ${LIB_GF_${SVARIANT_UPPER}})
+    target_include_directories(poke_test_gf_${SVARIANT_LOWER}_fp2_sparse PRIVATE
+        ${INC_GF} ${INC_GF_${SVARIANT_UPPER}} ${INC_GF_R51_OPT}
+        ${INC_GF_VEC_POKE_LVL1} ${INC_COMMON} ${INC_PRECOMP_${SVARIANT_UPPER}} ${INC_PUBLIC})
+    if(POKE_LVL1_GF_BACKEND STREQUAL "r52p431")
+        target_compile_definitions(poke_test_gf_${SVARIANT_LOWER}_fp2_sparse
+            PRIVATE POKE_TEST_RADIX52=1)
+    endif()
+    add_test(poke_test_gf_${SVARIANT_LOWER}_fp2_sparse
+        poke_test_gf_${SVARIANT_LOWER}_fp2_sparse)
+endif()

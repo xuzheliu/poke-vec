@@ -2,6 +2,7 @@
 #include "fpx.h"
 
 #include <stdlib.h>
+#include <gmp.h>
 
 static void
 fp2_mul_ref(fp2_t *out, const fp2_t *a, const fp2_t *b)
@@ -37,9 +38,15 @@ fp2_vec_add_p_times(fp2_vec_t *x, unsigned count)
 }
 
 static int
-check_component_2p_range(const fp_vec_t raw, const char *label, int component)
+check_component_range(const fp_vec_t raw, const char *label, int component, unsigned bound)
 {
-    int ok = 1, below_2p = 0;
+    int ok = 1, below_bound = 0;
+    uint64_t limit[FP51_LIMBS], carry = 0;
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        carry += bound * P51[i];
+        limit[i] = carry & FP51_MASK;
+        carry >>= FP51_RADIX;
+    }
 
     for (int i = 0; i < FP51_LIMBS; i++) {
         if (raw[i] > FP51_MASK) {
@@ -49,20 +56,20 @@ check_component_2p_range(const fp_vec_t raw, const char *label, int component)
         }
     }
     for (int i = FP51_LIMBS - 1; i >= 0; i--) {
-        if (raw[i] != P51_X2[i]) {
-            below_2p = raw[i] < P51_X2[i];
+        if (raw[i] != limit[i]) {
+            below_bound = raw[i] < limit[i];
             break;
         }
     }
-    if (!below_2p) {
-        printf("[FAIL] %s component %d: outside [0, 2p)\n", label, component);
+    if (!below_bound) {
+        printf("[FAIL] %s component %d: outside [0, %up)\n", label, component, bound);
         ok = 0;
     }
     return ok;
 }
 
 static int
-check_packed_2p_range(const fp4_t *packed, const char *label)
+check_packed_range(const fp4_t *packed, const char *label, unsigned bound)
 {
     uint64_t raw[4][FP51_LIMBS], words[8];
     int ok = 1;
@@ -83,7 +90,7 @@ check_packed_2p_range(const fp4_t *packed, const char *label)
         }
     }
     for (int component = 0; component < 4; component++) {
-        ok &= check_component_2p_range(raw[component], label, component);
+        ok &= check_component_range(raw[component], label, component, bound);
     }
     return ok;
 }
@@ -116,8 +123,8 @@ check_sparse_fp2(const fp8_t *packed, const fp2_t expected[2], const char *label
         }
     }
     for (int lane = 0; lane < 2; lane++) {
-        ok &= check_component_2p_range(output[lane].re, label, 2 * lane);
-        ok &= check_component_2p_range(output[lane].im, label, 2 * lane + 1);
+        ok &= check_component_range(output[lane].re, label, 2 * lane, 4);
+        ok &= check_component_range(output[lane].im, label, 2 * lane + 1, 4);
         ok &= r51_check_fp2(&expected[lane], &output[lane], label);
     }
     return ok;
@@ -320,6 +327,47 @@ set_packed_boundary(fp_vec_t *raw, fp_t *scalar, unsigned multiple, int delta)
     }
 }
 
+#if FP51_LIMBS == 17
+static int
+check_packed_contraction(const fp2_vec_t input[2])
+{
+    fp4_t a, result;
+    fp2_vec_t output[2];
+    mpz_t limit, expected, got;
+    int ok = 1;
+
+    mpz_inits(limit, expected, got, NULL);
+    mpz_import(limit, FP51_LIMBS, -1, sizeof(uint64_t), 0, 64 - FP51_RADIX, P51_X2);
+    r51_pack_fp2_2x2(&a, &input[1], &input[0]);
+    for (int alias = 0; alias < 2; alias++) {
+        result = a;
+        fp_condsub_4x2w(&result, alias ? &result : &a, P51_X2);
+        ok &= check_packed_range(&result, "packed-contraction", 2);
+        r51_unpack_fp2_2x2(&output[1], &output[0], &result);
+        for (int lane = 0; lane < 2; lane++) {
+            for (int component = 0; component < 2; component++) {
+                const uint64_t *raw = component ? input[lane].im : input[lane].re;
+                /* The source may contain 52-bit partial carries. */
+                mpz_set_ui(expected, 0);
+                for (int i = FP51_LIMBS - 1; i >= 0; i--) {
+                    mpz_mul_2exp(expected, expected, FP51_RADIX);
+                    mpz_add_ui(expected, expected, raw[i]);
+                }
+                mpz_mod(expected, expected, limit);
+                raw = component ? output[lane].im : output[lane].re;
+                mpz_import(got, FP51_LIMBS, -1, sizeof(uint64_t), 0, 64 - FP51_RADIX, raw);
+                if (mpz_cmp(got, expected)) {
+                    printf("[FAIL] packed contraction alias=%d lane=%d component=%d\n", alias, lane, component);
+                    ok = 0;
+                }
+            }
+        }
+    }
+    mpz_clears(limit, expected, got, NULL);
+    return ok;
+}
+#endif
+
 static int
 check_packed_case(const fp2_vec_t input[2][2], const fp2_t scalar[2][2], const char *case_label)
 {
@@ -330,6 +378,9 @@ check_packed_case(const fp2_vec_t input[2][2], const fp2_t scalar[2][2], const c
     int ok = 1;
 
     for (int operand = 0; operand < 2; operand++) {
+#if FP51_LIMBS == 17
+        ok &= check_packed_contraction(input[operand]);
+#endif
         r51_pack_fp2_2x2(&packed[operand], &input[operand][1], &input[operand][0]);
     }
     for (int alias = 0; alias < 3; alias++) {
@@ -337,7 +388,7 @@ check_packed_case(const fp2_vec_t input[2][2], const fp2_t scalar[2][2], const c
         fp2_mul_2x2x2w(&result, alias == 1 ? &result : &packed[0],
                       alias == 2 ? &result : &packed[1]);
         snprintf(label, sizeof(label), "%s mul-alias-%d", case_label, alias);
-        ok &= check_packed_2p_range(&result, label);
+        ok &= check_packed_range(&result, label, FP51_LIMBS == 17 ? 3 : 2);
         r51_unpack_fp2_2x2(&output[1], &output[0], &result);
         for (int lane = 0; lane < 2; lane++) {
             fp2_mul(&expected, &scalar[0][lane], &scalar[1][lane]);
@@ -352,7 +403,7 @@ check_packed_case(const fp2_vec_t input[2][2], const fp2_t scalar[2][2], const c
             fp2_sqr_2x2x2w(&result, alias ? &result : &packed[0]);
         }
         snprintf(label, sizeof(label), "%s square-alias-%d", case_label, alias);
-        ok &= check_packed_2p_range(&result, label);
+        ok &= check_packed_range(&result, label, FP51_LIMBS == 17 ? 3 : 2);
         r51_unpack_fp2_2x2(&output[1], &output[0], &result);
         for (int lane = 0; lane < 2; lane++) {
             fp2_sqr(&expected, &scalar[0][lane]);
@@ -369,8 +420,8 @@ check_packed_product_boundaries(void)
         unsigned multiple;
         int delta;
     } cases[][2][4] = {
-        /* The low imaginary result used to exceed 2p at lvl5. Keep the high
-         * Fp2 different so a correction must select each component itself. */
+        /* The low imaginary result naturally exceeds 2p at lvl5. Keep the
+         * high Fp2 different to exercise component selection at contraction. */
         {{{4, -5}, {4, -5}, {2, 1}, {2, 1}},
          {{4, -5}, {4, -5}, {2, 1}, {2, 1}}},
         {{{2, 1}, {2, 1}, {4, -5}, {4, -5}},
@@ -468,7 +519,7 @@ check_packed_square_boundaries(void)
                 for (int alias = 0; alias < 2; alias++) {
                     result = packed;
                     fp2_sqr_2x2x2w(&result, alias ? &result : &packed);
-                    ok &= check_packed_2p_range(&result, "packed-square-boundary");
+                    ok &= check_packed_range(&result, "packed-square-boundary", FP51_LIMBS == 17 ? 3 : 2);
                     r51_unpack_fp2_2x2(&out[1], &out[0], &result);
                     for (int lane = 0; lane < 2; lane++) {
                         fp2_sqr(&expected, &input[lane]);
@@ -482,12 +533,12 @@ check_packed_square_boundaries(void)
 }
 
 
-/* A wrong bias, post-REDC doubling, missing correction, or aliased overwrite
+/* A wrong bias, post-REDC doubling, range violation, or aliased overwrite
  * must be caught before conversion hides the noncanonical representative. */
 
 static int
 check_vector_result(const vfp2_t *v8, const fp8_t *v4,
-                    const fp2_t expected[8], const char *label)
+                    const fp2_t expected[8], const char *label, unsigned re_bound, unsigned im_bound)
 {
     fp2_vec_t out;
     uint64_t re[8], im[8], words[8];
@@ -498,8 +549,8 @@ check_vector_result(const vfp2_t *v8, const fp8_t *v4,
             _mm512_storeu_si512(im, v8->im.limb[i]);
             out.re[i] = re[lane]; out.im[i] = im[lane];
         }
-        ok &= check_component_2p_range(out.re, label, 2 * lane);
-        ok &= check_component_2p_range(out.im, label, 2 * lane + 1);
+        ok &= check_component_range(out.re, label, 2 * lane, re_bound);
+        ok &= check_component_range(out.im, label, 2 * lane + 1, im_bound);
         ok &= r51_check_fp2(&expected[lane], &out, label);
     }
     for (int lane = 0; lane < 4; lane++) {
@@ -507,8 +558,8 @@ check_vector_result(const vfp2_t *v8, const fp8_t *v4,
             _mm512_storeu_si512(words, v4->limb[i]);
             out.re[i] = words[2 * lane]; out.im[i] = words[2 * lane + 1];
         }
-        ok &= check_component_2p_range(out.re, label, 2 * lane);
-        ok &= check_component_2p_range(out.im, label, 2 * lane + 1);
+        ok &= check_component_range(out.re, label, 2 * lane, re_bound);
+        ok &= check_component_range(out.im, label, 2 * lane + 1, im_bound);
         ok &= r51_check_fp2(&expected[lane], &out, label);
     }
     return ok;
@@ -552,7 +603,9 @@ check_range_specialized_operations(void)
                 if(k==4){s8=fp2_sqr4p_8x1x1w;s4=fp2_sqr4p_4x2x1w;}
 #endif
                 s8(&r8,alias?&r8:&a8);s4(&r4,alias?&r4:&a4);
-                ok &= check_vector_result(&r8,&r4,expected,"bounded-square");
+                ok &= check_vector_result(&r8,&r4,expected,"bounded-square",
+                        FP51_LIMBS == 17 ? (k == 8 ? 7 : k == 4 ? 3 : 2) : 2,
+                        FP51_LIMBS == 17 ? (k == 8 ? 6 : k == 4 ? 3 : 2) : 2);
             }
         }
     }
@@ -569,7 +622,7 @@ check_range_specialized_operations(void)
                     set_packed_boundary(&input[op][lane].im,&scalar[op][lane].im,ki,ki==k?-1:1);
                 }
                 pack_range_case(&a8[op],&a4[op],input[op]);
-                /* The narrow packed entry must also accept the extra operand
+                /* The packed multiply must also accept the extra operand
                  * bit left by the curve's partial carry, without relying on
                  * the removed input contraction to normalize it. */
                 fp2_vec_t packed_input[2] = {input[op][0], input[op][1]};
@@ -588,14 +641,14 @@ check_range_specialized_operations(void)
             for(int lane=0;lane<8;lane++)fp2_mul(&expected[lane],&scalar[0][lane],&scalar[1][lane]);
             for(int alias=0;alias<3;alias++) {
                 r8=a8[alias==2];r4=a4[alias==2];r2=a2[alias==2];
-                void (*m8)(vfp2_t *,const vfp2_t *,const vfp2_t *)=pair<2?fp2_mullazy_8x1x1w:fp2_mul_8x1x1w;
-                void (*m4)(fp8_t *,const fp8_t *,const fp8_t *)=pair<2?fp2_mullazy_4x2x1w:fp2_mul_4x2x1w;
+                void (*m8)(vfp2_t *,const vfp2_t *,const vfp2_t *)=fp2_mul_8x1x1w;
+                void (*m4)(fp8_t *,const fp8_t *,const fp8_t *)=fp2_mul_4x2x1w;
                 m8(&r8,alias==1?&r8:&a8[0],alias==2?&r8:&a8[1]);
                 m4(&r4,alias==1?&r4:&a4[0],alias==2?&r4:&a4[1]);
-                ok &= check_vector_result(&r8,&r4,expected,"asymmetric-multiply");
-                if(pair==0) {
-                    fp2_mul2p_2x2x2w(&r2,alias==1?&r2:&a2[0],alias==2?&r2:&a2[1]);
-                    ok &= check_packed_2p_range(&r2,"packed-narrow-multiply");
+                ok &= check_vector_result(&r8,&r4,expected,"asymmetric-multiply",2,pair<2?2:3);
+                {
+                    fp2_mul_2x2x2w(&r2,alias==1?&r2:&a2[0],alias==2?&r2:&a2[1]);
+                    ok &= check_packed_range(&r2,"packed-bounded-multiply",pair<2?2:3);
                     r51_unpack_fp2_2x2(&out[1],&out[0],&r2);
                     for(int lane=0;lane<2;lane++)ok &= r51_check_fp2(&expected[lane],&out[lane],"packed-narrow-multiply");
                 }
@@ -666,7 +719,7 @@ check_wide_operations(void)
                     fp2_mul_8x1x1w(&r8, alias == 1 ? &r8 : &a8[0], alias == 2 ? &r8 : &a8[1]);
                     fp2_mul_4x2x1w(&r4, alias == 1 ? &r4 : &a4[0], alias == 2 ? &r4 : &a4[1]);
                 }
-                ok &= check_vector_result(&r8, &r4, expected, "12p-vector");
+                ok &= check_vector_result(&r8, &r4, expected, "12p-vector", 2, 2);
             }
         }
         ok &= check_packed_case(packed, packed_scalar, "12p-packed-partial");
@@ -692,10 +745,183 @@ static int check_nonnegative_redc_columns(void)
     return 1;
 }
 
+#if FP51_LIMBS == 17
+/* The independent integer oracle catches an unintended conditional reduction,
+ * a wrong square bias, signed-product loss, or an alias overwrite. Keep the
+ * raw representative so later formula tests can exercise values above 2p. */
+static int
+check_natural_outputs(void)
+{
+    static const unsigned bounds[][2] = {{4, 4}, {8, 2}, {6, 4}, {12, 2},
+                                         {2, 2}, {4, 4}, {8, 8}, {4, 4}};
+    mpz_t p, radix, inverse, ar, ai, br, bi, t, u, expected, got, limit;
+    int ok = 1;
+
+    mpz_inits(p, radix, inverse, ar, ai, br, bi, t, u, expected, got, limit, NULL);
+    mpz_import(p, FP51_LIMBS, -1, sizeof(uint64_t), 0, 64 - FP51_RADIX, P51);
+    mpz_set_ui(radix, 1);
+    mpz_mul_2exp(radix, radix, FP51_RADIX * FP51_LIMBS);
+    mpz_invert(inverse, p, radix);
+    for (unsigned operation = 0; operation < sizeof(bounds) / sizeof(bounds[0]); operation++) {
+        const unsigned k = bounds[operation][0];
+        const int square = operation >= 4 && operation < 7;
+        const int comparison = operation == 7;
+        for (unsigned edge = 0; edge < 32; edge++) {
+            fp2_vec_t input[2][8], output[8];
+            fp_t ignored;
+            vfp2_t a8[2], r8;
+            fp8_t a4[2], r4;
+            fp4_t a2[2], r2;
+            for (int operand = 0; operand < 2; operand++) {
+                for (int lane = 0; lane < 8; lane++) {
+                    unsigned cap = bounds[operation][operand];
+                    unsigned kr = edge ? (edge + lane + operand) % (cap + 1) : cap;
+                    unsigned ki = edge ? (3 * edge + 2 * lane + operand) % (cap + 1) : cap;
+                    set_packed_boundary(&input[operand][lane].re, &ignored, kr, kr ? -5 : 0);
+                    set_packed_boundary(&input[operand][lane].im, &ignored, ki, ki ? -5 : 0);
+                }
+                r51_pack_vfp2(&a8[operand], input[operand]);
+                r51_pack_fp2_4x2(&a4[operand], input[operand]);
+                r51_pack_fp2_2x2(&a2[operand], &input[operand][1], &input[operand][0]);
+            }
+            for (int layout = 0; layout < 3; layout++) {
+                if (layout == 2 && ((square && k != 4) || comparison)) continue;
+                for (int alias = 0; alias < (square ? 2 : 3); alias++) {
+                    r8 = a8[alias == 2]; r4 = a4[alias == 2]; r2 = a2[alias == 2];
+                    if (layout == 0) {
+                        if (square) {
+                            if (k == 2) fp2_sqr2p_8x1x1w(&r8, alias ? &r8 : &a8[0]);
+                            if (k == 4) fp2_sqr4p_8x1x1w(&r8, alias ? &r8 : &a8[0]);
+                            if (k == 8) fp2_sqr_8x1x1w(&r8, alias ? &r8 : &a8[0]);
+                        } else if (comparison) {
+                            fp2_mul_8x1x1w_2rdc(&r8, alias == 1 ? &r8 : &a8[0], alias == 2 ? &r8 : &a8[1]);
+                        } else {
+                            fp2_mul_8x1x1w(&r8, alias == 1 ? &r8 : &a8[0], alias == 2 ? &r8 : &a8[1]);
+                        }
+                        r51_unpack_vfp2(output, &r8);
+                    } else if (layout == 1) {
+                        if (square) {
+                            if (k == 2) fp2_sqr2p_4x2x1w(&r4, alias ? &r4 : &a4[0]);
+                            if (k == 4) fp2_sqr4p_4x2x1w(&r4, alias ? &r4 : &a4[0]);
+                            if (k == 8) fp2_sqr_4x2x1w(&r4, alias ? &r4 : &a4[0]);
+                        } else if (comparison) {
+                            fp2_mul_4x2x1w_1rdc(&r4, alias == 1 ? &r4 : &a4[0], alias == 2 ? &r4 : &a4[1]);
+                        } else {
+                            fp2_mul_4x2x1w(&r4, alias == 1 ? &r4 : &a4[0], alias == 2 ? &r4 : &a4[1]);
+                        }
+                        r51_unpack_fp2_4x2(output, &r4);
+                    } else {
+                        if (square) fp2_sqr_2x2x2w(&r2, alias ? &r2 : &a2[0]);
+                        else fp2_mul_2x2x2w(&r2, alias == 1 ? &r2 : &a2[0], alias == 2 ? &r2 : &a2[1]);
+                        for (int i = 0; i < FP51_PACKED_WORDS; i++) {
+                            uint64_t words[8];
+                            _mm512_storeu_si512(words, r2.zmm[i]);
+                            for (int component = 0; component < 4; component++) {
+                                uint64_t *raw = component & 1 ? output[component / 2].im : output[component / 2].re;
+                                raw[i] = words[2 * component];
+                                if (i + FP51_PACKED_WORDS < FP51_LIMBS) raw[i + FP51_PACKED_WORDS] = words[2 * component + 1];
+                                else if (words[2 * component + 1]) ok = 0;
+                            }
+                        }
+                    }
+                    for (int lane = 0; lane < (8 >> layout); lane++) {
+                        mpz_import(ar, FP51_LIMBS, -1, sizeof(uint64_t), 0, 64 - FP51_RADIX, input[0][lane].re);
+                        mpz_import(ai, FP51_LIMBS, -1, sizeof(uint64_t), 0, 64 - FP51_RADIX, input[0][lane].im);
+                        mpz_import(br, FP51_LIMBS, -1, sizeof(uint64_t), 0, 64 - FP51_RADIX, input[1][lane].re);
+                        mpz_import(bi, FP51_LIMBS, -1, sizeof(uint64_t), 0, 64 - FP51_RADIX, input[1][lane].im);
+                        for (int component = 0; component < 2; component++) {
+                            const uint64_t *raw = component ? output[lane].im : output[lane].re;
+                            if (square && component) {
+                                mpz_mul(t, ar, ai); mpz_mul_ui(t, t, 2);
+                            } else if (square) {
+                                mpz_add(t, ar, ai); mpz_sub(u, ar, ai);
+                                mpz_addmul_ui(u, p, k); mpz_mul(t, t, u);
+                            } else if (component) {
+                                mpz_mul(t, ar, bi); mpz_addmul(t, ai, br);
+                            } else {
+                                mpz_mul(t, ar, br); mpz_submul(t, ai, bi);
+                                if (mpz_sgn(t) < 0) mpz_addmul(t, p, radix);
+                            }
+                            mpz_mul(u, t, inverse); mpz_neg(u, u); mpz_mod(u, u, radix);
+                            mpz_mul(expected, u, p); mpz_add(expected, expected, t);
+                            mpz_fdiv_q_2exp(expected, expected, FP51_RADIX * FP51_LIMBS);
+                            mpz_import(got, FP51_LIMBS, -1, sizeof(uint64_t), 0, 64 - FP51_RADIX, raw);
+                            unsigned bound = square ? (k == 8 ? (component ? 6 : 7) : k == 4 ? 3 : 2) : component ? 3 : 2;
+                            mpz_mul_ui(limit, p, bound);
+                            for (int i = 0; i < FP51_LIMBS; i++) if (raw[i] > FP51_MASK) ok = 0;
+                            if (mpz_cmp(got, expected) || mpz_cmp(got, limit) >= 0) {
+                                printf("[FAIL] natural REDC operation=%u edge=%u layout=%d alias=%d lane=%d component=%d\n",
+                                       operation, edge, layout, alias, lane, component);
+                                ok = 0;
+                                goto done;
+                            }
+                        }
+                    }
+                    /* Consume the wide result directly: S8->M2 and M->M2
+                     * must naturally return below 2p without an intervening
+                     * contraction. Compare against an integer field oracle. */
+                    fp2_vec_t first[8], factor[8];
+                    memcpy(first, output, sizeof(first));
+                    for (int lane = 0; lane < 8; lane++) {
+                        set_packed_boundary(&factor[lane].re, &ignored, 2, -5);
+                        set_packed_boundary(&factor[lane].im, &ignored, 2, -1);
+                    }
+                    if (layout == 0) {
+                        r51_pack_vfp2(&a8[1], factor);
+                        fp2_mul_8x1x1w(&r8, &r8, &a8[1]);
+                        r51_unpack_vfp2(output, &r8);
+                    } else if (layout == 1) {
+                        r51_pack_fp2_4x2(&a4[1], factor);
+                        fp2_mul_4x2x1w(&r4, &r4, &a4[1]);
+                        r51_unpack_fp2_4x2(output, &r4);
+                    } else {
+                        r51_pack_fp2_2x2(&a2[1], &factor[1], &factor[0]);
+                        fp2_mul_2x2x2w(&r2, &r2, &a2[1]);
+                        ok &= check_packed_range(&r2, "natural-chain", 2);
+                        r51_unpack_fp2_2x2(&output[1], &output[0], &r2);
+                    }
+                    for (int lane = 0; lane < (8 >> layout); lane++) {
+                        mpz_import(ar, FP51_LIMBS, -1, sizeof(uint64_t), 0, 64 - FP51_RADIX, first[lane].re);
+                        mpz_import(ai, FP51_LIMBS, -1, sizeof(uint64_t), 0, 64 - FP51_RADIX, first[lane].im);
+                        mpz_mul_ui(br, p, 2); mpz_sub_ui(br, br, 5);
+                        mpz_mul_ui(bi, p, 2); mpz_sub_ui(bi, bi, 1);
+                        for (int component = 0; component < 2; component++) {
+                            const uint64_t *raw = component ? output[lane].im : output[lane].re;
+                            if (component) { mpz_mul(t, ar, bi); mpz_addmul(t, ai, br); }
+                            else { mpz_mul(t, ar, br); mpz_submul(t, ai, bi); }
+                            mpz_invert(u, radix, p); mpz_mul(expected, t, u); mpz_mod(expected, expected, p);
+                            mpz_import(got, FP51_LIMBS, -1, sizeof(uint64_t), 0, 64 - FP51_RADIX, raw);
+                            ok &= check_component_range(raw, "natural-chain", component, 2);
+                            mpz_mod(got, got, p);
+                            if (mpz_cmp(got, expected)) {
+                                printf("[FAIL] natural chain operation=%u layout=%d lane=%d component=%d\n",
+                                       operation, layout, lane, component);
+                                ok = 0;
+                            }
+                        }
+                    }
+                    /* Restore the original right operand before the next
+                     * alias case. The factor above is local to the consumer. */
+                    r51_pack_vfp2(&a8[1], input[1]);
+                    r51_pack_fp2_4x2(&a4[1], input[1]);
+                    r51_pack_fp2_2x2(&a2[1], &input[1][1], &input[1][0]);
+                }
+            }
+        }
+    }
+done:
+    mpz_clears(p, radix, inverse, ar, ai, br, bi, t, u, expected, got, limit, NULL);
+    return ok;
+}
+#endif
+
 int
 main(int argc, char **argv)
 {
     size_t loops = 32;
+#if FP51_LIMBS == 17
+    if (!check_natural_outputs()) return 1;
+#endif
     size_t mismatches = !check_packed_square_boundaries();
     mismatches += !check_nonnegative_redc_columns();
     fp2_t a[8], b[8];

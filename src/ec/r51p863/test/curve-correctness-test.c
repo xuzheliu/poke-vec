@@ -899,6 +899,83 @@ static int test_3isog_lower_width_eval_kernels(void)
         return 0;
     }
 
+    /* Use raw Montgomery representatives near 2p and coefficients near 4p.
+     * Compare each in-place layout with the scalar formula and check raw bounds. */
+    for (int round = 0; round < 4; round++) {
+        ec_point_t coeff64, expected[4];
+        uint64_t *cf[4] = { kernel_51.X.re, kernel_51.X.im,
+                             kernel_51.Z.re, kernel_51.Z.im };
+        for (int part = 0; part < 4; part++) {
+            memcpy(cf[part], P51_X4, sizeof(fp_vec_t));
+            cf[part][0] -= 1 + round + part;
+        }
+        for (int lane = 0; lane < 4; lane++) {
+            uint64_t *parts[4] = { points[lane].X.re, points[lane].X.im,
+                                  points[lane].Z.re, points[lane].Z.im };
+            for (int part = 0; part < 4; part++) {
+                memcpy(parts[part], P51_X2, sizeof(fp_vec_t));
+                parts[part][0] -= 1 + round + lane + part;
+                if (round == part) memset(parts[part], 0, sizeof(fp_vec_t));
+            }
+        }
+        pack_point_fp4_local(&coeff1_0, &kernel_51);
+        pack_eval_coeffs_local(coeff8, &coeff4, &coeff2, &coeff1, &coeff1_0);
+        ec51to64(&coeff64, &kernel_51); // (X,Z) holds (coeff1,coeff0).
+        for (int lane = 0; lane < 4; lane++) {
+            ec_point_t point;
+            fp2_t u, v, sum, diff;
+            ec51to64(&point, &points[lane]);
+            fp2_add(&u, &point.x, &point.z);
+            fp2_sub(&v, &point.x, &point.z);
+            fp2_mul(&u, &u, &coeff64.z);
+            fp2_mul(&v, &v, &coeff64.x);
+            fp2_add(&sum, &u, &v);
+            fp2_sub(&diff, &v, &u);
+            fp2_sqr(&sum, &sum);
+            fp2_sqr(&diff, &diff);
+            fp2_mul(&expected[lane].x, &point.x, &sum);
+            fp2_mul(&expected[lane].z, &point.z, &diff);
+        }
+        pack_eval8_local(&eval8, points);
+        eval_3_isog_8x1x1x1w(&eval8, coeff8);
+        unpack_eval8_local(oracle, &eval8);
+        pack_eval4_local(&eval4, points);
+        eval_3_isog_4x2x1x1w(&eval4, &coeff4);
+        unpack_eval4_local(got4, &eval4);
+        pack_eval2_local(&eval2, points);
+        eval_3_isog_2x2x2x1w(&eval2, &coeff2);
+        unpack_eval2_local(got2, &eval2);
+        pack_point_fp4_local(&eval1, &points[0]);
+        eval_3_isog_1x2x2x2w(&eval1, &coeff1);
+        unpack_point_fp4_local(&got1, &eval1);
+        for (int layout = 0; layout < 4; layout++) {
+            const ec_point_51t *got = layout == 0 ? oracle : layout == 1 ? got4 : layout == 2 ? got2 : &got1;
+            const int count = layout < 2 ? 4 : layout == 2 ? 2 : 1;
+            for (int lane = 0; lane < count; lane++) {
+                ec_point_t actual;
+                const uint64_t *parts[4] = { got[lane].X.re, got[lane].X.im,
+                                            got[lane].Z.re, got[lane].Z.im };
+                for (int part = 0; part < 4; part++) {
+                    int limb = FP51_LIMBS - 1;
+                    while (limb > 0 && parts[part][limb] == P51_X2[limb]) limb--;
+                    if (parts[part][limb] >= P51_X2[limb]) return 0;
+                    for (limb = 0; limb < FP51_LIMBS; limb++) {
+                        if (parts[part][limb] > FP51_MASK) return 0;
+                    }
+                }
+                ec51to64(&actual, &got[lane]);
+                if (!fp2_is_equal(&actual.x, &expected[lane].x) ||
+                    !fp2_is_equal(&actual.z, &expected[lane].z)) {
+                    printf("FAIL (eval boundary round %d layout %d lane %d)\n", round, layout, lane);
+                    return 0;
+                }
+            }
+        }
+        uint64_t padding[8];
+        memcpy(padding, &eval1.zmm[FP51_PACKED_WORDS - 1], sizeof(padding));
+        if (padding[1] || padding[3] || padding[5] || padding[7]) return 0;
+    }
+
     printf("PASS\n");
     return 1;
 }
@@ -1488,19 +1565,42 @@ static int test_recover_y_from_p_and_pmQ_2x4x1w(int round)
     pack_fp2_2x4x1_local(&vxPmQ, &xPmQ51[0], &xPmQ51[1]);
     pack_fp2_2x4x1_local(&vA, &A51[0], &A51[1]);
 
-    recover_y_from_p_and_pmQ_2x4x1w(&vyQ, &vxP, &vinv_2yP, &vxQ, &vxPmQ, &vA);
-    unpack_fp2_2x4x1_local(&got51[0], &got51[1], &vyQ);
-
     int pass = 1;
-    for (int lane = 0; lane < 2; lane++) {
-        fp2_t got64;
+    for (int lifted = 0; lifted < 2; lifted++) {
+        for (int alias = 0; alias < 6; alias++) {
+            fp8_t input[5] = { vxP, vinv_2yP, vxQ, vxPmQ, vA }, prime;
+            fp8_t *out = alias ? &input[alias - 1] : &vyQ;
 
-        fp2_51to64(&got64, &got51[lane]);
-        if (!fp2_is_equal(&got64, &expected_yQ[lane])) {
-            printf("    Lane%d recovery: FAIL\n", lane);
-            pass = 0;
-        } else {
-            printf("    Lane%d recovery: PASS\n", lane);
+            for (int i = 0; i < FP51_LIMBS; i++) {
+                prime.limb[i] = VSET(0, P51[i], 0, P51[i], 0, P51[i], 0, P51[i]);
+            }
+            for (int j = 0; j < 5; j++) {
+                fp_condsub_8x1w(&input[j], &input[j], P51);
+                if (lifted) mp_add8x1w(&input[j], &input[j], &prime);
+            }
+            recover_y_from_p_and_pmQ_2x4x1w(out, &input[0], &input[1], &input[2], &input[3], &input[4]);
+            unpack_fp2_2x4x1_local(&got51[0], &got51[1], out);
+            for (int lane = 0; lane < 2; lane++) {
+                fp2_t got64;
+
+                fp2_51to64(&got64, &got51[lane]);
+                if (!fp2_is_equal(&got64, &expected_yQ[lane])) {
+                    printf("    Recovery mismatch: lift=%d alias=%d lane=%d\n", lifted, alias, lane);
+                    pass = 0;
+                }
+            }
+            uint64_t limb[FP51_LIMBS][8];
+            for (int i = 0; i < FP51_LIMBS; i++) memcpy(limb[i], &out->limb[i], sizeof(limb[i]));
+            for (int lane = 0; lane < 8; lane++) {
+                for (int i = 0; i < FP51_LIMBS; i++) {
+                    if (limb[i][lane] > FP51_MASK || ((lane & 1) && limb[i][lane])) pass = 0;
+                }
+                if (!(lane & 1)) {
+                    int i = FP51_LIMBS - 1;
+                    while (i > 0 && limb[i][lane] == P51_X2[i]) i--;
+                    if (limb[i][lane] >= P51_X2[i]) pass = 0;
+                }
+            }
         }
     }
 
@@ -1848,33 +1948,57 @@ test_e0_doubling(void)
         P.Z.re.limb[i] = _SET(in[7].Z.re[i], in[6].Z.re[i], in[5].Z.re[i], in[4].Z.re[i], in[3].Z.re[i], in[2].Z.re[i], in[1].Z.re[i], in[0].Z.re[i]);
         P.Z.im.limb[i] = _SET(in[7].Z.im[i], in[6].Z.im[i], in[5].Z.im[i], in[4].Z.im[i], in[3].Z.im[i], in[2].Z.im[i], in[1].Z.im[i], in[0].Z.im[i]);
     }
-    alias = P;
-    xDBL_E0_8x1x1x1w(&P, &Q);
-    xDBL_E0_8x1x1x1w(&alias, &alias);
-    if (memcmp(&Q, &alias, sizeof(Q)) != 0) return 0;
-    for (int lane = 0; lane < 8; lane++) {
-        get_channel_8x1w(out.X.re, &Q.X.re, lane);
-        get_channel_8x1w(out.X.im, &Q.X.im, lane);
-        get_channel_8x1w(out.Z.re, &Q.Z.re, lane);
-        get_channel_8x1w(out.Z.im, &Q.Z.im, lane);
-        const uint64_t *coord[4] = { out.X.re, out.X.im, out.Z.re, out.Z.im };
-        for (int j = 0; j < 4; j++) {
-            int i = FP51_LIMBS - 1;
-            while (i > 0 && coord[j][i] == P51_X2[i]) i--;
-            if (coord[j][i] >= P51_X2[i]) return 0;
-            for (i = 0; i < FP51_LIMBS - 1; i++) {
-                if (coord[j][i] >> 51) return 0;
+    vfp2_t A24plus, C24;
+    ec_point_51t constants;
+    ec_point_t a24;
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        constants.X.re[i] = P51_X2[i]; constants.X.im[i] = P51_X2[i];
+        constants.Z.re[i] = P51_X2[i]; constants.Z.im[i] = P51_X2[i];
+    }
+    constants.X.re[0] -= 1; constants.X.im[0] -= 2;
+    constants.Z.re[0] -= 3; constants.Z.im[0] -= 4;
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        A24plus.re.limb[i] = VSET1(constants.X.re[i]);
+        A24plus.im.limb[i] = VSET1(constants.X.im[i]);
+        C24.re.limb[i] = VSET1(constants.Z.re[i]);
+        C24.im.limb[i] = VSET1(constants.Z.im[i]);
+    }
+    ec51to64(&a24, &constants);
+    for (int operation = 0; operation < 2; operation++) {
+        alias = P;
+        if (operation) {
+            xDBL_8x1x1x1w(&P, &Q, &A24plus, &C24);
+            xDBL_8x1x1x1w(&alias, &alias, &A24plus, &C24);
+        } else {
+            xDBL_E0_8x1x1x1w(&P, &Q);
+            xDBL_E0_8x1x1x1w(&alias, &alias);
+        }
+        if (memcmp(&Q, &alias, sizeof(Q)) != 0) return 0;
+        for (int lane = 0; lane < 8; lane++) {
+            get_channel_8x1w(out.X.re, &Q.X.re, lane);
+            get_channel_8x1w(out.X.im, &Q.X.im, lane);
+            get_channel_8x1w(out.Z.re, &Q.Z.re, lane);
+            get_channel_8x1w(out.Z.im, &Q.Z.im, lane);
+            const uint64_t *coord[4] = { out.X.re, out.X.im, out.Z.re, out.Z.im };
+            for (int j = 0; j < 4; j++) {
+                int i = FP51_LIMBS - 1;
+                while (i > 0 && coord[j][i] == P51_X2[i]) i--;
+                if (coord[j][i] >= P51_X2[i]) return 0;
+                for (i = 0; i < FP51_LIMBS - 1; i++) {
+                    if (coord[j][i] >> 51) return 0;
+                }
+            }
+            ec51to64(&scalar, &in[lane]);
+            if (operation) xDBL_A24(&expected, &scalar, &a24);
+            else xDBL(&expected, &scalar, &AC);
+            ec51to64(&actual, &out);
+            if (!cmp_point(&expected, &actual)) {
+                printf("FAIL doubling operation %d lane %d\n", operation, lane);
+                return 0;
             }
         }
-        ec51to64(&scalar, &in[lane]);
-        xDBL(&expected, &scalar, &AC);
-        ec51to64(&actual, &out);
-        if (!cmp_point(&expected, &actual)) {
-            printf("FAIL E0 doubling lane %d\n", lane);
-            return 0;
-        }
     }
-    printf("E0 doubling, boundary representatives and aliasing: PASS\n");
+    printf("E0/generic doubling, boundary representatives and aliasing: PASS\n");
     return 1;
 }
 
@@ -2574,9 +2698,9 @@ xz_projective_equal(const ec_point_t *a, const ec_point_t *b)
 }
 
 static void
-prepare_lane(ec_point_51t *P51,
-             ec_point_51t *Q51,
-             ec_point_51t *PQ51,
+prepare_lane(ec_point_51t *Pv,
+             ec_point_51t *Qv,
+             ec_point_51t *PQv,
              fp2_vec_t *ixP51,
              fp2_vec_t *ixQ51,
              fp2_vec_t *ixPQ51,
@@ -2599,13 +2723,29 @@ prepare_lane(ec_point_51t *P51,
     to_cubical_odd_i(&P, &Q, &PQ, &ixP, &ixQ, &ixPQ);
     biext_ladder(n, n_bitlen, ref_QnP, ref_nP, &P, &Q, &PQ, &ixP, &ixQ, &ixPQ, A24);
 
-    ec64to51(P51, &P);
-    ec64to51(Q51, &Q);
-    ec64to51(PQ51, &PQ);
+    ec64to51(Pv, &P);
+    ec64to51(Qv, &Q);
+    ec64to51(PQv, &PQ);
     fp2_64to51_local(ixP51, &ixP);
     fp2_64to51_local(ixQ51, &ixQ);
     fp2_64to51_local(ixPQ51, &ixPQ);
     fp2_64to51_local(A2451, &A24->x);
+    /* Alternate canonical and +p representatives across physical lanes. */
+    if (swap) {
+        uint64_t *part[] = { Pv->X.re, Pv->X.im, Pv->Z.re, Pv->Z.im,
+                             Qv->X.re, Qv->X.im, Qv->Z.re, Qv->Z.im,
+                             PQv->X.re, PQv->X.im, PQv->Z.re, PQv->Z.im,
+                             ixP51->re, ixP51->im, ixQ51->re, ixQ51->im,
+                             ixPQ51->re, ixPQ51->im, A2451->re, A2451->im };
+        for (unsigned j = 0; j < sizeof(part) / sizeof(part[0]); j++) {
+            uint64_t carry = 0;
+            for (int limb = 0; limb < FP51_LIMBS; limb++) {
+                const uint64_t value = part[j][limb] + P51[limb] + carry;
+                part[j][limb] = value & FP51_MASK;
+                carry = value >> FP51_RADIX;
+            }
+        }
+    }
 }
 
 static int
@@ -2615,6 +2755,16 @@ check_lane(int lane, const ec_point_51t *QnP51, const ec_point_51t *nP51, const 
     ec_point_t nP;
     int ok;
 
+    const uint64_t *part[] = { QnP51->X.re, QnP51->X.im, QnP51->Z.re, QnP51->Z.im,
+                               nP51->X.re, nP51->X.im, nP51->Z.re, nP51->Z.im };
+    for (unsigned j = 0; j < sizeof(part) / sizeof(part[0]); j++) {
+        int limb = FP51_LIMBS - 1;
+        while (limb > 0 && part[j][limb] == P51_X2[limb]) limb--;
+        if (part[j][limb] >= P51_X2[limb]) return 0;
+        for (limb = 0; limb < FP51_LIMBS; limb++) {
+            if (part[j][limb] > FP51_MASK) return 0;
+        }
+    }
     ec51to64(&QnP, QnP51);
     ec51to64(&nP, nP51);
     ok = xz_projective_equal(&QnP, ref_QnP) && xz_projective_equal(&nP, ref_nP);
@@ -2756,6 +2906,10 @@ run_cladder4x_case(const ec_basis_t *basis, const digit_t *n, int n_bitlen)
     for (int i = 0; i < 4; i++) {
         ok &= check_lane(i, &QnP[i], &nP[i], &ref_QnP[i], &ref_nP[i]);
     }
+    cladder_4x1x2x1w(P, Q, P, Q, PQ, ixP, ixQ, ixPQ, A24, n, n_bitlen);
+    for (int i = 0; i < 4; i++) {
+        ok &= check_lane(i, &P[i], &Q[i], &ref_QnP[i], &ref_nP[i]);
+    }
 
     return ok;
 }
@@ -2800,6 +2954,11 @@ main(void)
 
     for (int i = 0; i < 8; i++) {
         ok &= check_lane(i, &QnP[i], &nP[i], &ref_QnP[i], &ref_nP[i]);
+    }
+
+    ladder_8x1x1x1w(P, Q, P, Q, PQ, ixP, ixQ, ixPQ, A24, THREEpF, THREEpF_bitlen);
+    for (int i = 0; i < 8; i++) {
+        ok &= check_lane(i, &P[i], &Q[i], &ref_QnP[i], &ref_nP[i]);
     }
 
     ok &= run_weil_ratio_case("THREEpF", &BASIS_THREE, THREEpF, THREEpF_bitlen);
@@ -3023,7 +3182,7 @@ fp2_mul_red_4x_local(fp8_t *r, const fp8_t *a, const fp8_t *b)
 static void
 fp2_sqr_red_4x_local(fp8_t *r, const fp8_t *a)
 {
-    fp2_sqr_4x2x1w(r, a);
+    fp2_sqr2p_4x2x1w(r, a);
     fp_condsub_8x1w(r, r, P51);
 }
 
@@ -4159,6 +4318,52 @@ xdbmul4_boundaries(void)
                                round, operation, lane, alias);
                         goto fail;
                     }
+                }
+            }
+        }
+        /* The independent four-way xADD keeps M and S8 outputs above 2p
+         * until its final multiplication. Exercise every input lane with
+         * noncanonical representatives and exact P/Q output aliasing. */
+        for (int alias = -1; alias < 2; alias++) {
+            fp8_t px[3], pz[3], rx, rz;
+            for (int input = 0; input < 3; input++) {
+                for (int limb = 0; limb < FP51_LIMBS; limb++) {
+                    uint64_t x[8], z[8];
+                    for (int lane = 0; lane < 4; lane++) {
+                        x[2 * lane] = raw[input][lane].X.re[limb];
+                        x[2 * lane + 1] = raw[input][lane].X.im[limb];
+                        z[2 * lane] = raw[input][lane].Z.re[limb];
+                        z[2 * lane + 1] = raw[input][lane].Z.im[limb];
+                    }
+                    memcpy(&px[input].limb[limb], x, sizeof(x));
+                    memcpy(&pz[input].limb[limb], z, sizeof(z));
+                }
+            }
+            fp8_t *dst_x = alias < 0 ? &rx : &px[alias];
+            fp8_t *dst_z = alias < 0 ? &rz : &pz[alias];
+            xADD_4x1x2x1w(dst_x, dst_z, &px[0], &pz[0], &px[1], &pz[1], &px[2], &pz[2]);
+            result.re = *dst_x;
+            result.im = *dst_z;
+            if (!xdbmul4_range(&result)) {
+                printf("four-way xADD range failure round=%d alias=%d\n", round, alias);
+                goto fail;
+            }
+            for (int lane = 0; lane < 4; lane++) {
+                ec_point_t P, Q, D, expected, actual;
+                get_channel_8x1w(output[lane].X.re, dst_x, 2 * lane);
+                get_channel_8x1w(output[lane].X.im, dst_x, 2 * lane + 1);
+                get_channel_8x1w(output[lane].Z.re, dst_z, 2 * lane);
+                get_channel_8x1w(output[lane].Z.im, dst_z, 2 * lane + 1);
+                ec51to64(&P, &raw[0][lane]);
+                ec51to64(&Q, &raw[1][lane]);
+                ec51to64(&D, &raw[2][lane]);
+                ec51to64(&actual, &output[lane]);
+                xADD(&expected, &P, &Q, &D);
+                if (!fp2_is_equal(&expected.x, &actual.x) ||
+                    !fp2_is_equal(&expected.z, &actual.z)) {
+                    printf("four-way xADD oracle failure round=%d lane=%d alias=%d\n",
+                           round, lane, alias);
+                    goto fail;
                 }
             }
         }

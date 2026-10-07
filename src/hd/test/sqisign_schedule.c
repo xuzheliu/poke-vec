@@ -12,11 +12,13 @@
  * Permutations act identically on re/im, with no cross-component shuffles.
  * All moves use FP51_LIMBS, including partial top limbs on all backends.
  *
- * M/S inputs stay below 4p with carried 51-bit limbs; every multiplication
- * has at least one operand below 2p. The 8x1x1w kernels return components
- * below 2p. Inline base-field add/sub/reduction is applied to both re/im.
- * Values are tightened before another linear layer or an output; raw sums
- * and +2p differences feed M/S directly wherever these bounds allow it.
+ * P431/P648 keep linear intermediates through the next M/S: alpha<8p
+ * and the last product is at most 8p by 4p, both naturally returning <2p.
+ * P863 uses S2 for the initial squares and S4 for alpha and 2Y^2.
+ * With rho=R/p, r=1+9/rho, and q=1+(r+1)^2/rho, alpha.re is below
+ * (3r+q-2)p<3.174p and alpha.im<2p. Thus S4 returns <2p since
+ * (3.174+2)^2<rho. All inputs and outputs have carried 51-bit limbs;
+ * public outputs are <2p and retain the exact input/output alias contract.
  */
 void
 VectorizedBatchedDBL(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, const vfp2_t *tz,
@@ -34,15 +36,18 @@ VectorizedBatchedDBL(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, const vfp
         }
     }
     // Preserve (X,Z)=(0,0) independently for all four points.
-    vfp2_t canonical;
-    fp_condsub_8x1w(&canonical.re, &xz.re, P51);
-    fp_condsub_8x1w(&canonical.im, &xz.im, P51);
-    __m512i acc = VZERO;
+    /* Carried inputs are <2p, so each zero component is exactly 0 or p. */
+    __m512i re0 = VZERO, im0 = VZERO, rep = VZERO, imp = VZERO;
     for (int i = 0; i < FP51_LIMBS; i++) {
-        acc = VOR(acc, canonical.re.limb[i]);
-        acc = VOR(acc, canonical.im.limb[i]);
+        re0 = VOR(re0, xz.re.limb[i]);
+        im0 = VOR(im0, xz.im.limb[i]);
+        rep = VOR(rep, VXOR(xz.re.limb[i], VSET1(P51[i])));
+        imp = VOR(imp, VXOR(xz.im.limb[i], VSET1(P51[i])));
     }
-    const unsigned z = _mm512_cmpeq_epi64_mask(acc, VZERO);
+    const unsigned z = (_mm512_cmpeq_epi64_mask(re0, VZERO) |
+                        _mm512_cmpeq_epi64_mask(rep, VZERO)) &
+                       (_mm512_cmpeq_epi64_mask(im0, VZERO) |
+                        _mm512_cmpeq_epi64_mask(imp, VZERO));
     const unsigned m0 = 0u - ((z & 0xa0u) == 0xa0u);
     const unsigned m1 = 0u - ((z & 0x50u) == 0x50u);
     const unsigned m2 = 0u - ((z & 0x0au) == 0x0au);
@@ -50,7 +55,11 @@ VectorizedBatchedDBL(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, const vfp
     const __mmask8 xmask = (m0 & 0x80u) | (m1 & 0x20u) | (m2 & 0x08u) | (m3 & 0x02u);
     const __mmask8 zmask = (m0 & 0x40u) | (m1 & 0x10u) | (m2 & 0x04u) | (m3 & 0x01u);
 
+#if FP51_LIMBS == 17
+    fp2_sqr2p_8x1x1w(&t0, &xz);                              /* 1: X^2 | Z^2 */
+#else
     fp2_sqr_8x1x1w(&t0, &xz);                              /* 1: X^2 | Z^2 */
+#endif
     // Fp2 slots: t0[2] | t0[3] | xy[1] | xy[3] | t0[6] | t0[7] | xy[5] | xy[7].
     {
         const __m512i idx = VSET(5, 4, 14, 12, 1, 0, 10, 8);
@@ -59,7 +68,11 @@ VectorizedBatchedDBL(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, const vfp
             a.im.limb[i] = _mm512_permutex2var_epi64(t0.im.limb[i], idx, xy->im.limb[i]);
         }
     }
+#if FP51_LIMBS == 17
+    fp2_sqr2p_8x1x1w(&t1, &a);                               /* 2: Z^4 | Y^2 */
+#else
     fp2_sqr_8x1x1w(&t1, &a);                               /* 2: Z^4 | Y^2 */
+#endif
     // Fp2 slots: t0[0] | t0[1] | t1[2] | t1[3] | t0[4] | t0[5] | t1[6] | t1[7].
     {
         const __m512i idx = VSET(7, 6, 13, 12, 3, 2, 9, 8);
@@ -70,8 +83,6 @@ VectorizedBatchedDBL(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, const vfp
     }
     mp_add8x1w(&t1.re, &a.re, &t1.re);
     mp_add8x1w(&t1.im, &a.im, &t1.im);                          /* 3: X^2+Z^4 | 2Y^2 */
-    fp_condsub_8x1w(&t1.re, &t1.re, P51_X2);
-    fp_condsub_8x1w(&t1.im, &t1.im, P51_X2); /* <4p -> <2p; keep the next operation's input bound. */
     // Fp2 slots: t0[0] | t0[1] | xz[0] | xz[1] | t0[4] | t0[5] | xz[4] | xz[5].
     {
         const __m512i idx = VSET(7, 6, 15, 14, 3, 2, 11, 10);
@@ -82,8 +93,6 @@ VectorizedBatchedDBL(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, const vfp
     }
     mp_add8x1w(&t2.re, &a.re, &a.re);
     mp_add8x1w(&t2.im, &a.im, &a.im);                           /* 4: 2X^2 | 2X */
-    fp_condsub_8x1w(&t2.re, &t2.re, P51_X2);
-    fp_condsub_8x1w(&t2.im, &t2.im, P51_X2); /* <4p -> <2p; keep the next operation's input bound. */
     twox = t2;
     // Fp2 slots: t0[2] | t0[3] | t1[2] | t1[3] | t0[6] | t0[7] | t1[6] | t1[7].
     {
@@ -120,8 +129,11 @@ VectorizedBatchedDBL(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, const vfp
     }
     mp_add8x1w(&t3.re, &a.re, &b.re);
     mp_add8x1w(&t3.im, &a.im, &b.im);                           /* 6: 4XY^2 | 3X^2+Z^4 */
+#if FP51_LIMBS == 17
+    /* d<4p -> <2p; 3X^2+Z^4 -> re<3.174p and im<3p. */
     fp_condsub_8x1w(&t3.re, &t3.re, P51_X2);
-    fp_condsub_8x1w(&t3.im, &t3.im, P51_X2); /* <4p -> <2p; keep the next operation's input bound. */
+    fp_condsub_8x1w(&t3.im, &t3.im, P51_X2);
+#endif
     // Fp2 slots: t0[0] | t0[1] | t3[0] | t3[1] | t0[4] | t0[5] | t3[4] | t3[5].
     {
         const __m512i idx = VSET(7, 6, 15, 14, 3, 2, 11, 10);
@@ -139,7 +151,7 @@ VectorizedBatchedDBL(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, const vfp
         }
     }
     mp_add8x1w(&t2.re, &a.re, &b.re);
-    mp_add8x1w(&t2.im, &a.im, &b.im);                       /* 7: <4p, next M */
+    mp_add8x1w(&t2.im, &a.im, &b.im);                       /* 7: AZ^2+2X<6p; the second group is unused */
     // Fp2 slots: t1[2] | t1[3] | twox[2] | twox[3] | t1[6] | t1[7] | twox[6] | twox[7].
     {
         const __m512i idx = VSET(5, 4, 13, 12, 1, 0, 9, 8);
@@ -167,8 +179,13 @@ VectorizedBatchedDBL(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, const vfp
     }
     mp_add8x1w(&t4.re, &t4.re, &a.re);
     mp_add8x1w(&t4.im, &t4.im, &a.im);                          /* 9: correction | alpha */
+#if FP51_LIMBS == 17
+    /* correction.im and alpha.im are <6p. Keep alpha.re<3.174p. */
+    fp_condsub_8x1w(&t4.im, &t4.im, P51_X4);
+#endif
     fp_condsub_8x1w(&t4.re, &t4.re, P51_X2);
-    fp_condsub_8x1w(&t4.im, &t4.im, P51_X2); /* <4p -> <2p; keep the next operation's input bound. */
+    fp_condsub_8x1w(&t4.im, &t4.im, P51_X2);
+    /* correction<2p; alpha<8p on I/III, <(3.174,2)p on V. */
     // Fp2 slots: t4[2] | t4[3] | t1[2] | t1[3] | t4[6] | t4[7] | t1[6] | t1[7].
     {
         const __m512i idx = VSET(5, 4, 13, 12, 1, 0, 9, 8);
@@ -177,7 +194,13 @@ VectorizedBatchedDBL(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, const vfp
             a.im.limb[i] = _mm512_permutex2var_epi64(t4.im.limb[i], idx, t1.im.limb[i]);
         }
     }
+#if FP51_LIMBS == 17
+    /* alpha.re<3.174p, alpha.im<2p; 2Y^2<(2.652,2.580)p.
+     * Both S4 numerators are <pR, so the outputs are <2p. */
+    fp2_sqr4p_8x1x1w(&t0, &a);                               /* 10: alpha^2 | 4Y^4 */
+#else
     fp2_sqr_8x1x1w(&t0, &a);                               /* 10: alpha^2 | 4Y^4 */
+#endif
     square = t0;
     // Fp2 slots: t0[0] | t0[1] | zero[0] | zero[1] | t0[4] | t0[5] | zero[4] | zero[5].
     {
@@ -218,7 +241,8 @@ VectorizedBatchedDBL(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, const vfp
     mp_subadd8x1w(&t3.re, &a.re, &b.re, P51_X2);
     mp_subadd8x1w(&t3.im, &a.im, &b.im, P51_X2);                           /* 12: d-X' | -8Y^4 */
     fp_condsub_8x1w(&t3.re, &t3.re, P51_X2);
-    fp_condsub_8x1w(&t3.im, &t3.im, P51_X2); /* <4p -> <2p; keep the next operation's input bound. */
+    fp_condsub_8x1w(&t3.im, &t3.im, P51_X2);
+    /* I/III: d-X'<4p, -8Y^4<2p. V: both <2p. */
     /* PDF line 12 repeats overwritten t0[2:3] in each half on both sides. The official
      * code restores the positive 4Y^4 saved at line 10. */
     // Fp2 slots: t4[2] | t4[3] | xy[1] | xy[3] | t4[6] | t4[7] | xy[5] | xy[7].
@@ -291,15 +315,18 @@ VectorizedBatchedDBLW(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, const vf
         }
     }
     // Preserve (X,Z)=(0,0) independently for all four points.
-    vfp2_t canonical;
-    fp_condsub_8x1w(&canonical.re, &xz.re, P51);
-    fp_condsub_8x1w(&canonical.im, &xz.im, P51);
-    __m512i acc = VZERO;
+    /* Carried inputs are <2p, so each zero component is exactly 0 or p. */
+    __m512i re0 = VZERO, im0 = VZERO, rep = VZERO, imp = VZERO;
     for (int i = 0; i < FP51_LIMBS; i++) {
-        acc = VOR(acc, canonical.re.limb[i]);
-        acc = VOR(acc, canonical.im.limb[i]);
+        re0 = VOR(re0, xz.re.limb[i]);
+        im0 = VOR(im0, xz.im.limb[i]);
+        rep = VOR(rep, VXOR(xz.re.limb[i], VSET1(P51[i])));
+        imp = VOR(imp, VXOR(xz.im.limb[i], VSET1(P51[i])));
     }
-    const unsigned z = _mm512_cmpeq_epi64_mask(acc, VZERO);
+    const unsigned z = (_mm512_cmpeq_epi64_mask(re0, VZERO) |
+                        _mm512_cmpeq_epi64_mask(rep, VZERO)) &
+                       (_mm512_cmpeq_epi64_mask(im0, VZERO) |
+                        _mm512_cmpeq_epi64_mask(imp, VZERO));
     const unsigned m0 = 0u - ((z & 0xa0u) == 0xa0u);
     const unsigned m1 = 0u - ((z & 0x50u) == 0x50u);
     const unsigned m2 = 0u - ((z & 0x0au) == 0x0au);
@@ -307,11 +334,14 @@ VectorizedBatchedDBLW(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, const vf
     const __mmask8 xmask = (m0 & 0x80u) | (m1 & 0x20u) | (m2 & 0x08u) | (m3 & 0x02u);
     const __mmask8 zmask = (m0 & 0x40u) | (m1 & 0x10u) | (m2 & 0x04u) | (m3 & 0x01u);
 
+#if FP51_LIMBS == 17
+    fp2_sqr2p_8x1x1w(&t0, xy);                          /* 1: X^2,Y^2 */
+#else
     fp2_sqr_8x1x1w(&t0, xy);                          /* 1: X^2,Y^2 */
+#endif
     mp_add8x1w(&t1.re, &t0.re, &t0.re);
     mp_add8x1w(&t1.im, &t0.im, &t0.im);                         /* 2: 2X^2,2Y^2 */
-    fp_condsub_8x1w(&t1.re, &t1.re, P51_X2);
-    fp_condsub_8x1w(&t1.im, &t1.im, P51_X2); /* <4p -> <2p; keep the next operation's input bound. */
+    /* V: S2<(1.326,1.290)p, so t1<(2.652,2.580)p. */
     // Fp2 slots: tz[0] | t1[1] | tz[2] | t1[3] | tz[4] | t1[5] | tz[6] | t1[7].
     {
         const __m512i idx = VSET(7, 14, 5, 12, 3, 10, 1, 8);
@@ -322,8 +352,11 @@ VectorizedBatchedDBLW(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, const vf
     }
     mp_add8x1w(&t2.re, &t1.re, &a.re);
     mp_add8x1w(&t2.im, &t1.im, &a.im);                          /* 3: 2X^2+T,4Y^2 */
+#if FP51_LIMBS == 17
+    /* X: 2Sx+T -> <2.652p; Y: 4Sy -> <3.304p. */
     fp_condsub_8x1w(&t2.re, &t2.re, P51_X2);
-    fp_condsub_8x1w(&t2.im, &t2.im, P51_X2); /* <4p -> <2p; keep the next operation's input bound. */
+    fp_condsub_8x1w(&t2.im, &t2.im, P51_X2);
+#endif
     // Fp2 slots: t2[1] | tz[1] | t2[3] | tz[3] | t2[5] | tz[5] | t2[7] | tz[7].
     {
         const __m512i idx = VSET(6, 14, 4, 12, 2, 10, 0, 8);
@@ -351,9 +384,10 @@ VectorizedBatchedDBLW(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, const vf
         }
     }
     mp_add8x1w(&t4.re, &a.re, &b.re);
-    mp_add8x1w(&t4.im, &a.im, &b.im);                           /* 5: m=3X^2+T,2YZ; <2p */
+    mp_add8x1w(&t4.im, &a.im, &b.im);                           /* 5: m=3X^2+T,2YZ */
+    /* I/III: m<8p -> <6p, 2YZ<4p -> <2p. V: both <4p -> <2p. */
     fp_condsub_8x1w(&t4.re, &t4.re, P51_X2);
-    fp_condsub_8x1w(&t4.im, &t4.im, P51_X2); /* <4p -> <2p; keep the next operation's input bound. */
+    fp_condsub_8x1w(&t4.im, &t4.im, P51_X2);
     // Fp2 slots: t4[0] | t1[1] | t4[2] | t1[3] | t4[4] | t1[5] | t4[6] | t1[7].
     {
         const __m512i idx = VSET(7, 14, 5, 12, 3, 10, 1, 8);
@@ -362,7 +396,12 @@ VectorizedBatchedDBLW(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, const vf
             a.im.limb[i] = _mm512_permutex2var_epi64(t4.im.limb[i], idx, t1.im.limb[i]);
         }
     }
+#if FP51_LIMBS == 17
+    /* max(a)<2.652p: (2.652+2)^2*p^2<pR, so S4 returns <2p. */
+    fp2_sqr4p_8x1x1w(&t1, &a);                               /* 6: m^2,4Y^4 */
+#else
     fp2_sqr_8x1x1w(&t1, &a);                               /* 6: m^2,4Y^4 */
+#endif
     // Fp2 slots: t3[0] | t1[1] | t3[2] | t1[3] | t3[4] | t1[5] | t3[6] | t1[7].
     {
         const __m512i idx = VSET(7, 14, 5, 12, 3, 10, 1, 8);
@@ -373,8 +412,10 @@ VectorizedBatchedDBLW(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, const vf
     }
     mp_add8x1w(&t3.re, &a.re, &a.re);
     mp_add8x1w(&t3.im, &a.im, &a.im);                           /* 7: 2d,r=8Y^4 */
+#if FP51_LIMBS == 17
     fp_condsub_8x1w(&t3.re, &t3.re, P51_X2);
-    fp_condsub_8x1w(&t3.im, &t3.im, P51_X2); /* <4p -> <2p; keep the next operation's input bound. */
+    fp_condsub_8x1w(&t3.im, &t3.im, P51_X2);
+#endif
     // Fp2 slots: t3[0] | t1[0] | t3[2] | t1[2] | t3[4] | t1[4] | t3[6] | t1[6].
     {
         const __m512i idx = VSET(7, 15, 5, 13, 3, 11, 1, 9);
@@ -393,8 +434,10 @@ VectorizedBatchedDBLW(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, const vf
     }
     mp_subadd8x1w(&t2.re, &a.re, &b.re, P51_X2);
     mp_subadd8x1w(&t2.im, &a.im, &b.im, P51_X2);                           /* 8: 2d-m^2,m^2-d */
+#if FP51_LIMBS == 17
     fp_condsub_8x1w(&t2.re, &t2.re, P51_X2);
-    fp_condsub_8x1w(&t2.im, &t2.im, P51_X2); /* <4p -> <2p; keep the next operation's input bound. */
+    fp_condsub_8x1w(&t2.im, &t2.im, P51_X2);
+#endif
     // Fp2 slots: tz[0] | d[0] | tz[2] | d[2] | tz[4] | d[4] | tz[6] | d[6].
     {
         const __m512i idx = VSET(7, 15, 5, 13, 3, 11, 1, 9);
@@ -412,7 +455,7 @@ VectorizedBatchedDBLW(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, const vf
         }
     }
     mp_add8x1w(&t5.re, &a.re, &b.re);
-    mp_add8x1w(&t5.im, &a.im, &b.im);                       /* 9: 2T,3d-m^2; <4p */
+    mp_add8x1w(&t5.im, &a.im, &b.im);                       /* 9: 2T<4p; 3d-m^2<8p (V: <4p) */
     /* PDF line 9's last t2[1] must be t2[2], as in the official code. */
     // Fp2 slots: t3[1] | t4[0] | t3[3] | t4[2] | t3[5] | t4[4] | t3[7] | t4[6].
     {
@@ -422,6 +465,7 @@ VectorizedBatchedDBLW(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, const vf
             a.im.limb[i] = _mm512_permutex2var_epi64(t3.im.limb[i], idx, t4.im.limb[i]);
         }
     }
+    /* I/III: at most 6p by 8p, with 2*6*8*p<R; both outputs <2p. */
     fp2_mul_8x1x1w(&t5, &a, &t5);                          /* 10: T',m(d-X') */
     // Fp2 slots: t2[1] | t5[1] | t2[3] | t5[3] | t2[5] | t5[5] | t2[7] | t5[7].
     {
@@ -439,10 +483,18 @@ VectorizedBatchedDBLW(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, const vf
             b.im.limb[i] = _mm512_permutex2var_epi64(d.im.limb[i], idx, t3.im.limb[i]);
         }
     }
+#if FP51_LIMBS == 17
     mp_subadd8x1w(&result_xy.re, &a.re, &b.re, P51_X2);
-    mp_subadd8x1w(&result_xy.im, &a.im, &b.im, P51_X2);                    /* 11: X',Y' */
+    mp_subadd8x1w(&result_xy.im, &a.im, &b.im, P51_X2);        /* X',Y' <4p */
+#else
+    /* a<4p and b<4p; keep the accumulated differences until output. */
+    mp_subadd8x1w(&result_xy.re, &a.re, &b.re, P51_X4);
+    mp_subadd8x1w(&result_xy.im, &a.im, &b.im, P51_X4);        /* X',Y' <8p */
+    fp_condsub_8x1w(&result_xy.re, &result_xy.re, P51_X4);
+    fp_condsub_8x1w(&result_xy.im, &result_xy.im, P51_X4);
+#endif
     fp_condsub_8x1w(&result_xy.re, &result_xy.re, P51_X2);
-    fp_condsub_8x1w(&result_xy.im, &result_xy.im, P51_X2); /* <4p -> <2p; keep the next operation's input bound. */
+    fp_condsub_8x1w(&result_xy.im, &result_xy.im, P51_X2);
     /* PDF line 11's third subtrahend must use point 2, not point 1. */
     // Fp2 slots: t5[0] | t4[1] | t5[2] | t4[3] | t5[4] | t4[5] | t5[6] | t4[7].
     {
@@ -473,6 +525,7 @@ jac_to_ws(vfp2_t *out_xy, vfp2_t *out_tz, vfp2_t *ao3,
 {
     vfp2_t z2, shifted_x, za, a, b, t;
     vfp2_t result_xy, result_tz;
+    /* A and inv3 are <2p: T<4p^2<pR, so REDC already gives ao3<2p. */
     fpmul_mont_8x1w(&ao3->re, &A->re, inv3);
     fpmul_mont_8x1w(&ao3->im, &A->im, inv3);
     // Fp2 slots: tz[1] | tz[3] | tz[1] | tz[3] | tz[5] | tz[7] | tz[5] | tz[7].
@@ -483,7 +536,11 @@ jac_to_ws(vfp2_t *out_xy, vfp2_t *out_tz, vfp2_t *ao3,
             a.im.limb[i] = _mm512_permutex2var_epi64(tz->im.limb[i], idx, tz->im.limb[i]);
         }
     }
+#if FP51_LIMBS == 17
+    fp2_sqr2p_8x1x1w(&z2, &a);
+#else
     fp2_sqr_8x1x1w(&z2, &a);
+#endif
     fp2_mul_8x1x1w(&shifted_x, &z2, ao3);
     // Fp2 slots: xy[0] | xy[2] | xy[0] | xy[2] | xy[4] | xy[6] | xy[4] | xy[6].
     {
@@ -493,7 +550,9 @@ jac_to_ws(vfp2_t *out_xy, vfp2_t *out_tz, vfp2_t *ao3,
             a.im.limb[i] = _mm512_permutex2var_epi64(xy->im.limb[i], idx, xy->im.limb[i]);
         }
     }
-    fp2_add_8x1x1w(&shifted_x, &shifted_x, &a);
+    mp2_add_8x1x1w(&shifted_x, &shifted_x, &a);
+    fp_condsub_8x1w(&shifted_x.re, &shifted_x.re, P51_X2);
+    fp_condsub_8x1w(&shifted_x.im, &shifted_x.im, P51_X2);
     // Fp2 slots: z2[0] | z2[1] | ao3[0] | ao3[1] | z2[4] | z2[5] | ao3[4] | ao3[5].
     {
         const __m512i idx = VSET(7, 6, 15, 14, 3, 2, 11, 10);
@@ -559,7 +618,11 @@ jac_from_ws(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, const vfp2_t *tz,
             a.im.limb[i] = _mm512_permutex2var_epi64(tz->im.limb[i], idx, tz->im.limb[i]);
         }
     }
+#if FP51_LIMBS == 17
+    fp2_sqr2p_8x1x1w(&z2, &a);
+#else
     fp2_sqr_8x1x1w(&z2, &a);
+#endif
     fp2_mul_8x1x1w(&delta, &z2, ao3);
     // Fp2 slots: xy[0] | xy[2] | xy[0] | xy[2] | xy[4] | xy[6] | xy[4] | xy[6].
     {
@@ -569,7 +632,9 @@ jac_from_ws(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, const vfp2_t *tz,
             a.im.limb[i] = _mm512_permutex2var_epi64(xy->im.limb[i], idx, xy->im.limb[i]);
         }
     }
-    fp2_sub_8x1x1w(&x, &a, &delta);
+    mp2_subadd2p_8x1x1w(&x, &a, &delta);
+    fp_condsub_8x1w(&x.re, &x.re, P51_X2);
+    fp_condsub_8x1w(&x.im, &x.im, P51_X2);
     // Fp2 slots: x[0] | xy[1] | x[1] | xy[3] | x[4] | xy[5] | x[5] | xy[7].
     {
         const __m512i idx = VSET(7, 14, 6, 12, 3, 10, 2, 8);
@@ -638,13 +703,13 @@ VectorizedBatchedDoubleIter(vfp2_t *out_xy, vfp2_t *out_tz, const vfp2_t *xy, co
  * The numbered field calls retain the paper/source order, including
  * interleaved YZ products, late V, A before lambda^2, and W before U.
  *
- * Preserve the source's explicit reduction boundaries at V, lambda and U.
- * For this backend M/S return <2p. Thus gamma at line 18 is <6p and its
- * line-22 multiplicand is <2p. The signed real product is in (-12p^2,12p^2),
- * the imaginary product is <24p^2 < pR even for r51p863 (R/p > 27).
- * This is inside the existing asymmetric multiplication contract. Lambda
- * needs +4p for a nonnegative subtraction, then two corrections (<8p ->
- * <2p). U needs +2p and two corrections (<6p -> <2p). All limbs are carried.
+ * Lambda uses the correlated difference t2-t3+2p directly, in [0,4p).
+ * P863 S4 gives lambda^2<(1+36/rho,1+32/rho)p, where rho=R/p.
+ * Gamma is <6p, so its product's imaginary numerator is below
+ * (12+408/rho)p^2<26.775p^2<pR; the signed real numerator is also <pR
+ * in magnitude. Both W and gamma*lambda^2 therefore return <2p.
+ * P431/P648's squares and products return <2p throughout. V and U retain
+ * their output corrections to <2p. All limbs are carried.
  */
 void
 VectorizedBatchedAddComponents(fp8_t *U, fp8_t *V, fp8_t *W,
@@ -654,8 +719,16 @@ VectorizedBatchedAddComponents(fp8_t *U, fp8_t *V, fp8_t *W,
 {
     fp8_t t0, t1, t2, t3, t4, t5, t6;
 
+#if FP51_LIMBS == 17
+    fp2_sqr2p_4x2x1w(&t0, PZ);           /* 1: ZP^2 */
+#else
     fp2_sqr_4x2x1w(&t0, PZ);           /* 1: ZP^2 */
+#endif
+#if FP51_LIMBS == 17
+    fp2_sqr2p_4x2x1w(&t1, QZ);           /* 2: ZQ^2 */
+#else
     fp2_sqr_4x2x1w(&t1, QZ);           /* 2: ZQ^2 */
+#endif
     fp2_mul_4x2x1w(&t2, PX, &t1);      /* 3: XP ZQ^2 */
     fp2_mul_4x2x1w(&t3, QX, &t0);      /* 4: XQ ZP^2 */
     fp2_mul_4x2x1w(&t4, PY, QZ);       /* 5: YP ZQ */
@@ -664,20 +737,28 @@ VectorizedBatchedAddComponents(fp8_t *U, fp8_t *V, fp8_t *W,
     fp2_mul_4x2x1w(&t4, &t4, &t1);     /* 8: YP ZQ^3 */
     fp2_mul_4x2x1w(&t0, &t0, &t1);     /* 9: ZP^2 ZQ^2 */
     fp2_mul_4x2x1w(&t6, &t4, &t5);     /* 10: YP YQ ZP^3 ZQ^3 */
+#if FP51_LIMBS == 17
+    fp2_sqr2p_4x2x1w(&t4, &t4);          /* 11 */
+#else
     fp2_sqr_4x2x1w(&t4, &t4);          /* 11 */
+#endif
+#if FP51_LIMBS == 17
+    fp2_sqr2p_4x2x1w(&t5, &t5);          /* 12 */
+#else
     fp2_sqr_4x2x1w(&t5, &t5);          /* 12 */
+#endif
     mp_add8x1w(&t4, &t4, &t5);            /* 13: YP^2 ZQ^6 + YQ^2 ZP^6, <4p */
     mp_add8x1w(&t5, &t2, &t3);            /* 14: XP ZQ^2 + XQ ZP^2, <4p */
     mp_add8x1w(V, &t6, &t6);              /* 15: V, <4p */
     fp_condsub_8x1w(V, V, P51_X2);
-    mp_add8x1w(&t3, &t3, &t3);            /* 16: 2 XQ ZP^2, <4p */
     fp2_mul_4x2x1w(&t1, A, &t0);       /* 17: A ZP^2 ZQ^2, <2p */
     mp_add8x1w(&t1, &t5, &t1);            /* 18: gamma, <6p */
-    mp_addc8x1w(&t2, &t5, P51_X4);
-    mp_sub8x1w(&t3, &t2, &t3);   /* 19: lambda, <8p */
-    fp_condsub_8x1w(&t3, &t3, P51_X4);
-    fp_condsub_8x1w(&t3, &t3, P51_X2);
+    mp_subadd8x1w(&t3, &t2, &t3, P51_X2); /* 19: lambda, <4p */
+#if FP51_LIMBS == 17
+    fp2_sqr4p_4x2x1w(&t3, &t3);          /* 20: lambda^2, <(2.304,2.159)p */
+#else
     fp2_sqr_4x2x1w(&t3, &t3);          /* 20: lambda^2, <2p */
+#endif
     fp2_mul_4x2x1w(W, &t3, &t0);       /* 21: W */
     fp2_mul_4x2x1w(&t1, &t1, &t3);     /* 22: gamma lambda^2, <2p */
     mp_subadd8x1w(U, &t4, &t1, P51_X2);        /* 23: U, <6p */

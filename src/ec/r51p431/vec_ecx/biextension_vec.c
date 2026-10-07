@@ -50,16 +50,18 @@ cadd_2x4x1w(fp8_t *RX, fp8_t *RZ,
 {
     fp8_t t0, t1, t2, t3;
 
-    // Each sum/difference is <4p and immediately consumed by mul/sqr.
+    /* Loop coordinates are <4p; sums and +4p differences are <8p.
+     * Every M/S has component products <64p^2<pR and returns raw <4p. */
 
     mp_add8x1w(&t0, PX, PZ); // t0 = XP+ZP
-    mp_subadd8x1w(&t1, PX, PZ, P51_X2); // t1 = XP-ZP
+    mp_subadd8x1w(&t1, PX, PZ, P51_X4); // t1 = XP-ZP
     mp_add8x1w(&t2, QX, QZ); // t2 = XQ+ZQ
-    mp_subadd8x1w(&t3, QX, QZ, P51_X2); // t3 = XQ-ZQ
+    mp_subadd8x1w(&t3, QX, QZ, P51_X4); // t3 = XQ-ZQ
     fp2_mul_2x4x1w(&t0, &t0, &t3);     // t0 = (XP+ZP)(XQ-ZQ)
     fp2_mul_2x4x1w(&t1, &t1, &t2);     // t1 = (XP-ZP)(XQ+ZQ)
+    /* The sum and +4p difference are <8p; their component products fit pR. */
     mp_add8x1w(&t2, &t0, &t1);     // t2 = u+v
-    mp_subadd8x1w(&t3, &t0, &t1, P51_X2);     // t3 = u-v
+    mp_subadd8x1w(&t3, &t0, &t1, P51_X4);     // t3 = u-v
     fp2_sqr_2x4x1w(RZ, &t3);        // Z = (u-v)^2
     fp2_sqr_2x4x1w(&t2, &t2);          // t2 = (u+v)^2
     fp2_mul_2x4x1w(RX, ixPQ, &t2);  // X = ix(P-Q)*(u+v)^2
@@ -72,13 +74,14 @@ cdbl_2x4x1w(fp8_t *QX, fp8_t *QZ,
 {
     fp8_t t0, t1, t2;
 
-    // Each sum/difference is <4p and immediately consumed by mul/sqr.
+    /* Loop coordinates are <4p; sums and +4p differences are <8p.
+     * Every M/S has component products <64p^2<pR and returns raw <4p. */
 
     mp_add8x1w(&t0, PX, PZ);
     fp2_sqr_2x4x1w(&t0, &t0);
-    mp_subadd8x1w(&t1, PX, PZ, P51_X2);
+    mp_subadd8x1w(&t1, PX, PZ, P51_X4);
     fp2_sqr_2x4x1w(&t1, &t1);
-    mp_subadd8x1w(&t2, &t0, &t1, P51_X2);
+    mp_subadd8x1w(&t2, &t0, &t1, P51_X4);
     fp2_mul_2x4x1w(QX, &t0, &t1);
     fp2_mul_2x4x1w(&t0, &t2, A24);
     mp_add8x1w(&t0, &t0, &t1);
@@ -452,36 +455,31 @@ ladder2x_direct_2x1x4x1w(ec_point_51t *QnP,
         }
     }
 
-    {
-        {
-            // Extract the (QnP)/(PnQ) fp2 pair from 2x4x1w lanes 0/2 and 4/6.
-            get_channel_8x1w(QnP->X.re, &TX, 0);
-            get_channel_8x1w(QnP->X.im, &TX, 2);
-            get_channel_8x1w(PnQ->X.re, &TX, 4);
-            get_channel_8x1w(PnQ->X.im, &TX, 6);
-        }
-        {
-            // Extract the (QnP)/(PnQ) fp2 pair from 2x4x1w lanes 0/2 and 4/6.
-            get_channel_8x1w(QnP->Z.re, &TZ, 0);
-            get_channel_8x1w(QnP->Z.im, &TZ, 2);
-            get_channel_8x1w(PnQ->Z.re, &TZ, 4);
-            get_channel_8x1w(PnQ->Z.im, &TZ, 6);
-        }
+    /* Pack both sparse X/Z pairs before the public <2p boundary.
+     * Lanes 7..0: high.Z.im | high.X.im | high.Z.re | high.X.re |
+     *             low.Z.im | low.X.im | low.Z.re | low.X.re. */
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        RX.limb[i] = VMBLEND(0xaa, TX.limb[i], VSHUF(TZ.limb[i], 0x4E));
+        RZ.limb[i] = VMBLEND(0xaa, S0X.limb[i], VSHUF(S0Z.limb[i], 0x4E));
     }
-    {
-        {
-            // Extract the (nP)/(nQ) fp2 pair from 2x4x1w lanes 0/2 and 4/6.
-            get_channel_8x1w(nP->X.re, &S0X, 0);
-            get_channel_8x1w(nP->X.im, &S0X, 2);
-            get_channel_8x1w(nQ->X.re, &S0X, 4);
-            get_channel_8x1w(nQ->X.im, &S0X, 6);
-        }
-        {
-            // Extract the (nP)/(nQ) fp2 pair from 2x4x1w lanes 0/2 and 4/6.
-            get_channel_8x1w(nP->Z.re, &S0Z, 0);
-            get_channel_8x1w(nP->Z.im, &S0Z, 2);
-            get_channel_8x1w(nQ->Z.re, &S0Z, 4);
-            get_channel_8x1w(nQ->Z.im, &S0Z, 6);
-        }
+    if (mbitlen) {
+        fp_condsub_8x1w(&RX, &RX, P51_X2);
+        fp_condsub_8x1w(&RZ, &RZ, P51_X2);
     }
+    get_channel_8x1w(QnP->X.re, &RX, 0);
+    get_channel_8x1w(QnP->X.im, &RX, 2);
+    get_channel_8x1w(QnP->Z.re, &RX, 1);
+    get_channel_8x1w(QnP->Z.im, &RX, 3);
+    get_channel_8x1w(PnQ->X.re, &RX, 4);
+    get_channel_8x1w(PnQ->X.im, &RX, 6);
+    get_channel_8x1w(PnQ->Z.re, &RX, 5);
+    get_channel_8x1w(PnQ->Z.im, &RX, 7);
+    get_channel_8x1w(nP->X.re, &RZ, 0);
+    get_channel_8x1w(nP->X.im, &RZ, 2);
+    get_channel_8x1w(nP->Z.re, &RZ, 1);
+    get_channel_8x1w(nP->Z.im, &RZ, 3);
+    get_channel_8x1w(nQ->X.re, &RZ, 4);
+    get_channel_8x1w(nQ->X.im, &RZ, 6);
+    get_channel_8x1w(nQ->Z.re, &RZ, 5);
+    get_channel_8x1w(nQ->Z.im, &RZ, 7);
 }

@@ -78,14 +78,15 @@ jac_addcomponents_4x2x1w(fp8_52 *U,
     fp2_add_4x2x1w_raw(&t4, &t4, &t5);  // t4 = z1^6*y2^2 + y1^2*z2^6 [4p]
     fp_condsub2p_8x1w(&t4, &t4);          // t4 [2p]
     fp2_add_4x2x1w_raw(&t5, &t2, &t3);  // t5 = x1*z2^2 + z1^2*x2 [4p]
-    fp_condsub2p_8x1w(&t5, &t5);          // t5 [2p]
     fp2_add_4x2x1w_raw(&t6, &t3, &t3);  // t6 = 2*z1^2*x2 [4p]
-    fp_condsub2p_8x1w(&t6, &t6);          // t6 [2p]
-    fp2_sub_4x2x1w_add2p(&t6, &t5, &t6); // t6 = lambda = x1*z2^2 - z1^2*x2 [4p], consumed by sqr
+    // (t2+t3)-2*t3+2p = t2-t3+2p is in (0,4p), so sqr accepts lambda.
+    fp2_sub_4x2x1w_add2p(&t6, &t5, &t6); // t6 = lambda [4p]
     fp2_sqr_4x2x1w(&t6, &t6);           // t6 = lambda^2 [2p]
 
     fp2_mul_4x2x1w(&t1, A, &t0);        // t1 = A*(z1*z2)^2 [2p]
-    fp2_add_4x2x1w_raw(&t1, &t5, &t1);  // t1 = gamma = A*(z1*z2)^2 + x1*z2^2 + z1^2*x2 [4p]
+    fp2_add_4x2x1w_raw(&t1, &t5, &t1);  // t1 = gamma = A*(z1*z2)^2 + x1*z2^2 + z1^2*x2 [6p]
+    // gamma <6p and lambda^2 <2p give |re numerator| <12p^2 and
+    // im numerator <24p^2 <pR; multiplication returns [2p] naturally.
     fp2_mul_4x2x1w(&t1, &t1, &t6);      // t1 = gamma*lambda^2 [2p]
     fp2_sub_4x2x1w_add2p(U, &t4, &t1);  // U  = t4 - gamma*lambda^2 [4p]
     fp_condsub2p_8x1w(U, U);              // U [2p]
@@ -314,7 +315,10 @@ changeofbasis_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS],
         p0_pair.re.limb[i] = VPERMV(VSET(3, 2, 1, 0, 3, 2, 1, 0), p0.re.limb[i]);
         p0_pair.im.limb[i] = VPERMV(VSET(3, 2, 1, 0, 3, 2, 1, 0), p0.im.limb[i]);
     }
-    fp2_sub_8x1x1w(&detv, &p0, &p0_pair);
+    mp2_subadd2p_8x1x1w(&detv, &p0, &p0_pair);
+    /* The scalar RADIX-52 inverse consumes components below 2p. */
+    fp_condsub2p_8x1w(&detv.re, &detv.re);
+    fp_condsub2p_8x1w(&detv.im, &detv.im);
 
     den[0] = z[0]; den[1] = z[1]; den[2] = z[2]; den[3] = z[3];
     {
@@ -460,7 +464,7 @@ changeofbasis_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS],
         pair.re.limb[i] = VPERMV(adj, term2.re.limb[i]);
         pair.im.limb[i] = VPERMV(adj, term2.im.limb[i]);
     }
-    fp2_add_8x1x1w(&term2, &term2, &pair);
+    mp2_add_8x1x1w(&term2, &term2, &pair);
     {
         const int physical_channel = 7 - (0);
         get_channel_8x1w((&t001)->re, &(&term2)->re, physical_channel);
@@ -534,14 +538,14 @@ changeofbasis_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS],
         pair.re.limb[i] = VPERMV(adj, term2.re.limb[i]);
         pair.im.limb[i] = VPERMV(adj, term2.im.limb[i]);
     }
-    fp2_add_8x1x1w(&term2, &term2, &pair);
+    mp2_add_8x1x1w(&term2, &term2, &pair);
     for (int i = 0; i < FP52_LIMBS; i++) {
         term2.re.limb[i] = VPERMV(first_row_terms, term2.re.limb[i]);
         term2.im.limb[i] = VPERMV(first_row_terms, term2.im.limb[i]);
         term2.re.limb[i] = VMBLEND(0x0F, term2.re.limb[i], VZERO);
         term2.im.limb[i] = VMBLEND(0x0F, term2.im.limb[i], VZERO);
     }
-    fp2_add_8x1x1w(&acc, &acc, &term2);
+    mp2_add_8x1x1w(&acc, &acc, &term2);
     a[0] = one; a[1] = zero; a[2] = zero; a[3] = zero;
     a[4] = zero; a[5] = zero; a[6] = zero; a[7] = zero;
     {
@@ -553,7 +557,12 @@ changeofbasis_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS],
                                           (a)[4].im[i], (a)[5].im[i], (a)[6].im[i], (a)[7].im[i]);
         }
     }
-    fp2_add_8x1x1w(&acc, &acc, &term0);
+    mp2_add_8x1x1w(&acc, &acc, &term0);
+    /* Row 0 <7p; recover <2p once after all three addends. */
+    fp_condsub4p_8x1w(&acc.re, &acc.re);
+    fp_condsub2p_8x1w(&acc.re, &acc.re);
+    fp_condsub4p_8x1w(&acc.im, &acc.im);
+    fp_condsub2p_8x1w(&acc.im, &acc.im);
     for (int i = 0; i < 4; i++) {
         {
             const int physical_channel = 7 - (i);
@@ -589,7 +598,9 @@ changeofbasis_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS],
         pair.re.limb[i] = VPERMV(adj, term2.re.limb[i]);
         pair.im.limb[i] = VPERMV(adj, term2.im.limb[i]);
     }
-    fp2_add_8x1x1w(&term2, &term2, &pair);
+    mp2_add_8x1x1w(&term2, &term2, &pair);
+    fp_condsub2p_8x1w(&term2.re, &term2.re);
+    fp_condsub2p_8x1w(&term2.im, &term2.im);
     {
         const int physical_channel = 7 - (0);
         get_channel_8x1w((&M[1][0])->re, &(&term2)->re, physical_channel);
@@ -638,7 +649,9 @@ changeofbasis_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS],
         pair.re.limb[i] = VPERMV(adj, term2.re.limb[i]);
         pair.im.limb[i] = VPERMV(adj, term2.im.limb[i]);
     }
-    fp2_add_8x1x1w(&term2, &term2, &pair);
+    mp2_add_8x1x1w(&term2, &term2, &pair);
+    fp_condsub2p_8x1w(&term2.re, &term2.re);
+    fp_condsub2p_8x1w(&term2.im, &term2.im);
     {
         const int physical_channel = 7 - (0);
         get_channel_8x1w((&M[2][0])->re, &(&term2)->re, physical_channel);
@@ -687,7 +700,9 @@ changeofbasis_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS],
         pair.re.limb[i] = VPERMV(adj, term2.re.limb[i]);
         pair.im.limb[i] = VPERMV(adj, term2.im.limb[i]);
     }
-    fp2_add_8x1x1w(&term2, &term2, &pair);
+    mp2_add_8x1x1w(&term2, &term2, &pair);
+    fp_condsub2p_8x1w(&term2.re, &term2.re);
+    fp_condsub2p_8x1w(&term2.im, &term2.im);
     {
         const int physical_channel = 7 - (0);
         get_channel_8x1w((&M[3][0])->re, &(&term2)->re, physical_channel);
@@ -1042,11 +1057,7 @@ gluing_eval_components_2x(theta_point_2x52_t *out,
         out->c.im.limb[i] = VMBLEND(0x33, sum.im.limb[i], diff_aligned.im.limb[i]);
     }
 
-    // H4: [2p] -> [4p] -> [8p]; preserve the [2p] output boundary.
-    fp_condsub4p_8x1w(&out->c.re, &out->c.re);
-    fp_condsub2p_8x1w(&out->c.re, &out->c.re);
-    fp_condsub4p_8x1w(&out->c.im, &out->c.im);
-    fp_condsub2p_8x1w(&out->c.im, &out->c.im);
+    // The following theta square consumes this carried <8p image directly.
 }
 
 // INPUT  P*, Q*, A : already-packed four-lane Jacobian ADDComponents operands.
@@ -1145,11 +1156,7 @@ gluing_eval_special_2x(theta_point_2x52_t *out,
         out->c.im.limb[i] = VMBLEND(0x33, sum.im.limb[i], diff_aligned.im.limb[i]);
     }
 
-    // H4: [2p] -> [4p] -> [8p]; preserve the [2p] output boundary.
-    fp_condsub4p_8x1w(&out->c.re, &out->c.re);
-    fp_condsub2p_8x1w(&out->c.re, &out->c.re);
-    fp_condsub4p_8x1w(&out->c.im, &out->c.im);
-    fp_condsub2p_8x1w(&out->c.im, &out->c.im);
+    // The following theta square consumes this carried <8p image directly.
 }
 
 // INPUT  P : four product points split into THETA_PRODUCT_4X_* registers.

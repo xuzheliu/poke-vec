@@ -207,8 +207,6 @@ void
 fp4_mont_mul(fp4_t *r, const fp4_t *a, const fp4_t *b);
 
 
-void fp2_add_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
-void fp2_sub_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 /* Main M/S interfaces: carried components <12p; output components <2p.
  * M: |real product|<144p^2, imaginary product<288p^2.
  * S: bias 12p, real product<324p^2, imaginary product<288p^2.
@@ -217,18 +215,22 @@ void fp2_sub_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 void fp2_mul_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 void fp2_mul_8x1x1w_2rdc(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 void fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a);
+/* Integer component sums and fixed-bias differences, without reduction.
+ * Inputs are carried and each result must lie in [0,R). Subtract requires
+ * 0<=a-b+kp<R for its stated k. Outputs are carried; exact aliases work.
+ * Packed 4x2/2x4 callers use mp_add8x1w/mp_subadd8x1w directly. */
 void mp2_add_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 void mp2_subadd2p_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 void mp2_subadd4p_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 
-void fp2_add_4x2x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
-void fp2_sub_4x2x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
 void fp2_mul_4x2x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
 void fp2_mul_4x2x1w_1rdc(fp8_t *r, const fp8_t *a, const fp8_t *b);
 void fp2_sqr_4x2x1w(fp8_t *r, const fp8_t *a);
 
-void fp2_add_2x4x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
-void fp2_sub_2x4x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
+/* Carried components <12p for multiply and square: component products
+ * are <144p^2<pR and each REDC returns <2p. Output is the integer
+ * re=REDC(ac)-REDC(bd)+2p, im=REDC(ad)+REDC(bc), both <4p, carried
+ * with zero inactive lanes. No conditional subtraction; exact aliases work. */
 void fp2_mul_2x4x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
 void fp2_sqr_2x4x1w(fp8_t *r, const fp8_t *a);
 

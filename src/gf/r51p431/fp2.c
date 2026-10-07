@@ -3,22 +3,6 @@
 
 // 8x1x1 way fp2 add/sub/mul/sqr
 void
-fp2_add_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
-{
-    mp_add8x1w(&r->re, &a->re, &b->re);
-    mp_add8x1w(&r->im, &a->im, &b->im);
-    fp_condsub_8x1w(&r->re, &r->re, P51_X2);
-    fp_condsub_8x1w(&r->im, &r->im, P51_X2);
-}
-void
-fp2_sub_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
-{
-    mp_subadd8x1w(&r->re, &a->re, &b->re, P51_X2);
-    mp_subadd8x1w(&r->im, &a->im, &b->im, P51_X2);
-    fp_condsub_8x1w(&r->re, &r->re, P51_X2);
-    fp_condsub_8x1w(&r->im, &r->im, P51_X2);
-}
-void
 mp2_add_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
 {
     mp_add8x1w(&r->re, &a->re, &b->re);
@@ -569,8 +553,8 @@ void fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a)
 {
     fp8_t t0, t1, twice_re;
 
-    /* Inputs <8p. Both numerators are <144p^2 < pR, so REDC
-     * returns <2p directly. Prepare real factors before an aliased write. */
+    /* Inputs <12p: (a+b)(a-b+12p)<324p^2 and 2ab<288p^2.
+     * Both fit pR, so REDC returns <2p. Prepare factors before an aliased write. */
     mp_add8x1w(&t0, &a->re, &a->im);
     mp_subadd8x1w(&t1, &a->re, &a->im, P51_X12);
     mp_add8x1w(&twice_re, &a->re, &a->re);
@@ -588,26 +572,7 @@ void fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a)
 // a1|a0 -> a1|a1
 
 
-void
-fp2_add_4x2x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
-{
-    mp_add8x1w(r, a, b);
-    fp_condsub_8x1w(r, r, P51_X2);
-}
 
-void
-fp2_sub_4x2x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
-{
-    if (r == b) {
-        fp8_t b_copy = *b;
-        mp_subadd8x1w(r, a, &b_copy, P51_X2);
-        fp_condsub_8x1w(r, r, P51_X2);
-        return;
-    }
-
-    mp_subadd8x1w(r, a, b, P51_X2);
-    fp_condsub_8x1w(r, r, P51_X2);
-}
 
 // a = a1|a0|a3|a2....., b = b1|b0|....
 void
@@ -939,8 +904,9 @@ fp2_sqr_4x2x1w(fp8_t *r, const fp8_t *x)
 {
     /* x=a+bi: x^2=(a+b)(a-b)+2ab*i.
      * In low-to-high lane order, multiply the factors t0=(a+b,2a),
-     * t1=(a-b+8p,b). The bias preserves the value modulo p.
-     * Carry the factors and form 2ab before Montgomery reduction. */
+     * t1=(a-b+12p,b). Inputs <12p give real numerator <324p^2
+     * and imaginary numerator <288p^2, both below pR. Carry the
+     * factors and form 2ab before Montgomery reduction. */
 
     fp8_t aa, bb, t0, t1, t2;
 
@@ -972,116 +938,59 @@ fp2_sqr_4x2x1w(fp8_t *r, const fp8_t *x)
 // Layout per limb: lane0=re0, lane2=im0, lane4=re1, lane6=im1; odd lanes are zero.
 #define FP2_2X4X1W_IM_MASK 0x44
 
-void
-fp2_add_2x4x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
-{
-    /* Active 2x4x1 lanes are independent field elements, so fp2 add is packed fp add. */
-    mp_add8x1w(r, a, b);
-    fp_condsub_8x1w(r, r, P51_X2);
-}
 
-void
-fp2_sub_2x4x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
-{
-    if (r == b) {
-        fp8_t b_copy = *b;
-        mp_subadd8x1w(r, a, &b_copy, P51_X2);
-        fp_condsub_8x1w(r, r, P51_X2);
-        return;
-    }
-
-    mp_subadd8x1w(r, a, b, P51_X2);
-    fp_condsub_8x1w(r, r, P51_X2);
-}
 
 // Inputs are lane-packed as lane0=re0, lane2=im0, lane4=re1, lane6=im1.
-/* AVXSIKE mixed finish: real lanes subtract, imaginary lanes add, modulo 2p.
- * Inputs/output are <2p in lanes 0,2,4,6; odd lanes remain zero. */
+/* Component REDCs are <2p. Active real lanes return a-b+2p; imaginary
+ * lanes return a+b. Outputs are carried and <4p; odd lanes stay zero. */
 static void
-fp_mixaddsub_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
+mp_mixaddsub_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
 {
-    __m512i t[FP51_LIMBS], smask;
+    __m512i t[FP51_LIMBS];
     const __m512i mask = VSET1(FP51_MASK);
 
+    /* 0x11 selects the two real components; 0x44 selects imaginary. */
     t[0] = VSUB(a->limb[0], b->limb[0]);
     t[0] = VMADD(t[0], FP2_2X4X1W_IM_MASK, a->limb[0], b->limb[0]);
-    t[0] = VMSUB(t[0], FP2_2X4X1W_IM_MASK, t[0], VSET1(P51_X2[0]));
+    t[0] = VMADD(t[0], 0x11, t[0], VSET1(P51_X2[0]));
     t[1] = VSUB(a->limb[1], b->limb[1]);
     t[1] = VMADD(t[1], FP2_2X4X1W_IM_MASK, a->limb[1], b->limb[1]);
-    t[1] = VMSUB(t[1], FP2_2X4X1W_IM_MASK, t[1], VSET1(P51_X2[1]));
+    t[1] = VMADD(t[1], 0x11, t[1], VSET1(P51_X2[1]));
     t[2] = VSUB(a->limb[2], b->limb[2]);
     t[2] = VMADD(t[2], FP2_2X4X1W_IM_MASK, a->limb[2], b->limb[2]);
-    t[2] = VMSUB(t[2], FP2_2X4X1W_IM_MASK, t[2], VSET1(P51_X2[2]));
+    t[2] = VMADD(t[2], 0x11, t[2], VSET1(P51_X2[2]));
     t[3] = VSUB(a->limb[3], b->limb[3]);
     t[3] = VMADD(t[3], FP2_2X4X1W_IM_MASK, a->limb[3], b->limb[3]);
-    t[3] = VMSUB(t[3], FP2_2X4X1W_IM_MASK, t[3], VSET1(P51_X2[3]));
+    t[3] = VMADD(t[3], 0x11, t[3], VSET1(P51_X2[3]));
     t[4] = VSUB(a->limb[4], b->limb[4]);
     t[4] = VMADD(t[4], FP2_2X4X1W_IM_MASK, a->limb[4], b->limb[4]);
-    t[4] = VMSUB(t[4], FP2_2X4X1W_IM_MASK, t[4], VSET1(P51_X2[4]));
+    t[4] = VMADD(t[4], 0x11, t[4], VSET1(P51_X2[4]));
     t[5] = VSUB(a->limb[5], b->limb[5]);
     t[5] = VMADD(t[5], FP2_2X4X1W_IM_MASK, a->limb[5], b->limb[5]);
-    t[5] = VMSUB(t[5], FP2_2X4X1W_IM_MASK, t[5], VSET1(P51_X2[5]));
+    t[5] = VMADD(t[5], 0x11, t[5], VSET1(P51_X2[5]));
     t[6] = VSUB(a->limb[6], b->limb[6]);
     t[6] = VMADD(t[6], FP2_2X4X1W_IM_MASK, a->limb[6], b->limb[6]);
-    t[6] = VMSUB(t[6], FP2_2X4X1W_IM_MASK, t[6], VSET1(P51_X2[6]));
+    t[6] = VMADD(t[6], 0x11, t[6], VSET1(P51_X2[6]));
     t[7] = VSUB(a->limb[7], b->limb[7]);
     t[7] = VMADD(t[7], FP2_2X4X1W_IM_MASK, a->limb[7], b->limb[7]);
-    t[7] = VMSUB(t[7], FP2_2X4X1W_IM_MASK, t[7], VSET1(P51_X2[7]));
+    t[7] = VMADD(t[7], 0x11, t[7], VSET1(P51_X2[7]));
     t[8] = VSUB(a->limb[8], b->limb[8]);
     t[8] = VMADD(t[8], FP2_2X4X1W_IM_MASK, a->limb[8], b->limb[8]);
-    t[8] = VMSUB(t[8], FP2_2X4X1W_IM_MASK, t[8], VSET1(P51_X2[8]));
-    /* Carry before testing the sign, including near-zero differences. */
-    t[1] = VADD(t[1], VSRA(t[0], FP51_RADIX));
-    t[0] = VAND(t[0], mask);
-    t[2] = VADD(t[2], VSRA(t[1], FP51_RADIX));
-    t[1] = VAND(t[1], mask);
-    t[3] = VADD(t[3], VSRA(t[2], FP51_RADIX));
-    t[2] = VAND(t[2], mask);
-    t[4] = VADD(t[4], VSRA(t[3], FP51_RADIX));
-    t[3] = VAND(t[3], mask);
-    t[5] = VADD(t[5], VSRA(t[4], FP51_RADIX));
-    t[4] = VAND(t[4], mask);
-    t[6] = VADD(t[6], VSRA(t[5], FP51_RADIX));
-    t[5] = VAND(t[5], mask);
-    t[7] = VADD(t[7], VSRA(t[6], FP51_RADIX));
-    t[6] = VAND(t[6], mask);
-    t[8] = VADD(t[8], VSRA(t[7], FP51_RADIX));
-    t[7] = VAND(t[7], mask);
-    smask = VSRA(t[FP51_LIMBS - 1], 63);
-    t[0] = VADD(t[0], VAND(VSET1(P51_X2[0]), smask));
-    t[1] = VADD(t[1], VAND(VSET1(P51_X2[1]), smask));
-    t[2] = VADD(t[2], VAND(VSET1(P51_X2[2]), smask));
-    t[3] = VADD(t[3], VAND(VSET1(P51_X2[3]), smask));
-    t[4] = VADD(t[4], VAND(VSET1(P51_X2[4]), smask));
-    t[5] = VADD(t[5], VAND(VSET1(P51_X2[5]), smask));
-    t[6] = VADD(t[6], VAND(VSET1(P51_X2[6]), smask));
-    t[7] = VADD(t[7], VAND(VSET1(P51_X2[7]), smask));
-    t[8] = VADD(t[8], VAND(VSET1(P51_X2[8]), smask));
-    t[1] = VADD(t[1], VSRA(t[0], FP51_RADIX));
-    t[0] = VAND(t[0], mask);
-    t[2] = VADD(t[2], VSRA(t[1], FP51_RADIX));
-    t[1] = VAND(t[1], mask);
-    t[3] = VADD(t[3], VSRA(t[2], FP51_RADIX));
-    t[2] = VAND(t[2], mask);
-    t[4] = VADD(t[4], VSRA(t[3], FP51_RADIX));
-    t[3] = VAND(t[3], mask);
-    t[5] = VADD(t[5], VSRA(t[4], FP51_RADIX));
-    t[4] = VAND(t[4], mask);
-    t[6] = VADD(t[6], VSRA(t[5], FP51_RADIX));
-    t[5] = VAND(t[5], mask);
-    t[7] = VADD(t[7], VSRA(t[6], FP51_RADIX));
-    t[6] = VAND(t[6], mask);
-    t[8] = VADD(t[8], VSRA(t[7], FP51_RADIX));
-    t[7] = VAND(t[7], mask);
-    r->limb[0] = t[0];
-    r->limb[1] = t[1];
-    r->limb[2] = t[2];
-    r->limb[3] = t[3];
-    r->limb[4] = t[4];
-    r->limb[5] = t[5];
-    r->limb[6] = t[6];
-    r->limb[7] = t[7];
-    r->limb[8] = t[8];
+    t[8] = VMADD(t[8], 0x11, t[8], VSET1(P51_X2[8]));
+
+    t[1] = VADD(t[1], VSRA(t[0], FP51_RADIX));  t[0] = VAND(t[0], mask);
+    t[2] = VADD(t[2], VSRA(t[1], FP51_RADIX));  t[1] = VAND(t[1], mask);
+    t[3] = VADD(t[3], VSRA(t[2], FP51_RADIX));  t[2] = VAND(t[2], mask);
+    t[4] = VADD(t[4], VSRA(t[3], FP51_RADIX));  t[3] = VAND(t[3], mask);
+    t[5] = VADD(t[5], VSRA(t[4], FP51_RADIX));  t[4] = VAND(t[4], mask);
+    t[6] = VADD(t[6], VSRA(t[5], FP51_RADIX));  t[5] = VAND(t[5], mask);
+    t[7] = VADD(t[7], VSRA(t[6], FP51_RADIX));  t[6] = VAND(t[6], mask);
+    t[8] = VADD(t[8], VSRA(t[7], FP51_RADIX));  t[7] = VAND(t[7], mask);
+    t[8] = VAND(t[8], mask);
+
+    r->limb[0] = t[0];  r->limb[1] = t[1];  r->limb[2] = t[2];
+    r->limb[3] = t[3];  r->limb[4] = t[4];  r->limb[5] = t[5];
+    r->limb[6] = t[6];  r->limb[7] = t[7];  r->limb[8] = t[8];
 }
 
 void
@@ -1119,7 +1028,7 @@ fp2_mul_2x4x1w(fp8_t *r, const fp8_t *x, const fp8_t *y)
     t2.limb[6] = VZPERM(0x55, t0.limb[6], 0xFA);  t2.limb[7] = VZPERM(0x55, t0.limb[7], 0xFA);
     t2.limb[8] = VZPERM(0x55, t0.limb[8], 0xFA);
 
-    fp_mixaddsub_8x1w(r, &t1, &t2);
+    mp_mixaddsub_8x1w(r, &t1, &t2);
 }
 
 void
@@ -1157,7 +1066,7 @@ fp2_sqr_2x4x1w(fp8_t *r, const fp8_t *x)
     t2.limb[6] = VZPERM(0x55, t0.limb[6], 0xFA);  t2.limb[7] = VZPERM(0x55, t0.limb[7], 0xFA);
     t2.limb[8] = VZPERM(0x55, t0.limb[8], 0xFA);
 
-    fp_mixaddsub_8x1w(r, &t1, &t2);
+    mp_mixaddsub_8x1w(r, &t1, &t2);
 }
 
 #undef FP2_2X4X1W_IM_MASK

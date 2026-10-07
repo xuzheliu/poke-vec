@@ -477,7 +477,7 @@ basis_pair_for_xdbmul2(ec_point_51t P_norm[2],
         ec64to51(&PmQ_norm[lane], &basis[lane]->PmQ);
         mp_64to51(&A_affine[lane].re, &curve->A.re);
         mp_64to51(&A_affine[lane].im, &curve->A.im);
-        fp2_vec_normalize(&A_affine[lane]);
+        /* Domain conversion already returns carried components below p. */
     }
     return affinize_xz_points51(points, 8);
 }

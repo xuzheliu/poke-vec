@@ -237,6 +237,17 @@ fp8_52_is_lt_np_local(const fp8_52 *a, int n)
 static int
 check_vfp2_lt8p_local(const char *label, const vfp2_t *a)
 {
+    for (int limb = 0; limb < FP52_LIMBS; limb++) {
+        uint64_t re[8], im[8];
+        memcpy(re, &a->re.limb[limb], sizeof(re));
+        memcpy(im, &a->im.limb[limb], sizeof(im));
+        for (int lane = 0; lane < 8; lane++) {
+            if (((re[lane] | im[lane]) & ~FP52_MASK) != 0) {
+                printf("%s has an uncarried limb\n", label);
+                return 0;
+            }
+        }
+    }
     if (!fp8_52_is_lt_np_local(&a->re, 8) || !fp8_52_is_lt_np_local(&a->im, 8)) {
         printf("%s is not reduced below 8p\n", label);
         return 0;
@@ -1218,6 +1229,31 @@ bench_gluing_eval_components_2x(const fp8_52 *U,
     return (uint64_t)(cpucycles() - start);
 }
 
+/* Exercise the actual S8 consumer before scalar exports normalize the image. */
+static int
+check_gluing_consumer(const theta_point_2x52_t *image, const vfp2_t *frame)
+{
+    theta_point_2x52_t raw = *image, narrow = *image, I;
+    theta_point_t got[2], want[2];
+
+    if (!check_vfp2_lt8p_local("gluing raw image", &image->c)) {
+        return 0;
+    }
+    I.c = *frame;
+    fp_condsub4p_8x1w(&narrow.c.re, &narrow.c.re);
+    fp_condsub2p_8x1w(&narrow.c.re, &narrow.c.re);
+    fp_condsub4p_8x1w(&narrow.c.im, &narrow.c.im);
+    fp_condsub2p_8x1w(&narrow.c.im, &narrow.c.im);
+    generic_eval_2x(&raw, &raw, &I);
+    generic_eval_2x(&narrow, &narrow, &I);
+    if (!check_vfp2_lt8p_local("gluing square consumer", &raw.c)) {
+        return 0;
+    }
+    unpack_2x(got, &raw);
+    unpack_2x(want, &narrow);
+    return compare_theta_pair(got, want);
+}
+
 static int
 check_gluing_eval_components_2x(void)
 {
@@ -1253,6 +1289,9 @@ check_gluing_eval_components_2x(void)
         pack_change_matrix_2x(packed_N, &phi);
         pack_yyxx_2x(&yyxx, yy, xx);
         gluing_eval_components_2x(&packed_out, &U, &V, &W, &yyxx, packed_N);
+        if (!check_gluing_consumer(&packed_out, &yyxx)) {
+            return 0;
+        }
         unpack_2x(got, &packed_out);
 
         if (!compare_theta_pair(got, want)) {
@@ -1675,6 +1714,9 @@ hd_gluing_correctness(void)
         pack_product_point_2x(packed_special_T, special_T);
         pack_theta_point_2x(&packed_I2, special_I);
         gluing_eval_special_2x(&packed_special_out2, packed_special_T, &packed_I2, packed_N2);
+        if (!check_gluing_consumer(&packed_special_out2, &packed_I2.c)) {
+            return 1;
+        }
         unpack_2x(special_got, &packed_special_out2);
         if (!compare_theta_pair(special_got, special_want)) {
             printf("gluing_eval_special_2x round=%d zero_idx=%d\n", round, phi.zero_idx);

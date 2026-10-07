@@ -1197,19 +1197,22 @@ recover_y_from_p_and_pmQ_2x4x1w(fp8_t *yQ,
                            0, 0, 0, ONE_51[i]);
     }
 
-    mp_add8x1w(&v2, xQ, xP);      // v2 = xQ + xP [4p], feeds next linear sum
-    mp_subadd8x1w(&v3, xQ, xP, P51_X2);    // v3 = xQ - xP [4p], consumed by sqr
-    fp2_sqr_2x4x1w(&v3, &v3);             // v3 = (xQ - xP)^2
-    fp2_mul_2x4x1w(&v3, &v3, xPmQ);       // v3 = x(P-Q)*(xQ - xP)^2
+    mp_add8x1w(&v2, xQ, xP);                  // xQ+xP <4p.
+    mp_subadd8x1w(&v3, xQ, xP, P51_X2);     // xQ-xP+2p <4p.
+    fp2_sqr_2x4x1w(&v3, &v3);               // Raw square <4p.
+    fp2_mul_2x4x1w(&v3, &v3, xPmQ);         // Raw product <4p; 4p-by-2p factors.
 
-    fp2_add_2x4x1w(&v1, A, A);            // v1 = 2A [2p], reused below
-    mp_add8x1w(&v2, &v2, &v1);    // v2 = xQ + xP + 2A [6p], consumed by direct REDC mul
-    fp2_mul_2x4x1w(&v4, xP, xQ);          // v4 = xP*xQ
-    mp_add8x1w(&v4, &v4, &one);   // v4 = xP*xQ + 1 [3p], consumed by mul
-    fp2_mul_2x4x1w(&v2, &v2, &v4);        // v2 = (xQ + xP + 2A)*(xP*xQ + 1)
-    mp_subadd8x1w(&v2, &v2, &v1, P51_X2);  // v2 = v2 - 2A [4p], feeds final subtraction
-    mp_subadd8x1w(yQ, &v3, &v2, P51_X4);   // yQ = raw numerator [6p], consumed by direct REDC mul
-    fp2_mul_2x4x1w(yQ, yQ, inv_2yP);      // yQ = raw/(2*yP)
+    mp_add8x1w(&v1, A, A);                   // 2A <4p, reused in the difference.
+    mp_add8x1w(&v2, &v2, &v1);              // xQ+xP+2A <8p.
+    fp2_mul_2x4x1w(&v4, xP, xQ);
+    /* Raw v4<4p; adding one gives <5p, accepted by the next 8p-by-5p product. */
+    mp_add8x1w(&v4, &v4, &one);             // xP*xQ+1 <5p.
+    fp2_mul_2x4x1w(&v2, &v2, &v4);          // Raw product <4p; 40p^2 < pR.
+    mp_subadd8x1w(&v2, &v2, &v1, P51_X4); // v2-2A+4p <8p.
+    mp_subadd8x1w(&v2, &v3, &v2, P51_X8);  // Numerator <12p.
+    fp2_mul_2x4x1w(yQ, &v2, inv_2yP);        // 12p-by-2p factors; raw result <4p.
+    /* The affine output joins curve coordinates with the public 2p bound. */
+    fp_condsub_8x1w(yQ, yQ, P51_X2);
 }
 
 // -----------------------------------------------------------------------------
@@ -2913,7 +2916,7 @@ static void fp2premix_8x1x1w(vfp2_t *r, vfp2_t *s, const vfp2_t *a, const vfp2_t
 // INPUT  a = < D | C | B | A >               all in [0, 2p)
 //        b = < H | G | F | E >               all in [0, 2p)
 // OUTPUT r = < D | C | F-E | 2B+A >          all in [0, 2p)
-static void fppostmix_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
+static inline __attribute__((always_inline)) void fppostmix_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b, int wide)
 {
   __m512i smask;
   const __m512i fp51_mask = VSET1(FP51_MASK);
@@ -2928,7 +2931,7 @@ static void fppostmix_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
     r->limb[i] = VMBLEND(0x11, r->limb[i], t);
   }
 
-  // Normalize the mixed postmix output with three carry-propagation passes.
+  // Each conditional correction is followed by the final carry pass.
 
   // r = r - 2p
   for (int i = 0; i < FP51_LIMBS; i++) {
@@ -2951,23 +2954,27 @@ static void fppostmix_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
   // r =  < D  | C  | F-E | 2B+A >
   //        2p | 2p | 2p  | 4p
 
-  // r = r - 2p
-  for (int i = 0; i < FP51_LIMBS; i++) {
-    r->limb[i] = VSUB(r->limb[i], VSET1(P51_X2[i]));
-  }
+  /* The imaginary postmix is <4p before the first correction; only
+   * the real component (wide=1) can still require a second subtraction. */
+  if (wide) {
+    // r = r - 2p
+    for (int i = 0; i < FP51_LIMBS; i++) {
+      r->limb[i] = VSUB(r->limb[i], VSET1(P51_X2[i]));
+    }
 
-  // carry propagation
-  for (int i = 0; i < FP51_LIMBS - 1; i++) {
-    r->limb[i + 1] = VADD(r->limb[i + 1], VSRA(r->limb[i], FP51_RADIX));
-    r->limb[i] = VAND(r->limb[i], fp51_mask);
-  }
+    // carry propagation
+    for (int i = 0; i < FP51_LIMBS - 1; i++) {
+      r->limb[i + 1] = VADD(r->limb[i + 1], VSRA(r->limb[i], FP51_RADIX));
+      r->limb[i] = VAND(r->limb[i], fp51_mask);
+    }
 
-  // if r is non-negative, smask = all-0
-  // if r is     negative, smask = all-1
-  smask = VSRA(r->limb[FP51_LIMBS - 1], 63);
-  // r = r + (2p & smask)
-  for (int i = 0; i < FP51_LIMBS; i++) {
-    r->limb[i] = VADD(r->limb[i], VAND(VSET1(P51_X2[i]), smask));
+    // if r is non-negative, smask = all-0
+    // if r is     negative, smask = all-1
+    smask = VSRA(r->limb[FP51_LIMBS - 1], 63);
+    // r = r + (2p & smask)
+    for (int i = 0; i < FP51_LIMBS; i++) {
+      r->limb[i] = VADD(r->limb[i], VAND(VSET1(P51_X2[i]), smask));
+    }
   }
   // r =  < D  | C  | F-E | 2B+A >
   //        2p | 2p | 2p  | 2p
@@ -2981,8 +2988,10 @@ static void fppostmix_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
 
 static void fp2postmix_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
 {
-  fppostmix_8x1w(&r->re, &a->re, &b->re);
-  fppostmix_8x1w(&r->im, &a->im, &b->im);
+  /* B.im<(1+32/(R/p))p, A.im<(1+8/(R/p))p: 2B.im+A.im<4p.
+   * The other imaginary lanes are already <4p; real lanes can reach 6p. */
+  fppostmix_8x1w(&r->re, &a->re, &b->re, 1);
+  fppostmix_8x1w(&r->im, &a->im, &b->im, 0);
 }
 
 // Here we use the algorithm presented in [HEY20] and try to keep our implementation

@@ -55,7 +55,9 @@ static void CDBL2CADD_2x4x1x1w(vfp2_t *sq1, vfp2_t *F,
     right.im.limb[i + 1] = VADD(right.im.limb[i + 1], VSRA(right.im.limb[i], FP51_RADIX));
     right.re.limb[i] = VAND(right.re.limb[i], mask); right.im.limb[i] = VAND(right.im.limb[i], mask);
   }
-  fp2_mul_8x1x1w(&c, &left, &right);             // pair products <2p
+  fp2_mul_8x1x1w(&c, &left, &right);             // pair products <3p
+  /* The following Hadamard uses +2p differences of these products. */
+  fp_condsub_8x1w(&c.im, &c.im, P51_X2);
 
   /* h = [r+,r-,s+,s-], with differences biased by 2p; all slots <4p.
    * One carry pass handles both the sums and the differences. */
@@ -77,7 +79,10 @@ static void CDBL2CADD_2x4x1x1w(vfp2_t *sq1, vfp2_t *F,
     sq0_in.re.limb[i] = _mm512_permutex2var_epi64(left.re.limb[i], idx0, h.re.limb[i]);
     sq0_in.im.limb[i] = _mm512_permutex2var_epi64(left.im.limb[i], idx0, h.im.limb[i]);
   }                                              // [r+,s+,a,b]
-  fp2_sqr4p_8x1x1w(&sq0, &sq0_in);                 // [N1,NT,a^2,b^2] <2p
+  fp2_sqr4p_8x1x1w(&sq0, &sq0_in);                 // [N1,NT,a^2,b^2] <3p
+  /* The sigma/epsilon Hadamard below uses a +2p difference of these squares. */
+  fp_condsub_8x1w(&sq0.re, &sq0.re, P51_X2);
+  fp_condsub_8x1w(&sq0.im, &sq0.im, P51_X2);
 
   /* u = [N1,NT,sigma,eps]. Preserve the addition numerators while forming
    * sigma=a^2+b^2 and eps=a^2-b^2+2p in lanes 1:0 and 5:4. */
@@ -99,7 +104,10 @@ static void CDBL2CADD_2x4x1x1w(vfp2_t *sq1, vfp2_t *F,
     sq1_in.re.limb[i] = _mm512_permutex2var_epi64(u.re.limb[i], idx1, h.re.limb[i]);
     sq1_in.im.limb[i] = _mm512_permutex2var_epi64(u.im.limb[i], idx1, h.im.limb[i]);
   }                                              // [r-,s-,sigma,eps] <4p
-  fp2_sqr4p_8x1x1w(sq1, &sq1_in);                  // [D1,DT,sigma^2,eps^2] <2p
+  fp2_sqr4p_8x1x1w(sq1, &sq1_in);                  // [D1,DT,sigma^2,eps^2] <3p
+  /* D1/DT feed the next loop; sigma^2/eps^2 feed the +2p postmix difference. */
+  fp_condsub_8x1w(&sq1->re, &sq1->re, P51_X2);
+  fp_condsub_8x1w(&sq1->im, &sq1->im, P51_X2);
 
   for (int i = 0; i < FP51_LIMBS; i++) {
     final_l.re.limb[i] = VMMOV(left_base[bit].re.limb[i], 0x22, u.re.limb[i]);
@@ -107,7 +115,9 @@ static void CDBL2CADD_2x4x1x1w(vfp2_t *sq1, vfp2_t *F,
     final_r.re.limb[i] = _mm512_permutex2var_epi64(u.re.limb[i], idxm, sq1->re.limb[i]);
     final_r.im.limb[i] = _mm512_permutex2var_epi64(u.im.limb[i], idxm, sq1->im.limb[i]);
   }                                              // [invP,invD,sigma,A] * [N1,NT,eps,eps^2]
-  fp2_mul_8x1x1w(F, &final_l, &final_r);          // [X1,XT,sigma*eps,A*eps^2] <2p
+  /* X1/XT and A*eps^2 are 2p x 2p products, hence <2p. Only
+   * sigma*eps (4p x 4p) can reach 3p; postmix contracts that slot. */
+  fp2_mul_8x1x1w(F, &final_l, &final_r);
 }
 
 static void cubical_postmix_8x1w(vfp2_t *state_l_next, vfp2_t *state_r_next,
@@ -118,8 +128,8 @@ static void cubical_postmix_8x1w(vfp2_t *state_l_next, vfp2_t *state_r_next,
   const __m512i idxq = VSET(4, 12, 4, 12, 0, 8, 0, 8);
   const __m512i idxr = VSET(15, 7, 14, 6, 11, 3, 10, 2);
 
-  /* X=sigma^2-eps^2+2p <4p and Z=2*(sigma*eps)+A*eps^2 <6p,
-   * with each product reduced to <2p. Keep the 4*cDBL representative. */
+  /* X=sigma^2-eps^2+2p <4p and Z=2*(sigma*eps)+A*eps^2 <8p.
+   * The addition coordinates are already <2p. Keep the 4*cDBL representative. */
   for (int i = 0; i < FP51_LIMBS; i++) {
     __m512i pr = _mm512_permutex2var_epi64(sq1->re.limb[i], idxp, F->re.limb[i]);
     __m512i pi = _mm512_permutex2var_epi64(sq1->im.limb[i], idxp, F->im.limb[i]);
@@ -140,7 +150,7 @@ static void cubical_postmix_8x1w(vfp2_t *state_l_next, vfp2_t *state_r_next,
     state_l_next->re.limb[i] = VAND(state_l_next->re.limb[i], mask);
     state_l_next->im.limb[i] = VAND(state_l_next->im.limb[i], mask);
   }
-  /* Contract both coordinates to <2p before the next round. */
+  /* X<4p and Z<8p: 4p then 2p restores the next round's +2p biases. */
   fp_condsub_8x1w(&state_l_next->re, &state_l_next->re, P51_X4);
   fp_condsub_8x1w(&state_l_next->re, &state_l_next->re, P51_X2);
   fp_condsub_8x1w(&state_l_next->im, &state_l_next->im, P51_X4);

@@ -2883,12 +2883,10 @@ main(int argc, char **argv)
 #define xdbmul_bench_clear_tail_bits xdbmul_bench_xdbmul_bench_clear_tail_bits
 #define xdbmul_bench_ec_point_52_cswap_bit xdbmul_bench_xdbmul_bench_ec_point_52_cswap_bit
 #define xdbmul_bench_ec_point_52_has_zero_coordinate xdbmul_bench_xdbmul_bench_ec_point_52_has_zero_coordinate
-#define xdbmul_bench_ec_point_52_normalize_boundary xdbmul_bench_xdbmul_bench_ec_point_52_normalize_boundary
 #define xdbmul_bench_ec_point_52_select_bit xdbmul_bench_xdbmul_bench_ec_point_52_select_bit
 #define xdbmul_bench_ec_point_52_set_infty xdbmul_bench_xdbmul_bench_ec_point_52_set_infty
 #define xdbmul_bench_fp2_52_cswap_bit xdbmul_bench_xdbmul_bench_fp2_52_cswap_bit
 #define xdbmul_bench_fp2_52_is_zero_raw xdbmul_bench_xdbmul_bench_fp2_52_is_zero_raw
-#define xdbmul_bench_fp2_52_normalize_boundary xdbmul_bench_xdbmul_bench_fp2_52_normalize_boundary
 #define xdbmul_bench_pair_sumdiff_4x2w xdbmul_bench_xdbmul_bench_pair_sumdiff_4x2w
 #define xdbmul_bench_recode_one xdbmul_bench_xdbmul_bench_recode_one
 #define xdbmul_bench_select_kbits1 xdbmul_bench_xdbmul_bench_select_kbits1
@@ -3222,6 +3220,103 @@ check_case(const xdbmul_vector_input_t *in, const xdbmul_bench_case_t *bench_cas
         }
     }
 
+    /* The private comparison schedules accept carried noncanonical inputs.
+     * Exercise input+p and exact output/P aliasing before entering the timer. */
+    if (bench_case->run == run_xdbmul1 || bench_case->run == run_xdbmul2) {
+        ec_point_52t zero_diff = in->PmQ52[0], rejected;
+        memcpy(zero_diff.Z.re, P52, sizeof(zero_diff.Z.re));
+        memset(zero_diff.Z.im, 0, sizeof(zero_diff.Z.im));
+        if (xdbmul_bench_1x_4x2x1w(&rejected, &in->P52[0], in->k[0],
+                                    &in->Q52[0], in->l[0], &zero_diff, 1,
+                                    &in->A24plus[0], &in->C24[0])) {
+            printf("correctness: noncanonical zero accepted case=%s\n", bench_case->name);
+            return 0;
+        }
+        {
+            ec_point_52t opposite[2], difference[2], output[2];
+            const unsigned one_bit[2] = {1, 1}, two_bits[2] = {2, 2};
+            ec_point_t twice;
+
+            /* Q=-P has the same x-coordinate and P-Q=2P. The initial
+             * xADD then produces infinity, which must be rejected directly. */
+            for (int lane = 0; lane < 2; lane++) {
+                opposite[lane] = in->P52[lane];
+                ec_dbl(&twice, &in->curve, &in->P[lane]);
+                ec64to52(&difference[lane], &twice);
+            }
+            if (xdbmul_bench_1x_4x2x1w(&output[0], &in->P52[0], in->k[0],
+                                        &opposite[0], in->l[0], &difference[0], 2,
+                                        &in->A24plus[0], &in->C24[0]) ||
+                xdbmul_bench_2x_4x2x1w(output, in->P52, in->k, opposite, in->l,
+                                        difference, two_bits, in->A24plus, in->C24)) {
+                printf("correctness: zero xADD output accepted case=%s\n", bench_case->name);
+                return 0;
+            }
+            difference[0] = zero_diff;
+            if (xdbmul_bench_2x_4x2x1w(output, in->P52, in->k, in->Q52, in->l,
+                                        difference, one_bit, in->A24plus, in->C24)) {
+                printf("correctness: 2x noncanonical zero accepted case=%s\n", bench_case->name);
+                return 0;
+            }
+        }
+        for (int alias = 0; alias < 2; alias++) {
+            xdbmul_vector_input_t lifted = *in;
+            ec_point_52t output[8] = {0};
+            ec_point_52t *result = alias ? lifted.P52 : output;
+            const uint64_t mask = (UINT64_C(1) << 52) - 1;
+
+            for (unsigned lane = 0; lane < bench_case->lanes; lane++) {
+                uint64_t *parts[] = {
+                    lifted.P52[lane].X.re, lifted.P52[lane].X.im,
+                    lifted.P52[lane].Z.re, lifted.P52[lane].Z.im,
+                    lifted.Q52[lane].X.re, lifted.Q52[lane].X.im,
+                    lifted.Q52[lane].Z.re, lifted.Q52[lane].Z.im,
+                    lifted.PmQ52[lane].X.re, lifted.PmQ52[lane].X.im,
+                    lifted.PmQ52[lane].Z.re, lifted.PmQ52[lane].Z.im,
+                    lifted.A24plus[lane].re, lifted.A24plus[lane].im,
+                    lifted.C24[lane].re, lifted.C24[lane].im
+                };
+                for (unsigned part = 0; part < sizeof(parts) / sizeof(parts[0]); part++) {
+                    uint64_t carry = 0;
+                    for (int limb = 0; limb < FP52_LIMBS; limb++) {
+                        const uint64_t sum = parts[part][limb] + P52[limb] + carry;
+                        parts[part][limb] = sum & mask;
+                        carry = sum >> 52;
+                    }
+                }
+            }
+            bench_case->run(&lifted, result);
+            for (unsigned lane = 0; lane < bench_case->lanes; lane++) {
+                ec_point_t got, want;
+                const uint64_t *parts[] = { result[lane].X.re, result[lane].X.im,
+                                            result[lane].Z.re, result[lane].Z.im };
+                for (unsigned part = 0; part < 4; part++) {
+                    int limb = FP52_LIMBS - 1;
+                    while (limb > 0 && parts[part][limb] == P52_X2[limb]) limb--;
+                    if (parts[part][limb] >= P52_X2[limb]) {
+                        printf("correctness: range FAIL case=%s lane=%u part=%u alias=%d\n",
+                               bench_case->name, lane, part, alias);
+                        return 0;
+                    }
+                    for (limb = 0; limb < FP52_LIMBS; limb++) {
+                        if (parts[part][limb] > mask) {
+                            printf("correctness: carry FAIL case=%s lane=%u part=%u alias=%d\n",
+                                   bench_case->name, lane, part, alias);
+                            return 0;
+                        }
+                    }
+                }
+                ec52to64(&got, &result[lane]);
+                ec52to64(&want, &vec_out[lane]);
+                if (!cmp_point(&got, &want)) {
+                    printf("correctness: lifted/alias FAIL case=%s lane=%u alias=%d\n",
+                           bench_case->name, lane, alias);
+                    return 0;
+                }
+            }
+        }
+    }
+
     return 1;
 }
 
@@ -3345,30 +3440,17 @@ enum {
     XDBLMUL_BENCH_FP2_LANE3_MASK = 0x03
 };
 
-static void
-xdbmul_bench_fp2_52_normalize_boundary(fp2_52t *a)
-{
-    fp52_normalize_boundary(a->re, a->re);
-    fp52_normalize_boundary(a->im, a->im);
-}
-
-static void
-xdbmul_bench_ec_point_52_normalize_boundary(ec_point_52t *P)
-{
-    xdbmul_bench_fp2_52_normalize_boundary(&P->X);
-    xdbmul_bench_fp2_52_normalize_boundary(&P->Z);
-}
-
 static int
 xdbmul_bench_fp2_52_is_zero_raw(const fp2_52t *a)
 {
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        if (a->re[i] != 0 || a->im[i] != 0) {
-            return 0;
-        }
-    }
+    uint64_t re0 = 0, im0 = 0, rep = 0, imp = 0;
 
-    return 1;
+    /* Carried components below 2p represent zero exactly as 0 or p. */
+    for (int i = 0; i < FP52_LIMBS; i++) {
+        re0 |= a->re[i]; im0 |= a->im[i];
+        rep |= a->re[i] ^ P52[i]; imp |= a->im[i] ^ P52[i];
+    }
+    return (re0 == 0 || rep == 0) && (im0 == 0 || imp == 0);
 }
 
 static int
@@ -4486,7 +4568,6 @@ xdbmul_bench_1x_4x2x1w(ec_point_52t *S,
     DIFF1b = R[2];
     xdbmul_bench_xadd_pair_4x2x1w(&R[2], &T[0], &R[2], &R[1], PmQ,
                                   &R[2], &R[1], PmQ);
-    xdbmul_bench_ec_point_52_normalize_boundary(&R[2]);
     if (xdbmul_bench_ec_point_52_has_zero_coordinate(&R[2])) {
         return 0;
     }
@@ -4586,7 +4667,6 @@ xdbmul_bench_2x_4x2x1w(ec_point_52t S[2],
                                   &R[0][2], &R[0][1], &PmQ[0],
                                   &R[1][2], &R[1][1], &PmQ[1]);
     for (int lane = 0; lane < 2; lane++) {
-        xdbmul_bench_ec_point_52_normalize_boundary(&R[lane][2]);
         if (xdbmul_bench_ec_point_52_has_zero_coordinate(&R[lane][2])) {
             return 0;
         }
@@ -4665,12 +4745,10 @@ xdbmul_bench_2x_4x2x1w(ec_point_52t S[2],
 #undef xdbmul_bench_clear_tail_bits
 #undef xdbmul_bench_ec_point_52_cswap_bit
 #undef xdbmul_bench_ec_point_52_has_zero_coordinate
-#undef xdbmul_bench_ec_point_52_normalize_boundary
 #undef xdbmul_bench_ec_point_52_select_bit
 #undef xdbmul_bench_ec_point_52_set_infty
 #undef xdbmul_bench_fp2_52_cswap_bit
 #undef xdbmul_bench_fp2_52_is_zero_raw
-#undef xdbmul_bench_fp2_52_normalize_boundary
 #undef xdbmul_bench_pair_sumdiff_4x2w
 #undef xdbmul_bench_recode_one
 #undef xdbmul_bench_select_kbits1

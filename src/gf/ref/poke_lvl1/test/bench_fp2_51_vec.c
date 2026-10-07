@@ -137,6 +137,8 @@ main(int argc, char **argv)
     r51_pack_fp2_2x2(&a2, &a51[1], &a51[0]);
     r51_pack_fp2_2x2(&b2, &b51[1], &b51[0]);
 
+    /* Initial values and fixed b4 are <p. Even on P863, inputs <2p
+     * give T<pR and REDC<2p, preserving both dependent chains below. */
     r4 = a4;
     for (int i = 0; i < 1000; i++) {
         fpmul_mont_8x1w(&r4, &r4, &b4);
@@ -328,7 +330,7 @@ main(int argc, char **argv)
 
 
 #if FP51_LIMBS == 17
-    /* Protocol range specializations; every chained result remains <2p. */
+    /* Range-specific squares; S2 remains <2p and S4 remains <3p. */
     r = a;
     for (int i = 0; i < 1000; i++) {
         fp2_sqr2p_8x1x1w(&r, &r);
@@ -377,41 +379,6 @@ main(int argc, char **argv)
     end = (uint64_t)cpucycles();
     print_cycles_fp2("fp2_sqr4p_4x2x1w", end - start, loops, 4, checksum_fp8(&r4));
 
-    r = a;
-    for (int i = 0; i < 1000; i++) {
-        fp2_mullazy_8x1x1w(&r, &r, &b);
-        __asm__ volatile("" : : "m"(r) : "memory");
-    }
-    start = (uint64_t)cpucycles();
-    for (int i = 0; i < loops; i++) {
-        fp2_mullazy_8x1x1w(&r, &r, &b);
-    }
-    end = (uint64_t)cpucycles();
-    print_cycles_fp2("fp2_mullazy_8x1x1w", end - start, loops, 8, checksum_vfp2(&r));
-
-    r4 = a4;
-    for (int i = 0; i < 1000; i++) {
-        fp2_mullazy_4x2x1w(&r4, &r4, &b4);
-        __asm__ volatile("" : : "m"(r4) : "memory");
-    }
-    start = (uint64_t)cpucycles();
-    for (int i = 0; i < loops; i++) {
-        fp2_mullazy_4x2x1w(&r4, &r4, &b4);
-    }
-    end = (uint64_t)cpucycles();
-    print_cycles_fp2("fp2_mullazy_4x2x1w", end - start, loops, 4, checksum_fp8(&r4));
-
-    r2 = a2;
-    for (int i = 0; i < 1000; i++) {
-        fp2_mul2p_2x2x2w(&r2, &r2, &b2);
-        __asm__ volatile("" : : "m"(r2) : "memory");
-    }
-    start = (uint64_t)cpucycles();
-    for (int i = 0; i < loops; i++) {
-        fp2_mul2p_2x2x2w(&r2, &r2, &b2);
-    }
-    end = (uint64_t)cpucycles();
-    print_cycles_fp2("fp2_mul2p_2x2x2w", end - start, loops, 2, checksum_fp4(&r2));
 
 #endif
     return 0;

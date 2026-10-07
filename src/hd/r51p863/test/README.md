@@ -10,18 +10,24 @@ kernels and the following range tests in `boundary-test.c`:
 - 16,384 Fp2 multiplications covering `6p × 2p` inputs and `8p` inputs multiplied
   by every row of the ten splitting matrices, with GMP and alias checks.
 - 32,768 `4p × 4p` inputs for each M8/M4 implementation (including the alternate
-  REDC schedules), checking normalized limbs, output components below `2p`,
-  GMP values, and both output aliases. The first case is `4p-5` in all four
+  REDC schedules), checking normalized limbs, natural main-kernel bounds (`re <2p`, `im <3p`),
+  the comparison kernels' `2p` bounds, GMP values, and both output aliases. The first case is `4p-5` in all four
   components; an exhaustive 11-value edge grid and random inputs near `4p` follow.
 - 64 batches of equivalent inputs lifted by multiples of `p`, exercising
   GenericEval, theta doubling, 2x/4x/8x layouts, and batch sizes 1 through 17.
 - Direct squaring of lazy ProductToTheta-style sums, compared with reduced
   representatives.
 
-The wide square contract depends on the `4p`, `2p`, and `p` corrections inside
-the base-field multiplication kernel. A mutation that removes its `4p`
-correction fails the GMP boundary test. The contract does not authorize general
-Fp2 multiplication of two arbitrary inputs below `8p`.
+The wide-square oracle checks natural output bounds (`re <7p`, `im <6p`),
+GMP values, carried limbs, and exact aliasing. The bound is derived more tightly
+in the GF contract as `1+144/(R/p)` and `1+128/(R/p)` respectively. It does not
+authorize general Fp2 multiplication of two arbitrary inputs below `8p`.
+
+A separate consumer regression exercises 1,024 batches of S8 -> M2,
+M4x4 -> M4, S4 -> M6, and S4 -> S4. It requires intermediates above `2p`,
+compares with explicitly contracted representatives, and verifies that every
+consumer result is carried and below `2p`. Existing complete theta, gluing,
+chain, scalar-oracle, and protocol tests retain their final range checks.
 
 ```sh
 ctest --test-dir build-opt --output-on-failure \
@@ -49,8 +55,8 @@ field tuples, which need not satisfy geometric kernel conditions. Diagnostic
 copies are reduced before equality/zero tests; lazy production values are kept.
 
 On Unix platforms with linker `--wrap` support, the Debug correctness runner
-also injects an invalid initial kernel, a broken inverse frame, and an early
-product codomain. Each child must abort at the corresponding assertion, rather
+also replaces the affine DBLW seeds by order-two points, injects a broken
+inverse frame, and supplies an early product codomain. Each child must abort at the corresponding assertion, rather
 than merely failing the final output check. Fault injection is confined to the
 test executable.
 
@@ -72,8 +78,9 @@ unambiguous gluing frame/factor checks and Algorithm 8.31 checks are installed.
 A deterministic KeyGen failure was found at case 1669 of the Debug sweep.
 The double-scalar multiplication produced an Fp2 imaginary component above `2p`,
 violating the following subtraction's range contract and corrupting the kernel
-before the first isogeny. The corrected Fp2 multiplications pass this case with
-all HD assertions enabled. The test DRBG reproducer is registered in CTest as
+before the first isogeny. The consuming arithmetic boundary must restore the required range before
+its biased subtraction; this regression exercises that requirement with all
+HD assertions enabled. The test DRBG reproducer is registered in CTest as
 `poke-keygen-range.test_poke_lvl5`:
 
 ```sh
@@ -84,3 +91,18 @@ build-p863-debug/src/poke/r51p863/test/poke-keygen-debug-repro_poke_lvl5 1669
 The expected result is `keygen=1`. Case `0` is a passing control.
 The earlier unrecorded random failure cannot be identified with this case solely
 from its common error message.
+
+The product-curve regression checks zero and random inputs, every equivalent
+representative lifted by 0 through `3p`, and exact in-place output. It checks
+carried limbs and the strict `<2p` output bound before scalar normalization,
+then compares the original signed A/C coordinates with scalar formulas. This
+covers the exact `8p` intermediate from negating a zero fourth-power sum.
+
+Gluing regressions check carried raw images below `8p`, then pass them directly
+to in-place generic evaluation and compare with evaluation of contracted copies.
+Scalar gluing oracles still check both ordinary and special images. Splitting
+index checks include equivalent representatives lifted by `p`.
+
+Final product-point writeback also checks every `P + k*p` representative for
+`k = 0..7` against a `<2p` frame, both exact input aliases, carried limbs,
+strict `<2p` outputs, and the scalar point-conversion oracle.

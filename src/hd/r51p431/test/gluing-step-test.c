@@ -376,9 +376,55 @@ fp8_is_lt_np_local(const fp8_t *a, int n)
 static int
 check_vfp2_lt8p_local(const char *label, const vfp2_t *a)
 {
+    for (int limb = 0; limb < FP51_LIMBS; limb++) {
+        uint64_t re[8], im[8];
+        memcpy(re, &a->re.limb[limb], sizeof(re));
+        memcpy(im, &a->im.limb[limb], sizeof(im));
+        for (int lane = 0; lane < 8; lane++) {
+            if (((re[lane] | im[lane]) & ~FP51_MASK) != 0) {
+                printf("%s has an uncarried limb\n", label);
+                return 0;
+            }
+        }
+    }
     if (!fp8_is_lt_np_local(&a->re, 8) || !fp8_is_lt_np_local(&a->im, 8)) {
         printf("%s is not reduced below 8p\n", label);
         return 0;
+    }
+    return 1;
+}
+
+/* The packed XY rows alternate M0j (<3p) and M1j (<2p); ZT stays <2p. */
+static int
+check_change_matrix_range(const vfp2_t N[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS])
+{
+    fp_vec_t a;
+
+    for (int group = 0; group < THETA_MATRIX_4X_ROWS; group++) {
+        for (int col = 0; col < THETA_MATRIX_COLUMNS; col++) {
+            const fp8_t *parts[2] = { &N[group][col].re, &N[group][col].im };
+            for (int part = 0; part < 2; part++) {
+                for (int ch = 0; ch < 8; ch++) {
+                    const int bound = group == THETA_MATRIX_XY && (ch & 1) ? 3 : 2;
+                    get_channel_8x1w(a, parts[part], ch);
+                    for (int i = 0; i < FP51_LIMBS; i++) {
+                        if (a[i] > FP51_MASK) {
+                            printf("changeofbasis limb overflow group=%d col=%d part=%d ch=%d\n",
+                                   group, col, part, ch);
+                            return 0;
+                        }
+                    }
+                    for (int i = 0; i < bound - 1 && !fp51_lt_p_local(a); i++) {
+                        fp51_sub_p_once_local(a);
+                    }
+                    if (!fp51_lt_p_local(a)) {
+                        printf("changeofbasis range group=%d col=%d part=%d ch=%d bound=%dp\n",
+                               group, col, part, ch, bound);
+                        return 0;
+                    }
+                }
+            }
+        }
     }
     return 1;
 }
@@ -1413,6 +1459,31 @@ bench_gluing_eval_components_2x(const fp8_t *U,
     return (uint64_t)(cpucycles() - start);
 }
 
+/* Exercise the actual S8 consumer before scalar exports normalize the image. */
+static int
+check_gluing_consumer(const theta_point_2x51_t *image, const vfp2_t *frame)
+{
+    theta_point_2x51_t raw = *image, narrow = *image, I;
+    theta_point_t got[2], want[2];
+
+    if (!check_vfp2_lt8p_local("gluing raw image", &image->c)) {
+        return 0;
+    }
+    I.c = *frame;
+    fp_condsub_8x1w(&narrow.c.re, &narrow.c.re, P51_X4);
+    fp_condsub_8x1w(&narrow.c.re, &narrow.c.re, P51_X2);
+    fp_condsub_8x1w(&narrow.c.im, &narrow.c.im, P51_X4);
+    fp_condsub_8x1w(&narrow.c.im, &narrow.c.im, P51_X2);
+    generic_eval_2x(&raw, &raw, &I);
+    generic_eval_2x(&narrow, &narrow, &I);
+    if (!check_vfp2_lt8p_local("gluing square consumer", &raw.c)) {
+        return 0;
+    }
+    unpack_2x(got, &raw);
+    unpack_2x(want, &narrow);
+    return compare_theta_pair(got, want);
+}
+
 static int
 check_gluing_eval_components_2x(void)
 {
@@ -1448,6 +1519,9 @@ check_gluing_eval_components_2x(void)
         pack_change_matrix_2x(packed_N, &phi);
         pack_yyxx_2x(&yyxx, yy, xx);
         gluing_eval_components_2x(&packed_out, &U, &V, &W, &yyxx, packed_N);
+        if (!check_gluing_consumer(&packed_out, &yyxx)) {
+            return 0;
+        }
         unpack_2x(got, &packed_out);
 
         if (!compare_theta_pair(got, want)) {
@@ -1970,6 +2044,9 @@ hd_gluing_correctness(void)
         pack_product_point_2x(packed_special_T, special_T);
         pack_theta_point_2x(&packed_I2, special_I);
         gluing_eval_special_2x(&packed_special_out2, packed_special_T, &packed_I2, packed_N2);
+        if (!check_gluing_consumer(&packed_special_out2, &packed_I2.c)) {
+            return 1;
+        }
         unpack_2x(special_got, &packed_special_out2);
         if (!compare_theta_pair(special_got, special_want)) {
             printf("gluing_eval_special_2x round=%d zero_idx=%d\n", round, phi.zero_idx);
@@ -1987,6 +2064,9 @@ hd_gluing_correctness(void)
         }
         gluing_changeofbasis_1x8x1x1w(packed_N4, &ref_phi.domain, &K1_8, &K2_8);
         theta_gluing_t got_phi;
+        if (!check_change_matrix_range(packed_N4)) {
+            return 1;
+        }
         unpack_change_matrix_4x(&got_phi, packed_N4);
         if (!compare_change_matrix(&got_phi, &ref_phi)) {
             printf("changeofbasis_1x8x1x1w matrix round=%d\n", round);
@@ -1997,6 +2077,9 @@ hd_gluing_correctness(void)
         vfp2_t packed_N4_from_xonly[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS];
         pack_changeofbasis_xonly_inputs(&K8X, &K8Z, &A24v, &C24v, &ref_phi.domain, &K1_8, &K2_8);
         test_changeofbasis_4x(packed_N4_from_xonly, &K8X, &K8Z, &A24v, &C24v);
+        if (!check_change_matrix_range(packed_N4_from_xonly)) {
+            return 1;
+        }
         unpack_change_matrix_4x(&got_phi, packed_N4_from_xonly);
         if (!compare_change_matrix(&got_phi, &ref_phi)) {
             printf("changeofbasis_packed_1x8x1x1w matrix round=%d\n", round);

@@ -1,22 +1,6 @@
 #include "fpx.h"
 
-void
-fp2_add_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
-{
-    mp_add8x1w(&r->re, &a->re, &b->re);
-    mp_add8x1w(&r->im, &a->im, &b->im);
-    fp_condsub_8x1w(&r->re, &r->re, P51_X2);
-    fp_condsub_8x1w(&r->im, &r->im, P51_X2);
-}
 
-void
-fp2_sub_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
-{
-    mp_subadd8x1w(&r->re, &a->re, &b->re, P51_X2);
-    mp_subadd8x1w(&r->im, &a->im, &b->im, P51_X2);
-    fp_condsub_8x1w(&r->re, &r->re, P51_X2);
-    fp_condsub_8x1w(&r->im, &r->im, P51_X2);
-}
 
 void
 mp2_add_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
@@ -40,7 +24,7 @@ mp2_subadd4p_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
 }
 
 void
-fp2_mullazy_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
+fp2_mul_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
 {
     fp8_t a_sum, b_sum;
     __m512i ps, p0, p1, hs, h0, h1;
@@ -1130,26 +1114,14 @@ fp2_mullazy_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
 }
 
 void
-fp2_mul_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
-{
-    fp2_mullazy_8x1x1w(r, a, b);
-    /* AB<=24: the imaginary sum reduces below 3p. */
-    fp_condsub_8x1w(&r->im, &r->im, P51_X2);
-}
-
-void
 fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a)
 {
     fp8_t sum, diff, twice_re;
     mp_add8x1w(&sum, &a->re, &a->im);
     mp_subadd8x1w(&diff, &a->re, &a->im, P51_X8);
     mp_add8x1w(&twice_re, &a->re, &a->re);
-    fpmul_lazy_8x1w(&r->im, &twice_re, &a->im);
-    fpmul_lazy_8x1w(&r->re, &sum, &diff);
-    fp_condsub_8x1w(&r->re, &r->re, P51_X4);
-    fp_condsub_8x1w(&r->im, &r->im, P51_X4);
-    fp_condsub_8x1w(&r->re, &r->re, P51_X2);
-    fp_condsub_8x1w(&r->im, &r->im, P51_X2);
+    fpmul_mont_8x1w(&r->im, &twice_re, &a->im);
+    fpmul_mont_8x1w(&r->re, &sum, &diff);
 }
 
 void
@@ -1159,10 +1131,8 @@ fp2_sqr4p_8x1x1w(vfp2_t *r, const vfp2_t *a)
     mp_add8x1w(&sum, &a->re, &a->im);
     mp_subadd8x1w(&diff, &a->re, &a->im, P51_X4);
     mp_add8x1w(&twice_re, &a->re, &a->re);
-    fpmul_lazy_8x1w(&r->im, &twice_re, &a->im);
-    fpmul_lazy_8x1w(&r->re, &sum, &diff);
-    fp_condsub_8x1w(&r->re, &r->re, P51_X2);
-    fp_condsub_8x1w(&r->im, &r->im, P51_X2);
+    fpmul_mont_8x1w(&r->im, &twice_re, &a->im);
+    fpmul_mont_8x1w(&r->re, &sum, &diff);
 }
 
 void
@@ -1172,26 +1142,14 @@ fp2_sqr2p_8x1x1w(vfp2_t *r, const vfp2_t *a)
     mp_add8x1w(&sum, &a->re, &a->im);
     mp_subadd8x1w(&diff, &a->re, &a->im, P51_X2);
     mp_add8x1w(&twice_re, &a->re, &a->re);
-    fpmul_lazy_8x1w(&r->im, &twice_re, &a->im);
-    fpmul_lazy_8x1w(&r->re, &sum, &diff);
+    fpmul_mont_8x1w(&r->im, &twice_re, &a->im);
+    fpmul_mont_8x1w(&r->re, &sum, &diff);
 }
 
-void
-fp2_add_4x2x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
-{
-    mp_add8x1w(r, a, b);
-    fp_condsub_8x1w(r, r, P51_X2);
-}
+
 
 void
-fp2_sub_4x2x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
-{
-    mp_subadd8x1w(r, a, b, P51_X2);
-    fp_condsub_8x1w(r, r, P51_X2);
-}
-
-void
-fp2_mullazy_4x2x1w(fp8_t *r, const fp8_t *x, const fp8_t *y)
+fp2_mul_4x2x1w(fp8_t *r, const fp8_t *x, const fp8_t *y)
 {
     /* x=a+bi, y=c+di: xy=(ac-bd)+(ad+bc)i.
      * Within each lane pair (low to high): x=(a,b), y=(c,d).
@@ -2055,14 +2013,6 @@ fp2_mullazy_4x2x1w(fp8_t *r, const fp8_t *x, const fp8_t *y)
 }
 
 void
-fp2_mul_4x2x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
-{
-    fp2_mullazy_4x2x1w(r, a, b);
-    /* AB<=24: the imaginary sum reduces below 3p. */
-    fp_condsub_8x1w(r, r, P51_X2);
-}
-
-void
 fp2_sqr_4x2x1w(fp8_t *r, const fp8_t *x)
 {
     /* x=a+bi: x^2=(a+b)(a-b)+2ab*i.
@@ -2100,9 +2050,7 @@ fp2_sqr_4x2x1w(fp8_t *r, const fp8_t *x)
         t1.limb[i] = VMBLEND(MASK_HI, t1.limb[i], bb.limb[i]);
     }
 
-    fpmul_lazy_8x1w(r, &t0, &t1);
-    fp_condsub_8x1w(r, r, P51_X4);
-    fp_condsub_8x1w(r, r, P51_X2);
+    fpmul_mont_8x1w(r, &t0, &t1);
 }
 
 void
@@ -2143,8 +2091,7 @@ fp2_sqr4p_4x2x1w(fp8_t *r, const fp8_t *x)
         t1.limb[i] = VMBLEND(MASK_HI, t1.limb[i], bb.limb[i]);
     }
 
-    fpmul_lazy_8x1w(r, &t0, &t1);
-    fp_condsub_8x1w(r, r, P51_X2);
+    fpmul_mont_8x1w(r, &t0, &t1);
 }
 
 void
@@ -2185,184 +2132,98 @@ fp2_sqr2p_4x2x1w(fp8_t *r, const fp8_t *x)
         t1.limb[i] = VMBLEND(MASK_HI, t1.limb[i], bb.limb[i]);
     }
 
-    fpmul_lazy_8x1w(r, &t0, &t1);
+    fpmul_mont_8x1w(r, &t0, &t1);
 }
 
 #define FP2_2X4X1W_IM_MASK 0x44
 
-void
-fp2_add_2x4x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
-{
-    mp_add8x1w(r, a, b);
-    fp_condsub_8x1w(r, r, P51_X2);
-}
 
-void
-fp2_sub_2x4x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
-{
-    mp_subadd8x1w(r, a, b, P51_X2);
-    fp_condsub_8x1w(r, r, P51_X2);
-}
 
-/* AVXSIKE mixed finish: real lanes subtract, imaginary lanes add, modulo 2p.
- * Inputs/output are <2p in lanes 0,2,4,6; odd lanes remain zero. */
+/* Component REDCs are <2p. Active real lanes return a-b+2p; imaginary
+ * lanes return a+b. Outputs are carried and <4p; odd lanes stay zero. */
 static void
-fp_mixaddsub_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
+mp_mixaddsub_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b)
 {
-    __m512i t[FP51_LIMBS], smask;
+    __m512i t[FP51_LIMBS];
     const __m512i mask = VSET1(FP51_MASK);
 
+    /* 0x11 selects the two real components; 0x44 selects imaginary. */
     t[0] = VSUB(a->limb[0], b->limb[0]);
     t[0] = VMADD(t[0], FP2_2X4X1W_IM_MASK, a->limb[0], b->limb[0]);
-    t[0] = VMSUB(t[0], FP2_2X4X1W_IM_MASK, t[0], VSET1(P51_X2[0]));
+    t[0] = VMADD(t[0], 0x11, t[0], VSET1(P51_X2[0]));
     t[1] = VSUB(a->limb[1], b->limb[1]);
     t[1] = VMADD(t[1], FP2_2X4X1W_IM_MASK, a->limb[1], b->limb[1]);
-    t[1] = VMSUB(t[1], FP2_2X4X1W_IM_MASK, t[1], VSET1(P51_X2[1]));
+    t[1] = VMADD(t[1], 0x11, t[1], VSET1(P51_X2[1]));
     t[2] = VSUB(a->limb[2], b->limb[2]);
     t[2] = VMADD(t[2], FP2_2X4X1W_IM_MASK, a->limb[2], b->limb[2]);
-    t[2] = VMSUB(t[2], FP2_2X4X1W_IM_MASK, t[2], VSET1(P51_X2[2]));
+    t[2] = VMADD(t[2], 0x11, t[2], VSET1(P51_X2[2]));
     t[3] = VSUB(a->limb[3], b->limb[3]);
     t[3] = VMADD(t[3], FP2_2X4X1W_IM_MASK, a->limb[3], b->limb[3]);
-    t[3] = VMSUB(t[3], FP2_2X4X1W_IM_MASK, t[3], VSET1(P51_X2[3]));
+    t[3] = VMADD(t[3], 0x11, t[3], VSET1(P51_X2[3]));
     t[4] = VSUB(a->limb[4], b->limb[4]);
     t[4] = VMADD(t[4], FP2_2X4X1W_IM_MASK, a->limb[4], b->limb[4]);
-    t[4] = VMSUB(t[4], FP2_2X4X1W_IM_MASK, t[4], VSET1(P51_X2[4]));
+    t[4] = VMADD(t[4], 0x11, t[4], VSET1(P51_X2[4]));
     t[5] = VSUB(a->limb[5], b->limb[5]);
     t[5] = VMADD(t[5], FP2_2X4X1W_IM_MASK, a->limb[5], b->limb[5]);
-    t[5] = VMSUB(t[5], FP2_2X4X1W_IM_MASK, t[5], VSET1(P51_X2[5]));
+    t[5] = VMADD(t[5], 0x11, t[5], VSET1(P51_X2[5]));
     t[6] = VSUB(a->limb[6], b->limb[6]);
     t[6] = VMADD(t[6], FP2_2X4X1W_IM_MASK, a->limb[6], b->limb[6]);
-    t[6] = VMSUB(t[6], FP2_2X4X1W_IM_MASK, t[6], VSET1(P51_X2[6]));
+    t[6] = VMADD(t[6], 0x11, t[6], VSET1(P51_X2[6]));
     t[7] = VSUB(a->limb[7], b->limb[7]);
     t[7] = VMADD(t[7], FP2_2X4X1W_IM_MASK, a->limb[7], b->limb[7]);
-    t[7] = VMSUB(t[7], FP2_2X4X1W_IM_MASK, t[7], VSET1(P51_X2[7]));
+    t[7] = VMADD(t[7], 0x11, t[7], VSET1(P51_X2[7]));
     t[8] = VSUB(a->limb[8], b->limb[8]);
     t[8] = VMADD(t[8], FP2_2X4X1W_IM_MASK, a->limb[8], b->limb[8]);
-    t[8] = VMSUB(t[8], FP2_2X4X1W_IM_MASK, t[8], VSET1(P51_X2[8]));
+    t[8] = VMADD(t[8], 0x11, t[8], VSET1(P51_X2[8]));
     t[9] = VSUB(a->limb[9], b->limb[9]);
     t[9] = VMADD(t[9], FP2_2X4X1W_IM_MASK, a->limb[9], b->limb[9]);
-    t[9] = VMSUB(t[9], FP2_2X4X1W_IM_MASK, t[9], VSET1(P51_X2[9]));
+    t[9] = VMADD(t[9], 0x11, t[9], VSET1(P51_X2[9]));
     t[10] = VSUB(a->limb[10], b->limb[10]);
     t[10] = VMADD(t[10], FP2_2X4X1W_IM_MASK, a->limb[10], b->limb[10]);
-    t[10] = VMSUB(t[10], FP2_2X4X1W_IM_MASK, t[10], VSET1(P51_X2[10]));
+    t[10] = VMADD(t[10], 0x11, t[10], VSET1(P51_X2[10]));
     t[11] = VSUB(a->limb[11], b->limb[11]);
     t[11] = VMADD(t[11], FP2_2X4X1W_IM_MASK, a->limb[11], b->limb[11]);
-    t[11] = VMSUB(t[11], FP2_2X4X1W_IM_MASK, t[11], VSET1(P51_X2[11]));
+    t[11] = VMADD(t[11], 0x11, t[11], VSET1(P51_X2[11]));
     t[12] = VSUB(a->limb[12], b->limb[12]);
     t[12] = VMADD(t[12], FP2_2X4X1W_IM_MASK, a->limb[12], b->limb[12]);
-    t[12] = VMSUB(t[12], FP2_2X4X1W_IM_MASK, t[12], VSET1(P51_X2[12]));
+    t[12] = VMADD(t[12], 0x11, t[12], VSET1(P51_X2[12]));
     t[13] = VSUB(a->limb[13], b->limb[13]);
     t[13] = VMADD(t[13], FP2_2X4X1W_IM_MASK, a->limb[13], b->limb[13]);
-    t[13] = VMSUB(t[13], FP2_2X4X1W_IM_MASK, t[13], VSET1(P51_X2[13]));
+    t[13] = VMADD(t[13], 0x11, t[13], VSET1(P51_X2[13]));
     t[14] = VSUB(a->limb[14], b->limb[14]);
     t[14] = VMADD(t[14], FP2_2X4X1W_IM_MASK, a->limb[14], b->limb[14]);
-    t[14] = VMSUB(t[14], FP2_2X4X1W_IM_MASK, t[14], VSET1(P51_X2[14]));
+    t[14] = VMADD(t[14], 0x11, t[14], VSET1(P51_X2[14]));
     t[15] = VSUB(a->limb[15], b->limb[15]);
     t[15] = VMADD(t[15], FP2_2X4X1W_IM_MASK, a->limb[15], b->limb[15]);
-    t[15] = VMSUB(t[15], FP2_2X4X1W_IM_MASK, t[15], VSET1(P51_X2[15]));
+    t[15] = VMADD(t[15], 0x11, t[15], VSET1(P51_X2[15]));
     t[16] = VSUB(a->limb[16], b->limb[16]);
     t[16] = VMADD(t[16], FP2_2X4X1W_IM_MASK, a->limb[16], b->limb[16]);
-    t[16] = VMSUB(t[16], FP2_2X4X1W_IM_MASK, t[16], VSET1(P51_X2[16]));
-    /* Carry before testing the sign, including near-zero differences. */
-    t[1] = VADD(t[1], VSRA(t[0], FP51_RADIX));
-    t[0] = VAND(t[0], mask);
-    t[2] = VADD(t[2], VSRA(t[1], FP51_RADIX));
-    t[1] = VAND(t[1], mask);
-    t[3] = VADD(t[3], VSRA(t[2], FP51_RADIX));
-    t[2] = VAND(t[2], mask);
-    t[4] = VADD(t[4], VSRA(t[3], FP51_RADIX));
-    t[3] = VAND(t[3], mask);
-    t[5] = VADD(t[5], VSRA(t[4], FP51_RADIX));
-    t[4] = VAND(t[4], mask);
-    t[6] = VADD(t[6], VSRA(t[5], FP51_RADIX));
-    t[5] = VAND(t[5], mask);
-    t[7] = VADD(t[7], VSRA(t[6], FP51_RADIX));
-    t[6] = VAND(t[6], mask);
-    t[8] = VADD(t[8], VSRA(t[7], FP51_RADIX));
-    t[7] = VAND(t[7], mask);
-    t[9] = VADD(t[9], VSRA(t[8], FP51_RADIX));
-    t[8] = VAND(t[8], mask);
-    t[10] = VADD(t[10], VSRA(t[9], FP51_RADIX));
-    t[9] = VAND(t[9], mask);
-    t[11] = VADD(t[11], VSRA(t[10], FP51_RADIX));
-    t[10] = VAND(t[10], mask);
-    t[12] = VADD(t[12], VSRA(t[11], FP51_RADIX));
-    t[11] = VAND(t[11], mask);
-    t[13] = VADD(t[13], VSRA(t[12], FP51_RADIX));
-    t[12] = VAND(t[12], mask);
-    t[14] = VADD(t[14], VSRA(t[13], FP51_RADIX));
-    t[13] = VAND(t[13], mask);
-    t[15] = VADD(t[15], VSRA(t[14], FP51_RADIX));
-    t[14] = VAND(t[14], mask);
-    t[16] = VADD(t[16], VSRA(t[15], FP51_RADIX));
-    t[15] = VAND(t[15], mask);
-    smask = VSRA(t[FP51_LIMBS - 1], 63);
-    t[0] = VADD(t[0], VAND(VSET1(P51_X2[0]), smask));
-    t[1] = VADD(t[1], VAND(VSET1(P51_X2[1]), smask));
-    t[2] = VADD(t[2], VAND(VSET1(P51_X2[2]), smask));
-    t[3] = VADD(t[3], VAND(VSET1(P51_X2[3]), smask));
-    t[4] = VADD(t[4], VAND(VSET1(P51_X2[4]), smask));
-    t[5] = VADD(t[5], VAND(VSET1(P51_X2[5]), smask));
-    t[6] = VADD(t[6], VAND(VSET1(P51_X2[6]), smask));
-    t[7] = VADD(t[7], VAND(VSET1(P51_X2[7]), smask));
-    t[8] = VADD(t[8], VAND(VSET1(P51_X2[8]), smask));
-    t[9] = VADD(t[9], VAND(VSET1(P51_X2[9]), smask));
-    t[10] = VADD(t[10], VAND(VSET1(P51_X2[10]), smask));
-    t[11] = VADD(t[11], VAND(VSET1(P51_X2[11]), smask));
-    t[12] = VADD(t[12], VAND(VSET1(P51_X2[12]), smask));
-    t[13] = VADD(t[13], VAND(VSET1(P51_X2[13]), smask));
-    t[14] = VADD(t[14], VAND(VSET1(P51_X2[14]), smask));
-    t[15] = VADD(t[15], VAND(VSET1(P51_X2[15]), smask));
-    t[16] = VADD(t[16], VAND(VSET1(P51_X2[16]), smask));
-    t[1] = VADD(t[1], VSRA(t[0], FP51_RADIX));
-    t[0] = VAND(t[0], mask);
-    t[2] = VADD(t[2], VSRA(t[1], FP51_RADIX));
-    t[1] = VAND(t[1], mask);
-    t[3] = VADD(t[3], VSRA(t[2], FP51_RADIX));
-    t[2] = VAND(t[2], mask);
-    t[4] = VADD(t[4], VSRA(t[3], FP51_RADIX));
-    t[3] = VAND(t[3], mask);
-    t[5] = VADD(t[5], VSRA(t[4], FP51_RADIX));
-    t[4] = VAND(t[4], mask);
-    t[6] = VADD(t[6], VSRA(t[5], FP51_RADIX));
-    t[5] = VAND(t[5], mask);
-    t[7] = VADD(t[7], VSRA(t[6], FP51_RADIX));
-    t[6] = VAND(t[6], mask);
-    t[8] = VADD(t[8], VSRA(t[7], FP51_RADIX));
-    t[7] = VAND(t[7], mask);
-    t[9] = VADD(t[9], VSRA(t[8], FP51_RADIX));
-    t[8] = VAND(t[8], mask);
-    t[10] = VADD(t[10], VSRA(t[9], FP51_RADIX));
-    t[9] = VAND(t[9], mask);
-    t[11] = VADD(t[11], VSRA(t[10], FP51_RADIX));
-    t[10] = VAND(t[10], mask);
-    t[12] = VADD(t[12], VSRA(t[11], FP51_RADIX));
-    t[11] = VAND(t[11], mask);
-    t[13] = VADD(t[13], VSRA(t[12], FP51_RADIX));
-    t[12] = VAND(t[12], mask);
-    t[14] = VADD(t[14], VSRA(t[13], FP51_RADIX));
-    t[13] = VAND(t[13], mask);
-    t[15] = VADD(t[15], VSRA(t[14], FP51_RADIX));
-    t[14] = VAND(t[14], mask);
-    t[16] = VADD(t[16], VSRA(t[15], FP51_RADIX));
-    t[15] = VAND(t[15], mask);
-    r->limb[0] = t[0];
-    r->limb[1] = t[1];
-    r->limb[2] = t[2];
-    r->limb[3] = t[3];
-    r->limb[4] = t[4];
-    r->limb[5] = t[5];
-    r->limb[6] = t[6];
-    r->limb[7] = t[7];
-    r->limb[8] = t[8];
-    r->limb[9] = t[9];
-    r->limb[10] = t[10];
-    r->limb[11] = t[11];
-    r->limb[12] = t[12];
-    r->limb[13] = t[13];
-    r->limb[14] = t[14];
-    r->limb[15] = t[15];
-    r->limb[16] = t[16];
+    t[16] = VMADD(t[16], 0x11, t[16], VSET1(P51_X2[16]));
+
+    t[1] = VADD(t[1], VSRA(t[0], FP51_RADIX));  t[0] = VAND(t[0], mask);
+    t[2] = VADD(t[2], VSRA(t[1], FP51_RADIX));  t[1] = VAND(t[1], mask);
+    t[3] = VADD(t[3], VSRA(t[2], FP51_RADIX));  t[2] = VAND(t[2], mask);
+    t[4] = VADD(t[4], VSRA(t[3], FP51_RADIX));  t[3] = VAND(t[3], mask);
+    t[5] = VADD(t[5], VSRA(t[4], FP51_RADIX));  t[4] = VAND(t[4], mask);
+    t[6] = VADD(t[6], VSRA(t[5], FP51_RADIX));  t[5] = VAND(t[5], mask);
+    t[7] = VADD(t[7], VSRA(t[6], FP51_RADIX));  t[6] = VAND(t[6], mask);
+    t[8] = VADD(t[8], VSRA(t[7], FP51_RADIX));  t[7] = VAND(t[7], mask);
+    t[9] = VADD(t[9], VSRA(t[8], FP51_RADIX));  t[8] = VAND(t[8], mask);
+    t[10] = VADD(t[10], VSRA(t[9], FP51_RADIX));  t[9] = VAND(t[9], mask);
+    t[11] = VADD(t[11], VSRA(t[10], FP51_RADIX));  t[10] = VAND(t[10], mask);
+    t[12] = VADD(t[12], VSRA(t[11], FP51_RADIX));  t[11] = VAND(t[11], mask);
+    t[13] = VADD(t[13], VSRA(t[12], FP51_RADIX));  t[12] = VAND(t[12], mask);
+    t[14] = VADD(t[14], VSRA(t[13], FP51_RADIX));  t[13] = VAND(t[13], mask);
+    t[15] = VADD(t[15], VSRA(t[14], FP51_RADIX));  t[14] = VAND(t[14], mask);
+    t[16] = VADD(t[16], VSRA(t[15], FP51_RADIX));  t[15] = VAND(t[15], mask);
+    t[16] = VAND(t[16], mask);
+
+    r->limb[0] = t[0];  r->limb[1] = t[1];  r->limb[2] = t[2];
+    r->limb[3] = t[3];  r->limb[4] = t[4];  r->limb[5] = t[5];
+    r->limb[6] = t[6];  r->limb[7] = t[7];  r->limb[8] = t[8];
+    r->limb[9] = t[9];  r->limb[10] = t[10];  r->limb[11] = t[11];
+    r->limb[12] = t[12];  r->limb[13] = t[13];  r->limb[14] = t[14];
+    r->limb[15] = t[15];  r->limb[16] = t[16];
 }
 
 void
@@ -2396,6 +2257,7 @@ fp2_mul_2x4x1w(fp8_t *r, const fp8_t *x, const fp8_t *y)
     t2.limb[16] = VPERM(y->limb[16], 0x28);
 
     fpmul_mont_8x1w(&t0, &t0, &t2);
+    /* Each component product is <pR, so REDC is already <2p. */
     /* Separate the first and second terms of each output component. */
     t1.limb[0] = VZPERM(0x55, t0.limb[0], 0x50);  t1.limb[1] = VZPERM(0x55, t0.limb[1], 0x50);
     t1.limb[2] = VZPERM(0x55, t0.limb[2], 0x50);  t1.limb[3] = VZPERM(0x55, t0.limb[3], 0x50);
@@ -2416,7 +2278,7 @@ fp2_mul_2x4x1w(fp8_t *r, const fp8_t *x, const fp8_t *y)
     t2.limb[14] = VZPERM(0x55, t0.limb[14], 0xFA);  t2.limb[15] = VZPERM(0x55, t0.limb[15], 0xFA);
     t2.limb[16] = VZPERM(0x55, t0.limb[16], 0xFA);
 
-    fp_mixaddsub_8x1w(r, &t1, &t2);
+    mp_mixaddsub_8x1w(r, &t1, &t2);
 }
 
 void
@@ -2450,6 +2312,7 @@ fp2_sqr_2x4x1w(fp8_t *r, const fp8_t *x)
     t2.limb[16] = VPERM(x->limb[16], 0x28);
 
     fpmul_mont_8x1w(&t0, &t0, &t2);
+    /* Each component product is <pR, so REDC is already <2p. */
     /* Separate the first and second terms of each output component. */
     t1.limb[0] = VZPERM(0x55, t0.limb[0], 0x50);  t1.limb[1] = VZPERM(0x55, t0.limb[1], 0x50);
     t1.limb[2] = VZPERM(0x55, t0.limb[2], 0x50);  t1.limb[3] = VZPERM(0x55, t0.limb[3], 0x50);
@@ -2470,31 +2333,13 @@ fp2_sqr_2x4x1w(fp8_t *r, const fp8_t *x)
     t2.limb[14] = VZPERM(0x55, t0.limb[14], 0xFA);  t2.limb[15] = VZPERM(0x55, t0.limb[15], 0xFA);
     t2.limb[16] = VZPERM(0x55, t0.limb[16], 0xFA);
 
-    fp_mixaddsub_8x1w(r, &t1, &t2);
+    mp_mixaddsub_8x1w(r, &t1, &t2);
 }
 
 #undef FP2_2X4X1W_IM_MASK
 
-/* Branchless reduction from [0,4p) to [0,2p), with fully carried limbs. */
-static void
-fp4_cond_sub_2p(fp4_t *r)
-{
-    fp4_t diff;
-    for (int i = 0; i < FP51_PACKED_WORDS; i++) {
-        const int hi = i + FP51_PACKED_WORDS;
-        const uint64_t p_hi = hi < FP51_LIMBS ? P51_X2[hi] : 0;
-        const __m512i two_p = VSET(p_hi, P51_X2[i], p_hi, P51_X2[i],
-                                  p_hi, P51_X2[i], p_hi, P51_X2[i]);
-        diff.zmm[i] = VSUB(r->zmm[i], two_p);
-    }
-    const __mmask8 keep = mp_carry4x2w(&diff);
-    for (int i = 0; i < FP51_PACKED_WORDS; i++) {
-        r->zmm[i] = VMBLEND(keep, diff.zmm[i], r->zmm[i]);
-    }
-}
-
 void
-fp2_mul2p_2x2x2w(fp4_t *r, const fp4_t *x, const fp4_t *y)
+fp2_mul_2x2x2w(fp4_t *r, const fp4_t *x, const fp4_t *y)
 {
     /* x=a+bi, y=c+di: xy=(ac-bd)+(ad+bc)i.
      * Each component spans a low/high limb lane pair. In component order,
@@ -2505,7 +2350,8 @@ fp2_mul2p_2x2x2w(fp4_t *r, const fp4_t *x, const fp4_t *y)
     __m512i r0;
     __m512i r1;
 
-    /* x<2p, y<4p: each signed term <8p^2, imaginary sum <16p^2<pR. */
+    /* Components <4p: signed terms <16p^2, imaginary sum <32p^2.
+     * Signed REDC gives real <2p and imaginary <(1+32p/R)p. */
     fp4_t aa, bb, dc;
     __m512i p0[FP51_PRODUCT_LIMBS], p1[FP51_PRODUCT_LIMBS];
     __m512i h0[FP51_PRODUCT_HIGH_LIMBS], h1[FP51_PRODUCT_HIGH_LIMBS];
@@ -2640,14 +2486,6 @@ fp2_mul2p_2x2x2w(fp4_t *r, const fp4_t *x, const fp4_t *y)
 }
 
 void
-fp2_mul_2x2x2w(fp4_t *r, const fp4_t *a, const fp4_t *b)
-{
-    fp4_t bounded = *a;
-    fp4_cond_sub_2p(&bounded);
-    fp2_mul2p_2x2x2w(r, &bounded, b);
-}
-
-void
 fp2_sqr_2x2x2w(fp4_t *r, const fp4_t *a)
 {
     fp4_t sum, diff;
@@ -2669,9 +2507,7 @@ fp2_sqr_2x2x2w(fp4_t *r, const fp4_t *a)
     (void)mp_carry4x2w(&sum);
     (void)mp_carry4x2w(&diff);
     fp4_mont_mul(r, &sum, &diff);
-    /* The biased numerator is <64p^2. Since R/p >27, REDC is <4p;
-     * one subtraction of 2p establishes the packed Fp2 output contract. */
-    fp4_cond_sub_2p(r);
+    /* Natural output: real <(1+36p/R)p, imaginary <(1+32p/R)p. */
 }
 
 /* Vector layout boundaries. Scalar arithmetic uses fp_t/fp2_t and ASM. */
@@ -3076,7 +2912,6 @@ fp2_mul_8x1x1w_2rdc(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
     // Karatsuba subtraction leaves signed limbs, even though the sum is positive.
     fp8_rdcsgn(&r->im, tt3);
     fp8_rdc(&r->re, tt1);
-    fp_condsub_8x1w(&r->im, &r->im, P51_X2);
 }
 
 void
@@ -3142,5 +2977,4 @@ fp2_mul_4x2x1w_1rdc(fp8_t *r, const fp8_t *a, const fp8_t *b)
     fp8_mp_mixaddsub_8x1w(tt1, tt1, tt2);
 
     fp8_rdc(r, tt1);
-    fp_condsub_8x1w(r, r, P51_X2);
 }

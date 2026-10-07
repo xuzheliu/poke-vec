@@ -287,6 +287,28 @@ add_modulus_representative(fp8_t *value)
     }
 }
 
+/* Check before scalar conversion, which would hide an out-of-range result. */
+static int
+check_fp8_range(const fp8_t *value)
+{
+    uint64_t words[FP51_LIMBS][8];
+    for (int limb = 0; limb < FP51_LIMBS; limb++) {
+        _mm512_storeu_si512(words[limb], value->limb[limb]);
+        for (int lane = 0; lane < 8; lane++) {
+            if (words[limb][lane] > FP51_MASK) return 0;
+        }
+    }
+    for (int lane = 0; lane < 8; lane++) {
+        int compare = 0;
+        for (int limb = FP51_LIMBS - 1; limb >= 0 && compare == 0; limb--) {
+            compare = (words[limb][lane] > P51_X2[limb]) -
+                      (words[limb][lane] < P51_X2[limb]);
+        }
+        if (compare >= 0) return 0;
+    }
+    return 1;
+}
+
 /* Detect wrong paper formulas, WS conversion, doubling counts and aliasing. */
 static int
 check_doubling(const fixture_t *fixture)
@@ -332,10 +354,13 @@ check_doubling(const fixture_t *fixture)
         pack_jacobian(&packed, input);
         to_four(&xy, &tz, &packed);
         if (dirty) {
+            /* Exercise both matching and mixed 0/p encodings of Fp2 zero. */
             add_modulus_representative(&xy.re);
-            add_modulus_representative(&xy.im);
-            add_modulus_representative(&tz.re);
             add_modulus_representative(&tz.im);
+            if ((scenario & 2) == 0) {
+                add_modulus_representative(&xy.im);
+                add_modulus_representative(&tz.re);
+            }
             add_modulus_representative(&curve_A.re);
             add_modulus_representative(&curve_A.im);
         }
@@ -359,6 +384,12 @@ check_doubling(const fixture_t *fixture)
                                     alias ? &result_xy : &xy,
                                     alias ? &result_tz : &tz,
                                     &curve_A, &inv3, &one, n);
+                    if (!check_fp8_range(&result_xy.re) || !check_fp8_range(&result_xy.im) ||
+                        !check_fp8_range(&result_tz.re) || !check_fp8_range(&result_tz.im)) {
+                        fprintf(stderr, "%s output range scenario=%u n=%u alias=%d\n",
+                                names[method], scenario, n, alias);
+                        return 0;
+                    }
                     from_four(&output, &result_xy, &result_tz);
                     if (!compare_jacobian(names[method], &output, want, (int)n)) {
                         fprintf(stderr, "fixture=%s scenario=%u scale=%u alias=%d special=%d dirty=%d\n",

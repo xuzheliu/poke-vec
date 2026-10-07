@@ -1,7 +1,75 @@
 #include "test_radix51_common.h"
 
 #include <stdlib.h>
+#include <gmp.h>
 #include "../../../test/biased-sub-test.h"
+
+/* Compare the raw Montgomery representative, before scalar conversion can
+ * hide a conditional subtraction of p. Exercise all lanes and aliases. */
+static int
+check_mont_boundaries(void)
+{
+    fp_vec_t a[8], b[8], out[8];
+    fp8_t va, vb, vr;
+    mpz_t p, radix, inverse, t, u, expected, got;
+    int ok = 1;
+    static const unsigned multiple[8] = {0, 1, 2, 4, 8, 12, 12, 1};
+
+    mpz_inits(p, radix, inverse, t, u, expected, got, NULL);
+    mpz_import(p, FP51_LIMBS, -1, sizeof(uint64_t), 0, 64 - FP51_RADIX, P51);
+    mpz_set_ui(radix, 1);
+    mpz_mul_2exp(radix, radix, FP51_RADIX * FP51_LIMBS);
+    mpz_invert(inverse, p, radix);
+    for (int lane = 0; lane < 8; lane++) {
+        /* Each operand is <=12p, so its product is <=144p^2. */
+        for (int operand = 0; operand < 2; operand++) {
+            fp_vec_t *x = operand ? &b[lane] : &a[lane];
+            mpz_mul_ui(t, p, multiple[(lane + operand) % 8]);
+            if (mpz_sgn(t)) mpz_sub_ui(t, t, 1);
+            for (int i = 0; i < FP51_LIMBS; i++) {
+                (*x)[i] = mpz_get_ui(t) & FP51_MASK;
+                mpz_fdiv_q_2exp(t, t, FP51_RADIX);
+            }
+        }
+    }
+    test_fp8_pack_8elements(&va, a);
+    test_fp8_pack_8elements(&vb, b);
+    for (int square = 0; square < 2; square++) {
+        for (int alias = 0; alias < (square ? 2 : 3); alias++) {
+            vr = alias == 2 ? vb : va;
+            const fp8_t *left = alias == 1 ? &vr : &va;
+            const fp8_t *right = square ? left : (alias == 2 ? &vr : &vb);
+            fpmul_mont_8x1w(&vr, left, right);
+            test_fp8_unpack_8elements(out, &vr);
+            for (int lane = 0; lane < 8; lane++) {
+                mpz_import(t, FP51_LIMBS, -1, sizeof(uint64_t), 0,
+                           64 - FP51_RADIX, a[lane]);
+                mpz_import(u, FP51_LIMBS, -1, sizeof(uint64_t), 0,
+                           64 - FP51_RADIX, square ? a[lane] : b[lane]);
+                mpz_mul(t, t, u);
+                /* REDC(T) = (T + ((-T/p) mod R)*p) / R. */
+                mpz_mul(u, t, inverse);
+                mpz_neg(u, u);
+                mpz_mod(u, u, radix);
+                mpz_mul(expected, u, p);
+                mpz_add(expected, expected, t);
+                mpz_fdiv_q_2exp(expected, expected, FP51_RADIX * FP51_LIMBS);
+                mpz_import(got, FP51_LIMBS, -1, sizeof(uint64_t), 0,
+                           64 - FP51_RADIX, out[lane]);
+                for (int i = 0; i < FP51_LIMBS; i++) {
+                    if (out[lane][i] > FP51_MASK) ok = 0;
+                }
+                if (mpz_cmp(got, expected)) {
+                    printf("[FAIL] raw Montgomery square=%d alias=%d lane=%d\n",
+                           square, alias, lane);
+                    ok = 0;
+                }
+            }
+        }
+    }
+    mpz_clears(p, radix, inverse, t, u, expected, got, NULL);
+    return ok;
+}
 
 static int
 run_case(const fp_t *a64, const fp_t *b64, const char *label)
@@ -69,6 +137,7 @@ main(int argc, char **argv)
 {
     size_t loops = 32;
     size_t mismatches = !test_biased_sub_carries();
+    mismatches += !check_mont_boundaries();
     fp_t a, b;
 
     if (argc > 1) {

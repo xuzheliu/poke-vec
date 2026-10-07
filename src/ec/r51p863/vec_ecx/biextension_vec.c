@@ -17,11 +17,24 @@ cadd_4x2x1w(fp8_t *RX, fp8_t *RZ,
     mp_subadd8x1w(&t3, QX, QZ, P51_X2); // t3 = XQ-ZQ [4p], consumed by mul
     fp2_mul_4x2x1w(&t0, &t0, &t3);
     fp2_mul_4x2x1w(&t1, &t1, &t2);
-    mp_add8x1w(&t2, &t0, &t1);       // t2 = u+v [4p], consumed by sqr
-    mp_subadd8x1w(&t3, &t0, &t1, P51_X2);     // t3 = u-v [4p], consumed by sqr
-    fp2_sqr4p_4x2x1w(RZ, &t3);
-    fp2_sqr4p_4x2x1w(&t2, &t2);
-    fp2_mullazy_4x2x1w(RX, ixPQ, &t2);
+    /* Raw products have re<2p and im<ip, i=1+32/(R/p).
+     * Bias real differences by 2p and imaginary differences by 4p. */
+    mp_add8x1w(&t2, &t0, &t1); // Sum: re<4p, im<2ip.
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        const __m512i bias = VSET(P51_X4[i], P51_X2[i], P51_X4[i], P51_X2[i],
+                                  P51_X4[i], P51_X2[i], P51_X4[i], P51_X2[i]);
+        t3.limb[i] = VADD(VSUB(t0.limb[i], t1.limb[i]), bias);
+    }
+    for (int i = 0; i < FP51_LIMBS - 1; i++) {
+        t3.limb[i + 1] = VADD(t3.limb[i + 1], VSRA(t3.limb[i], FP51_RADIX));
+        t3.limb[i] = VAND(t3.limb[i], VSET1(FP51_MASK));
+    } // Difference: re<4p, im<(4+i)p.
+    /* S8 real numerator <64p^2, imaginary <8(4+i)p^2: both outputs <4p. */
+    fp2_sqr_4x2x1w(RZ, &t3);
+    /* RZ feeds the next ladder iteration without another multiplication. */
+    fp_condsub_8x1w(RZ, RZ, P51_X2);
+    fp2_sqr_4x2x1w(&t2, &t2);
+    fp2_mul_4x2x1w(RX, ixPQ, &t2);
 }
 
 static void
@@ -35,11 +48,17 @@ cdbl_4x2x1w(fp8_t *QX, fp8_t *QZ,
     fp2_sqr4p_4x2x1w(&t0, &t0);
     mp_subadd8x1w(&t1, PX, PZ, P51_X2); // t1 = X-Z [4p], consumed by sqr
     fp2_sqr4p_4x2x1w(&t1, &t1);
-    mp_subadd8x1w(&t2, &t0, &t1, P51_X2);     // t2 = (X+Z)^2-(X-Z)^2 [4p], consumed by mul
-    fp2_mullazy_4x2x1w(QX, &t0, &t1);
-    fp2_mullazy_4x2x1w(&t0, &t2, A24);
+    /* The +2p difference subtracts t1, so t1 must be below 2p. */
+    fp_condsub_8x1w(&t1, &t1, P51_X2);
+    mp_subadd8x1w(&t2, &t0, &t1, P51_X2);     // t2 = (X+Z)^2-(X-Z)^2+2p [5p], consumed by mul
+    fp2_mul_4x2x1w(QX, &t0, &t1);
+    fp2_mul_4x2x1w(&t0, &t2, A24);
     mp_add8x1w(&t0, &t0, &t1);       // t0 = A24*t2+(X-Z)^2 [4p], consumed by mul
-    fp2_mul_4x2x1w(QZ, &t0, &t2);
+    /* For u=(X+Z)^2<(r,i)p, v<2p and d=u-v+2p, the mixed term
+     * d.re*v.im+d.im*v.re is at most 2(r+i)p^2 (the four v corners).
+     * With r=1+36/(R/p), i=1+32/(R/p), the full imaginary numerator
+     * is <[2(r+i)+(r+2)*(1+2*(r+i+4)/(R/p))+2(i+2)]p^2<24.185p^2<pR. */
+    fp2_mul_4x2x1w(QZ, &t0, &t2); // d*(A24*d+v), naturally <2p.
 }
 
 static void
@@ -50,7 +69,7 @@ cadd_2x4x1w(fp8_t *RX, fp8_t *RZ,
 {
     fp8_t t0, t1, t2, t3;
 
-    // Each sum/difference is <4p and immediately consumed by mul/sqr.
+    // The input linear forms are <4p; raw 2x4 products and squares are <4p.
 
     mp_add8x1w(&t0, PX, PZ); // t0 = XP+ZP
     mp_subadd8x1w(&t1, PX, PZ, P51_X2); // t1 = XP-ZP
@@ -58,11 +77,17 @@ cadd_2x4x1w(fp8_t *RX, fp8_t *RZ,
     mp_subadd8x1w(&t3, QX, QZ, P51_X2); // t3 = XQ-ZQ
     fp2_mul_2x4x1w(&t0, &t0, &t3);     // t0 = (XP+ZP)(XQ-ZQ)
     fp2_mul_2x4x1w(&t1, &t1, &t2);     // t1 = (XP-ZP)(XQ+ZQ)
+    /* The next squares require factors below sqrt(pR), so form <4p linear terms. */
+    fp_condsub_8x1w(&t0, &t0, P51_X2);
+    fp_condsub_8x1w(&t1, &t1, P51_X2);
     mp_add8x1w(&t2, &t0, &t1);     // t2 = u+v
     mp_subadd8x1w(&t3, &t0, &t1, P51_X2);     // t3 = u-v
     fp2_sqr_2x4x1w(RZ, &t3);        // Z = (u-v)^2
     fp2_sqr_2x4x1w(&t2, &t2);          // t2 = (u+v)^2
     fp2_mul_2x4x1w(RX, ixPQ, &t2);  // X = ix(P-Q)*(u+v)^2
+    /* Both outputs become subtrahends in the next ladder iteration. */
+    fp_condsub_8x1w(RX, RX, P51_X2);
+    fp_condsub_8x1w(RZ, RZ, P51_X2);
 }
 
 static void
@@ -72,17 +97,24 @@ cdbl_2x4x1w(fp8_t *QX, fp8_t *QZ,
 {
     fp8_t t0, t1, t2;
 
-    // Each sum/difference is <4p and immediately consumed by mul/sqr.
+    // The input linear forms are <4p; raw 2x4 products and squares are <4p.
 
     mp_add8x1w(&t0, PX, PZ);
     fp2_sqr_2x4x1w(&t0, &t0);
     mp_subadd8x1w(&t1, PX, PZ, P51_X2);
     fp2_sqr_2x4x1w(&t1, &t1);
+    /* t1 is the subtrahend of a +2p difference; t2 then remains <6p. */
+    fp_condsub_8x1w(&t1, &t1, P51_X2);
     mp_subadd8x1w(&t2, &t0, &t1, P51_X2);
     fp2_mul_2x4x1w(QX, &t0, &t1);
     fp2_mul_2x4x1w(&t0, &t2, A24);
+    /* Keep the final factors below 4p and 6p, with product <24p^2<pR. */
+    fp_condsub_8x1w(&t0, &t0, P51_X2);
     mp_add8x1w(&t0, &t0, &t1);
     fp2_mul_2x4x1w(QZ, &t0, &t2);
+    /* Both outputs become subtrahends in the next ladder iteration. */
+    fp_condsub_8x1w(QX, QX, P51_X2);
+    fp_condsub_8x1w(QZ, QZ, P51_X2);
 }
 
 static void
@@ -96,11 +128,18 @@ cadd_8x1x1x1w(vpoint_proj_t *R, const vpoint_proj_t *P, const vpoint_proj_t *Q, 
     mp2_subadd2p_8x1x1w(&t3, &Q->X, &Q->Z); // t3 = XQ-ZQ [4p], consumed by mul
     fp2_mul_8x1x1w(&t0, &t0, &t3);
     fp2_mul_8x1x1w(&t1, &t1, &t2);
-    mp2_add_8x1x1w(&t2, &t0, &t1);       // t2 = u+v [4p], consumed by sqr
-    mp2_subadd2p_8x1x1w(&t3, &t0, &t1);     // t3 = u-v [4p], consumed by sqr
-    fp2_sqr4p_8x1x1w(&R->Z, &t3);
-    fp2_sqr4p_8x1x1w(&t2, &t2);
-    fp2_mullazy_8x1x1w(&R->X, ixPQ, &t2);
+    /* Raw products have re<2p and im<ip, i=1+32/(R/p).
+     * Different component biases keep the real S8 input below 4p. */
+    mp2_add_8x1x1w(&t2, &t0, &t1); // Sum: re<4p, im<2ip.
+    mp_subadd8x1w(&t3.re, &t0.re, &t1.re, P51_X2);
+    mp_subadd8x1w(&t3.im, &t0.im, &t1.im, P51_X4); // Diff: re<4p, im<(4+i)p.
+    /* S8 real numerator <64p^2, imaginary <8(4+i)p^2: both outputs <4p. */
+    fp2_sqr_8x1x1w(&R->Z, &t3);
+    /* R.Z feeds the next ladder iteration without another multiplication. */
+    fp_condsub_8x1w(&R->Z.re, &R->Z.re, P51_X2);
+    fp_condsub_8x1w(&R->Z.im, &R->Z.im, P51_X2);
+    fp2_sqr_8x1x1w(&t2, &t2);
+    fp2_mul_8x1x1w(&R->X, ixPQ, &t2);
 }
 
 static void
@@ -112,11 +151,17 @@ cdbl_8x1x1x1w(vpoint_proj_t *Q, const vpoint_proj_t *P, const vfp2_t *A24)
     fp2_sqr4p_8x1x1w(&t0, &t0);
     mp2_subadd2p_8x1x1w(&t1, &P->X, &P->Z); // t1 = X-Z [4p], consumed by sqr
     fp2_sqr4p_8x1x1w(&t1, &t1);
-    mp2_subadd2p_8x1x1w(&t2, &t0, &t1);     // t2 = (X+Z)^2-(X-Z)^2 [4p], consumed by mul
-    fp2_mullazy_8x1x1w(&Q->X, &t0, &t1);
-    fp2_mullazy_8x1x1w(&t0, &t2, A24);
+    /* The +2p difference subtracts t1, so t1 must be below 2p. */
+    fp_condsub_8x1w(&t1.re, &t1.re, P51_X2);
+    fp_condsub_8x1w(&t1.im, &t1.im, P51_X2);
+    mp2_subadd2p_8x1x1w(&t2, &t0, &t1);     // t2 = (X+Z)^2-(X-Z)^2+2p [5p], consumed by mul
+    fp2_mul_8x1x1w(&Q->X, &t0, &t1);
+    fp2_mul_8x1x1w(&t0, &t2, A24);
     mp2_add_8x1x1w(&t0, &t0, &t1);       // t0 = A24*t2+(X-Z)^2 [4p], consumed by mul
-    fp2_mul_8x1x1w(&Q->Z, &t0, &t2);
+    /* For u<(r,i)p, v<2p and d=u-v+2p, the four v corners give
+     * d.re*v.im+d.im*v.re<=2(r+i)p^2. With r=1+36/(R/p), i=1+32/(R/p),
+     * the full imaginary numerator is <24.185p^2<pR, as in cdbl_4x2x1w. */
+    fp2_mul_8x1x1w(&Q->Z, &t0, &t2); // d*(A24*d+v), naturally <2p.
 }
 
 void

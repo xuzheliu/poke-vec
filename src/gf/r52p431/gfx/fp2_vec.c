@@ -6,18 +6,6 @@
 #include <string.h>
 
 // 8x1x1 way fp2 add/sub/mul/sqr
-void fp2_add_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
-    mp_add8x1w(&r->re, &a->re, &b->re);
-    mp_add8x1w(&r->im, &a->im, &b->im);
-    fp_condsub2p_8x1w(&r->re, &r->re);
-    fp_condsub2p_8x1w(&r->im, &r->im);
-}
-void fp2_sub_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
-    mp_subadd8x1w(&r->re, &a->re, &b->re, P52_X2);
-    mp_subadd8x1w(&r->im, &a->im, &b->im, P52_X2);
-    fp_condsub2p_8x1w(&r->re, &r->re);
-    fp_condsub2p_8x1w(&r->im, &r->im);
-}
 void mp2_add_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
     mp_add8x1w(&r->re, &a->re, &b->re);
     mp_add8x1w(&r->im, &a->im, &b->im);
@@ -333,8 +321,8 @@ void fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a)
 {
     fp8_52 t0, t1, twice_re;
 
-    /* Inputs <8p. Both numerators are <144p^2 < pR, so REDC
-     * returns <2p directly. Prepare real factors before an aliased write. */
+    /* re<12p, im<8p: real numerator <256p^2 and imaginary <192p^2.
+     * Both fit pR. Prepare real factors before an aliased write. */
     mp_add8x1w(&t0, &a->re, &a->im);
     fp_subadd8p_8x1w(&t1, &a->re, &a->im);
     mp_add8x1w(&twice_re, &a->re, &a->re);
@@ -385,26 +373,7 @@ static void fp8_broadcast_high_half_4x2x1w(fp8_52 *r, const fp8_52 *a)
     r->limb[8] = VSHUF(a->limb[8], 0xEE);
 }
 
-void
-fp2_add_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
-{
-    mp_add8x1w(r, a, b);
-    fp_condsub2p_8x1w(r, r);
-}
 
-void
-fp2_sub_4x2x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
-{
-    if (r == b) {
-        fp8_52 b_copy = *b;
-        mp_subadd8x1w(r, a, &b_copy, P52_X2);
-        fp_condsub2p_8x1w(r, r);
-        return;
-    }
-
-    mp_subadd8x1w(r, a, b, P52_X2);
-    fp_condsub2p_8x1w(r, r);
-}
 
 void
 fp2_add_4x2x1w_raw(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
@@ -1000,58 +969,29 @@ static void fp8_permz1z0(fp8_52 *r ,const fp8_52 *a)
     r->limb[8] = _mm512_maskz_permutex_epi64(0x55, a->limb[8] ,0x50);
 }
 
-/* AVXSIKE mixed finish: real lanes subtract, imaginary lanes add, modulo 2p.
- * Inputs/output are <2p in lanes 0,2,4,6; odd lanes remain zero. */
+/* Component REDCs are <2p. Active real lanes return a-b+2p; imaginary
+ * lanes return a+b. Outputs are carried and <4p; odd lanes stay zero. */
 static void
-fp_mixaddsub_8x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
+mp_mixaddsub_8x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
-    __m512i t[FP52_LIMBS], smask;
+    __m512i t[FP52_LIMBS];
     const __m512i mask = VSET1(FP52_MASK);
 
+    /* 0x11 selects the two real components; 0x44 selects imaginary. */
     for (int i = 0; i < FP52_LIMBS; i++) {
         t[i] = VSUB(a->limb[i], b->limb[i]);
         t[i] = VMADD(t[i], FP2_2X4X1W_IM_MASK, a->limb[i], b->limb[i]);
-        t[i] = VMSUB(t[i], FP2_2X4X1W_IM_MASK, t[i], VSET1(P52_X2[i]));
-    }
-    /* Carry before testing the sign, including near-zero differences. */
-    for (int i = 0; i < FP52_LIMBS - 1; i++) {
-        t[i + 1] = VADD(t[i + 1], VSRA(t[i], FP52_RADIX));
-        t[i] = VAND(t[i], mask);
-    }
-    smask = VSRA(t[FP52_LIMBS - 1], 63);
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        t[i] = VADD(t[i], VAND(VSET1(P52_X2[i]), smask));
+        t[i] = VMADD(t[i], 0x11, t[i], VSET1(P52_X2[i]));
     }
     for (int i = 0; i < FP52_LIMBS - 1; i++) {
         t[i + 1] = VADD(t[i + 1], VSRA(t[i], FP52_RADIX));
         t[i] = VAND(t[i], mask);
     }
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        r->limb[i] = t[i];
-    }
+    t[FP52_LIMBS - 1] = VAND(t[FP52_LIMBS - 1], mask);
+    for (int i = 0; i < FP52_LIMBS; i++) r->limb[i] = t[i];
 }
 
-void
-fp2_add_2x4x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
-{
-    /* Active 2x4x1 lanes are independent field elements, so fp2 add is packed fp add. */
-    mp_add8x1w(r, a, b);
-    fp_condsub2p_8x1w(r, r);
-}
 
-void
-fp2_sub_2x4x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
-{
-    if (r == b) {
-        fp8_52 b_copy = *b;
-        mp_subadd8x1w(r, a, &b_copy, P52_X2);
-        fp_condsub2p_8x1w(r, r);
-        return;
-    }
-
-    mp_subadd8x1w(r, a, b, P52_X2);
-    fp_condsub2p_8x1w(r, r);
-}
 
 void
 fp2_add_2x4x1w_raw(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
@@ -1077,7 +1017,7 @@ fp2_mul_2x4x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
     fpmul_mont_8x1w(&products, &products, &imag_terms);
     fp8_permz1z0(&real_terms, &products);
     fp8_permz3z2(&imag_terms, &products);
-    fp_mixaddsub_8x1w(r, &real_terms, &imag_terms);
+    mp_mixaddsub_8x1w(r, &real_terms, &imag_terms);
 }
 
 void
@@ -1091,7 +1031,7 @@ fp2_sqr_2x4x1w(fp8_52 *r, const fp8_52 *a)
     fp8_permz1z0(&square_terms, &products);
     fp8_permz3z2(&cross_terms, &products);
     /* The two cross products are equal, so the mixed sum gives 2*a0*a1. */
-    fp_mixaddsub_8x1w(r, &square_terms, &cross_terms);
+    mp_mixaddsub_8x1w(r, &square_terms, &cross_terms);
 }
 
 #undef FP2_2X4X1W_IM_MASK

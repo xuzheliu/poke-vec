@@ -328,12 +328,11 @@ void cubical_ladder2x4x1x1w(ec_point_51t *QnP,
   // Restore the public <2p boundary once, after all ladder rounds.
   fp_condsub_8x1w(&state_l.re, &state_l.re, P51_X4);
   fp_condsub_8x1w(&state_l.re, &state_l.re, P51_X2);
-  fp_condsub_8x1w(&state_l.im, &state_l.im, P51_X4);
+  /* X.im<4p; Z.im<(3+72/(R/p))p<4p. The final swap can only
+   * replace these with addition slots <2p, so no subtraction of 4p is needed. */
   fp_condsub_8x1w(&state_l.im, &state_l.im, P51_X2);
-  fp_condsub_8x1w(&state_r.re, &state_r.re, P51_X4);
-  fp_condsub_8x1w(&state_r.re, &state_r.re, P51_X2);
-  fp_condsub_8x1w(&state_r.im, &state_r.im, P51_X4);
-  fp_condsub_8x1w(&state_r.im, &state_r.im, P51_X2);
+  /* Exported right slots 5:4 and 1:0 are M/S outputs <2p.
+   * The final swap mask 0xcc never overwrites those slots. */
 
   get_channel_8x1w(QnP->X.re, &state_r.re, 5);
   get_channel_8x1w(QnP->X.im, &state_r.im, 5);
@@ -451,11 +450,11 @@ static void CDBL2CADD_mixed_2x4x1x1w(vfp2_t *state_l_next,
   {
       mp_hadamard_8x1w(&left_h.re, &state_l->re, P51_X8);
       mp_hadamard_8x1w(&left_h.im, &state_l->im, P51_X8);
-  }          // S0+ | S0- pairs [4p]
+  }          // S0+ <10p | S0- <12p pairs
   {
       mp_hadamard_8x1w(&right_h.re, &state_r->re, P51_X8);
       mp_hadamard_8x1w(&right_h.im, &state_r->im, P51_X8);
-  }         // S1+ | S1- | T+ | T- pairs [4p]
+  }         // S1+ | S1- | T+ | T- pairs, sums <10p and differences <12p
 
   for (int i = 0; i < FP51_LIMBS; i++) {
     const __m512i secondary_l_re = VPERMV(secondary_l_idx, left_h.re.limb[i]);
@@ -465,7 +464,7 @@ static void CDBL2CADD_mixed_2x4x1x1w(vfp2_t *state_l_next,
 
     secondary_l.limb[i] = VMBLEND(fp8_im_slots, secondary_l_re, secondary_l_im);
     secondary_r.limb[i] = VMBLEND(fp8_im_slots, secondary_r_re, secondary_r_im);
-  }                                                 // (S0+)(T-) | (S0-)(T+) for both ladders [4p]
+  }                                                 // Secondary multiplication operands <12p.
   fp2_mul_4x2x1w(&secondary_products, &secondary_l, &secondary_r);
 
   for (int i = 0; i < FP51_LIMBS; i++) {
@@ -487,7 +486,7 @@ static void CDBL2CADD_mixed_2x4x1x1w(vfp2_t *state_l_next,
     right_pair.im.limb[i] = VPERM(right_h.im.limb[i], 0xb1);
     mixed_r.re.limb[i] = VMBLEND(0x33, right_pair.re.limb[i], left_h.re.limb[i]);
     mixed_r.im.limb[i] = VMBLEND(0x33, right_pair.im.limb[i], left_h.im.limb[i]);
-  }                                                 // S1- | S1+ | S0+ | S0- for both ladders [4p]
+  }                                                 // S1- | S1+ | S0+ | S0- for both ladders, all <12p.
   fp2_mul_8x1x1w(&mixed_products, &mixed_l, &mixed_r);
   {
       mp_hadamard_8x1w(&mixed_pm.re, &mixed_products.re, P51_X2);
@@ -642,12 +641,9 @@ void cubical_ladder2x_mixed_2x4x1x1w(ec_point_51t *QnP,
   // Restore the public <2p boundary once, after all ladder rounds.
   fp_condsub_8x1w(&state_l.re, &state_l.re, P51_X4);
   fp_condsub_8x1w(&state_l.re, &state_l.re, P51_X2);
-  fp_condsub_8x1w(&state_l.im, &state_l.im, P51_X4);
+  /* X.im<4p; Z.im<(3+72/(R/p))p<4p. Exported right slots 5:4
+   * and 1:0 are M/S outputs <2p and the swap mask 0xcc leaves them intact. */
   fp_condsub_8x1w(&state_l.im, &state_l.im, P51_X2);
-  fp_condsub_8x1w(&state_r.re, &state_r.re, P51_X4);
-  fp_condsub_8x1w(&state_r.re, &state_r.re, P51_X2);
-  fp_condsub_8x1w(&state_r.im, &state_r.im, P51_X4);
-  fp_condsub_8x1w(&state_r.im, &state_r.im, P51_X2);
 
   get_channel_8x1w(QnP->X.re, &state_r.re, 5);
   get_channel_8x1w(QnP->X.im, &state_r.im, 5);

@@ -3580,6 +3580,103 @@ check_case(const xdbmul_vector_input_t *in, const xdbmul_bench_case_t *bench_cas
         }
     }
 
+    /* The private comparison schedules accept carried noncanonical inputs.
+     * Exercise input+p and exact output/P aliasing before entering the timer. */
+    if (bench_case->run == run_xdbmul1 || bench_case->run == run_xdbmul2) {
+        ec_point_51t zero_diff = in->PmQ51[0], rejected;
+        memcpy(zero_diff.Z.re, P51, sizeof(zero_diff.Z.re));
+        memset(zero_diff.Z.im, 0, sizeof(zero_diff.Z.im));
+        if (xdbmul_bench_1x_4x2x1w(&rejected, &in->P51[0], in->k[0],
+                                    &in->Q51[0], in->l[0], &zero_diff, 1,
+                                    &in->A24plus[0], &in->C24[0])) {
+            printf("correctness: noncanonical zero accepted case=%s\n", bench_case->name);
+            return 0;
+        }
+        {
+            ec_point_51t opposite[2], difference[2], output[2];
+            const unsigned one_bit[2] = {1, 1}, two_bits[2] = {2, 2};
+            ec_point_t twice;
+
+            /* Q=-P has the same x-coordinate and P-Q=2P. The initial
+             * xADD then produces infinity, which must be rejected directly. */
+            for (int lane = 0; lane < 2; lane++) {
+                opposite[lane] = in->P51[lane];
+                ec_dbl(&twice, &in->curve, &in->P[lane]);
+                ec64to51(&difference[lane], &twice);
+            }
+            if (xdbmul_bench_1x_4x2x1w(&output[0], &in->P51[0], in->k[0],
+                                        &opposite[0], in->l[0], &difference[0], 2,
+                                        &in->A24plus[0], &in->C24[0]) ||
+                xdbmul_bench_2x_4x2x1w(output, in->P51, in->k, opposite, in->l,
+                                        difference, two_bits, in->A24plus, in->C24)) {
+                printf("correctness: zero xADD output accepted case=%s\n", bench_case->name);
+                return 0;
+            }
+            difference[0] = zero_diff;
+            if (xdbmul_bench_2x_4x2x1w(output, in->P51, in->k, in->Q51, in->l,
+                                        difference, one_bit, in->A24plus, in->C24)) {
+                printf("correctness: 2x noncanonical zero accepted case=%s\n", bench_case->name);
+                return 0;
+            }
+        }
+        for (int alias = 0; alias < 2; alias++) {
+            xdbmul_vector_input_t lifted = *in;
+            ec_point_51t output[8] = {0};
+            ec_point_51t *result = alias ? lifted.P51 : output;
+            const uint64_t mask = (UINT64_C(1) << 51) - 1;
+
+            for (unsigned lane = 0; lane < bench_case->lanes; lane++) {
+                uint64_t *parts[] = {
+                    lifted.P51[lane].X.re, lifted.P51[lane].X.im,
+                    lifted.P51[lane].Z.re, lifted.P51[lane].Z.im,
+                    lifted.Q51[lane].X.re, lifted.Q51[lane].X.im,
+                    lifted.Q51[lane].Z.re, lifted.Q51[lane].Z.im,
+                    lifted.PmQ51[lane].X.re, lifted.PmQ51[lane].X.im,
+                    lifted.PmQ51[lane].Z.re, lifted.PmQ51[lane].Z.im,
+                    lifted.A24plus[lane].re, lifted.A24plus[lane].im,
+                    lifted.C24[lane].re, lifted.C24[lane].im
+                };
+                for (unsigned part = 0; part < sizeof(parts) / sizeof(parts[0]); part++) {
+                    uint64_t carry = 0;
+                    for (int limb = 0; limb < FP51_LIMBS; limb++) {
+                        const uint64_t sum = parts[part][limb] + P51[limb] + carry;
+                        parts[part][limb] = sum & mask;
+                        carry = sum >> 51;
+                    }
+                }
+            }
+            bench_case->run(&lifted, result);
+            for (unsigned lane = 0; lane < bench_case->lanes; lane++) {
+                ec_point_t got, want;
+                const uint64_t *parts[] = { result[lane].X.re, result[lane].X.im,
+                                            result[lane].Z.re, result[lane].Z.im };
+                for (unsigned part = 0; part < 4; part++) {
+                    int limb = FP51_LIMBS - 1;
+                    while (limb > 0 && parts[part][limb] == P51_X2[limb]) limb--;
+                    if (parts[part][limb] >= P51_X2[limb]) {
+                        printf("correctness: range FAIL case=%s lane=%u part=%u alias=%d\n",
+                               bench_case->name, lane, part, alias);
+                        return 0;
+                    }
+                    for (limb = 0; limb < FP51_LIMBS; limb++) {
+                        if (parts[part][limb] > mask) {
+                            printf("correctness: carry FAIL case=%s lane=%u part=%u alias=%d\n",
+                                   bench_case->name, lane, part, alias);
+                            return 0;
+                        }
+                    }
+                }
+                ec51to64(&got, &result[lane]);
+                ec51to64(&want, &vec_out[lane]);
+                if (!cmp_point(&got, &want)) {
+                    printf("correctness: lifted/alias FAIL case=%s lane=%u alias=%d\n",
+                           bench_case->name, lane, alias);
+                    return 0;
+                }
+            }
+        }
+    }
+
     return 1;
 }
 
@@ -3745,13 +3842,14 @@ enum {
 static int
 xdbmul_bench_fp2_51_is_zero_raw(const fp2_vec_t *a)
 {
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        if (a->re[i] != 0 || a->im[i] != 0) {
-            return 0;
-        }
-    }
+    uint64_t re0 = 0, im0 = 0, rep = 0, imp = 0;
 
-    return 1;
+    /* Carried components below 2p represent zero exactly as 0 or p. */
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        re0 |= a->re[i]; im0 |= a->im[i];
+        rep |= a->re[i] ^ P51[i]; imp |= a->im[i] ^ P51[i];
+    }
+    return (re0 == 0 || rep == 0) && (im0 == 0 || imp == 0);
 }
 
 static int
@@ -4061,7 +4159,6 @@ xdbmul_bench_xadd_pair_4x2x1w(ec_point_51t *R0,
         }
     }
     fp2_mul_4x2x1w(&out, &left, &right);
-    fp_condsub_8x1w(&out, &out, P51);  // <2p -> <p for the raw zero check.
 
     {
         const int re_lane = 6 - 2 * (int)(0);

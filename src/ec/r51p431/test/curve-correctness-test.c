@@ -1436,19 +1436,42 @@ static int test_recover_y_from_p_and_pmQ_2x4x1w(int round)
     pack_fp2_2x4x1_local(&vxPmQ, &xPmQ51[0], &xPmQ51[1]);
     pack_fp2_2x4x1_local(&vA, &A51[0], &A51[1]);
 
-    recover_y_from_p_and_pmQ_2x4x1w(&vyQ, &vxP, &vinv_2yP, &vxQ, &vxPmQ, &vA);
-    unpack_fp2_2x4x1_local(&got51[0], &got51[1], &vyQ);
-
     int pass = 1;
-    for (int lane = 0; lane < 2; lane++) {
-        fp2_t got64;
+    for (int lifted = 0; lifted < 2; lifted++) {
+        for (int alias = 0; alias < 6; alias++) {
+            fp8_t input[5] = { vxP, vinv_2yP, vxQ, vxPmQ, vA }, prime;
+            fp8_t *out = alias ? &input[alias - 1] : &vyQ;
 
-        fp2_51to64(&got64, &got51[lane]);
-        if (!fp2_is_equal(&got64, &expected_yQ[lane])) {
-            printf("    Lane%d recovery: FAIL\n", lane);
-            pass = 0;
-        } else {
-            printf("    Lane%d recovery: PASS\n", lane);
+            for (int i = 0; i < FP51_LIMBS; i++) {
+                prime.limb[i] = VSET(0, P51[i], 0, P51[i], 0, P51[i], 0, P51[i]);
+            }
+            for (int j = 0; j < 5; j++) {
+                fp_condsub_8x1w(&input[j], &input[j], P51);
+                if (lifted) mp_add8x1w(&input[j], &input[j], &prime);
+            }
+            recover_y_from_p_and_pmQ_2x4x1w(out, &input[0], &input[1], &input[2], &input[3], &input[4]);
+            unpack_fp2_2x4x1_local(&got51[0], &got51[1], out);
+            for (int lane = 0; lane < 2; lane++) {
+                fp2_t got64;
+
+                fp2_51to64(&got64, &got51[lane]);
+                if (!fp2_is_equal(&got64, &expected_yQ[lane])) {
+                    printf("    Recovery mismatch: lift=%d alias=%d lane=%d\n", lifted, alias, lane);
+                    pass = 0;
+                }
+            }
+            uint64_t limb[FP51_LIMBS][8];
+            for (int i = 0; i < FP51_LIMBS; i++) memcpy(limb[i], &out->limb[i], sizeof(limb[i]));
+            for (int lane = 0; lane < 8; lane++) {
+                for (int i = 0; i < FP51_LIMBS; i++) {
+                    if (limb[i][lane] > FP51_MASK || ((lane & 1) && limb[i][lane])) pass = 0;
+                }
+                if (!(lane & 1)) {
+                    int i = FP51_LIMBS - 1;
+                    while (i > 0 && limb[i][lane] == P51_X2[i]) i--;
+                    if (limb[i][lane] >= P51_X2[i]) pass = 0;
+                }
+            }
         }
     }
 
@@ -2435,6 +2458,186 @@ check_ladder_points(const char *label,
     return projective_ok && exact_ok;
 }
 
+/* Zero-length, both swaps, word crossing and lazy representatives share the
+ * same exact QQ*4 reference. Check raw output before scalar conversion. */
+static int
+cubical_range_cases(cubical_ladder2x_fn ladder)
+{
+    ec_curve_t curve = CURVE_E0;
+    ec_point_t P = BASIS_THREE.P, Q = BASIS_THREE.Q, PQ = BASIS_THREE.PmQ;
+    fp2_t ixP, ixQ, ixPQ;
+    const int bits[8] = { 0, 1, 1, 2, 2, 65, 65, THREEpF_bitlen };
+
+    ec_curve_normalize_A24(&curve);
+    to_cubical_odd_i(&P, &Q, &PQ, &ixP, &ixQ, &ixPQ);
+    for (int test = 0; test < 8; test++) {
+        digit_t m[NWORDS_ORDER] = { 0 };
+        ec_point_t expected[4];
+        if (test == 2) m[0] = 1;
+        if (test == 3) m[0] = 2;
+        if (test == 4) m[0] = 3;
+        if (test == 5) { m[0] = UINT64_MAX; m[1] = 1; }
+        if (test == 6) { m[0] = UINT64_C(0xaaaaaaaaaaaaaaaa); m[1] = 1; }
+        if (test == 7) memcpy(m, THREEpF, sizeof(m));
+        biext_ladder_qq4_reference(m, bits[test], &expected[0], &expected[1],
+                                    &P, &Q, &PQ, &ixP, &ixQ, &ixPQ, &curve.A24);
+        biext_ladder_qq4_reference(m, bits[test], &expected[2], &expected[3],
+                                    &Q, &P, &PQ, &ixQ, &ixP, &ixPQ, &curve.A24);
+        for (int lift = 0; lift < 2; lift++) {
+            ec_point_51t input[3];
+            fp2_vec_t inverse[3], coefficient;
+            ec64to51(&input[0], &P);
+            ec64to51(&input[1], &Q);
+            ec64to51(&input[2], &PQ);
+            fp2_64to51_local(&inverse[0], &ixP);
+            fp2_64to51_local(&inverse[1], &ixQ);
+            fp2_64to51_local(&inverse[2], &ixPQ);
+            fp2_64to51_local(&coefficient, &curve.A);
+            fp2_vec_t *parts[10] = { &input[0].X, &input[0].Z, &input[1].X, &input[1].Z,
+                                &input[2].X, &input[2].Z, &inverse[0], &inverse[1],
+                                &inverse[2], &coefficient };
+            for (int part = 0; part < 10; part++) {
+                fp2_vec_normalize(parts[part]);
+                if (lift) {
+                    uint64_t *words[2] = { parts[part]->re, parts[part]->im };
+                    for (int component = 0; component < 2; component++) {
+                        uint64_t carry = 0;
+                        for (int limb = 0; limb < FP51_LIMBS; limb++) {
+                            const uint64_t sum = words[component][limb] + P51[limb] + carry;
+                            words[component][limb] = sum & FP51_MASK;
+                            carry = sum >> FP51_RADIX;
+                        }
+                    }
+                }
+            }
+            for (int alias = 0; alias < 2; alias++) {
+                ec_point_51t points[3] = { input[0], input[1], input[2] }, output[4];
+                if (alias) {
+                    ladder(&points[0], &output[1], &points[1], &output[3],
+                           &points[0], &points[1], &points[2], &inverse[0], &inverse[1],
+                           &inverse[2], &coefficient, m, (size_t)bits[test]);
+                    output[0] = points[0]; output[2] = points[1];
+                } else {
+                    ladder(&output[0], &output[1], &output[2], &output[3],
+                           &points[0], &points[1], &points[2], &inverse[0], &inverse[1],
+                           &inverse[2], &coefficient, m, (size_t)bits[test]);
+                }
+                for (int point = 0; point < 4; point++) {
+                    const uint64_t *coordinates[4] = { output[point].X.re, output[point].X.im,
+                                                       output[point].Z.re, output[point].Z.im };
+                    for (int component = 0; component < 4; component++) {
+                        const uint64_t *a = coordinates[component];
+                        for (int limb = 0; limb < FP51_LIMBS; limb++) {
+                            if (a[limb] > FP51_MASK) {
+                                printf("cubical uncarried test=%d lift=%d alias=%d point=%d\n",
+                                       test, lift, alias, point);
+                                return 0;
+                            }
+                        }
+                        int limb = FP51_LIMBS - 1;
+                        while (limb > 0 && a[limb] == P51_X2[limb]) limb--;
+                        if (a[limb] >= P51_X2[limb]) {
+                            printf("cubical output >=2p test=%d lift=%d alias=%d point=%d\n",
+                                   test, lift, alias, point);
+                            return 0;
+                        }
+                    }
+                    ec_point_t actual;
+                    ec51to64(&actual, &output[point]);
+                    if (!xz_exact_equal(&actual, &expected[point])) {
+                        printf("cubical exact mismatch test=%d lift=%d alias=%d point=%d\n",
+                               test, lift, alias, point);
+                        return 0;
+                    }
+                }
+            }
+        }
+    }
+    return 1;
+}
+
+static int
+direct_ladder_boundaries(void)
+{
+    ec_curve_t curve = CURVE_E0;
+    ec_point_t P = BASIS_THREE.P, Q = BASIS_THREE.Q, PQ = BASIS_THREE.PmQ;
+    ec_point_t expected[4];
+    fp2_t ix[3];
+    ec_point_51t base[3];
+    fp2_vec_t constants[4];
+    const digit_t values[] = { 0, 1, 2, 3, 0xa5, 0x100 };
+    const unsigned bits[] = { 0, 1, 2, 2, 8, 9 };
+
+    ec_curve_normalize_A24(&curve);
+    to_cubical_odd_i(&P, &Q, &PQ, &ix[0], &ix[1], &ix[2]);
+    ec64to51(&base[0], &P); ec64to51(&base[1], &Q); ec64to51(&base[2], &PQ);
+    for (int i = 0; i < 3; i++) fp2_64to51_local(&constants[i], &ix[i]);
+    fp2_64to51_local(&constants[3], &curve.A24.x);
+
+    for (unsigned c = 0; c < sizeof(bits) / sizeof(bits[0]); c++) {
+        digit_t scalar[NWORDS_ORDER] = { 0 };
+        scalar[0] = values[c];
+        biext_ladder(scalar, bits[c], &expected[0], &expected[1],
+                     &P, &Q, &PQ, &ix[0], &ix[1], &ix[2], &curve.A24);
+        biext_ladder(scalar, bits[c], &expected[2], &expected[3],
+                     &Q, &P, &PQ, &ix[1], &ix[0], &ix[2], &curve.A24);
+        for (int rep = 0; rep < 2; rep++) {
+            for (int alias = -1; alias < 12; alias++) {
+                ec_point_51t input[3], output[4];
+                fp2_vec_t k[4];
+                ec_point_51t *out[4] = { &output[0], &output[1], &output[2], &output[3] };
+                memcpy(input, base, sizeof(input));
+                memcpy(k, constants, sizeof(k));
+                if (rep) {
+                    for (int i = 0; i < 5; i++) {
+                        uint64_t *part[4];
+                        if (i < 3) {
+                            part[0] = input[i].X.re; part[1] = input[i].X.im;
+                            part[2] = input[i].Z.re; part[3] = input[i].Z.im;
+                        } else {
+                            part[0] = k[2 * (i - 3)].re; part[1] = k[2 * (i - 3)].im;
+                            part[2] = k[2 * (i - 3) + 1].re; part[3] = k[2 * (i - 3) + 1].im;
+                        }
+                        for (int j = 0; j < 4; j++) {
+                            uint64_t carry = 0;
+                            for (int limb = 0; limb < FP51_LIMBS; limb++) {
+                                const uint64_t value = part[j][limb] + P51[limb] + carry;
+                                part[j][limb] = value & FP51_MASK;
+                                carry = value >> FP51_RADIX;
+                            }
+                        }
+                    }
+                }
+                if (alias >= 0) out[alias / 3] = &input[alias % 3];
+                ladder2x_direct_2x1x4x1w(out[0], out[1], out[2], out[3],
+                                         &input[0], &input[1], &input[2],
+                                         &k[0], &k[1], &k[2], &k[3], scalar, bits[c]);
+                for (int i = 0; i < 4; i++) {
+                    ec_point_t actual;
+                    const uint64_t *part[4] = { out[i]->X.re, out[i]->X.im,
+                                               out[i]->Z.re, out[i]->Z.im };
+                    for (int j = 0; j < 4; j++) {
+                        int limb = FP51_LIMBS - 1;
+                        while (limb > 0 && part[j][limb] == P51_X2[limb]) limb--;
+                        if (part[j][limb] >= P51_X2[limb]) return 0;
+                        for (limb = 0; limb < FP51_LIMBS; limb++) {
+                            if (part[j][limb] > FP51_MASK) return 0;
+                        }
+                    }
+                    ec51to64(&actual, out[i]);
+                    if (!xz_exact_equal(&actual, &expected[i])) {
+                        printf("direct ladder boundary failure bits=%u rep=%d alias=%d out=%d\n",
+                               bits[c], rep, alias, i);
+                        return 0;
+                    }
+                }
+            }
+        }
+    }
+    printf("Direct 2x ladder ranges, zero-bit output and aliases: PASS\n");
+    return 1;
+}
+
 static int
 run_weil_case(const char *label, cubical_ladder2x_fn ladder, int qq4_reference, int use_a24)
 {
@@ -2527,9 +2730,12 @@ main(void)
 {
     int ok = 1;
 
+    ok &= cubical_range_cases(cubical_ladder2x4x1x1w);
+    ok &= cubical_range_cases(cubical_ladder2x_mixed_2x4x1x1w);
     ok &= run_weil_case("cubical_ladder2x_weil_odd", cubical_ladder2x4x1x1w, 1, 0);
     ok &= run_weil_case("cubical_ladder2x_mixed_weil_odd", cubical_ladder2x_mixed_2x4x1x1w, 1, 0);
     ok &= run_weil_case("ladder2x_direct_2x1x4x1w_weil_odd", ladder2x_direct_2x1x4x1w, 0, 1);
+    ok &= direct_ladder_boundaries();
 
     return ok ? 0 : 1;
 }

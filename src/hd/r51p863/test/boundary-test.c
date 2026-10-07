@@ -433,7 +433,8 @@ check_raw_sum_lt8p_square_contract(void)
     fp2_sqr_8x1x1w(&sq_strict, &strict);
     fp2_sqr_8x1x1w(&sq_lazy, &lazy);
     if (!vfp2_equal_mod_p_local("sqr raw-sum direct <8p", &sq_lazy, &sq_strict) ||
-        !vfp2_lt_np_local(&sq_lazy, 2)) {
+        !fp8_lt_np_local(&sq_lazy.re, 7) || !fp8_lt_np_local(&sq_lazy.im, 6)) {
+        printf("raw-sum S8 natural range or value mismatch\n");
         return 0;
     }
     if (!vfp2_equal_mod_p_local("sqr raw-sum reduced <4p", &sq_reduced, &sq_strict)) {
@@ -484,7 +485,8 @@ check_raw_sum_4x2_lt8p_square_contract(void)
     fp2_sqr_4x2x1w(&sq_strict, &strict);
     fp2_sqr_4x2x1w(&sq_lazy, &lazy);
     if (!fp8_equal_mod_p_local("4x2 sqr raw-sum direct <8p", &sq_lazy, &sq_strict) ||
-        !fp8_lt_np_local(&sq_lazy, 2)) {
+        !fp8_lt_np_local(&sq_lazy, 7)) {
+        printf("4x2 raw-sum S8 natural range or value mismatch\n");
         return 0;
     }
     if (!fp8_equal_mod_p_local("4x2 sqr raw-sum reduced <4p", &sq_reduced, &sq_strict)) {
@@ -542,7 +544,8 @@ check_product_to_theta_2x_lazy_square_contract(void)
         fp2_sqr_8x1x1w(&sq_strict, &strict.c);
         fp2_sqr_8x1x1w(&sq_lazy, &lazy.c);
         if (!vfp2_equal_mod_p_local("ProductToTheta2x direct lazy sqr", &sq_lazy, &sq_strict) ||
-            !vfp2_lt_np_local(&sq_lazy, 2)) {
+            !fp8_lt_np_local(&sq_lazy.re, 7) || !fp8_lt_np_local(&sq_lazy.im, 6)) {
+            printf("ProductToTheta S8 natural range or value mismatch\n");
             return 0;
         }
         if (!vfp2_equal_mod_p_local("ProductToTheta2x reduced lazy sqr", &sq_reduced, &sq_strict)) {
@@ -561,9 +564,8 @@ check_product_to_theta_2x_lazy_square_contract(void)
     return 1;
 }
 
-/* Independent integer oracle: the inputs are raw RADIX-51 Montgomery integers.
- * This catches a missing 4p subtraction in the positive multiplication kernel,
- * truncated top limbs, and in-place squaring overwriting a live operand. */
+/* Independent integer oracle for raw Montgomery integers, natural REDC output
+ * bounds, normalized limbs, and in-place squaring. */
 static void
 fp51_to_mpz(mpz_t out, const fp_vec_t in)
 {
@@ -581,15 +583,14 @@ check_wide_square_oracle(void)
     const int edge_delta[] = { 0, 1, -1, 0, 1, -1, 0, -1, 0, 1, 0, -2, -1 };
     const unsigned edges = sizeof(edge_multiple) / sizeof(edge_multiple[0]);
     uint64_t state = 0xf38a5c672194de0bULL;
-    mpz_t p, rinv, x, y, want, tmp, got, two_p;
+    mpz_t p, rinv, x, y, want, tmp, got, bound;
     int ok = 1;
 
-    mpz_inits(p, rinv, x, y, want, tmp, got, two_p, NULL);
+    mpz_inits(p, rinv, x, y, want, tmp, got, bound, NULL);
     fp51_to_mpz(p, P51);
     mpz_set_ui(rinv, 1);
     mpz_mul_2exp(rinv, rinv, FP51_RADIX * FP51_LIMBS);
     mpz_invert(rinv, rinv, p);
-    mpz_mul_ui(two_p, p, 2);
 
     for (unsigned round = 0; round < 4096 && ok; round++) {
         fp_vec_t re[8], im[8], got_re[8], got_im[8], packed[8], got_packed[8];
@@ -671,7 +672,8 @@ check_wide_square_oracle(void)
                 mpz_mul(want, want, rinv);
                 mpz_mod(want, want, p);
                 fp51_to_mpz(got, part == 0 ? got_re[lane] : got_im[lane]);
-                if (mpz_cmp(got, two_p) >= 0) {
+                mpz_mul_ui(bound, p, part == 0 ? 7 : 6);
+                if (mpz_cmp(got, bound) >= 0) {
                     printf("wide square range mismatch round=%u lane=%u part=%u\n", round, lane, part);
                     ok = 0;
                     break;
@@ -687,15 +689,15 @@ check_wide_square_oracle(void)
             }
         }
     }
-    mpz_clears(p, rinv, x, y, want, tmp, got, two_p, NULL);
+    mpz_clears(p, rinv, x, y, want, tmp, got, bound, NULL);
     if (ok) {
         printf("wide square: 32768 S8 / 16384 S4 inputs and aliases, GMP oracle PASS\n");
     }
     return ok;
 }
 
-/* In particular, (4p-5 + i(4p-5))^2 used to return an imaginary
- * component above 2p. Test the range before reducing for the GMP oracle. */
+/* The 4p-5 case produces a natural imaginary component above 2p.
+ * Main multiplication permits it; comparison entries still contract to <2p. */
 static int
 check_symmetric_mul_oracle(void)
 {
@@ -703,15 +705,14 @@ check_symmetric_mul_oracle(void)
     const int delta[] = { 0, 1, -1, 0, 1, -1, 0, -1, 0, -5, -1 };
     const unsigned edges = sizeof(multiple) / sizeof(multiple[0]);
     uint64_t state = 0xb47ce582d1906fa3ULL;
-    mpz_t p, rinv, x[4], want, tmp, got, two_p;
+    mpz_t p, rinv, x[4], want, tmp, got, bound;
     int ok = 1;
 
-    mpz_inits(p, rinv, x[0], x[1], x[2], x[3], want, tmp, got, two_p, NULL);
+    mpz_inits(p, rinv, x[0], x[1], x[2], x[3], want, tmp, got, bound, NULL);
     fp51_to_mpz(p, P51);
     mpz_set_ui(rinv, 1);
     mpz_mul_2exp(rinv, rinv, FP51_RADIX * FP51_LIMBS);
     mpz_invert(rinv, rinv, p);
-    mpz_mul_ui(two_p, p, 2);
     for (unsigned round = 0; round < 4096 && ok; round++) {
         fp_vec_t input[4][8], packed_a[8], packed_b[8], output[4][2][8], packed_out[8];
         vfp2_t a, b, product[2], alias;
@@ -809,7 +810,8 @@ check_symmetric_mul_oracle(void)
                 mpz_mod(want, want, p);
                 for (int implementation = 0; implementation < 4; implementation++) {
                     fp51_to_mpz(got, output[implementation][part][lane]);
-                    if (mpz_cmp(got, two_p) >= 0) {
+                    mpz_mul_ui(bound, p, part == 1 ? 3 : 2);
+                    if (mpz_cmp(got, bound) >= 0) {
                         printf("symmetric mul range: impl=%d round=%u lane=%u part=%u\n",
                                implementation, round, lane, part);
                         ok = 0;
@@ -827,7 +829,7 @@ check_symmetric_mul_oracle(void)
             printf("symmetric mul mismatch round=%u\n", round);
         }
     }
-    mpz_clears(p, rinv, x[0], x[1], x[2], x[3], want, tmp, got, two_p, NULL);
+    mpz_clears(p, rinv, x[0], x[1], x[2], x[3], want, tmp, got, bound, NULL);
     printf("symmetric multiplication: 32768 inputs per M8/M4 implementation and aliases, GMP oracle %s\n",
            ok ? "PASS" : "FAIL");
     return ok;
@@ -837,16 +839,15 @@ static int
 check_asymmetric_mul_oracle(void)
 {
     uint64_t state = 0x768e291baf3465cdULL;
-    mpz_t p, rinv, ar, ai, br, bi, want, tmp, got, two_p;
+    mpz_t p, rinv, ar, ai, br, bi, want, tmp, got, bound;
     int ok = 1;
 
-    mpz_inits(p, rinv, ar, ai, br, bi, want, tmp, got, two_p, NULL);
+    mpz_inits(p, rinv, ar, ai, br, bi, want, tmp, got, bound, NULL);
     fp51_to_mpz(p, P51);
     mpz_set_ui(rinv, 1);
     mpz_mul_2exp(rinv, rinv, FP51_RADIX * FP51_LIMBS);
     mpz_invert(rinv, rinv, p);
-    mpz_mul_ui(two_p, p, 2);
-    for (int mode = 0; mode < 2 && ok; mode++) {
+    for (int mode = 0; mode < 4 && ok; mode++) {
         for (int round = 0; round < 1024 && ok; round++) {
             vfp2_t a, b, product, alias, matrix[4];
             fp_vec_t a_re[8], a_im[8], b_re[8], b_im[8], re[8], im[8];
@@ -856,13 +857,23 @@ check_asymmetric_mul_oracle(void)
                 random_vfp2_lt_p(&b, &state);
                 vfp2_add_p_times(&a, &a, 5);
                 vfp2_add_p_times(&b, &b, 1);
+            } else if (mode >= 2) {
+                /* Change-of-basis N0 <3p, consumed by <6p or <4p operands. */
+                random_vfp2_lt_p(&b, &state);
+                if (round < 4) {
+                    vfp2_near_p(&a, 1 + (uint64_t)round);
+                    vfp2_near_p(&b, 101 + (uint64_t)round);
+                }
+                vfp2_add_p_times(&a, &a, mode == 2 ? 5 : 3);
+                vfp2_add_p_times(&b, &b, 2);
             } else {
                 vfp2_add_p_times(&a, &a, 7);
                 theta_chain_select_splitting_matrix_2x51(matrix, 1u << (round % 10));
                 b = matrix[(round / 10) % 4];
             }
             fp2_mul_8x1x1w(&product, &a, &b);
-            if (!vfp2_lt_np_local(&product, 2)) {
+            if (!fp8_lt_np_local(&product.re, 2) ||
+                !fp8_lt_np_local(&product.im, mode == 2 ? 3 : 2)) {
                 ok = 0;
                 break;
             }
@@ -900,7 +911,8 @@ check_asymmetric_mul_oracle(void)
                     mpz_mul(want, want, rinv);
                     mpz_mod(want, want, p);
                     fp51_to_mpz(got, part == 0 ? re[lane] : im[lane]);
-                    if (mpz_cmp(got, two_p) >= 0) {
+                    mpz_mul_ui(bound, p, (mode == 2 && part == 1) ? 3 : 2);
+                    if (mpz_cmp(got, bound) >= 0) {
                         ok = 0;
                         break;
                     }
@@ -913,13 +925,74 @@ check_asymmetric_mul_oracle(void)
             }
         }
     }
-    mpz_clears(p, rinv, ar, ai, br, bi, want, tmp, got, two_p, NULL);
-    printf("asymmetric multiplication: 16384 inputs and aliases, GMP oracle %s\n", ok ? "PASS" : "FAIL");
+    mpz_clears(p, rinv, ar, ai, br, bi, want, tmp, got, bound, NULL);
+    printf("asymmetric multiplication: 32768 inputs (including 6p x 3p and 4p x 3p) and aliases, GMP oracle %s\n", ok ? "PASS" : "FAIL");
     return ok;
 }
 
 /* Adding multiples of p must not change any evaluated field element. Exercise
  * the removed input reductions, including every hp tail and output aliasing. */
+/* Match the real HD consumers: seed M4 -> M4, S8 -> M8, and the
+ * ADDComponents S4 -> M6 path. Strict temporaries supply an independent
+ * reduction placement; natural intermediates must actually cross 2p. */
+static int
+check_natural_consumer_chains(void)
+{
+    uint64_t state = 0x6894ced57a82b013ULL;
+    unsigned wide_square = 0, wide_seed = 0;
+
+    for (unsigned round = 0; round < 1024; round++) {
+        vfp2_t a, b, wide, bounded, got, expected;
+        fp8_t a4, b4, wide4, bounded4, got4, expected4;
+
+        random_vfp2_lt_p(&a, &state);
+        random_vfp2_lt_p(&b, &state);
+        vfp2_add_p_times(&a, &a, 7);
+        vfp2_add_p_times(&b, &b, 1);
+        fp2_sqr_8x1x1w(&wide, &a);
+        wide_square |= !vfp2_lt_np_local(&wide, 2);
+        bounded = wide;
+        vfp2_reduce_lt8p_to_lt2p(&bounded);
+        fp2_mul_8x1x1w(&expected, &bounded, &b);
+        fp2_mul_8x1x1w(&got, &wide, &b);
+        if (!vfp2_lt_np_local(&got, 2) ||
+            !vfp2_equal_mod_p_local("S8 -> M2", &got, &expected)) return 0;
+        fp2_mul_8x1x1w(&wide, &wide, &b);
+        if (memcmp(&wide, &got, sizeof(got)) != 0) return 0;
+
+        fp8_near_p(&a4, 5 + round);
+        fp8_near_p(&b4, 7 + round);
+        fp8_add_p_times(&a4, &a4, 3);
+        fp8_add_p_times(&b4, &b4, 3);
+        fp2_mul_4x2x1w(&wide4, &a4, &b4);
+        wide_seed |= !fp8_lt_np_local(&wide4, 2);
+        fp_condsub_8x1w(&bounded4, &wide4, P51_X2);
+        fp2_mul_4x2x1w(&expected4, &bounded4, &b4);
+        fp2_mul_4x2x1w(&got4, &wide4, &b4);
+        if (!fp8_lt_np_local(&got4, 2) ||
+            !fp8_equal_mod_p_local("M4x4 -> M4", &got4, &expected4)) return 0;
+
+        fp2_sqr4p_4x2x1w(&wide4, &a4);
+        fp_condsub_8x1w(&bounded4, &wide4, P51_X2);
+        fp8_add_p_times(&b4, &b4, 2);
+        fp2_mul_4x2x1w(&expected4, &bounded4, &b4);
+        fp2_mul_4x2x1w(&got4, &wide4, &b4);
+        if (!fp8_lt_np_local(&got4, 2) ||
+            !fp8_equal_mod_p_local("S4 -> M6", &got4, &expected4)) return 0;
+
+        fp2_sqr2p_4x2x1w(&expected4, &bounded4);
+        fp2_sqr4p_4x2x1w(&got4, &wide4);
+        if (!fp8_lt_np_local(&got4, 2) ||
+            !fp8_equal_mod_p_local("S4 -> S4", &got4, &expected4)) return 0;
+    }
+    if (!wide_square || !wide_seed) {
+        printf("natural consumers did not exercise an intermediate above 2p\n");
+        return 0;
+    }
+    printf("natural HD consumers: S8->M2, M4x4->M4, S4->M6/S4 PASS\n");
+    return 1;
+}
+
 static int
 check_lifted_hd_inputs(void)
 {
@@ -998,7 +1071,8 @@ hd_boundary_correctness(void)
     if (!check_wide_square_oracle()) {
         return 1;
     }
-    if (!check_symmetric_mul_oracle() || !check_asymmetric_mul_oracle() || !check_lifted_hd_inputs()) {
+    if (!check_symmetric_mul_oracle() || !check_asymmetric_mul_oracle() ||
+        !check_natural_consumer_chains() || !check_lifted_hd_inputs()) {
         return 1;
     }
     if (!check_lt4p_consumer_contract()) {

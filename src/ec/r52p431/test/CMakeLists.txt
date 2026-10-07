@@ -32,6 +32,7 @@ function(ec_poke_lvl1_add_test TEST_NAME SOURCE_FILE)
 endfunction()
 
 ec_poke_lvl1_add_test(curve-correctness.test curve-correctness-test.c)
+target_include_directories(curve-correctness.test_${SVARIANT_LOWER} PRIVATE ${INC_GF_OPT})
 target_compile_definitions(curve-correctness.test_${SVARIANT_LOWER} PRIVATE
     $<$<CONFIG:Debug>:VEC3_ISOG_TRACE=1>
 )

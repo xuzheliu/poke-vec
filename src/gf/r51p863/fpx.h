@@ -142,71 +142,87 @@ static const uint64_t montRmul51[FP51_SCALAR_WORDS] = {
 
 
 void fp8_mul_product(__m512i z[FP51_PRODUCT_LIMBS], const fp8_t *a, const fp8_t *b);
-void fpmul_mont_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
 /* Nonnegative product <=144p^2, carried operands <R; output <7p.
- * No canonical correction. Exact input/output aliasing is supported. */
-void fpmul_lazy_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
+ * No conditional subtraction. Exact input/output aliasing is supported.
+ * If the product <pR (in particular, both inputs <2p), output <2p.
+ * Fp2/curve callers establish any narrower range they require. */
+void fpmul_mont_8x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
 /* REDC of a nonnegative integer represented by product/subtraction columns.
  * Columns may be signed: arithmetic carries must be preserved throughout.
- * Output < T/R+p; callers enforce their required final range. */
+ * Require T/R+p<R and columns without int64 overflow. Output <T/R+p;
+ * callers enforce their required final range. */
 void fp8_rdc(fp8_t *r, const __m512i in[FP51_PRODUCT_LIMBS]);
+/* Signed REDC: T>=-pR. Add pR exactly when T<0; let U be that
+ * nonnegative integer. Require U/R+p<R and signed columns without int64
+ * overflow. Output is carried and <U/R+p; in particular |T|<pR gives <2p. */
 void fp8_rdcsgn(fp8_t *r, __m512i z[FP51_PRODUCT_LIMBS]);
 void fp4_product_raw(__m512i z[FP51_PRODUCT_LIMBS],
                         __m512i h[FP51_PRODUCT_HIGH_LIMBS],
                         const fp4_t *a, const fp4_t *b);
+/* Same integer bounds as fp8_rdc; nonnegative raw product columns.
+ * Packed outputs are fully carried, with zero padding. */
 void fp4_redc(fp4_t *r, const __m512i in[FP51_PRODUCT_LIMBS]);
+/* Same signed integer bounds as fp8_rdcsgn, with zero packed padding. */
 void fp4_rdcsgn(fp4_t *r, __m512i z[FP51_PRODUCT_LIMBS]);
 void fp4_mont_mul(fp4_t *r, const fp4_t *a, const fp4_t *b);
 void mp_add4x2w(fp4_t *r, const fp4_t *a, const fp4_t *b);
 __mmask8 mp_sub4x2w(fp4_t *r, const fp4_t *a, const fp4_t *b);
 
 
-void fp2_add_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
-void fp2_sub_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
-/* Carried components a<Ap,b<Bp, A,B<=12 and AB<=24. Output <2p.
- * Includes 4x4, 8x2, 6x4 and 12x2. Either input may alias output. */
+/* Carried components a<Ap,b<Bp, A,B<=12 and AB<=24; no conditional
+ * output subtraction. R=2^867, rho=R/p=27.6142555167. Output re<2p and
+ * im<(1+2AB/rho)p<3p. Either input may alias output.
+ * For separate component bounds (Ar,Ai)p and (Br,Bi)p, re<2p follows
+ * from max(Ar*Br,Ai*Bi)<rho and im<2p from Ar*Bi+Ai*Br<rho.
+ * The 8x1 layout also needs (Ar+Ai)p<R and (Br+Bi)p<R for Karatsuba.
+ * Callers carry these natural bounds to the next operation or reduce there. */
 void fp2_mul_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
-/* Same input domain, but output re<2p, im<3p; AB<=12 gives both <2p.
- * Callers requiring the 2p invariant prove this narrower product bound. */
-void fp2_mullazy_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
-/* Comparison-only implementation: retains its original <4p inputs. */
+/* Comparison implementation with carried a<Ap,b<Bp, A,B<=4.
+ * No output subtraction: re<2p, im<(1+2AB/rho)p<3p.
+ * Outputs are fully carried; either input may alias output. */
 void fp2_mul_8x1x1w_2rdc(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
-/* Squares accept carried components <=8p (or <=4p/<=2p for the named
- * variants), and return both components <2p. Exact aliasing is supported.
- * Bias Kp gives numerator <=9K^2 p^2/4; 2xy is formed before REDC. */
+/* Carried components <=Kp, K=8/4/2 for the respective entries below.
+ * Bias Kp gives real numerator <=9K^2*p^2/4 and imaginary <=2K^2*p^2.
+ * No conditional subtraction: output re<(1+9K^2/(4rho))p,
+ * im<(1+2K^2/rho)p, rho=R/p. Thus K=8 gives re<6.215p,im<5.636p;
+ * K=4 gives re<2.304p,im<2.159p; K=2 gives both <2p.
+ * Output limbs are carried. Exact input/output aliasing is supported. */
 void fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a);
 void fp2_sqr4p_8x1x1w(vfp2_t *r, const vfp2_t *a);
 void fp2_sqr2p_8x1x1w(vfp2_t *r, const vfp2_t *a);
+/* Integer component sums and fixed-bias differences, without reduction.
+ * Inputs are carried and each result must lie in [0,R). Subtract requires
+ * 0<=a-b+kp<R for its stated k. Outputs are carried; exact aliases work.
+ * Packed 4x2/2x4 callers use mp_add8x1w/mp_subadd8x1w directly. */
 void mp2_add_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 void mp2_subadd2p_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 void mp2_subadd4p_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 
-void fp2_add_4x2x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
-void fp2_sub_4x2x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
 /* Same multiplication ranges and aliasing guarantees as fp2_mul_8x1x1w. */
 void fp2_mul_4x2x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
-/* Same lazy output contract as fp2_mullazy_8x1x1w. */
-void fp2_mullazy_4x2x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
-/* Comparison-only implementation: retains its original <4p inputs. */
+/* Same <4p inputs, natural component bounds and aliasing contract as
+ * fp2_mul_8x1x1w_2rdc; no output subtraction. */
 void fp2_mul_4x2x1w_1rdc(fp8_t *r, const fp8_t *a, const fp8_t *b);
 /* Same component ranges and aliasing guarantee as fp2_sqr_8x1x1w. */
 void fp2_sqr_4x2x1w(fp8_t *r, const fp8_t *a);
 void fp2_sqr4p_4x2x1w(fp8_t *r, const fp8_t *a);
 void fp2_sqr2p_4x2x1w(fp8_t *r, const fp8_t *a);
 
-void fp2_add_2x4x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
-void fp2_sub_2x4x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
+/* Carried components a<Ap,b<Bp, A,B<=12 and AB<=24; square inputs <4p.
+ * Each component product is <pR, so REDC is <2p before mixed add/sub.
+ * Output re=REDC(ac)-REDC(bd)+2p, im=REDC(ad)+REDC(bc), both <4p.
+ * More tightly, re<(3+AB/rho)p and im<(2+2AB/rho)p. No conditional
+ * subtraction; outputs are carried with zero inactive lanes.
+ * Either input may exactly alias output. */
 void fp2_mul_2x4x1w(fp8_t *r, const fp8_t *a, const fp8_t *b);
 void fp2_sqr_2x4x1w(fp8_t *r, const fp8_t *a);
 
-/* Components <4p with limbs <2^52, including the curve's partial carries.
- * Output components are fully carried and <2p, with zero padding. Both
- * operations support output/input aliasing. P863 reduces one multiplication
- * input modulo 2p, or corrects the square output, to establish this range.
- */
+/* Multiply: components a<Ap,b<Bp, A,B<=12, AB<=24; limbs <2^52,
+ * including partial carries. No input/output contraction: re<2p and
+ * im<(1+2AB/rho)p<3p. Component bounds obey the main M contract above.
+ * Square: components <4p, bias 4p; re<(1+36/rho)p, im<(1+32/rho)p.
+ * Outputs are fully carried with zero padding; either input may alias. */
 void fp2_mul_2x2x2w(fp4_t *r, const fp4_t *a, const fp4_t *b);
-/* a<2p, b<4p; same carry, aliasing and output guarantees, no input correction. */
-void fp2_mul2p_2x2x2w(fp4_t *r, const fp4_t *a, const fp4_t *b);
 void fp2_sqr_2x2x2w(fp4_t *r, const fp4_t *a);
 
 /* Vector layout boundaries only. Scalar arithmetic uses fp_t/fp2_t. */
@@ -292,6 +308,29 @@ mp_carry4x2w(fp4_t *r)
     const __mmask8 borrow = _mm512_cmp_epi64_mask(r->zmm[last], VZERO, _MM_CMPINT_LT) & MASK_HI;
     r->zmm[last] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[last]);
     return borrow | (borrow >> 1);
+}
+
+/* Per packed field element: r=a-C if a>=C, otherwise r=a. Require
+ * 0<=a<R, 0<C<R, a limbs <2^52, and C carried radix-51 limbs. Input
+ * partial carries are completed first; output is fully carried with zero
+ * padding. A single subtraction gives r<C only when a<2C. C must be a
+ * multiple of p to preserve residues; r may alias a. */
+static inline void
+fp_condsub_4x2w(fp4_t *r, const fp4_t *a, const uint64_t subtrahend[FP51_LIMBS])
+{
+    fp4_t carried = *a, diff;
+    (void)mp_carry4x2w(&carried);
+    for (int i = 0; i < FP51_PACKED_WORDS; i++) {
+        const int hi = i + FP51_PACKED_WORDS;
+        const uint64_t high = hi < FP51_LIMBS ? subtrahend[hi] : 0;
+        const __m512i c = VSET(high, subtrahend[i], high, subtrahend[i],
+                              high, subtrahend[i], high, subtrahend[i]);
+        diff.zmm[i] = VSUB(carried.zmm[i], c);
+    }
+    const __mmask8 keep = mp_carry4x2w(&diff);
+    for (int i = 0; i < FP51_PACKED_WORDS; i++) {
+        r->zmm[i] = VMBLEND(keep, diff.zmm[i], carried.zmm[i]);
+    }
 }
 
 /* Integer sum r=a+b, fully carried, without reduction modulo p.
