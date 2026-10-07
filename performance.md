@@ -264,6 +264,34 @@ fixture 为 E0，5 型使用 `BASIS_C` / `FIVEpF`，35 型使用 `BASIS_CHALLENG
 三个等级的曲线正确性检查 3/3 和独立 smoke 均通过；每轮 5/35 型的四个标量均与标量 oracle 一致，计时输出 checksum 也一致。
 [dlog 原始命令与日志](performance-data/2026-10-07-lazy-reduction/dlog/records.json)、[环境与源码指纹](performance-data/2026-10-07-lazy-reduction/dlog/environment.json)、[未作表格舍入的汇总](performance-data/2026-10-07-lazy-reduction/dlog/summary.json)、[独立校验](performance-data/2026-10-07-lazy-reduction/dlog/validation.json)。
 
+### Level V：混合 Tate/Weil 完整 DLOG 实验
+
+2026-10-07 补测，实验实现位于 [hybrid-bench.c](performance-data/2026-10-07-lv5-tate-hybrid/hybrid-bench.c)，尚未接入生产源码。基线为当前 `ec_dlog_weil_{35,5}_pairing_parallel_51`，采用 8+2 条有向 ladder；混合方案用 `cladder_4x1x2x1w` 计算四个 Tate 目标方向，用 `cubical_ladder2x4x1x1w` 计算 Weil 基准的两个方向，合计 4+2 条有向 ladder。
+
+混合方案恰好有四个最终指数化。对每个有向值 `f=N/D`，先计算 `f^(p-1)=conj(N)*D/(conj(D)*N)`，四个目标与 Weil 基准的五个分母共用一次标量 batch inversion；随后四个 `u^h` 通过 `fp2_sqr2p_4x2x1w` / `fp2_mul_4x2x1w` 同时计算。当前方向约定满足 `Ti=Wi^(-h)`，其中 `h=(p+1)/n`；以 Weil 基准求出的四个 DLOG 系数均再乘 `(-h)^(-1) mod n`。lv5 的两种 case 都满足 `gcd(h,n)=1`。
+
+| case | n | h | ladder 位数 | 四路 hard exponent 运算数 |
+| --- | --- | --- | ---: | --- |
+| 35 | 3^324 · 5^36 | 2^256 · 547 | 598 | 265 S + 3 M |
+| 5 | 5^36 | 2^256 · 3^324 · 547 | 84 | 589 S + 327 M |
+
+本实验使用实际 KeyGen/Decrypt 捕获的每种 case 八组曲线与基输入。完整 `_51` 入口计时包含共同准备、打包、ladder、配对组装、表示转换、Fp² DLOG 和输出写回；混合方案的最终指数化及四个系数修正也全部计入。两侧的输入副本、输出初始化和正确性检查位于计时外。该边界与上表普通输入接口的边界分别记录。
+
+环境为原生 Linux、Ryzen 7 9700X、CPU 7、boost 关闭、每核一线程、`powersave` governor；Clang 21.1.8 Release，`opt/r51p863`。每种代码映射测试八个栈偏移 `0..3584`、步长 512，重复两轮；每入口每进程预热 8 次，再记录 101 对单次调用，交替两种方案的执行顺序。每种 case、每种方案、每种映射汇总 **1,616 次完整调用的中位数**，八个 fixture 各贡献 202 次。下表单位为原始 **TSC ticks/call**。
+
+| 代码映射（均关闭 ASLR） | case | Weil 中位数 | 混合方案中位数 | Weil/混合方案 | 耗时下降 | 16 次启动的加速比范围 |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| 原始 ELF | 35 | 41,509,110 | 35,356,530 | 1.1740× | 14.822% | 1.1701–1.1771× |
+| 原始 ELF | 5 | 8,918,315 | 8,913,242 | 1.0006× | 0.057% | 0.9979–1.0046× |
+| 受控代码重映射 | 35 | 41,473,219 | 35,312,640 | 1.1745× | 14.854% | 1.1702–1.1771× |
+| 受控代码重映射 | 5 | 8,923,027 | 8,914,135 | 1.0010× | 0.100% | 0.9995–1.0040× |
+
+`35` 在全部测试布局下都有收益，完整 DLOG 耗时下降约 **14.8%**；`5` 基本持平，单次启动的加速比跨过 1.0。结果适用于本次 Clang 构建及测试矩阵，衡量的是完整 DLOG 入口。独立插桩版本对每种 case 测量 808 次并取算术均值：四路 hard exponent 加 unpack 在 `35` / `5` 下分别为 **193,696 / 917,297** ticks，四个系数修正分别为 **2,741 / 291** ticks。`5` 的指数链更长、ladder 更短，与完整入口收益较小的结果一致。
+
+正确性验证通过：八组真实 PKE 往返、四个系数与 Weil 逐项比较及两个目标点重构；每种模数 1,024 个系数修正的 GMP/原地别名检查；每种 case 64 个最终指数化值的标量对照；16 组投影缩放及 16 组 lazy 表示检查；混合方案替换实际调用后的冻结 PKE KAT。基线 Fp²、曲线正确性和 PKE KAT 的 CTest 选择为 3/3 通过；全部计时调用均检查四个输出系数。
+
+[实验说明与复现方法](performance-data/2026-10-07-lv5-tate-hybrid/README.md)、[未舍入汇总与验证状态](performance-data/2026-10-07-lv5-tate-hybrid/summary.json)、[环境与源码指纹](performance-data/2026-10-07-lv5-tate-hybrid/environment.json)、[逐次启动命令与日志索引](performance-data/2026-10-07-lv5-tate-hybrid/launches.jsonl)、[结果校验脚本](performance-data/2026-10-07-lv5-tate-hybrid/report.py)。
+
 ### Cubical ladder
 
 输入采用协议 Weil 配对 fixture；实例指一条有向 ladder。`cladder2x` 和 direct 的原始批量为五对、十条 ladder，下表按一次双 ladder 调用折算；4/8 路保留其完整调用。
