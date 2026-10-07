@@ -65,7 +65,7 @@ main(int argc, char **argv)
         return 1;
     }
 
-    ok &= reject_snippet(argv[1], text, "xDBLMUL_4x_4x2x1w(S4");
+    ok &= reject_snippet(argv[1], text, "xDBLMUL_4x1x2x1w(S4");
 
     free(text);
 

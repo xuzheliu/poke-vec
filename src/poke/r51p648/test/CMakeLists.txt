@@ -146,7 +146,7 @@ set(VEC3ISOG_COMPARE_RENAMES
     "xMUL_4x1x2x1w=xMUL_4x1x2x1w_ecx_compare"
     "xMULv3_4x1x2x1w=xMULv3_4x1x2x1w_ecx_compare"
     "xDBLADD_4x1x2x1w=xDBLADD_4x1x2x1w_ecx_compare"
-    "xDBLMUL_4x_4x2x1w=xDBLMUL_4x_4x2x1w_ecx_compare"
+    "xDBLMUL_4x1x2x1w=xDBLMUL_4x1x2x1w_ecx_compare"
     "xADD_8x1x1x1w=xADD_8x1x1x1w_ecx_compare"
     "xDBL_8x1x1x1w=xDBL_8x1x1x1w_ecx_compare"
     "xDBL_E0_8x1x1x1w=xDBL_E0_8x1x1x1w_ecx_compare"

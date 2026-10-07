@@ -759,12 +759,8 @@ validate_expected_stages(poke_component_profile_op_t operation,
 #if POKE_COMPONENT_PROFILE_VECTOR
     static const unsigned
         expected_calls[POKE_COMPONENT_OP_COUNT][POKE_COMPONENT_STAGE_COUNT] = {
-#if POKE_COMPONENT_PROFILE_LVL1
-        { 1, 1, 1, 1, 1, 6, 5, 3, 0 },
-#else
         /* KeyGen uses a four-plus-two batch, an eight-lane batch and a torsion check. */
         { 1, 1, 1, 1, 1, 6, 4, 3, 0 },
-#endif
         { 0, 2, 0, 0, 0, 1, 2, 1, 1 },
         { 0, 0, 1, 1, 1, 5, 4, 2, 1 }
     };

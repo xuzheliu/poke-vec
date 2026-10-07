@@ -10,7 +10,7 @@ ASM 使用匹配协议源码 [poke_modified.c](src/poke/ref/pokex/poke_modified.
 
 | 等级 | 测量日期 | 数据来源 |
 |---|---|---|
-| I | 2026-10-07 | [本轮重测数据](performance-data/2026-10-07-lazy-reduction/README.md) |
+| I | 2026-10-07 | [八路合批后重测](performance-data/2026-10-07-lvl1-xmul8/README.md) |
 | III | 2026-10-07 | [本轮重测数据](performance-data/2026-10-07-lazy-reduction/README.md) |
 | V | 2026-10-07 | [本轮重测数据](performance-data/2026-10-07-lazy-reduction/README.md) |
 
@@ -18,6 +18,8 @@ ASM 使用匹配协议源码 [poke_modified.c](src/poke/ref/pokex/poke_modified.
 编译器为 Clang 21.1.8，Release 使用 `-O3 -march=native -mtune=native -funroll-loops -fno-vectorize -fno-slp-vectorize`。
 每个等级、每个实现运行十轮；每个进程先预热 8 轮完整协议往返，再对每项操作采集 101 个插桩样本。表格使用全部 1,010 次插桩执行的算术均值。
 归档基于 HEAD `ff3c080` 加当前工作区 lazy reduction 与 change of basis 修改；实际源码差异见 [source.patch](performance-data/2026-10-07-lazy-reduction/source.patch)，源码与二进制指纹见 [environment.json](performance-data/2026-10-07-lazy-reduction/environment.json)。
+
+Level I 的 KeyGen 将 `PQ2.P/Q` 合入公钥结果的八路 xMUL 批次，八路结果全部使用，省去原来的单独两路 xMUL；组件 profile 的 KeyGen 标量乘调用数为 4。Level I 的 matched ASM/AVX-512 协议和 profile 已按相同预热与采样口径重测，源码差异、构建、原始日志及指纹见[本轮记录](performance-data/2026-10-07-lvl1-xmul8/README.md)。
 
 所有实现均在预热前采用受控装载：从 2 MiB 块分配代码后备存储，保持指令字节和原虚拟地址，并逐次校验。该方法不表示计时期间保留完整大页页表映射。
 
@@ -34,9 +36,9 @@ Full 是插桩执行的均值，可与论文的完整协议 benchmark 区分：�
 
 | 等级 | 阶段 | ASM (Mcycles) | AVX-512 (Mcycles) | ASM/AVX-512 |
 |---|---|---:|---:|---:|
-| I | KeyGen | 81.712 | 33.896 | 2.41× |
-| I | Encrypt | 19.460 | 6.338 | 3.07× |
-| I | Decrypt | 24.373 | 9.525 | 2.56× |
+| I | KeyGen | 81.644 | 33.813 | 2.41× |
+| I | Encrypt | 19.454 | 6.333 | 3.07× |
+| I | Decrypt | 24.359 | 9.482 | 2.57× |
 | III | KeyGen | 306.171 | 109.280 | 2.80× |
 | III | Encrypt | 77.840 | 18.938 | 4.11× |
 | III | Decrypt | 92.940 | 32.676 | 2.84× |
@@ -48,27 +50,27 @@ Full 是插桩执行的均值，可与论文的完整协议 benchmark 区分：�
 
 | 阶段 | 类别 | ASM (Mcycles) | ASM 占比 (%) | AVX-512 (Mcycles) | AVX-512 占比 (%) | ASM/AVX-512 |
 |---|---|---:|---:|---:|---:|---:|
-| KeyGen | 整数表示 | 12.485 | 15.28 | 12.584 | 37.13 | 0.99× |
-| KeyGen | 3-isogeny 链 | 4.154 | 5.08 | 1.839 | 5.42 | 2.26× |
-| KeyGen | (2,2)-isogeny 链 | 11.421 | 13.98 | 2.940 | 8.67 | 3.88× |
-| KeyGen | 挠点基生成 | 4.033 | 4.94 | 4.133 | 12.19 | 0.98× |
-| KeyGen | Weil 配对与离散对数 | 23.366 | 28.60 | 5.441 | 16.05 | 4.29× |
-| KeyGen | 双标量乘 | 13.956 | 17.08 | 2.851 | 8.41 | 4.89× |
-| KeyGen | 标量乘 | 11.680 | 14.29 | 3.237 | 9.55 | 3.61× |
-| KeyGen | Other | 0.617 | 0.76 | 0.871 | 2.57 | 0.71× |
-| KeyGen | **Full** | 81.712 | 100.00 | 33.896 | 100.00 | 2.41× |
-| Encrypt | 3-isogeny 链 | 10.013 | 51.45 | 3.992 | 62.97 | 2.51× |
-| Encrypt | 双标量乘 | 5.723 | 29.41 | 1.280 | 20.19 | 4.47× |
-| Encrypt | 标量乘 | 3.481 | 17.89 | 0.920 | 14.51 | 3.78× |
-| Encrypt | Other | 0.243 | 1.25 | 0.147 | 2.32 | 1.65× |
-| Encrypt | **Full** | 19.460 | 100.00 | 6.338 | 100.00 | 3.07× |
-| Decrypt | (2,2)-isogeny 链 | 11.422 | 46.86 | 2.937 | 30.83 | 3.89× |
-| Decrypt | 挠点基生成 | 3.914 | 16.06 | 3.927 | 41.23 | 1.00× |
-| Decrypt | Weil 配对与离散对数 | 4.707 | 19.31 | 1.264 | 13.27 | 3.73× |
-| Decrypt | 双标量乘 | 1.670 | 6.85 | 0.339 | 3.56 | 4.92× |
-| Decrypt | 标量乘 | 2.539 | 10.42 | 0.748 | 7.86 | 3.39× |
-| Decrypt | Other | 0.122 | 0.50 | 0.309 | 3.25 | 0.39× |
-| Decrypt | **Full** | 24.373 | 100.00 | 9.525 | 100.00 | 2.56× |
+| KeyGen | 整数表示 | 12.299 | 15.06 | 12.708 | 37.58 | 0.97× |
+| KeyGen | 3-isogeny 链 | 4.150 | 5.08 | 1.838 | 5.44 | 2.26× |
+| KeyGen | (2,2)-isogeny 链 | 11.415 | 13.98 | 2.963 | 8.76 | 3.85× |
+| KeyGen | 挠点基生成 | 4.170 | 5.11 | 4.031 | 11.92 | 1.03× |
+| KeyGen | Weil 配对与离散对数 | 23.342 | 28.59 | 5.467 | 16.17 | 4.27× |
+| KeyGen | 双标量乘 | 13.957 | 17.10 | 2.851 | 8.43 | 4.90× |
+| KeyGen | 标量乘 | 11.694 | 14.32 | 3.085 | 9.12 | 3.79× |
+| KeyGen | Other | 0.616 | 0.75 | 0.870 | 2.57 | 0.71× |
+| KeyGen | **Full** | 81.644 | 100.00 | 33.813 | 100.00 | 2.41× |
+| Encrypt | 3-isogeny 链 | 10.008 | 51.44 | 3.988 | 62.98 | 2.51× |
+| Encrypt | 双标量乘 | 5.719 | 29.40 | 1.280 | 20.21 | 4.47× |
+| Encrypt | 标量乘 | 3.485 | 17.91 | 0.917 | 14.49 | 3.80× |
+| Encrypt | Other | 0.242 | 1.24 | 0.147 | 2.32 | 1.65× |
+| Encrypt | **Full** | 19.454 | 100.00 | 6.333 | 100.00 | 3.07× |
+| Decrypt | (2,2)-isogeny 链 | 11.413 | 46.85 | 2.942 | 31.02 | 3.88× |
+| Decrypt | 挠点基生成 | 3.913 | 16.06 | 3.879 | 40.91 | 1.01× |
+| Decrypt | Weil 配对与离散对数 | 4.702 | 19.30 | 1.263 | 13.32 | 3.72× |
+| Decrypt | 双标量乘 | 1.668 | 6.85 | 0.343 | 3.62 | 4.87× |
+| Decrypt | 标量乘 | 2.542 | 10.43 | 0.747 | 7.88 | 3.40× |
+| Decrypt | Other | 0.122 | 0.50 | 0.309 | 3.26 | 0.39× |
+| Decrypt | **Full** | 24.359 | 100.00 | 9.482 | 100.00 | 2.57× |
 
 ### Level III
 
@@ -434,13 +436,14 @@ ladder3pt 使用 448/704/896-bit 标量，向量调用返回两个结果；3-iso
 三侧均采用匹配协议工作量：C 与 ASM 使用 `POKE_MATCHED_BASELINE=ON`，分别选择 reference C 和 BMI2/ADX 字段后端；AVX-512 使用当前向量协议。
 C/ASM 比较匹配工作量下的标量实现，ASM/AVX 对应匹配协议的向量化比较。K+E+D 是三个操作中位数之和。
 下表为未插桩测量，单位 Mcycles，数据日期为 10-07。
+Level I 的 ASM/AVX-512 列采用八路合批后的同批次重测。
 
 | 等级 | 操作 | Matched C | ASM | C/ASM | AVX-512 | ASM/AVX |
 | --- | --- | --- | --- | --- | --- | --- |
-| I | keygen | 162.955 | 78.638 | 2.07× | 30.367 | 2.59× |
-| I | encrypt | 43.199 | 19.450 | 2.22× | 6.336 | 3.07× |
-| I | decrypt | 54.109 | 24.014 | 2.25× | 9.064 | 2.65× |
-| I | K+E+D | 260.263 | 122.101 | 2.13× | 45.767 | 2.67× |
+| I | keygen | 162.955 | 78.809 | 2.07× | 30.413 | 2.59× |
+| I | encrypt | 43.199 | 19.526 | 2.21× | 6.336 | 3.08× |
+| I | decrypt | 54.109 | 24.051 | 2.25× | 9.060 | 2.65× |
+| I | K+E+D | 260.263 | 122.386 | 2.13× | 45.809 | 2.67× |
 | III | keygen | 566.877 | 290.328 | 1.95× | 99.580 | 2.92× |
 | III | encrypt | 154.435 | 75.523 | 2.04× | 18.900 | 4.00× |
 | III | decrypt | 194.573 | 90.142 | 2.16× | 30.608 | 2.95× |
@@ -476,10 +479,10 @@ Public 列（原始 C）沿用 10-06 数据，Matched ASM 和 Vector 使用 10-0
 
 | 等级 | 操作 | Public | Matched ASM | Public/ASM | AVX-512 | ASM/AVX |
 | --- | --- | --- | --- | --- | --- | --- |
-| I | keygen | 217.947 | 78.638 | 2.77× | 30.367 | 2.59× |
-| I | encrypt | 53.201 | 19.450 | 2.74× | 6.336 | 3.07× |
-| I | decrypt | 75.408 | 24.014 | 3.14× | 9.064 | 2.65× |
-| I | K+E+D | 346.556 | 122.101 | 2.84× | 45.767 | 2.67× |
+| I | keygen | 217.947 | 78.809 | 2.77× | 30.413 | 2.59× |
+| I | encrypt | 53.201 | 19.526 | 2.72× | 6.336 | 3.08× |
+| I | decrypt | 75.408 | 24.051 | 3.14× | 9.060 | 2.65× |
+| I | K+E+D | 346.556 | 122.386 | 2.83× | 45.809 | 2.67× |
 | III | keygen | 776.200 | 290.328 | 2.67× | 99.580 | 2.92× |
 | III | encrypt | 188.288 | 75.523 | 2.49× | 18.900 | 4.00× |
 | III | decrypt | 269.412 | 90.142 | 2.99× | 30.608 | 2.95× |
@@ -496,9 +499,9 @@ C/ASM 衡量匹配序列下的标量实现变化，ASM/AVX-512 衡量向量化�
 
 | 等级 | 操作 | Matched C | ASM | C/ASM | AVX-512 | ASM/AVX |
 | --- | --- | --- | --- | --- | --- | --- |
-| I | keygen | 167.321 | 81.712 | 2.05× | 33.896 | 2.41× |
-| I | encrypt | 43.132 | 19.460 | 2.22× | 6.338 | 3.07× |
-| I | decrypt | 55.014 | 24.373 | 2.26× | 9.525 | 2.56× |
+| I | keygen | 167.321 | 81.644 | 2.05× | 33.813 | 2.41× |
+| I | encrypt | 43.132 | 19.454 | 2.22× | 6.333 | 3.07× |
+| I | decrypt | 55.014 | 24.359 | 2.26× | 9.482 | 2.57× |
 | III | keygen | 576.155 | 306.171 | 1.88× | 109.280 | 2.80× |
 | III | encrypt | 154.250 | 77.840 | 1.98× | 18.938 | 4.11× |
 | III | decrypt | 197.801 | 92.940 | 2.13× | 32.676 | 2.84× |
@@ -508,15 +511,17 @@ C/ASM 衡量匹配序列下的标量实现变化，ASM/AVX-512 衡量向量化�
 
 ### 协议中的向量化区域
 
+Level I 使用八路合批后重测的组件 profile。
+
 区域为 3-isogeny 链、(2,2)-isogeny 链、Weil 配对与离散对数、双标量乘和标量乘五类互不重叠作用域的总和，包含作用域内部的准备和表示转换。
 这里使用前文组件 profile 的均值，单位 Mcycles；C profile 为 10-06，ASM/AVX 为 10-07。
 
 | 等级 | 操作 | Matched C | ASM | C/ASM | AVX-512 | ASM/AVX | 日期 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| I | keygen | 142.805 | 64.577 | 2.21× | 16.308 | 3.96× | 10-07 |
-| I | encrypt | 42.559 | 19.217 | 2.21× | 6.191 | 3.10× | 10-07 |
-| I | decrypt | 45.791 | 20.338 | 2.25× | 5.288 | 3.85× | 10-07 |
-| I | K+E+D | 231.154 | 104.131 | 2.22× | 27.788 | 3.75× | 10-07 |
+| I | keygen | 142.805 | 64.559 | 2.21× | 16.204 | 3.98× | 10-07 |
+| I | encrypt | 42.559 | 19.212 | 2.22× | 6.186 | 3.11× | 10-07 |
+| I | decrypt | 45.791 | 20.325 | 2.25× | 5.295 | 3.84× | 10-07 |
+| I | K+E+D | 231.154 | 104.095 | 2.22× | 27.684 | 3.76× | 10-07 |
 | III | keygen | 492.579 | 243.076 | 2.03× | 48.132 | 5.05× | 10-07 |
 | III | encrypt | 152.171 | 77.051 | 1.97× | 18.490 | 4.17× | 10-07 |
 | III | decrypt | 164.602 | 77.562 | 2.12× | 16.409 | 4.73× | 10-07 |
@@ -542,7 +547,7 @@ C/ASM 衡量匹配序列下的标量实现变化，ASM/AVX-512 衡量向量化�
 | Cubical | 2×4×1×1 | 4.09× (0.88) | 4.96× (0.89) | 4.26× (0.74) |
 | xDBLMUL | 2×4×1×1 | 4.53× (0.97) | 5.45× (0.98) | 4.79× (0.83) |
 | 3-isogeny chain | mixed | 2.50× (0.53) | 3.21× (0.58) | 3.19× (0.56) |
-| K+E+D 向量化区域 | — | 3.75× | 4.79× | 4.27× |
+| K+E+D 向量化区域 | — | 3.76× | 4.79× | 4.27× |
 
 ### Lazy reduction 的范围契约与条件减次数
 
@@ -673,6 +678,7 @@ GCC 复测采用相同边界，结果如下：
 
 | 归档 | 数值和原始记录 | 验证 |
 |---|---|---|
+| 10-07 Level I 八路合批：匹配 ASM/AVX 协议与 profile | [汇总](performance-data/2026-10-07-lvl1-xmul8/summary.json)、[命令与日志](performance-data/2026-10-07-lvl1-xmul8/records.json) | [本轮校验](performance-data/2026-10-07-lvl1-xmul8/validation.json) |
 | 10-07 lazy reduction：字段、曲线、完整链、匹配 ASM/AVX 协议/profile、SQ 比较 | [汇总](performance-data/2026-10-07-lazy-reduction/summary.json)、[命令与日志](performance-data/2026-10-07-lazy-reduction/records.json)、[字段布局](performance-data/2026-10-07-lazy-reduction/fields/records.json) | [本轮校验](performance-data/2026-10-07-lazy-reduction/validation.json) |
 | 10-07 Fp 入口调整后：V 协议/profile/完整链，I/III/V RADIX-51 域运算 | [汇总](performance-data/2026-10-07-fp-entry/summary.json)、[命令与日志](performance-data/2026-10-07-fp-entry/records.json)、[域布局](performance-data/2026-10-07-fp-entry/fields/records.json) | [本轮校验](performance-data/2026-10-07-fp-entry/validation.json) |
 | 10-07 首轮协议、ASM/AVX profile、完整链、全域运算表 | [汇总](performance-data/2026-10-07-remeasurement/summary.json)、[命令与日志](performance-data/2026-10-07-remeasurement/records.json)、[域布局](performance-data/2026-10-07-remeasurement/fields/records.json) | [本轮校验](performance-data/2026-10-07-remeasurement/validation.json) |
@@ -688,7 +694,7 @@ GCC 复测采用相同边界，结果如下：
 
 ## 预热后样本的分布
 
-Matched ASM/AVX 为本轮重测，Matched C 为此前 10-07，Original C/ASM 为 10-06。每轮最初 10 个正式样本与其余正式样本分别合并取中位数，early delta 为前者相对于后者的百分比差。这个比较用于检查分布漂移；随机 KeyGen 的输入分布也会改变统计值。各轮极差和四分位数来自全部样本，未剔除离群值。
+Level I 的 Matched ASM/AVX 分布来自八路合批后的本轮测量；III/V 来自前述 lazy reduction 测量。Matched C 为此前 10-07，Original C/ASM 为 10-06。每轮最初 10 个正式样本与其余正式样本分别合并取中位数，early delta 为前者相对于后者的百分比差。这个比较用于检查分布漂移；随机 KeyGen 的输入分布也会改变统计值。各轮极差和四分位数来自全部样本，未剔除离群值。
 
 | 等级 | 实现 | 操作 | N | median (M TSC ticks) | Q1 | Q3 | 各轮 median 极差 (%) | early delta (%) |
 |---|---|---|---|---|---|---|---|---|
@@ -701,12 +707,12 @@ Matched ASM/AVX 为本轮重测，Matched C 为此前 10-07，Original C/ASM 为
 | 1 | matched-C | keygen | 1010 | 162.955 | 158.166 | 171.078 | 3.21 | 1.55 |
 | 1 | matched-C | encrypt | 1010 | 43.199 | 43.163 | 43.230 | 0.14 | 0.05 |
 | 1 | matched-C | decrypt | 1010 | 54.109 | 53.885 | 55.351 | 0.36 | -0.08 |
-| 1 | matched-ASM | keygen | 1010 | 78.638 | 74.395 | 85.622 | 3.28 | -1.50 |
-| 1 | matched-ASM | encrypt | 1010 | 19.450 | 19.435 | 19.470 | 0.15 | -0.03 |
-| 1 | matched-ASM | decrypt | 1010 | 24.014 | 23.927 | 24.255 | 0.48 | -0.16 |
-| 1 | Vector | keygen | 1010 | 30.367 | 26.084 | 38.107 | 10.81 | 3.57 |
-| 1 | Vector | encrypt | 1010 | 6.336 | 6.329 | 6.344 | 0.26 | -0.05 |
-| 1 | Vector | decrypt | 1010 | 9.064 | 8.995 | 9.326 | 0.67 | -0.06 |
+| 1 | matched-ASM | keygen | 1010 | 78.809 | 74.610 | 86.308 | 3.01 | 0.24 |
+| 1 | matched-ASM | encrypt | 1010 | 19.526 | 19.505 | 19.552 | 0.23 | -0.00 |
+| 1 | matched-ASM | decrypt | 1010 | 24.051 | 23.940 | 25.213 | 0.43 | -0.05 |
+| 1 | Vector | keygen | 1010 | 30.413 | 25.810 | 38.630 | 12.21 | 1.82 |
+| 1 | Vector | encrypt | 1010 | 6.336 | 6.328 | 6.346 | 0.31 | 0.04 |
+| 1 | Vector | decrypt | 1010 | 9.060 | 8.990 | 9.328 | 1.05 | -0.00 |
 | 3 | original-C | keygen | 1010 | 776.200 | 756.709 | 801.029 | 1.22 | 0.42 |
 | 3 | original-C | encrypt | 1010 | 188.288 | 188.237 | 188.350 | 0.07 | -0.00 |
 | 3 | original-C | decrypt | 1010 | 269.412 | 268.630 | 272.513 | 0.32 | -0.05 |
@@ -763,3 +769,5 @@ Matched ASM/AVX 为本轮重测，Matched C 为此前 10-07，Original C/ASM 为
 | 5 | generic 3M4 cached | 6,008.56 | 6,004.28 | 6,040.22 | 0.598 |
 
 KeyGen 的随机取样及重试使执行工作量随输入变化；因此独立启动间的变化包含工作量分布和机器状态两部分。完整协议另保存 [median 的顺序统计量区间](performance-data/2026-10-07-lazy-reduction/median-intervals.json)（约 95%，假设样本独立同分布），并保留上表之前的跨次分布。该区间不用于证明消除了系统性计时偏差。
+
+Level I 最新协议的[分布](performance-data/2026-10-07-lvl1-xmul8/stability.json)与[中位数区间](performance-data/2026-10-07-lvl1-xmul8/median-intervals.json)保存在合批重测归档。

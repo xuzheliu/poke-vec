@@ -713,7 +713,7 @@ xdbmul_xadd_pair_4x2x1w(ec_point_52t *R0,
 }
 
 int
-xDBLMUL_4x_4x2x1w(ec_point_52t S[XDBLMUL4_LANES],
+xDBLMUL_4x1x2x1w(ec_point_52t S[XDBLMUL4_LANES],
                   const ec_point_52t P[XDBLMUL4_LANES],
                   const digit_t k[XDBLMUL4_LANES][XDBLMUL4_SCALAR_WORDS],
                   const ec_point_52t Q[XDBLMUL4_LANES],

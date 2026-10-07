@@ -3513,7 +3513,7 @@ run_xdbmul2_2x4(const xdbmul_vector_input_t *in, ec_point_51t out[8])
 static void
 run_xdbmul4(const xdbmul_vector_input_t *in, ec_point_51t out[8])
 {
-    xDBLMUL_4x_4x2x1w(out, in->P51, in->k, in->Q51, in->l, in->PmQ51,
+    xDBLMUL_4x1x2x1w(out, in->P51, in->k, in->Q51, in->l, in->PmQ51,
                       XDBLMUL_BENCH_BITS, in->A24plus, in->C24);
 }
 
@@ -3780,7 +3780,7 @@ main(int argc, char **argv)
         { "xDBLMUL_2x4x1x1w", 2, run_xdbmul2_2x4 },
         { "xDBLMUL_4x_active1", 1, run_xdbmul4 },
         { "xDBLMUL_4x_active2", 2, run_xdbmul4 },
-        { "xDBLMUL_4x_4x2x1w", 4, run_xdbmul4 },
+        { "xDBLMUL_4x1x2x1w", 4, run_xdbmul4 },
         { "xDBLMUL_4x2x1x1w", 4, run_xdbmul4_4x2 },
         { "xDBLMUL_6x_2+2+2", 6, run_xdbmul6_222 },
         { "xDBLMUL_6x_4+2", 6, run_xdbmul6_42 },

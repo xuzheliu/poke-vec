@@ -1590,7 +1590,7 @@ recover_tate_coordinates(digit_t *scalarP1,
         memcpy(C24[lane].re, ONE_51, sizeof(C24[lane].re));
         memset(C24[lane].im, 0, sizeof(C24[lane].im));
     }
-    if (!xDBLMUL_4x_4x2x1w(anchor_x,
+    if (!xDBLMUL_4x1x2x1w(anchor_x,
                            anchor_input_p,
                            anchor_k,
                            anchor_input_q,

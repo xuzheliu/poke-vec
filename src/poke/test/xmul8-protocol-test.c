@@ -124,14 +124,12 @@ main(void)
                    calls4-before4, calls2-before2, calls-before);
             failures++;
         }
-#ifndef XMUL_LVL1
         if (memcmp(pq2_k[0], sk.alpha, sizeof(pq2_k[0])) ||
             memcmp(pq2_k[1], sk.beta, sizeof(pq2_k[1])) ||
             !ec_is_equal(&pq2[0], &pk.PQ2.P) || !ec_is_equal(&pq2[1], &pk.PQ2.Q)) {
             printf("production keygen: lanes 6/7 must produce PQ2.P/Q\n");
             failures++;
         }
-#endif
         if (!encrypt(&ct, &pk, msg, sizeof(msg), NULL, 0) ||
             !decrypt(out, &len, &ct, &sk) || len != sizeof(msg) ||
             memcmp(out, msg, len)) {

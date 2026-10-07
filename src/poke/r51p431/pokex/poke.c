@@ -92,8 +92,9 @@ matrix_application(digit_t k[3][NWORDS_ORDER],
     ibz_finalize(&m00);
 }
 
+/* Affinize 0..8 RADIX-51 points, sharing one inversion; reject Z=0. */
 static int
-affinize_xz_points51(ec_point_51t **points, int count)
+ec_affine_batch(ec_point_51t **points, int count)
 {
     ec_point_51t *need_inv[8];
     fp2_t inv[8], z, x;
@@ -121,67 +122,6 @@ affinize_xz_points51(ec_point_51t **points, int count)
         memset(need_inv[i]->Z.im, 0, sizeof(need_inv[i]->Z.im));
     }
     return 1;
-}
-
-static int
-repeat_basis_for_xdbmul2(ec_point_51t P_norm[2],
-                         ec_point_51t Q_norm[2],
-                         ec_point_51t PpQ_norm[2],
-                         ec_point_51t PmQ_norm[2],
-                         fp2_vec_t A_affine[2],
-                         const ec_basis_t *basis,
-                         const fp2_vec_t *curve_A_affine)
-{
-    ec_point_t PpQ;
-    ec_point_51t *points[4] = { &P_norm[0], &Q_norm[0], &PpQ_norm[0], &PmQ_norm[0] };
-
-    xADD(&PpQ, &basis->P, &basis->Q, &basis->PmQ);
-    ec64to51(&P_norm[0], &basis->P);
-    ec64to51(&Q_norm[0], &basis->Q);
-    ec64to51(&PpQ_norm[0], &PpQ);
-    ec64to51(&PmQ_norm[0], &basis->PmQ);
-    if (!affinize_xz_points51(points, 4)) {
-        return 0;
-    }
-
-    P_norm[1] = P_norm[0];
-    Q_norm[1] = Q_norm[0];
-    PpQ_norm[1] = PpQ_norm[0];
-    PmQ_norm[1] = PmQ_norm[0];
-    A_affine[0] = *curve_A_affine;
-    A_affine[1] = *curve_A_affine;
-    return 1;
-}
-
-static int
-basis_pair_for_xdbmul2(ec_point_51t P_norm[2],
-                       ec_point_51t Q_norm[2],
-                       ec_point_51t PpQ_norm[2],
-                       ec_point_51t PmQ_norm[2],
-                       fp2_vec_t A_affine[2],
-                       const ec_basis_t *three_basis,
-                       const ec_basis_t *even_basis,
-                       const ec_curve_t *curve)
-{
-    const ec_basis_t *basis[2] = { three_basis, even_basis };
-    ec_point_51t *points[8] = {
-        &P_norm[0], &Q_norm[0], &PpQ_norm[0], &PmQ_norm[0],
-        &P_norm[1], &Q_norm[1], &PpQ_norm[1], &PmQ_norm[1]
-    };
-
-    for (int lane = 0; lane < 2; lane++) {
-        ec_point_t PpQ;
-
-        xADD(&PpQ, &basis[lane]->P, &basis[lane]->Q, &basis[lane]->PmQ);
-        ec64to51(&P_norm[lane], &basis[lane]->P);
-        ec64to51(&Q_norm[lane], &basis[lane]->Q);
-        ec64to51(&PpQ_norm[lane], &PpQ);
-        ec64to51(&PmQ_norm[lane], &basis[lane]->PmQ);
-        mp_64to51(&A_affine[lane].re, &curve->A.re);
-        mp_64to51(&A_affine[lane].im, &curve->A.im);
-        /* Domain conversion already returns carried components below p. */
-    }
-    return affinize_xz_points51(points, 8);
 }
 
 static int
@@ -226,10 +166,30 @@ endomorphism_apply_basis(ec_basis_t *three_basis,
     matrix_application(three_k, three_l, &mat, &pow_three);
     matrix_application(even_k, even_l, &mat, &pow_two);
 
-    if (!basis_pair_for_xdbmul2(P_norm, Q_norm, PpQ_norm, PmQ_norm, A_affine,
-                                &in_three, &in_even, curve)) {
-        ok = 0;
-        goto cleanup;
+    {
+        const ec_basis_t *basis[2] = { &in_three, &in_even };
+        ec_point_51t *points[8] = {
+            &P_norm[0], &Q_norm[0], &PpQ_norm[0], &PmQ_norm[0],
+            &P_norm[1], &Q_norm[1], &PpQ_norm[1], &PmQ_norm[1]
+        };
+
+        for (int lane = 0; lane < 2; lane++) {
+            ec_point_t PpQ;
+
+            xADD(&PpQ, &basis[lane]->P, &basis[lane]->Q, &basis[lane]->PmQ);
+            ec64to51(&P_norm[lane], &basis[lane]->P);
+            ec64to51(&Q_norm[lane], &basis[lane]->Q);
+            ec64to51(&PpQ_norm[lane], &PpQ);
+            ec64to51(&PmQ_norm[lane], &basis[lane]->PmQ);
+        }
+        /* Both bases use the same affine curve coefficient, carried below p. */
+        mp_64to51(&A_affine[0].re, &curve->A.re);
+        mp_64to51(&A_affine[0].im, &curve->A.im);
+        A_affine[1] = A_affine[0];
+        if (!ec_affine_batch(points, 8)) {
+            ok = 0;
+            goto cleanup;
+        }
     }
 
     // Four lanes: three-basis P/Q/P-Q, then even-basis P.
@@ -637,11 +597,23 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     const unsigned db_kbits[2] = { THREE_FIVE_bitlen, THREE_FIVE_bitlen };
     xdbmul_1x4x2x1w_package_t db_pack;
 
-    if (!repeat_basis_for_xdbmul2(db_P_norm, db_Q_norm,
-                                  db_PpQ_norm, db_PmQ_norm,
-                                  db_A_affine, &RS,
-                                  &chain_A_aff[1])) {
-        return 0;
+    {
+        ec_point_t PpQ;
+        ec_point_51t *points[4] = {
+            &db_P_norm[0], &db_Q_norm[0], &db_PpQ_norm[0], &db_PmQ_norm[0]
+        };
+
+        xADD(&PpQ, &RS.P, &RS.Q, &RS.PmQ);
+        ec64to51(&db_P_norm[0], &RS.P);
+        ec64to51(&db_Q_norm[0], &RS.Q);
+        ec64to51(&db_PpQ_norm[0], &PpQ);
+        ec64to51(&db_PmQ_norm[0], &RS.PmQ);
+        if (!ec_affine_batch(points, 4)) {
+            return 0;
+        }
+        db_P_norm[1] = db_P_norm[0];  db_Q_norm[1] = db_Q_norm[0];
+        db_PpQ_norm[1] = db_PpQ_norm[0];  db_PmQ_norm[1] = db_PmQ_norm[0];
+        db_A_affine[0] = chain_A_aff[1];  db_A_affine[1] = chain_A_aff[1];
     }
     memcpy(db_k[0], x1, sizeof(x1));
     memcpy(db_l[0], x2, sizeof(x2));
@@ -699,10 +671,16 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     pk_mul_in[0] = imPQ23x51[0];
     pk_mul_in[1] = imPQ23x51[1];
     pk_mul_in[2] = imPQ23x51[2];
+    for (int lane = 3; lane < 6; lane++) {
+        pk_mul_in[lane] = pk_mul_in[lane - 3];
+    }
+    /* Lanes 6/7 compute P2/Q2; alpha,beta <2^(POWER_OF_2-2).
+     * Leading zeros up to THREE_FIVE_bitlen preserve both scalars. */
+    ec64to51(&pk_mul_in[6], &tmp_basis.P);
+    ec64to51(&pk_mul_in[7], &tmp_basis.Q);
+    memcpy(pk_mul_k[6], sk->alpha, sizeof(pk_mul_k[6]));
+    memcpy(pk_mul_k[7], sk->beta, sizeof(pk_mul_k[7]));
     for (int lane = 0; lane < 8; lane++) {
-        if (lane >= 3) {
-            pk_mul_in[lane] = pk_mul_in[lane % 3];
-        }
         pk_mul_A24[lane] = E2_A24_X;
         pk_mul_C24[lane] = E2_A24_Z;
     }
@@ -716,29 +694,22 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ibz_finalize(&combined_scalar);
 
     // Compute P2, Q2
-    ec_point_51t pq2_P, pq2_Q, pq2_PmQ, pq2_PpQ, pq2_out[2];
+    ec_point_51t pq2_P, pq2_Q, pq2_PmQ, pq2_PpQ, pq2_out;
     ec_point_t pq2_PpQ64;
     xdbmul_1x4x2x1w_package_t pq2_pack;
     ec64to51(&pq2_P, &tmp_basis.P);
     ec64to51(&pq2_Q, &tmp_basis.Q);
-    xMUL_2x4x1x1w(&pq2_out[0],
-                  &pq2_out[1],
-                  &pq2_P,
-                  &pq2_Q,
-                  sk->alpha,
-                  sk->beta,
-                  POWER_OF_2,
-                  &chain_A_aff[1],
-                  &chain_A_aff[1]);
-    ec51to64(&pk->PQ2.P, &pq2_out[0]);
-    ec51to64(&pk->PQ2.Q, &pq2_out[1]);
+    ec51to64(&pk->PQ2.P, &pk_mul_out[6]);
+    ec51to64(&pk->PQ2.Q, &pk_mul_out[7]);
     xADD(&pq2_PpQ64, &tmp_basis.P, &tmp_basis.Q, &tmp_basis.PmQ);
     ec64to51(&pq2_PmQ, &tmp_basis.PmQ);
     ec64to51(&pq2_PpQ, &pq2_PpQ64);
     {
-        ec_point_51t *points[4] = { &pq2_P, &pq2_Q, &pq2_PpQ, &pq2_PmQ };
+        ec_point_51t *points[4] = {
+            &pq2_P, &pq2_Q, &pq2_PpQ, &pq2_PmQ
+        };
 
-        if (!affinize_xz_points51(points, 4)) {
+        if (!ec_affine_batch(points, 4)) {
             return 0;
         }
     }
@@ -753,10 +724,10 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
                                   &chain_A_aff[1])) {
         return 0;
     }
-    if (!xDBLMUL_1x4x2x1w(&pq2_out[0], &pq2_pack)) {
+    if (!xDBLMUL_1x4x2x1w(&pq2_out, &pq2_pack)) {
         return 0;
     }
-    ec51to64(&pk->PQ2.PmQ, &pq2_out[0]);
+    ec51to64(&pk->PQ2.PmQ, &pq2_out);
 
     pk->EA = E01.E2;
     mp_51to64(&pk->EA.A.re, &chain_A_aff[1].re);
@@ -1070,9 +1041,11 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
     ec64to51(&PQ2_AB_PmQ, &ct->PQ2_AB.PmQ);
     ec64to51(&PQ2_AB_PpQ, &PQ2_AB_PpQ64);
     {
-        ec_point_51t *points[4] = { &PQ2_AB_P, &PQ2_AB_Q, &PQ2_AB_PpQ, &PQ2_AB_PmQ };
+        ec_point_51t *points[4] = {
+            &PQ2_AB_P, &PQ2_AB_Q, &PQ2_AB_PpQ, &PQ2_AB_PmQ
+        };
 
-        if (!affinize_xz_points51(points, 4)) {
+        if (!ec_affine_batch(points, 4)) {
             return 0;
         }
     }
@@ -1172,14 +1145,23 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
     const unsigned db_dec_kbits[2] = { FIVEpF_bitlen, FIVEpF_bitlen };
     xdbmul_1x4x2x1w_package_t db_dec_pack;
 
-    if (!repeat_basis_for_xdbmul2(db_dec_P_norm,
-                                  db_dec_Q_norm,
-                                  db_dec_PpQ_norm,
-                                  db_dec_PmQ_norm,
-                                  db_dec_A_affine,
-                                  &RS,
-                                  &EBAB_A_aff[1])) {
-        return 0;
+    {
+        ec_point_t PpQ;
+        ec_point_51t *points[4] = {
+            &db_dec_P_norm[0], &db_dec_Q_norm[0], &db_dec_PpQ_norm[0], &db_dec_PmQ_norm[0]
+        };
+
+        xADD(&PpQ, &RS.P, &RS.Q, &RS.PmQ);
+        ec64to51(&db_dec_P_norm[0], &RS.P);
+        ec64to51(&db_dec_Q_norm[0], &RS.Q);
+        ec64to51(&db_dec_PpQ_norm[0], &PpQ);
+        ec64to51(&db_dec_PmQ_norm[0], &RS.PmQ);
+        if (!ec_affine_batch(points, 4)) {
+            return 0;
+        }
+        db_dec_P_norm[1] = db_dec_P_norm[0];  db_dec_Q_norm[1] = db_dec_Q_norm[0];
+        db_dec_PpQ_norm[1] = db_dec_PpQ_norm[0];  db_dec_PmQ_norm[1] = db_dec_PmQ_norm[0];
+        db_dec_A_affine[0] = EBAB_A_aff[1];  db_dec_A_affine[1] = EBAB_A_aff[1];
     }
     memcpy(db_dec_k[0], x1, sizeof(x1));
     memcpy(db_dec_l[0], x2, sizeof(x2));

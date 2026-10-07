@@ -137,7 +137,7 @@ int xDBLMUL_2x4x1x1w(ec_point_52t S[2],
                      const ec_point_52t PmQ_norm[2],
                      const unsigned kbits[2],
                      const fp2_52t A_affine[2]);
-int xDBLMUL_4x_4x2x1w(ec_point_52t S[4],
+int xDBLMUL_4x1x2x1w(ec_point_52t S[4],
                       const ec_point_52t P[4],
                       const digit_t k[4][7],
                       const ec_point_52t Q[4],

@@ -4010,7 +4010,7 @@ run_case(const char *name,
         }
     }
 
-    if (!xDBLMUL_4x_4x2x1w(vector_R52, P52, k, Q52, l, PmQ52, kbits, A24plus, C24)) {
+    if (!xDBLMUL_4x1x2x1w(vector_R52, P52, k, Q52, l, PmQ52, kbits, A24plus, C24)) {
         printf("case %s: vector xDBLMUL_4x rejected input\n", name);
         return 0;
     }
@@ -4086,7 +4086,7 @@ main(int argc, char **argv)
         return 1;
     }
 
-    printf("xDBLMUL_4x_4x2x1w correctness: PASS (%u random rounds)\n", loops);
+    printf("xDBLMUL_4x1x2x1w correctness: PASS (%u random rounds)\n", loops);
     return 0;
 }
 

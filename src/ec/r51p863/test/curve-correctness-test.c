@@ -4049,7 +4049,7 @@ test_kats(void)
                 xDBLMUL_2x4x1x1w_prepare(pn, qn, sn, dn, affine,
                                          &pv[bad & 2u], &qv[bad & 2u],
                                          &dv[bad & 2u], &a[bad & 2u], &c[bad & 2u]) ||
-                xDBLMUL_4x_4x2x1w(out, pv, km, qv, lm, dv, 8, a, c)) {
+                xDBLMUL_4x1x2x1w(out, pv, km, qv, lm, dv, 8, a, c)) {
                 printf("FAIL (xADD zero coordinate=%u point=%u)\n", coord, bad);
                 return 0;
             }
@@ -4527,7 +4527,7 @@ run_case(const char *name,
         }
     }
 
-    if (!xDBLMUL_4x_4x2x1w(vector_R51, points_P51, k, Q51, l, PmQ51, kbits, A24plus, C24)) {
+    if (!xDBLMUL_4x1x2x1w(vector_R51, points_P51, k, Q51, l, PmQ51, kbits, A24plus, C24)) {
         printf("case %s: vector xDBLMUL_4x rejected input\n", name);
         return 0;
     }
@@ -4666,7 +4666,7 @@ main(int argc, char **argv)
         return 1;
     }
 
-    printf("xDBLMUL_4x_4x2x1w / xDBLMUL_4x2x1x1w correctness: PASS (%u random rounds)\n", loops);
+    printf("xDBLMUL_4x1x2x1w / xDBLMUL_4x2x1x1w correctness: PASS (%u random rounds)\n", loops);
     return 0;
 }
 
