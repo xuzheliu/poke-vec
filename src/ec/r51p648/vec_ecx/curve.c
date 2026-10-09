@@ -170,11 +170,11 @@ scalar_recode(uint8_t r_table[2 * (64 * NWORDS_ORDER)],
 
     /* Algorithm 8.8: emit the adjacent-bit changes and running sigma. */
     for (unsigned bit = 0; bit < kbits; bit++) {
-        if ((sigma[0] ^ pre_sigma0) & 1u) {
-            for (int w = 0; w < NWORDS_ORDER; w++) {
-                const digit_t t = k_t[w];
-                k_t[w] = l_t[w];  l_t[w] = t;
-            }
+        /* Swap k_t and l_t if sigma0 changed, by mask (secret bit). */
+        const digit_t swap = (digit_t)0 - (digit_t)((sigma[0] ^ pre_sigma0) & 1u);
+        for (int w = 0; w < NWORDS_ORDER; w++) {
+            const digit_t t = (k_t[w] ^ l_t[w]) & swap;
+            k_t[w] ^= t;  l_t[w] ^= t;
         }
 
         const uint8_t bs1_i = (uint8_t)(k_t[0] & 1u);
@@ -195,11 +195,10 @@ scalar_recode(uint8_t r_table[2 * (64 * NWORDS_ORDER)],
         r_table[2 * bit] = (uint8_t)(bs1_i ^ bs1_ip1);
         r_table[2 * bit + 1] = (uint8_t)(bs2_i ^ bs2_ip1);
 
+        /* r_{2i+1} = 1 swaps sigma0 and sigma1, by mask. */
+        const uint8_t t = (uint8_t)((sigma[0] ^ sigma[1]) & (0u - r_table[2 * bit + 1]));
         pre_sigma0 = sigma[0];
-        if (r_table[2 * bit + 1]) {
-            const uint8_t t = sigma[0];
-            sigma[0] = sigma[1];  sigma[1] = t;
-        }
+        sigma[0] ^= t;  sigma[1] ^= t;
     }
 }
 
@@ -1967,19 +1966,6 @@ enum {
 };
 
 static void
-scalar_clear_biscalar_tail_bits_8x1w(uint64_t scalar[NWORDS_ORDER], unsigned kbits)
-{
-    const unsigned used_words = (kbits + 63u) / 64u;
-    const unsigned top_bits = kbits - 64u * (used_words - 1u);
-    const uint64_t top_mask = ~UINT64_C(0) >> (64u - top_bits);
-
-    scalar[used_words - 1u] &= top_mask;
-    for (unsigned w = used_words; w < NWORDS_ORDER; w++) {
-        scalar[w] = 0;
-    }
-}
-
-static void
 xDBLMUL_8x1x1x1w_masked(vpoint_proj_t *S,
                         const vpoint_proj_t *P, const uint64_t *k,
                         const vpoint_proj_t *Q, const uint64_t *l,
@@ -1988,120 +1974,21 @@ xDBLMUL_8x1x1x1w_masked(vpoint_proj_t *S,
                         const vfp2_t *A24plus, const vfp2_t *C24,
                         __mmask8 e0_dbl_mask)
 {
-    const int SCALAR_WORDS = NWORDS_ORDER;
     if (kbits > VEC_BISCALAR_SCALAR_BITS) {
         kbits = VEC_BISCALAR_SCALAR_BITS;
     }
     assert(kbits > 0);
     const int SCALAR_BITS = (int)kbits;
 
-    // Local scalar storage for recoding (per-lane, scalar bits processed serially)
-    uint64_t k_t[8][SCALAR_WORDS], l_t[8][SCALAR_WORDS];
-    uint8_t  r_table[8][2 * VEC_BISCALAR_SCALAR_BITS];
-    uint8_t  sigma[8][2];          // per lane (sigma0,sigma1) updated by recoding
-    uint8_t  m0_lane[8], n0_lane[8]; // original parity bits (for final selection)
+    uint8_t r_table[8][2 * (64 * NWORDS_ORDER)];
+    uint8_t sigma[8][2], k0[8], l0[8];
 
     // -------------------------------------------------------------------------
-    // 1) Scalar recoding stage (per-lane serial)
+    // 1) Scalar recoding stage (per lane, constant-time scalar_recode)
     // -------------------------------------------------------------------------
     for (int lane = 0; lane < 8; lane++) {
-       const uint64_t *k_ptr = k + lane * SCALAR_WORDS;
-       const uint64_t *l_ptr = l + lane * SCALAR_WORDS;
-
-      memcpy(k_t[lane], k_ptr, SCALAR_WORDS * sizeof(uint64_t));
-      memcpy(l_t[lane], l_ptr, SCALAR_WORDS * sizeof(uint64_t));
-
-      scalar_clear_biscalar_tail_bits_8x1w(k_t[lane], kbits);
-      scalar_clear_biscalar_tail_bits_8x1w(l_t[lane], kbits);
-
-      m0_lane[lane] = (uint8_t)(k_t[lane][0] & 1);
-      n0_lane[lane] = (uint8_t)(l_t[lane][0] & 1);
-
-      if (m0_lane[lane] == 0 && n0_lane[lane] == 1) {
-          sigma[lane][0] = 1; sigma[lane][1] = 0;
-      } else {
-          sigma[lane][0] = 0; sigma[lane][1] = 1;
-      }
-
-      // m' = m; if even then m'--
-      if (m0_lane[lane] == 0) {
-          uint64_t borrow = 0;
-          for (unsigned w = 0; w < (kbits + 63u) / 64u; w++) {
-              uint64_t x = k_t[lane][w];
-              uint64_t y = 1 + borrow;
-              k_t[lane][w] = x - y;
-              borrow = (x < y);
-              if (!borrow) break;
-          }
-          scalar_clear_biscalar_tail_bits_8x1w(k_t[lane], kbits);
-      }
-
-      // n' = n; if even then n'--
-      if (n0_lane[lane] == 0) {
-          uint64_t borrow = 0;
-          for (unsigned w = 0; w < (kbits + 63u) / 64u; w++) {
-              uint64_t x = l_t[lane][w];
-              uint64_t y = 1 + borrow;
-              l_t[lane][w] = x - y;
-              borrow = (x < y);
-              if (!borrow) break;
-          }
-          scalar_clear_biscalar_tail_bits_8x1w(l_t[lane], kbits);
-      }
-
-        // Recoding loop (Algorithm lines 11-18, implemented in the same style as your code):
-        uint8_t pre_sigma0 = 0;
-        for (int i = 0; i < SCALAR_BITS; i++) {
-
-            if ( ((sigma[lane][0] ^ pre_sigma0) & 1) ) {
-                for (int w = 0; w < SCALAR_WORDS; w++) {
-                    uint64_t t = k_t[lane][w];
-                    k_t[lane][w] = l_t[lane][w];
-                    l_t[lane][w] = t;
-                }
-            }
-
-            uint8_t bs1_i = (uint8_t)(k_t[lane][0] & 1);
-            uint8_t bs2_i = (uint8_t)(l_t[lane][0] & 1);
-
-            uint8_t bs1_ip1, bs2_ip1;
-
-            if (i == SCALAR_BITS - 1) {
-                bs1_ip1 = 0;
-                bs2_ip1 = 0;
-            } else {
-                uint64_t carry_k = 0, carry_l = 0;
-                for (int w = (int)((kbits + 63u) / 64u) - 1; w >= 0; w--) {
-                    uint64_t xk = k_t[lane][w];
-                    uint64_t xl = l_t[lane][w];
-
-                    uint64_t nk = (xk >> 1) | (carry_k << 63);
-                    uint64_t nl = (xl >> 1) | (carry_l << 63);
-
-                    carry_k = xk & 1;
-                    carry_l = xl & 1;
-
-                    k_t[lane][w] = nk;
-                    l_t[lane][w] = nl;
-                }
-
-                scalar_clear_biscalar_tail_bits_8x1w(k_t[lane], kbits);
-                scalar_clear_biscalar_tail_bits_8x1w(l_t[lane], kbits);
-
-                bs1_ip1 = (uint8_t)(k_t[lane][0] & 1);
-                bs2_ip1 = (uint8_t)(l_t[lane][0] & 1);
-            }
-
-            r_table[lane][2 * i]     = (uint8_t)(bs1_i ^ bs1_ip1);
-            r_table[lane][2 * i + 1] = (uint8_t)(bs2_i ^ bs2_ip1);
-
-            pre_sigma0 = sigma[lane][0];
-            if (r_table[lane][2 * i + 1]) {
-                uint8_t t = sigma[lane][0];
-                sigma[lane][0] = sigma[lane][1];
-                sigma[lane][1] = t;
-           }
-          }
+        scalar_recode(r_table[lane], sigma[lane], &k0[lane], &l0[lane],
+                      k + lane * NWORDS_ORDER, l + lane * NWORDS_ORDER, kbits);
     }
 
     // -------------------------------------------------------------------------
@@ -2114,7 +2001,7 @@ xDBLMUL_8x1x1x1w_masked(vpoint_proj_t *S,
     // mask for selecting initial (R1,R2) based on final sigma0 after recoding
     __mmask8 mask_sigma0 = 0;
     for (int j = 0; j < 8; j++) {
-        if (sigma[j][0]) mask_sigma0 |= (1u << j);
+        mask_sigma0 |= (__mmask8)((sigma[j][0] & 1u) << j);
     }
 
     // R0 <- (1:0) : point at infinity in Montgomery x-only projective coords
@@ -2154,9 +2041,9 @@ xDBLMUL_8x1x1x1w_masked(vpoint_proj_t *S,
             uint8_t r1 = r_table[j][2 * i + 1];
             uint8_t h  = (uint8_t)(r0 + r1); // h in {0,1,2}
 
-            if (h & 1)  mask_h_bit0 |= (1u << j);   // h==1
-            if (h >> 1) mask_h_bit1 |= (1u << j);   // h==2
-            if (r1)     mask_r_odd  |= (1u << j);
+            mask_h_bit0 |= (__mmask8)((h & 1u) << j);   // h==1
+            mask_h_bit1 |= (__mmask8)((h >> 1) << j);   // h==2
+            mask_r_odd  |= (__mmask8)((r1 & 1u) << j);
         }
 
         // T0 <- R_{h mod 2}; then if h==2 select R2
@@ -2204,8 +2091,8 @@ xDBLMUL_8x1x1x1w_masked(vpoint_proj_t *S,
     __mmask8 mask_both_even = 0;
 
     for (int j = 0; j < 8; j++) {
-        if (m0_lane[j] && n0_lane[j])       mask_both_odd  |= (1u << j);
-        if (!m0_lane[j] && !n0_lane[j])     mask_both_even |= (1u << j);
+        mask_both_odd  |= (__mmask8)((k0[j] & l0[j]) << j);
+        mask_both_even |= (__mmask8)(((k0[j] ^ 1u) & (l0[j] ^ 1u)) << j);
     }
 
     *S = R[1]; // default: mixed parity -> R1
