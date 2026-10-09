@@ -887,11 +887,8 @@ gluing_eval_components_sqisign_2x(theta_point_2x51_t *out,
         out->c.im.limb[i] = VMBLEND(0x33, op1.im.limb[i], p1.im.limb[i]);
     }
 
-    // H4: [2p] -> [4p] -> [8p]; preserve the [2p] output boundary.
-    fp_condsub_8x1w(&out->c.re, &out->c.re, P51_X4);
-    fp_condsub_8x1w(&out->c.re, &out->c.re, P51_X2);
-    fp_condsub_8x1w(&out->c.im, &out->c.im, P51_X4);
-    fp_condsub_8x1w(&out->c.im, &out->c.im, P51_X2);
+    // H4: [2p] -> [4p] -> [8p]. Same <8p output boundary as
+    // gluing_eval_components_2x; the following theta square consumes it.
 }
 
 // INPUT  add_u/add_v/add_w : 4x2x1w ADDComponents outputs with logical lanes
