@@ -10,8 +10,7 @@
 static unsigned g_xdbmul_1x4_packages;
 static unsigned g_xdbmul_2x4_calls;
 static unsigned g_failures;
-static unsigned g_xdbmul_4x2_calls, g_tail_calls;
-static int g_tail_pending;
+static unsigned g_route_step, g_route_rounds;
 
 int __real_xDBLMUL_1x4x2x1w_package(xdbmul_1x4x2x1w_package_t *pack,
                                     const ec_point_51t *P_norm,
@@ -74,65 +73,26 @@ validate_one(const char *label,
     return 1;
 }
 
-void __real_xDBLMUL_4x2x1x1w(vfp2_t *S, const vfp2_t *P,
-    const digit_t k[4][NWORDS_ORDER], const vfp2_t *Q,
-    const digit_t l[4][NWORDS_ORDER], const vfp2_t *D,
-    unsigned bits, const vfp2_t *A24);
-
-void
-__wrap_xDBLMUL_4x2x1x1w(vfp2_t *S, const vfp2_t *P,
-    const digit_t k[4][NWORDS_ORDER], const vfp2_t *Q,
-    const digit_t l[4][NWORDS_ORDER], const vfp2_t *D,
-    unsigned bits, const vfp2_t *A24)
+/* KeyGen endomorphism route: consecutive (2x4x1x1)- and (1x4x2x1)-way
+ * calls at THREEpF_bitlen, then the same pair at POWER_OF_2. Only that
+ * call site uses THREEpF_bitlen for double-scalar multiplication. */
+static void
+route_step(int pair, unsigned bits)
 {
-    ec_point_51t pp[4], qq[4], dd[4], out[4], coeff;
-    ec_point_t coeff64;
-    fp2_t inverse, affine, two;
-    fp2_vec_t A_affine;
-    // Capture before the real call so exact aliases remain valid test inputs.
-    for (int lane = 0; lane < 4; lane++) {
-        get_channel_8x1w(pp[lane].X.re, &P->re, 7 - 2*lane);
-        get_channel_8x1w(pp[lane].X.im, &P->im, 7 - 2*lane);
-        get_channel_8x1w(pp[lane].Z.re, &P->re, 6 - 2*lane);
-        get_channel_8x1w(pp[lane].Z.im, &P->im, 6 - 2*lane);
-        get_channel_8x1w(qq[lane].X.re, &Q->re, 7 - 2*lane);
-        get_channel_8x1w(qq[lane].X.im, &Q->im, 7 - 2*lane);
-        get_channel_8x1w(qq[lane].Z.re, &Q->re, 6 - 2*lane);
-        get_channel_8x1w(qq[lane].Z.im, &Q->im, 6 - 2*lane);
-        get_channel_8x1w(dd[lane].X.re, &D->re, 7 - 2*lane);
-        get_channel_8x1w(dd[lane].X.im, &D->im, 7 - 2*lane);
-        get_channel_8x1w(dd[lane].Z.re, &D->re, 6 - 2*lane);
-        get_channel_8x1w(dd[lane].Z.im, &D->im, 6 - 2*lane);
-    }
-    get_channel_8x1w(coeff.X.re, &A24->re, 7);
-    get_channel_8x1w(coeff.X.im, &A24->im, 7);
-    get_channel_8x1w(coeff.Z.re, &A24->re, 6);
-    get_channel_8x1w(coeff.Z.im, &A24->im, 6);
-    ec51to64(&coeff64, &coeff);
-    fp2_copy(&inverse, &coeff64.z);
-    fp2_inv(&inverse);
-    fp2_mul(&affine, &coeff64.x, &inverse);
-    fp2_add(&affine, &affine, &affine);
-    fp2_add(&affine, &affine, &affine);
-    fp2_set_one(&two);
-    fp2_add(&two, &two, &two);
-    fp2_sub(&affine, &affine, &two); // A/C = 4*(A+2C)/(4C)-2.
-    mp_64to51(&A_affine.re, &affine.re);
-    mp_64to51(&A_affine.im, &affine.im);
+    static const struct { int pair; unsigned bits; } want[4] = {
+        { 1, THREEpF_bitlen }, { 0, THREEpF_bitlen },
+        { 1, POWER_OF_2 }, { 0, POWER_OF_2 }
+    };
 
-    __real_xDBLMUL_4x2x1x1w(S, P, k, Q, l, D, bits, A24);
-    g_xdbmul_4x2_calls++;
-    if (g_tail_pending || bits != THREEpF_bitlen) g_failures++;
-    g_tail_pending = 1;
-    for (int lane = 0; lane < 4; lane++) {
-        get_channel_8x1w(out[lane].X.re, &S->re, 7 - 2*lane);
-        get_channel_8x1w(out[lane].X.im, &S->im, 7 - 2*lane);
-        get_channel_8x1w(out[lane].Z.re, &S->re, 6 - 2*lane);
-        get_channel_8x1w(out[lane].Z.im, &S->im, 6 - 2*lane);
-        if (!validate_one("endomorphism four-lane result", &out[lane], &pp[lane],
-                          k[lane], &qq[lane], l[lane], &dd[lane], bits, &A_affine)) {
-            g_failures++;
-        }
+    if (g_route_step == 0 && !(pair && bits == THREEpF_bitlen)) return;
+    if (want[g_route_step].pair != pair || want[g_route_step].bits != bits) {
+        g_failures++;
+        g_route_step = 0;
+        return;
+    }
+    if (++g_route_step == 4) {
+        g_route_step = 0;
+        g_route_rounds++;
     }
 }
 
@@ -158,6 +118,7 @@ __wrap_xDBLMUL_1x4x2x1w_package(xdbmul_1x4x2x1w_package_t *pack,
     }
 
     g_xdbmul_1x4_packages++;
+    route_step(0, kbits);
     if (!xDBLMUL_1x4x2x1w(&got51, pack) ||
         !validate_one("protocol xDBLMUL_1x4x2x1w", &got51, P_norm, k,
                       Q_norm, l, PmQ_norm, kbits, A_affine)) {
@@ -186,11 +147,8 @@ __wrap_xDBLMUL_2x4x1x1w(ec_point_51t S[2],
     }
 
     g_xdbmul_2x4_calls++;
-    if (g_tail_pending) {
-        if (kbits[0] != POWER_OF_2 || kbits[1] != POWER_OF_2) g_failures++;
-        g_tail_calls++;
-        g_tail_pending = 0;
-    }
+    if (kbits[0] != kbits[1]) g_failures++;
+    route_step(1, kbits[0]);
     for (int lane = 0; lane < 2; lane++) {
         char label[64];
         snprintf(label, sizeof(label), "protocol xDBLMUL_2x4x1x1w lane %d", lane);
@@ -252,9 +210,9 @@ main(int argc, char **argv)
         printf("protocol xDBLMUL input test: no wrapped calls captured\n");
         return 1;
     }
-    if (g_xdbmul_4x2_calls != loops || g_tail_calls != loops || g_tail_pending) {
-        printf("endomorphism 4+2 route: expected %u complete batches, got %u/%u\n",
-               loops, g_xdbmul_4x2_calls, g_tail_calls);
+    if (g_route_rounds != loops || g_route_step != 0) {
+        printf("endomorphism 3+3 route: expected %u complete batches, got %u\n",
+               loops, g_route_rounds);
         return 1;
     }
     if (g_failures != 0) {

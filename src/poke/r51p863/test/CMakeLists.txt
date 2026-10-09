@@ -109,7 +109,6 @@ poke_lvl5_set_test_labels(poke-encrypt-biscalar-tail.test "poke;poke_lvl5;vector
 poke_lvl5_add_opt_test(xdbmul-protocol-input.test xdbmul-protocol-input-test.c 3)
 if(NOT MSVC)
     target_link_options(xdbmul-protocol-input.test_${SVARIANT_LOWER} PRIVATE
-        -Wl,--wrap=xDBLMUL_4x2x1x1w
         -Wl,--wrap=xDBLMUL_1x4x2x1w_package
         -Wl,--wrap=xDBLMUL_2x4x1x1w
         -Wl,--wrap=vec_biscalar_8x1w

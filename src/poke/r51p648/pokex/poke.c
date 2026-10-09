@@ -427,12 +427,8 @@ endomorphism_apply_basis(ec_basis_t *three_basis,
     digit_t even_l[3][NWORDS_ORDER] = {{ 0 }};
     ec_basis_t in_three, in_even;
     ec_point_51t P_norm[2], Q_norm[2], PpQ_norm[2], PmQ_norm[2];
-    ec_point_51t out[4], A24_51;
-    ec_point_t A24;
-    vfp2_t vP, vQ, vD, vA24, vS;
-    digit_t k4[4][NWORDS_ORDER], l4[4][NWORDS_ORDER];
+    ec_point_51t out[3];
     fp2_vec_t A_affine[2];
-    const unsigned kbits[2] = { POWER_OF_2, POWER_OF_2 };
     ec_point_t *three_out[3] = { &three_basis->P, &three_basis->Q, &three_basis->PmQ };
     ec_point_t *even_out[3] = { &even_basis->P, &even_basis->Q, &even_basis->PmQ };
     int ok = 1;
@@ -481,71 +477,30 @@ endomorphism_apply_basis(ec_basis_t *three_basis,
         }
     }
 
-    // Four lanes: three-basis P/Q/P-Q, then even-basis P.
-    // The tail contains even-basis Q/P-Q, both with the shorter 2-power width.
-    for (int i = 0; i < 3; i++) {
-        memcpy(k4[i], three_k[i], sizeof(k4[i]));
-        memcpy(l4[i], three_l[i], sizeof(l4[i]));
-    }
-    memcpy(k4[3], even_k[0], sizeof(k4[3]));
-    memcpy(l4[3], even_l[0], sizeof(l4[3]));
-    AC_to_A24(&A24, curve);
-    ec64to51(&A24_51, &A24); // (A+2C,4C), carried [2p].
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        vP.re.limb[i] = VSET(P_norm[0].X.re[i], P_norm[0].Z.re[i],
-                             P_norm[0].X.re[i], P_norm[0].Z.re[i],
-                             P_norm[0].X.re[i], P_norm[0].Z.re[i],
-                             P_norm[1].X.re[i], P_norm[1].Z.re[i]);
-        vP.im.limb[i] = VSET(P_norm[0].X.im[i], P_norm[0].Z.im[i],
-                             P_norm[0].X.im[i], P_norm[0].Z.im[i],
-                             P_norm[0].X.im[i], P_norm[0].Z.im[i],
-                             P_norm[1].X.im[i], P_norm[1].Z.im[i]);
-        vQ.re.limb[i] = VSET(Q_norm[0].X.re[i], Q_norm[0].Z.re[i],
-                             Q_norm[0].X.re[i], Q_norm[0].Z.re[i],
-                             Q_norm[0].X.re[i], Q_norm[0].Z.re[i],
-                             Q_norm[1].X.re[i], Q_norm[1].Z.re[i]);
-        vQ.im.limb[i] = VSET(Q_norm[0].X.im[i], Q_norm[0].Z.im[i],
-                             Q_norm[0].X.im[i], Q_norm[0].Z.im[i],
-                             Q_norm[0].X.im[i], Q_norm[0].Z.im[i],
-                             Q_norm[1].X.im[i], Q_norm[1].Z.im[i]);
-        vD.re.limb[i] = VSET(PmQ_norm[0].X.re[i], PmQ_norm[0].Z.re[i],
-                             PmQ_norm[0].X.re[i], PmQ_norm[0].Z.re[i],
-                             PmQ_norm[0].X.re[i], PmQ_norm[0].Z.re[i],
-                             PmQ_norm[1].X.re[i], PmQ_norm[1].Z.re[i]);
-        vD.im.limb[i] = VSET(PmQ_norm[0].X.im[i], PmQ_norm[0].Z.im[i],
-                             PmQ_norm[0].X.im[i], PmQ_norm[0].Z.im[i],
-                             PmQ_norm[0].X.im[i], PmQ_norm[0].Z.im[i],
-                             PmQ_norm[1].X.im[i], PmQ_norm[1].Z.im[i]);
-        vA24.re.limb[i] = VSET(A24_51.X.re[i], A24_51.Z.re[i],
-                               A24_51.X.re[i], A24_51.Z.re[i],
-                               A24_51.X.re[i], A24_51.Z.re[i],
-                               A24_51.X.re[i], A24_51.Z.re[i]);
-        vA24.im.limb[i] = VSET(A24_51.X.im[i], A24_51.Z.im[i],
-                               A24_51.X.im[i], A24_51.Z.im[i],
-                               A24_51.X.im[i], A24_51.Z.im[i],
-                               A24_51.X.im[i], A24_51.Z.im[i]);
-    }
-    xDBLMUL_4x2x1x1w(&vS, &vP, k4, &vQ, l4, &vD, THREEpF_bitlen, &vA24);
-    for (int i = 0; i < 4; i++) {
-        get_channel_8x1w(out[i].X.re, &vS.re, 7 - 2*i);
-        get_channel_8x1w(out[i].X.im, &vS.im, 7 - 2*i);
-        get_channel_8x1w(out[i].Z.re, &vS.re, 6 - 2*i);
-        get_channel_8x1w(out[i].Z.im, &vS.im, 6 - 2*i);
-        ec51to64(i < 3 ? three_out[i] : even_out[0], &out[i]);
-    }
+    /* Per basis: the P and Q images in one (2x4x1x1)-way call and the P-Q
+     * image in one (1x4x2x1)-way call, both at the basis' scalar length. */
+    for (int b = 0; b < 2; b++) {
+        digit_t (*k)[NWORDS_ORDER] = b ? even_k : three_k;
+        digit_t (*l)[NWORDS_ORDER] = b ? even_l : three_l;
+        ec_point_t **dst = b ? even_out : three_out;
+        const unsigned bits = b ? POWER_OF_2 : THREEpF_bitlen;
+        const unsigned kbits[2] = { bits, bits };
+        const ec_point_51t P2[2] = { P_norm[b], P_norm[b] }, Q2[2] = { Q_norm[b], Q_norm[b] };
+        const ec_point_51t S2[2] = { PpQ_norm[b], PpQ_norm[b] }, D2[2] = { PmQ_norm[b], PmQ_norm[b] };
+        const fp2_vec_t A2[2] = { A_affine[b], A_affine[b] };
+        xdbmul_1x4x2x1w_package_t pack;
 
-    P_norm[0] = P_norm[1];
-    Q_norm[0] = Q_norm[1];
-    PpQ_norm[0] = PpQ_norm[1];
-    PmQ_norm[0] = PmQ_norm[1];
-    A_affine[0] = A_affine[1];
-    if (!xDBLMUL_2x4x1x1w(out, P_norm, &even_k[1], Q_norm, &even_l[1],
-                           PpQ_norm, PmQ_norm, kbits, A_affine)) {
-        ok = 0;
-        goto cleanup;
+        if (!xDBLMUL_2x4x1x1w(out, P2, k, Q2, l, S2, D2, kbits, A2) ||
+            !xDBLMUL_1x4x2x1w_package(&pack, &P_norm[b], k[2], &Q_norm[b], l[2],
+                                      &PpQ_norm[b], &PmQ_norm[b], bits, &A_affine[b]) ||
+            !xDBLMUL_1x4x2x1w(&out[2], &pack)) {
+            ok = 0;
+            goto cleanup;
+        }
+        for (int i = 0; i < 3; i++) {
+            ec51to64(dst[i], &out[i]);
+        }
     }
-    ec51to64(even_out[1], &out[0]);
-    ec51to64(even_out[2], &out[1]);
 
 cleanup:
     ibz_finalize(&pow_two);
