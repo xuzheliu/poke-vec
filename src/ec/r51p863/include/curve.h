@@ -67,6 +67,18 @@ void xMUL_4x1x2x1w(ec_point_51t *P1, ec_point_51t *P2,
                    const digit_t *const k[4], unsigned kbits,
                    const fp2_vec_t *const A24[4],
                    const fp2_vec_t *const C24[4]);
+void xMUL_4x2x1x1w(ec_point_51t *P1, ec_point_51t *P2,
+                   ec_point_51t *P3, ec_point_51t *P4,
+                   const digit_t *const k[4], unsigned kbits,
+                   const fp2_vec_t *const A24[4],
+                   const fp2_vec_t *const C24[4]);
+/* Four doubles and differential adds. Each re/im vector has lanes 7..0
+ * [X0,Z0,X1,Z1,X2,Z2,X3,Z3]; curve=[A+2C,4C] in each pair.
+ * All input/output components are carried and <2p. P and Q are distinct
+ * in-place outputs; D and curve may alias either output. No extra condp. */
+void xDBLADD_4x2x1x1w(vfp2_t *P, vfp2_t *Q, const vfp2_t *D,
+                       const vfp2_t *A24plus_C24);
+
 void xMULv3_4x1x2x1w(ec_point_51t *Q1, ec_point_51t *Q2,
                            ec_point_51t *Q3, ec_point_51t *Q4,
                            ec_point_51t *Q1p, ec_point_51t *Q2p,

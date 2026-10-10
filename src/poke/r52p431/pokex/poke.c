@@ -553,9 +553,8 @@ endomorphism_apply_basis(ec_basis_t *three_basis,
     digit_t even_l[3][NWORDS_ORDER] = {{ 0 }};
     ec_basis_t in_three, in_even;
     ec_point_52t P_norm[2], Q_norm[2], PpQ_norm[2], PmQ_norm[2];
-    ec_point_52t out[2];
+    ec_point_52t out[3];
     fp2_52t A_affine[2];
-    const unsigned kbits[2] = { THREEpF_bitlen, THREEpF_bitlen };
     ec_point_t *three_out[3] = { &three_basis->P, &three_basis->Q, &three_basis->PmQ };
     ec_point_t *even_out[3] = { &even_basis->P, &even_basis->Q, &even_basis->PmQ };
     int ok = 1;
@@ -584,22 +583,29 @@ endomorphism_apply_basis(ec_basis_t *three_basis,
         goto cleanup;
     }
 
-    for (int i = 0; i < 3; i++) {
-        digit_t k[2][NWORDS_ORDER] = {{ 0 }};
-        digit_t l[2][NWORDS_ORDER] = {{ 0 }};
+    /* Per basis: the P and Q images in one (2x4x1x1)-way call and the P-Q
+     * image in one (1x4x2x1)-way call, both at the basis' scalar length. */
+    for (int b = 0; b < 2; b++) {
+        digit_t (*k)[NWORDS_ORDER] = b ? even_k : three_k;
+        digit_t (*l)[NWORDS_ORDER] = b ? even_l : three_l;
+        ec_point_t **dst = b ? even_out : three_out;
+        const unsigned bits = b ? POWER_OF_2 : THREEpF_bitlen;
+        const unsigned kbits[2] = { bits, bits };
+        const ec_point_52t P2[2] = { P_norm[b], P_norm[b] }, Q2[2] = { Q_norm[b], Q_norm[b] };
+        const ec_point_52t S2[2] = { PpQ_norm[b], PpQ_norm[b] }, D2[2] = { PmQ_norm[b], PmQ_norm[b] };
+        const fp2_52t A2[2] = { A_affine[b], A_affine[b] };
+        xdbmul_1x4x2x1w_package_t pack;
 
-        memcpy(k[0], three_k[i], sizeof(k[0]));
-        memcpy(l[0], three_l[i], sizeof(l[0]));
-        memcpy(k[1], even_k[i], sizeof(k[1]));
-        memcpy(l[1], even_l[i], sizeof(l[1]));
-
-        if (!xDBLMUL_2x4x1x1w(out, P_norm, k, Q_norm, l, PpQ_norm, PmQ_norm,
-                              kbits, A_affine)) {
+        if (!xDBLMUL_2x4x1x1w(out, P2, k, Q2, l, S2, D2, kbits, A2) ||
+            !xDBLMUL_1x4x2x1w_package(&pack, &P_norm[b], k[2], &Q_norm[b], l[2],
+                                      &PpQ_norm[b], &PmQ_norm[b], bits, &A_affine[b]) ||
+            !xDBLMUL_1x4x2x1w(&out[2], &pack)) {
             ok = 0;
             goto cleanup;
         }
-        ec52to64(three_out[i], &out[0]);
-        ec52to64(even_out[i], &out[1]);
+        for (int i = 0; i < 3; i++) {
+            ec52to64(dst[i], &out[i]);
+        }
     }
 
 cleanup:
@@ -732,7 +738,7 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
                   &test_input[1],
                   three_m1_scalar,
                   three_m1_scalar,
-                  THREEpF_bitlen,
+                  ibz_bitsize(&three_m1_order),
                   &E0_affine_A,
                   &E0_affine_A);
     if (fp2_52_is_zero(&test_output[0].Z) != 0xffffffffu) {
@@ -771,6 +777,7 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ibz_t inverse;
     ibz_init(&inverse);
     ibz_invmod(&inverse, &TORSION_PLUS_3POWER, &TORSION_PLUS_2POWER);
+    /* This public inverse has 126/189/256 bits, at least the q bound a-4. */
 
     ec_point_52t pre_mul_in[8], pre_mul_out[8];
     fp2_52t pre_mul_A24[8], pre_mul_C24[8];
@@ -799,7 +806,7 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
             pre_mul_C24[lane] = E1_A24_52.Z;
         }
     }
-    xMUL_8x1x1x1w(pre_mul_out, pre_mul_in, pre_mul_k, POWER_OF_2, pre_mul_A24, pre_mul_C24);
+    xMUL_8x1x1x1w(pre_mul_out, pre_mul_in, pre_mul_k, ibz_bitsize(&inverse), pre_mul_A24, pre_mul_C24);
     ec52to64(&T1.P1, &pre_mul_out[0]);
     ec52to64(&T2.P1, &pre_mul_out[1]);
     ec52to64(&T1m2.P1, &pre_mul_out[2]);
@@ -1025,7 +1032,7 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
                   &pq2_Q,
                   sk->alpha,
                   sk->beta,
-                  POWER_OF_2,
+                  POWER_OF_2 - 2,
                   &chain_A_aff[1],
                   &chain_A_aff[1]);
     ec52to64(&pk->PQ2.P, &pq2_out[0]);
@@ -1046,7 +1053,7 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
                                   sk->beta,
                                   &pq2_PpQ,
                                   &pq2_PmQ,
-                                  POWER_OF_2,
+                                  POWER_OF_2 - 2,
                                   &chain_A_aff[1])) {
         return 0;
     }
@@ -1363,7 +1370,7 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
                   &PQ2_B_Q,
                   deg_scalar,
                   deg_scalar,
-                  POWER_OF_2,
+                  POWER_OF_2 - 4,
                   &EBAB_A_aff[0],
                   &EBAB_A_aff[0]);
     kernel52[0] = mul_out[0];
@@ -1375,7 +1382,7 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
                   &PQ2_B_PmQ,
                   deg_scalar,
                   deg_scalar,
-                  POWER_OF_2,
+                  POWER_OF_2 - 4,
                   &EBAB_A_aff[0],
                   &EBAB_A_aff[0]);
     t1m2_52[0] = mul_out[0];

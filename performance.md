@@ -1,5 +1,274 @@
 # POKÉ 性能记录与论文 Benchmark
 
+## 2026-10-10 四路 xDBLADD、xMUL 与 gluing 相邻点栈
+
+本节对应新增的 RADIX-51 `xDBLADD_4x2x1x1w`（LV1/LV3/LV5），以及使用它的 `xMUL_4x2x1x1w`。生产四路 xMUL 已接入；生产 gluing 维持原来的 `gluing_dblw_iter`。用于测试和性能比较的 gluing ladder 保留 `(nP,(n+1)P)`，在各保留栈点调用四路 recovery 得到完整 Montgomery Jacobian 坐标。旧 `4x1x2x1w`、生产 DBLW 和 SQIsign-on-ARM 的 DBL/DBLW 路径用于同输出比较。RADIX-52 没有新增此内核。
+
+**实测结果：新四路 xMUL 快于旧四路接口；完整 gluing 倍点栈仍慢于 DBLW。** 相邻点方案保留为比较实现，生产 gluing 使用 DBLW。以下数据覆盖全部预先固定的栈偏移。
+
+### 范围与正确性
+
+LV5 中 `R=2^867`，`rho=R/p=27.614255516713`。输入坐标和曲线常量的实部、虚部均须完全进位且在 `[0,2p)`。令 `a=X+Z`、`b=X-Z+2p`，`U=S4(a)`、`V=S4(b)`；`sqr4p` 保留原始 REDC 结果，既不收缩输入，也不额外收缩输出。
+
+按 `p` 归一化写原输入为 `xr,xi,zr,zi ∈ [0,2)`。S4 的实部和虚部分子分别为 `Nr(r,i)=(r+i)(r-i+4)`、`Ni(r,i)=2ri`。相关平方满足：
+
+```text
+Nr(a)-Nr(b) = 4[(zr-1)(xr+3)+(zi-1)(1-xi)]
+Ni(a)-Ni(b) = 4[(xr+1)(zi-1)+(xi+1)(zr-1)]
+```
+
+两式的绝对值均不超过 24。结合 `REDC(T)=T/R+epsilon`、`0<=epsilon<p`，得到 `|U_j-V_j|<(1+24/rho)p<2p`。因此 `e=U-V+2p` 自然落在 `(0.13088368p,3.86911632p)`；必须同时保留 U/V 的原始代表元，不能先单独改写其中一项后继续套用这个相关性证明。
+
+令 `i=1+32/rho`、`k=3+24/rho`、`f=C24*V`、`g=A24plus*e`，有 `U.re,V.re<(1+36/rho)p`、`U.im,V.im<ip`，且每个平方的实虚部之和 `<2ip`。由 `V+e=U+2p`，得到 `(f+g).im<hp`，其中 `h=2+2(2i+4)/rho=2.60241664`。最后倍点乘法的虚部分子上界为 `k(4+h)p²=25.54551794p²<pR`；加点末次乘法的虚部分子上界为 `(4+544/rho)p²=23.69996981p²<pR`。实部分子也满足 signed REDC 的 `(-pR,pR)` 契约。故每轮全部 X/Z 分量自然返回 `<2p`，可直接用于下一轮及 cswap；循环内和初始化 packed xDBL 均无需额外 condp。REDC、符号补偿和进位均保留。
+
+比较实验快照的验证：Release 全部 79 项 CTest 通过，覆盖三等级 KAT、协议调用、当时的 gluing 路由和完整栈的独立 Jacobian DBL/ADD 对照。每等级新增 GMP 测试检查 4,192 组 xDBLADD/初始 xDBL 案例，包含 `0,1,p-1,p,p+1,2p-1`、随机数、输入输出别名及连续迭代；四路 xMUL 另测独立曲线/标量、投影缩放、非规范代表元、位长边界和不做逆元。LV5 的独立字段/整数模型检查 7,440 个完整公式案例、297,600 个字段分量，其中 121 个 S4 分量实际达到或超过 `2p`。
+
+GCC 15.2.0 的带断言 ASan/UBSan 构建通过 12 项相关检查，使用 `ASAN_OPTIONS=detect_leaks=0:detect_stack_use_after_return=0` 和 `UBSAN_OPTIONS=halt_on_error=1`。本机 Clang 缺少 sanitizer 运行库；GCC 默认 fake stack 在旧测试的局部数组上触发未对齐 `vmovdqa64`，关闭可选的 use-after-return fake stack 后检查通过。该构建不用于计时。
+
+生产 gluing 恢复 DBLW 后，重新构建并通过 15 项 Release 检查（三等级 HD、schedule 对照、PKE/KEM 和 KAT），以及三等级带断言 ASan/UBSan HD 检查。路由测试要求调用 DBLW 且不调用新 xDBLADD；恢复前的 ladder 路由会被此测试拒绝。恢复记录和对应日志保存在 `restored-dblw.json`、`restore-dblw-tests.log` 和 `restore-dblw-san-tests.log`。
+
+### 计时配置与边界
+
+AMD Ryzen 7 9700X，原生 Linux，CPU 7，SMT/boost 关闭，Clang 21.1.8，Release `-O3 -march=native -mtune=native -fno-vectorize -fno-slp-vectorize`，保留项目的 `-funroll-loops` 和 ISA 选项。计时单位为 TSC ticks（程序旧标签打印 cycles）。ASLR 保留；在页对齐的替代栈上固定偏移 `0..4032`、步长 64，跑三轮，保留所有 1,152 份进程日志。每个 xMUL 行有 `3×64×31=5,952` 个样本，单调用计时、每次启动八轮预热；完整栈每个比较有 5,952 对 AB/BA 样本、四对预热。
+
+xMUL 使用同一条非零 A 曲线上的相同四个输入、相同标量，位长为 128/192/256。计入输入副本、打包、循环、解包与四个 X/Z 输出；各接口要求的曲线常量事先准备好。完整 gluing 栈使用相同投影核和仿射 seed，计入初始倍点、各段循环、全部保留点 recovery 或 DBLW 坐标转换、点/曲线布局转换及所有 X/Y/Z 输出写回；共同的仿射 seed 准备和 RADIX 转换在计时外。DBLW 直接迭代 Jacobian/modified Jacobian 点。
+
+表中绝对时间为全部样本的中位数；xMUL 比值为两个汇总中位数之比，栈比值为逐对比值的中位数。偏移范围是对每个偏移汇总三轮后得到的比值范围，不是置信区间。
+
+### 四个 xMUL 输出
+
+| 级别 | 新 4x2x1x1w | 旧 4x1x2x1w | 两次 2x4x1x1w | 旧四路 / 新 | 两次两路 / 新 |
+|---|---:|---:|---:|---:|---:|
+| 1 | 414,048 | 465,880 | 449,236 | 1.125× | 1.085× |
+| 3 | 1,223,790 | 1,301,652 | 1,313,109 | 1.064× | 1.073× |
+| 5 | 3,051,856 | 3,371,208 | 3,386,104 | 1.105× | 1.110× |
+
+| 级别 | 旧四路 / 新：64 偏移范围 | 两次两路 / 新：64 偏移范围 |
+|---|---:|---:|
+| 1 | 1.119–1.135× | 1.080–1.090× |
+| 3 | 1.029–1.170× | 1.038–1.101× |
+| 5 | 1.093–1.116× | 1.101–1.116× |
+
+### 完整 gluing 倍点栈：含 recovery
+
+采用 `strategies[2]`，LV1/LV3/LV5 分别有 125/189/253 次 xDBLADD、6/6/7 个保留栈点；每个栈点输出四组完整 Jacobian X/Y/Z。`nonzero_A` 是独立生成的合法曲线点夹具。
+
+| 级别 | 夹具 | 新 ladder+recovery | 旧 ladder+recovery | 生产 DBLW | DBLW / 新（64 偏移范围） |
+|---|---|---:|---:|---:|---:|
+| 1 | E0_even_basis | 431,832 | 479,218 | 319,694 | 0.740× (0.732–0.749) |
+| 1 | nonzero_A | 431,680 | 479,180 | 319,751 | 0.740× (0.732–0.748) |
+| 3 | E0_even_basis | 1,249,478 | 1,328,936 | 1,027,520 | 0.822× (0.795–0.832) |
+| 3 | nonzero_A | 1,249,592 | 1,328,936 | 1,027,178 | 0.822× (0.795–0.831) |
+| 5 | E0_even_basis | 3,092,801 | 3,442,553 | 2,406,996 | 0.779× (0.772–0.784) |
+| 5 | nonzero_A | 3,089,039 | 3,441,888 | 2,407,072 | 0.779× (0.772–0.786) |
+
+SQIsign-on-ARM 各 schedule 的同边界比值（schedule 时间 / 新 ladder+recovery 时间）：
+
+| 级别 | 夹具 | DBL | DBLW | DoubleIter |
+|---|---|---:|---:|---:|
+| 1 | E0_even_basis | 1.056× | 0.736× | 0.736× |
+| 1 | nonzero_A | 1.056× | 0.736× | 0.736× |
+| 3 | E0_even_basis | 1.155× | 0.861× | 0.861× |
+| 3 | nonzero_A | 1.155× | 0.861× | 0.861× |
+| 5 | E0_even_basis | 1.082× | 0.781× | 0.781× |
+| 5 | nonzero_A | 1.082× | 0.781× | 0.781× |
+
+源码工作量：新 xDBLADD 每轮为四次八路 Fp² 乘法和两次八路 Fp² 平方（LV5 为 S4+S8）；DBLW 的重复倍点主体为两次乘法和两次平方。新路径需要持续更新相邻点，恢复费用还需单独计入。实测没有支持“省掉 condp 后即可超过 DBLW”；具体耗时差的归因仍需独立消融或 PMU 数据。此表是倍点栈比较，不能直接当作完整 gluing isogeny、整条 (2,2) 链或协议加速比。
+
+本地证据目录：[2026-10-10-xdbladd4](performance-data/2026-10-10-xdbladd4/)。`campaign-plan.json` 固定矩阵；`snapshot.json`、`bench-build.json`、`environment.json` 保存测量快照的源码/二进制哈希和构建环境；`raw/` 保存全部样本；`report.py` 从原始日志复算并核对各行，`summary.json` 保留每轮及每偏移结果。测量快照在计时结束后通过源码和二进制哈希审计。随后生产 gluing 恢复 DBLW；上表保留原快照的测量，算术内核和比较夹具未变。此节以外的旧表保留其原测量状态。
+
+## 2026-10-10 修正基线后的稳定性短测
+
+本节使用本轮修正后的 `poke_modified.c` ASM 与 RADIX-51 Vector，完整操作的加速比定义为 ASM / Vector。三个级别均为当前生产调用路径。数据用于短测诊断，未回填论文。
+
+平台：AMD Ryzen 7 9700X，原生 Linux，Clang 21.1.8，CPU 7，SMT/boost 均关闭；Release `-O3 -march=native -mtune=native -fno-vectorize -fno-slp-vectorize`，各目标保留项目自带 `-funroll-loops` 和相应 ISA 选项；ASM 与 Vector 的标量域均启用 `POKE_GF_EXP_CHAIN=1`。沿用 mode-3 受控代码装载并关闭 ASLR；该装载不表示计时期间完整大页映射仍然存在。
+
+每配置五轮、每轮八次预热及 31 次有效执行，ASM/Vector 交替运行。完整操作和单项使用汇总 155 个原始样本的中位数；profile 使用五个 31 次均值的等权均值。括号范围是五轮配对加速比的最小/最大值，包含不同输入种子的影响，不是置信区间。
+
+为对齐随机工作量，先用现有 KAT AES-CTR DRBG 在计时外录下五组随机输入；正式计时仍执行原来的系统 `randombytes`，然后复制同一份记录到输出。双方保留相同的系统随机数成本及少量回放复制成本；逐次检查请求长度与全记录消费。最初直接计入 DRBG 的试测显著增加整数表示成本，已排除其协议/profile 数值，原日志保留。
+
+| 级别 | 操作 | ASM（百万 TSC ticks） | Vector（百万 TSC ticks） | 加速比（五轮范围） |
+|---|---|---:|---:|---:|
+| 1 | keygen | 75.294 | 29.259 | 2.573× (2.447–2.592) |
+| 1 | encrypt | 16.323 | 6.305 | 2.589× (2.580–2.593) |
+| 1 | decrypt | 23.855 | 9.062 | 2.633× (2.616–2.646) |
+| 3 | keygen | 293.860 | 99.342 | 2.958× (2.884–3.172) |
+| 3 | encrypt | 65.742 | 18.820 | 3.493× (3.468–3.496) |
+| 3 | decrypt | 90.871 | 30.519 | 2.978× (2.959–3.001) |
+| 5 | keygen | 636.303 | 235.960 | 2.697× (2.529–2.907) |
+| 5 | encrypt | 141.036 | 44.410 | 3.176× (3.173–3.183) |
+| 5 | decrypt | 195.363 | 70.507 | 2.771× (2.757–2.782) |
+
+另外固定种子 0，再增加两次同输入重复，加上原来的一轮共三轮。该检查区分同输入计时波动与跨种子的 KeyGen 工作量变化：
+
+| 级别 | KeyGen 加速比范围 | Encrypt 加速比范围 | Decrypt 加速比范围 |
+|---|---:|---:|---:|
+| 1 | 2.584–2.588× (0.14%) | 2.575–2.588× (0.51%) | 2.637–2.641× (0.17%) |
+| 3 | 2.937–2.947× (0.35%) | 3.468–3.493× (0.70%) | 2.961–2.970× (0.31%) |
+| 5 | 2.526–2.529× (0.12%) | 3.174–3.182× (0.27%) | 2.770–2.781× (0.36%) |
+
+### 双标量乘：协议 profile 与一般曲线单项
+
+| 级别 | 单项单路 | 单项两路 | 单项八路、七个有效输出 | KeyGen profile | Encrypt profile | Decrypt profile |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 3.925× | 4.923× | 3.954× | 4.298× | 2.100× | 4.227× |
+| 3 | 6.221× | 6.466× | 5.318× | 5.974× | 2.756× | 6.244× |
+| 5 | 4.543× | 5.120× | 4.611× | 4.646× | 2.398× | 4.750× |
+
+KeyGen/Decrypt 的混合单路、两路调用不要求与一个固定布局的单项比值相等。Encrypt 标量做两个 a-2 位和五个 F 位的有效输出，向量八路批次统一跑 a-2 位；全等位长的 7-of-8 单项基线则是七个 a 位输出。因此按线性位长模型，Encrypt 预期只有该单项加速比的 `(2 + 5F/(a-2))/7 ≈ 0.523`，该模型不计固定开销。此次实测可用来检查数量级，不能把模型当成精确耗时公式。
+
+### 其他组件核对
+
+旧 `curve-bench --case dlog` 的 35 用例使用 `BASIS_CHALLENGE`。实际阶检查确认 `[3^b 5^c]P != O`，不能作为合法的 35-DLOG 数据。这里只在归档内构建修正副本：从 `BASIS_ODD_PLUS` 去掉 `p_cofactor_for_235fgh[0]`，检查三个基点被目标阶杀掉，并用输出坐标重构两个目标点。原始生产源码和冻结的协议二进制未改，归档中的 `curve-valid-dlog-*.c` 记录修正。不能把原来的无效单项比值用来解释协议 profile。
+
+| 级别 | 3-isog 单项 | 3-isog KG / Enc profile | (2,2) 链单项 | (2,2) KG / Dec profile | 合法 DLOG35 单项 / KG profile | 合法 DLOG5 单项 / Dec profile |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 | 2.520× | 2.254 / 2.521× | 3.735× | 3.864 / 3.868× | 3.880 / 4.293× | 3.570 / 3.725× |
+| 3 | 3.390× | 3.116 / 3.329× | 4.566× | 4.679 / 4.682× | 4.762 / 5.512× | 3.755 / 4.352× |
+| 5 | 3.149× | 2.936 / 3.184× | 4.231× | 4.270 / 4.276× | 4.218 / 4.711× | 3.968 / 4.074× |
+
+DLOG 单项的完整接口为 RADIX-64 `*_pairing_parallel`，协议向量调用原生 RADIX-51 `*_pairing_parallel_51`；输入曲线/点与标量取值也不同。因此合法性修正后仍有接口、输入和统计量差异，不能要求数值逐项相等。单项曲线/链数据、各轮范围及原始样本均保留在 summary.json 和对应日志中。
+
+### 完整组件 profile
+
+以下均为百万 TSC ticks；Other 包含整数逆元、哈希和未插桩准备成本。Full 使用插桩均值，因此不等于上表非插桩中位数。
+
+| 级别 | 操作 | 类别 | ASM | Vector | ASM/Vector |
+|---|---|---|---:|---:|---:|
+| 1 | keygen | integer_representation | 11.904 | 11.880 | 1.002× |
+| 1 | keygen | three_isogeny_chain | 4.143 | 1.838 | 2.254× |
+| 1 | keygen | two_two_isogeny_chain | 11.358 | 2.939 | 3.864× |
+| 1 | keygen | torsion_basis_generation | 4.033 | 4.028 | 1.001× |
+| 1 | keygen | weil_pairing_discrete_logarithms | 23.330 | 5.434 | 4.293× |
+| 1 | keygen | double_scalar_multiplication | 11.629 | 2.706 | 4.298× |
+| 1 | keygen | scalar_multiplication | 11.580 | 2.997 | 3.863× |
+| 1 | keygen | Other | 0.850 | 0.961 | 0.884× |
+| 1 | keygen | full | 78.826 | 32.784 | 2.404× |
+| 1 | encrypt | three_isogeny_chain | 10.042 | 3.983 | 2.521× |
+| 1 | encrypt | double_scalar_multiplication | 2.619 | 1.247 | 2.100× |
+| 1 | encrypt | scalar_multiplication | 3.420 | 0.915 | 3.737× |
+| 1 | encrypt | Other | 0.299 | 0.147 | 2.030× |
+| 1 | encrypt | full | 16.381 | 6.293 | 2.603× |
+| 1 | decrypt | two_two_isogeny_chain | 11.368 | 2.939 | 3.868× |
+| 1 | decrypt | torsion_basis_generation | 3.789 | 3.785 | 1.001× |
+| 1 | decrypt | weil_pairing_discrete_logarithms | 4.707 | 1.263 | 3.725× |
+| 1 | decrypt | double_scalar_multiplication | 1.441 | 0.341 | 4.227× |
+| 1 | decrypt | scalar_multiplication | 2.492 | 0.733 | 3.402× |
+| 1 | decrypt | Other | 0.339 | 0.309 | 1.099× |
+| 1 | decrypt | full | 24.136 | 9.370 | 2.576× |
+| 3 | keygen | integer_representation | 43.613 | 43.637 | 0.999× |
+| 3 | keygen | three_isogeny_chain | 16.785 | 5.386 | 3.116× |
+| 3 | keygen | two_two_isogeny_chain | 43.385 | 9.272 | 4.679× |
+| 3 | keygen | torsion_basis_generation | 14.898 | 14.673 | 1.015× |
+| 3 | keygen | weil_pairing_discrete_logarithms | 90.045 | 16.335 | 5.512× |
+| 3 | keygen | double_scalar_multiplication | 44.288 | 7.413 | 5.974× |
+| 3 | keygen | scalar_multiplication | 43.834 | 8.819 | 4.970× |
+| 3 | keygen | Other | 2.791 | 2.932 | 0.952× |
+| 3 | keygen | full | 299.639 | 108.467 | 2.762× |
+| 3 | encrypt | three_isogeny_chain | 40.174 | 12.067 | 3.329× |
+| 3 | encrypt | double_scalar_multiplication | 10.050 | 3.646 | 2.756× |
+| 3 | encrypt | scalar_multiplication | 13.117 | 2.634 | 4.979× |
+| 3 | encrypt | Other | 0.979 | 0.448 | 2.185× |
+| 3 | encrypt | full | 64.320 | 18.796 | 3.422× |
+| 3 | decrypt | two_two_isogeny_chain | 43.382 | 9.265 | 4.682× |
+| 3 | decrypt | torsion_basis_generation | 14.709 | 14.814 | 0.993× |
+| 3 | decrypt | weil_pairing_discrete_logarithms | 17.358 | 3.989 | 4.352× |
+| 3 | decrypt | double_scalar_multiplication | 5.521 | 0.884 | 6.244× |
+| 3 | decrypt | scalar_multiplication | 9.475 | 2.176 | 4.354× |
+| 3 | decrypt | Other | 1.141 | 1.015 | 1.124× |
+| 3 | decrypt | full | 91.586 | 32.143 | 2.849× |
+| 5 | keygen | integer_representation | 106.033 | 106.246 | 0.998× |
+| 5 | keygen | three_isogeny_chain | 37.433 | 12.750 | 2.936× |
+| 5 | keygen | two_two_isogeny_chain | 96.009 | 22.485 | 4.270× |
+| 5 | keygen | torsion_basis_generation | 32.477 | 32.525 | 0.999× |
+| 5 | keygen | weil_pairing_discrete_logarithms | 195.211 | 41.441 | 4.711× |
+| 5 | keygen | double_scalar_multiplication | 93.703 | 20.170 | 4.646× |
+| 5 | keygen | scalar_multiplication | 97.330 | 21.702 | 4.485× |
+| 5 | keygen | Other | 5.579 | 5.897 | 0.946× |
+| 5 | keygen | full | 663.775 | 263.215 | 2.522× |
+| 5 | encrypt | three_isogeny_chain | 89.216 | 28.022 | 3.184× |
+| 5 | encrypt | double_scalar_multiplication | 21.188 | 8.835 | 2.398× |
+| 5 | encrypt | scalar_multiplication | 28.722 | 6.835 | 4.202× |
+| 5 | encrypt | Other | 1.954 | 0.890 | 2.196× |
+| 5 | encrypt | full | 141.080 | 44.582 | 3.164× |
+| 5 | decrypt | two_two_isogeny_chain | 96.052 | 22.460 | 4.276× |
+| 5 | decrypt | torsion_basis_generation | 31.502 | 31.380 | 1.004× |
+| 5 | decrypt | weil_pairing_discrete_logarithms | 36.382 | 8.931 | 4.074× |
+| 5 | decrypt | double_scalar_multiplication | 11.620 | 2.446 | 4.750× |
+| 5 | decrypt | scalar_multiplication | 21.146 | 5.572 | 3.795× |
+| 5 | decrypt | Other | 2.299 | 2.053 | 1.120× |
+| 5 | decrypt | full | 199.000 | 72.842 | 2.732× |
+
+所有协议往返、profile 调用数与分类加总检查通过；修正 DLOG 的阶检查及坐标重构通过。末次审计确认源码、原单项二进制和系统 RNG 回放二进制均未漂移。完整过程记录于 [短测归档](performance-data/2026-10-10-fairness-short/summary.json)，初次 DRBG 试测与无效 DLOG35 旧行保留为诊断记录，未混入本节对应结论。
+
+## 2026-10-10 比较公平性审计
+
+本次检查覆盖 matched C/ASM、RADIX-51 I/III/V、RADIX-52 I 的协议调用点、构建定义、组件 profile，以及论文使用的曲线 benchmark。以下为源码和正确性结论；本次短 benchmark 执行用于验证输入与输出，不产生新的论文性能数字。
+
+**历史数据状态：** 下文 10-07 的相关协议/profile 行，以及论文 `2026-10-09-final` 的 matched C/ASM、Vector 协议和组件表，均对应修正前实现。旧 Table 5 的 x-only 数据还使用 `A=0`。这些行不能作为本次修正后的结果；Table 5、协议表、Table 7、跨级别表中的相关行、附录 x-only 表及依赖 profile 的占比/Amdahl 分析需要一起重测和更新。字段原语没有因此自动获得新数据。原始归档保留。
+
+### 标量位长
+
+记 `a=128/192/256`，`B=bitlen(3^b)=257/386/514`，`F=bitlen(5^c)=42/63/84`，`BF=bitlen(3^b 5^c)=299/448/598`。位长按公共参数或公共常量确定，不根据秘密标量的实际最高位缩短。
+
+| 调用/标量 | 修正后的标量 C/ASM 位长 I/III/V | 向量位长及原因 |
+|---|---|---|
+| KeyGen 自同态，3-power 基的 3 个输出 | B | B |
+| KeyGen 自同态，2-power 基的 3 个输出 | 128/192/256 | 同左；删除 I/V 构建中将 ASM 改为 257/514 的覆盖宏 |
+| KeyGen 阶检查 `[3^(b-1)]P` | 256/384/512 | 同左，原先均使用 B |
+| KeyGen `[q]` 的 3 个点 | 124/188/252 | 与公共 `3^-b mod 2^a` 合批，使用 126/189/256 |
+| KeyGen 公共 `3^-b mod 2^a` 的 3 个点 | 126/189/256 | 同左，原先使用 a |
+| KeyGen `[alpha]P,[beta]Q` | 126/190/254 | RADIX-51 合入 8 路 BF 批次，仍为 299/448/598；RADIX-52 单独两路使用 126 |
+| KeyGen `[alpha]P+[beta]Q` | 126/190/254 | 同左，原先 a |
+| KeyGen 奇数阶坐标恢复/掩码 | BF | BF |
+| Encrypt 三点梯的 beta | B | B |
+| Encrypt omega、omega_inv | 126/190/254 | 同左 |
+| Encrypt 五个有效 5-power 掩码输出 | 42/63/84 | 与两个 omega 输出同处八路批次，运行 126/190/254 |
+| Decrypt `[q]` 的 3 个点 | 124/188/252 | 同左；两次两路调用含一个重复输出 |
+| Decrypt alpha_inv、beta_inv | 128/192/256 | 同左；逆元模数为 `2^a`，不能沿用前向 alpha/beta 的 a-2 |
+| Decrypt 5-power 坐标恢复/掩码 | F | F |
+
+`q` 从不超过 `2^(a-4)` 的范围中取奇数，偶数上端点不可能被接受，故 `q < 2^(a-4)`。alpha、beta、omega 取自模 `2^(a-2)` 的单位群；alpha/beta 在解密时求模 `2^a` 的逆元。以上分别支撑 a-4、a-2 和 a 的边界。公共逆元的 126/189/256 位已由当前常量确认。
+
+RADIX-52 的自同态原先把一个 B 位和一个 a 位输出合入同一个 B 位双路调用；现按两个基分别做 2+1 输出，与 RADIX-51 保持同样的位长分组。
+
+混合批次的最长循环及空闲/重复 lane 是向量实现的实际代价。标量基线按每个有效输出的公共位长工作，不补做同样的填充。Encrypt 原先还计算未使用的 `EAB_xy.PmQ`，已去掉：标量有效双标量乘数为 7，向量仍执行一次八路批次。
+
+### Table 5 的一般曲线与计时边界
+
+四个曲线后端的 `--case xmul`、`--case xdbmul`、`--case ladder3pt` 现在共用确定性的 `A != 0` fixture：从 E0 经一次 degree-3 同源得到曲线，同时推送测试基。构造、曲线归一化与输入准备位于计时外；运行时拒绝 `A=0`。标量和各向量布局使用同一曲线及对应点，并逐结果与标量参考比对。这是一般曲线上的固定输入，不代表协议曲线的统计分布。
+
+xMUL、xDBLMUL 单项输入的最高位被显式置位，两边均为 a 位，不能因协议中的某些输入较短而把该输入截断。ladder3pt 单项两边均跑 448/704/896 位，协议两边跑 B 位；这属于不同实验的参数，不能把单项数值直接解释为协议中相同调用的加速比。
+
+xDBLMUL 单项保持双方预先计算 P+Q 的边界；标量重编码、状态初始化、完整循环及原生输出仍在计时中。xMUL 的标量 64→51/52 输出转换移到计时后，原生输出保持可观察；RADIX-52 向量 xMUL 补齐同样的预热。保留全部布局，并增加 `vec_biscalar_7of8` 行，避免按八个有效输出汇报协议中只有七个有效输出的吞吐。
+
+一般曲线上的标量双标量乘仍调用现有 `xDBL_A24`，其每 bit 的 `12M+6S` 不变；没有优化乘以已知 1 的那一步。原有 `A=0` 的 `10M+6S` 及四实例向量 `5M_8+3S_8` 模型不能继续用于新 fixture，四实例一般曲线模型应为 `6M_8+3S_8`。新增通用 fixture 不改变额外的 E0 xmulv3 诊断行，也不改变从 E0 开始的同源链实验。
+
+### Profile 分类
+
+matched 标量路径的曲线复制、A24 准备/归一化和相关域求逆现在位于计时作用域外，落入 Other。该规则覆盖双标量乘，也覆盖 xMUL 的曲线系数准备和三点梯归一化。自同态外层的整块计时在两侧均去掉：矩阵处理、曲线和点准备归 Other，实际双标量内核各自计时。标量重编码保留在双标量类别；向量 package 内的重编码亦被计入。
+
+修改后的 double_scalar 计时段次数为 ASM KeyGen/Encrypt/Decrypt `10/7/4`，RADIX-51 为 `11/1/5`。向量的一次 package 和一次计算可以各形成一个计时段，因此此处次数不是数学输出数。profile 驱动已更新预期次数并检查类别之和。
+
+仍须区分原生接口：ASM 的 `xDBLMUL_bounded` 内含一次初始 P+Q 加法，而准备式向量接口在调用前完成该加法；单项 benchmark 则把双方的 P+Q 都放到计时外。点仿射化、打包和表示转换也随实际调用位置归类。Table 7 是按上述边界的协议组件归因，不等价于 Table 5 的纯内核比较；完整协议耗时包含所有准备成本，不能只凭组件 speedup 认定 SIMD 收益。
+
+### 其余核对与仍需限定的比较
+
+- cubical 两种布局的标量位长相同，均为 BF。当前两路测试计五个 pair/十条 ladder，四路测试计四条 ladder且包含 `pack_4x_jobs`。各自的标量分母按相应任务数归一化；两种布局之间仍不是严格同四条输入、同打包边界的比较。现有排序只适用于各自 fixture。若据此主张布局本身更优，需要另做相同四条 ladder 的两次两路与一次四路比较。
+- 完整 DLOG 结果应使用完整入口，包含配对梯、收尾、逆元、系数恢复和输出；不能用单独 cubical 梯或 raw 字段吞吐替代。相关完整入口本轮未更改。
+- ASM/Vector 的有限域幂链配置需要一致；原始 C 到 Modified C、Modified C 到 ASM 和 ASM 到 Vector 是不同收益来源。修正后的 matched C 与 ASM 共用这次调整后的协议源码。原始实现保留为历史/算法基线。
+- 本次各构建用于正确性验证，编译选项并非统一的正式计时配置。后续论文重测须对齐编译器、选项、CPU 绑定、预热、种子与统计量，并复用既定布局矩阵。原始单位为 TSC ticks；profile 使用均值，非插桩协议/曲线测试使用既定中位数，二者不能混用。
+
+### 验证与复核入口
+
+- RADIX-51 完整 CTest：73/73；matched ASM + profile：44/44；RADIX-52：18/18。
+- 三个级别的向量 profile：3/3；matched C 新增公平性测试：3/3；强化后的 xDBLMUL 协议输入 oracle：3/3。
+- 最后重建后再跑新增位长/归属测试、xMUL 合批与 xDBLMUL 长循环参考检查及受影响的 RADIX-52 检查，全部通过。
+- 一般曲线三种 case × 四个后端，12/12 正确性执行通过。每项 8 次预热、3 个样本、inner=1；这是 smoke 检查，耗时不作为论文结果。
+- 新增 `poke-fairness-test` 对实际编译的 matched 协议检查位长、有效调用次数、双标量的两标量高位，以及曲线归一化时没有处于组件计时作用域。xMUL/xDBLMUL 的向量 oracle 使用更长标量循环复核，避免两边同时错误截断。
+
+检查日志、命令、代码指纹与工作区差异保存在本地忽略目录 [2026-10-10-fairness-audit](performance-data/2026-10-10-fairness-audit/validation.json)。本次没有生成或回填新 speedup。
+
 ## ASM 与 AVX-512 对比
 
 本节根据当前源码重新测量 Level I、III、V 的组件 profile，分别记录 KeyGen、Encrypt、Decrypt 的 ASM 和向量化耗时、占比及加速比。

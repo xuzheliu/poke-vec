@@ -16,4 +16,16 @@ void gluing_dblw_iter(vfp2_t *out_xy, vfp2_t *out_tz,
                       const vfp2_t *A, const fp8_t *inv3,
                       const vfp2_t *one, unsigned n);
 
+/* Prepare the four adjacent pairs (P,2P) and projective curve constants.
+ * Input fp8_t lanes are [im0,re0,...,im3,re3]; output vfp2_t lanes are
+ * [X0,Z0,...,X3,Z3]. All components are carried and <2p. */
+void gluing_ladder_start(vfp2_t *P, vfp2_t *Q, vfp2_t *curve,
+                         const fp8_t *X, const fp8_t *Z,
+                         const fp8_t *A24, const fp8_t *C24);
+/* Recover four Montgomery Jacobian points from (nP,(n+1)P).
+ * xP/yP and A are affine, in the original fp8_t layout. */
+void gluing_ladder_lift(fp8_t *X, fp8_t *Y, fp8_t *Z,
+                        const vfp2_t *P, const vfp2_t *Q,
+                        const fp8_t *xP, const fp8_t *yP, const fp8_t *A);
+
 #endif

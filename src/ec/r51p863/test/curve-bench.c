@@ -42,6 +42,7 @@
 #include "curve.h"
 #include "fpx.h"
 
+#include <curve_extras.h>
 #include <bench.h>
 #include <biextension.h>
 #include <ec_params.h>
@@ -53,6 +54,54 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+
+/* A fixed degree-3 image supplies valid points on A != 0. Construct once,
+ * outside all timers; scalar and vector layouts use the same images. */
+static void
+bench_curve(ec_curve_t *curve, ec_basis_t basis[3])
+{
+    ec_isog_odd_t isog = { 0 };
+    digit_t scalar[NWORDS_ORDER] = { 0 };
+    ibz_t order, remainder;
+    ec_point_t a24;
+
+    ibz_init(&order);
+    ibz_init(&remainder);
+    ibz_div(&order, &remainder, &TORSION_PLUS_3POWER, &ibz_const_three);
+    ibz_to_digits(scalar, &order);
+    isog.curve = CURVE_E0;
+    AC_to_A24(&a24, &isog.curve);
+    xMULv2(&isog.ker_plus, &BASIS_THREE.P, scalar, ibz_bitsize(&order), &a24);
+    ec_set_zero(&isog.ker_minus);
+    isog.degree[0] = 1;
+    basis[0] = BASIS_EVEN;
+    basis[1] = BASIS_C;
+    basis[2] = BASIS_THREE;
+    ec_point_t points[9];
+    for (int i = 0; i < 3; i++) {
+        points[3 * i] = basis[i].P;
+        points[3 * i + 1] = basis[i].Q;
+        points[3 * i + 2] = basis[i].PmQ;
+    }
+    ec_eval_three(curve, &isog, points, 9);
+    for (int i = 0; i < 3; i++) {
+        basis[i].P = points[3 * i];
+        basis[i].Q = points[3 * i + 1];
+        basis[i].PmQ = points[3 * i + 2];
+    }
+    if (fp2_is_zero(&curve->A)) {
+        fprintf(stderr, "general-curve fixture has A=0\n");
+        abort();
+    }
+    fp2_inv(&curve->C);
+    fp2_mul(&curve->A, &curve->A, &curve->C);
+    fp2_set_one(&curve->C);
+    curve->is_A24_computed_and_normalized = false;
+    ec_curve_normalize_A24(curve);
+    ibz_finalize(&remainder);
+    ibz_finalize(&order);
+}
 
 #define DEFAULT_OUTER_LOOPS 10
 #define DEFAULT_INNER_LOOPS 1
@@ -2694,17 +2743,18 @@ prepare_input(xmul_vector_input_t *in)
     };
 
     memset(in, 0, sizeof(*in));
-    in->curve = CURVE_E0;
+    ec_basis_t basis[3];
+    bench_curve(&in->curve, basis);
     AC_to_A24(&in->A24, &in->curve);
 
-    copy_ec_point_local(&in->scalar_in[0], &BASIS_EVEN.P);
-    copy_ec_point_local(&in->scalar_in[1], &BASIS_EVEN.Q);
-    copy_ec_point_local(&in->scalar_in[2], &BASIS_EVEN.PmQ);
-    copy_ec_point_local(&in->scalar_in[3], &BASIS_C.P);
-    copy_ec_point_local(&in->scalar_in[4], &BASIS_C.Q);
-    copy_ec_point_local(&in->scalar_in[5], &BASIS_C.PmQ);
-    copy_ec_point_local(&in->scalar_in[6], &BASIS_EVEN.P);
-    copy_ec_point_local(&in->scalar_in[7], &BASIS_C.Q);
+    copy_ec_point_local(&in->scalar_in[0], &basis[0].P);
+    copy_ec_point_local(&in->scalar_in[1], &basis[0].Q);
+    copy_ec_point_local(&in->scalar_in[2], &basis[0].PmQ);
+    copy_ec_point_local(&in->scalar_in[3], &basis[1].P);
+    copy_ec_point_local(&in->scalar_in[4], &basis[1].Q);
+    copy_ec_point_local(&in->scalar_in[5], &basis[1].PmQ);
+    copy_ec_point_local(&in->scalar_in[6], &basis[0].P);
+    copy_ec_point_local(&in->scalar_in[7], &basis[1].Q);
 
     generate_deterministic_scalar_with_bits(in->scalar[0], XMUL_BENCH_BITS, seeds[0]);
     generate_deterministic_scalar_with_bits(in->scalar[1], XMUL_BENCH_BITS, seeds[1]);
@@ -2753,6 +2803,29 @@ run_xmul_4x1x2x1(const xmul_vector_input_t *in, ec_point_51t out[8])
         (const fp2_vec_t *const[]){&in->A24plus[0], &in->A24plus[0], &in->A24plus[2], &in->A24plus[2]},
         (const fp2_vec_t *const[]){&in->C24[0], &in->C24[0], &in->C24[2], &in->C24[2]});
     memcpy(out, tmp, sizeof(tmp));
+}
+
+static void
+run_xmul_4x2x1x1(const xmul_vector_input_t *in, ec_point_51t out[8])
+{
+    ec_point_51t tmp[4];
+
+    memcpy(tmp, in->vec_in, sizeof(tmp));
+    xMUL_4x2x1x1w(&tmp[0], &tmp[1], &tmp[2], &tmp[3],
+        (const digit_t *const[]){in->scalar[0], in->scalar[1], in->scalar[0], in->scalar[1]}, XMUL_BENCH_BITS,
+        (const fp2_vec_t *const[]){&in->A24plus[0], &in->A24plus[0], &in->A24plus[2], &in->A24plus[2]},
+        (const fp2_vec_t *const[]){&in->C24[0], &in->C24[0], &in->C24[2], &in->C24[2]});
+    memcpy(out, tmp, sizeof(tmp));
+}
+
+static void
+run_xmul_2x_twice(const xmul_vector_input_t *in, ec_point_51t out[8])
+{
+    for (int lane = 0; lane < 4; lane += 2)
+        xMUL_2x4x1x1w(&out[lane], &out[lane+1],
+                       &in->vec_in[lane], &in->vec_in[lane+1],
+                       in->scalar[lane], in->scalar[lane+1], XMUL_BENCH_BITS,
+                       &in->curve_A[lane], &in->curve_A[lane+1]);
 }
 
 static void
@@ -2806,6 +2879,26 @@ bench_case(const xmul_vector_input_t *in,
 {
     uint64_t checksum = 0;
 
+    /* Keep native scalar output observable; convert after stopping the timer. */
+    if (bench_case->run == run_scalar_1x) {
+        for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
+            ec_point_t native_out;
+            ec_point_51t converted;
+            const uint64_t start = (uint64_t)cpucycles();
+            for (int j = 0; j < inner_loops; j++) {
+                xMULv2(&native_out, &in->scalar_in[0], in->scalar[0], XMUL_BENCH_BITS, &in->A24);
+            }
+            __asm__ volatile("" : : "m"(native_out) : "memory");
+            const uint64_t elapsed = (uint64_t)cpucycles() - start;
+            if (i < 0) continue;
+            runs[i] = elapsed;
+            ec64to51(&converted, &native_out);
+            checksum = mix_u64(checksum, checksum_ec52_array(&converted, 1));
+        }
+        return checksum;
+    }
+
+
     for (int i = -BENCH_WARMUP; i < outer_loops; i++) {
         ec_point_51t out[8] = { 0 };
         const uint64_t start = (uint64_t)cpucycles();
@@ -2814,6 +2907,7 @@ bench_case(const xmul_vector_input_t *in,
             bench_case->run(in, out);
         }
 
+        __asm__ volatile("" : : "m"(out) : "memory");
         const uint64_t elapsed = (uint64_t)cpucycles() - start;
         if (i < 0) {
             continue;
@@ -2852,6 +2946,8 @@ main(int argc, char **argv)
         { "scalar_xMULv2_1x", 1, run_scalar_1x },
         { "xMUL_2x4x1x1w", 2, run_xmul_2x },
         { "xMUL_4x1x2x1w", 4, run_xmul_4x1x2x1 },
+        { "xMUL_4x2x1x1w", 4, run_xmul_4x2x1x1 },
+        { "2*xMUL_2x4x1x1w", 4, run_xmul_2x_twice },
         { "xMUL_8x1x1x1w", 8, run_xmul_8x },
         { "xMULv3_4x1x2x1w+succ", 4, run_xmulv3_4x1x2x1 },
     };
@@ -2881,7 +2977,7 @@ main(int argc, char **argv)
         }
     }
 
-    printf("xMUL vector bench: fixture=E0, bits=%d\n", XMUL_BENCH_BITS);
+    printf("xMUL vector bench: fixture=general-A-nonzero, bits=%d\n", XMUL_BENCH_BITS);
     printf("outer=%d inner=%d units=%s\n", outer_loops, inner_loops, BENCH_UNITS);
     printf("  %-22s %5s %14s %14s %14s %14s %18s\n",
            "case", "lanes", "median_total", "avg_total", "median/pt", "avg/pt", "checksum");
@@ -3376,34 +3472,35 @@ prepare_input(xdbmul_vector_input_t *in)
     };
 
     memset(in, 0, sizeof(*in));
-    in->curve = CURVE_E0;
+    ec_basis_t basis[3];
+    bench_curve(&in->curve, basis);
     AC_to_A24(&in->A24, &in->curve);
 
-    copy_ec_point_local(&in->P[0], &BASIS_EVEN.P);
-    copy_ec_point_local(&in->Q[0], &BASIS_EVEN.Q);
-    copy_ec_point_local(&in->PmQ[0], &BASIS_EVEN.PmQ);
-    copy_ec_point_local(&in->P[1], &BASIS_EVEN.Q);
-    copy_ec_point_local(&in->Q[1], &BASIS_EVEN.P);
-    copy_ec_point_local(&in->PmQ[1], &BASIS_EVEN.PmQ);
-    copy_ec_point_local(&in->P[2], &BASIS_C.P);
-    copy_ec_point_local(&in->Q[2], &BASIS_C.Q);
-    copy_ec_point_local(&in->PmQ[2], &BASIS_C.PmQ);
-    copy_ec_point_local(&in->P[3], &BASIS_C.Q);
-    copy_ec_point_local(&in->Q[3], &BASIS_C.P);
-    copy_ec_point_local(&in->PmQ[3], &BASIS_C.PmQ);
+    copy_ec_point_local(&in->P[0], &basis[0].P);
+    copy_ec_point_local(&in->Q[0], &basis[0].Q);
+    copy_ec_point_local(&in->PmQ[0], &basis[0].PmQ);
+    copy_ec_point_local(&in->P[1], &basis[0].Q);
+    copy_ec_point_local(&in->Q[1], &basis[0].P);
+    copy_ec_point_local(&in->PmQ[1], &basis[0].PmQ);
+    copy_ec_point_local(&in->P[2], &basis[1].P);
+    copy_ec_point_local(&in->Q[2], &basis[1].Q);
+    copy_ec_point_local(&in->PmQ[2], &basis[1].PmQ);
+    copy_ec_point_local(&in->P[3], &basis[1].Q);
+    copy_ec_point_local(&in->Q[3], &basis[1].P);
+    copy_ec_point_local(&in->PmQ[3], &basis[1].PmQ);
 
-    copy_ec_point_local(&in->P[4], &BASIS_EVEN.P);
-    copy_ec_point_local(&in->Q[4], &BASIS_EVEN.Q);
-    copy_ec_point_local(&in->PmQ[4], &BASIS_EVEN.PmQ);
-    copy_ec_point_local(&in->P[5], &BASIS_EVEN.Q);
-    copy_ec_point_local(&in->Q[5], &BASIS_EVEN.P);
-    copy_ec_point_local(&in->PmQ[5], &BASIS_EVEN.PmQ);
-    copy_ec_point_local(&in->P[6], &BASIS_EVEN.Q);
-    copy_ec_point_local(&in->Q[6], &BASIS_EVEN.P);
-    copy_ec_point_local(&in->PmQ[6], &BASIS_EVEN.PmQ);
-    copy_ec_point_local(&in->P[7], &BASIS_C.Q);
-    copy_ec_point_local(&in->Q[7], &BASIS_C.P);
-    copy_ec_point_local(&in->PmQ[7], &BASIS_C.PmQ);
+    copy_ec_point_local(&in->P[4], &basis[0].P);
+    copy_ec_point_local(&in->Q[4], &basis[0].Q);
+    copy_ec_point_local(&in->PmQ[4], &basis[0].PmQ);
+    copy_ec_point_local(&in->P[5], &basis[0].Q);
+    copy_ec_point_local(&in->Q[5], &basis[0].P);
+    copy_ec_point_local(&in->PmQ[5], &basis[0].PmQ);
+    copy_ec_point_local(&in->P[6], &basis[0].Q);
+    copy_ec_point_local(&in->Q[6], &basis[0].P);
+    copy_ec_point_local(&in->PmQ[6], &basis[0].PmQ);
+    copy_ec_point_local(&in->P[7], &basis[1].Q);
+    copy_ec_point_local(&in->Q[7], &basis[1].P);
+    copy_ec_point_local(&in->PmQ[7], &basis[1].PmQ);
 
     /* The scalar and vector timed paths both receive P+Q precomputed. */
     for (int lane = 0; lane < 2; lane++) {
@@ -3784,6 +3881,7 @@ main(int argc, char **argv)
         { "xDBLMUL_4x2x1x1w", 4, run_xdbmul4_4x2 },
         { "xDBLMUL_6x_2+2+2", 6, run_xdbmul6_222 },
         { "xDBLMUL_6x_4+2", 6, run_xdbmul6_42 },
+        { "vec_biscalar_7of8", 7, run_vec_biscalar_8x },
         { "vec_biscalar_8x1w", 8, run_vec_biscalar_8x },
     };
     enum { NUM_CASES = sizeof(bench_cases) / sizeof(bench_cases[0]) };
@@ -3811,7 +3909,7 @@ main(int argc, char **argv)
         }
     }
 
-    printf("xDBLMUL vector bench: fixture=E0, bits=%d\n", XDBLMUL_BENCH_BITS);
+    printf("xDBLMUL vector bench: fixture=general-A-nonzero, bits=%d\n", XDBLMUL_BENCH_BITS);
     printf("xDBLMUL_1x4x2x1w / xDBLMUL_2x4x1x1w: normalized inputs; "
            "recoding, packing and output included\n");
     printf("scalar_xDBLMUL: P+Q precomputed; recoding/init/loop/output included; conversion excluded\n");
@@ -5354,12 +5452,13 @@ static void
 prepare_input(ladder3pt_input_t *in)
 {
     memset(in, 0, sizeof(*in));
-    in->curve = CURVE_E0;
+    ec_basis_t basis[3];
+    bench_curve(&in->curve, basis);
     ec_curve_normalize_A24(&in->curve);
 
-    copy_ec_point_local(&in->p, &BASIS_THREE.P);
-    copy_ec_point_local(&in->q, &BASIS_THREE.Q);
-    copy_ec_point_local(&in->pmq, &BASIS_THREE.PmQ);
+    copy_ec_point_local(&in->p, &basis[2].P);
+    copy_ec_point_local(&in->q, &basis[2].Q);
+    copy_ec_point_local(&in->pmq, &basis[2].PmQ);
     ec64to51(&in->p51, &in->p);
     ec64to51(&in->q51, &in->q);
     ec64to51(&in->pmq51, &in->pmq);
@@ -5545,7 +5644,7 @@ main(int argc, char **argv)
     bench_stats_t ref2 = bench_ref_2calls(&input, outer_loops, inner_loops);
     bench_stats_t vec2 = bench_vec_2x(&input, outer_loops, inner_loops);
 
-    printf("ladder3pt vector bench: fixture=E0 BASIS_THREE, bits=%zu\n",
+    printf("ladder3pt vector bench: fixture=general-A-nonzero, bits=%zu\n",
            LADDER3PT_BENCH_BITS);
     printf("outer=%d inner=%d units=%s\n", outer_loops, inner_loops, BENCH_UNITS);
     printf("  %-22s %5s %14s %14s %14s %14s %12s %18s\n",

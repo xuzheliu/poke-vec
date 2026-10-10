@@ -708,14 +708,37 @@ run_poke_stack(packed_jacobian_t out[STACK_CAPACITY], const stack_job_t *job)
 }
 
 static void
+run_poke_stack_packed(packed_jacobian_t out[STACK_CAPACITY], const stack_job_t *job)
+{
+    vfp2_t P[STACK_CAPACITY], Q[STACK_CAPACITY], curve;
+    gluing_ladder_start(&P[0], &Q[0], &curve,
+                        &job->kernel_X, &job->kernel_Z, &job->A24, &job->C24);
+    for (unsigned slot = 1; slot <= job->segments; slot++) {
+        P[slot] = P[slot-1]; Q[slot] = Q[slot-1];
+        for (int j = 0; j < job->strategy[slot-1]; j++)
+            xDBLADD_4x2x1x1w(&P[slot], &Q[slot], &P[0], &curve);
+    }
+    for (unsigned slot = 0; slot <= job->segments; slot++)
+        gluing_ladder_lift(&out[slot].X, &out[slot].Y, &out[slot].Z,
+                           &P[slot], &Q[slot], &job->seed.X, &job->seed.Y, &job->A);
+}
+
+static void
 run_sqisign_stack(packed_jacobian_t out[STACK_CAPACITY], const stack_job_t *job,
                   double_iter_fn method)
 {
     vfp2_t xy[STACK_CAPACITY], tz[STACK_CAPACITY];
+    vfp2_t curve_A;
+    const __m512i re = VSET(6,4,6,4,2,0,2,0);
+    const __m512i im = VSET(7,5,7,5,3,1,3,1);
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        curve_A.re.limb[i] = VPERMV(re, job->A.limb[i]);
+        curve_A.im.limb[i] = VPERMV(im, job->A.limb[i]);
+    }
     to_four(&xy[0], &tz[0], &job->seed);
     for (unsigned slot = 1; slot <= job->segments; slot++) {
         method(&xy[slot], &tz[slot], &xy[slot - 1], &tz[slot - 1],
-               &job->curve_A, &job->inv3, &job->one,
+               &curve_A, &job->inv3, &job->one,
                (unsigned)job->strategy[slot - 1]);
     }
     for (unsigned slot = 0; slot <= job->segments; slot++) {
@@ -727,19 +750,21 @@ static int
 check_stack(const stack_job_t *job)
 {
     const double_iter_fn methods[] = {
-        NULL, VectorizedBatchedDBLIter, VectorizedBatchedDBLWIter, VectorizedBatchedDoubleIter,
+        NULL, NULL, VectorizedBatchedDBLIter, VectorizedBatchedDBLWIter, VectorizedBatchedDoubleIter,
         gluing_dblw_iter
     };
     const char *names[] = {
-        "POKE xDBLADD+lift", "VectorizedBatchedDBLIter stack",
+        "xDBLADD_4x2x1x1w+lift", "xDBLADD_4x1x2x1w+lift", "VectorizedBatchedDBLIter stack",
         "VectorizedBatchedDBLWIter stack", "VectorizedBatchedDoubleIter stack",
-        "production gluing_dblw_iter stack"
+        "retained gluing_dblw_iter stack"
     };
     packed_jacobian_t output[STACK_CAPACITY];
     for (size_t method = 0; method < sizeof(methods) / sizeof(methods[0]); method++) {
         jac_point_t want[LANES];
         memcpy(want, job->fixture->affine, sizeof(want));
         if (method == 0) {
+            run_poke_stack_packed(output, job);
+        } else if (method == 1) {
             run_poke_stack(output, job);
 
         } else {
@@ -871,14 +896,17 @@ benchmark_add_components(const fixture_t *fixture, unsigned pairs)
 
 static uint64_t
 measure_stack(packed_jacobian_t out[STACK_CAPACITY], const stack_job_t *job,
-              double_iter_fn method)
+              double_iter_fn method, int packed)
 {
     const uint64_t start = (uint64_t)cpucycles();
-    if (method == NULL) {
+    if (packed) {
+        run_poke_stack_packed(out, job);
+    } else if (method == NULL) {
         run_poke_stack(out, job);
     } else {
         run_sqisign_stack(out, job, method);
     }
+    __asm__ volatile("" : : "m"(*(packed_jacobian_t (*)[job->segments+1])out) : "memory");
     const uint64_t elapsed = (uint64_t)cpucycles() - start;
     for (unsigned slot = 0; slot <= job->segments; slot++) {
         bench_sink ^= (uint64_t)_mm_cvtsi128_si64(_mm512_castsi512_si128(out[slot].X.limb[0]));
@@ -898,20 +926,20 @@ benchmark_pair(const stack_job_t *job, const char *name, double_iter_fn method,
     double *poke = samples, *sqisign = samples + pairs, *ratio = samples + 2 * pairs;
     for (unsigned i = 0; i < 4; i++) {
         if (i & 1U) {
-            measure_stack(output, job, method);
-            measure_stack(output, job, NULL);
+            measure_stack(output, job, method, 0);
+            measure_stack(output, job, NULL, 1);
         } else {
-            measure_stack(output, job, NULL);
-            measure_stack(output, job, method);
+            measure_stack(output, job, NULL, 1);
+            measure_stack(output, job, method, 0);
         }
     }
     for (unsigned pair = 0; pair < pairs; pair++) {
         if (pair & 1U) {
-            sqisign[pair] = (double)measure_stack(output, job, method);
-            poke[pair] = (double)measure_stack(output, job, NULL);
+            sqisign[pair] = (double)measure_stack(output, job, method, 0);
+            poke[pair] = (double)measure_stack(output, job, NULL, 1);
         } else {
-            poke[pair] = (double)measure_stack(output, job, NULL);
-            sqisign[pair] = (double)measure_stack(output, job, method);
+            poke[pair] = (double)measure_stack(output, job, NULL, 1);
+            sqisign[pair] = (double)measure_stack(output, job, method, 0);
         }
         ratio[pair] = sqisign[pair] / poke[pair];
     }
@@ -925,7 +953,7 @@ benchmark_pair(const stack_job_t *job, const char *name, double_iter_fn method,
                    job->fixture->name, job->strategy_name, name, pair, poke[pair], sqisign[pair]);
         }
     }
-    printf("sqisign stack paired median backend=%s fixture=%s strategy=%s algorithm=%s baseline=current "
+    printf("sqisign stack paired median backend=%s fixture=%s strategy=%s algorithm=%s baseline=xDBLADD_4x2x1x1w+recovery "
            "e=%u lanes=4 stack_len=%u doublings_per_lane=%u one_step_segments=%u "
            "multi_step_segments=%u poke_xDBLADD_lift=%.2f sqisign=%.2f "
            "paired_sqisign_over_poke=%.5f pairs=%u units=%s order=AB/BA warmup_pairs=4\n",
@@ -956,7 +984,9 @@ benchmark_strategies(const fixture_t *fixture, unsigned pairs)
             printf("%s%d", slot ? "," : "", job.strategy[slot]);
         printf(" initial_xDBL=1 xDBLADD=%u recoveries=%u SQ_four_point_segments=%u\n",
                job.doublings, job.segments + 1, job.segments);
-        if (!benchmark_pair(&job, "VectorizedBatchedDBL", VectorizedBatchedDBLIter, pairs) ||
+        if (!benchmark_pair(&job, "xDBLADD_4x1x2x1w+recovery", NULL, pairs) ||
+            !benchmark_pair(&job, "previous_DBLW", gluing_dblw_iter, pairs) ||
+            !benchmark_pair(&job, "VectorizedBatchedDBL", VectorizedBatchedDBLIter, pairs) ||
             !benchmark_pair(&job, "VectorizedBatchedDBLW", VectorizedBatchedDBLWIter, pairs) ||
             !benchmark_pair(&job, "VectorizedBatchedDoubleIter", VectorizedBatchedDoubleIter, pairs)) {
             return 0;
@@ -1024,9 +1054,9 @@ main(int argc, char **argv)
         return 0;
     }
     if (pairs) {
-        printf("timing baseline=current boundary=packed_projective_kernel+affine_seed+prepared_curve->all_Montgomery_Jacobian_stack_points "
-               "includes=stack_doublings,recovery_or_per_segment_WS_conversion,SQ_four_point_layout_conversion "
-               "excludes=common_initial_seed_lift,input_pack,curve_constant_pack "
+        printf("timing baseline=xDBLADD_4x2x1x1w+recovery boundary=packed_projective_kernel+affine_seed+prepared_curve->all_Montgomery_Jacobian_stack_points "
+               "includes=initial_xDBL,stack_doublings,recovery_or_per_segment_WS_conversion,point_and_curve_layout_conversion,all_stack_XYZ_writes "
+               "excludes=common_affine_seed_lift,RADIX64_to_51_conversion,common_fp8_pack,constant_one_and_third "
                "official_policy=n0_copy,n1_DBL,n_ge2_DBLW "
                "nonzero_A_fixture=synthetic_curve_points_not_protocol_keys\n");
         for (int i = 0; i < 2; i++) {

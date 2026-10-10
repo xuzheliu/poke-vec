@@ -89,9 +89,9 @@ main(void)
                 biscalar_helper_calls);
         return 1;
     }
-    if (xdbmul_kernel_calls != 8) {
+    if (xdbmul_kernel_calls != 7) {
         fprintf(stderr,
-                "Encrypt used xDBLMUL_bounded %u times instead of 8\n",
+                "Encrypt used xDBLMUL_bounded %u times instead of 7\n",
                 xdbmul_kernel_calls);
         return 1;
     }

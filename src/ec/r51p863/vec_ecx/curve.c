@@ -964,19 +964,18 @@ xDBL_E0_8x1x1x1w(const vpoint_proj_t *P, vpoint_proj_t *Q)
     mp2_subadd2p_8x1x1w(&v, &P->X, &P->Z);
     fp2_sqr4p_8x1x1w(&u, &u);
     fp2_sqr4p_8x1x1w(&v, &v);
-    /* The +2p difference subtracts v, so v must be below 2p. */
-    fp_condsub_8x1w(&v.re, &v.re, P51_X2);
-    fp_condsub_8x1w(&v.im, &v.im, P51_X2);
-    mp2_subadd2p_8x1x1w(&d, &u, &v);
+    /* Retain raw v; +4p makes d nonnegative. Recover only Q.Z.im. */
+    mp2_subadd4p_8x1x1w(&d, &u, &v);
     mp2_add_8x1x1w(&sum, &u, &v);
     mp2_add_8x1x1w(&twice, &v, &v);
 
-    /* With v<2p, d and sum are <4.304p; twice<4p. Q.X has AB<9.216.
-     * For r=1+36/(R/p), i=1+32/(R/p), Q.Z's imaginary numerator is
-     * 2ur*ui-2vr*vi+2p*(ur+ui+vr+vi) < (2ri+2r+2i+4)p^2 <22.878p^2.
-     * Both products therefore return <2p without an output correction. */
+    /* Put r=1+36/rho, i=1+32/rho. Q.X is naturally <2p.
+     * In Q.Z, each signed real product is <=(r+2)^2p^2<pR;
+     * the imaginary numerator is <[2ri+4(r+i)+4r]p^2<2pR.
+     * Q.Z.im<3p therefore needs only one subtraction of p. */
     fp2_mul_8x1x1w(&Q->X, &u, &twice);
     fp2_mul_8x1x1w(&Q->Z, &d, &sum);
+    fp_condsub_8x1w(&Q->Z.im, &Q->Z.im, P51);
 }
 // -----------------------------------------------------------------------------
 // Vectorized Helpers for xDBLMUL
@@ -1700,16 +1699,16 @@ xDBLMUL_2x4x1x1w(ec_point_51t S[2],
                            ((sd1[1] & 1u) << 3) | ((sd2[1] & 1u) << 2));
         const __m512i idxu = VMBLEND(qmask, idx0, idx1);
 
-        /* X,Z<2p; +2p keeps both Hadamard outputs <4p. */
+        /* Loop invariant X<2p, Z<3p; +3p gives linear forms <5p. */
         /* left = [S0-, S0+, S0-, S0+]. */
         for (int i = 0; i < FP51_LIMBS; i++) {
             __m512i ar = M0_L.re.limb[i], tr = VPERM(ar, 0xb1);
             __m512i zr = VMADD(ar, 0x55, ar, tr);
-            zr = VMADD(zr, 0xaa, ar, VSET1(P51_X2[i]));
+            zr = VMADD(zr, 0xaa, ar, VSET1(P51_X3[i]));
             left.re.limb[i] = VMSUB(zr, 0xaa, zr, tr);
             __m512i ai = M0_L.im.limb[i], ti = VPERM(ai, 0xb1);
             __m512i zi = VMADD(ai, 0x55, ai, ti);
-            zi = VMADD(zi, 0xaa, ai, VSET1(P51_X2[i]));
+            zi = VMADD(zi, 0xaa, ai, VSET1(P51_X3[i]));
             left.im.limb[i] = VMSUB(zi, 0xaa, zi, ti);
         }
         for (int i = 0; i < FP51_LIMBS - 1; i++) {
@@ -1723,11 +1722,11 @@ xDBLMUL_2x4x1x1w(ec_point_51t S[2],
         for (int i = 0; i < FP51_LIMBS; i++) {
             __m512i ar = M0_R.re.limb[i], tr = VPERM(ar, 0xb1);
             __m512i zr = VMADD(ar, 0xaa, ar, tr);
-            zr = VMADD(zr, 0x55, tr, VSET1(P51_X2[i]));
+            zr = VMADD(zr, 0x55, tr, VSET1(P51_X3[i]));
             right.re.limb[i] = VMSUB(zr, 0x55, zr, ar);
             __m512i ai = M0_R.im.limb[i], ti = VPERM(ai, 0xb1);
             __m512i zi = VMADD(ai, 0xaa, ai, ti);
-            zi = VMADD(zi, 0x55, ti, VSET1(P51_X2[i]));
+            zi = VMADD(zi, 0x55, ti, VSET1(P51_X3[i]));
             right.im.limb[i] = VMSUB(zi, 0x55, zi, ai);
         }
         for (int i = 0; i < FP51_LIMBS - 1; i++) {
@@ -1738,10 +1737,9 @@ xDBLMUL_2x4x1x1w(ec_point_51t S[2],
         }
 
         fp2_mul_8x1x1w(&c, &left, &right);
-        /* The following Hadamard uses +2p differences of the products. */
-        fp_condsub_8x1w(&c.im, &c.im, P51_X2);
+        /* Raw c.re<2p, c.im<2.811p; use separate real/imaginary biases. */
 
-        /* h = [rp, rm, up, um], both addition sums/differences <4p. */
+        /* h = [rp, rm, up, um], re<4p, im<5.812p. */
         for (int i = 0; i < FP51_LIMBS; i++) {
             __m512i ar = c.re.limb[i], tr = VPERM(ar, 0xb1);
             __m512i zr = VMADD(ar, 0xaa, ar, tr);
@@ -1749,7 +1747,7 @@ xDBLMUL_2x4x1x1w(ec_point_51t S[2],
             h.re.limb[i] = VMSUB(zr, 0x55, zr, ar);
             __m512i ai = c.im.limb[i], ti = VPERM(ai, 0xb1);
             __m512i zi = VMADD(ai, 0xaa, ai, ti);
-            zi = VMADD(zi, 0x55, ti, VSET1(P51_X2[i]));
+            zi = VMADD(zi, 0x55, ti, VSET1(P51_X3[i]));
             h.im.limb[i] = VMSUB(zi, 0x55, zi, ai);
         }
         for (int i = 0; i < FP51_LIMBS - 1; i++) {
@@ -1766,13 +1764,13 @@ xDBLMUL_2x4x1x1w(ec_point_51t S[2],
             __m512i ti = _mm512_permutex2var_epi64(left.im.limb[i], idxu, right.im.limb[i]);
             sq0_in.im.limb[i] = _mm512_permutex2var_epi64(ti, idxr, h.im.limb[i]);
         }
-        fp2_sqr4p_8x1x1w(&sq0, &sq0_in);
-        /* The sigma/epsilon Hadamard below uses a +2p difference of these squares. */
+        fp2_sqr6p_8x1x1w(&sq0, &sq0_in);
+        /* Raw doubling squares have re<3.318p, im<2.811p. Only re
+         * needs contraction; addition Z slots retain re<2p, im<3p. */
         fp_condsub_8x1w(&sq0.re, &sq0.re, P51_X2);
-        fp_condsub_8x1w(&sq0.im, &sq0.im, P51_X2);
 
         /* u = [rm^2, um^2, sigma, epsilon]. Preserve both addition results.
-         * sigma/epsilon are <4p; the difference adds 2p. */
+         * sigma/epsilon have re<4p, im<5.812p; biases are (2p,3p). */
         for (int i = 0; i < FP51_LIMBS; i++) {
             __m512i ar = sq0.re.limb[i], tr = VPERM(ar, 0xb1);
             __m512i zr = VMADD(ar, 0x22, ar, tr);
@@ -1780,7 +1778,7 @@ xDBLMUL_2x4x1x1w(ec_point_51t S[2],
             u.re.limb[i] = VMSUB(zr, 0x11, zr, ar);
             __m512i ai = sq0.im.limb[i], ti = VPERM(ai, 0xb1);
             __m512i zi = VMADD(ai, 0x22, ai, ti);
-            zi = VMADD(zi, 0x11, ti, VSET1(P51_X2[i]));
+            zi = VMADD(zi, 0x11, ti, VSET1(P51_X3[i]));
             u.im.limb[i] = VMSUB(zi, 0x11, zi, ai);
         }
         for (int i = 0; i < FP51_LIMBS - 1; i++) {
@@ -1794,10 +1792,8 @@ xDBLMUL_2x4x1x1w(ec_point_51t S[2],
             sq1_in.re.limb[i] = _mm512_permutex2var_epi64(u.re.limb[i], idxs, h.re.limb[i]);
             sq1_in.im.limb[i] = _mm512_permutex2var_epi64(u.im.limb[i], idxs, h.im.limb[i]);
         }
-        fp2_sqr4p_8x1x1w(&sq1, &sq1_in); // [rp^2, up^2, sigma^2, epsilon^2], <3p.
-        /* These squares feed the +2p postmix difference and the next loop state. */
-        fp_condsub_8x1w(&sq1.re, &sq1.re, P51_X2);
-        fp_condsub_8x1w(&sq1.im, &sq1.im, P51_X2);
+        fp2_sqr6p_8x1x1w(&sq1, &sq1_in); // [rp^2, up^2, sigma^2, epsilon^2], <3p.
+        /* sq1.re<2.775p, sq1.im<2.684p; keep both raw components. */
 
         /* Final products: [xD1*rm^2, xD2*um^2, sigma*epsilon, A*epsilon^2]. */
         for (int i = 0; i < FP51_LIMBS; i++) {
@@ -1808,25 +1804,25 @@ xDBLMUL_2x4x1x1w(ec_point_51t S[2],
             m1_l.im.limb[i] = VMMOV(m1_l.im.limb[i], 0x22, u.im.limb[i]);
             m1_r.im.limb[i] = _mm512_permutex2var_epi64(u.im.limb[i], idxm, sq1.im.limb[i]);
         }
-        /* The sigma*epsilon slot can reach 3p; the other products are <2p.
-         * Its doubled contribution is contracted with D below. */
+        /* Correlated sigma*epsilon has re<2p, im<2.046p; all fixed-factor
+         * products are <2p. See ladder-range-proof.py for signed bounds. */
         fp2_mul_8x1x1w(&F, &m1_l, &m1_r);
         sd2[0] ^= q[0]; sd2[1] ^= q[1];
 
-        /* D = [sigma^2-epsilon^2+2p, 2*sigma*epsilon+A*epsilon^2] repeated.
-         * X<4p, Z<8p; A12 = [A1.X, A1.Z, A2.X, A2.Z], each <2p. */
+        /* D = [sigma^2-epsilon^2+3p, 2*sigma*epsilon+A*epsilon^2].
+         * D.X<5.775p, D.Z<6p; A12 has X<2p, Z<3p. */
         for (int i = 0; i < FP51_LIMBS; i++) {
             __m512i pr = _mm512_permutex2var_epi64(sq1.re.limb[i], idxp, F.re.limb[i]);
             __m512i qr = _mm512_permutex2var_epi64(sq1.re.limb[i], idxq, F.re.limb[i]);
             __m512i tr = VMADD(pr, 0x55, pr, pr);
-            tr = VMADD(tr, 0xaa, tr, VSET1(P51_X2[i]));
+            tr = VMADD(tr, 0xaa, tr, VSET1(P51_X3[i]));
             __m512i zr = VADD(tr, qr);
             D.re.limb[i] = VMSUB(zr, 0xaa, tr, qr);
             A12.re.limb[i] = _mm512_permutex2var_epi64(sq1.re.limb[i], idxa, F.re.limb[i]);
             __m512i pi = _mm512_permutex2var_epi64(sq1.im.limb[i], idxp, F.im.limb[i]);
             __m512i qi = _mm512_permutex2var_epi64(sq1.im.limb[i], idxq, F.im.limb[i]);
             __m512i ti = VMADD(pi, 0x55, pi, pi);
-            ti = VMADD(ti, 0xaa, ti, VSET1(P51_X2[i]));
+            ti = VMADD(ti, 0xaa, ti, VSET1(P51_X3[i]));
             __m512i zi = VADD(ti, qi);
             D.im.limb[i] = VMSUB(zi, 0xaa, ti, qi);
             A12.im.limb[i] = _mm512_permutex2var_epi64(sq1.im.limb[i], idxa, F.im.limb[i]);
@@ -1838,9 +1834,9 @@ xDBLMUL_2x4x1x1w(ec_point_51t S[2],
             D.im.limb[i] = VAND(D.im.limb[i], mask);
         }
         /* Contract both doubled coordinates to <2p before routing the next state. */
-        fp_condsub_8x1w(&D.re, &D.re, P51_X4);
+        fp_condsub_8x1w(&D.re, &D.re, P51_X3);
         fp_condsub_8x1w(&D.re, &D.re, P51_X2);
-        fp_condsub_8x1w(&D.im, &D.im, P51_X4);
+        fp_condsub_8x1w(&D.im, &D.im, P51_X3);
         fp_condsub_8x1w(&D.im, &D.im, P51_X2);
 
         /* next_b1 chooses the common node independently in each instance. */
@@ -1887,14 +1883,15 @@ xDBLMUL_2x4x1x1w(ec_point_51t S[2],
         }
     }
 
-    /* Every round routes D<2p and A12<2p into both states; selection preserves
-     * that bound, so the scalar export only needs canonicalization modulo p. */
+    /* Every round preserves X<2p, Z<3p, including all selected nodes.
+     * Canonicalize only at export, after the last lazy loop state. */
     {
         fp8_t out;
         for (int i = 0; i < FP51_LIMBS; i++) {
             out.limb[i] = VSET(S[1].Z.im[i], S[1].Z.re[i], S[1].X.im[i], S[1].X.re[i],
                                S[0].Z.im[i], S[0].Z.re[i], S[0].X.im[i], S[0].X.re[i]);
         }
+        fp_condsub_8x1w(&out, &out, P51_X2);
         fp_condsub_8x1w(&out, &out, P51);
         get_channel_8x1w(S[0].X.re, &out, 0);
         get_channel_8x1w(S[0].X.im, &out, 1);
@@ -2016,6 +2013,52 @@ enum {
     VEC_BISCALAR_SCALAR_BITS = POWER_OF_2
 };
 
+/* Private biscalar rounds carry X<2p, Z<3p between bits. Public xADD/xDBL
+ * retain their <2p output contracts; the biscalar export recovers Z once. */
+static void
+xADD_lazy_8x1x1x1w(vpoint_proj_t *P, const vpoint_proj_t *Q,
+                   const vfp2_t *XPQ, const vfp2_t *ZPQ)
+{
+    vfp2_t a, b, c, d;
+
+    mp2_add_8x1x1w(&a, &P->X, &P->Z);
+    mp2_subadd_8x1x1w(&b, &Q->X, &Q->Z, P51_X3, P51_X3);
+    fp2_mul_8x1x1w(&a, &a, &b);
+    mp2_subadd_8x1x1w(&b, &P->X, &P->Z, P51_X3, P51_X3);
+    mp2_add_8x1x1w(&c, &Q->X, &Q->Z);
+    fp2_mul_8x1x1w(&b, &b, &c);
+    /* Products: re<2p, im<(1+50/rho)p. S6 inputs: re<4p, im<5.812p. */
+    mp2_add_8x1x1w(&c, &a, &b);
+    mp2_subadd_8x1x1w(&d, &a, &b, P51_X2, P51_X3);
+    fp2_sqr6p_8x1x1w(&c, &c);
+    fp2_sqr6p_8x1x1w(&d, &d);
+    /* Both squares have re<2.775p, im<2.684p. Factors XPQ,ZPQ<2p
+     * make both final signed/imaginary numerators smaller than pR. */
+    fp2_mul_8x1x1w(&P->X, &c, ZPQ);
+    fp2_mul_8x1x1w(&P->Z, &d, XPQ);
+}
+
+static void
+xDBL_lazy_8x1x1x1w(vpoint_proj_t *Q, const vpoint_proj_t *P,
+                   const vfp2_t *A24plus, const vfp2_t *C24)
+{
+    vfp2_t u, v, d, t;
+
+    mp2_add_8x1x1w(&u, &P->X, &P->Z);
+    mp2_subadd_8x1x1w(&v, &P->X, &P->Z, P51_X3, P51_X3);
+    fp2_sqr6p_8x1x1w(&u, &u);
+    fp2_sqr6p_8x1x1w(&v, &v);
+    /* Raw u,v<(r,i)p, r=1+64/rho, i=1+50/rho. */
+    mp2_subadd4p_8x1x1w(&d, &u, &v);
+    fp2_mul_8x1x1w(&Q->Z, C24, &v);
+    fp2_mul_8x1x1w(&Q->X, &u, &Q->Z);
+    fp2_mul_8x1x1w(&t, A24plus, &d);
+    mp2_add_8x1x1w(&t, &t, &Q->Z);
+    /* Final signed numerator lies in (-23.614,29.271)p^2, imaginary
+     * numerator <52.614p^2. Thus X<2p, Z<3p without a subtraction. */
+    fp2_mul_8x1x1w(&Q->Z, &t, &d);
+}
+
 static void
 xDBLMUL_8x1x1x1w_masked(vpoint_proj_t *S,
                         const vpoint_proj_t *P, const uint64_t *k,
@@ -2074,7 +2117,7 @@ xDBLMUL_8x1x1x1w_masked(vpoint_proj_t *S,
     D2 = R[2];
 
     // R2 <- xADD(R1, R2, P-Q)  (in-place: R2 = R2 + R1 using diff P-Q)
-    xADD_8x1x1x1w(&R[2], &R[1], &PQ->X, &PQ->Z);
+    xADD_lazy_8x1x1x1w(&R[2], &R[1], &PQ->X, &PQ->Z);
 
     // F1 <- R2 (= P+Q); F2 <- P-Q
     F1 = R[2];
@@ -2105,12 +2148,20 @@ xDBLMUL_8x1x1x1w_masked(vpoint_proj_t *S,
         if (e0_dbl_mask == 0xff) {
             xDBL_E0_8x1x1x1w(&T[0], &T[0]);
         } else if (e0_dbl_mask == 0) {
-            xDBL_8x1x1x1w(&T[0], &T[0], A24plus, C24);
+            xDBL_lazy_8x1x1x1w(&T[0], &T[0], A24plus, C24);
         } else {
             vpoint_proj_t T0_generic, T0_e0;
 
-            xDBL_8x1x1x1w(&T[0], &T0_generic, A24plus, C24);
-            xDBL_E0_8x1x1x1w(&T[0], &T0_e0);
+            xDBL_lazy_8x1x1x1w(&T0_generic, &T[0], A24plus, C24);
+            /* E0 lanes preserve <2p inductively. Zero inactive lanes so the
+             * strict E0 kernel never consumes another curve's lazy Z. */
+            for (int j = 0; j < FP51_LIMBS; j++) {
+                T0_e0.X.re.limb[j] = VMBLEND(e0_dbl_mask, VZERO, T[0].X.re.limb[j]);
+                T0_e0.X.im.limb[j] = VMBLEND(e0_dbl_mask, VZERO, T[0].X.im.limb[j]);
+                T0_e0.Z.re.limb[j] = VMBLEND(e0_dbl_mask, VZERO, T[0].Z.re.limb[j]);
+                T0_e0.Z.im.limb[j] = VMBLEND(e0_dbl_mask, VZERO, T[0].Z.im.limb[j]);
+            }
+            xDBL_E0_8x1x1x1w(&T0_e0, &T0_e0);
             vec_select_point_8x1x1x1w(&T[0], &T0_generic, &T0_e0, e0_dbl_mask);
         }
 
@@ -2122,12 +2173,12 @@ xDBLMUL_8x1x1x1w_masked(vpoint_proj_t *S,
         vec_swap_points_8x1x1x1w(&D1, &D2, mask_r_odd);
 
         // T1 <- xADD(T1,T2,D1)
-        xADD_8x1x1x1w(&T[1], &T[2], &D1.X, &D1.Z);
+        xADD_lazy_8x1x1x1w(&T[1], &T[2], &D1.X, &D1.Z);
 
         // *** CRITICAL FIX (Algorithm 8.8 line 41):
         // T2 <- xADD(R0, R2, F1)  (independent of r_{2i+1})
         T[2] = R[2];
-        xADD_8x1x1x1w(&T[2], &R[0], &F1.X, &F1.Z);
+        xADD_lazy_8x1x1x1w(&T[2], &R[0], &F1.X, &F1.Z);
 
         // if h mod 2 == 1 then swap F1,F2
         vec_swap_points_8x1x1x1w(&F1, &F2, mask_h_bit0);
@@ -2151,6 +2202,9 @@ xDBLMUL_8x1x1x1w_masked(vpoint_proj_t *S,
     // This matches scalar xDBLMUL logic (ec.c:459-463)
     vec_select_point_8x1x1x1w(S, S, &R[0], mask_both_even);  // both-even -> R[0]
     vec_select_point_8x1x1x1w(S, S, &R[2], mask_both_odd);   // both-odd -> R[2]
+    /* Public output <2p, independently of which final node was selected. */
+    fp_condsub_8x1w(&S->Z.re, &S->Z.re, P51);
+    fp_condsub_8x1w(&S->Z.im, &S->Z.im, P51);
 }
 
 void xDBLMUL_8x1x1x1w(vpoint_proj_t *S,
@@ -2301,13 +2355,12 @@ xDBL_4x2x1x1w(vfp2_t *Q,
 
   mp2_hadamard_8x1x1w(&t1, P, P51_X2); // t1 = < X+Z | X-Z+2p > [4p]
   fp2_sqr4p_8x1x1w(&t1, &t1);    // t1 = < a=(X+Z)^2 | b=(X-Z)^2 > [3p], input [4p]
-  /* The following a/b Hadamard uses a +2p difference of these squares. */
-  fp_condsub_8x1w(&t1.re, &t1.re, P51_X2);
-  fp_condsub_8x1w(&t1.im, &t1.im, P51_X2);
+  /* Retain both raw S4 representatives: |a_j-b_j|<(1+24/(R/p))p<2p.
+   * This is the same correlated-square bound as xDBLADD_4x2x1x1w. */
 
-  mp2_hadamard_8x1x1w(&t2, &t1, P51_X2); // t2 = < a+b | d=a-b+2p > [4p]
+  mp2_hadamard_8x1x1w(&t2, &t1, P51_X2); // t2 = < a+b [5p] | d=a-b+2p [4p] >
 
-  // t3 = < b [2p] | d [4p] >; t4 = < C24 | A24plus > [2p].
+  // t3 = < b [3p] | d [4p] >; t4 = < C24 | A24plus > [2p].
   for (int i = 0; i < FP51_LIMBS; i++) {
     t3.re.limb[i] = VSHUF(t1.re.limb[i], 0x4E);
     t3.im.limb[i] = VSHUF(t1.im.limb[i], 0x4E);
@@ -2320,7 +2373,7 @@ xDBL_4x2x1x1w(vfp2_t *Q,
 
   mp2_hadamard_8x1x1w(&t4, &t3, P51_X2); // t4 = < u+v | u-v+2p > [4p]
 
-  // t4 = < u [2p] | u+v [4p] >; Q = < a [2p] | d [4p] >.
+  // t4 = < u [2p] | u+v [4p] >; Q = < a [3p] | d [4p] >.
   for (int i = 0; i < FP51_LIMBS; i++) {
     t4.re.limb[i] = VSHUF(t4.re.limb[i], 0x4E);
     t4.im.limb[i] = VSHUF(t4.im.limb[i], 0x4E);
@@ -2329,8 +2382,8 @@ xDBL_4x2x1x1w(vfp2_t *Q,
     Q->re.limb[i] = VMBLEND(0x55, t1.re.limb[i], t2.re.limb[i]);
     Q->im.limb[i] = VMBLEND(0x55, t1.im.limb[i], t2.im.limb[i]);
   }
-  /* u.im<(1+8/(R/p))p and v.im<(1+16/(R/p))p. The Z product's
-   * imaginary numerator is <(24+96/(R/p))p^2<pR, so both outputs are <2p. */
+  /* b+d=a+2p bounds (u+v).im<2.603p. The final imaginary
+   * numerator is <25.546p^2<pR, so both outputs are naturally <2p. */
   fp2_mul_8x1x1w(Q, &t4, Q); // Q = < u*a | (u+v)*d > [2p], AB<=16
 }
 

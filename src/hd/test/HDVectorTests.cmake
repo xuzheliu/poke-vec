@@ -50,7 +50,7 @@ function(poke_add_hd_vector_tests)
             ${HD_VECTOR_TESTS_DIR}/gluing-dbl-dispatch.c
             ${HD_VECTOR_TESTS_DIR}/hadamard-test.c)
         target_compile_definitions(${HD_CORRECTNESS_TARGET} PRIVATE HD_HAS_DBLW=1)
-        target_link_options(${HD_CORRECTNESS_TARGET} PRIVATE "-Wl,--wrap=gluing_dblw_iter")
+        target_link_options(${HD_CORRECTNESS_TARGET} PRIVATE "-Wl,--wrap=gluing_dblw_iter" "-Wl,--wrap=xDBLADD_4x2x1x1w")
         set(HD_SCHEDULE_TARGET hd-sqisign-schedule_${HD_TEST_VARIANT})
         add_executable(${HD_SCHEDULE_TARGET}
             ${HD_VECTOR_TESTS_DIR}/sqisign-schedule-test.c

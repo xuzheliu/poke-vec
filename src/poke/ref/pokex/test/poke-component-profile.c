@@ -430,18 +430,18 @@ __wrap_xMUL_2x4x1x1w(ec_point_51t *Q0,
     profile_wrapper_end(POKE_COMPONENT_STAGE_SCALAR, start, active);
 }
 
-void __real_xMUL_4x1x2x1w(ec_point_51t *P1, ec_point_51t *P2,
+void __real_xMUL_4x2x1x1w(ec_point_51t *P1, ec_point_51t *P2,
     ec_point_51t *P3, ec_point_51t *P4, const digit_t *const k[4],
     unsigned kbits, const fp2_vec_t *const A24[4], const fp2_vec_t *const C24[4]);
 
 void
-__wrap_xMUL_4x1x2x1w(ec_point_51t *P1, ec_point_51t *P2,
+__wrap_xMUL_4x2x1x1w(ec_point_51t *P1, ec_point_51t *P2,
     ec_point_51t *P3, ec_point_51t *P4, const digit_t *const k[4],
     unsigned kbits, const fp2_vec_t *const A24[4], const fp2_vec_t *const C24[4])
 {
     uint64_t start = 0;
     int active = profile_wrapper_begin(&start);
-    __real_xMUL_4x1x2x1w(P1, P2, P3, P4, k, kbits, A24, C24);
+    __real_xMUL_4x2x1x1w(P1, P2, P3, P4, k, kbits, A24, C24);
     profile_wrapper_end(POKE_COMPONENT_STAGE_SCALAR, start, active);
 }
 
@@ -760,15 +760,15 @@ validate_expected_stages(poke_component_profile_op_t operation,
     static const unsigned
         expected_calls[POKE_COMPONENT_OP_COUNT][POKE_COMPONENT_STAGE_COUNT] = {
         /* KeyGen uses a four-plus-two batch, an eight-lane batch and a torsion check. */
-        { 1, 1, 1, 1, 1, 6, 4, 3, 0 },
+        { 1, 1, 1, 1, 1, 11, 4, 3, 0 },
         { 0, 2, 0, 0, 0, 1, 2, 1, 1 },
         { 0, 0, 1, 1, 1, 5, 4, 2, 1 }
     };
 #else
     static const unsigned
         expected_calls[POKE_COMPONENT_OP_COUNT][POKE_COMPONENT_STAGE_COUNT] = {
-        { 1, 1, 7, 1, 1, 5, 16, 3, 0 },
-        { 0, 2, 0, 0, 0, 8, 6, 1, 1 },
+        { 1, 1, 7, 1, 1, 10, 16, 3, 0 },
+        { 0, 2, 0, 0, 0, 7, 6, 1, 1 },
         { 0, 0, 7, 1, 1, 4, 7, 2, 1 }
     };
 #endif

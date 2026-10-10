@@ -16,10 +16,6 @@ void xDBLADD_normalized(ec_point_t *R,
                         const ec_point_t *PmQ,
                         const ec_point_t *A24);
 
-#ifndef POKE_MODIFIED_EVEN_MATRIX_BITS
-#define POKE_MODIFIED_EVEN_MATRIX_BITS POWER_OF_2
-#endif
-
 static void
 modified_xmul(ec_point_t *out,
               const ec_point_t *point,
@@ -28,11 +24,11 @@ modified_xmul(ec_point_t *out,
               int kbits)
 {
     ec_point_t A24;
-    POKE_COMPONENT_PROFILE_SCOPE_BEGIN(profile_scalar);
 
     fp2_add(&A24.x, &curve->C, &curve->C);
     fp2_add(&A24.z, &A24.x, &A24.x);
     fp2_add(&A24.x, &A24.x, &curve->A);
+    POKE_COMPONENT_PROFILE_SCOPE_BEGIN(profile_scalar);
     xMULv2(out, point, scalar, kbits, &A24);
     POKE_COMPONENT_PROFILE_SCOPE_END(profile_scalar,
                                      POKE_COMPONENT_STAGE_SCALAR);
@@ -49,7 +45,6 @@ poke_modified_ladder3pt(ec_point_t *result,
 {
     ec_curve_t normalized_curve;
     ec_point_t X0, X1, X2;
-    POKE_COMPONENT_PROFILE_SCOPE_BEGIN(profile_scalar);
 
     assert(scalar_bits <= RADIX * NWORDS_ORDER);
     copy_curve(&normalized_curve, curve);
@@ -62,6 +57,7 @@ poke_modified_ladder3pt(ec_point_t *result,
         ec_curve_normalize_A24(&normalized_curve);
     }
 
+    POKE_COMPONENT_PROFILE_SCOPE_BEGIN(profile_scalar);
     copy_point(&X0, Q);
     copy_point(&X1, P);
     copy_point(&X2, PmQ);
@@ -108,46 +104,14 @@ modified_biscalar_mul(ec_point_t *out,
     int k_is_zero = mp_is_zero(k, NWORDS_ORDER);
     int l_is_zero = mp_is_zero(l, NWORDS_ORDER);
     int result;
-    POKE_COMPONENT_PROFILE_SCOPE_BEGIN(profile_double_scalar);
+    ec_curve_t prepared;
 
-    if (k_is_zero && l_is_zero) {
-        ec_set_zero(out);
-        result = 1;
-        goto cleanup;
+    /* Caller preparation is part of Other, as on the vector path. */
+    copy_curve(&prepared, curve);
+    if (!fp2_is_zero(&prepared.A)) {
+        ec_curve_normalize_A24(&prepared);
     }
-    /* The bounded biladder recoding subtracts one from each scalar, so route
-     * zero coefficients through the ordinary bounded x-only ladder. */
-    if (k_is_zero || l_is_zero) {
-        modified_xmul(out,
-                      k_is_zero ? &basis->Q : &basis->P,
-                      k_is_zero ? l : k,
-                      curve,
-                      kbits);
-        result = 1;
-        goto cleanup;
-    }
-    result = ec_biscalar_mul_bounded(out, curve, k, l, basis, kbits);
-
-cleanup:
-    POKE_COMPONENT_PROFILE_SCOPE_END(profile_double_scalar,
-                                     POKE_COMPONENT_STAGE_DOUBLE_SCALAR);
-    return result;
-}
-
-static int
-modified_biscalar_mul_prepared(ec_point_t *out,
-                               const ec_curve_t *curve,
-                               const digit_t *k,
-                               const digit_t *l,
-                               const ec_basis_t *basis,
-                               int kbits)
-{
-    int k_is_zero = mp_is_zero(k, NWORDS_ORDER);
-    int l_is_zero = mp_is_zero(l, NWORDS_ORDER);
-    int result;
     POKE_COMPONENT_PROFILE_SCOPE_BEGIN(profile_double_scalar);
-
-    assert(curve->is_A24_computed_and_normalized);
     if (fp2_is_zero(&basis->PmQ.z)) {
         result = 0;
         goto cleanup;
@@ -166,15 +130,18 @@ modified_biscalar_mul_prepared(ec_point_t *out,
         result = 1;
         goto cleanup;
     }
-    xDBLMUL_bounded(out,
+    if (kbits == 1) {
+        result = ec_biscalar_mul_bounded(out, &prepared, k, l, basis, kbits);
+        goto cleanup;
+    }
+    result = xDBLMUL_bounded(out,
                     &basis->P,
                     k,
                     &basis->Q,
                     l,
                     &basis->PmQ,
-                    curve,
+                    &prepared,
                     kbits);
-    result = 1;
 
 cleanup:
     POKE_COMPONENT_PROFILE_SCOPE_END(profile_double_scalar,
@@ -311,7 +278,6 @@ endomorphism_apply_basis_modified(ec_basis_t *three_basis,
 {
     ibz_mat_2x2_t three_mat, even_mat;
     int ok;
-    POKE_COMPONENT_PROFILE_SCOPE_BEGIN(profile_endomorphism);
 
     ibz_mat_2x2_init(&three_mat);
     ibz_mat_2x2_init(&even_mat);
@@ -333,12 +299,10 @@ endomorphism_apply_basis_modified(ec_basis_t *three_basis,
                                            &even_mat,
                                            &ibz_const_two,
                                            POWER_OF_2,
-                                           POKE_MODIFIED_EVEN_MATRIX_BITS);
+                                           POWER_OF_2);
 
     ibz_mat_2x2_finalize(&even_mat);
     ibz_mat_2x2_finalize(&three_mat);
-    POKE_COMPONENT_PROFILE_SCOPE_END(profile_endomorphism,
-                                     POKE_COMPONENT_STAGE_DOUBLE_SCALAR);
     return ok;
 }
 
@@ -583,12 +547,12 @@ keygen(poke_sk_t *sk, poke_pk_t *pk)
                   &E0_three.P,
                   three_m1_scalar,
                   &curve,
-                  THREEpF_bitlen);
+                  ibz_bitsize(&three_m1_order));
     modified_xmul(&order_tests[1],
                   &E0_three.Q,
                   three_m1_scalar,
                   &curve,
-                  THREEpF_bitlen);
+                  ibz_bitsize(&three_m1_order));
 
     ec_isog_odd_t isog;
     isog.curve = curve;
@@ -618,22 +582,22 @@ keygen(poke_sk_t *sk, poke_pk_t *pk)
     copy_point(&T1.P1, &BASIS_EVEN.P);
     copy_point(&T2.P1, &BASIS_EVEN.Q);
     copy_point(&T1m2.P1, &BASIS_EVEN.PmQ);
-    modified_mul_ibz(&T1.P1, &curve, &q, &T1.P1, POWER_OF_2);
-    modified_mul_ibz(&T2.P1, &curve, &q, &T2.P1, POWER_OF_2);
-    modified_mul_ibz(&T1m2.P1, &curve, &q, &T1m2.P1, POWER_OF_2);
+    modified_mul_ibz(&T1.P1, &curve, &q, &T1.P1, POWER_OF_2 - 4);
+    modified_mul_ibz(&T2.P1, &curve, &q, &T2.P1, POWER_OF_2 - 4);
+    modified_mul_ibz(&T1m2.P1, &curve, &q, &T1m2.P1, POWER_OF_2 - 4);
 
     ibz_t inverse;
     ibz_init(&inverse);
     ibz_invmod(&inverse,
                &TORSION_PLUS_3POWER,
                &TORSION_PLUS_2POWER);
-    modified_mul_ibz(&E0_two.P, &E1, &inverse, &E0_two.P, POWER_OF_2);
-    modified_mul_ibz(&E0_two.Q, &E1, &inverse, &E0_two.Q, POWER_OF_2);
+    modified_mul_ibz(&E0_two.P, &E1, &inverse, &E0_two.P, ibz_bitsize(&inverse));
+    modified_mul_ibz(&E0_two.Q, &E1, &inverse, &E0_two.Q, ibz_bitsize(&inverse));
     modified_mul_ibz(&E0_two.PmQ,
                      &E1,
                      &inverse,
                      &E0_two.PmQ,
-                     POWER_OF_2);
+                     ibz_bitsize(&inverse));
 
     T1.P2 = E0_two.P;
     T2.P2 = E0_two.Q;
@@ -708,12 +672,12 @@ keygen(poke_sk_t *sk, poke_pk_t *pk)
                   &tmp_basis.P,
                   sk->alpha,
                   &E01.E2,
-                  POWER_OF_2);
+                  POWER_OF_2 - 2);
     modified_xmul(&pk->PQ2.Q,
                   &tmp_basis.Q,
                   sk->beta,
                   &E01.E2,
-                  POWER_OF_2);
+                  POWER_OF_2 - 2);
     xADD(&tmp_basis.PmQ,
          &tmp_basis.P,
          &tmp_basis.Q,
@@ -723,7 +687,7 @@ keygen(poke_sk_t *sk, poke_pk_t *pk)
                                sk->alpha,
                                sk->beta,
                                &tmp_basis,
-                               POWER_OF_2)) {
+                               POWER_OF_2 - 2)) {
         return 0;
     }
 
@@ -861,30 +825,30 @@ encrypt(poke_ct_t *ct,
                   POWER_OF_2 - 2);
     xADD(&E0_two.PmQ, &E0_two.P, &E0_two.Q, &E0_two.PmQ);
     ec_curve_normalize_A24(&EB);
-    if (!modified_biscalar_mul_prepared(&ct->PQ2_B.PmQ,
+    if (!modified_biscalar_mul(&ct->PQ2_B.PmQ,
                                         &EB,
                                         omega_scalar,
                                         omega_inv_scalar,
                                         &E0_two,
                                         POWER_OF_2 - 2) ||
-        !modified_biscalar_mul_prepared(&ct->PQxy_B.P,
+        !modified_biscalar_mul(&ct->PQxy_B.P,
                                         &EB,
                                         mask_xy_scalar[0],
                                         mask_xy_scalar[1],
                                         &E0_xy,
-                                        POWER_OF_2 - 2) ||
-        !modified_biscalar_mul_prepared(&ct->PQxy_B.Q,
+                                        FIVEpF_bitlen) ||
+        !modified_biscalar_mul(&ct->PQxy_B.Q,
                                         &EB,
                                         mask_xy_scalar[2],
                                         mask_xy_scalar[3],
                                         &E0_xy,
-                                        POWER_OF_2 - 2) ||
-        !modified_biscalar_mul_prepared(&ct->PQxy_B.PmQ,
+                                        FIVEpF_bitlen) ||
+        !modified_biscalar_mul(&ct->PQxy_B.PmQ,
                                         &EB,
                                         mask_xy_scalar[4],
                                         mask_xy_scalar[5],
                                         &E0_xy,
-                                        POWER_OF_2 - 2)) {
+                                        FIVEpF_bitlen)) {
         return 0;
     }
 
@@ -921,30 +885,24 @@ encrypt(poke_ct_t *ct,
                   POWER_OF_2 - 2);
     xADD(&EA_two.PmQ, &EA_two.P, &EA_two.Q, &EA_two.PmQ);
     ec_curve_normalize_A24(&EAB);
-    if (!modified_biscalar_mul_prepared(&ct->PQ2_AB.PmQ,
+    if (!modified_biscalar_mul(&ct->PQ2_AB.PmQ,
                                         &EAB,
                                         omega_scalar,
                                         omega_inv_scalar,
                                         &EA_two,
                                         POWER_OF_2 - 2) ||
-        !modified_biscalar_mul_prepared(&EAB_xy.P,
+        !modified_biscalar_mul(&EAB_xy.P,
                                         &EAB,
                                         mask_xy_scalar[0],
                                         mask_xy_scalar[1],
                                         &EA_xy,
-                                        POWER_OF_2 - 2) ||
-        !modified_biscalar_mul_prepared(&EAB_xy.Q,
+                                        FIVEpF_bitlen) ||
+        !modified_biscalar_mul(&EAB_xy.Q,
                                         &EAB,
                                         mask_xy_scalar[2],
                                         mask_xy_scalar[3],
                                         &EA_xy,
-                                        POWER_OF_2 - 2) ||
-        !modified_biscalar_mul_prepared(&EAB_xy.PmQ,
-                                        &EAB,
-                                        mask_xy_scalar[4],
-                                        mask_xy_scalar[5],
-                                        &EA_xy,
-                                        POWER_OF_2 - 2)) {
+                                        FIVEpF_bitlen)) {
         return 0;
     }
 
@@ -1019,17 +977,17 @@ decrypt(unsigned char *message,
                      &EBAB.E1,
                      &deg,
                      &ct->PQ2_B.P,
-                     POWER_OF_2);
+                     POWER_OF_2 - 4);
     modified_mul_ibz(&T2.P1,
                      &EBAB.E1,
                      &deg,
                      &ct->PQ2_B.Q,
-                     POWER_OF_2);
+                     POWER_OF_2 - 4);
     modified_mul_ibz(&T1m2.P1,
                      &EBAB.E1,
                      &deg,
                      &ct->PQ2_B.PmQ,
-                     POWER_OF_2);
+                     POWER_OF_2 - 4);
     ibz_to_digits(alpha_inv_scalar, &alpha_inv);
     ibz_to_digits(beta_inv_scalar, &beta_inv);
     modified_xmul(&T1.P2,

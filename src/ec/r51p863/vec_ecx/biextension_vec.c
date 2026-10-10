@@ -122,23 +122,21 @@ cadd_8x1x1x1w(vpoint_proj_t *R, const vpoint_proj_t *P, const vpoint_proj_t *Q, 
 {
     vfp2_t t0, t1, t2, t3;
 
-    mp2_add_8x1x1w(&t0, &P->X, &P->Z);   // t0 = XP+ZP [4p], consumed by mul
-    mp2_subadd2p_8x1x1w(&t1, &P->X, &P->Z); // t1 = XP-ZP [4p], consumed by mul
-    mp2_add_8x1x1w(&t2, &Q->X, &Q->Z);   // t2 = XQ+ZQ [4p], consumed by mul
-    mp2_subadd2p_8x1x1w(&t3, &Q->X, &Q->Z); // t3 = XQ-ZQ [4p], consumed by mul
+    /* Loop invariant: X<2p, Z<3p, componentwise. Both linear forms <5p. */
+    mp2_add_8x1x1w(&t0, &P->X, &P->Z);
+    mp2_subadd_8x1x1w(&t1, &P->X, &P->Z, P51_X3, P51_X3);
+    mp2_add_8x1x1w(&t2, &Q->X, &Q->Z);
+    mp2_subadd_8x1x1w(&t3, &Q->X, &Q->Z, P51_X3, P51_X3);
     fp2_mul_8x1x1w(&t0, &t0, &t3);
     fp2_mul_8x1x1w(&t1, &t1, &t2);
-    /* Raw products have re<2p and im<ip, i=1+32/(R/p).
-     * Different component biases keep the real S8 input below 4p. */
-    mp2_add_8x1x1w(&t2, &t0, &t1); // Sum: re<4p, im<2ip.
-    mp_subadd8x1w(&t3.re, &t0.re, &t1.re, P51_X2);
-    mp_subadd8x1w(&t3.im, &t0.im, &t1.im, P51_X4); // Diff: re<4p, im<(4+i)p.
-    /* S8 real numerator <64p^2, imaginary <8(4+i)p^2: both outputs <4p. */
-    fp2_sqr_8x1x1w(&R->Z, &t3);
-    /* R.Z feeds the next ladder iteration without another multiplication. */
-    fp_condsub_8x1w(&R->Z.re, &R->Z.re, P51_X2);
-    fp_condsub_8x1w(&R->Z.im, &R->Z.im, P51_X2);
-    fp2_sqr_8x1x1w(&t2, &t2);
+    /* Products have re<2p, im<ip, i=1+50/rho<2.811, rho=R/p.
+     * Sum/difference inputs to S6 have re<4p, im<(3+i)p<6p. */
+    mp2_add_8x1x1w(&t2, &t0, &t1);
+    mp2_subadd_8x1x1w(&t3, &t0, &t1, P51_X2, P51_X3);
+    /* Z.re<(1+49/rho)p<2.775p; Z.im<(1+8(3+i)/rho)p<2.684p.
+     * Retain Z<3p for feedback; the final multiplication restores X<2p. */
+    fp2_sqr6p_8x1x1w(&R->Z, &t3);
+    fp2_sqr6p_8x1x1w(&t2, &t2);
     fp2_mul_8x1x1w(&R->X, ixPQ, &t2);
 }
 
@@ -147,21 +145,21 @@ cdbl_8x1x1x1w(vpoint_proj_t *Q, const vpoint_proj_t *P, const vfp2_t *A24)
 {
     vfp2_t t0, t1, t2;
 
-    mp2_add_8x1x1w(&t0, &P->X, &P->Z);   // t0 = X+Z [4p], consumed by sqr
-    fp2_sqr4p_8x1x1w(&t0, &t0);
-    mp2_subadd2p_8x1x1w(&t1, &P->X, &P->Z); // t1 = X-Z [4p], consumed by sqr
-    fp2_sqr4p_8x1x1w(&t1, &t1);
-    /* The +2p difference subtracts t1, so t1 must be below 2p. */
-    fp_condsub_8x1w(&t1.re, &t1.re, P51_X2);
-    fp_condsub_8x1w(&t1.im, &t1.im, P51_X2);
-    mp2_subadd2p_8x1x1w(&t2, &t0, &t1);     // t2 = (X+Z)^2-(X-Z)^2+2p [5p], consumed by mul
+    /* X<2p, Z<3p gives linear forms <5p. Raw u,v have
+     * re<rp, im<ip, r=1+64/rho<3.318, i=1+50/rho<2.811. */
+    mp2_add_8x1x1w(&t0, &P->X, &P->Z);
+    fp2_sqr6p_8x1x1w(&t0, &t0);
+    mp2_subadd_8x1x1w(&t1, &P->X, &P->Z, P51_X3, P51_X3);
+    fp2_sqr6p_8x1x1w(&t1, &t1);
+    mp2_subadd4p_8x1x1w(&t2, &t0, &t1);
     fp2_mul_8x1x1w(&Q->X, &t0, &t1);
     fp2_mul_8x1x1w(&t0, &t2, A24);
-    mp2_add_8x1x1w(&t0, &t0, &t1);       // t0 = A24*t2+(X-Z)^2 [4p], consumed by mul
-    /* For u<(r,i)p, v<2p and d=u-v+2p, the four v corners give
-     * d.re*v.im+d.im*v.re<=2(r+i)p^2. With r=1+36/(R/p), i=1+32/(R/p),
-     * the full imaginary numerator is <24.185p^2<pR, as in cdbl_4x2x1w. */
-    fp2_mul_8x1x1w(&Q->Z, &t0, &t2); // d*(A24*d+v), naturally <2p.
+    mp2_add_8x1x1w(&t0, &t0, &t1);
+    /* d=u-v+4p correlates v with the final factor. With A24<2p,
+     * -25.023p^2<T.re<28.023p^2 and T.im<52.941p^2.
+     * Thus T.re>-pR and both REDC outputs <3p. X is naturally <2p.
+     * See ladder-range-proof.py for exact rational inequalities. */
+    fp2_mul_8x1x1w(&Q->Z, &t0, &t2);
 }
 
 void
@@ -261,6 +259,12 @@ ladder_8x1x1x1w(ec_point_51t QnP[8],
             S0 = R;
         }
     }
+
+    /* The public boundary is <2p; only the lazy Z coordinates need recovery. */
+    fp_condsub_8x1w(&T.Z.re, &T.Z.re, P51);
+    fp_condsub_8x1w(&T.Z.im, &T.Z.im, P51);
+    fp_condsub_8x1w(&S0.Z.re, &S0.Z.re, P51);
+    fp_condsub_8x1w(&S0.Z.im, &S0.Z.im, P51);
 
     // Extract physical lanes 0..7 from the vector result into scalar projective points.
     for (int lane = 0; lane < 8; lane++) {

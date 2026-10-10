@@ -164,3 +164,22 @@ if(POKE_COMPONENT_PROFILE AND NOT MSVC)
     add_test(NAME poke-component-profile-stat.test_${SVARIANT_LOWER}
         COMMAND poke-component-profile-stat.test_${SVARIANT_LOWER})
 endif()
+
+if(POKE_MATCHED_BASELINE)
+    add_executable(poke-fairness-test_${SVARIANT_LOWER}
+        ${POKEX_DIR}/test/poke-fairness-test.c)
+    target_include_directories(poke-fairness-test_${SVARIANT_LOWER} PRIVATE
+        ${INC_POKE} ${INC_POKE_${SVARIANT_UPPER}} ${INC_EC} ${INC_GF}
+        ${INC_COMMON} ${INC_PRECOMP_${SVARIANT_UPPER}} ${INC_PUBLIC} ${INC_INTBIG})
+    target_link_libraries(poke-fairness-test_${SVARIANT_LOWER}
+        ${LIB_POKE_${SVARIANT_UPPER}} ${LIB_ID2ISO_${SVARIANT_UPPER}}
+        ${LIB_HD_${SVARIANT_UPPER}} ${LIB_KLPT_${SVARIANT_UPPER}}
+        ${GMP} ${LIB_QUATERNION} ${LIB_INTBIG} poke_common_sys)
+    target_compile_definitions(poke-fairness-test_${SVARIANT_LOWER} PRIVATE
+        POKE_COMPONENT_PROFILE=$<BOOL:${POKE_COMPONENT_PROFILE}>)
+    target_link_options(poke-fairness-test_${SVARIANT_LOWER} PRIVATE
+        -Wl,--wrap=ec_biscalar_mul_bounded -Wl,--wrap=xDBLMUL_bounded
+        -Wl,--wrap=xMULv2 -Wl,--wrap=ec_curve_normalize_A24)
+    add_test(NAME poke-fairness-test_${SVARIANT_LOWER}
+        COMMAND poke-fairness-test_${SVARIANT_LOWER})
+endif()

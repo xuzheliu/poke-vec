@@ -17,6 +17,10 @@
 #define TEST_RADIX 51
 #endif
 
+#ifdef XMUL_PACKED
+#define xMUL_4x1x2x1w xMUL_4x2x1x1w
+#endif
+
 static unsigned inversions;
 void __real_fp2_batched_inv(fp2_t *x, int len);
 void __wrap_fp2_batched_inv(fp2_t *x, int len)

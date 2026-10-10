@@ -432,7 +432,6 @@ endomorphism_apply_basis(ec_basis_t *three_basis,
     ec_point_t *three_out[3] = { &three_basis->P, &three_basis->Q, &three_basis->PmQ };
     ec_point_t *even_out[3] = { &even_basis->P, &even_basis->Q, &even_basis->PmQ };
     int ok = 1;
-    POKE_COMPONENT_PROFILE_SCOPE_BEGIN(profile_endomorphism);
 
     ibz_mat_2x2_init(&mat);
     ibz_init(&pow_three);
@@ -506,8 +505,6 @@ cleanup:
     ibz_finalize(&pow_two);
     ibz_finalize(&pow_three);
     ibz_mat_2x2_finalize(&mat);
-    POKE_COMPONENT_PROFILE_SCOPE_END(profile_endomorphism,
-                                     POKE_COMPONENT_STAGE_DOUBLE_SCALAR);
     return ok;
 }
 
@@ -634,7 +631,7 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
                   &test_input[1],
                   three_m1_scalar,
                   three_m1_scalar,
-                  THREEpF_bitlen,
+                  ibz_bitsize(&three_m1_order),
                   &E0_affine_A,
                   &E0_affine_A);
     if (fp2_vec_is_zero(&test_output[0].Z) != 0xffffffffu) {
@@ -674,6 +671,7 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ibz_t inverse;
     ibz_init(&inverse);
     ibz_invmod(&inverse, &TORSION_PLUS_3POWER, &TORSION_PLUS_2POWER);
+    /* This public inverse has 126/189/256 bits, at least the q bound a-4. */
 
     ec_point_51t pre_mul[6];
     digit_t pre_mul_k[2][NWORDS_ORDER] = {{0}};
@@ -695,13 +693,13 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ibz_to_digits(pre_mul_k[1], &inverse);
 
     // Three E0/q tasks and one E1/inverse task, then the remaining two E1 tasks.
-    xMUL_4x1x2x1w(&pre_mul[0], &pre_mul[1], &pre_mul[2], &pre_mul[3],
+    xMUL_4x2x1x1w(&pre_mul[0], &pre_mul[1], &pre_mul[2], &pre_mul[3],
         (const digit_t *const[]){pre_mul_k[0], pre_mul_k[0], pre_mul_k[0], pre_mul_k[1]},
-        POWER_OF_2,
+        ibz_bitsize(&inverse),
         (const fp2_vec_t *const[]){&curve_A24_51.X, &curve_A24_51.X, &curve_A24_51.X, &E1_A24_51.X},
         (const fp2_vec_t *const[]){&curve_A24_51.Z, &curve_A24_51.Z, &curve_A24_51.Z, &E1_A24_51.Z});
     xMUL_2x4x1x1w(&pre_mul[4], &pre_mul[5], &pre_mul[4], &pre_mul[5],
-        pre_mul_k[1], pre_mul_k[1], POWER_OF_2, &E01_aff[1], &E01_aff[1]);
+        pre_mul_k[1], pre_mul_k[1], ibz_bitsize(&inverse), &E01_aff[1], &E01_aff[1]);
     ec51to64(&T1.P1, &pre_mul[0]);
     ec51to64(&T2.P1, &pre_mul[1]);
     ec51to64(&T1m2.P1, &pre_mul[2]);
@@ -972,7 +970,7 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
                                   sk->beta,
                                   &pq2_PpQ,
                                   &pq2_PmQ,
-                                  POWER_OF_2,
+                                  POWER_OF_2 - 2,
                                   &chain_A_aff[1])) {
         return 0;
     }
@@ -1119,7 +1117,7 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     // MASK USING:XMUL PB=omega*Φ(P) QB=omega_inv*Φ(Q) PAB=omega*φ(PAB) QAB=omega_inv*φ(QAB)
     // sth wrong here A24 is not normalized _A24 is not normalized
     //换成两个2x4x1x1的xmuls，是否可以节省一些时间
-    xMUL_4x1x2x1w(&pts[0], &pts[1], &pts1[0], &pts1[1],
+    xMUL_4x2x1x1w(&pts[0], &pts[1], &pts1[0], &pts1[1],
         (const digit_t *const[]){omega_scalar, omega_inv_scalar, omega_scalar, omega_inv_scalar}, POWER_OF_2 - 2,
         (const fp2_vec_t *const[]){&EB_A24.X, &EB_A24.X, &EAB_A24.X, &EAB_A24.X},
         (const fp2_vec_t *const[]){&EB_A24.Z, &EB_A24.Z, &EAB_A24.Z, &EAB_A24.Z});
@@ -1263,7 +1261,7 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
                   &PQ2_B_Q,
                   deg_scalar,
                   deg_scalar,
-                  POWER_OF_2,
+                  POWER_OF_2 - 4,
                   &EBAB_A_aff[0],
                   &EBAB_A_aff[0]);
     kernel51[0] = mul_out[0];
@@ -1275,7 +1273,7 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
                   &PQ2_B_PmQ,
                   deg_scalar,
                   deg_scalar,
-                  POWER_OF_2,
+                  POWER_OF_2 - 4,
                   &EBAB_A_aff[0],
                   &EBAB_A_aff[0]);
     t1m2_51[0] = mul_out[0];

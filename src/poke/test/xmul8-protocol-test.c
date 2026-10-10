@@ -23,7 +23,7 @@ __wrap_xMUL_8x1x1x1w(ec_point_51t Q[8], const ec_point_51t P[8],
         ec51to64(&p, &P[lane]);
         fp2_51to64(&a24.x, &a[lane]);
         fp2_51to64(&a24.z, &c[lane]);
-        xMULv2(&want[lane], &p, k[lane], bits, &a24);
+        xMULv2(&want[lane], &p, k[lane], NWORDS_ORDER * RADIX, &a24);
     }
     __real_xMUL_8x1x1x1w(Q, P, k, bits, a, c);
     calls++;
@@ -53,26 +53,26 @@ static void check_output(const ec_point_51t *p, const ec_point_t *want)
     if ((z || w) ? z != w : !ec_is_equal(&got, want)) failures++;
 }
 
-void __real_xMUL_4x1x2x1w(ec_point_51t *, ec_point_51t *, ec_point_51t *, ec_point_51t *,
+void __real_xMUL_4x2x1x1w(ec_point_51t *, ec_point_51t *, ec_point_51t *, ec_point_51t *,
     const digit_t *const[4], unsigned, const fp2_vec_t *const[4], const fp2_vec_t *const[4]);
-void __wrap_xMUL_4x1x2x1w(ec_point_51t *p0, ec_point_51t *p1,
+void __wrap_xMUL_4x2x1x1w(ec_point_51t *p0, ec_point_51t *p1,
     ec_point_51t *p2, ec_point_51t *p3, const digit_t *const k[4], unsigned bits,
     const fp2_vec_t *const a[4], const fp2_vec_t *const c[4])
 {
     ec_point_51t *p[4] = {p0, p1, p2, p3};
     ec_point_t want[4];
-    if (in_keygen && bits == POWER_OF_2) {
+    if (in_keygen && bits == (POWER_OF_2 == 128 ? 126 : POWER_OF_2 == 192 ? 189 : 256)) {
         calls4++;
         tail_pending = 1;
         for (int i = 0; i < 4; i++) {
             ec_point_t x, a24;
             ec51to64(&x, p[i]);
             fp2_51to64(&a24.x, a[i]); fp2_51to64(&a24.z, c[i]);
-            xMULv2(&want[i], &x, k[i], bits, &a24);
+            xMULv2(&want[i], &x, k[i], NWORDS_ORDER * RADIX, &a24);
         }
     }
-    __real_xMUL_4x1x2x1w(p0, p1, p2, p3, k, bits, a, c);
-    if (in_keygen && bits == POWER_OF_2) {
+    __real_xMUL_4x2x1x1w(p0, p1, p2, p3, k, bits, a, c);
+    if (in_keygen && bits == (POWER_OF_2 == 128 ? 126 : POWER_OF_2 == 192 ? 189 : 256)) {
         for (int i = 0; i < 4; i++) check_output(p[i], &want[i]);
     }
 }
@@ -85,7 +85,7 @@ void __wrap_xMUL_2x4x1x1w(ec_point_51t *q0, ec_point_51t *q1,
     unsigned bits, const fp2_vec_t *a0, const fp2_vec_t *a1)
 {
     ec_point_t want[2];
-    int check_tail = in_keygen && tail_pending && bits == POWER_OF_2;
+    int check_tail = in_keygen && tail_pending && bits == (POWER_OF_2 == 128 ? 126 : POWER_OF_2 == 192 ? 189 : 256);
     if (check_tail) {
         calls2++;
         tail_pending = 0;
@@ -97,7 +97,7 @@ void __wrap_xMUL_2x4x1x1w(ec_point_51t *q0, ec_point_51t *q1,
             ec_curve_t curve = {0};
             ec51to64(&x, p[i]); fp2_51to64(&curve.A, a[i]);
             fp2_set_one(&curve.C); AC_to_A24(&a24, &curve);
-            xMULv2(&want[i], &x, k[i], bits, &a24);
+            xMULv2(&want[i], &x, k[i], NWORDS_ORDER * RADIX, &a24);
         }
     }
     __real_xMUL_2x4x1x1w(q0, q1, p0, p1, k0, k1, bits, a0, a1);

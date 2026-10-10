@@ -12,9 +12,5 @@ if(POKE_COMPONENT_PROFILE)
     target_compile_definitions(${LIB_POKE_${SVARIANT_UPPER}} PRIVATE
         POKE_COMPONENT_PROFILE=1)
 endif()
-if(POKE_MATCHED_BASELINE)
-    target_compile_definitions(${LIB_POKE_${SVARIANT_UPPER}} PRIVATE
-        POKE_MODIFIED_EVEN_MATRIX_BITS=THREEpF_bitlen)
-endif()
 
 add_subdirectory(test)

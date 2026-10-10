@@ -89,6 +89,24 @@ static const uint64_t P51_X8[FP51_LIMBS] = {
     0x00051232084e15d1ULL, 0x0002515115ba83e0ULL
 };
 
+static const uint64_t P51_X3[FP51_LIMBS] = {
+    0x0007fffffffffffdULL, 0x0007ffffffffffffULL, 0x0007ffffffffffffULL,
+    0x0007ffffffffffffULL, 0x0007ffffffffffffULL, 0x0003c4810ac3ad51ULL,
+    0x0004290e69eb6e26ULL, 0x0002cbc1d0d9b31aULL, 0x0003b8b74b683e64ULL,
+    0x0004a4f61ef3aceeULL, 0x0003d47d3d5275f6ULL, 0x000061080841bf8eULL,
+    0x00064b0cccc787e3ULL, 0x0005cc4afb4f9272ULL, 0x0004a39a83c40f84ULL,
+    0x0001e6d2c31d482eULL, 0x0000de7e6825f174ULL
+};
+
+static const uint64_t P51_X6[FP51_LIMBS] = {
+    0x0007fffffffffffaULL, 0x0007ffffffffffffULL, 0x0007ffffffffffffULL,
+    0x0007ffffffffffffULL, 0x0007ffffffffffffULL, 0x0007890215875aa3ULL,
+    0x0000521cd3d6dc4cULL, 0x00059783a1b36635ULL, 0x0007716e96d07cc8ULL,
+    0x000149ec3de759dcULL, 0x0007a8fa7aa4ebedULL, 0x0000c21010837f1cULL,
+    0x00049619998f0fc6ULL, 0x00039895f69f24e5ULL, 0x0001473507881f09ULL,
+    0x0003cda5863a905dULL, 0x0001bcfcd04be2e8ULL
+};
+
 /* R_51 = 2^(51*17) mod p. */
 static const uint64_t R51[FP51_LIMBS] = {
     0x000000000000001bULL, 0x0000000000000000ULL, 0x0000000000000000ULL,
@@ -175,7 +193,11 @@ __mmask8 mp_sub4x2w(fp4_t *r, const fp4_t *a, const fp4_t *b);
  * For separate component bounds (Ar,Ai)p and (Br,Bi)p, re<2p follows
  * from max(Ar*Br,Ai*Bi)<rho and im<2p from Ar*Bi+Ai*Br<rho.
  * The 8x1 layout also needs (Ar+Ai)p<R and (Br+Bi)p<R for Karatsuba.
- * Callers carry these natural bounds to the next operation or reduce there. */
+ * Callers carry these natural bounds to the next operation or reduce there.
+ * Correlated curve operands may exceed AB=24: carried component sums must
+ * remain <R, every component product <=144p^2, and ac-bd>=-pR. For such
+ * callers the signed/unsigned REDC bounds above replace the <2p/<3p bounds;
+ * the caller must prove its output range and the subsequent loop invariant. */
 void fp2_mul_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 /* Comparison implementation with carried a<Ap,b<Bp, A,B<=4.
  * No output subtraction: re<2p, im<(1+2AB/rho)p<3p.
@@ -190,12 +212,22 @@ void fp2_mul_8x1x1w_2rdc(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 void fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a);
 void fp2_sqr4p_8x1x1w(vfp2_t *r, const vfp2_t *a);
 void fp2_sqr2p_8x1x1w(vfp2_t *r, const vfp2_t *a);
+/* Carried components <=6p; real bias 6p. The unsigned numerators are
+ * (ar+ai)(ar-ai+6p) and 2ar*ai, giving re<(1+81/rho)p, im<(1+72/rho)p.
+ * With ar<=5p, ai<=5p, output bounds are
+ * re<(1+64/rho)p and im<(1+50/rho)p. No conditional subtraction. */
+void fp2_sqr6p_8x1x1w(vfp2_t *r, const vfp2_t *a);
 /* Integer component sums and fixed-bias differences, without reduction.
  * Inputs are carried and each result must lie in [0,R). Subtract requires
  * 0<=a-b+kp<R for its stated k. Outputs are carried; exact aliases work.
  * Packed 4x2/2x4 callers use mp_add8x1w/mp_subadd8x1w directly. */
 void mp2_add_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 void mp2_subadd2p_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
+/* Separate fixed biases for the two components; each integer result must
+ * lie in [0,R). Outputs are carried; exact input/output aliases are allowed. */
+void mp2_subadd_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b,
+                       const uint64_t real_bias[FP51_LIMBS],
+                       const uint64_t imag_bias[FP51_LIMBS]);
 void mp2_subadd4p_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b);
 
 /* Same multiplication ranges and aliasing guarantees as fp2_mul_8x1x1w. */

@@ -231,7 +231,7 @@ if(POKE_COMPONENT_PROFILE AND NOT MSVC)
         -Wl,--wrap=ec_dlog_weil_5_pairing_parallel_51
         -Wl,--wrap=ec_dlog_weil_35_pairing_parallel_51
         -Wl,--wrap=xMUL_2x4x1x1w
-        -Wl,--wrap=xMUL_4x1x2x1w
+        -Wl,--wrap=xMUL_4x2x1x1w
         -Wl,--wrap=xMUL_8x1x1x1w
         -Wl,--wrap=xDBLMUL_1x4x2x1w_package
         -Wl,--wrap=xDBLMUL_1x4x2x1w
@@ -246,5 +246,5 @@ endif()
 
 poke_lvl5_add_opt_test(xmul8-protocol.test ${PROJECT_SOURCE_DIR}/src/poke/test/xmul8-protocol-test.c)
 target_link_options(xmul8-protocol.test_${SVARIANT_LOWER} PRIVATE -Wl,--wrap=xMUL_8x1x1x1w
-    -Wl,--wrap=xMUL_4x1x2x1w -Wl,--wrap=xMUL_2x4x1x1w)
+    -Wl,--wrap=xMUL_4x2x1x1w -Wl,--wrap=xMUL_2x4x1x1w)
 poke_lvl5_set_test_labels(xmul8-protocol.test "poke;poke_lvl5;vector;ec-protocol-shaped;opt")

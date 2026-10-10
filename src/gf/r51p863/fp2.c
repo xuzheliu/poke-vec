@@ -17,6 +17,15 @@ mp2_subadd2p_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
 }
 
 void
+mp2_subadd_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b,
+                   const uint64_t real_bias[FP51_LIMBS],
+                   const uint64_t imag_bias[FP51_LIMBS])
+{
+    mp_subadd8x1w(&r->re, &a->re, &b->re, real_bias);
+    mp_subadd8x1w(&r->im, &a->im, &b->im, imag_bias);
+}
+
+void
 mp2_subadd4p_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
 {
     mp_subadd8x1w(&r->re, &a->re, &b->re, P51_X4);
@@ -1119,6 +1128,17 @@ fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a)
     fp8_t sum, diff, twice_re;
     mp_add8x1w(&sum, &a->re, &a->im);
     mp_subadd8x1w(&diff, &a->re, &a->im, P51_X8);
+    mp_add8x1w(&twice_re, &a->re, &a->re);
+    fpmul_mont_8x1w(&r->im, &twice_re, &a->im);
+    fpmul_mont_8x1w(&r->re, &sum, &diff);
+}
+
+void
+fp2_sqr6p_8x1x1w(vfp2_t *r, const vfp2_t *a)
+{
+    fp8_t sum, diff, twice_re;
+    mp_add8x1w(&sum, &a->re, &a->im);
+    mp_subadd8x1w(&diff, &a->re, &a->im, P51_X6);
     mp_add8x1w(&twice_re, &a->re, &a->re);
     fpmul_mont_8x1w(&r->im, &twice_re, &a->im);
     fpmul_mont_8x1w(&r->re, &sum, &diff);

@@ -74,7 +74,7 @@ validate_one(const char *label,
     ec51to64(&PmQ64, PmQ_norm);
     ec51to64(&got64, got51);
 
-    if (!xDBLMUL_bounded(&want64, &P64, k, &Q64, l, &PmQ64, &curve, (int)kbits)) {
+    if (!xDBLMUL_bounded(&want64, &P64, k, &Q64, l, &PmQ64, &curve, THREE_FIVE_bitlen)) {
         printf("%s scalar oracle rejected protocol input\n", label);
         return 0;
     }

@@ -45,3 +45,8 @@ target_compile_definitions(curve-correctness.test_${SVARIANT_LOWER} PRIVATE
 
 ec_poke_lvl1_add_test(xmul4.test ${PROJECT_SOURCE_DIR}/src/ec/test/xmul4-test.c)
 target_link_options(xmul4.test_${SVARIANT_LOWER} PRIVATE -Wl,--wrap=fp2_batched_inv)
+
+ec_poke_lvl1_add_test(xdbladd4.test ${PROJECT_SOURCE_DIR}/src/ec/test/xdbladd4-test.c)
+ec_poke_lvl1_add_test(xmul4-packed.test ${PROJECT_SOURCE_DIR}/src/ec/test/xmul4-test.c)
+target_compile_definitions(xmul4-packed.test_${SVARIANT_LOWER} PRIVATE XMUL_PACKED=1)
+target_link_options(xmul4-packed.test_${SVARIANT_LOWER} PRIVATE -Wl,--wrap=fp2_batched_inv)

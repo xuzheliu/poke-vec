@@ -33,6 +33,11 @@ function(ec_poke_lvl5_add_test TEST_NAME SOURCE_FILE)
 endfunction()
 
 ec_poke_lvl5_add_test(curve-correctness.test curve-correctness-test.c)
+ec_poke_lvl5_add_test(ladder-range.test ladder-range-test.c)
+add_test(NAME ladder-range-proof_poke_lvl5
+    COMMAND python3 ${CMAKE_CURRENT_SOURCE_DIR}/ladder-range-proof.py)
+set_tests_properties(ladder-range-proof_poke_lvl5 PROPERTIES
+    LABELS "ec;poke_lvl5;vector;opt;range")
 target_compile_definitions(curve-correctness.test_${SVARIANT_LOWER} PRIVATE
     $<$<CONFIG:Debug>:VEC3_ISOG_TRACE=1>
 )
@@ -59,3 +64,8 @@ target_link_options(xmul8.test_${SVARIANT_LOWER} PRIVATE -Wl,--wrap=fp2_batched_
 
 ec_poke_lvl5_add_test(xmul4.test ${PROJECT_SOURCE_DIR}/src/ec/test/xmul4-test.c)
 target_link_options(xmul4.test_${SVARIANT_LOWER} PRIVATE -Wl,--wrap=fp2_batched_inv)
+
+ec_poke_lvl5_add_test(xdbladd4.test ${PROJECT_SOURCE_DIR}/src/ec/test/xdbladd4-test.c)
+ec_poke_lvl5_add_test(xmul4-packed.test ${PROJECT_SOURCE_DIR}/src/ec/test/xmul4-test.c)
+target_compile_definitions(xmul4-packed.test_${SVARIANT_LOWER} PRIVATE XMUL_PACKED=1)
+target_link_options(xmul4-packed.test_${SVARIANT_LOWER} PRIVATE -Wl,--wrap=fp2_batched_inv)

@@ -12,10 +12,6 @@ if(POKE_COMPONENT_PROFILE)
     target_compile_definitions(${LIB_POKE_${SVARIANT_UPPER}} PRIVATE
         POKE_COMPONENT_PROFILE=1)
 endif()
-if(POKE_MATCHED_BASELINE)
-    target_compile_definitions(${LIB_POKE_${SVARIANT_UPPER}} PRIVATE
-        POKE_MODIFIED_EVEN_MATRIX_BITS=THREEpF_bitlen)
-endif()
 if(POKE_REF_PROFILE)
     set(LIB_POKE_PROFILE_${SVARIANT_UPPER} poke_profile_${SVARIANT_LOWER})
     add_library(${LIB_POKE_PROFILE_${SVARIANT_UPPER}} ${POKEX_DIR}/poke_profile.c)
