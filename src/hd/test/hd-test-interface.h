@@ -12,6 +12,10 @@ int hd_generic_correctness(void);
 int hd_gluing_correctness(void);
 int hd_generic_bench(hd_bench_case_t which, int reps, int chain_reps);
 int hd_gluing_bench(int reps);
+#ifdef HD_FAIR_LEVEL
+int hd_generic_fair(int reps, int samples, int warmup);
+int hd_gluing_fair(int reps, int samples, int warmup);
+#endif
 
 #ifdef HD_HAS_LVL5_CONTRACTS
 int hd_boundary_correctness(void);

@@ -297,8 +297,44 @@ int main(void)
             P = out;
         }
     }
+    if (corrections != 0) fail("generic biscalar per-bit correction");
     printf("direct biscalar: %u corrections, %u GMP-checked products\n", corrections, products);
     corrections = products = 0;
+
+    /* Count actual complete rounds, including mixed curve dispatch and the
+     * final public contraction. A preparation must not add corrections/bit. */
+    {
+        const unsigned bits[] = { 1, 8, POWER_OF_2 };
+        const __mmask8 masks[] = { 0, 0xff, 0x0f, 0xf0 };
+        vpoint_proj_t P, Q, PQ, PpQ, out;
+        vfp2_t A24, C24;
+        uint64_t k[8][NWORDS_ORDER] = {{0}}, l[8][NWORDS_ORDER] = {{0}};
+        fill(&P.X, 2, 3, rng); fill(&P.Z, 2, 4, rng);
+        fill(&Q.X, 2, 5, rng); fill(&Q.Z, 2, 6, rng);
+        fill(&PQ.X, 2, 7, rng); fill(&PQ.Z, 2, 8, rng);
+        fill(&A24, 2, 9, rng); fill(&C24, 2, 10, rng);
+        PpQ = P;
+        xADD_lazy_8x1x1x1w(&PpQ, &Q, &PQ.X, &PQ.Z);
+        for (unsigned b = 0; b < 3; b++) {
+            for (int lane = 0; lane < 8; lane++) {
+                k[lane][0] = (lane + 2) & (bits[b] == 1 ? 1 : 255);
+                l[lane][0] = (lane + 3) & (bits[b] == 1 ? 1 : 255);
+            }
+            for (unsigned m = 0; m < 4; m++) {
+                corrections = products = 0;
+                xDBLMUL_8x1x1x1w_masked(&out, &P, (const uint64_t *)k,
+                                         &Q, (const uint64_t *)l, &PQ, &PpQ,
+                                         bits[b], &A24, &C24, masks[m]);
+                if (corrections != 2 + (masks[m] ? bits[b] : 0))
+                    fail("complete biscalar correction count");
+                for (int lane = 0; lane < 8; lane++) {
+                    bound(&out.X, lane, 2); bound(&out.Z, lane, 2);
+                }
+            }
+        }
+        puts("complete biscalar: generic 0/bit, E0/mixed 1/bit, final Z 2: PASS");
+        corrections = products = 0;
+    }
 
     for (unsigned sample = 0; sample < 32; sample++) {
         vfp2_t left, right, bases[2], sq, F, old_left, old_right, xs;

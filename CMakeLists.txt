@@ -24,6 +24,19 @@ option(POKE_COMPONENT_PROFILE
 option(POKE_MATCHED_BASELINE
        "Build the scalar POKE baseline with the vector-matched workload."
        OFF)
+set(POKE_BENCH_ASM_BUILD_DIR "" CACHE PATH
+    "Existing matched ASM protocol build whose libraries provide benchmark scalar baselines.")
+if(POKE_BENCH_ASM_BUILD_DIR)
+    if(NOT EXISTS "${POKE_BENCH_ASM_BUILD_DIR}/CMakeCache.txt")
+        message(FATAL_ERROR "POKE_BENCH_ASM_BUILD_DIR must name an existing matched ASM build")
+    endif()
+    file(STRINGS "${POKE_BENCH_ASM_BUILD_DIR}/CMakeCache.txt" ASM_FAMILY REGEX "^POKE_BUILD_TYPE:STRING=asm$")
+    file(STRINGS "${POKE_BENCH_ASM_BUILD_DIR}/CMakeCache.txt" ASM_MATCHED REGEX "^POKE_MATCHED_BASELINE:BOOL=ON$")
+    file(STRINGS "${POKE_BENCH_ASM_BUILD_DIR}/CMakeCache.txt" ASM_PROFILE REGEX "^POKE_COMPONENT_PROFILE:BOOL=OFF$")
+    if(NOT ASM_FAMILY OR NOT ASM_MATCHED OR NOT ASM_PROFILE)
+        message(FATAL_ERROR "POKE_BENCH_ASM_BUILD_DIR requires asm, matched baseline ON and component profile OFF")
+    endif()
+endif()
 # Implementation family and vector backend are separate choices. Backend directory
 # names are internal; select a single security level with POKE_ACTIVE_VARIANTS.
 set(POKE_BUILD_TYPE "ref" CACHE STRING "Implementation family: ref, asm, or opt.")
@@ -77,6 +90,15 @@ foreach(SVARIANT IN LISTS POKE_ACTIVE_VARIANTS)
     endif()
 endforeach()
 
+if(POKE_BENCH_ASM_BUILD_DIR)
+    if(NOT POKE_BUILD_TYPE STREQUAL "opt" OR
+       ("poke_lvl1" IN_LIST POKE_ACTIVE_VARIANTS AND
+        NOT POKE_OPT_LVL1_BACKEND STREQUAL "r51p431"))
+        message(FATAL_ERROR "POKE_BENCH_ASM_BUILD_DIR requires opt with RADIX-51 backends")
+    endif()
+    message(STATUS "Benchmark scalar libraries: ${POKE_BENCH_ASM_BUILD_DIR}")
+endif()
+
 if(POKE_COMPONENT_PROFILE)
     if(NOT POKE_BUILD_TYPE STREQUAL "opt" AND NOT POKE_MATCHED_BASELINE)
         message(FATAL_ERROR "POKE_COMPONENT_PROFILE with ref/asm requires POKE_MATCHED_BASELINE=ON")
@@ -106,3 +128,5 @@ include(.cmake/target.cmake)
 include(.cmake/gmpconfig.cmake)
 
 add_subdirectory(src)
+include(.cmake/benchmark.cmake)
+poke_configure_benchmarks("${PROJECT_SOURCE_DIR}")

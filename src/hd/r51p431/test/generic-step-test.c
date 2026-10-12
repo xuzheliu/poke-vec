@@ -26,6 +26,15 @@
 #endif
 
 static volatile uint64_t bench_sink;
+static int fair_generic_active;
+#ifdef HD_FAIR_LEVEL
+static int fair_generic_reps, fair_generic_samples, fair_generic_warmup;
+static unsigned char fair_generic_counts_seen[HD_OPT_CHAIN_FIXED_SLOTS + HD_OPT_CHAIN_MAX_STACK];
+static int fair_generic_state(theta_structure_t *, const theta_point_t *, const theta_point_t *,
+                              const theta_point_2x51_t *, const vfp2_t *,
+                              const theta_point_2x51_t *, size_t, int, int);
+#endif
+
 
 extern const ec_basis_t BASIS_EVEN;
 extern const ec_basis_t BASIS_THREE;
@@ -1156,8 +1165,8 @@ compare_xz_projective(const ec_point_t *got, const ec_point_t *want)
 
 static int
 compare_montgomery_products(const char *name,
-                            const theta_couple_point_t got[EVAL_POINTS],
-                            const theta_couple_point_t want[EVAL_POINTS],
+                            const theta_couple_point_t *got,
+                            const theta_couple_point_t *want,
                             int count)
 {
     for (int i = 0; i < count; i++) {
@@ -2203,6 +2212,16 @@ check_theta_chain_gluing_handoff(const hd_chain_fixture_t *fixture)
                 }
             }
 
+#ifdef HD_FAIR_LEVEL
+            if (fair_generic_active && (round == 0 || round == (n - 1) / 2 || !bool2 ||
+                !fair_generic_counts_seen[HD_OPT_CHAIN_FIXED_SLOTS + opt_stack - 1])) {
+                fair_generic_counts_seen[HD_OPT_CHAIN_FIXED_SLOTS + opt_stack - 1] = 1;
+                if (!fair_generic_state(&codomain, &Q1[scalar_stack - 1], &Q2[scalar_stack - 1],
+                                        &handoff.slots[HD_OPT_CHAIN_FIXED_SLOTS + opt_stack - 1],
+                                        &current_dual_products, handoff.slots,
+                                        2 * (HD_OPT_CHAIN_FIXED_SLOTS + opt_stack - 1), bool2, round)) return 0;
+            }
+#endif
             theta_isogeny_comput(&step, &codomain, &Q1[scalar_stack - 1], &Q2[scalar_stack - 1], bool1, bool2);
             theta_codomain_8torsion_1x8x1x1w(&BI,
                                              &handoff.slots[HD_OPT_CHAIN_FIXED_SLOTS + opt_stack - 1],
@@ -2276,7 +2295,7 @@ check_theta_chain_gluing_handoff(const hd_chain_fixture_t *fixture)
                 printf("generic trace matched projectively, but final opt splitting index is missing\n");
                 return 0;
             }
-            printf("generic trace final opt splitting i=%d j=%d\n", split_i, split_j);
+            if (!fair_generic_active) printf("generic trace final opt splitting i=%d j=%d\n", split_i, split_j);
         }
     }
 
@@ -3529,6 +3548,8 @@ check_get_index_splitting_1x(const theta_point_2x51_t *A51,
     fp2_vec_t got51;
     const int c0_ch[8] = { 7, 6, 5, 4, 3, 2, 1, 0 };
     const int c1_ch[2] = { 7, 6 };
+    /* Public mask order differs from the packed arithmetic candidate order. */
+    static const int mask_to_candidate[10] = { 0, 4, 6, 8, 1, 7, 2, 5, 3, 9 };
     const uint32_t zero_mask = get_index_splitting_zero_mask_1x(A51);
     int zero_count = 0;
 
@@ -3549,6 +3570,10 @@ check_get_index_splitting_1x(const theta_point_2x51_t *A51,
     for (int i = 0; i < 10; i++) {
         if (!fp2_is_equal(&got[i], &want[i])) {
             printf("get_index_splitting_1x candidate mismatch index=%d\n", i);
+            return 0;
+        }
+        if (((zero_mask >> i) & 1u) != (unsigned)(fp2_is_zero(&want[mask_to_candidate[i]]) != 0)) {
+            fprintf(stderr, "splitting zero mask bit mismatch index=%d\n", i);
             return 0;
         }
         zero_count += fp2_is_zero(&got[i]) != 0;
@@ -3887,7 +3912,7 @@ bench_theta_point_to_montgomery_8x(const vfp2_t P[THETA_COORDS],
 }
 
 static uint64_t
-bench_get_index_splitting_ref_all10(const theta_point_t *A, int reps)
+bench_get_index_splitting_ref_mask(const theta_point_t *A, int reps)
 {
     static const int even_index[10][2] = {
         { 0, 0 },
@@ -3911,6 +3936,7 @@ bench_get_index_splitting_ref_all10(const theta_point_t *A, int reps)
     int64_t start = cpucycles();
 
     for (int r = 0; r < reps; r++) {
+        uint32_t mask = 0;
         for (int i = 0; i < 10; i++) {
             fp2_sett(&U_cst, 0);
             for (int t = 0; t < 4; t++) {
@@ -3921,9 +3947,9 @@ bench_get_index_splitting_ref_all10(const theta_point_t *A, int reps)
                 fp2_mul(&temp, &temp, &temp2);
                 fp2_add(&U_cst, &U_cst, &temp);
             }
-            bench_sink ^= (uint64_t)fp2_is_zero(&U_cst);
-            bench_sink ^= U_cst.re[0];
+            mask |= (uint32_t)(fp2_is_zero(&U_cst) != 0) << i;
         }
+        bench_sink ^= mask;
     }
     return (uint64_t)(cpucycles() - start);
 }
@@ -3931,12 +3957,10 @@ bench_get_index_splitting_ref_all10(const theta_point_t *A, int reps)
 static uint64_t
 bench_get_index_splitting_1x(const theta_point_2x51_t *A, int reps)
 {
-    int idx_i = 0, idx_j = 0;
     int64_t start = cpucycles();
 
     for (int r = 0; r < reps; r++) {
-        bench_sink ^= (uint64_t)get_index_splitting_1x(&idx_i, &idx_j, A);
-        bench_sink ^= (uint64_t)(idx_i + 4 * idx_j);
+        bench_sink ^= get_index_splitting_zero_mask_1x(A);
     }
     return (uint64_t)(cpucycles() - start);
 }
@@ -4555,7 +4579,7 @@ hd_generic_correctness(void)
     const int precomp_reps = reps * 256;
     uint64_t precomp_scalar_cycles = bench_precomp_scalar(&A[0], precomp_reps);
     const int splitting_reps = reps * 256;
-    uint64_t splitting_ref_cycles = bench_get_index_splitting_ref_all10(&A[0].null_point, splitting_reps);
+    uint64_t splitting_ref_cycles = bench_get_index_splitting_ref_mask(&A[0].null_point, splitting_reps);
     uint64_t splitting_1x_cycles = bench_get_index_splitting_1x(&N1, splitting_reps);
     uint64_t precomp_1x8_cycles = bench_precomp_1x8x1x1w(&N1, precomp_reps);
     uint64_t precomp_1x4_cycles = bench_precomp_1x4x2x1w(&N4, precomp_reps);
@@ -4762,7 +4786,7 @@ hd_generic_correctness(void)
            (double)theta_mont_ref_cycles / (double)theta_mont_8x_cycles,
            reps,
            bench_sink);
-    printf("hd get_index_splitting avg %s: ref_all10=%.2f opt_1x=%.2f speedup=%.2fx reps=%d sink=%" PRIu64 "\n",
+    printf("hd get_index_splitting avg %s: ref_mask=%.2f opt_mask=%.2f speedup=%.2fx reps=%d sink=%" PRIu64 "\n",
            BENCH_UNITS,
            (double)splitting_ref_cycles / (double)splitting_reps,
            (double)splitting_1x_cycles / (double)splitting_reps,
@@ -4881,3 +4905,7 @@ hd_generic_correctness(void)
     return 0;
 #endif
 }
+
+#ifdef HD_FAIR_LEVEL
+#include "../../test/generic-fair.h"
+#endif

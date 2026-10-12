@@ -761,8 +761,10 @@ validate_expected_stages(poke_component_profile_op_t operation,
         expected_calls[POKE_COMPONENT_OP_COUNT][POKE_COMPONENT_STAGE_COUNT] = {
         /* KeyGen uses a four-plus-two batch, an eight-lane batch and a torsion check. */
         { 1, 1, 1, 1, 1, 11, 4, 3, 0 },
-        { 0, 2, 0, 0, 0, 1, 2, 1, 1 },
-        { 0, 0, 1, 1, 1, 5, 4, 2, 1 }
+        /* Encrypt uses three two-lane calls, one package and one single-lane call. */
+        { 0, 2, 0, 0, 0, 5, 2, 1, 1 },
+        /* Decrypt uses one four-lane degree batch and two two-lane batches. */
+        { 0, 0, 1, 1, 1, 5, 3, 2, 1 }
     };
 #else
     static const unsigned

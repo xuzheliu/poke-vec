@@ -1115,13 +1115,13 @@ bench_changeofbasis_packed_1x8x1x1w(const fp8_t *K8X,
                                     const fp8_t *C24v,
                                     int reps)
 {
-    vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS];
+    vfp2_t out[THETA_MATRIX_COLUMNS];
     int64_t start = cpucycles();
 
     for (int r = 0; r < reps; r++) {
-        test_changeofbasis_4x(out, K8X, K8Z, A24v, C24v);
-        bench_sink ^= ((uint64_t *)&out[THETA_MATRIX_XY][0].re.limb[0])[0];
-        bench_sink ^= ((uint64_t *)&out[THETA_MATRIX_ZT][3].im.limb[0])[0];
+        changeofbasis_1x8x1x1w(out, K8X, K8Z, A24v, C24v);
+        bench_sink ^= ((uint64_t *)&out[0].re.limb[0])[0];
+        bench_sink ^= ((uint64_t *)&out[3].im.limb[0])[0];
     }
     return (uint64_t)(cpucycles() - start);
 }
@@ -2282,12 +2282,10 @@ hd_gluing_correctness(void)
            ref_basis_full_batch / packed_basis_batch,
            reps,
            bench_sink);
-    printf("hd gluing_codomain1x8x1x1w avg %s: ref_scalar_2point_batch=%.2f ref_scalar_point=%.2f vector_2x_batch=%.2f vector_point=%.2f speedup=%.2fx reps=%d sink=%" PRIu64 "\n",
+    printf("hd gluing_codomain1x8x1x1w L-only fixed-N avg %s: ref_scalar_codomain=%.2f vector_codomain=%.2f speedup=%.2fx reps=%d sink=%" PRIu64 "\n",
            BENCH_UNITS,
            ref_codomain_batch,
-           ref_codomain_batch / 2.0,
            gluing_codomain_batch,
-           gluing_codomain_batch / 2.0,
            ref_codomain_batch / gluing_codomain_batch,
            reps,
            bench_sink);
@@ -2315,3 +2313,5 @@ hd_gluing_correctness(void)
     return bench_VectorizedBatchedGluingEvalBasis(reps) ? 0 : 1;
 #endif
 }
+
+#include "gluing-fair.h"

@@ -1973,7 +1973,7 @@ enum {
 static void xDBLMUL_8x1x1x1w_masked(vpoint_proj_t *S,
                       const vpoint_proj_t *P, const uint64_t *k,
                       const vpoint_proj_t *Q, const uint64_t *l,
-                      const vpoint_proj_t *PQ,
+                      const vpoint_proj_t *PQ, const vpoint_proj_t *PpQ,
                       unsigned kbits,
                       const vfp2_t *A24plus, const vfp2_t *C24, __mmask8 e0_dbl_mask)
 {
@@ -2026,7 +2026,11 @@ static void xDBLMUL_8x1x1x1w_masked(vpoint_proj_t *S,
     D2 = R[2];
 
     // R2 <- xADD(R1, R2, P-Q)  (in-place: R2 = R2 + R1 using diff P-Q)
-    xADD_8x1x1x1w(&R[2], &R[1], &PQ->X, &PQ->Z);
+    if (PpQ != NULL) {
+        R[2] = *PpQ;
+    } else {
+        xADD_8x1x1x1w(&R[2], &R[1], &PQ->X, &PQ->Z);
+    }
 
     // F1 <- R2 (= P+Q); F2 <- P-Q
     F1 = R[2];
@@ -2113,15 +2117,15 @@ void xDBLMUL_8x1x1x1w(vpoint_proj_t *S,
                       unsigned kbits,
                       const vfp2_t *A24plus, const vfp2_t *C24)
 {
-    xDBLMUL_8x1x1x1w_masked(S, P, k, Q, l, PQ, kbits, A24plus, C24, 0);
+    xDBLMUL_8x1x1x1w_masked(S, P, k, Q, l, PQ, NULL, kbits, A24plus, C24, 0);
 }
 
-void vec_biscalar_8x1w(ec_point_51t *S, const ec_point_51t *P, const ec_point_51t *Q, const ec_point_51t *PmQ, const uint64_t *k,const uint64_t *l,const fp2_vec_t *A24plus, const fp2_vec_t *C24,
+void vec_biscalar_8x1w_precomputed(ec_point_51t *S, const ec_point_51t *P, const ec_point_51t *Q, const ec_point_51t *PmQ, const ec_point_51t *PpQ, const uint64_t *k,const uint64_t *l,const fp2_vec_t *A24plus, const fp2_vec_t *C24,
                                         unsigned kbits,
                                         const fp2_vec_t *_A24plus, const fp2_vec_t *_C24)
 {
     int i;
-    vpoint_proj_t R,vP,vQ,vPmQ;
+    vpoint_proj_t R,vP,vQ,vPmQ,vPpQ;
     vfp2_t vA24,vC24;
     // Pack eight RADIX-51 projective points.  _SET arguments map P[7]..P[0]
     // onto physical channels 7..0.
@@ -2146,13 +2150,32 @@ void vec_biscalar_8x1w(ec_point_51t *S, const ec_point_51t *P, const ec_point_51
         vC24.re.limb[i]=_SET(_C24->re[i],_C24->re[i],_C24->re[i],_C24->re[i],C24->re[i],C24->re[i],C24->re[i],C24->re[i]);
         vC24.im.limb[i]=_SET(_C24->im[i],_C24->im[i],_C24->im[i],_C24->im[i],C24->im[i],C24->im[i],C24->im[i],C24->im[i]);
     }
-    xDBLMUL_8x1x1x1w_masked(&R,&vP,k,&vQ,l,&vPmQ,kbits,&vA24,&vC24,e0_dbl_mask);
+    if (PpQ != NULL) {
+        for (i = 0; i < FP51_LIMBS; i++) {
+            vPpQ.X.re.limb[i] = _SET(PpQ[7].X.re[i],PpQ[6].X.re[i],PpQ[5].X.re[i],PpQ[4].X.re[i],PpQ[3].X.re[i],PpQ[2].X.re[i],PpQ[1].X.re[i],PpQ[0].X.re[i]);
+            vPpQ.X.im.limb[i] = _SET(PpQ[7].X.im[i],PpQ[6].X.im[i],PpQ[5].X.im[i],PpQ[4].X.im[i],PpQ[3].X.im[i],PpQ[2].X.im[i],PpQ[1].X.im[i],PpQ[0].X.im[i]);
+            vPpQ.Z.re.limb[i] = _SET(PpQ[7].Z.re[i],PpQ[6].Z.re[i],PpQ[5].Z.re[i],PpQ[4].Z.re[i],PpQ[3].Z.re[i],PpQ[2].Z.re[i],PpQ[1].Z.re[i],PpQ[0].Z.re[i]);
+            vPpQ.Z.im.limb[i] = _SET(PpQ[7].Z.im[i],PpQ[6].Z.im[i],PpQ[5].Z.im[i],PpQ[4].Z.im[i],PpQ[3].Z.im[i],PpQ[2].Z.im[i],PpQ[1].Z.im[i],PpQ[0].Z.im[i]);
+        }
+    }
+    xDBLMUL_8x1x1x1w_masked(&R,&vP,k,&vQ,l,&vPmQ,PpQ ? &vPpQ : NULL,kbits,&vA24,&vC24,e0_dbl_mask);
     for (i=0;i<8;i++){
     get_channel_8x1w(S[i].X.re,&R.X.re,i);
     get_channel_8x1w(S[i].X.im,&R.X.im,i);
     get_channel_8x1w(S[i].Z.re,&R.Z.re,i);
     get_channel_8x1w(S[i].Z.im,&R.Z.im,i);
     }
+}
+
+void vec_biscalar_8x1w(ec_point_51t *S, const ec_point_51t *P,
+                       const ec_point_51t *Q, const ec_point_51t *PmQ,
+                       const uint64_t *k, const uint64_t *l,
+                       const fp2_vec_t *A24plus, const fp2_vec_t *C24,
+                       unsigned kbits,
+                       const fp2_vec_t *_A24plus, const fp2_vec_t *_C24)
+{
+    vec_biscalar_8x1w_precomputed(S, P, Q, PmQ, NULL, k, l,
+                                  A24plus, C24, kbits, _A24plus, _C24);
 }
 // -----------------------------------------------------------------------------
 // (2x4x1x1)-way curve/isogeny arithmetic (based on (8x1x1)-way Fp2 arithmetic).

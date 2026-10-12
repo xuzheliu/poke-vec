@@ -1803,7 +1803,8 @@ test_biscalar_curves(void)
     ec_basis_t basis[2];
     ec_point_t a24[2], expected, actual;
     fp2_vec_t a[2], c[2];
-    ec_point_51t P[8], Q[8], PQ[8], out[8];
+    ec_point_51t P[8], Q[8], PQ[8], PpQ[8], out[8];
+    ec_point_t sum;
     digit_t k[8][NWORDS_ORDER] = {{0}}, l[8][NWORDS_ORDER] = {{0}};
     fp2_t scale;
 
@@ -1841,21 +1842,30 @@ test_biscalar_curves(void)
             ec64to51(&P[lane], &basis[j].P);
             ec64to51(&Q[lane], &basis[j].Q);
             ec64to51(&PQ[lane], &basis[j].PmQ);
+            xADD(&sum, &basis[j].P, &basis[j].Q, &basis[j].PmQ);
+            ec64to51(&PpQ[lane], &sum);
             k[lane][0] = lane + 2;
             l[lane][0] = 2 * lane + 1;
         }
-        vec_biscalar_8x1w(out, P, Q, PQ, (const uint64_t *)k, (const uint64_t *)l,
+        for (int mode = 0; mode < 3; mode++) {
+        ec_point_51t *result = mode == 2 ? PpQ : out;
+        if (mode == 0) vec_biscalar_8x1w(result, P, Q, PQ, (const uint64_t *)k, (const uint64_t *)l,
+                           &a[pattern & 1], &c[pattern & 1], 8,
+                           &a[pattern >> 1], &c[pattern >> 1]);
+        else vec_biscalar_8x1w_precomputed(result, P, Q, PQ, PpQ,
+                           (const uint64_t *)k, (const uint64_t *)l,
                            &a[pattern & 1], &c[pattern & 1], 8,
                            &a[pattern >> 1], &c[pattern >> 1]);
         for (int lane = 0; lane < 8; lane++) {
             int j = (pattern >> (lane / 4)) & 1;
             if (!xDBLMUL_bounded(&expected, &basis[j].P, k[lane], &basis[j].Q,
                                   l[lane], &basis[j].PmQ, &curves[j], 8)) return 0;
-            ec51to64(&actual, &out[lane]);
+            ec51to64(&actual, &result[lane]);
             if (!cmp_point(&actual, &expected)) {
                 printf("FAIL biscalar curve pattern %d lane %d\n", pattern, lane);
                 return 0;
             }
+        }
         }
     }
     printf("Biscalar E0/generic curves and projective scales: PASS\n");

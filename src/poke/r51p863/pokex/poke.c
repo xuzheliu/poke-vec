@@ -1132,8 +1132,6 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     EA_xy.P=pts1[3];EA_xy.Q=pts1[4];EA_xy.PmQ=pts1[5];
 
     // MASK USING:XMUL PB=omega*Φ(P) QB=omega_inv*Φ(Q) PAB=omega*φ(PAB) QAB=omega_inv*φ(QAB)
-    // sth wrong here A24 is not normalized _A24 is not normalized
-    //换成两个2x4x1x1的xmuls，是否可以节省一些时间
     xMUL_4x2x1x1w(&pts[0], &pts[1], &pts1[0], &pts1[1],
         (const digit_t *const[]){omega_scalar, omega_inv_scalar, omega_scalar, omega_inv_scalar}, POWER_OF_2 - 2,
         (const fp2_vec_t *const[]){&EB_A24.X, &EB_A24.X, &EAB_A24.X, &EAB_A24.X},
@@ -1142,7 +1140,7 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     ec_point_51t PaQ1,PaQ2;
     vxadd_2x4x1x1w(&PaQ1,&PaQ2,&E0_two.P,&E0_two.Q,&E0_two.PmQ,&EA_two.P,&EA_two.Q,&EA_two.PmQ);
     // 5-torsion mask.
-    ec_point_51t R[8],X[8],Y[8],XmY[8];
+    ec_point_51t R[7],X[7],Y[7],XmY[7];
     X[0]=E0_two.P;Y[0]=E0_two.Q;XmY[0]=PaQ1;
     X[1]=pts[3];Y[1]=pts[4];XmY[1]=pts[5];
     X[2]=pts[3];Y[2]=pts[4];XmY[2]=pts[5];
@@ -1150,10 +1148,9 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     X[4]=EA_two.P;Y[4]=EA_two.Q;XmY[4]=PaQ2;
     X[5]=pts1[3];Y[5]=pts1[4];XmY[5]=pts1[5];
     X[6]=pts1[3];Y[6]=pts1[4];XmY[6]=pts1[5];
-    X[7]=pts1[3];Y[7]=pts1[4];XmY[7]=pts1[5];
     // k[0]=Omega_scalar l[0]=Omega_inv_scalar k[1]=mask_xy_scalar[0] l[1]=mask_xy_scalar[1] k[2]=mask_xy_scalar[2] l[2]=mask_xy_scalar[3] k[3]=mask_xy_scalar[4] l[3]=mask_xy_scalar[5]
-    // k[4]=omega_scalar l[4]=omega_inv_scalar k[5]=mask_xy_scalar[0] l[5]=mask_xy_scalar[1] k[6]=mask_xy_scalar[2] l[6]=mask_xy_scalar[3] k[7]=mask_xy_scalar[4] l[7]=mask_xy_scalar[5]
-    digit_t k[8][NWORDS_ORDER], l[8][NWORDS_ORDER];
+    // k[4]=omega_scalar l[4]=omega_inv_scalar k[5]=mask_xy_scalar[0] l[5]=mask_xy_scalar[1] k[6]=mask_xy_scalar[2] l[6]=mask_xy_scalar[3]
+    digit_t k[7][NWORDS_ORDER], l[7][NWORDS_ORDER];
     memcpy(k[0], omega_scalar, sizeof(k[0]));
     memcpy(l[0], omega_inv_scalar, sizeof(l[0]));
     memcpy(k[4], omega_scalar, sizeof(k[4]));
@@ -1161,10 +1158,74 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     for (int i = 0; i < 3; i++) {
         memcpy(k[1 + i], mask_xy_scalar[2 * i], sizeof(k[1 + i]));
         memcpy(l[1 + i], mask_xy_scalar[2 * i + 1], sizeof(l[1 + i]));
+    }
+    for (int i = 0; i < 2; i++) {
         memcpy(k[5 + i], mask_xy_scalar[2 * i], sizeof(k[5 + i]));
         memcpy(l[5 + i], mask_xy_scalar[2 * i + 1], sizeof(l[5 + i]));
     }
-    vec_biscalar_8x1w(R,X,Y,XmY,(const uint64_t*)k,(const uint64_t*)l,&EB_A24.X,&EB_A24.Z,POWER_OF_2 - 2,&EAB_A24.X,&EAB_A24.Z);
+    /* Seven outputs: long 2, then short 2+2+1; one shared input inversion. */
+    {
+        const int basis[4] = { 0, 1, 4, 5 };
+        const int group[7] = { 0, 1, 1, 1, 2, 3, 3 };
+        const int pair[3][2] = { { 0, 4 }, { 1, 2 }, { 3, 5 } };
+        ec_point_t points[4][4];
+        ec_point_51t affine[4][4];
+        ec_curve_t curves[2] = { 0 };
+        fp2_t inv[18];
+        fp2_vec_t A[2];
+
+        /* P, Q, P+Q, P-Q for each distinct basis, followed by the two C's. */
+        for (int b = 0; b < 4; b++) {
+            int i = basis[b];
+            ec51to64(&points[b][0], &X[i]);
+            ec51to64(&points[b][1], &Y[i]);
+            ec51to64(&points[b][3], &XmY[i]);
+            xADD(&points[b][2], &points[b][0], &points[b][1], &points[b][3]);
+            for (int j = 0; j < 4; j++) {
+                if (fp2_is_zero(&points[b][j].z)) return 0;
+                inv[4 * b + j] = points[b][j].z;
+            }
+        }
+        ec51to64(&curves[0].A24, &EB_A24);
+        ec51to64(&curves[1].A24, &EAB_A24);
+        for (int c = 0; c < 2; c++) {
+            A24_to_AC(&curves[c], &curves[c].A24);
+            if (fp2_is_zero(&curves[c].C)) return 0;
+            inv[16 + c] = curves[c].C;
+        }
+        fp2_batched_inv(inv, 18);
+        for (int b = 0; b < 4; b++) for (int j = 0; j < 4; j++) {
+            fp2_mul(&points[b][j].x, &points[b][j].x, &inv[4 * b + j]);
+            fp2_set_one(&points[b][j].z);
+            ec64to51(&affine[b][j], &points[b][j]);
+        }
+        for (int c = 0; c < 2; c++) {
+            fp2_mul(&curves[c].A, &curves[c].A, &inv[16 + c]);
+            fp2_64to51(&A[c], &curves[c].A);
+        }
+
+        for (int batch = 0; batch < 3; batch++) {
+            ec_point_51t P2[2], Q2[2], S2[2], D2[2], out[2];
+            fp2_vec_t A2[2];
+            digit_t k2[2][NWORDS_ORDER], l2[2][NWORDS_ORDER];
+            unsigned bits = batch == 0 ? POWER_OF_2 - 2 : FIVEpF_bitlen;
+            const unsigned lengths[2] = { bits, bits };
+            for (int lane = 0; lane < 2; lane++) {
+                int i = pair[batch][lane], b = group[i];
+                P2[lane] = affine[b][0]; Q2[lane] = affine[b][1];
+                S2[lane] = affine[b][2]; D2[lane] = affine[b][3];
+                A2[lane] = A[i / 4];
+                memcpy(k2[lane], k[i], sizeof(k2[lane]));
+                memcpy(l2[lane], l[i], sizeof(l2[lane]));
+            }
+            if (!xDBLMUL_2x4x1x1w(out, P2, k2, Q2, l2, S2, D2, lengths, A2)) return 0;
+            R[pair[batch][0]] = out[0]; R[pair[batch][1]] = out[1];
+        }
+        xdbmul_1x4x2x1w_package_t pack;
+        if (!xDBLMUL_1x4x2x1w_package(&pack, &affine[3][0], k[6], &affine[3][1], l[6],
+                &affine[3][2], &affine[3][3], FIVEpF_bitlen, &A[1]) ||
+            !xDBLMUL_1x4x2x1w(&R[6], &pack)) return 0;
+    }
 //--------------------------------------------------------------------------------------------------------------------------
 // 将点转回RADIX-64
     ec_basis_t EAB_xy;
@@ -1268,33 +1329,40 @@ int decrypt(unsigned char *m, size_t *m_len, const poke_ct_t *ct, const poke_sk_
         fp2_64to51(&EBAB_A_aff[1], &a[1]);
     }
 
-    ec_point_51t PQ2_B_P, PQ2_B_Q, PQ2_B_PmQ;
+    ec_point_51t deg_mul[4];
     ec_point_51t PQ2_AB_P, PQ2_AB_Q, PQ2_AB_PmQ, PQ2_AB_PpQ;
     ec_point_51t mul_out[2], kernel51[4], t1m2_51[2];
-    ec64to51(&PQ2_B_P, &ct->PQ2_B.P);
-    ec64to51(&PQ2_B_Q, &ct->PQ2_B.Q);
-    xMUL_2x4x1x1w(&mul_out[0],
-                  &mul_out[1],
-                  &PQ2_B_P,
-                  &PQ2_B_Q,
-                  deg_scalar,
-                  deg_scalar,
-                  POWER_OF_2 - 4,
-                  &EBAB_A_aff[0],
-                  &EBAB_A_aff[0]);
-    kernel51[0] = mul_out[0];
-    kernel51[2] = mul_out[1];
-    ec64to51(&PQ2_B_PmQ, &ct->PQ2_B.PmQ);
-    xMUL_2x4x1x1w(&mul_out[0],
-                  &mul_out[1],
-                  &PQ2_B_PmQ,
-                  &PQ2_B_PmQ,
-                  deg_scalar,
-                  deg_scalar,
-                  POWER_OF_2 - 4,
-                  &EBAB_A_aff[0],
-                  &EBAB_A_aff[0]);
-    t1m2_51[0] = mul_out[0];
+    ec64to51(&deg_mul[0], &ct->PQ2_B.P);
+    ec64to51(&deg_mul[1], &ct->PQ2_B.Q);
+    ec64to51(&deg_mul[2], &ct->PQ2_B.PmQ);
+    deg_mul[3] = deg_mul[2];
+    {
+        fp2_vec_t A24, C24;
+        fp8_t a, one, two, four;
+        /* Alternating real/imaginary lanes; affine A<2p and ONE<p. */
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            a.limb[i] = VSET(EBAB_A_aff[0].im[i], EBAB_A_aff[0].re[i],
+                            EBAB_A_aff[0].im[i], EBAB_A_aff[0].re[i],
+                            EBAB_A_aff[0].im[i], EBAB_A_aff[0].re[i],
+                            EBAB_A_aff[0].im[i], EBAB_A_aff[0].re[i]);
+            one.limb[i] = VSET(0, ONE_51[i], 0, ONE_51[i], 0, ONE_51[i], 0, ONE_51[i]);
+        }
+        /* A+2*ONE<4p and 4*ONE<4p: one contraction each gives carried <2p. */
+        mp_add8x1w(&two, &one, &one);
+        mp_add8x1w(&four, &two, &two);
+        fp_condsub_8x1w(&four, &four, P51_X2);
+        mp_add8x1w(&a, &a, &two);
+        fp_condsub_8x1w(&a, &a, P51_X2);
+        get_channel_8x1w(A24.re, &a, 0); get_channel_8x1w(A24.im, &a, 1);
+        get_channel_8x1w(C24.re, &four, 0); get_channel_8x1w(C24.im, &four, 1);
+        xMUL_4x2x1x1w(&deg_mul[0], &deg_mul[1], &deg_mul[2], &deg_mul[3],
+            (const digit_t *const[]){deg_scalar, deg_scalar, deg_scalar, deg_scalar}, POWER_OF_2 - 4,
+            (const fp2_vec_t *const[]){&A24, &A24, &A24, &A24},
+            (const fp2_vec_t *const[]){&C24, &C24, &C24, &C24});
+    }
+    kernel51[0] = deg_mul[0];
+    kernel51[2] = deg_mul[1];
+    t1m2_51[0] = deg_mul[2];
 
     ec64to51(&PQ2_AB_P, &ct->PQ2_AB.P);
     ec64to51(&PQ2_AB_Q, &ct->PQ2_AB.Q);

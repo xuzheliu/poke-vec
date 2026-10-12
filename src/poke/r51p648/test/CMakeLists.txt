@@ -152,6 +152,7 @@ set(VEC3ISOG_COMPARE_RENAMES
     "xDBLMUL_8x1x1x1w=xDBLMUL_8x1x1x1w_ecx_compare"
     "xMUL_8x1x1x1w=xMUL_8x1x1x1w_ecx_compare"
     "vec_biscalar_8x1w=vec_biscalar_8x1w_ecx_compare"
+    "vec_biscalar_8x1w_precomputed=vec_biscalar_8x1w_precomputed_ecx_compare"
     "cubical_ladder2x4x1x1w=cubical_ladder2x4x1x1w_ecx_compare"
     "cubical_ladder2x_fused_2x4x1x1w=cubical_ladder2x_fused_2x4x1x1w_ecx_compare"
     "xDBLADD_2x4x1x1w=xDBLADD_2x4x1x1w_ecx_compare"
@@ -253,3 +254,9 @@ poke_lvl3_add_opt_test(xmul8-protocol.test ${PROJECT_SOURCE_DIR}/src/poke/test/x
 target_link_options(xmul8-protocol.test_${SVARIANT_LOWER} PRIVATE -Wl,--wrap=xMUL_8x1x1x1w
     -Wl,--wrap=xMUL_4x2x1x1w -Wl,--wrap=xMUL_2x4x1x1w)
 poke_lvl3_set_test_labels(xmul8-protocol.test "poke;poke_lvl3;vector;ec-protocol-shaped;opt")
+
+# Compare batch alternatives and check production Decrypt dispatch.
+poke_lvl3_add_opt_test(xmul-batch.test ${PROJECT_SOURCE_DIR}/src/poke/test/xmul-batch-test.c)
+target_link_options(xmul-batch.test_${SVARIANT_LOWER} PRIVATE
+    -Wl,--wrap=xMUL_8x1x1x1w -Wl,--wrap=xMUL_2x4x1x1w -Wl,--wrap=xMUL_4x2x1x1w)
+poke_lvl3_set_test_labels(xmul-batch.test "poke;poke_lvl3;vector;ec-protocol-shaped;range;opt")

@@ -191,6 +191,18 @@ void xDBLMUL_8x1x1x1w(vpoint_proj_t *S,
                       const vpoint_proj_t *PQ,
                       unsigned kbits,
                       const vfp2_t *A24plus, const vfp2_t *C24);
+/* Eight projective inputs P,Q,P-Q,P+Q and curve constants are carried <2p.
+ * Scalar recoding, packing and output extraction are included. Exact S/P,
+ * S/Q and S/PpQ aliasing is supported. PpQ=NULL computes P+Q at entry for
+ * the existing vec_biscalar_8x1w interface. Public output is carried <2p. */
+void vec_biscalar_8x1w_precomputed(ec_point_51t *S, const ec_point_51t *P,
+                                  const ec_point_51t *Q, const ec_point_51t *PmQ,
+                                  const ec_point_51t *PpQ,
+                                  const uint64_t *k, const uint64_t *l,
+                                  const fp2_vec_t *A24plus, const fp2_vec_t *C24,
+                                  unsigned kbits,
+                                  const fp2_vec_t *_A24plus, const fp2_vec_t *_C24);
+
 void vec_biscalar_8x1w(ec_point_51t *S, const ec_point_51t *P, const ec_point_51t *Q, const ec_point_51t *PmQ, const uint64_t *k,const uint64_t *l,const fp2_vec_t *A24plus, const fp2_vec_t *C24,
                                         unsigned kbits,
                                         const fp2_vec_t *_A24plus, const fp2_vec_t *_C24);

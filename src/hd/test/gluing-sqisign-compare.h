@@ -129,35 +129,39 @@ check_VectorizedBatchedGluingEvalBasis(void)
     return 1;
 }
 
-typedef void (*gluing_compare_core_fn)(theta_point_2x51_t *,
-    const fp8_t *, const fp8_t *, const fp8_t *, const vfp2_t *, const vfp2_t *);
-typedef void (*gluing_compare_full_fn)(theta_point_2x51_t *,
-    const fp8_t *, const fp8_t *, const fp8_t *,
-    const fp8_t *, const fp8_t *, const fp8_t *,
-    const fp8_t *, const vfp2_t *, const vfp2_t *);
-
+/* Select outside the timed interval; every timed call has a static target. */
 static uint64_t
-gluing_compare_time_core(gluing_compare_core_fn fn, const gluing_compare_inputs_t *in)
+gluing_compare_time(int stage, int which, const gluing_compare_inputs_t *in)
 {
     theta_point_2x51_t out;
-    int64_t start = cpucycles();
-    fn(&out, &in->U, &in->V, &in->W, &in->yyxx, in->N);
-    uint64_t elapsed = (uint64_t)(cpucycles() - start);
-    bench_sink ^= ((uint64_t *)&out.c.re.limb[0])[0];
-    bench_sink ^= ((uint64_t *)&out.c.im.limb[0])[0];
-    return elapsed;
-}
+    uint64_t start, elapsed;
 
-static uint64_t
-gluing_compare_time_full(gluing_compare_full_fn fn, const gluing_compare_inputs_t *in)
-{
-    theta_point_2x51_t out;
-    int64_t start = cpucycles();
-    fn(&out, &in->PX, &in->PY, &in->PZ,
-       &in->QX, &in->QY, &in->QZ, &in->A, &in->yyxx, in->N);
-    uint64_t elapsed = (uint64_t)(cpucycles() - start);
+    if (stage && which) {
+        start = (uint64_t)cpucycles();
+        VectorizedBatchedGluingEvalBasis(&out, &in->PX, &in->PY, &in->PZ,
+            &in->QX, &in->QY, &in->QZ, &in->A, &in->yyxx, in->N);
+        __asm__ volatile("" : : "m"(out) : "memory");
+        elapsed = (uint64_t)cpucycles() - start;
+    } else if (stage) {
+        start = (uint64_t)cpucycles();
+        gluing_eval_2x(&out, &in->PX, &in->PY, &in->PZ,
+            &in->QX, &in->QY, &in->QZ, &in->A, &in->yyxx, in->N);
+        __asm__ volatile("" : : "m"(out) : "memory");
+        elapsed = (uint64_t)cpucycles() - start;
+    } else if (which) {
+        start = (uint64_t)cpucycles();
+        gluing_eval_components_sqisign_2x(&out, &in->U, &in->V, &in->W,
+                                         &in->yyxx, in->N);
+        __asm__ volatile("" : : "m"(out) : "memory");
+        elapsed = (uint64_t)cpucycles() - start;
+    } else {
+        start = (uint64_t)cpucycles();
+        gluing_eval_components_2x(&out, &in->U, &in->V, &in->W,
+                                 &in->yyxx, in->N);
+        __asm__ volatile("" : : "m"(out) : "memory");
+        elapsed = (uint64_t)cpucycles() - start;
+    }
     bench_sink ^= ((uint64_t *)&out.c.re.limb[0])[0];
-    bench_sink ^= ((uint64_t *)&out.c.im.limb[0])[0];
     return elapsed;
 }
 
@@ -193,22 +197,13 @@ bench_VectorizedBatchedGluingEvalBasis(int reps)
         return 0;
     }
     double *poke = samples, *sqisign = samples + reps, *ratio = samples + 2 * reps;
-    const gluing_compare_core_fn core[2] = {
-        gluing_eval_components_2x, gluing_eval_components_sqisign_2x
-    };
-    const gluing_compare_full_fn full[2] = {
-        gluing_eval_2x, VectorizedBatchedGluingEvalBasis
-    };
-
     for (int stage = 0; stage < 2; stage++) {
         int wins[3] = { 0, 0, 0 };
         for (int pair = -4; pair < reps; pair++) {
             uint64_t elapsed[2];
             for (int position = 0; position < 2; position++) {
                 const int which = (pair + 4 + position) & 1;
-                elapsed[which] = stage
-                    ? gluing_compare_time_full(full[which], &in)
-                    : gluing_compare_time_core(core[which], &in);
+                elapsed[which] = gluing_compare_time(stage, which, &in);
             }
             if (pair >= 0) {
                 poke[pair] = (double)elapsed[0];
@@ -226,7 +221,7 @@ bench_VectorizedBatchedGluingEvalBasis(int reps)
                "sqisign_nv_columns=3 warmup=paired-both warmup_pairs=4 "
                "order=paired-AB/BA pairs=%d poke_wins=%d sqisign_wins=%d ties=%d "
                "sink=%" PRIu64 "\n",
-               stage ? "full" : "core", BENCH_UNITS,
+               stage ? "full" : "core", "TSC ticks",
                stage ? "packed_PQZA+yyxx+N->packed_theta2x"
                      : "addcomponents_4x2x1w+yyxx+N->packed_theta2x",
                poke_median, sqisign_median, ratio_median,

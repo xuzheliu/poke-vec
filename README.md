@@ -94,6 +94,27 @@ These options still serve distinct experiments and default to OFF:
 - `POKE_REF_PROFILE=ON`: enable the standalone lvl1 reference profiler; requires
   the ref family with `poke_lvl1` enabled.
 
+Automatic loop and SLP vectorization are disabled in all three build families.
+This preserves explicit vector intrinsics and the existing ISA permissions;
+it does not prohibit AVX instructions in copies or other compiler-generated code.
+
+For RADIX-51 component benchmarks, reuse the matched protocol ASM libraries:
+
+```bash
+cmake --preset asm -DPOKE_MATCHED_BASELINE=ON
+cmake --build --preset asm -j
+cmake --preset opt -DPOKE_BENCH_ASM_BUILD_DIR="$PWD/build-asm"
+cmake --build --preset opt -j
+```
+
+Use the same source snapshot, compiler and optimization settings in both builds.
+This option imports the built ASM EC, HD and GF archives into component
+benchmarks and writes linker maps in `build-opt/`. Protocol and correctness
+targets retain their normal libraries. Rebuild ASM before rebuilding benchmarks
+after source changes. An empty option uses opt's local scalar objects; those
+objects can differ from the protocol ASM build even when automatic vectorization
+is disabled. Prepared benchmark routines still use their existing test code.
+
 For a one-off run, enable the needed options in the corresponding standard build,
 rebuild, then restore the preset and rebuild before ordinary measurements. If
 uninstrumented and instrumented binaries must coexist, use a temporary directory

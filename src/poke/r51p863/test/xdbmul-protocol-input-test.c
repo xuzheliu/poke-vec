@@ -206,8 +206,17 @@ run_protocol_round(void)
         printf("protocol xDBLMUL input test: keygen failed\n");
         return 0;
     }
+    const unsigned pairs = g_xdbmul_2x4_calls;
+    const unsigned singles = g_xdbmul_1x4_packages;
+    const unsigned eight = g_biscalar_8x_calls;
     if (!encrypt(&ct, &pk, m, sizeof(m), NULL, 0)) {
         printf("protocol xDBLMUL input test: encrypt failed\n");
+        return 0;
+    }
+    if (g_xdbmul_2x4_calls != pairs + 3 ||
+        g_xdbmul_1x4_packages != singles + 1 ||
+        g_biscalar_8x_calls != eight) {
+        printf("protocol xDBLMUL input test: encrypt expected three pairs and one single\n");
         return 0;
     }
     if (!decrypt(dec_m, &dec_len, &ct, &sk)) {
@@ -238,10 +247,6 @@ main(int argc, char **argv)
 
     if (g_xdbmul_1x4_packages == 0 || g_xdbmul_2x4_calls == 0) {
         printf("protocol xDBLMUL input test: no wrapped calls captured\n");
-        return 1;
-    }
-    if (g_biscalar_8x_calls == 0) {
-        printf("protocol xDBLMUL input test: production encrypt did not call vec_biscalar_8x1w\n");
         return 1;
     }
     if (g_route_rounds != loops || g_route_step != 0) {

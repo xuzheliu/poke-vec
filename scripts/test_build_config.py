@@ -2,6 +2,7 @@
 """Check CMake backend selection and instruction-set isolation (no compilation)."""
 
 import json
+import shlex
 from pathlib import Path
 import subprocess
 import tempfile
@@ -75,6 +76,42 @@ class BuildConfigurationTests(unittest.TestCase):
     def test_optimized_rejects_inke(self):
         output = self.configure("opt", "-DPOKE_ACTIVE_VARIANTS=inke_lvl1", succeeds=False)
         self.assertIn("POKE_ACTIVE_VARIANTS", output)
+
+    def test_all_families_disable_automatic_vectorization(self):
+        for family in ('ref', 'asm', 'opt'):
+            for row in self.configure(family):
+                if row['file'].endswith('.c'):
+                    self.assertIn('-fno-vectorize', row['command'])
+                    self.assertIn('-fno-slp-vectorize', row['command'])
+
+    def test_benchmark_rejects_missing_asm_build(self):
+        output = self.configure('opt', '-DPOKE_BENCH_ASM_BUILD_DIR=/missing/poke-asm', succeeds=False)
+        self.assertIn('POKE_BENCH_ASM_BUILD_DIR', output)
+
+    def test_external_asm_archives_only_link_into_benchmarks(self):
+        # Empty archives suffice to inspect the generated link graph.
+        asm = self.build / 'asm'
+        (asm / 'src').mkdir(parents=True)
+        (asm / 'CMakeCache.txt').write_text(
+            'POKE_BUILD_TYPE:STRING=asm\nPOKE_MATCHED_BASELINE:BOOL=ON\n'
+            'POKE_COMPONENT_PROFILE:BOOL=OFF\n')
+        for level in (1, 3, 5):
+            for part in ('ec', 'hd', 'gf'):
+                (asm / 'src' / f'libpoke_{part}_poke_lvl{level}.a').touch()
+        self.configure('opt', '-DPOKE_BENCH_ASM_BUILD_DIR=' + str(asm))
+        for level in (1, 3, 5):
+            link, = self.build.rglob(f'curve-bench_poke_lvl{level}.dir/link.txt')
+            command = link.read_text()
+            archives = [(link.parents[2] / arg).resolve()
+                        for arg in shlex.split(command) if arg.endswith('.a')]
+            for part in ('ec', 'hd', 'gf'):
+                self.assertIn(asm / 'src' / f'libpoke_{part}_poke_lvl{level}.a', archives)
+            self.assertIn('--start-group', command)
+            for target in ('poke-test', 'curve-correctness.test'):
+                link, = self.build.rglob(f'{target}_poke_lvl{level}.dir/link.txt')
+                archives = [(link.parents[2] / arg).resolve()
+                            for arg in shlex.split(link.read_text()) if arg.endswith('.a')]
+                self.assertFalse(any(path.is_relative_to(asm) for path in archives))
 
 
 if __name__ == "__main__":

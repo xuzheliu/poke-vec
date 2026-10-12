@@ -42,10 +42,24 @@ function(poke_add_hd_vector_tests)
         ${HD_VECTOR_TESTS_DIR}
         ${HD_TEST_INCLUDE_DIRS}
     )
-    target_link_libraries(${HD_BENCH_TARGET} ${HD_TEST_LIBRARIES})
+    set(HD_BENCH_LIBRARIES ${HD_TEST_LIBRARIES})
+    if(HD_TEST_RADIX51_SCHEDULES)
+        # Only the benchmark executable needs reproducible, seeded fixtures.
+        list(REMOVE_ITEM HD_BENCH_LIBRARIES poke_common_sys)
+        list(APPEND HD_BENCH_LIBRARIES poke_common_test)
+    endif()
+    target_link_libraries(${HD_BENCH_TARGET} ${HD_BENCH_LIBRARIES})
     target_compile_definitions(${HD_BENCH_TARGET} PRIVATE HD_TEST_BENCH=1)
 
     if(HD_TEST_RADIX51_SCHEDULES)
+        string(REGEX REPLACE "^poke_lvl" "" HD_FAIR_LEVEL "${HD_TEST_VARIANT}")
+        target_compile_definitions(${HD_BENCH_TARGET} PRIVATE HD_FAIR_LEVEL=${HD_FAIR_LEVEL})
+        foreach(HD_FAIR_CASE fair-gluing fair-generic)
+            add_test(NAME hd-${HD_FAIR_CASE}.test_${HD_TEST_VARIANT}
+                COMMAND ${HD_BENCH_TARGET} --case ${HD_FAIR_CASE} 1 2 1)
+            set_tests_properties(hd-${HD_FAIR_CASE}.test_${HD_TEST_VARIANT}
+                PROPERTIES LABELS "hd;fair;${HD_TEST_VARIANT};correctness;opt")
+        endforeach()
         target_sources(${HD_CORRECTNESS_TARGET} PRIVATE
             ${HD_VECTOR_TESTS_DIR}/gluing-dbl-dispatch.c
             ${HD_VECTOR_TESTS_DIR}/hadamard-test.c)
