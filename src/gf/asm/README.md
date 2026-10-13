@@ -143,21 +143,29 @@ optimality; repeat the comparisons on the native-Linux publication CPU.
 ## Generation and validation
 
 Ordinary builds use the committed `.S`, `constants.c`, and exponent-chain
-headers; Python and Sage are not needed to compile them. With Python 3 available:
+headers; Python and Sage are not needed to compile them. Local generators and
+their Python tests live in the ignored `asm-generators/` directory at the
+repository root. That directory, including its README, is excluded from commits.
+When it is present and Python 3 is available, CMake registers these developer
+targets:
 
 ```sh
 cmake --build build-asm --target asm-generate
 cmake --build build-asm --target asm-check-generated
 ctest --test-dir build-asm --output-on-failure -R '^poke_test_gf_.*_asm$'
-ctest --test-dir build-asm --output-on-failure
 ```
 
-Edit `scripts/gen_fp_asm.py` or `scripts/gen_fp_exp.py`, then regenerate. Parameter input is the
+Edit `asm-generators/gen_fp_asm.py` or `asm-generators/gen_fp_exp.py`, then
+regenerate. Parameter input is the
 existing `src/precomp/ref/poke_lvl*/poke_parameters.txt`; the precomputation
 sources are not rewritten. The GMP test checks boundary and random inputs,
 Montgomery conversions, canonical residues, exact aliases, inversion,
 square roots and callee-saved registers. Protocol KATs check the byte-level
 compatibility with the committed vectors.
+
+A checkout without the local generator directory builds the committed outputs
+and runs the C arithmetic tests. CMake registers generation targets and the
+Python generator test only when the local tools are available.
 
 The field benchmark reports serialized TSC ticks per call, with dependent
 chains and warmup. Pin externally, for example:

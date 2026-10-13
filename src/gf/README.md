@@ -4,7 +4,8 @@ The public build families remain `ref`, `asm`, and `opt`. The `opt` build
 selects `r51p431` or `r52p431` for level 1 with `POKE_OPT_LVL1_BACKEND`,
 and uses `r51p648` and `r51p863` for levels 3 and 5.
 
-Each RADIX-51 backend contains three arithmetic files:
+Vector backends and their tests live under `avx512/`. Each RADIX-51 backend
+contains three arithmetic files:
 
 | File | Contents |
 | --- | --- |
@@ -29,10 +30,10 @@ share one signed carry pass. Inputs and constants must have carried limbs,
 and the integer result must be in `[0, R)`. Output limbs are fully carried,
 and either input may alias the output. RADIX-52 uses the same schedule and
 completes every carry before IFMA. The exact-representative tests in
-`test/biased-sub-test.h` cover all three biases and aliasing. Packed carry
+`avx512/test/biased-sub-test.h` cover all three biases and aliasing. Packed carry
 propagation is shared through `mp_carry4x2w`. Modular add/sub compositions used only by GF tests and packed
 normalization used only by EC diagnostics stay in those tests. Generic fp8
-packing and unpacking used only by tests live in `test/fp8-layout.h`; levels 1
+packing and unpacking used only by tests live in `avx512/test/fp8-layout.h`; levels 1
 and 3 pack and extract Tate pairing results directly at their production call
 site, preserving the backend-specific unpacking masks.
 Fp4 packing and extraction are expanded at their arithmetic and test call sites;
@@ -167,7 +168,7 @@ real and imaginary vectors. `fp_vec_t` and `fp2_vec_t` hold individual values
 in the vector backend's limb layout. They are distinct from the scalar
 `fp_t` and `fp2_t` types. Boundary helpers use the `fp2_vec_` prefix. Copying,
 zero/one initialization and fp4 constant loading are written directly at their call sites; value
-comparison used only by HD tests lives in `src/hd/test/fp2-vec-test.h`.
+comparison used only by HD tests lives in `src/hd/avx512/test/fp2-vec-test.h`.
 Explicit conversion names such as `mp_51to64` and `fp2_64to51` retain their
 source and destination radix. These conversions also adjust the Montgomery
 domain; changing a type name does not make the representations interchangeable.
@@ -223,7 +224,7 @@ normalizes an existing accumulator; it does not add a second operand or
 reduce modulo p. Plain limbwise adds can deliberately leave carry deferred.
 
 RADIX-52 modular add/sub compositions and packed conditional p correction
-used only by diagnostics now live in `test/fp52-arith.h`. The diagnostic
+used only by diagnostics now live in `avx512/test/fp52-arith.h`. The diagnostic
 name `mp_condsubp_4x1w` counts four field elements; the underlying storage
 still uses two physical lanes per element. Constant packed loads are
 written at their actual call sites. The unused lane-by-lane scalar

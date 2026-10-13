@@ -134,7 +134,7 @@ CMake exports a compilation database in each build directory. After configuring
 the three presets, generate the project-wide database:
 
 ```bash
-python3 scripts/update_compile_commands.py --all-backends
+python3 .cmake/update_compile_commands.py --all-backends
 ```
 
 The repository `.clangd` uses this root `compile_commands.json`. The command also
@@ -151,7 +151,7 @@ files retain their own headers and flags. To prioritize a different shared-sourc
 configuration, supply database paths in the desired order, for example:
 
 ```bash
-python3 scripts/update_compile_commands.py --all-backends \
+python3 .cmake/update_compile_commands.py --all-backends \
   build-ref/compile_commands.json build-opt/compile_commands.json build-asm/compile_commands.json
 ```
 
@@ -162,7 +162,7 @@ assembly support and is not equivalent to C semantic navigation.
 Build-selection regression checks can be run without compiling protocol code:
 
 ```bash
-python3 scripts/test_build_config.py
+python3 .cmake/test_build_config.py
 ```
 
 ## KAT
@@ -205,10 +205,10 @@ The protocol implementations selected by that harness live under:
 
 ```text
 src/poke/ref/       reference POKE
-src/poke/r51p431/   RADIX-51 lvl1 POKE
-src/poke/r52p431/   RADIX-52 lvl1 POKE
-src/poke/r51p648/   RADIX-51 lvl3 POKE
-src/poke/r51p863/   RADIX-51 lvl5 POKE
+src/poke/avx512/r51p431/   RADIX-51 lvl1 POKE
+src/poke/avx512/r52p431/   RADIX-52 lvl1 POKE
+src/poke/avx512/r51p648/   RADIX-51 lvl3 POKE
+src/poke/avx512/r51p863/   RADIX-51 lvl5 POKE
 ```
 
 Pick a CPU from the current affinity mask, then run matched Release builds:
@@ -218,17 +218,17 @@ taskset -pc $$
 export PIN=0
 
 taskset -c "$PIN" ./build-ref/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100
-taskset -c "$PIN" ./build-opt/src/poke/r51p431/test/poke-test_poke_lvl1 100
+taskset -c "$PIN" ./build-opt/src/poke/avx512/r51p431/test/poke-test_poke_lvl1 100
 
 taskset -c "$PIN" ./build-ref/src/poke/ref/poke_lvl3/test/poke-test_poke_lvl3 50
-taskset -c "$PIN" ./build-opt/src/poke/r51p648/test/poke-test_poke_lvl3 50
+taskset -c "$PIN" ./build-opt/src/poke/avx512/r51p648/test/poke-test_poke_lvl3 50
 
 taskset -c "$PIN" ./build-ref/src/poke/ref/poke_lvl5/test/poke-test_poke_lvl5 20
-taskset -c "$PIN" ./build-opt/src/poke/r51p863/test/poke-test_poke_lvl5 20
+taskset -c "$PIN" ./build-opt/src/poke/avx512/r51p863/test/poke-test_poke_lvl5 20
 ```
 
 If `build-opt` selects `r52p431`, use
-`build-opt/src/poke/r52p431/test/poke-test_poke_lvl1` for lvl1. Record the
+`build-opt/src/poke/avx512/r52p431/test/poke-test_poke_lvl1` for lvl1. Record the
 configuration, pin, loop count, command, and median rows in a local benchmark log
 when publishing results.
 
@@ -249,10 +249,10 @@ ctest --test-dir build-opt -N
 
 ```text
 src/gf/ref/       scalar finite-field implementation and shared test harnesses
-src/gf/r51p431/   RADIX-51/P431 vector field kernels
-src/gf/r52p431/   RADIX-52/P431 vector field kernels
-src/gf/r51p648/   RADIX-51/P648 vector field kernels
-src/gf/r51p863/   RADIX-51/P863 vector field kernels
+src/gf/avx512/r51p431/   RADIX-51/P431 vector field kernels
+src/gf/avx512/r52p431/   RADIX-52/P431 vector field kernels
+src/gf/avx512/r51p648/   RADIX-51/P648 vector field kernels
+src/gf/avx512/r51p863/   RADIX-51/P863 vector field kernels
 ```
 
 Run the registered scalar-versus-vector checks and the backend benchmarks:
@@ -261,20 +261,20 @@ Run the registered scalar-versus-vector checks and the backend benchmarks:
 ctest --test-dir build-opt --output-on-failure -R "^poke_test_gf"
 
 taskset -c "$PIN" \
-  ./build-opt/src/gf/ref-poke_lvl1/poke_lvl1/test/poke_bench_gf_poke_lvl1_fp2_51_vec 100000
+  ./build-opt/src/gf/avx512/r51p431/test/poke_bench_gf_poke_lvl1_fp2_51_vec 100000
 taskset -c "$PIN" \
-  ./build-opt/src/gf/r51p648/poke_bench_gf_poke_lvl3_fp2_51_vec 100000
+  ./build-opt/src/gf/avx512/r51p648/test/poke_bench_gf_poke_lvl3_fp2_51_vec 100000
 taskset -c "$PIN" \
-  ./build-opt/src/gf/r51p863/poke_bench_gf_poke_lvl5_fp2_51_vec 100000
+  ./build-opt/src/gf/avx512/r51p863/test/poke_bench_gf_poke_lvl5_fp2_51_vec 100000
 ```
 
 For an `r52p431` lvl1 build, the FP2 benchmark is
-`build-opt/src/gf/r52p431/ref-poke_lvl1/test/poke_bench_gf__fp2_vec_mul_sqr`.
+`build-opt/src/gf/avx512/r52p431/test/poke_bench_gf_poke_lvl1_fp2_interfaces`.
 
 ### EC kernels
 
-Vector EC kernels and their tests are under `src/ec/<backend>/vec_ecx/` and
-`src/ec/<backend>/test/`. The consolidated `curve-bench` executable covers
+Vector EC kernels and their tests are under `src/ec/avx512/<backend>/vec_ecx/` and
+`src/ec/avx512/<backend>/test/`. The consolidated `curve-bench` executable covers
 `cubical`, `dlog`, `xmul`, `ladder3pt`, and `xdbmul` cases:
 
 ```bash
@@ -282,24 +282,24 @@ ctest --test-dir build-opt --output-on-failure \
   -R "^curve-correctness\.test_poke_lvl[135]$"
 
 taskset -c "$PIN" \
-  ./build-opt/src/ec/r51p431/test/curve-bench_poke_lvl1 --case cubical 30 50
+  ./build-opt/src/ec/avx512/r51p431/test/curve-bench_poke_lvl1 --case cubical 30 50
 taskset -c "$PIN" \
-  ./build-opt/src/ec/r51p431/test/curve-bench_poke_lvl1 --case dlog 20 30
+  ./build-opt/src/ec/avx512/r51p431/test/curve-bench_poke_lvl1 --case dlog 20 30
 taskset -c "$PIN" \
-  ./build-opt/src/ec/r51p431/test/curve-bench_poke_lvl1 --case xmul 20 10
+  ./build-opt/src/ec/avx512/r51p431/test/curve-bench_poke_lvl1 --case xmul 20 10
 taskset -c "$PIN" \
-  ./build-opt/src/ec/r51p431/test/curve-bench_poke_lvl1 --case ladder3pt 20 10
+  ./build-opt/src/ec/avx512/r51p431/test/curve-bench_poke_lvl1 --case ladder3pt 20 10
 taskset -c "$PIN" \
-  ./build-opt/src/ec/r51p431/test/curve-bench_poke_lvl1 --case xdbmul 20 10
+  ./build-opt/src/ec/avx512/r51p431/test/curve-bench_poke_lvl1 --case xdbmul 20 10
 ```
 
-Lvl3/lvl5 use the same executable and cases under `src/ec/r51p648/test/` and
-`src/ec/r51p863/test/`. An `r52p431` lvl1 build uses
-`src/ec/r52p431/test/curve-bench_poke_lvl1` below the build directory.
+Lvl3/lvl5 use the same executable and cases under `src/ec/avx512/r51p648/test/` and
+`src/ec/avx512/r51p863/test/`. An `r52p431` lvl1 build uses
+`src/ec/avx512/r52p431/test/curve-bench_poke_lvl1` below the build directory.
 
 ### HD kernels
 
-Packed `(2,2)`-isogeny-chain sources live under `src/hd/<backend>/hdx/`; each
+Packed `(2,2)`-isogeny-chain sources live under `src/hd/avx512/<backend>/hdx/`; each
 backend provides one correctness executable and one benchmark executable:
 
 ```bash
@@ -307,25 +307,31 @@ ctest --test-dir build-opt --output-on-failure \
   -R "^hd-correctness\.test_poke_lvl[135]$"
 
 taskset -c "$PIN" \
-  ./build-opt/src/hd/r51p431/hd-bench_poke_lvl1 --case theta-chain-core 400 100
+  ./build-opt/src/hd/avx512/r51p431/test/hd-bench_poke_lvl1 --case theta-chain-core 400 100
 taskset -c "$PIN" \
-  ./build-opt/src/hd/r51p431/hd-bench_poke_lvl1 --case theta-chain-same-input 400 100
+  ./build-opt/src/hd/avx512/r51p431/test/hd-bench_poke_lvl1 --case theta-chain-same-input 400 100
 ```
 
-Lvl3/lvl5 benchmarks are under `build-opt/src/hd/r51p648/` and
-`build-opt/src/hd/r51p863/`. An `r52p431` lvl1 build uses
-`build-opt/src/hd/r52p431/hd-bench_poke_lvl1`.
+Lvl3/lvl5 benchmarks are under `build-opt/src/hd/avx512/r51p648/test/` and
+`build-opt/src/hd/avx512/r51p863/test/`. An `r52p431` lvl1 build uses
+`build-opt/src/hd/avx512/r52p431/test/hd-bench_poke_lvl1`.
 
 ## Repository Layout
 
 ```text
 src/common/      common utilities
-src/gf/          finite-field implementations and kernels
-src/ec/          elliptic-curve implementations and kernels
-src/hd/          theta/HD isogeny implementations and kernels
-src/poke/        POKE protocol implementations and benchmarks
+src/gf/          ref, asm, and avx512 finite-field implementations
+src/ec/          ref and avx512 elliptic-curve implementations
+src/hd/          ref and avx512 theta/HD isogeny implementations
+src/poke/        ref and avx512 POKE protocol implementations
 src/kat/         KAT harness, generators, and frozen vectors
 src/precomp/     committed generated precomputations
-scripts/         generators and maintenance helpers
+scripts/         precomputation scripts and their dependencies
+.cmake/          build configuration and tooling
 tests/validation/ public-basis validation tools and workflow
 ```
+
+Vector backends live under each module's `avx512/` implementation. Shared
+vector tests live in `avx512/test/`; backend-specific tests and their registration
+live in `avx512/<backend>/test/`. See [src/README.md](src/README.md) for the source
+layout and registration rules.

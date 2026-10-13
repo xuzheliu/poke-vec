@@ -6,21 +6,15 @@ if(POKE_BUILD_TYPE STREQUAL "opt" AND CCSD_NAME MATCHES "^(gf|ec|hd|poke)$")
         set(SVARIANT_S ${VARIANT})
         # Some backend test paths are relative to this internal implementation.
         set(POKE_BUILD_TYPE ${BACKEND})
-        set(INC_EC_VEC ${PROJECT_SOURCE_DIR}/src/ec/${BACKEND}/include)
-        set(EC_VEC_ECX_DIR ${PROJECT_SOURCE_DIR}/src/ec/${BACKEND}/vec_ecx)
-        set(INC_HD_OPT ${PROJECT_SOURCE_DIR}/src/hd/${BACKEND}/include)
-        set(INC_GF_OPT ${PROJECT_SOURCE_DIR}/src/gf/r52p431/include)
-        set(INC_GF_VEC_POKE_LVL1 ${PROJECT_SOURCE_DIR}/src/gf/${BACKEND})
-        set(INC_GF_R51_OPT ${PROJECT_SOURCE_DIR}/src/gf/${BACKEND})
+        set(INC_EC_VEC ${PROJECT_SOURCE_DIR}/src/ec/avx512/${BACKEND}/include)
+        set(EC_VEC_ECX_DIR ${PROJECT_SOURCE_DIR}/src/ec/avx512/${BACKEND}/vec_ecx)
+        set(INC_HD_OPT ${PROJECT_SOURCE_DIR}/src/hd/avx512/${BACKEND}/include)
+        set(INC_GF_OPT ${PROJECT_SOURCE_DIR}/src/gf/avx512/r52p431/include)
+        set(INC_GF_VEC_POKE_LVL1 ${PROJECT_SOURCE_DIR}/src/gf/avx512/${BACKEND})
+        set(INC_GF_R51_OPT ${PROJECT_SOURCE_DIR}/src/gf/avx512/${BACKEND})
 
-        if(CCSD_NAME STREQUAL "gf" AND VARIANT STREQUAL "poke_lvl1")
-            # Both lvl1 vector backends share the scalar field wrappers.
-            add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/ref
-                ${CMAKE_CURRENT_BINARY_DIR}/ref-poke_lvl1)
-        else()
-            add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/${BACKEND}
-                ${CMAKE_CURRENT_BINARY_DIR}/${BACKEND})
-        endif()
+        add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/avx512/${BACKEND}
+            ${CMAKE_CURRENT_BINARY_DIR}/avx512/${BACKEND})
     endfunction()
 
     foreach(SVARIANT IN LISTS SVARIANT_S)

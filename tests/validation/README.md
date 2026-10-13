@@ -51,8 +51,8 @@ cmake -S "$validation_root/source" -B "$validation_root/opt" \
   -DPOKE_BUILD_TYPE=opt -DPOKE_ACTIVE_VARIANTS=poke_lvl5
 cmake --build "$validation_root/opt" -j 8
 ctest --test-dir "$validation_root/opt" --output-on-failure -j 4
-"$validation_root/opt/src/poke/r51p863/test/poke-test_poke_lvl5" 100
-"$validation_root/opt/src/poke/r51p863/test/poke-kem-test_poke_lvl5" 50
+"$validation_root/opt/src/poke/avx512/r51p863/test/poke-test_poke_lvl5" 100
+"$validation_root/opt/src/poke/avx512/r51p863/test/poke-kem-test_poke_lvl5" 50
 ```
 
 Use a fresh directory and a different `--seed` to exercise another public basis.

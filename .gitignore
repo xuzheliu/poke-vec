@@ -32,8 +32,9 @@ design/
 /anonymous-artifact.zip
 /anonymous-artifact.sha256
 /.codex/
+/asm-generators/
 
 # Local downloaded references
-src/ec/opt/*.pdf
+src/ec/avx512/**/*.pdf
 src/hd/*.pdf
 src/hd/dim2_chain_algorithms.tex
