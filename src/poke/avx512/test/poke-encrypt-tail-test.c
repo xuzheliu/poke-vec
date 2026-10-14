@@ -17,6 +17,9 @@
 #include "poke-encrypt-comparison.c"
 #undef main
 
+int poke_encrypt_layout_test(void);
+int poke_encrypt_mapping_test(void);
+
 typedef struct tail_scalars_t {
     digit_t beta_scalar[NWORDS_ORDER];
     digit_t omega_scalar[NWORDS_ORDER];
@@ -221,6 +224,10 @@ run_biscalar_tail_case(const char *case_name,
 int
 main(int argc, char **argv)
 {
+    if (poke_encrypt_layout_test() || poke_encrypt_mapping_test()) {
+        return 1;
+    }
+
     const poke_encrypt_fixture_t *fixture = poke_encrypt_fixture_get();
     scalar_encrypt_replay_checkpoints_t checkpoints = { 0 };
     poke_ct_t scalar_ct = { 0 };

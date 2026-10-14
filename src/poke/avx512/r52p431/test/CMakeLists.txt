@@ -1,3 +1,7 @@
+add_compile_definitions(POKE_TEST_LEVEL=1)
+
+set(POKE_VECTOR_TEST_DIR ${PROJECT_SOURCE_DIR}/src/poke/avx512/test)
+
 set(POKE_LVL1_TEST_INCLUDE_DIRS
     ${INC_POKE}
     ${INC_POKE_${SVARIANT_UPPER}}
@@ -12,6 +16,8 @@ set(POKE_LVL1_TEST_INCLUDE_DIRS
     ${INC_COMMON}
     ${INC_PRECOMP_${SVARIANT_UPPER}}
     ${INC_HD}
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${POKE_VECTOR_TEST_DIR}
     ${INC_PUBLIC}
     ${PROJECT_SOURCE_DIR}/src/hd/ref/include
     ${INC_GF_VEC_POKE_LVL1}
@@ -65,14 +71,9 @@ poke_lvl1_set_test_labels(xmul-4way-protocol.test "poke;poke_lvl1;vector;ec-prot
 poke_lvl1_add_opt_test(poke-vxadd-xadd.test poke-vxadd-xadd-test.c)
 poke_lvl1_set_test_labels(poke-vxadd-xadd.test "poke;poke_lvl1;vector;ec-protocol-shaped;opt")
 
-poke_lvl1_add_opt_test(poke-encrypt-vec-layout.test poke-encrypt-vec-layout-test.c 1)
-poke_lvl1_set_test_labels(poke-encrypt-vec-layout.test "poke;poke_lvl1;vector;encrypt-tail;opt")
-
-poke_lvl1_add_opt_test(poke-encrypt-vec-tail.test poke-encrypt-vec-tail-test.c 1)
-poke_lvl1_set_test_labels(poke-encrypt-vec-tail.test "poke;poke_lvl1;vector;encrypt-tail;opt")
-
-poke_lvl1_add_opt_test(poke-encrypt-biscalar-tail.test poke-encrypt-biscalar-tail-test.c 6)
-poke_lvl1_set_test_labels(poke-encrypt-biscalar-tail.test "poke;poke_lvl1;vector;encrypt-tail;opt")
+poke_lvl1_add_opt_test(poke-encrypt-tail.test poke-encrypt-tail-test.c 6)
+target_sources(poke-encrypt-tail.test_${SVARIANT_LOWER} PRIVATE poke-encrypt-tail-cases.c)
+poke_lvl1_set_test_labels(poke-encrypt-tail.test "poke;poke_lvl1;vector;encrypt-tail;opt")
 
 poke_lvl1_add_opt_test(xdbmul-protocol-input.test xdbmul-protocol-input-test.c 3)
 if(NOT MSVC)
@@ -173,3 +174,12 @@ add_test(NAME vec3isog-protocol-diff.test_${SVARIANT_LOWER}
 set_tests_properties(vec3isog-protocol-diff.test_${SVARIANT_LOWER} PROPERTIES
     LABELS "ec;poke_lvl1;vector;protocol-shaped;opt"
 )
+
+# Exercise raw lazy ranges and the tripling oracle across the torsion boundary.
+foreach(VEC3_MODE IN ITEMS lazy-contract xtple-compare=extended)
+    string(REPLACE "=" "-" VEC3_TEST_NAME "${VEC3_MODE}")
+    add_test(NAME vec3isog-${VEC3_TEST_NAME}.test_${SVARIANT_LOWER}
+        COMMAND vec3isog-protocol-diff.test_${SVARIANT_LOWER} --${VEC3_MODE})
+    set_tests_properties(vec3isog-${VEC3_TEST_NAME}.test_${SVARIANT_LOWER}
+        PROPERTIES LABELS "ec;${SVARIANT_LOWER};vector;correctness;range;opt")
+endforeach()

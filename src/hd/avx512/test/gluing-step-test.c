@@ -38,6 +38,7 @@ void gluing_eval_2x(theta_point_2x51_t *out,
 	                    const fp8_t *A,
 	                    const vfp2_t *yyxx,
 	                    const vfp2_t N[THETA_MATRIX_COLUMNS]);
+#if POKE_TEST_LEVEL == 1
 
 void gluing_eval_components_sqisign_2x(theta_point_2x51_t *out,
                                        const fp8_t *add_u,
@@ -55,6 +56,7 @@ void VectorizedBatchedGluingEvalBasis(theta_point_2x51_t *out,
                             const fp8_t *A,
                             const vfp2_t *yyxx,
                             const vfp2_t N[THETA_MATRIX_COLUMNS]);
+#endif
 
 static void ref_change_of_basis_fragment(theta_gluing_t *phi);
 extern const ec_basis_t BASIS_EVEN;
@@ -900,6 +902,7 @@ ref_gluing_eval_components(theta_point_t out[2],
     }
 }
 
+#if POKE_TEST_LEVEL == 1
 // Independent scalar transcription of SQIsign-on-ARM Algorithm 13.  Unlike
 // ref_gluing_eval_components(), this keeps U and V separate through N and
 // forms S(N*U)-S(N*V).
@@ -956,6 +959,7 @@ ref_gluing_eval_components_sqisign(theta_point_t out[2],
     }
 }
 
+#endif
 static void
 pack_yyxx_2x(vfp2_t *out, const fp2_t yy[2], const fp2_t xx[2])
 {
@@ -999,11 +1003,19 @@ ref_gluing_codomain_lanes(fp2_t want[8], const theta_point_t T[2])
     fp2_mul(&want[0], &F[0].x, &F[1].x);  // alpha
     fp2_mul(&want[1], &F[0].y, &F[1].x);  // beta
     fp2_mul(&want[2], &F[0].x, &F[1].z);  // gamma
+#if POKE_TEST_LEVEL == 5
+    fp2_mul(&want[3], &F[0].z, &F[1].x);  // eta
+#else
     fp2_set_zero(&want[3]);
+#endif
     fp2_mul(&want[4], &F[0].y, &F[1].z);  // alpha_inv
     fp2_copy(&want[5], &want[2]);         // gamma
     fp2_copy(&want[6], &want[1]);         // beta
+#if POKE_TEST_LEVEL == 5
+    fp2_set_zero(&want[7]);
+#else
     fp2_mul(&want[7], &F[0].z, &F[1].x);  // y
+#endif
 }
 
 static int
@@ -1053,7 +1065,11 @@ bench_gluing_codomain_2x(const vfp2_t packed_T[THETA_PRODUCT_2X_WORDS],
     int64_t start = cpucycles();
 
     for (int r = 0; r < reps; r++) {
+#if POKE_TEST_LEVEL == 5
+        gluing_codomain1x8x1x1w(&out, NULL, packed_T, packed_N);
+#else
         gluing_codomain1x8x1x1w(&out, packed_T, packed_N);
+#endif
         bench_sink ^= ((uint64_t *)&out.re.limb[0])[0];
         bench_sink ^= ((uint64_t *)&out.im.limb[0])[0];
     }
@@ -1532,6 +1548,7 @@ check_gluing_eval_components_2x(void)
     return 1;
 }
 
+#if POKE_TEST_LEVEL == 1
 static int
 check_gluing_eval_sqisign_2x(void)
 {
@@ -1597,6 +1614,7 @@ check_gluing_eval_sqisign_2x(void)
     return 1;
 }
 
+#endif
 static const ec_curve_t *
 legacy_lane_curve(const theta_gluing_t *phi, int lane)
 {
@@ -1727,10 +1745,12 @@ make_real_gluing_eval_fixture(theta_gluing_t *phi, jac_point_t P[4], jac_point_t
     gluing_comput(phi, &E12, &xyK1_8, &xyK2_8);
     /* The scalar ADDComponents oracle reads the fixture domain. */
     phi->domain = E12;
+#if POKE_TEST_LEVEL == 1 || POKE_TEST_LEVEL == 3
     if (phi->zero_idx != 3) {
         printf("real gluing fixture zero_idx=%d; current packed J' test expects zero_idx=3\n", phi->zero_idx);
         return 0;
     }
+#endif
 
     P[0] = xyP;
     P[1] = xyQ;
@@ -1747,8 +1767,17 @@ make_real_gluing_eval_fixture(theta_gluing_t *phi, jac_point_t P[4], jac_point_t
 
     to_squared_theta(&TT1, &phi->T1_8);
     to_squared_theta(&TT2, &phi->T2_8);
+#if POKE_TEST_LEVEL == 5
+    fp2_mul(&eta,
+            theta_coord(&TT1, 1 ^ phi->zero_idx),
+            theta_coord(&TT2, 3 ^ phi->zero_idx));
+    fp2_mul(&gamma,
+            theta_coord(&TT1, 3 ^ phi->zero_idx),
+            theta_coord(&TT2, 1 ^ phi->zero_idx));
+#else
     fp2_mul(&gamma, &TT1.x, &TT2.z);
     fp2_mul(&eta, &TT1.z, &TT2.x);
+#endif
     for (int point = 0; point < 2; point++) {
         fp2_copy(&yy[point], &eta);
         fp2_copy(&xx[point], &gamma);
@@ -1761,8 +1790,13 @@ check_gluing_eval_components_vs_legacy_ref(void)
 {
     theta_gluing_t phi;
     vfp2_t packed_N[THETA_MATRIX_COLUMNS];
+#if POKE_TEST_LEVEL == 1
     theta_point_2x51_t packed_out, packed_sqisign;
     theta_point_t got[2], sqisign[2], want[2];
+#else
+    theta_point_2x51_t packed_out;
+    theta_point_t got[2], want[2];
+#endif
     jac_point_t P[4], K[4];
     add_components_t comp[4];
     fp2_t A[4], yy[2], xx[2];
@@ -1802,6 +1836,7 @@ check_gluing_eval_components_vs_legacy_ref(void)
         return 0;
     }
 
+#if POKE_TEST_LEVEL == 1
     gluing_eval_components_sqisign_2x(&packed_sqisign, &U, &V, &W, &yyxx, packed_N);
     unpack_2x(sqisign, &packed_sqisign);
     if (!compare_theta_pair(sqisign, got)) {
@@ -1813,6 +1848,7 @@ check_gluing_eval_components_vs_legacy_ref(void)
         return 0;
     }
 
+#endif
     gluing_eval_2x(&packed_out, &PX, &PY, &PZ, &QX, &QY, &QZ, &Av, &yyxx, packed_N);
     theta_point_t wrapped[2];
     unpack_2x(wrapped, &packed_out);
@@ -1822,6 +1858,7 @@ check_gluing_eval_components_vs_legacy_ref(void)
     }
     if (!compare_theta_pair_projective(wrapped, want)) {
         printf("gluing_eval_2x wrapper vs legacy gluing_eval_point real fixture zero_idx=%d\n", phi.zero_idx);
+#if POKE_TEST_LEVEL == 1
         return 0;
     }
 
@@ -1838,6 +1875,7 @@ check_gluing_eval_components_vs_legacy_ref(void)
     }
     if (!compare_theta_pair_projective(sqisign_wrapped, want)) {
         printf("VectorizedBatchedGluingEvalBasis wrapper vs legacy gluing_eval_point real fixture zero_idx=%d\n", phi.zero_idx);
+#endif
         return 0;
     }
     return 1;
@@ -1974,9 +2012,11 @@ hd_gluing_correctness(void)
     if (!check_gluing_eval_components_2x()) {
         return 1;
     }
+#if POKE_TEST_LEVEL == 1
     if (!check_gluing_eval_sqisign_2x()) {
         return 1;
     }
+#endif
     if (!check_gluing_eval_components_vs_legacy_ref()) {
         return 1;
     }
@@ -2010,7 +2050,11 @@ hd_gluing_correctness(void)
         }
 
         ref_gluing_codomain_lanes(want_codomain_l, &want[0]);
+#if POKE_TEST_LEVEL == 5
+        gluing_codomain1x8x1x1w(&packed_codomain_l, NULL, packed_T[0], packed_N2);
+#else
         gluing_codomain1x8x1x1w(&packed_codomain_l, packed_T[0], packed_N2);
+#endif
         if (!compare_codomain_lanes(&packed_codomain_l, want_codomain_l)) {
             printf("gluing_codomain1x8x1x1w round=%d\n", round);
             return 1;
@@ -2107,6 +2151,9 @@ hd_gluing_correctness(void)
     printf("hd gluing ProductToTheta2x/4x matches ref base_change\n");
     return 0;
 #else
+#if POKE_TEST_LEVEL == 3 || POKE_TEST_LEVEL == 5
+
+#endif
     make_matrix(&phi, 0);
     make_precomputation(&phi, 0);
     make_product_points(T, 0);
@@ -2182,7 +2229,9 @@ hd_gluing_correctness(void)
     jac_point_t legacy_P[4], legacy_K[4];
     fp2_t legacy_A[4], legacy_yy[2], legacy_xx[2];
     fp8_t legacy_PX, legacy_PY, legacy_PZ, legacy_QX, legacy_QY, legacy_QZ, legacy_Av;
+#if POKE_TEST_LEVEL == 1
     fp8_t legacy_U, legacy_V, legacy_W;
+#endif
     vfp2_t legacy_yyxx;
     vfp2_t legacy_N2[THETA_MATRIX_COLUMNS];
     if (!make_real_gluing_eval_fixture(&legacy_phi, legacy_P, legacy_K, legacy_A, legacy_yy, legacy_xx)) {
@@ -2193,6 +2242,7 @@ hd_gluing_correctness(void)
     pack_fp2_4x2x1w(&legacy_Av, legacy_A);
     pack_yyxx_2x(&legacy_yyxx, legacy_yy, legacy_xx);
     pack_change_matrix_2x(legacy_N2, &legacy_phi);
+#if POKE_TEST_LEVEL == 1
     jac_addcomponents_4x2x1w(&legacy_U,
                              &legacy_V,
                              &legacy_W,
@@ -2203,6 +2253,7 @@ hd_gluing_correctness(void)
                              &legacy_QY,
                              &legacy_QZ,
                              &legacy_Av);
+#endif
 
     uint64_t ref_jac_add_cycles = bench_ref_jac_addcomponents_4x2x1w(&jac_add_curve, jac_add_P, jac_add_Q, reps);
     uint64_t vec_jac_add_cycles = bench_jac_addcomponents_4x2x1w(&jac_add_curve, jac_add_P, jac_add_Q, reps);
@@ -2241,6 +2292,9 @@ hd_gluing_correctness(void)
     double ref_oracle_eval_batch = (double)ref_oracle_eval_cycles / (double)reps;
     double ref_legacy_eval_batch = (double)ref_legacy_eval_cycles / (double)reps;
     double vec_legacy_eval_batch = (double)vec_legacy_eval_cycles / (double)reps;
+#if POKE_TEST_LEVEL == 3 || POKE_TEST_LEVEL == 5
+
+#endif
     printf("hd gluing_eval_components_2x core avg %s: ref_scalar_2point_batch=%.2f ref_scalar_point=%.2f vector_2x_batch=%.2f vector_point=%.2f speedup=%.2fx reps=%d sink=%" PRIu64 "\n",
            BENCH_UNITS,
            ref_eval_components_batch,

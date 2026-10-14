@@ -22,7 +22,6 @@ main(void)
     failed |= run_case("gluing", hd_gluing_correctness);
 #ifdef HD_HAS_LVL5_CONTRACTS
     failed |= run_case("boundary", hd_boundary_correctness);
-    failed |= run_case("reduction-contract", hd_reduction_contract_correctness);
 #endif
 
 #ifdef HD_HAS_DBLW

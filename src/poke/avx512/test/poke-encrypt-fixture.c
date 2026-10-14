@@ -1,5 +1,8 @@
 #include <stdint.h>
 #include <stdio.h>
+#if POKE_TEST_LEVEL == 3 || POKE_TEST_LEVEL == 5
+#include <stdlib.h>
+#endif
 #include <string.h>
 
 #include <curve_extras.h>
@@ -308,7 +311,13 @@ static const uint8_t FIXTURE_SEED[32] = {
 };
 
 static const poke_encrypt_fixture_t FIXTURE_TEMPLATE = {
+#if POKE_TEST_LEVEL == 1
     .fixture_id = "poke-lvl1-scalar-replay-fixture-v2-power162"
+#elif POKE_TEST_LEVEL == 5
+    .fixture_id = "poke-lvl5-keygen-replay-fixture"
+#else
+    .fixture_id = "poke-lvl3-keygen-replay-fixture"
+#endif
 };
 
 static poke_encrypt_fixture_t FIXTURE;
@@ -348,8 +357,17 @@ fixture_init_once(void)
     }
 
     FIXTURE = FIXTURE_TEMPLATE;
+#if POKE_TEST_LEVEL == 1
     memcpy(&FIXTURE.pk, FIXTURE_PK_BYTES, sizeof(FIXTURE.pk));
     memcpy(&FIXTURE.sk, FIXTURE_SK_BYTES, sizeof(FIXTURE.sk));
+#else
+    (void)FIXTURE_PK_BYTES;
+    (void)FIXTURE_SK_BYTES;
+    if (!keygen(&FIXTURE.sk, &FIXTURE.pk)) {
+        fprintf(stderr, "FIXTURE_KEYGEN status=FAIL\n");
+        abort();
+    }
+#endif
     memcpy(FIXTURE.message, FIXTURE_MESSAGE, sizeof(FIXTURE.message));
     memcpy(FIXTURE.seed, FIXTURE_SEED, sizeof(FIXTURE.seed));
 
@@ -556,8 +574,13 @@ main(void)
 
     SHAKE256(fixture_fingerprint,
             sizeof(fixture_fingerprint),
+#if POKE_TEST_LEVEL == 1
             FIXTURE_PK_BYTES,
             sizeof(FIXTURE_PK_BYTES));
+#else
+            (const unsigned char *)&fixture->pk,
+            sizeof(fixture->pk));
+#endif
 
     hex_encode(seed_hex, fixture->seed, sizeof(fixture->seed));
     hex_encode(digest_hex, ct_digest, sizeof(ct_digest));

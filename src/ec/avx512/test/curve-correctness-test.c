@@ -96,16 +96,26 @@
 
 #define VEC_3ISOG_STRATEGY_LEN (POWER_OF_3 - 1)
 
+#if POKE_TEST_LEVEL == 1
+#ifndef STRATEGY3_VEC_AVAILABLE
+#error "POKE lvl1 opt build requires STRATEGY3_VEC"
+#endif
+
+#endif
 #ifdef STRATEGY3_VEC_STACK_BOUND
 #define VEC_3ISOG_STRATEGY_STACK_BOUND STRATEGY3_VEC_STACK_BOUND
 #else
 #define VEC_3ISOG_STRATEGY_STACK_BOUND 16
 #endif
 
+#if POKE_TEST_LEVEL == 1
+#define VEC_3ISOG_STRATEGY STRATEGY3_VEC
+#else
 #ifdef STRATEGY3_VEC_AVAILABLE
 #define VEC_3ISOG_STRATEGY STRATEGY3_VEC
 #else
 #define VEC_3ISOG_STRATEGY STRATEGY3
+#endif
 #endif
 
 typedef struct vec_3isog_strategy_stats_t {
@@ -668,10 +678,17 @@ static int test_3isog_strategy_walker(void)
                stats.consumed, stats.max_stack);
         return 0;
     }
+#if POKE_TEST_LEVEL == 1
+    const int eval_batches = stats.batch8 + stats.batch4;
+    if (stats.xtpl_steps > 430 || eval_batches > 315 || stats.batch2 != 0 || stats.batch1 != 0 ||
+        stats.max_stack > VEC_3ISOG_STRATEGY_STACK_BOUND) {
+        printf("FAIL (strategy cost shape xtpl=%d max_stack=%d batches 8/4/2/1=%d/%d/%d/%d)\n",
+#else
     const int eval_batches = stats.batch8 + stats.batch4 + stats.batch2 + stats.batch1;
     if (stats.xtpl_steps <= 0 || eval_batches <= 0 ||
         stats.max_stack > VEC_3ISOG_STRATEGY_STACK_BOUND) {
         printf("FAIL (strategy shape xtpl=%d max_stack=%d batches 8/4/2/1=%d/%d/%d/%d)\n",
+#endif
                stats.xtpl_steps,
                stats.max_stack,
                stats.batch8,
@@ -687,23 +704,41 @@ static int test_3isog_strategy_walker(void)
 
 static void pack_point_fp4_local(fp4_t *packed, const ec_point_51t *point)
 {
+#if POKE_TEST_LEVEL == 1
+    for (int i = 0; i < 5; i++) {
+        packed->zmm[i] = _SET(
+            (i + 5 < FP51_LIMBS ? point->X.im[i + 5] : 0), point->X.im[i],
+            (i + 5 < FP51_LIMBS ? point->X.re[i + 5] : 0), point->X.re[i],
+            (i + 5 < FP51_LIMBS ? point->Z.im[i + 5] : 0), point->Z.im[i],
+            (i + 5 < FP51_LIMBS ? point->Z.re[i + 5] : 0), point->Z.re[i]);
+#else
     for (int i = 0; i < FP51_PACKED_WORDS; i++) {
         packed->zmm[i] = _SET(
             (i + FP51_PACKED_WORDS < FP51_LIMBS ? point->X.im[i + FP51_PACKED_WORDS] : 0), point->X.im[i],
             (i + FP51_PACKED_WORDS < FP51_LIMBS ? point->X.re[i + FP51_PACKED_WORDS] : 0), point->X.re[i],
             (i + FP51_PACKED_WORDS < FP51_LIMBS ? point->Z.im[i + FP51_PACKED_WORDS] : 0), point->Z.im[i],
             (i + FP51_PACKED_WORDS < FP51_LIMBS ? point->Z.re[i + FP51_PACKED_WORDS] : 0), point->Z.re[i]);
+#endif
     }
 }
 
 static void pack_a24_fp4_local(fp4_t *packed, const ec_point_51t *a24)
 {
+#if POKE_TEST_LEVEL == 1
+    for (int i = 0; i < 5; i++) {
+        packed->zmm[i] = _SET(
+            (i + 5 < FP51_LIMBS ? a24->Z.im[i + 5] : 0), a24->Z.im[i],
+            (i + 5 < FP51_LIMBS ? a24->Z.re[i + 5] : 0), a24->Z.re[i],
+            (i + 5 < FP51_LIMBS ? a24->X.im[i + 5] : 0), a24->X.im[i],
+            (i + 5 < FP51_LIMBS ? a24->X.re[i + 5] : 0), a24->X.re[i]);
+#else
     for (int i = 0; i < FP51_PACKED_WORDS; i++) {
         packed->zmm[i] = _SET(
             (i + FP51_PACKED_WORDS < FP51_LIMBS ? a24->Z.im[i + FP51_PACKED_WORDS] : 0), a24->Z.im[i],
             (i + FP51_PACKED_WORDS < FP51_LIMBS ? a24->Z.re[i + FP51_PACKED_WORDS] : 0), a24->Z.re[i],
             (i + FP51_PACKED_WORDS < FP51_LIMBS ? a24->X.im[i + FP51_PACKED_WORDS] : 0), a24->X.im[i],
             (i + FP51_PACKED_WORDS < FP51_LIMBS ? a24->X.re[i + FP51_PACKED_WORDS] : 0), a24->X.re[i]);
+#endif
     }
 }
 
@@ -826,6 +861,13 @@ static void pack_eval_coeffs_local(vfp2_t coeff8[2], vfp2_t *coeff4,
                                cf01[i], cf00[i], cf11[i], cf10[i]);
     }
 
+#if POKE_TEST_LEVEL == 1
+    for (int i = 0; i < 4; i++) {
+        coeff1->zmm[i] = _SET(cf01[i + 5], cf01[i], cf00[i + 5], cf00[i],
+                              cf11[i + 5], cf11[i], cf10[i + 5], cf10[i]);
+    }
+    coeff1->zmm[4] = _SET(0, cf01[4], 0, cf00[4], 0, cf11[4], 0, cf10[4]);
+#else
     for (int i = 0; i < FP51_PACKED_WORDS; i++) {
         const int hi = i + FP51_PACKED_WORDS;
         coeff1->zmm[i] = _SET((hi < FP51_LIMBS ? cf01[hi] : 0), cf01[i],
@@ -833,6 +875,7 @@ static void pack_eval_coeffs_local(vfp2_t coeff8[2], vfp2_t *coeff4,
                               (hi < FP51_LIMBS ? cf11[hi] : 0), cf11[i],
                               (hi < FP51_LIMBS ? cf10[hi] : 0), cf10[i]);
     }
+#endif
 }
 
 static int test_3isog_lower_width_eval_kernels(void)
@@ -899,6 +942,85 @@ static int test_3isog_lower_width_eval_kernels(void)
         return 0;
     }
 
+#if POKE_TEST_LEVEL == 5
+    /* Use raw Montgomery representatives near 2p and coefficients near 4p.
+     * Compare each in-place layout with the scalar formula and check raw bounds. */
+    for (int round = 0; round < 4; round++) {
+        ec_point_t coeff64, expected[4];
+        uint64_t *cf[4] = { kernel_51.X.re, kernel_51.X.im,
+                             kernel_51.Z.re, kernel_51.Z.im };
+        for (int part = 0; part < 4; part++) {
+            memcpy(cf[part], P51_X4, sizeof(fp_vec_t));
+            cf[part][0] -= 1 + round + part;
+        }
+        for (int lane = 0; lane < 4; lane++) {
+            uint64_t *parts[4] = { points[lane].X.re, points[lane].X.im,
+                                  points[lane].Z.re, points[lane].Z.im };
+            for (int part = 0; part < 4; part++) {
+                memcpy(parts[part], P51_X2, sizeof(fp_vec_t));
+                parts[part][0] -= 1 + round + lane + part;
+                if (round == part) memset(parts[part], 0, sizeof(fp_vec_t));
+            }
+        }
+        pack_point_fp4_local(&coeff1_0, &kernel_51);
+        pack_eval_coeffs_local(coeff8, &coeff4, &coeff2, &coeff1, &coeff1_0);
+        ec51to64(&coeff64, &kernel_51); // (X,Z) holds (coeff1,coeff0).
+        for (int lane = 0; lane < 4; lane++) {
+            ec_point_t point;
+            fp2_t u, v, sum, diff;
+            ec51to64(&point, &points[lane]);
+            fp2_add(&u, &point.x, &point.z);
+            fp2_sub(&v, &point.x, &point.z);
+            fp2_mul(&u, &u, &coeff64.z);
+            fp2_mul(&v, &v, &coeff64.x);
+            fp2_add(&sum, &u, &v);
+            fp2_sub(&diff, &v, &u);
+            fp2_sqr(&sum, &sum);
+            fp2_sqr(&diff, &diff);
+            fp2_mul(&expected[lane].x, &point.x, &sum);
+            fp2_mul(&expected[lane].z, &point.z, &diff);
+        }
+        pack_eval8_local(&eval8, points);
+        eval_3_isog_8x1x1x1w(&eval8, coeff8);
+        unpack_eval8_local(oracle, &eval8);
+        pack_eval4_local(&eval4, points);
+        eval_3_isog_4x2x1x1w(&eval4, &coeff4);
+        unpack_eval4_local(got4, &eval4);
+        pack_eval2_local(&eval2, points);
+        eval_3_isog_2x2x2x1w(&eval2, &coeff2);
+        unpack_eval2_local(got2, &eval2);
+        pack_point_fp4_local(&eval1, &points[0]);
+        eval_3_isog_1x2x2x2w(&eval1, &coeff1);
+        unpack_point_fp4_local(&got1, &eval1);
+        for (int layout = 0; layout < 4; layout++) {
+            const ec_point_51t *got = layout == 0 ? oracle : layout == 1 ? got4 : layout == 2 ? got2 : &got1;
+            const int count = layout < 2 ? 4 : layout == 2 ? 2 : 1;
+            for (int lane = 0; lane < count; lane++) {
+                ec_point_t actual;
+                const uint64_t *parts[4] = { got[lane].X.re, got[lane].X.im,
+                                            got[lane].Z.re, got[lane].Z.im };
+                for (int part = 0; part < 4; part++) {
+                    int limb = FP51_LIMBS - 1;
+                    while (limb > 0 && parts[part][limb] == P51_X2[limb]) limb--;
+                    if (parts[part][limb] >= P51_X2[limb]) return 0;
+                    for (limb = 0; limb < FP51_LIMBS; limb++) {
+                        if (parts[part][limb] > FP51_MASK) return 0;
+                    }
+                }
+                ec51to64(&actual, &got[lane]);
+                if (!fp2_is_equal(&actual.x, &expected[lane].x) ||
+                    !fp2_is_equal(&actual.z, &expected[lane].z)) {
+                    printf("FAIL (eval boundary round %d layout %d lane %d)\n", round, layout, lane);
+                    return 0;
+                }
+            }
+        }
+        uint64_t padding[8];
+        memcpy(padding, &eval1.zmm[FP51_PACKED_WORDS - 1], sizeof(padding));
+        if (padding[1] || padding[3] || padding[5] || padding[7]) return 0;
+    }
+
+#endif
     printf("PASS\n");
     return 1;
 }
@@ -1119,7 +1241,11 @@ static int test_xMUL_8x1x1x1w(int round)
     ec_point_51t vec_out[8];
     fp2_vec_t A24plus[8];
     fp2_vec_t C24[8];
+#if POKE_TEST_LEVEL == 1
+    digit_t scalar[8][7];
+#else
     digit_t scalar[8][NWORDS_ORDER];
+#endif
     int pass = 1;
 
     AC_to_A24(&A24, &curve);
@@ -1168,10 +1294,14 @@ static int test_xMUL_8x1x1x1w(int round)
 
 static int test_xMULv3_4x1x2x1w(int round)
 {
+#if POKE_TEST_LEVEL == 1
+    enum { XMULV3_BITS = 64 * 7 };
+#else
     enum {
         XMULV3_BITS = OMEGA_BITS,
         XMULV3_WORDS = (OMEGA_BITS + 63) / 64
     };
+#endif
     printf("  Testing xMULv3_4x1x2x1w vs xMULv3...\n");
 
     uint64_t seed_w = UINT64_C(0x7e11c0d97a42f531) ^ (uint64_t)(round + 1);
@@ -1195,8 +1325,12 @@ static int test_xMULv3_4x1x2x1w(int round)
     ec_point_t scalar_k1[4];
     for (int lane = 0; lane < 4; lane++) {
         const digit_t *lane_scalar = (lane == 0 || lane == 2) ? omega_scalar : omega_inv_scalar;
+#if POKE_TEST_LEVEL == 1
+        xMULv3(&scalar_k[lane], &scalar_k1[lane], &scalar_in[lane], lane_scalar, 7, &curve);
+#else
         xMULv3(&scalar_k[lane], &scalar_k1[lane], &scalar_in[lane],
                lane_scalar, XMULV3_WORDS, &curve);
+#endif
     }
 
     ec_point_51t vec_in[4];
@@ -1239,6 +1373,54 @@ static int test_xMULv3_4x1x2x1w(int round)
             print_point("    vector [s]P", &vec_k64);
             print_point("    scalar [s+1]P", &scalar_k1[lane]);
             print_point("    vector [s+1]P", &vec_k1_64);
+#if POKE_TEST_LEVEL == 5
+        }
+    }
+
+    /* Bits above kbits must not enter either ladder result. */
+    if (round == 0) {
+        const unsigned lengths[] = {0, 1, 63, 64, 65, OMEGA_BITS,
+                                        64 * NWORDS_ORDER, 64 * NWORDS_ORDER + 1};
+        for (unsigned t = 0; t < sizeof(lengths) / sizeof(lengths[0]); t++) {
+            const unsigned bits = lengths[t];
+            digit_t masked[NWORDS_ORDER] = {0};
+            digit_t dirty[NWORDS_ORDER] = {0};
+            if (bits >= 64 * NWORDS_ORDER) {
+                memset(masked, 0xff, sizeof(masked));
+            } else if (bits != 0) {
+                masked[0] = 1;
+            }
+            memcpy(dirty, masked, sizeof(dirty));
+            if (bits < 64 * NWORDS_ORDER) {
+                dirty[bits / 64] |= (digit_t)1 << (bits % 64);
+            }
+            xMULv3_4x1x2x1w(&vec_k[0], &vec_k[1], &vec_k[2], &vec_k[3],
+                            &vec_k1[0], &vec_k1[1], &vec_k1[2], &vec_k1[3],
+                            &vec_in[0], &vec_in[1], &vec_in[2], &vec_in[3],
+                            dirty, dirty, bits, &A24_51, &A24_51, &C24_51, &C24_51);
+            for (int lane = 0; lane < 4; lane++) {
+                ec_point_t got, next;
+                xMULv3(&scalar_k[lane], &scalar_k1[lane], &scalar_in[lane],
+                       masked, NWORDS_ORDER, &curve);
+                ec51to64(&got, &vec_k[lane]);
+                ec51to64(&next, &vec_k1[lane]);
+                if (!cmp_point(&scalar_k[lane], &got) ||
+                    !cmp_point(&scalar_k1[lane], &next)) {
+                    printf("    kbits=%u lane=%d ignored-tail: FAIL\n", bits, lane);
+                    pass = 0;
+                }
+            }
+            memcpy(vec_k, vec_in, sizeof(vec_k));
+            xMUL_4x1x2x1w(&vec_k[0], &vec_k[1], &vec_k[2], &vec_k[3],
+        (const digit_t *const[]){dirty, dirty, dirty, dirty}, bits,
+        (const fp2_vec_t *const[]){&A24_51, &A24_51, &A24_51, &A24_51},
+        (const fp2_vec_t *const[]){&C24_51, &C24_51, &C24_51, &C24_51});
+            for (int lane = 0; lane < 4; lane++) {
+                ec_point_t got;
+                ec51to64(&got, &vec_k[lane]);
+                if (!cmp_point(&scalar_k[lane], &got)) pass = 0;
+            }
+#endif
         }
     }
 
@@ -1551,6 +1733,93 @@ static int test_vxadd_2x(int round)
 }
 
 // ============================================================================
+#if POKE_TEST_LEVEL == 1
+// Test 3b: 4x2x1x1w xADD/xDBL kernels vs scalar formulas
+// ============================================================================
+
+static int test_xadd_4x2x1x1w(int round)
+{
+    ec_point_t scalar[4], input_p[4], input_q[4], input_d[4], vector[4];
+    const ec_point_t AC = { CURVE_E0.A, CURVE_E0.C };
+    ec_point_51t p51[4], q51[4], d51[4], r51[4];
+    vfp2_t p, q, d, r;
+    int pass = 1;
+
+    (void)round;
+    input_p[0] = BASIS_EVEN.P; input_q[0] = BASIS_EVEN.Q; input_d[0] = BASIS_EVEN.PmQ;
+    input_p[1] = BASIS_C.P;    input_q[1] = BASIS_C.Q;    input_d[1] = BASIS_C.PmQ;
+    xDBL(&input_p[2], &BASIS_EVEN.P, &AC);
+    xDBL(&input_q[2], &BASIS_EVEN.Q, &AC);
+    xDBL(&input_d[2], &BASIS_EVEN.PmQ, &AC);
+    xDBL(&input_p[3], &BASIS_C.P, &AC);
+    xDBL(&input_q[3], &BASIS_C.Q, &AC);
+    xDBL(&input_d[3], &BASIS_C.PmQ, &AC);
+
+    for (int i = 0; i < 4; i++) {
+        xADD(&scalar[i], &input_p[i], &input_q[i], &input_d[i]);
+        ec64to51(&p51[i], &input_p[i]);
+        ec64to51(&q51[i], &input_q[i]);
+        ec64to51(&d51[i], &input_d[i]);
+    }
+    pack_eval4_local(&p, p51);
+    pack_eval4_local(&q, q51);
+    pack_eval4_local(&d, d51);
+    xADD_4x2x1x1w(&r, &p, &q, &d);
+    unpack_eval4_local(r51, &r);
+
+    for (int i = 0; i < 4; i++) {
+        ec51to64(&vector[i], &r51[i]);
+        if (!cmp_point(&scalar[i], &vector[i])) {
+            printf("FAIL (xADD lane %d mismatch)\n", i);
+            pass = 0;
+        }
+    }
+    if (pass) {
+        printf("  Testing xADD_4x2x1x1w vs xADD... PASS\n");
+    }
+    return pass;
+}
+
+static int test_xdbl_4x2x1x1w(int round)
+{
+    ec_point_t scalar[4], input[4], vector[4], A24;
+    const ec_point_t AC = { CURVE_E0.A, CURVE_E0.C };
+    ec_point_51t p51[4], q51[4], A24_51[4];
+    vfp2_t p, q, A24plus_C24;
+    int pass = 1;
+
+    (void)round;
+    input[0] = BASIS_EVEN.P;
+    input[1] = BASIS_EVEN.Q;
+    input[2] = BASIS_C.P;
+    input[3] = BASIS_C.Q;
+    AC_to_A24(&A24, &CURVE_E0); // A24 = (A+2C : 4C)
+
+    for (int i = 0; i < 4; i++) {
+        xDBL(&scalar[i], &input[i], &AC);
+        ec64to51(&p51[i], &input[i]);
+        ec64to51(&A24_51[i], &A24);
+    }
+    pack_eval4_local(&p, p51);
+    pack_eval4_local(&A24plus_C24, A24_51);
+    xDBL_4x2x1x1w(&q, &p, &A24plus_C24);
+    unpack_eval4_local(q51, &q);
+
+    for (int i = 0; i < 4; i++) {
+        ec51to64(&vector[i], &q51[i]);
+        if (!cmp_point(&scalar[i], &vector[i])) {
+            printf("FAIL (xDBL lane %d mismatch)\n", i);
+            pass = 0;
+        }
+    }
+    if (pass) {
+        printf("  Testing xDBL_4x2x1x1w vs xDBL... PASS\n");
+    }
+    return pass;
+}
+
+// ============================================================================
+#endif
 // Test 4: ladder3pt_2x4x1x1w vs ec_ladder3pt
 // ============================================================================
 
@@ -1642,7 +1911,11 @@ static int test_biscalar_8x(int round)
     AC_to_A24(&A24_1, &curve1);
     AC_to_A24(&A24_2, &curve2);
 
+#if POKE_TEST_LEVEL == 1
+    digit_t k[8][7], l[8][7];
+#else
     digit_t k[8][NWORDS_ORDER], l[8][NWORDS_ORDER];
+#endif
     for (int i = 0; i < 8; i++) {
         uint64_t seed_k = UINT64_C(0x31a6e592f7c84bbd) ^ (uint64_t)((round + 1) * 19 + i);
         uint64_t seed_l = UINT64_C(0x4f9183ac62de10e7) ^ (uint64_t)((round + 1) * 23 + i);
@@ -1665,10 +1938,25 @@ static int test_biscalar_8x(int round)
     // === Scalar version ===
     ec_point_t scalar_R[8];
     for (int i = 0; i < 4; i++) {
+#if POKE_TEST_LEVEL == 5
+        if (!xDBLMUL_bounded(&scalar_R[i], &P[i], (digit_t *)k[i], &Q[i],
+                             (digit_t *)l[i], &PmQ[i], &curve1, POWER_OF_2)) {
+            printf("FAIL (scalar oracle rejected R[%d])\n", i);
+            return 0;
+        }
+    }
+    for (int i = 4; i < 8; i++) {
+        if (!xDBLMUL_bounded(&scalar_R[i], &P[i], (digit_t *)k[i], &Q[i],
+                             (digit_t *)l[i], &PmQ[i], &curve2, POWER_OF_2)) {
+            printf("FAIL (scalar oracle rejected R[%d])\n", i);
+            return 0;
+        }
+#else
         xDBLMUL(&scalar_R[i], &P[i], (digit_t *)k[i], &Q[i], (digit_t *)l[i], &PmQ[i], &curve1);
     }
     for (int i = 4; i < 8; i++) {
         xDBLMUL(&scalar_R[i], &P[i], (digit_t *)k[i], &Q[i], (digit_t *)l[i], &PmQ[i], &curve2);
+#endif
     }
 
     // === Vector version ===
@@ -1827,6 +2115,59 @@ test_e0_doubling(void)
         P.Z.re.limb[i] = _SET(in[7].Z.re[i], in[6].Z.re[i], in[5].Z.re[i], in[4].Z.re[i], in[3].Z.re[i], in[2].Z.re[i], in[1].Z.re[i], in[0].Z.re[i]);
         P.Z.im.limb[i] = _SET(in[7].Z.im[i], in[6].Z.im[i], in[5].Z.im[i], in[4].Z.im[i], in[3].Z.im[i], in[2].Z.im[i], in[1].Z.im[i], in[0].Z.im[i]);
     }
+#if POKE_TEST_LEVEL == 5
+    vfp2_t A24plus, C24;
+    ec_point_51t constants;
+    ec_point_t a24;
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        constants.X.re[i] = P51_X2[i]; constants.X.im[i] = P51_X2[i];
+        constants.Z.re[i] = P51_X2[i]; constants.Z.im[i] = P51_X2[i];
+    }
+    constants.X.re[0] -= 1; constants.X.im[0] -= 2;
+    constants.Z.re[0] -= 3; constants.Z.im[0] -= 4;
+    for (int i = 0; i < FP51_LIMBS; i++) {
+        A24plus.re.limb[i] = VSET1(constants.X.re[i]);
+        A24plus.im.limb[i] = VSET1(constants.X.im[i]);
+        C24.re.limb[i] = VSET1(constants.Z.re[i]);
+        C24.im.limb[i] = VSET1(constants.Z.im[i]);
+    }
+    ec51to64(&a24, &constants);
+    for (int operation = 0; operation < 2; operation++) {
+        alias = P;
+        if (operation) {
+            xDBL_8x1x1x1w(&P, &Q, &A24plus, &C24);
+            xDBL_8x1x1x1w(&alias, &alias, &A24plus, &C24);
+        } else {
+            xDBL_E0_8x1x1x1w(&P, &Q);
+            xDBL_E0_8x1x1x1w(&alias, &alias);
+        }
+        if (memcmp(&Q, &alias, sizeof(Q)) != 0) return 0;
+        for (int lane = 0; lane < 8; lane++) {
+            get_channel_8x1w(out.X.re, &Q.X.re, lane);
+            get_channel_8x1w(out.X.im, &Q.X.im, lane);
+            get_channel_8x1w(out.Z.re, &Q.Z.re, lane);
+            get_channel_8x1w(out.Z.im, &Q.Z.im, lane);
+            const uint64_t *coord[4] = { out.X.re, out.X.im, out.Z.re, out.Z.im };
+            for (int j = 0; j < 4; j++) {
+                int i = FP51_LIMBS - 1;
+                while (i > 0 && coord[j][i] == P51_X2[i]) i--;
+                if (coord[j][i] >= P51_X2[i]) return 0;
+                for (i = 0; i < FP51_LIMBS - 1; i++) {
+                    if (coord[j][i] >> 51) return 0;
+                }
+            }
+            ec51to64(&scalar, &in[lane]);
+            if (operation) xDBL_A24(&expected, &scalar, &a24);
+            else xDBL(&expected, &scalar, &AC);
+            ec51to64(&actual, &out);
+            if (!cmp_point(&expected, &actual)) {
+                printf("FAIL doubling operation %d lane %d\n", operation, lane);
+                return 0;
+            }
+        }
+    }
+    printf("E0/generic doubling, boundary representatives and aliasing: PASS\n");
+#else
     alias = P;
     xDBL_E0_8x1x1x1w(&P, &Q);
     xDBL_E0_8x1x1x1w(&alias, &alias);
@@ -1854,6 +2195,7 @@ test_e0_doubling(void)
         }
     }
     printf("E0 doubling, boundary representatives and aliasing: PASS\n");
+#endif
     return 1;
 }
 
@@ -1879,7 +2221,11 @@ int main(int argc, char *argv[])
     printf("\n");
 
     int all_pass = test_e0_doubling() && test_biscalar_curves() && conv_pass && pack_pass && strategy_pass && eval_width_pass;
+#if POKE_TEST_LEVEL == 1
+    int test_results[9] = {0};
+#else
     int test_results[7] = {0};
+#endif
 
     for (int round = 0; round < loops; round++) {
         printf("--- Round %d/%d ---\n", round + 1, loops);
@@ -1891,6 +2237,10 @@ int main(int argc, char *argv[])
         if (test_lift_point_from_y_and_next_4x2x1w(round)) test_results[4]++;
         if (test_recover_y_from_p_and_pmQ_2x4x1w(round)) test_results[5]++;
         if (test_3isog(round)) test_results[6]++;
+#if POKE_TEST_LEVEL == 1
+        if (test_xadd_4x2x1x1w(round)) test_results[7]++;
+        if (test_xdbl_4x2x1x1w(round)) test_results[8]++;
+#endif
 
         printf("\n");
     }
@@ -1905,9 +2255,17 @@ int main(int argc, char *argv[])
     printf("  lift_point_from_y_and_next_4x2x1w: %d/%d passed\n", test_results[4], loops);
     printf("  recover_y_from_p_and_pmQ_2x4x1w: %d/%d passed\n", test_results[5], loops);
     printf("  vec_3isog:           %d/%d passed\n", test_results[6], loops);
+#if POKE_TEST_LEVEL == 1
+    printf("  xADD_4x2x1x1w:       %d/%d passed\n", test_results[7], loops);
+    printf("  xDBL_4x2x1x1w:       %d/%d passed\n", test_results[8], loops);
+    printf("============================================================\n");
+
+    for (int i = 0; i < 9; i++) {
+#else
     printf("============================================================\n");
 
     for (int i = 0; i < 7; i++) {
+#endif
         if (test_results[i] != loops) {
             all_pass = 0;
             break;
@@ -2385,6 +2743,105 @@ check_ladder_points(const char *label,
     return projective_ok && exact_ok;
 }
 
+#if POKE_TEST_LEVEL == 1
+/* Zero-length, both swaps, word crossing and lazy representatives share the
+ * same exact QQ*4 reference. Check raw output before scalar conversion. */
+static int
+cubical_range_cases(cubical_ladder2x_fn ladder)
+{
+    ec_curve_t curve = CURVE_E0;
+    ec_point_t P = BASIS_THREE.P, Q = BASIS_THREE.Q, PQ = BASIS_THREE.PmQ;
+    fp2_t ixP, ixQ, ixPQ;
+    const int bits[8] = { 0, 1, 1, 2, 2, 65, 65, THREEpF_bitlen };
+
+    ec_curve_normalize_A24(&curve);
+    to_cubical_odd_i(&P, &Q, &PQ, &ixP, &ixQ, &ixPQ);
+    for (int test = 0; test < 8; test++) {
+        digit_t m[NWORDS_ORDER] = { 0 };
+        ec_point_t expected[4];
+        if (test == 2) m[0] = 1;
+        if (test == 3) m[0] = 2;
+        if (test == 4) m[0] = 3;
+        if (test == 5) { m[0] = UINT64_MAX; m[1] = 1; }
+        if (test == 6) { m[0] = UINT64_C(0xaaaaaaaaaaaaaaaa); m[1] = 1; }
+        if (test == 7) memcpy(m, THREEpF, sizeof(m));
+        biext_ladder_qq4_reference(m, bits[test], &expected[0], &expected[1],
+                                    &P, &Q, &PQ, &ixP, &ixQ, &ixPQ, &curve.A24);
+        biext_ladder_qq4_reference(m, bits[test], &expected[2], &expected[3],
+                                    &Q, &P, &PQ, &ixQ, &ixP, &ixPQ, &curve.A24);
+        for (int lift = 0; lift < 2; lift++) {
+            ec_point_51t input[3];
+            fp2_vec_t inverse[3], coefficient;
+            ec64to51(&input[0], &P);
+            ec64to51(&input[1], &Q);
+            ec64to51(&input[2], &PQ);
+            fp2_64to51_local(&inverse[0], &ixP);
+            fp2_64to51_local(&inverse[1], &ixQ);
+            fp2_64to51_local(&inverse[2], &ixPQ);
+            fp2_64to51_local(&coefficient, &curve.A);
+            fp2_vec_t *parts[10] = { &input[0].X, &input[0].Z, &input[1].X, &input[1].Z,
+                                &input[2].X, &input[2].Z, &inverse[0], &inverse[1],
+                                &inverse[2], &coefficient };
+            for (int part = 0; part < 10; part++) {
+                fp2_vec_normalize(parts[part]);
+                if (lift) {
+                    uint64_t *words[2] = { parts[part]->re, parts[part]->im };
+                    for (int component = 0; component < 2; component++) {
+                        uint64_t carry = 0;
+                        for (int limb = 0; limb < FP51_LIMBS; limb++) {
+                            const uint64_t sum = words[component][limb] + P51[limb] + carry;
+                            words[component][limb] = sum & FP51_MASK;
+                            carry = sum >> FP51_RADIX;
+                        }
+                    }
+                }
+            }
+            for (int alias = 0; alias < 2; alias++) {
+                ec_point_51t points[3] = { input[0], input[1], input[2] }, output[4];
+                if (alias) {
+                    ladder(&points[0], &output[1], &points[1], &output[3],
+                           &points[0], &points[1], &points[2], &inverse[0], &inverse[1],
+                           &inverse[2], &coefficient, m, (size_t)bits[test]);
+                    output[0] = points[0]; output[2] = points[1];
+                } else {
+                    ladder(&output[0], &output[1], &output[2], &output[3],
+                           &points[0], &points[1], &points[2], &inverse[0], &inverse[1],
+                           &inverse[2], &coefficient, m, (size_t)bits[test]);
+                }
+                for (int point = 0; point < 4; point++) {
+                    const uint64_t *coordinates[4] = { output[point].X.re, output[point].X.im,
+                                                       output[point].Z.re, output[point].Z.im };
+                    for (int component = 0; component < 4; component++) {
+                        const uint64_t *a = coordinates[component];
+                        for (int limb = 0; limb < FP51_LIMBS; limb++) {
+                            if (a[limb] > FP51_MASK) {
+                                printf("cubical uncarried test=%d lift=%d alias=%d point=%d\n",
+                                       test, lift, alias, point);
+                                return 0;
+                            }
+                        }
+                        int limb = FP51_LIMBS - 1;
+                        while (limb > 0 && a[limb] == P51_X2[limb]) limb--;
+                        if (a[limb] >= P51_X2[limb]) {
+                            printf("cubical output >=2p test=%d lift=%d alias=%d point=%d\n",
+                                   test, lift, alias, point);
+                            return 0;
+                        }
+                    }
+                    ec_point_t actual;
+                    ec51to64(&actual, &output[point]);
+                    if (!xz_exact_equal(&actual, &expected[point])) {
+                        printf("cubical exact mismatch test=%d lift=%d alias=%d point=%d\n",
+                               test, lift, alias, point);
+                        return 0;
+                    }
+                }
+            }
+        }
+    }
+    return 1;
+}
+
 static int
 direct_ladder_boundaries(void)
 {
@@ -2469,6 +2926,100 @@ direct_ladder_boundaries(void)
 
 static int
 run_weil_case(const char *label, cubical_ladder2x_fn ladder, int qq4_reference, int use_a24)
+#elif POKE_TEST_LEVEL == 5
+static int
+run_weil_case(const char *label,
+              cubical_ladder2x_fn ladder,
+              int qq4_reference,
+              int use_a24,
+              const digit_t *m,
+              int mbitlen)
+#else
+static int
+direct_ladder_boundaries(void)
+{
+    ec_curve_t curve = CURVE_E0;
+    ec_point_t P = BASIS_THREE.P, Q = BASIS_THREE.Q, PQ = BASIS_THREE.PmQ;
+    ec_point_t expected[4];
+    fp2_t ix[3];
+    ec_point_51t base[3];
+    fp2_vec_t constants[4];
+    const digit_t values[] = { 0, 1, 2, 3, 0xa5, 0x100 };
+    const unsigned bits[] = { 0, 1, 2, 2, 8, 9 };
+
+    ec_curve_normalize_A24(&curve);
+    to_cubical_odd_i(&P, &Q, &PQ, &ix[0], &ix[1], &ix[2]);
+    ec64to51(&base[0], &P); ec64to51(&base[1], &Q); ec64to51(&base[2], &PQ);
+    for (int i = 0; i < 3; i++) fp2_64to51_local(&constants[i], &ix[i]);
+    fp2_64to51_local(&constants[3], &curve.A24.x);
+
+    for (unsigned c = 0; c < sizeof(bits) / sizeof(bits[0]); c++) {
+        digit_t scalar[NWORDS_ORDER] = { 0 };
+        scalar[0] = values[c];
+        biext_ladder(scalar, bits[c], &expected[0], &expected[1],
+                     &P, &Q, &PQ, &ix[0], &ix[1], &ix[2], &curve.A24);
+        biext_ladder(scalar, bits[c], &expected[2], &expected[3],
+                     &Q, &P, &PQ, &ix[1], &ix[0], &ix[2], &curve.A24);
+        for (int rep = 0; rep < 2; rep++) {
+            for (int alias = -1; alias < 12; alias++) {
+                ec_point_51t input[3], output[4];
+                fp2_vec_t k[4];
+                ec_point_51t *out[4] = { &output[0], &output[1], &output[2], &output[3] };
+                memcpy(input, base, sizeof(input));
+                memcpy(k, constants, sizeof(k));
+                if (rep) {
+                    for (int i = 0; i < 5; i++) {
+                        uint64_t *part[4];
+                        if (i < 3) {
+                            part[0] = input[i].X.re; part[1] = input[i].X.im;
+                            part[2] = input[i].Z.re; part[3] = input[i].Z.im;
+                        } else {
+                            part[0] = k[2 * (i - 3)].re; part[1] = k[2 * (i - 3)].im;
+                            part[2] = k[2 * (i - 3) + 1].re; part[3] = k[2 * (i - 3) + 1].im;
+                        }
+                        for (int j = 0; j < 4; j++) {
+                            uint64_t carry = 0;
+                            for (int limb = 0; limb < FP51_LIMBS; limb++) {
+                                const uint64_t value = part[j][limb] + P51[limb] + carry;
+                                part[j][limb] = value & FP51_MASK;
+                                carry = value >> FP51_RADIX;
+                            }
+                        }
+                    }
+                }
+                if (alias >= 0) out[alias / 3] = &input[alias % 3];
+                ladder2x_direct_2x1x4x1w(out[0], out[1], out[2], out[3],
+                                         &input[0], &input[1], &input[2],
+                                         &k[0], &k[1], &k[2], &k[3], scalar, bits[c]);
+                for (int i = 0; i < 4; i++) {
+                    ec_point_t actual;
+                    const uint64_t *part[4] = { out[i]->X.re, out[i]->X.im,
+                                               out[i]->Z.re, out[i]->Z.im };
+                    for (int j = 0; j < 4; j++) {
+                        int limb = FP51_LIMBS - 1;
+                        while (limb > 0 && part[j][limb] == P51_X2[limb]) limb--;
+                        if (part[j][limb] >= P51_X2[limb]) return 0;
+                        for (limb = 0; limb < FP51_LIMBS; limb++) {
+                            if (part[j][limb] > FP51_MASK) return 0;
+                        }
+                    }
+                    ec51to64(&actual, out[i]);
+                    if (!xz_exact_equal(&actual, &expected[i])) {
+                        printf("direct ladder boundary failure bits=%u rep=%d alias=%d out=%d\n",
+                               bits[c], rep, alias, i);
+                        return 0;
+                    }
+                }
+            }
+        }
+    }
+    printf("Direct 2x ladder ranges, zero-bit output and aliases: PASS\n");
+    return 1;
+}
+
+static int
+run_weil_case(const char *label, cubical_ladder2x_fn ladder, int qq4_reference, int use_a24)
+#endif
 {
     ec_curve_t curve = CURVE_E0;
     ec_point_t ref_P = BASIS_THREE.P;
@@ -2499,17 +3050,27 @@ run_weil_case(const char *label, cubical_ladder2x_fn ladder, int qq4_reference, 
     fp2_vec_t A51;
 
     ec_curve_normalize_A24(&curve);
+#if POKE_TEST_LEVEL == 1 || POKE_TEST_LEVEL == 3
     weil_odd(&expected, THREEpF, THREEpF_bitlen, &ref_P, &ref_Q, &ref_PQ, &curve.A24);
+#endif
 
     to_cubical_odd_i(&P, &Q, &PQ, &ixP, &ixQ, &ixPQ);
     if (qq4_reference) {
         // The internally reordered 2x vector cladders keep cubical DBL outputs
         // in the QQx4 representative used by their pairing path.
+#if POKE_TEST_LEVEL == 5
+        biext_ladder_qq4_reference(m, mbitlen, &ref_QnP, &ref_nP, &P, &Q, &PQ, &ixP, &ixQ, &ixPQ, &curve.A24);
+        biext_ladder_qq4_reference(m, mbitlen, &ref_PnQ, &ref_nQ, &Q, &P, &PQ, &ixQ, &ixP, &ixPQ, &curve.A24);
+    } else {
+        biext_ladder(m, mbitlen, &ref_QnP, &ref_nP, &P, &Q, &PQ, &ixP, &ixQ, &ixPQ, &curve.A24);
+        biext_ladder(m, mbitlen, &ref_PnQ, &ref_nQ, &Q, &P, &PQ, &ixQ, &ixP, &ixPQ, &curve.A24);
+#else
         biext_ladder_qq4_reference(THREEpF, THREEpF_bitlen, &ref_QnP, &ref_nP, &P, &Q, &PQ, &ixP, &ixQ, &ixPQ, &curve.A24);
         biext_ladder_qq4_reference(THREEpF, THREEpF_bitlen, &ref_PnQ, &ref_nQ, &Q, &P, &PQ, &ixQ, &ixP, &ixPQ, &curve.A24);
     } else {
         biext_ladder(THREEpF, THREEpF_bitlen, &ref_QnP, &ref_nP, &P, &Q, &PQ, &ixP, &ixQ, &ixPQ, &curve.A24);
         biext_ladder(THREEpF, THREEpF_bitlen, &ref_PnQ, &ref_nQ, &Q, &P, &PQ, &ixQ, &ixP, &ixPQ, &curve.A24);
+#endif
     }
 
     ec64to51(&P51, &P);
@@ -2531,12 +3092,42 @@ run_weil_case(const char *label, cubical_ladder2x_fn ladder, int qq4_reference, 
            &ixQ51,
            &ixPQ51,
            &A51,
+#if POKE_TEST_LEVEL == 1
+           THREEpF,
+           THREEpF_bitlen);
+
+    weil_from_ladder_outputs(&actual, &QnP51, &nP51, &PnQ51, &nQ51, &P, &Q);
+    int points_ok = check_ladder_points(label,
+                                        &QnP51,
+                                        &nP51,
+                                        &PnQ51,
+                                        &nQ51,
+                                        &ref_QnP,
+                                        &ref_nP,
+                                        &ref_PnQ,
+                                        &ref_nQ);
+#elif POKE_TEST_LEVEL == 5
+           m,
+           (size_t)mbitlen);
+
+    int points_ok = check_ladder_points(label, &QnP51, &nP51, &PnQ51, &nQ51,
+                                        &ref_QnP, &ref_nP, &ref_PnQ, &ref_nQ);
+
+    // The m=1,2,3 cases exercise the ladder, not a pairing on this 3^f basis.
+    // ratio() requires [m]P=[m]Q=0; only the full-order cases satisfy that.
+    if (mbitlen <= 2) {
+        return points_ok;
+    }
+    weil_odd(&expected, m, mbitlen, &ref_P, &ref_Q, &ref_PQ, &curve.A24);
+    weil_from_ladder_outputs(&actual, &QnP51, &nP51, &PnQ51, &nQ51, &P, &Q);
+#else
            THREEpF,
            THREEpF_bitlen);
 
     weil_from_ladder_outputs(&actual, &QnP51, &nP51, &PnQ51, &nQ51, &P, &Q);
     int points_ok = check_ladder_points(label, &QnP51, &nP51, &PnQ51, &nQ51,
                                         &ref_QnP, &ref_nP, &ref_PnQ, &ref_nQ);
+#endif
 
     if (points_ok && fp2_is_equal(&actual, &expected)) {
         printf("%s result=PASS\n", label);
@@ -2550,11 +3141,33 @@ run_weil_case(const char *label, cubical_ladder2x_fn ladder, int qq4_reference, 
 int
 main(void)
 {
+#if POKE_TEST_LEVEL == 1
+    int ok = 1;
+
+    ok &= cubical_range_cases(cubical_ladder2x4x1x1w);
+    ok &= cubical_range_cases(cubical_ladder2x_mixed_2x4x1x1w);
+    ok &= run_weil_case("cubical_ladder2x_weil_odd", cubical_ladder2x4x1x1w, 1, 0);
+    ok &= run_weil_case("cubical_ladder2x_mixed_weil_odd", cubical_ladder2x_mixed_2x4x1x1w, 1, 0);
+    ok &= run_weil_case("ladder2x_direct_2x1x4x1w_weil_odd", ladder2x_direct_2x1x4x1w, 0, 1);
+    ok &= direct_ladder_boundaries();
+#elif POKE_TEST_LEVEL == 5
+    const digit_t one[NWORDS_ORDER] = { 1 };
+    const digit_t two[NWORDS_ORDER] = { 2 };
+    const digit_t three[NWORDS_ORDER] = { 3 };
+    int ok = 1;
+
+    ok &= run_weil_case("cubical_ladder2x_weil_odd_m1", cubical_ladder2x4x1x1w, 1, 0, one, 1);
+    ok &= run_weil_case("cubical_ladder2x_weil_odd_m2", cubical_ladder2x4x1x1w, 1, 0, two, 2);
+    ok &= run_weil_case("cubical_ladder2x_weil_odd_m3", cubical_ladder2x4x1x1w, 1, 0, three, 2);
+    ok &= run_weil_case("cubical_ladder2x_weil_odd", cubical_ladder2x4x1x1w, 1, 0, THREEpF, THREEpF_bitlen);
+    ok &= run_weil_case("ladder2x_direct_2x1x4x1w_weil_odd", ladder2x_direct_2x1x4x1w, 0, 1, THREEpF, THREEpF_bitlen);
+#else
     int ok = 1;
 
     ok &= run_weil_case("cubical_ladder2x_weil_odd", cubical_ladder2x4x1x1w, 1, 0);
     ok &= run_weil_case("ladder2x_direct_2x1x4x1w_weil_odd", ladder2x_direct_2x1x4x1w, 0, 1);
     ok &= direct_ladder_boundaries();
+#endif
 
     return ok ? 0 : 1;
 }
@@ -2619,9 +3232,15 @@ xz_projective_equal(const ec_point_t *a, const ec_point_t *b)
 }
 
 static void
+#if POKE_TEST_LEVEL == 5
+prepare_lane(ec_point_51t *Pv,
+             ec_point_51t *Qv,
+             ec_point_51t *PQv,
+#else
 prepare_lane(ec_point_51t *P51,
              ec_point_51t *Q51,
              ec_point_51t *PQ51,
+#endif
              fp2_vec_t *ixP51,
              fp2_vec_t *ixQ51,
              fp2_vec_t *ixPQ51,
@@ -2644,13 +3263,37 @@ prepare_lane(ec_point_51t *P51,
     to_cubical_odd_i(&P, &Q, &PQ, &ixP, &ixQ, &ixPQ);
     biext_ladder(n, n_bitlen, ref_QnP, ref_nP, &P, &Q, &PQ, &ixP, &ixQ, &ixPQ, A24);
 
+#if POKE_TEST_LEVEL == 5
+    ec64to51(Pv, &P);
+    ec64to51(Qv, &Q);
+    ec64to51(PQv, &PQ);
+#else
     ec64to51(P51, &P);
     ec64to51(Q51, &Q);
     ec64to51(PQ51, &PQ);
+#endif
     fp2_64to51_local(ixP51, &ixP);
     fp2_64to51_local(ixQ51, &ixQ);
     fp2_64to51_local(ixPQ51, &ixPQ);
     fp2_64to51_local(A2451, &A24->x);
+#if POKE_TEST_LEVEL == 5
+    /* Alternate canonical and +p representatives across physical lanes. */
+    if (swap) {
+        uint64_t *part[] = { Pv->X.re, Pv->X.im, Pv->Z.re, Pv->Z.im,
+                             Qv->X.re, Qv->X.im, Qv->Z.re, Qv->Z.im,
+                             PQv->X.re, PQv->X.im, PQv->Z.re, PQv->Z.im,
+                             ixP51->re, ixP51->im, ixQ51->re, ixQ51->im,
+                             ixPQ51->re, ixPQ51->im, A2451->re, A2451->im };
+        for (unsigned j = 0; j < sizeof(part) / sizeof(part[0]); j++) {
+            uint64_t carry = 0;
+            for (int limb = 0; limb < FP51_LIMBS; limb++) {
+                const uint64_t value = part[j][limb] + P51[limb] + carry;
+                part[j][limb] = value & FP51_MASK;
+                carry = value >> FP51_RADIX;
+            }
+        }
+    }
+#endif
 }
 
 static int
@@ -2660,6 +3303,18 @@ check_lane(int lane, const ec_point_51t *QnP51, const ec_point_51t *nP51, const 
     ec_point_t nP;
     int ok;
 
+#if POKE_TEST_LEVEL == 5
+    const uint64_t *part[] = { QnP51->X.re, QnP51->X.im, QnP51->Z.re, QnP51->Z.im,
+                               nP51->X.re, nP51->X.im, nP51->Z.re, nP51->Z.im };
+    for (unsigned j = 0; j < sizeof(part) / sizeof(part[0]); j++) {
+        int limb = FP51_LIMBS - 1;
+        while (limb > 0 && part[j][limb] == P51_X2[limb]) limb--;
+        if (part[j][limb] >= P51_X2[limb]) return 0;
+        for (limb = 0; limb < FP51_LIMBS; limb++) {
+            if (part[j][limb] > FP51_MASK) return 0;
+        }
+    }
+#endif
     ec51to64(&QnP, QnP51);
     ec51to64(&nP, nP51);
     ok = xz_projective_equal(&QnP, ref_QnP) && xz_projective_equal(&nP, ref_nP);
@@ -2801,6 +3456,12 @@ run_cladder4x_case(const ec_basis_t *basis, const digit_t *n, int n_bitlen)
     for (int i = 0; i < 4; i++) {
         ok &= check_lane(i, &QnP[i], &nP[i], &ref_QnP[i], &ref_nP[i]);
     }
+#if POKE_TEST_LEVEL == 5
+    cladder_4x1x2x1w(P, Q, P, Q, PQ, ixP, ixQ, ixPQ, A24, n, n_bitlen);
+    for (int i = 0; i < 4; i++) {
+        ok &= check_lane(i, &P[i], &Q[i], &ref_QnP[i], &ref_nP[i]);
+    }
+#endif
 
     return ok;
 }
@@ -2847,11 +3508,25 @@ main(void)
         ok &= check_lane(i, &QnP[i], &nP[i], &ref_QnP[i], &ref_nP[i]);
     }
 
+#if POKE_TEST_LEVEL == 5
+    ladder_8x1x1x1w(P, Q, P, Q, PQ, ixP, ixQ, ixPQ, A24, THREEpF, THREEpF_bitlen);
+    for (int i = 0; i < 8; i++) {
+        ok &= check_lane(i, &P[i], &Q[i], &ref_QnP[i], &ref_nP[i]);
+    }
+
+    ok &= run_weil_ratio_case("THREEpF", &BASIS_THREE, THREEpF, THREEpF_bitlen);
+    ok &= run_weil_ratio_case("FIVEpF", &BASIS_C, FIVEpF, FIVEpF_bitlen);
+    // BASIS_CHALLENGE is 2-power torsion. Remove the 547 cofactor from the
+    // odd basis to obtain the 3^f*5^g torsion required by this pairing case.
+    ec_basis_t basis35;
+    const digit_t cofactor[NWORDS_ORDER] = { 547 };
+#else
     ok &= run_weil_ratio_case("THREEpF", &BASIS_THREE, THREEpF, THREEpF_bitlen);
     ok &= run_weil_ratio_case("FIVEpF", &BASIS_C, FIVEpF, FIVEpF_bitlen);
     // The 3^f*5^g pairing requires odd torsion; BASIS_CHALLENGE is 2-power torsion.
     ec_basis_t basis35;
     const digit_t cofactor[NWORDS_ORDER] = { p_cofactor_for_235fgh[0] };
+#endif
     ec_mul(&basis35.P, &curve, cofactor, &BASIS_ODD_PLUS.P);
     ec_mul(&basis35.Q, &curve, cofactor, &BASIS_ODD_PLUS.Q);
     ec_mul(&basis35.PmQ, &curve, cofactor, &BASIS_ODD_PLUS.PmQ);
@@ -2896,8 +3571,10 @@ main(void)
 #define run_direct_pow_chains_4x_case dlog_run_direct_pow_chains_4x_case
 #define run_is_one_mask_4x_case dlog_run_is_one_mask_4x_case
 #define run_pairing_51_case dlog_run_pairing_51_case
+#if POKE_TEST_LEVEL == 1 || POKE_TEST_LEVEL == 3
 #define run_tate_51_case dlog_run_tate_51_case
 #define tate_coordinates_match dlog_tate_coordinates_match
+#endif
 #define run_root_inverse_case dlog_run_root_inverse_case
 #define scalar_mod_sub dlog_scalar_mod_sub
 #define scalars_equal dlog_scalars_equal
@@ -3069,7 +3746,11 @@ fp2_mul_red_4x_local(fp8_t *r, const fp8_t *a, const fp8_t *b)
 static void
 fp2_sqr_red_4x_local(fp8_t *r, const fp8_t *a)
 {
+#if POKE_TEST_LEVEL == 5
+    fp2_sqr2p_4x2x1w(r, a);
+#else
     fp2_sqr_4x2x1w(r, a);
+#endif
     fp_condsub_8x1w(r, r, P51);
 }
 
@@ -3585,6 +4266,7 @@ run_pairing_51_case(const char *label,
     return 1;
 }
 
+#if POKE_TEST_LEVEL == 1 || POKE_TEST_LEVEL == 3
 static int
 tate_coordinates_match(const digit_t *p1,
                        const digit_t *q1,
@@ -3698,6 +4380,7 @@ run_tate_51_case(const char *label,
     return 1;
 }
 
+#endif
 int
 main(void)
 {
@@ -3709,10 +4392,17 @@ main(void)
     ok &= run_direct_5e_4x_case();
     ok &= run_direct_35_4x_case();
     ok &= run_direct_51_4x_case();
+#if POKE_TEST_LEVEL == 5
+    // Pairing-based 3^f*5^g DLOG requires a basis of that torsion order.
+    ec_curve_t curve = CURVE_E0;
+    ec_basis_t basis35;
+    const digit_t cofactor[NWORDS_ORDER] = { 547 };
+#else
     ec_curve_t curve = CURVE_E0;
     // The 3^f*5^g pairing requires odd torsion; BASIS_CHALLENGE is 2-power torsion.
     ec_basis_t basis35;
     const digit_t cofactor[NWORDS_ORDER] = { p_cofactor_for_235fgh[0] };
+#endif
     ec_mul(&basis35.P, &curve, cofactor, &BASIS_ODD_PLUS.P);
     ec_mul(&basis35.Q, &curve, cofactor, &BASIS_ODD_PLUS.Q);
     ec_mul(&basis35.PmQ, &curve, cofactor, &BASIS_ODD_PLUS.PmQ);
@@ -3739,12 +4429,14 @@ main(void)
                               ec_dlog_weil_35_pairing_parallel,
                               ec_dlog_weil_35_pairing_parallel_51,
                               1);
+#if POKE_TEST_LEVEL == 1 || POKE_TEST_LEVEL == 3
     ok &= run_tate_51_case("ec_dlog_tate_5_51",
                            FIVEpF,
                            true);
     ok &= run_tate_51_case("ec_dlog_tate_35_51",
                            THREE_FIVE_pF,
                            false);
+#endif
 
     return ok ? 0 : 1;
 }
@@ -3774,8 +4466,10 @@ main(void)
 #undef run_direct_pow_chains_4x_case
 #undef run_is_one_mask_4x_case
 #undef run_pairing_51_case
+#if POKE_TEST_LEVEL == 1 || POKE_TEST_LEVEL == 3
 #undef run_tate_51_case
 #undef tate_coordinates_match
+#endif
 #undef run_root_inverse_case
 #undef scalar_mod_sub
 #undef scalars_equal
@@ -4329,6 +5023,54 @@ xdbmul4_boundaries(void)
                 }
             }
         }
+#if POKE_TEST_LEVEL == 5
+        /* The independent four-way xADD keeps M and S8 outputs above 2p
+         * until its final multiplication. Exercise every input lane with
+         * noncanonical representatives and exact P/Q output aliasing. */
+        for (int alias = -1; alias < 2; alias++) {
+            fp8_t px[3], pz[3], rx, rz;
+            for (int input = 0; input < 3; input++) {
+                for (int limb = 0; limb < FP51_LIMBS; limb++) {
+                    uint64_t x[8], z[8];
+                    for (int lane = 0; lane < 4; lane++) {
+                        x[2 * lane] = raw[input][lane].X.re[limb];
+                        x[2 * lane + 1] = raw[input][lane].X.im[limb];
+                        z[2 * lane] = raw[input][lane].Z.re[limb];
+                        z[2 * lane + 1] = raw[input][lane].Z.im[limb];
+                    }
+                    memcpy(&px[input].limb[limb], x, sizeof(x));
+                    memcpy(&pz[input].limb[limb], z, sizeof(z));
+                }
+            }
+            fp8_t *dst_x = alias < 0 ? &rx : &px[alias];
+            fp8_t *dst_z = alias < 0 ? &rz : &pz[alias];
+            xADD_4x1x2x1w(dst_x, dst_z, &px[0], &pz[0], &px[1], &pz[1], &px[2], &pz[2]);
+            result.re = *dst_x;
+            result.im = *dst_z;
+            if (!xdbmul4_range(&result)) {
+                printf("four-way xADD range failure round=%d alias=%d\n", round, alias);
+                goto fail;
+            }
+            for (int lane = 0; lane < 4; lane++) {
+                ec_point_t P, Q, D, expected, actual;
+                get_channel_8x1w(output[lane].X.re, dst_x, 2 * lane);
+                get_channel_8x1w(output[lane].X.im, dst_x, 2 * lane + 1);
+                get_channel_8x1w(output[lane].Z.re, dst_z, 2 * lane);
+                get_channel_8x1w(output[lane].Z.im, dst_z, 2 * lane + 1);
+                ec51to64(&P, &raw[0][lane]);
+                ec51to64(&Q, &raw[1][lane]);
+                ec51to64(&D, &raw[2][lane]);
+                ec51to64(&actual, &output[lane]);
+                xADD(&expected, &P, &Q, &D);
+                if (!fp2_is_equal(&expected.x, &actual.x) ||
+                    !fp2_is_equal(&expected.z, &actual.z)) {
+                    printf("four-way xADD oracle failure round=%d lane=%d alias=%d\n",
+                           round, lane, alias);
+                    goto fail;
+                }
+            }
+        }
+#endif
     }
     for (int i = 0; i < 7; i++) mpz_clear(values[i]);
     mpz_clears(prime, word, NULL);
@@ -4655,6 +5397,9 @@ main(int argc, char **argv)
 #define kat_vector_t biscalar_kat_vector_t
 #define main biscalar_main
 #define mask_scalar_to_bits biscalar_mask_scalar_to_bits
+#if POKE_TEST_LEVEL == 5
+#define mask_scalar_to_nbits biscalar_mask_scalar_to_nbits
+#endif
 #define print_point biscalar_print_point
 #define recode_scalar_style biscalar_recode_scalar_style
 #define recode_vector_style biscalar_recode_vector_style
@@ -4747,16 +5492,30 @@ static void generate_random_scalar(digit_t *scalar, int nwords)
     randombytes((unsigned char *)scalar, nwords * sizeof(digit_t));
 }
 
+#if POKE_TEST_LEVEL == 5
+static void mask_scalar_to_nbits(digit_t *scalar, int nwords, unsigned bits)
+{
+    const int used_words = (bits + 63) / 64;
+    const int top_bits = (int)bits - 64 * (used_words - 1);
+#else
 static void mask_scalar_to_bits(digit_t *scalar, int nwords)
 {
     const int used_words = (BISCALAR_TEST_BITS + 63) / 64;
     const int top_bits = BISCALAR_TEST_BITS - 64 * (used_words - 1);
+#endif
     const uint64_t top_mask = (top_bits == 64) ? ~0ULL : ((1ULL << top_bits) - 1);
 
     scalar[used_words - 1] &= (digit_t)top_mask;
     for (int i = used_words; i < nwords; i++) {
         scalar[i] = 0;
     }
+#if POKE_TEST_LEVEL == 5
+}
+
+static void mask_scalar_to_bits(digit_t *scalar, int nwords)
+{
+    mask_scalar_to_nbits(scalar, nwords, BISCALAR_TEST_BITS);
+#endif
 }
 
 static int assert_scalar_in_contract(const digit_t *scalar, int nwords)
@@ -5026,6 +5785,32 @@ test_recoding_comparison(void)
         { "bothodd_k1_l1", { 1, 0, 0, 0, 0, 0, 0 }, { 1, 0, 0, 0, 0, 0, 0 } },
         { "bothodd_k3_l3", { 3, 0, 0, 0, 0, 0, 0 }, { 3, 0, 0, 0, 0, 0, 0 } },
         { "botheven_k2_l2", { 2, 0, 0, 0, 0, 0, 0 }, { 2, 0, 0, 0, 0, 0, 0 } },
+#if POKE_TEST_LEVEL == 5
+        { "captured_mixed_round1", {0x2fd08a4a8249afc0ULL, 0x61e9263b9c3e7ac8ULL,
+                                    0x657256babd4a23d2ULL, 0x575640483b2b6277ULL,
+                                    0, 0, 0},
+                                   {0x7c9e61bc90bb4a9dULL, 0x6d5fcfab99f22e34ULL,
+                                    0x85c565a428accf83ULL, 0x1ccc9eb532d32efcULL,
+                                    0, 0, 0} },
+        { "captured_even_bothodd_round13", {0xde376f335bd1018dULL, 0x51c032950c8a581eULL,
+                                            0xd592bf84bc14feb8ULL, 0x49be2a935329a89dULL,
+                                            0, 0, 0},
+                                           {0x392b2d1a5a35a0c5ULL, 0xa7cb5858f1844831ULL,
+                                            0xe0c8933302f4e14cULL, 0x53b66f52008bbc8aULL,
+                                            0, 0, 0} },
+        { "captured_even_mixed_round17", {0x335e9d4f1a5154d5ULL, 0xdc321854e5828318ULL,
+                                          0xc12370ab07c2dcd5ULL, 0x7eae47055ce1dc84ULL,
+                                          0, 0, 0},
+                                         {0xe75c49fbc8cd5866ULL, 0xe9d3785f27022cbaULL,
+                                          0xa0e8e52904b06aadULL, 0xa12c79a875f8025fULL,
+                                          0, 0, 0} },
+        { "captured_even_mixed_round163", {0x56e0042d57bac0ccULL, 0x3c5b806e2bcb356fULL,
+                                           0x03ad1142817fdbcaeULL, 0x24d4246e457096c4ULL,
+                                           0, 0, 0},
+                                          {0x9a094cf1a79a197bULL, 0xc625a1a2328598ceULL,
+                                           0xeb0e1871866efd46ULL, 0x94068081ce881dd2ULL,
+                                           0, 0, 0} },
+#endif
     };
     int pass = 1;
 
@@ -5041,9 +5826,13 @@ test_recoding_comparison(void)
 /**
  * @brief Capture and print mismatch details for replay
  */
+#if POKE_TEST_LEVEL == 1
+static void capture_mismatch(int lane, const digit_t k[7], const digit_t l[7])
+#else
 static void capture_mismatch(int lane,
                              const digit_t k[NWORDS_ORDER],
                              const digit_t l[NWORDS_ORDER])
+#endif
 {
     printf("CAPTURE: lane=%d\n", lane);
     printf("  k = [");
@@ -5075,8 +5864,13 @@ static void capture_mismatch(int lane,
 
 typedef struct {
     const char *name;
+#if POKE_TEST_LEVEL == 1
+    digit_t k[7];
+    digit_t l[7];
+#else
     digit_t k[NWORDS_ORDER];
     digit_t l[NWORDS_ORDER];
+#endif
     const char *expected_parity;
 } kat_vector_t;
 
@@ -5101,6 +5895,39 @@ static kat_vector_t kat_vectors[] = {
     // Word boundary patterns
     {"wordbound_highlow", {0x8000000000000001ULL, 0, 0, 0, 0, 0, 0},
                            {0x7FFFFFFFFFFFFFFFULL, 0, 0, 0, 0, 0, 0}, "both-odd"},
+#if POKE_TEST_LEVEL == 5
+
+    {"captured_mixed_round1", {0x2fd08a4a8249afc0ULL, 0x61e9263b9c3e7ac8ULL,
+                               0x657256babd4a23d2ULL, 0x575640483b2b6277ULL,
+                               0, 0, 0},
+                              {0x7c9e61bc90bb4a9dULL, 0x6d5fcfab99f22e34ULL,
+                               0x85c565a428accf83ULL, 0x1ccc9eb532d32efcULL,
+                               0, 0, 0}, "mixed"},
+    {"captured_topbit_round1", {0x2fd08a4a8249afc0ULL, 0x61e9263b9c3e7ac8ULL,
+                                0x657256babd4a23d2ULL, 0xd75640483b2b6277ULL,
+                                0, 0, 0},
+                               {0x7c9e61bc90bb4a9dULL, 0x6d5fcfab99f22e34ULL,
+                                0x85c565a428accf83ULL, 0x1ccc9eb532d32efcULL,
+                                0, 0, 0}, "mixed"},
+    {"captured_even_bothodd_round13", {0xde376f335bd1018dULL, 0x51c032950c8a581eULL,
+                                       0xd592bf84bc14feb8ULL, 0x49be2a935329a89dULL,
+                                       0, 0, 0},
+                                      {0x392b2d1a5a35a0c5ULL, 0xa7cb5858f1844831ULL,
+                                       0xe0c8933302f4e14cULL, 0x53b66f52008bbc8aULL,
+                                       0, 0, 0}, "both-odd"},
+    {"captured_even_mixed_round17", {0x335e9d4f1a5154d5ULL, 0xdc321854e5828318ULL,
+                                     0xc12370ab07c2dcd5ULL, 0x7eae47055ce1dc84ULL,
+                                     0, 0, 0},
+                                    {0xe75c49fbc8cd5866ULL, 0xe9d3785f27022cbaULL,
+                                     0xa0e8e52904b06aadULL, 0xa12c79a875f8025fULL,
+                                     0, 0, 0}, "mixed"},
+    {"captured_even_mixed_round163", {0x56e0042d57bac0ccULL, 0x3c5b806e2bcb356fULL,
+                                      0x03ad1142817fdbcaeULL, 0x24d4246e457096c4ULL,
+                                      0, 0, 0},
+                                     {0x9a094cf1a79a197bULL, 0xc625a1a2328598ceULL,
+                                      0xeb0e1871866efd46ULL, 0x94068081ce881dd2ULL,
+                                      0, 0, 0}, "mixed"},
+#endif
 };
 
 #define NUM_KAT_VECTORS (sizeof(kat_vectors) / sizeof(kat_vectors[0]))
@@ -5110,7 +5937,13 @@ static kat_vector_t kat_vectors[] = {
  */
 static int test_kat_vector(const kat_vector_t *kat)
 {
+#if POKE_TEST_LEVEL == 5
+    printf("  KAT: %s (%s)... ",
+           kat->name,
+           kat->expected_parity);
+#else
     printf("  KAT: %s (%s)... ", kat->name, kat->expected_parity);
+#endif
 
     // Use precomputed curve
     ec_curve_t curve1 = CURVE_E0;
@@ -5122,14 +5955,40 @@ static int test_kat_vector(const kat_vector_t *kat)
     AC_to_A24(&A24_2, &curve2);
 
     // Use same scalars for all 8 lanes
+#if POKE_TEST_LEVEL == 1
+    digit_t k[8][7], l[8][7];
+    for (int i = 0; i < 8; i++) {
+        memcpy(k[i], kat->k, sizeof(digit_t) * 7);
+        memcpy(l[i], kat->l, sizeof(digit_t) * 7);
+#elif POKE_TEST_LEVEL == 5
     digit_t k[8][NWORDS_ORDER], l[8][NWORDS_ORDER];
     for (int i = 0; i < 8; i++) {
         memcpy(k[i], kat->k, sizeof(digit_t) * NWORDS_ORDER);
         memcpy(l[i], kat->l, sizeof(digit_t) * NWORDS_ORDER);
+        mask_scalar_to_bits(k[i], NWORDS_ORDER);
+        mask_scalar_to_bits(l[i], NWORDS_ORDER);
+#else
+    digit_t k[8][NWORDS_ORDER], l[8][NWORDS_ORDER];
+    for (int i = 0; i < 8; i++) {
+        memcpy(k[i], kat->k, sizeof(digit_t) * NWORDS_ORDER);
+        memcpy(l[i], kat->l, sizeof(digit_t) * NWORDS_ORDER);
+#endif
     }
 
     // Input points: 8 sets of (P, Q, P-Q)
     ec_point_t P[8], Q[8], PmQ[8];
+#if POKE_TEST_LEVEL == 5
+    for (int i = 0; i < 8; i++) {
+        if (i >= 4) {
+            copy_ec_point(&P[i], &BASIS_C.P);
+            copy_ec_point(&Q[i], &BASIS_C.Q);
+            copy_ec_point(&PmQ[i], &BASIS_C.PmQ);
+        } else {
+            copy_ec_point(&P[i], &BASIS_EVEN.P);
+            copy_ec_point(&Q[i], &BASIS_EVEN.Q);
+            copy_ec_point(&PmQ[i], &BASIS_EVEN.PmQ);
+        }
+#else
     for (int i = 0; i < 4; i++) {
         copy_ec_point(&P[i], &BASIS_EVEN.P);
         copy_ec_point(&Q[i], &BASIS_EVEN.Q);
@@ -5139,15 +5998,31 @@ static int test_kat_vector(const kat_vector_t *kat)
         copy_ec_point(&P[i], &BASIS_C.P);
         copy_ec_point(&Q[i], &BASIS_C.Q);
         copy_ec_point(&PmQ[i], &BASIS_C.PmQ);
+#endif
     }
 
     // === Scalar version ===
     ec_point_t scalar_R[8];
     for (int i = 0; i < 4; i++) {
+#if POKE_TEST_LEVEL == 5
+        if (!xDBLMUL_bounded(&scalar_R[i], &P[i], (digit_t *)k[i], &Q[i],
+                             (digit_t *)l[i], &PmQ[i], &curve1, BISCALAR_TEST_BITS)) {
+            printf("FAIL (scalar oracle rejected lane %d)\n", i);
+            return 0;
+        }
+    }
+    for (int i = 4; i < 8; i++) {
+        if (!xDBLMUL_bounded(&scalar_R[i], &P[i], (digit_t *)k[i], &Q[i],
+                             (digit_t *)l[i], &PmQ[i], &curve2, BISCALAR_TEST_BITS)) {
+            printf("FAIL (scalar oracle rejected lane %d)\n", i);
+            return 0;
+        }
+#else
         xDBLMUL(&scalar_R[i], &P[i], (digit_t *)k[i], &Q[i], (digit_t *)l[i], &PmQ[i], &curve1);
     }
     for (int i = 4; i < 8; i++) {
         xDBLMUL(&scalar_R[i], &P[i], (digit_t *)k[i], &Q[i], (digit_t *)l[i], &PmQ[i], &curve2);
+#endif
     }
 
     // === Vector version ===
@@ -5166,7 +6041,11 @@ static int test_kat_vector(const kat_vector_t *kat)
 
     vec_biscalar_8x1w(vec_R, vec_P, vec_Q, vec_PmQ,
                       (const uint64_t *)k, (const uint64_t *)l,
+#if POKE_TEST_LEVEL == 5
+                      &A24plus_1, &C24_1, BISCALAR_TEST_BITS, &A24plus_2, &C24_2);
+#else
                       &A24plus_1, &C24_1, POWER_OF_2, &A24plus_2, &C24_2);
+#endif
 
     // Convert results back
     ec_point_t vec_result[8];
@@ -5176,12 +6055,28 @@ static int test_kat_vector(const kat_vector_t *kat)
 
     // === Compare all lanes ===
     int pass = 1;
+#if POKE_TEST_LEVEL == 5
+    int mismatches = 0;
+    for (int i = 0; i < 8; i++) {
+        if (!cmp_point(&scalar_R[i], &vec_result[i])) {
+            if (mismatches == 0) {
+                printf("FAIL (lane");
+            }
+            printf(" %d", i);
+            mismatches++;
+            pass = 0;
+        }
+    }
+    if (mismatches != 0) {
+        printf(" mismatch%s)\n", mismatches == 1 ? "" : "es");
+#else
     for (int i = 0; i < 8; i++) {
         if (!cmp_point(&scalar_R[i], &vec_result[i])) {
             printf("FAIL (lane %d mismatch)\n", i);
             pass = 0;
             break;
         }
+#endif
     }
 
     // Verify parity class matches expectation
@@ -5251,10 +6146,25 @@ static int test_biscalar_8x(void)
     // === Scalar version ===
     ec_point_t scalar_R[8];
     for (int i = 0; i < 4; i++) {
+#if POKE_TEST_LEVEL == 5
+        if (!xDBLMUL_bounded(&scalar_R[i], &P[i], (digit_t *)k[i], &Q[i],
+                             (digit_t *)l[i], &PmQ[i], &curve1, POWER_OF_2)) {
+            printf("FAIL (scalar oracle rejected lane %d)\n", i);
+            return 0;
+        }
+    }
+    for (int i = 4; i < 8; i++) {
+        if (!xDBLMUL_bounded(&scalar_R[i], &P[i], (digit_t *)k[i], &Q[i],
+                             (digit_t *)l[i], &PmQ[i], &curve2, POWER_OF_2)) {
+            printf("FAIL (scalar oracle rejected lane %d)\n", i);
+            return 0;
+        }
+#else
         xDBLMUL(&scalar_R[i], &P[i], (digit_t *)k[i], &Q[i], (digit_t *)l[i], &PmQ[i], &curve1);
     }
     for (int i = 4; i < 8; i++) {
         xDBLMUL(&scalar_R[i], &P[i], (digit_t *)k[i], &Q[i], (digit_t *)l[i], &PmQ[i], &curve2);
+#endif
     }
 
     // === Vector version ===
@@ -5370,6 +6280,9 @@ int main(int argc, char *argv[])
 #undef kat_vector_t
 #undef main
 #undef mask_scalar_to_bits
+#if POKE_TEST_LEVEL == 5
+#undef mask_scalar_to_nbits
+#endif
 #undef print_point
 #undef recode_scalar_style
 #undef recode_vector_style

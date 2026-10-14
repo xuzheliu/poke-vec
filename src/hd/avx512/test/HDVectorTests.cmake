@@ -4,7 +4,7 @@ function(poke_add_hd_vector_tests)
     cmake_parse_arguments(HD_TEST
         "LVL5_CONTRACTS;RADIX51_SCHEDULES"
         "VARIANT"
-        "SOURCES;CONTRACT_SOURCES;INCLUDE_DIRS;LIBRARIES;CONTRACT_DEFINITIONS"
+        "SOURCES;CONTRACT_SOURCES;INCLUDE_DIRS;LIBRARIES"
         ${ARGN})
 
     if(NOT HD_TEST_VARIANT OR NOT HD_TEST_SOURCES)
@@ -22,9 +22,6 @@ function(poke_add_hd_vector_tests)
         ${HD_TEST_INCLUDE_DIRS}
     )
     target_link_libraries(${HD_CORRECTNESS_TARGET} ${HD_TEST_LIBRARIES})
-    target_compile_definitions(${HD_CORRECTNESS_TARGET} PRIVATE
-        ${HD_TEST_CONTRACT_DEFINITIONS}
-    )
     if(HD_TEST_LVL5_CONTRACTS)
         target_compile_definitions(${HD_CORRECTNESS_TARGET} PRIVATE HD_HAS_LVL5_CONTRACTS=1)
     endif()

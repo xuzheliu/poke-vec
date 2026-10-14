@@ -16,6 +16,7 @@
 #include <fpx.h>
 
 
+#if POKE_TEST_LEVEL == 3 || POKE_TEST_LEVEL == 5
 static uint64_t
 test_fp51_sub_limbs(fp_vec_t r, const fp_vec_t a, const uint64_t b[FP51_LIMBS])
 {
@@ -43,9 +44,102 @@ test_fp51_cond_sub_p(fp_vec_t a)
     }
 }
 
+#endif
 static void
 test_fp4_cond_sub_p(fp4_t *r, const fp4_t *a)
 {
+#if POKE_TEST_LEVEL == 1
+    fp4_t p;
+    fp4_t diff;
+    const __m512i one = VSET1(1);
+    const __m512i pair_idx = VSET(6, 7, 4, 5, 2, 3, 0, 1);
+    __m512i t, s, c = VZERO;
+
+    p.zmm[0] = VSET(P51[5], P51[0], P51[5], P51[0],
+                    P51[5], P51[0], P51[5], P51[0]);
+    p.zmm[1] = VSET(P51[6], P51[1], P51[6], P51[1],
+                    P51[6], P51[1], P51[6], P51[1]);
+    p.zmm[2] = VSET(P51[7], P51[2], P51[7], P51[2],
+                    P51[7], P51[2], P51[7], P51[2]);
+    p.zmm[3] = VSET(P51[8], P51[3], P51[8], P51[3],
+                    P51[8], P51[3], P51[8], P51[3]);
+    p.zmm[4] = VSET(0, P51[4], 0, P51[4],
+                    0, P51[4], 0, P51[4]);
+
+    diff.zmm[0] = VZERO;  diff.zmm[1] = VZERO;  diff.zmm[2] = VZERO;
+    diff.zmm[3] = VZERO;  diff.zmm[4] = VZERO;
+
+    // Subtract p over limbs 0..4 in even lanes.
+    t = VMSUB(VZERO, MASK_LO, a->zmm[0], p.zmm[0]);
+    t = VMSUB(t, MASK_LO, t, c);
+    diff.zmm[0] = VMAND(diff.zmm[0], MASK_LO, t, FP51_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_LO, c);
+    t = VMSUB(VZERO, MASK_LO, a->zmm[1], p.zmm[1]);
+    t = VMSUB(t, MASK_LO, t, c);
+    diff.zmm[1] = VMAND(diff.zmm[1], MASK_LO, t, FP51_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_LO, c);
+    t = VMSUB(VZERO, MASK_LO, a->zmm[2], p.zmm[2]);
+    t = VMSUB(t, MASK_LO, t, c);
+    diff.zmm[2] = VMAND(diff.zmm[2], MASK_LO, t, FP51_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_LO, c);
+    t = VMSUB(VZERO, MASK_LO, a->zmm[3], p.zmm[3]);
+    t = VMSUB(t, MASK_LO, t, c);
+    diff.zmm[3] = VMAND(diff.zmm[3], MASK_LO, t, FP51_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_LO, c);
+    t = VMSUB(VZERO, MASK_LO, a->zmm[4], p.zmm[4]);
+    t = VMSUB(t, MASK_LO, t, c);
+    diff.zmm[4] = VMAND(diff.zmm[4], MASK_LO, t, FP51_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_LO, c);
+
+    // Carry the borrow from limb4 to limb5 by swapping each 4x2 pair.
+    c = VPERMV(pair_idx, c);
+
+    // Continue over limbs 5..8 in odd lanes.
+    t = VMSUB(diff.zmm[0], MASK_HI, a->zmm[0], p.zmm[0]);
+    t = VMSUB(t, MASK_HI, t, c);
+    diff.zmm[0] = VMAND(diff.zmm[0], MASK_HI, t, FP51_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_HI, c);
+    t = VMSUB(diff.zmm[1], MASK_HI, a->zmm[1], p.zmm[1]);
+    t = VMSUB(t, MASK_HI, t, c);
+    diff.zmm[1] = VMAND(diff.zmm[1], MASK_HI, t, FP51_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_HI, c);
+    t = VMSUB(diff.zmm[2], MASK_HI, a->zmm[2], p.zmm[2]);
+    t = VMSUB(t, MASK_HI, t, c);
+    diff.zmm[2] = VMAND(diff.zmm[2], MASK_HI, t, FP51_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_HI, c);
+    t = VMSUB(diff.zmm[3], MASK_HI, a->zmm[3], p.zmm[3]);
+    t = VMSUB(t, MASK_HI, t, c);
+    diff.zmm[3] = VMAND(diff.zmm[3], MASK_HI, t, FP51_VEC_MASK);
+    s = VSRA(t, 63);
+    c = VAND(s, one);
+    c = _mm512_maskz_mov_epi64(MASK_HI, c);
+
+    const __mmask8 m_hi = _mm512_test_epi64_mask(c, one);
+    const __mmask8 m_pair = (m_hi | (m_hi >> 1));
+
+    r->zmm[0] = VMBLEND(m_pair, diff.zmm[0], a->zmm[0]);
+    r->zmm[1] = VMBLEND(m_pair, diff.zmm[1], a->zmm[1]);
+    r->zmm[2] = VMBLEND(m_pair, diff.zmm[2], a->zmm[2]);
+    r->zmm[3] = VMBLEND(m_pair, diff.zmm[3], a->zmm[3]);
+    r->zmm[4] = VMBLEND(m_pair, diff.zmm[4], a->zmm[4]);
+    r->zmm[4] = _mm512_maskz_mov_epi64(MASK_LO, r->zmm[4]);
+#else
     fp_vec_t lane[4];
 
     {
@@ -76,6 +170,7 @@ test_fp4_cond_sub_p(fp4_t *r, const fp4_t *a)
                          (hi < FP51_LIMBS) ? (long long)(lane[0][hi] & FP51_MASK) : 0,
                          (long long)(lane[0][i] & FP51_MASK));
     }
+#endif
 }
 
 static const digit_t FIXTURE_BETA[NWORDS_ORDER] = { 0x15, 0, 0, 0, 0, 0, 0 };
@@ -108,7 +203,11 @@ typedef struct vec3isog_diff_stats_t
 } vec3isog_diff_stats_t;
 
 #ifdef VEC3ISOG_TEST_DUAL
+#if POKE_TEST_LEVEL == 1
+void vec_3isog_ecx_compare(ec_point_51t *R, ec_point_51t *A24, ec_point_51t *pts, uint8_t e);
+#else
 void vec_3isog_ecx_compare(ec_point_51t *R, ec_point_51t *A24, ec_point_51t *pts, unsigned e);
+#endif
 void get3isog_trace_prefix_ecx_compare(const fp4_t *P, fp4_t *hadamard_out, fp4_t *sqr_out);
 void get3isog_trace_tail_ecx_compare(const fp4_t *P,
                         fp4_t *t5_after_addsub,
@@ -152,7 +251,11 @@ void vec3isog_lazy_contract_trace_ecx_compare(fp4_t *add_out,
 #endif
 
 static void
+#if POKE_TEST_LEVEL == 1
+vec_3isog_poke_ecx_legacy_test(ec_point_51t *R, ec_point_51t *A24, ec_point_51t *pts, uint8_t e)
+#else
 vec_3isog_poke_ecx_legacy_test(ec_point_51t *R, ec_point_51t *A24, ec_point_51t *pts, unsigned e)
+#endif
 {
     ec_isog_odd_t phi;
     ec_curve_t image;
@@ -1079,7 +1182,11 @@ debug_print_kernel_points(const vec3isog_fixture_t *fixture)
 }
 
 static void
+#if POKE_TEST_LEVEL == 1
+run_vec3isog_fixture_degree(vec3isog_fixture_t *fixture, int use_ecx_dispatch, uint8_t degree)
+#else
 run_vec3isog_fixture_degree(vec3isog_fixture_t *fixture, int use_ecx_dispatch, unsigned degree)
+#endif
 {
     if (fixture == NULL) {
         return;
@@ -1108,7 +1215,11 @@ run_vec3isog_fixture(vec3isog_fixture_t *fixture, int use_ecx_dispatch)
 }
 
 static void
+#if POKE_TEST_LEVEL == 1
+run_vec3isog_fixture_legacy_degree(vec3isog_fixture_t *fixture, uint8_t degree)
+#else
 run_vec3isog_fixture_legacy_degree(vec3isog_fixture_t *fixture, unsigned degree)
+#endif
 {
     if (fixture == NULL) {
         return;
@@ -1490,12 +1601,21 @@ pack_a24_to_c24_a24plus_local(fp4_t *packed, const ec_point_51t *A24)
 {
     int i;
 
+#if POKE_TEST_LEVEL == 1
+    for (i = 0; i < 5; i++) {
+        packed->zmm[i] = _SET(
+          (i + 5 < FP51_LIMBS ? A24->Z.im[i + 5] : 0), A24->Z.im[i],
+          (i + 5 < FP51_LIMBS ? A24->Z.re[i + 5] : 0), A24->Z.re[i],
+          (i + 5 < FP51_LIMBS ? A24->X.im[i + 5] : 0), A24->X.im[i],
+          (i + 5 < FP51_LIMBS ? A24->X.re[i + 5] : 0), A24->X.re[i]);
+#else
     for (i = 0; i < FP51_PACKED_WORDS; i++) {
         packed->zmm[i] = _SET(
           (i + FP51_PACKED_WORDS < FP51_LIMBS ? A24->Z.im[i + FP51_PACKED_WORDS] : 0), A24->Z.im[i],
           (i + FP51_PACKED_WORDS < FP51_LIMBS ? A24->Z.re[i + FP51_PACKED_WORDS] : 0), A24->Z.re[i],
           (i + FP51_PACKED_WORDS < FP51_LIMBS ? A24->X.im[i + FP51_PACKED_WORDS] : 0), A24->X.im[i],
           (i + FP51_PACKED_WORDS < FP51_LIMBS ? A24->X.re[i + FP51_PACKED_WORDS] : 0), A24->X.re[i]);
+#endif
     }
 }
 
@@ -1504,12 +1624,21 @@ pack_point_to_fp4_51_local(fp4_t *packed, const ec_point_51t *point)
 {
     int i;
 
+#if POKE_TEST_LEVEL == 1
+    for (i = 0; i < 5; i++) {
+        packed->zmm[i] = _SET(
+          (i + 5 < FP51_LIMBS ? point->X.im[i + 5] : 0), point->X.im[i],
+          (i + 5 < FP51_LIMBS ? point->X.re[i + 5] : 0), point->X.re[i],
+          (i + 5 < FP51_LIMBS ? point->Z.im[i + 5] : 0), point->Z.im[i],
+          (i + 5 < FP51_LIMBS ? point->Z.re[i + 5] : 0), point->Z.re[i]);
+#else
     for (i = 0; i < FP51_PACKED_WORDS; i++) {
         packed->zmm[i] = _SET(
           (i + FP51_PACKED_WORDS < FP51_LIMBS ? point->X.im[i + FP51_PACKED_WORDS] : 0), point->X.im[i],
           (i + FP51_PACKED_WORDS < FP51_LIMBS ? point->X.re[i + FP51_PACKED_WORDS] : 0), point->X.re[i],
           (i + FP51_PACKED_WORDS < FP51_LIMBS ? point->Z.im[i + FP51_PACKED_WORDS] : 0), point->Z.im[i],
           (i + FP51_PACKED_WORDS < FP51_LIMBS ? point->Z.re[i + FP51_PACKED_WORDS] : 0), point->Z.re[i]);
+#endif
     }
 }
 
@@ -1725,12 +1854,21 @@ pack_fp2_pair_to_fp4_51_local(fp4_t *packed, const fp2_t *high, const fp2_t *low
     mp_64to51(&low_51.re, &low->re);
     mp_64to51(&low_51.im, &low->im);
 
+#if POKE_TEST_LEVEL == 1
+    for (i = 0; i < 5; i++) {
+        packed->zmm[i] = _SET(
+          (i + 5 < FP51_LIMBS ? high_51.im[i + 5] : 0), high_51.im[i],
+          (i + 5 < FP51_LIMBS ? high_51.re[i + 5] : 0), high_51.re[i],
+          (i + 5 < FP51_LIMBS ? low_51.im[i + 5] : 0), low_51.im[i],
+          (i + 5 < FP51_LIMBS ? low_51.re[i + 5] : 0), low_51.re[i]);
+#else
     for (i = 0; i < FP51_PACKED_WORDS; i++) {
         packed->zmm[i] = _SET(
           (i + FP51_PACKED_WORDS < FP51_LIMBS ? high_51.im[i + FP51_PACKED_WORDS] : 0), high_51.im[i],
           (i + FP51_PACKED_WORDS < FP51_LIMBS ? high_51.re[i + FP51_PACKED_WORDS] : 0), high_51.re[i],
           (i + FP51_PACKED_WORDS < FP51_LIMBS ? low_51.im[i + FP51_PACKED_WORDS] : 0), low_51.im[i],
           (i + FP51_PACKED_WORDS < FP51_LIMBS ? low_51.re[i + FP51_PACKED_WORDS] : 0), low_51.re[i]);
+#endif
     }
 }
 
@@ -3285,11 +3423,19 @@ xtple_repeated_xmulv2_compare(const char *label,
     fp2_sub(&scalar_a3.z, &scalar_a24.x, &scalar_a24.z);
 
     for (unsigned int step = 0; step < e; step++) {
-        xMULv2(&scalar_out,
-               &scalar_out,
-               &(TORSION_ODD_PRIMES[0]),
-               p_plus_minus_bitlength[0],
-               &scalar_a24);
+        /* Differential xMULv2 degenerates for an infinity input. The scalar
+         * oracle keeps [3]O=O after the point's 3-power order is exhausted. */
+        if (!fp2_is_zero(&scalar_out.z)) {
+            xMULv2(&scalar_out,
+                   &scalar_out,
+                   &(TORSION_ODD_PRIMES[0]),
+                   p_plus_minus_bitlength[0],
+                   &scalar_a24);
+        }
+        if (fp2_is_zero(&scalar_out.x) && fp2_is_zero(&scalar_out.z)) {
+            printf("%s scalar oracle produced (0:0) at step=%u\n", label, step + 1);
+            return 0;
+        }
         xTPL(&scalar_xtpl_out, &scalar_xtpl_out, &scalar_a3);
     }
 
@@ -3298,7 +3444,10 @@ xtple_repeated_xmulv2_compare(const char *label,
     xTPLe(&packed_point, &xtple_out_51, &packed_a24, (int)e);
     ec51to64(&xtple_out_64, &xtple_out_51);
 
-    pass = cmp_point_radix64(&scalar_out, &xtple_out_64);
+    pass = !(fp2_is_zero(&xtple_out_64.x) && fp2_is_zero(&xtple_out_64.z)) &&
+           !(fp2_is_zero(&scalar_xtpl_out.x) && fp2_is_zero(&scalar_xtpl_out.z)) &&
+           cmp_point_radix64(&scalar_out, &xtple_out_64) &&
+           cmp_point_radix64(&scalar_xtpl_out, &xtple_out_64);
 
     printf("%s_e=%u_xtple_vs_xmulv2=%s\n", label, e, pass ? "PASS" : "FAIL");
 
@@ -3367,7 +3516,9 @@ run_xtple_compare_mode(int extended, int verbose)
     digit_t omega_inv_scalar[NWORDS_ORDER] = { 0 };
     digit_t mask_xy_scalar[6][NWORDS_ORDER] = { { 0 } };
     static const uint8_t small_e_values[] = { 0, 1, 2, 3, 5 };
-    static const uint8_t extended_e_values[] = { 10, 20, 40, 80, 163 };
+    static const unsigned extended_e_values[] = {
+        10, 20, 40, 80, POWER_OF_3 - 1, POWER_OF_3, POWER_OF_3 + 1
+    };
     int all_pass = 1;
 
     if (!keygen(&sk, &pk)) {

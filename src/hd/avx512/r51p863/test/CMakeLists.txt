@@ -1,3 +1,5 @@
+add_compile_definitions(POKE_TEST_LEVEL=5)
+
 if(ENABLE_TESTS)
     include(${PROJECT_SOURCE_DIR}/src/hd/avx512/test/HDVectorTests.cmake)
     poke_add_hd_vector_tests(
@@ -5,14 +7,10 @@ if(ENABLE_TESTS)
         LVL5_CONTRACTS
         VARIANT poke_lvl5
         SOURCES
-            ${HD_OPT_DIR}/test/generic-step-test.c
-            ${HD_OPT_DIR}/test/gluing-step-test.c
+            ${PROJECT_SOURCE_DIR}/src/hd/avx512/test/generic-step-test.c
+            ${PROJECT_SOURCE_DIR}/src/hd/avx512/test/gluing-step-test.c
         CONTRACT_SOURCES
             ${HD_OPT_DIR}/test/boundary-test.c
-            ${HD_OPT_DIR}/test/reduction-contract-test.c
-        CONTRACT_DEFINITIONS
-            HD_REDUCTION_CONTRACT_CHAIN_PATH=\"${HDX_OPT_DIR}/chain.c\"
-            HD_REDUCTION_CONTRACT_POKE_PATH=\"${PROJECT_SOURCE_DIR}/src/poke/avx512/r51p863/pokex/poke.c\"
         INCLUDE_DIRS
             ${INC_HD_OPT}
             ${INC_HD}

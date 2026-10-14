@@ -3224,11 +3224,19 @@ xtple_repeated_xmulv2_compare(const char *label,
     fp2_sub(&scalar_a3.z, &scalar_a24.x, &scalar_a24.z);
 
     for (unsigned int step = 0; step < e; step++) {
-        xMULv2(&scalar_out,
-               &scalar_out,
-               &(TORSION_ODD_PRIMES[0]),
-               p_plus_minus_bitlength[0],
-               &scalar_a24);
+        /* Differential xMULv2 degenerates for an infinity input. The scalar
+         * oracle keeps [3]O=O after the point's 3-power order is exhausted. */
+        if (!fp2_is_zero(&scalar_out.z)) {
+            xMULv2(&scalar_out,
+                   &scalar_out,
+                   &(TORSION_ODD_PRIMES[0]),
+                   p_plus_minus_bitlength[0],
+                   &scalar_a24);
+        }
+        if (fp2_is_zero(&scalar_out.x) && fp2_is_zero(&scalar_out.z)) {
+            printf("%s scalar oracle produced (0:0) at step=%u\n", label, step + 1);
+            return 0;
+        }
         xTPL(&scalar_xtpl_out, &scalar_xtpl_out, &scalar_a3);
     }
 
@@ -3237,7 +3245,10 @@ xtple_repeated_xmulv2_compare(const char *label,
     xTPLe(&packed_point, &xtple_out_52, &packed_a24, (int)e);
     ec52to64(&xtple_out_64, &xtple_out_52);
 
-    pass = cmp_point_radix64(&scalar_out, &xtple_out_64);
+    pass = !(fp2_is_zero(&xtple_out_64.x) && fp2_is_zero(&xtple_out_64.z)) &&
+           !(fp2_is_zero(&scalar_xtpl_out.x) && fp2_is_zero(&scalar_xtpl_out.z)) &&
+           cmp_point_radix64(&scalar_out, &xtple_out_64) &&
+           cmp_point_radix64(&scalar_xtpl_out, &xtple_out_64);
 
     printf("%s_e=%u_xtple_vs_xmulv2=%s\n", label, e, pass ? "PASS" : "FAIL");
 
@@ -3306,7 +3317,9 @@ run_xtple_compare_mode(int extended, int verbose)
     digit_t omega_inv_scalar[NWORDS_ORDER] = { 0 };
     digit_t mask_xy_scalar[6][NWORDS_ORDER] = { { 0 } };
     static const uint8_t small_e_values[] = { 0, 1, 2, 3, 5 };
-    static const uint8_t extended_e_values[] = { 10, 20, 40, 80, 163 };
+    static const unsigned extended_e_values[] = {
+        10, 20, 40, 80, POWER_OF_3 - 1, POWER_OF_3, POWER_OF_3 + 1
+    };
     int all_pass = 1;
 
     if (!keygen(&sk, &pk)) {

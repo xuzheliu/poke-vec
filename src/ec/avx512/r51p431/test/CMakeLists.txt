@@ -1,3 +1,5 @@
+add_compile_definitions(POKE_TEST_LEVEL=1)
+
 set(EC_POKE_LVL1_TEST_INCLUDE_DIRS
     ${INC_GF}
     ${INC_GF_${SVARIANT_UPPER}}
@@ -32,10 +34,10 @@ function(ec_poke_lvl1_add_test TEST_NAME SOURCE_FILE)
     set_tests_properties(${TEST_TARGET} PROPERTIES LABELS "ec;poke_lvl1;vector;opt")
 endfunction()
 
-ec_poke_lvl1_add_test(curve-correctness.test curve-correctness-test.c)
+ec_poke_lvl1_add_test(curve-correctness.test ${PROJECT_SOURCE_DIR}/src/ec/avx512/test/curve-correctness-test.c)
 
 set(CURVE_BENCH_TARGET curve-bench_${SVARIANT_LOWER})
-add_executable(${CURVE_BENCH_TARGET} curve-bench.c)
+add_executable(${CURVE_BENCH_TARGET} ${PROJECT_SOURCE_DIR}/src/ec/avx512/test/curve-bench.c)
 target_include_directories(${CURVE_BENCH_TARGET} PRIVATE ${EC_POKE_LVL1_TEST_INCLUDE_DIRS} ${INC_GF_OPT})
 target_link_libraries(${CURVE_BENCH_TARGET} ${EC_POKE_LVL1_TEST_LIBS})
 

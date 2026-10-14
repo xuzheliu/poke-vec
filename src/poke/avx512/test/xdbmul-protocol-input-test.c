@@ -9,6 +9,9 @@
 
 static unsigned g_xdbmul_1x4_packages;
 static unsigned g_xdbmul_2x4_calls;
+#if POKE_TEST_LEVEL == 5
+static unsigned g_biscalar_8x_calls;
+#endif
 static unsigned g_failures;
 static unsigned g_route_step, g_route_rounds;
 
@@ -30,6 +33,19 @@ int __real_xDBLMUL_2x4x1x1w(ec_point_51t S[2],
                             const ec_point_51t PmQ_norm[2],
                             const unsigned kbits[2],
                             const fp2_vec_t A_affine[2]);
+#if POKE_TEST_LEVEL == 5
+void __real_vec_biscalar_8x1w(ec_point_51t *S,
+                              const ec_point_51t *P,
+                              const ec_point_51t *Q,
+                              const ec_point_51t *PmQ,
+                              const uint64_t *k,
+                              const uint64_t *l,
+                              const fp2_vec_t *A24plus,
+                              const fp2_vec_t *C24,
+                              unsigned kbits,
+                              const fp2_vec_t *_A24plus,
+                              const fp2_vec_t *_C24);
+#endif
 
 static void
 curve_from_affine_A(ec_curve_t *curve, const fp2_vec_t *A_affine)
@@ -161,6 +177,26 @@ __wrap_xDBLMUL_2x4x1x1w(ec_point_51t S[2],
     return ok;
 }
 
+#if POKE_TEST_LEVEL == 5
+void
+__wrap_vec_biscalar_8x1w(ec_point_51t *S,
+                         const ec_point_51t *P,
+                         const ec_point_51t *Q,
+                         const ec_point_51t *PmQ,
+                         const uint64_t *k,
+                         const uint64_t *l,
+                         const fp2_vec_t *A24plus,
+                         const fp2_vec_t *C24,
+                         unsigned kbits,
+                         const fp2_vec_t *_A24plus,
+                         const fp2_vec_t *_C24)
+{
+    g_biscalar_8x_calls++;
+    __real_vec_biscalar_8x1w(S, P, Q, PmQ, k, l, A24plus, C24,
+                             kbits, _A24plus, _C24);
+}
+
+#endif
 static int
 run_protocol_round(void)
 {
@@ -176,8 +212,22 @@ run_protocol_round(void)
         printf("protocol xDBLMUL input test: keygen failed\n");
         return 0;
     }
+#if POKE_TEST_LEVEL == 5
+    const unsigned pairs = g_xdbmul_2x4_calls;
+    const unsigned singles = g_xdbmul_1x4_packages;
+    const unsigned eight = g_biscalar_8x_calls;
     if (!encrypt(&ct, &pk, m, sizeof(m), NULL, 0)) {
         printf("protocol xDBLMUL input test: encrypt failed\n");
+        return 0;
+    }
+    if (g_xdbmul_2x4_calls != pairs + 3 ||
+        g_xdbmul_1x4_packages != singles + 1 ||
+        g_biscalar_8x_calls != eight) {
+        printf("protocol xDBLMUL input test: encrypt expected three pairs and one single\n");
+#else
+    if (!encrypt(&ct, &pk, m, sizeof(m), NULL, 0)) {
+        printf("protocol xDBLMUL input test: encrypt failed\n");
+#endif
         return 0;
     }
     if (!decrypt(dec_m, &dec_len, &ct, &sk)) {
@@ -220,7 +270,12 @@ main(int argc, char **argv)
         return 1;
     }
 
+#if POKE_TEST_LEVEL == 5
+    printf("protocol xDBLMUL input test: PASS (%u rounds, %u 1x4 packages, %u 2x4 calls, %u biscalar8 calls)\n",
+           loops, g_xdbmul_1x4_packages, g_xdbmul_2x4_calls, g_biscalar_8x_calls);
+#else
     printf("protocol xDBLMUL input test: PASS (%u rounds, %u 1x4 packages, %u 2x4 calls)\n",
            loops, g_xdbmul_1x4_packages, g_xdbmul_2x4_calls);
+#endif
     return 0;
 }

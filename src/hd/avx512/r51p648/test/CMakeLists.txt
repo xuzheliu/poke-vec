@@ -1,11 +1,13 @@
+add_compile_definitions(POKE_TEST_LEVEL=3)
+
 if(ENABLE_TESTS)
     include(${PROJECT_SOURCE_DIR}/src/hd/avx512/test/HDVectorTests.cmake)
     poke_add_hd_vector_tests(
         RADIX51_SCHEDULES
         VARIANT poke_lvl3
         SOURCES
-            ${HD_OPT_DIR}/test/generic-step-test.c
-            ${HD_OPT_DIR}/test/gluing-step-test.c
+            ${PROJECT_SOURCE_DIR}/src/hd/avx512/test/generic-step-test.c
+            ${PROJECT_SOURCE_DIR}/src/hd/avx512/test/gluing-step-test.c
         INCLUDE_DIRS
             ${INC_HD_OPT}
             ${INC_HD}

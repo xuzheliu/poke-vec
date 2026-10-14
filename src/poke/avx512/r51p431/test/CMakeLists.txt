@@ -1,3 +1,7 @@
+add_compile_definitions(POKE_TEST_LEVEL=1)
+
+set(POKE_VECTOR_TEST_DIR ${PROJECT_SOURCE_DIR}/src/poke/avx512/test)
+
 set(POKE_LVL1_TEST_INCLUDE_DIRS
     ${INC_POKE}
     ${INC_POKE_${SVARIANT_UPPER}}
@@ -13,6 +17,8 @@ set(POKE_LVL1_TEST_INCLUDE_DIRS
     ${INC_COMMON}
     ${INC_PRECOMP_${SVARIANT_UPPER}}
     ${INC_HD}
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${POKE_VECTOR_TEST_DIR}
     ${INC_PUBLIC}
     ${PROJECT_SOURCE_DIR}/src/hd/ref/include
     ${INC_GF_VEC_POKE_LVL1}
@@ -111,22 +117,17 @@ if(POKE_COMPONENT_PROFILE AND NOT MSVC)
 endif()
 
 # Protocol-shaped vector regression tests with scalar oracles.
-poke_lvl1_add_opt_test(xmul-4way-protocol.test xmul-4way-protocol-test.c 1)
+poke_lvl1_add_opt_test(xmul-4way-protocol.test ${POKE_VECTOR_TEST_DIR}/xmul-4way-protocol-test.c 1)
 poke_lvl1_set_test_labels(xmul-4way-protocol.test "poke;poke_lvl1;vector;ec-protocol-shaped;opt")
 
-poke_lvl1_add_opt_test(poke-vxadd-xadd.test poke-vxadd-xadd-test.c)
+poke_lvl1_add_opt_test(poke-vxadd-xadd.test ${POKE_VECTOR_TEST_DIR}/poke-vxadd-xadd-test.c)
 poke_lvl1_set_test_labels(poke-vxadd-xadd.test "poke;poke_lvl1;vector;ec-protocol-shaped;opt")
 
-poke_lvl1_add_opt_test(poke-encrypt-vec-layout.test poke-encrypt-vec-layout-test.c 1)
-poke_lvl1_set_test_labels(poke-encrypt-vec-layout.test "poke;poke_lvl1;vector;encrypt-tail;opt")
+poke_lvl1_add_opt_test(poke-encrypt-tail.test ${POKE_VECTOR_TEST_DIR}/poke-encrypt-tail-test.c 6)
+target_sources(poke-encrypt-tail.test_${SVARIANT_LOWER} PRIVATE ${POKE_VECTOR_TEST_DIR}/poke-encrypt-tail-cases.c)
+poke_lvl1_set_test_labels(poke-encrypt-tail.test "poke;poke_lvl1;vector;encrypt-tail;opt")
 
-poke_lvl1_add_opt_test(poke-encrypt-vec-tail.test poke-encrypt-vec-tail-test.c 1)
-poke_lvl1_set_test_labels(poke-encrypt-vec-tail.test "poke;poke_lvl1;vector;encrypt-tail;opt")
-
-poke_lvl1_add_opt_test(poke-encrypt-biscalar-tail.test poke-encrypt-biscalar-tail-test.c 6)
-poke_lvl1_set_test_labels(poke-encrypt-biscalar-tail.test "poke;poke_lvl1;vector;encrypt-tail;opt")
-
-poke_lvl1_add_opt_test(xdbmul-protocol-input.test xdbmul-protocol-input-test.c 3)
+poke_lvl1_add_opt_test(xdbmul-protocol-input.test ${POKE_VECTOR_TEST_DIR}/xdbmul-protocol-input-test.c 3)
 if(NOT MSVC)
     target_link_options(xdbmul-protocol-input.test_${SVARIANT_LOWER} PRIVATE
         -Wl,--wrap=xDBLMUL_1x4x2x1w_package
@@ -135,7 +136,7 @@ if(NOT MSVC)
 endif()
 poke_lvl1_set_test_labels(xdbmul-protocol-input.test "poke;poke_lvl1;vector;ec-protocol-shaped;opt")
 
-poke_lvl1_add_opt_test(cubical-postmix-protocol-input.test cubical-postmix-protocol-input-test.c 2)
+poke_lvl1_add_opt_test(cubical-postmix-protocol-input.test ${POKE_VECTOR_TEST_DIR}/cubical-postmix-protocol-input-test.c 2)
 if(NOT MSVC)
     target_link_options(cubical-postmix-protocol-input.test_${SVARIANT_LOWER} PRIVATE
         -Wl,--wrap=cubical_ladder2x4x1x1w
@@ -163,11 +164,11 @@ if(NOT MSVC)
     )
 endif()
 
-poke_lvl1_add_opt_test(poke-encrypt-full-diff.test poke-encrypt-full-diff.c 1)
+poke_lvl1_add_opt_test(poke-encrypt-full-diff.test ${POKE_VECTOR_TEST_DIR}/poke-encrypt-full-diff.c 1)
 poke_lvl1_set_test_labels(poke-encrypt-full-diff.test "poke;poke_lvl1;vector;full-differential;opt")
 
 # Test helper self-check used by the protocol-shaped vector tests.
-poke_lvl1_add_opt_test(poke-encrypt-comparison.test poke-encrypt-comparison.c 1)
+poke_lvl1_add_opt_test(poke-encrypt-comparison.test ${POKE_VECTOR_TEST_DIR}/poke-encrypt-comparison.c 1)
 poke_lvl1_set_test_labels(poke-encrypt-comparison.test "poke;poke_lvl1;test-helper;opt")
 
 set(VEC3ISOG_COMPARE_RENAMES
@@ -227,7 +228,7 @@ set(VEC3ISOG_COMPARE_SOURCES
 )
 
 add_executable(vec3isog-protocol-diff.test_${SVARIANT_LOWER}
-    ${PROJECT_SOURCE_DIR}/src/ec/avx512/${POKE_BUILD_TYPE}/test/vec3isog-protocol-diff-test.c
+    ${PROJECT_SOURCE_DIR}/src/ec/avx512/test/vec3isog-protocol-diff-test.c
     ${VEC3ISOG_COMPARE_SOURCES}
 )
 
@@ -262,3 +263,12 @@ poke_lvl1_add_opt_test(xmul-batch.test ${PROJECT_SOURCE_DIR}/src/poke/avx512/tes
 target_link_options(xmul-batch.test_${SVARIANT_LOWER} PRIVATE
     -Wl,--wrap=xMUL_8x1x1x1w -Wl,--wrap=xMUL_2x4x1x1w -Wl,--wrap=xMUL_4x2x1x1w)
 poke_lvl1_set_test_labels(xmul-batch.test "poke;poke_lvl1;vector;ec-protocol-shaped;range;opt")
+
+# Exercise raw lazy ranges and the tripling oracle across the torsion boundary.
+foreach(VEC3_MODE IN ITEMS lazy-contract xtple-compare=extended)
+    string(REPLACE "=" "-" VEC3_TEST_NAME "${VEC3_MODE}")
+    add_test(NAME vec3isog-${VEC3_TEST_NAME}.test_${SVARIANT_LOWER}
+        COMMAND vec3isog-protocol-diff.test_${SVARIANT_LOWER} --${VEC3_MODE})
+    set_tests_properties(vec3isog-${VEC3_TEST_NAME}.test_${SVARIANT_LOWER}
+        PROPERTIES LABELS "ec;${SVARIANT_LOWER};vector;correctness;range;opt")
+endforeach()

@@ -1620,6 +1620,9 @@ main(int argc, char **argv)
     bench_input_t input;
     uint64_t scalar_runs[MAX_OUTER_LOOPS];
     uint64_t ladder2x_runs[MAX_OUTER_LOOPS];
+#if POKE_TEST_LEVEL == 1
+    uint64_t mixed_runs[MAX_OUTER_LOOPS];
+#endif
     uint64_t direct_runs[MAX_OUTER_LOOPS];
     uint64_t scalar4_runs[MAX_OUTER_LOOPS];
     uint64_t ladder4_runs[MAX_OUTER_LOOPS];
@@ -1641,6 +1644,9 @@ main(int argc, char **argv)
 
     const uint64_t scalar_checksum = bench_scalar_production_pairs(&input, outer_loops, inner_loops, scalar_runs);
     const uint64_t ladder2x_checksum = bench_cladder2x_production_pairs(&input, cubical_ladder2x4x1x1w, &input.A51, outer_loops, inner_loops, ladder2x_runs);
+#if POKE_TEST_LEVEL == 1
+    const uint64_t mixed_checksum = bench_cladder2x_production_pairs(&input, cubical_ladder2x_mixed_2x4x1x1w, &input.A51, outer_loops, inner_loops, mixed_runs);
+#endif
     const uint64_t direct_checksum = bench_cladder2x_production_pairs(&input, ladder2x_direct_2x1x4x1w, &input.A2451, outer_loops, inner_loops, direct_runs);
     const uint64_t scalar4_checksum = bench_scalar_4x_jobs(&input, outer_loops, inner_loops, scalar4_runs);
     const uint64_t ladder4_checksum = bench_cladder4x_production_jobs(&input, outer_loops, inner_loops, ladder4_runs);
@@ -1650,6 +1656,9 @@ main(int argc, char **argv)
     const double scalar_batch_median = median_per_batch(scalar_runs, outer_loops, inner_loops);
     const double scalar_ladder_median = scalar_batch_median / NLADDER_BATCH;
     const double ladder2x_batch_median = median_per_batch(ladder2x_runs, outer_loops, inner_loops);
+#if POKE_TEST_LEVEL == 1
+    const double mixed_batch_median = median_per_batch(mixed_runs, outer_loops, inner_loops);
+#endif
     const double direct_batch_median = median_per_batch(direct_runs, outer_loops, inner_loops);
     const double scalar4_batch_median = median_per_batch(scalar4_runs, outer_loops, inner_loops);
     const double scalar4_ladder_median = scalar4_batch_median / NLADDER_4X;
@@ -1677,6 +1686,13 @@ main(int argc, char **argv)
               average_per_batch(ladder2x_runs, outer_loops, inner_loops),
               scalar_ladder_median,
               ladder2x_checksum);
+#if POKE_TEST_LEVEL == 1
+    print_row("cladder2x_mixed",
+              mixed_batch_median,
+              average_per_batch(mixed_runs, outer_loops, inner_loops),
+              scalar_ladder_median,
+              mixed_checksum);
+#endif
     print_row("cladder2x_direct",
               direct_batch_median,
               average_per_batch(direct_runs, outer_loops, inner_loops),
@@ -1778,7 +1794,11 @@ main(int argc, char **argv)
 typedef void (*vec3isog_fn)(ec_point_51t *R,
                             ec_point_51t *A24,
                             ec_point_51t *pts,
+#if POKE_TEST_LEVEL == 1
+                            uint8_t e);
+#else
                             unsigned e);
+#endif
 
 typedef struct vec3isog_bench_input_t
 {
@@ -1793,7 +1813,11 @@ static void
 vec_3isog_strategy_bench(ec_point_51t *R,
                          ec_point_51t *A24,
                          ec_point_51t *pts,
+#if POKE_TEST_LEVEL == 1
+                         uint8_t e)
+#else
                          unsigned e)
+#endif
 {
     vec_3isog_strategy(R, A24, pts, EVAL_POINTS, e);
 }
@@ -2193,7 +2217,9 @@ main(int argc, char **argv)
 #define check_correctness xmulv3_bench_check_correctness
 #define checksum_ec xmulv3_bench_checksum_ec
 #define checksum_ec_array xmulv3_bench_checksum_ec_array
+#if POKE_TEST_LEVEL == 3 || POKE_TEST_LEVEL == 5
 #define checksum_ec_projective xmulv3_bench_checksum_ec_projective
+#endif
 #define checksum_fp2 xmulv3_bench_checksum_fp2
 #define cmp_point xmulv3_bench_cmp_point
 #define cmp_u64 xmulv3_bench_cmp_u64
@@ -2213,8 +2239,10 @@ main(int argc, char **argv)
 #define DEFAULT_OUTER_LOOPS 20
 #define DEFAULT_INNER_LOOPS 10
 #define MAX_OUTER_LOOPS 1001
+#if POKE_TEST_LEVEL == 3 || POKE_TEST_LEVEL == 5
 #define XMULV3_BENCH_BITS POWER_OF_2
 #define XMULV3_BENCH_WORDS ((XMULV3_BENCH_BITS + 63) / 64)
+#endif
 
 typedef struct xmulv3_4x_input_t
 {
@@ -2223,8 +2251,13 @@ typedef struct xmulv3_4x_input_t
     ec_point_51t vec_in[4];
     fp2_vec_t A24_51;
     fp2_vec_t C24_51;
+#if POKE_TEST_LEVEL == 1
+    digit_t w1[7];
+    digit_t w2[7];
+#else
     digit_t w1[NWORDS_ORDER];
     digit_t w2[NWORDS_ORDER];
+#endif
 } xmulv3_4x_input_t;
 
 static int
@@ -2260,7 +2293,11 @@ generate_deterministic_scalar_with_bits(digit_t *scalar, unsigned bits, uint64_t
 {
     uint64_t state = seed;
 
+#if POKE_TEST_LEVEL == 1
+    memset(scalar, 0, 7 * sizeof(digit_t));
+#else
     memset(scalar, 0, NWORDS_ORDER * sizeof(digit_t));
+#endif
     for (unsigned i = 0; i < (bits >> 6); i++) {
         scalar[i] = (digit_t)xorshift64(&state);
     }
@@ -2291,6 +2328,7 @@ checksum_ec(const ec_point_t *P)
 }
 
 static uint64_t
+#if POKE_TEST_LEVEL == 3 || POKE_TEST_LEVEL == 5
 checksum_ec_projective(const ec_point_t *P)
 {
     ec_point_t normalized;
@@ -2304,12 +2342,17 @@ checksum_ec_projective(const ec_point_t *P)
 }
 
 static uint64_t
+#endif
 checksum_ec_array(const ec_point_t *P, int len)
 {
     uint64_t acc = 0;
 
     for (int i = 0; i < len; i++) {
+#if POKE_TEST_LEVEL == 1
+        acc = mix_u64(acc, checksum_ec(&P[i]));
+#else
         acc = mix_u64(acc, checksum_ec_projective(&P[i]));
+#endif
     }
 
     return acc;
@@ -2367,17 +2410,29 @@ prepare_input(xmulv3_4x_input_t *in)
     fp2_64to51_local(&in->A24_51, &A24.x);
     fp2_64to51_local(&in->C24_51, &A24.z);
 
+#if POKE_TEST_LEVEL == 1
+    generate_deterministic_scalar_with_bits(in->w1, POWER_OF_2, UINT64_C(0x7e11c0d97a42f531));
+    generate_deterministic_scalar_with_bits(in->w2, POWER_OF_2, UINT64_C(0x5a88f91de063b72d));
+#else
     generate_deterministic_scalar_with_bits(in->w1, XMULV3_BENCH_BITS, UINT64_C(0x7e11c0d97a42f531));
     generate_deterministic_scalar_with_bits(in->w2, XMULV3_BENCH_BITS, UINT64_C(0x5a88f91de063b72d));
+#endif
 }
 
 static void
 run_scalar_4x(const xmulv3_4x_input_t *in, ec_point_t out[4], ec_point_t outp[4])
 {
+#if POKE_TEST_LEVEL == 1
+    xMULv3(&out[0], &outp[0], &in->scalar_in[0], in->w1, 7, &in->curve);
+    xMULv3(&out[1], &outp[1], &in->scalar_in[1], in->w2, 7, &in->curve);
+    xMULv3(&out[2], &outp[2], &in->scalar_in[2], in->w1, 7, &in->curve);
+    xMULv3(&out[3], &outp[3], &in->scalar_in[3], in->w2, 7, &in->curve);
+#else
     xMULv3(&out[0], &outp[0], &in->scalar_in[0], in->w1, XMULV3_BENCH_WORDS, &in->curve);
     xMULv3(&out[1], &outp[1], &in->scalar_in[1], in->w2, XMULV3_BENCH_WORDS, &in->curve);
     xMULv3(&out[2], &outp[2], &in->scalar_in[2], in->w1, XMULV3_BENCH_WORDS, &in->curve);
     xMULv3(&out[3], &outp[3], &in->scalar_in[3], in->w2, XMULV3_BENCH_WORDS, &in->curve);
+#endif
 }
 
 static void
@@ -2389,7 +2444,11 @@ run_vector_4x(const xmulv3_4x_input_t *in, ec_point_t out[4], ec_point_t outp[4]
     xMULv3_4x1x2x1w(&vec_out[0], &vec_out[1], &vec_out[2], &vec_out[3],
                     &vec_outp[0], &vec_outp[1], &vec_outp[2], &vec_outp[3],
                     &in->vec_in[0], &in->vec_in[1], &in->vec_in[2], &in->vec_in[3],
+#if POKE_TEST_LEVEL == 1
+                    in->w1, in->w2, 64 * 7,
+#else
                     in->w1, in->w2, XMULV3_BENCH_BITS,
+#endif
                     &in->A24_51, &in->A24_51, &in->C24_51, &in->C24_51);
 
     for (int i = 0; i < 4; i++) {
@@ -2528,7 +2587,11 @@ main(int argc, char **argv)
     const double vector_median = median_per_call(vector_runs, outer_loops, inner_loops);
     const double vector_average = average_per_call(vector_runs, outer_loops, inner_loops);
 
+#if POKE_TEST_LEVEL == 1
+    printf("xMULv3 4x bench: fixture=E0 BASIS_EVEN.P/Q/P/Q, bits=%d\n", 64 * 7);
+#else
     printf("xMULv3 4x bench: fixture=E0 BASIS_EVEN.P/Q/P/Q, bits=%d\n", XMULV3_BENCH_BITS);
+#endif
     printf("outer=%d inner=%d units=%s\n", outer_loops, inner_loops, BENCH_UNITS);
     printf("timings compare 4 scalar xMULv3 calls against 1 vector xMULv3_4x1x2x1w call\n");
     printf("  %-24s median=%12.2f avg=%12.2f per_lane=%12.2f checksum=%016llx\n",
@@ -2554,7 +2617,9 @@ main(int argc, char **argv)
 #undef check_correctness
 #undef checksum_ec
 #undef checksum_ec_array
+#if POKE_TEST_LEVEL == 3 || POKE_TEST_LEVEL == 5
 #undef checksum_ec_projective
+#endif
 #undef checksum_fp2
 #undef cmp_point
 #undef cmp_u64
@@ -2572,8 +2637,10 @@ main(int argc, char **argv)
 #undef DEFAULT_INNER_LOOPS
 #undef DEFAULT_OUTER_LOOPS
 #undef MAX_OUTER_LOOPS
+#if POKE_TEST_LEVEL == 3 || POKE_TEST_LEVEL == 5
 #undef XMULV3_BENCH_BITS
 #undef XMULV3_BENCH_WORDS
+#endif
 
 /* ---- xmul_bench ---- */
 #define average_per_call xmul_bench_average_per_call
@@ -2615,7 +2682,11 @@ typedef struct xmul_vector_input_t
     fp2_vec_t curve_A[8];
     fp2_vec_t A24plus[8];
     fp2_vec_t C24[8];
+#if POKE_TEST_LEVEL == 1
+    digit_t scalar[8][7];
+#else
     digit_t scalar[8][NWORDS_ORDER];
+#endif
 } xmul_vector_input_t;
 
 typedef struct xmul_bench_case_t
@@ -3294,8 +3365,13 @@ typedef struct xdbmul_vector_input_t
     vfp2_t Q4;
     vfp2_t PmQ4;
     vfp2_t A24plus_C24_4;
+#if POKE_TEST_LEVEL == 1
+    digit_t k[8][7];
+    digit_t l[8][7];
+#else
     digit_t k[8][NWORDS_ORDER];
     digit_t l[8][NWORDS_ORDER];
+#endif
 } xdbmul_vector_input_t;
 
 typedef struct xdbmul_bench_case_t
@@ -3307,18 +3383,30 @@ typedef struct xdbmul_bench_case_t
 
 int xdbmul_bench_1x_4x2x1w(ec_point_51t *S,
                            const ec_point_51t *P,
+#if POKE_TEST_LEVEL == 1
+                           const digit_t k[7],
+                           const ec_point_51t *Q,
+                           const digit_t l[7],
+#else
                            const digit_t k[NWORDS_ORDER],
                            const ec_point_51t *Q,
                            const digit_t l[NWORDS_ORDER],
+#endif
                            const ec_point_51t *PmQ,
                            unsigned kbits,
                            const fp2_vec_t *A24plus,
                            const fp2_vec_t *C24);
 int xdbmul_bench_2x_4x2x1w(ec_point_51t S[2],
                            const ec_point_51t P[2],
+#if POKE_TEST_LEVEL == 1
+                           const digit_t k[2][7],
+                           const ec_point_51t Q[2],
+                           const digit_t l[2][7],
+#else
                            const digit_t k[2][NWORDS_ORDER],
                            const ec_point_51t Q[2],
                            const digit_t l[2][NWORDS_ORDER],
+#endif
                            const ec_point_51t PmQ[2],
                            const unsigned kbits[2],
                            const fp2_vec_t A24plus[2],
@@ -4213,14 +4301,20 @@ xdbmul_bench_pair_sumdiff_4x2w(fp8_t *R, const fp8_t *A)
 {
     fp8_t rev, sum, diff, diff_rev;
 
+#if POKE_TEST_LEVEL == 5
     /* Raw 4p-by-4p products have re<2p, im<3p. The +4p difference
      * stays nonnegative and below 7p for the following S8. */
 
+#endif
     for (int i = 0; i < FP51_LIMBS; i++) {
         rev.limb[i] = VPERM(A->limb[i], 0x4e);
     }
     mp_add8x1w(&sum, A, &rev);
+#if POKE_TEST_LEVEL == 5
     mp_subadd8x1w(&diff, A, &rev, P51_X4);
+#else
+    mp_subadd8x1w(&diff, A, &rev, P51_X2);
+#endif
     for (int i = 0; i < FP51_LIMBS; i++) {
         diff_rev.limb[i] = VPERM(diff.limb[i], 0x4e);
         R->limb[i] = VMBLEND(XDBLMUL_BENCH_FP2_LANE1_MASK | XDBLMUL_BENCH_FP2_LANE3_MASK,
@@ -4241,9 +4335,11 @@ xdbmul_bench_xadd_pair_4x2x1w(ec_point_51t *R0,
     fp8_t ax, az, bx, bz, a_plus, a_minus, b_plus, b_minus;
     fp8_t uv_left, uv_right, uv, sq_in, sq, left, right, out;
     fp2_vec_t sx0, sz0, sx1, sz1;
+#if POKE_TEST_LEVEL == 5
 
     /* Raw M4x4 -> +4p Hadamard -> S8 -> M2 returns <2p naturally:
      * the final imaginary numerator is <23.700p^2<pR. */
+#endif
 
     {
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
@@ -4387,10 +4483,12 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_51t T[3],
     fp2_vec_t add1_sx, add1_sz, add2_sx, add2_sz;
     fp8_t dbl_sub_a, dbl_sub_b, dbl_sub_r, dbl_add_a, dbl_add_b, dbl_add_r;
 
+#if POKE_TEST_LEVEL == 5
     /* Addition slots use S8 times <2p and return <2p. For doubling,
      * u=C24*b and v=A24*d have im<(1+8/rho)p and <(1+16/rho)p;
      * (u+v)*d has imaginary numerator <(24+96/rho)p^2<pR. */
 
+#endif
     {
         // lanes 7..0 = a0.im | a0.re | a1.im | a1.re | a2.im | a2.re | a3.im | a3.re.
         for (int i = 0; i < FP51_LIMBS; i++) {
@@ -4416,9 +4514,13 @@ xdbmul_bench_step_1x_4x2x1w(ec_point_51t T[3],
             VMBLEND(XDBLMUL_BENCH_FP2_LANE1_MASK | XDBLMUL_BENCH_FP2_LANE3_MASK,
                     dbl_x_plus_z.limb[i], dbl_x_minus_z.limb[i]);
     }
+#if POKE_TEST_LEVEL == 5
     fp2_sqr4p_4x2x1w(&dbl_sq, &dbl_sq_in);
     /* S4<3p; the next +2p difference needs a single contraction. */
     fp_condsub_8x1w(&dbl_sq, &dbl_sq, P51_X2);
+#else
+    fp2_sqr_4x2x1w(&dbl_sq, &dbl_sq_in);
+#endif
     {
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
@@ -4667,10 +4769,12 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_51t T[2][3],
     fp8_t m4_left, m4_right, m4_out;
     fp8_t m5_left, m5_right, m5_out;
     fp8_t dbl_sub_a, dbl_sub_b, dbl_sub_r, dbl_add_a, dbl_add_b, dbl_add_r;
+#if POKE_TEST_LEVEL == 5
 
     /* Addition slots use S8 times <2p and return <2p. For doubling,
      * u=C24*b and v=A24*d have im<(1+8/rho)p and <(1+16/rho)p;
      * (u+v)*d has imaginary numerator <(24+96/rho)p^2<pR. */
+#endif
     fp2_vec_t dbl_aa[2], dbl_bb[2], dbl_e[2], dbl_z0[2], dbl_t[2], dbl_t_z0[2];
     fp2_vec_t add0_sx[2], add0_sz[2], add1_sx[2], add1_sz[2];
 
@@ -4699,9 +4803,13 @@ xdbmul_bench_step_2x_4x2x1w(ec_point_51t T[2][3],
             VMBLEND(XDBLMUL_BENCH_FP2_LANE1_MASK | XDBLMUL_BENCH_FP2_LANE3_MASK,
                     dbl_x_plus_z.limb[i], dbl_x_minus_z.limb[i]);
     }
+#if POKE_TEST_LEVEL == 5
     fp2_sqr4p_4x2x1w(&dbl_sq, &dbl_sq_in);
     /* S4<3p; the next +2p difference needs a single contraction. */
     fp_condsub_8x1w(&dbl_sq, &dbl_sq, P51_X2);
+#else
+    fp2_sqr_4x2x1w(&dbl_sq, &dbl_sq_in);
+#endif
     {
         const int re_lane = 6 - 2 * (int)(0);
         const int im_lane = re_lane + 1;
@@ -5196,9 +5304,15 @@ xdbmul_bench_1x_4x2x1w(ec_point_51t *S,
 int
 xdbmul_bench_2x_4x2x1w(ec_point_51t S[2],
                        const ec_point_51t P[2],
+#if POKE_TEST_LEVEL == 1
+                       const digit_t k[2][XDBLMUL_BENCH_SCALAR_WORDS],
+                       const ec_point_51t Q[2],
+                       const digit_t l[2][XDBLMUL_BENCH_SCALAR_WORDS],
+#else
                        const digit_t k[2][NWORDS_ORDER],
                        const ec_point_51t Q[2],
                        const digit_t l[2][NWORDS_ORDER],
+#endif
                        const ec_point_51t PmQ[2],
                        const unsigned kbits[2],
                        const fp2_vec_t A24plus[2],
@@ -5322,6 +5436,9 @@ xdbmul_bench_2x_4x2x1w(ec_point_51t S[2],
 #undef main
 #undef median_per_call
 #undef mix_u64
+#if POKE_TEST_LEVEL == 1
+#undef pack_eval4_local
+#endif
 #undef prepare_input
 #undef run_scalar_1x
 #undef run_scalar_2x
@@ -5331,6 +5448,12 @@ xdbmul_bench_2x_4x2x1w(ec_point_51t S[2],
 #undef run_xdbmul2
 #undef run_xdbmul2_2x4
 #undef run_xdbmul4
+#if POKE_TEST_LEVEL == 1
+#undef run_xdbmul4_4x2
+#undef run_xdbmul6_222
+#undef run_xdbmul6_42
+#undef unpack_eval4_local
+#endif
 #undef xdbmul_bench_1x_4x2x1w
 #undef xdbmul_bench_2x_4x2x1w
 #undef xdbmul_bench_case_t
@@ -5355,12 +5478,14 @@ xdbmul_bench_2x_4x2x1w(ec_point_51t S[2],
 #undef DEFAULT_OUTER_LOOPS
 #undef MAX_OUTER_LOOPS
 #undef XDBLMUL_BENCH_BITS
+#if POKE_TEST_LEVEL == 3 || POKE_TEST_LEVEL == 5
 
 #undef pack_eval4_local
 #undef unpack_eval4_local
 #undef run_xdbmul4_4x2
 #undef run_xdbmul6_222
 #undef run_xdbmul6_42
+#endif
 
 /* ---- ladder3pt_bench ---- */
 #define bench_ref_1x ladder3pt_bench_bench_ref_1x

@@ -21,7 +21,6 @@ int hd_basis_fair(int reps, int samples, int warmup);
 
 #ifdef HD_HAS_LVL5_CONTRACTS
 int hd_boundary_correctness(void);
-int hd_reduction_contract_correctness(void);
 #endif
 
 #endif

@@ -50,7 +50,7 @@ typedef struct {
     ec_basis_t PQxy;         // pk->PQxy
     ec_basis_t PQ3;          // pk->PQ3
 
-    // Scalars (NWORDS_ORDER words each for poke_lvl5)
+    // Scalars (NWORDS_ORDER words each)
     digit_t beta_scalar[NWORDS_ORDER];      // beta scalar for ladder3pt
     digit_t omega_scalar[NWORDS_ORDER];     // omega scalar for masking
     digit_t omega_inv_scalar[NWORDS_ORDER]; // omega inverse scalar

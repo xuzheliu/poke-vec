@@ -17,6 +17,9 @@
 #include "poke-encrypt-comparison.c"
 #undef main
 
+int poke_encrypt_layout_test(void);
+int poke_encrypt_mapping_test(void);
+
 typedef struct tail_scalars_t {
     digit_t beta_scalar[NWORDS_ORDER];
     digit_t omega_scalar[NWORDS_ORDER];
@@ -143,17 +146,17 @@ build_tail_points_from_scalar_replay(ec_point_t X[8],
 }
 
 static void
-convert_tail_inputs_to51(ec_point_51t X51[8],
-                         ec_point_51t Y51[8],
-                         ec_point_51t XmY51[8],
+convert_tail_inputs_to52(ec_point_52t X52[8],
+                         ec_point_52t Y52[8],
+                         ec_point_52t XmY52[8],
                          const ec_point_t X[8],
                          const ec_point_t Y[8],
                          const ec_point_t XmY[8])
 {
     for (int i = 0; i < 8; ++i) {
-        ec64to51(&X51[i], &X[i]);
-        ec64to51(&Y51[i], &Y[i]);
-        ec64to51(&XmY51[i], &XmY[i]);
+        ec64to52(&X52[i], &X[i]);
+        ec64to52(&Y52[i], &Y[i]);
+        ec64to52(&XmY52[i], &XmY[i]);
     }
 }
 
@@ -171,12 +174,12 @@ run_biscalar_tail_case(const char *case_name,
     ec_point_t vector_R_i = { 0 };
     ec_point_t eb_a24_64 = { 0 };
     ec_point_t eab_a24_64 = { 0 };
-    ec_point_51t X51[8] = { 0 };
-    ec_point_51t Y51[8] = { 0 };
-    ec_point_51t XmY51[8] = { 0 };
-    ec_point_51t R51[8] = { 0 };
-    ec_point_51t eb_a24_51 = { 0 };
-    ec_point_51t eab_a24_51 = { 0 };
+    ec_point_52t X52[8] = { 0 };
+    ec_point_52t Y52[8] = { 0 };
+    ec_point_52t XmY52[8] = { 0 };
+    ec_point_52t R52[8] = { 0 };
+    ec_point_52t eb_a24_52 = { 0 };
+    ec_point_52t eab_a24_52 = { 0 };
 
     set_tail_scalar_arrays(k, l, scalars);
     build_tail_points_from_scalar_replay(X, Y, XmY, checkpoints);
@@ -190,24 +193,24 @@ run_biscalar_tail_case(const char *case_name,
 
     AC_to_A24(&eb_a24_64, &checkpoints->EB);
     AC_to_A24(&eab_a24_64, &checkpoints->EAB);
-    ec64to51(&eb_a24_51, &eb_a24_64);
-    ec64to51(&eab_a24_51, &eab_a24_64);
-    convert_tail_inputs_to51(X51, Y51, XmY51, X, Y, XmY);
+    ec64to52(&eb_a24_52, &eb_a24_64);
+    ec64to52(&eab_a24_52, &eab_a24_64);
+    convert_tail_inputs_to52(X52, Y52, XmY52, X, Y, XmY);
 
-    vec_biscalar_8x1w(R51,
-                      X51,
-                      Y51,
-                      XmY51,
+    vec_biscalar_8x1w(R52,
+                      X52,
+                      Y52,
+                      XmY52,
                       (const uint64_t *)k,
                       (const uint64_t *)l,
-                      &eb_a24_51.X,
-                      &eb_a24_51.Z,
+                      &eb_a24_52.X,
+                      &eb_a24_52.Z,
                       POWER_OF_2 - 2,
-                      &eab_a24_51.X,
-                      &eab_a24_51.Z);
+                      &eab_a24_52.X,
+                      &eab_a24_52.Z);
 
     for (int i = 0; i < 8; ++i) {
-        poke_encrypt_point51_to64_canonical(&vector_R_i, &R51[i]);
+        poke_encrypt_point52_to64_canonical(&vector_R_i, &R52[i]);
         if (!poke_encrypt_projective_point_equal(&scalar_R[i], &vector_R_i)) {
             printf("BISCALAR_TAIL_CASE=%s SLOT=%d status=FAIL\n", case_name, i);
             return 0;
@@ -221,6 +224,10 @@ run_biscalar_tail_case(const char *case_name,
 int
 main(int argc, char **argv)
 {
+    if (poke_encrypt_layout_test() || poke_encrypt_mapping_test()) {
+        return 1;
+    }
+
     const poke_encrypt_fixture_t *fixture = poke_encrypt_fixture_get();
     scalar_encrypt_replay_checkpoints_t checkpoints = { 0 };
     poke_ct_t scalar_ct = { 0 };
