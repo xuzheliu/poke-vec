@@ -38,15 +38,6 @@ enum {
     THETA_COORDS = 4
 };
 
-/* ProductToTheta 4x product point: left/right factors split by xy and zt. */
-enum {
-    THETA_PRODUCT_4X_LEFT_XY = 0,
-    THETA_PRODUCT_4X_RIGHT_XY = 1,
-    THETA_PRODUCT_4X_LEFT_ZT = 2,
-    THETA_PRODUCT_4X_RIGHT_ZT = 3,
-    THETA_PRODUCT_4X_WORDS = 4
-};
-
 /* ProductToTheta change matrix: rows are split into xy and zt blocks. */
 enum {
     THETA_MATRIX_XY = 0,
@@ -105,15 +96,6 @@ typedef struct theta_point_2x51_t {
  *   P[THETA_COORD_X/Y/Z/T] stores one coordinate for eight points.
  *   Each vfp2_t uses channels 7..0 = point0..point7.
  *
- * ProductToTheta 4x product point: vfp2_t P[THETA_PRODUCT_4X_WORDS]
- *   P[THETA_PRODUCT_4X_LEFT_XY] channels 7..0 =
- *     p0.x1, p0.x1, p1.x1, p1.x1, p2.x1, p2.x1, p3.x1, p3.x1
- *   P[THETA_PRODUCT_4X_RIGHT_XY] channels 7..0 =
- *     p0.x2, p0.z2, p1.x2, p1.z2, p2.x2, p2.z2, p3.x2, p3.z2
- *   P[THETA_PRODUCT_4X_LEFT_ZT] channels 7..0 =
- *     p0.z1, p0.z1, p1.z1, p1.z1, p2.z1, p2.z1, p3.z1, p3.z1
- *   P[THETA_PRODUCT_4X_RIGHT_ZT] has the same layout as RIGHT_XY.
- *
  * ProductToTheta 4x change matrix: vfp2_t N[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS]
  *   N[THETA_MATRIX_XY][j] channels 7..0 = M0j, M1j repeated for points 0..3
  *   N[THETA_MATRIX_ZT][j] channels 7..0 = M2j, M3j repeated for points 0..3
@@ -170,9 +152,19 @@ int theta_chain_run51(ec_point_51t out_curve[2],
                       int e,
                       const int *strategy);
 
-void gluing_product_to_theta_2x(theta_point_2x51_t *out,
-                                const vfp2_t P[THETA_PRODUCT_2X_WORDS],
-                                const vfp2_t N[THETA_MATRIX_COLUMNS]);
+/* n doublings of four Montgomery Jacobian points, with conversion to
+ * modified Jacobian coordinates and back included. High lanes first:
+ * xy = [X0,Y0,X1,Y1,X2,Y2,X3,Y3], tz = [0,Z0,0,Z1,0,Z2,0,Z3].
+ * A = [A0,A1,A0,A1,A2,A3,A2,A3] contains normalized curve coefficients.
+ * inv3 contains the Montgomery encoding of 1/3 in every lane; one is
+ * eight Fp2 ones. Inputs and outputs have carried limbs and are <2p.
+ * Outputs may exactly alias their respective inputs; output buffers
+ * must be distinct. n=0 copies the inputs unchanged. */
+void gluing_dblw_iter(vfp2_t *out_xy, vfp2_t *out_tz,
+                      const vfp2_t *xy, const vfp2_t *tz,
+                      const vfp2_t *A, const fp8_t *inv3,
+                      const vfp2_t *one, unsigned n);
+
 // Output lanes 7..0: alpha|beta|gamma|0|alpha_inv|gamma|beta|y, each component <2p.
 void gluing_codomain1x8x1x1w(vfp2_t *out,
                                      const vfp2_t P[THETA_PRODUCT_2X_WORDS],
@@ -206,7 +198,7 @@ void gluing_eval_2x(theta_point_2x51_t *out,
                     const fp8_t *A,
                     const vfp2_t *yyxx,
                     const vfp2_t N[THETA_MATRIX_COLUMNS]);
-// SQIsign-on-ARM Algorithm 13, including shared Algorithm 11 components.
+// SQIsign-on-ARM, Algorithms 11/13.
 void VectorizedBatchedGluingEvalBasis(theta_point_2x51_t *out,
                             const fp8_t *PX,
                             const fp8_t *PY,
@@ -217,12 +209,6 @@ void VectorizedBatchedGluingEvalBasis(theta_point_2x51_t *out,
                             const fp8_t *A,
                             const vfp2_t *yyxx,
                             const vfp2_t N[THETA_MATRIX_COLUMNS]);
-void gluing_product_to_theta_4x(vfp2_t out[THETA_POINT_4X_WORDS],
-                                const vfp2_t P[THETA_PRODUCT_4X_WORDS],
-                                const vfp2_t N[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS]);
-void gluing_product_to_theta_4x_lazy(vfp2_t out[THETA_POINT_4X_WORDS],
-                                     const vfp2_t P[THETA_PRODUCT_4X_WORDS],
-                                     const vfp2_t N[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS]);
 // Writes N[col] lanes 7..0 = M0j|M1j|M2j|M3j repeated for two points.
 // Fully carried Montgomery components: M0j <3p; M1j, M2j, M3j <2p.
 void changeofbasis_1x8x1x1w(vfp2_t out[THETA_MATRIX_COLUMNS],

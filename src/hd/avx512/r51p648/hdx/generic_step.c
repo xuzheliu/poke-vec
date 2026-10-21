@@ -118,18 +118,6 @@ theta_lazy_hadamard_8x(vfp2_t r[THETA_COORDS], const vfp2_t a[THETA_COORDS])
     }
 }
 
-static void
-theta_lazy_hadamard_high_8x1x1w(vfp2_t *r, const vfp2_t *a)
-{
-    vfp2_t h;
-
-    theta_hadamard_2x(&h, a);
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        r->re.limb[i] = VMBLEND(0xf0, a->re.limb[i], h.re.limb[i]);
-        r->im.limb[i] = VMBLEND(0xf0, a->im.limb[i], h.im.limb[i]);
-    }
-}
-
 // INPUT  A   : channels 7..0 = a | b | c | d | scratch | scratch | scratch | scratch
 // OUTPUT out : channels 7..0 = 4BCD | 4ACD | 4ABD | 4ABC | 4bcd | 4acd | 4abd | 4abc
 void
@@ -445,7 +433,14 @@ theta_codomain_8torsion_1x8x1x1w(theta_point_2x51_t *out,
     fp2_mul_8x1x1w(&M, &L, &K);                     // B | I
 
     if (bool2) {
-        theta_lazy_hadamard_high_8x1x1w(&out->c, &M); // out = H(B) <8p | I <2p
+        vfp2_t h;
+
+        // Apply H4 to B in lanes 7..4; preserve I in lanes 3..0.
+        theta_hadamard_2x(&h, &M);
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            out->c.re.limb[i] = VMBLEND(0xf0, M.re.limb[i], h.re.limb[i]);
+            out->c.im.limb[i] = VMBLEND(0xf0, M.im.limb[i], h.im.limb[i]);
+        }
     } else {
         out->c = M;                                   // out = B | I
     }
@@ -547,7 +542,14 @@ generic_codomain_8torsion1x4x2x1w(theta_point_2x51_t *out,
 
     if (out != 0) {
         if (bool2) {
-            theta_lazy_hadamard_high_8x1x1w(&out->c, &M); // out = H(B) <8p | I <2p
+            vfp2_t h;
+
+            // Apply H4 to B in lanes 7..4; preserve I in lanes 3..0.
+            theta_hadamard_2x(&h, &M);
+            for (int i = 0; i < FP51_LIMBS; i++) {
+                out->c.re.limb[i] = VMBLEND(0xf0, M.re.limb[i], h.re.limb[i]);
+                out->c.im.limb[i] = VMBLEND(0xf0, M.im.limb[i], h.im.limb[i]);
+            }
         } else {
             out->c = M;                                   // out = B | I
         }

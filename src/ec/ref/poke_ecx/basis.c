@@ -6,9 +6,6 @@
 void
 xTPL(ec_point_t *Q, const ec_point_t *P, const ec_point_t *A3)
 {
-    /* ----------------------------------------------------------------------------- *
-     * Differential point tripling given the montgomery coefficient A3 = (A+2C:A-2C)
-     * ----------------------------------------------------------------------------- */
 
     fp2_t t0, t1, t2, t3, t4;
     fp2_sub(&t0, &P->x, &P->z);
@@ -1065,7 +1062,7 @@ ec_curve_to_basis_23C(ec_basis_t *PQ235, const ec_curve_t *curve)
         xDBL_A24(&T, &T, &A24); // P * 2^f * 3^g = +-2 * Q * 2^f * 3^g
         if (is_point_equal(&T, &R))
             continue;
-        
+
         // Check if point has full order as a 2^f-torsion point
         xTPL(&T, &Q6, &A3);
         xMUL_FIVE(&T, &T,  &A3, &A24);
@@ -1119,7 +1116,7 @@ ec_curve_to_basis_23C(ec_basis_t *PQ235, const ec_curve_t *curve)
 // methods. Finds a point of full order with square checking, then
 // finds the point of desired order by clearing cofactors. Not need
 // to double all the way down to ensure the correct order.
-//
+
 // This also allows a faster method for completing a torsion basis
 // as if we know a point P is above (0 : 0) or not, we can directly
 // compute the point Q orthogonal to this one using
@@ -1141,7 +1138,6 @@ ec_curve_to_point_2f_above_montgomery(ec_point_t *P, const ec_curve_t *curve)
     fp2_t t0, x, four;
     fp2_t a, d, alpha;
 
-    // TODO: do I need to compute A/C here?
     // a = A / C
     fp2_copy(&a, &curve->C);
     fp2_inv(&a);
@@ -1178,7 +1174,7 @@ ec_curve_to_point_2f_above_montgomery(ec_point_t *P, const ec_curve_t *curve)
             // z2 - 1 not a square.
             for (;;) {
                 // Set z2 = i + hint and z1 = z2 - 1
-                // TODO: we could swap z1 and z2 on failure
+
                 // and save one addition
                 fp_add(&z1.re, &z1.re, &one);
                 fp_add(&z2.re, &z2.re, &one);
@@ -1222,7 +1218,6 @@ ec_curve_to_point_2f_above_montgomery_from_hint(ec_point_t *P, const ec_curve_t 
     fp2_t x, four;
     fp2_t a, d, alpha;
 
-    // TODO: do I need to compute A/C here?
     // a = A / C
     fp2_copy(&a, &curve->C);
     fp2_inv(&a);
@@ -1293,7 +1288,7 @@ ec_curve_to_point_2f_not_above_montgomery(ec_point_t *P, const ec_curve_t *curve
             // Now we find a t which is a NQR of the form i + hint
             for (;;) {
                 // Increase the real part by one until a NQR is found
-                // TODO: could be made faster by adding one rather
+
                 // than setting each time, but this is OK for now.
                 fp_add(&x.re, &x.re, &one);
                 if (!fp2_is_square(&x)) {
@@ -1399,7 +1394,7 @@ clear_cofactor_for_maximal_even_order(ec_point_t *P, const ec_curve_t *curve, in
 void
 ec_curve_to_basis_2f(ec_basis_t *PQ2, ec_curve_t *curve, int f)
 {
-    // TODO: is this fastest for this case?
+
     // normalize the curve
     ec_curve_normalize_A24(curve);
 
@@ -1421,7 +1416,7 @@ ec_curve_to_basis_2f(ec_basis_t *PQ2, ec_curve_t *curve, int f)
 void
 ec_curve_to_basis_2f_to_hint(ec_basis_t *PQ2, ec_curve_t *curve, int f, int *hint)
 {
-    // TODO: is this fastest for this case?
+
     // normalize the curve
     ec_curve_normalize_A24(curve);
 
@@ -1441,7 +1436,7 @@ ec_curve_to_basis_2f_to_hint(ec_basis_t *PQ2, ec_curve_t *curve, int f, int *hin
 void
 ec_curve_to_basis_2f_from_hint(ec_basis_t *PQ2, ec_curve_t *curve, int f, int *hint)
 {
-    // TODO: is this fastest for this case?
+
     // normalize the curve
     ec_curve_normalize_A24(curve);
 
@@ -1464,7 +1459,6 @@ ec_complete_basis_2f(ec_basis_t *PQ2, ec_curve_t *curve, const ec_point_t *R, in
 {
     ec_point_t R2, P, Q;
 
-    // TODO: is this fastest for this case?
     // normalize the curve
     ec_curve_normalize_A24(curve);
 

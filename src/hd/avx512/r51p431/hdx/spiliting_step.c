@@ -351,8 +351,6 @@ theta_product_point_to_montgomery_8x(vfp2_t out[THETA_MONT_COORDS],
     fp_condsub_8x1w(&out[THETA_MONT_Z2].im, &out[THETA_MONT_Z2].im, P51_X2);
 }
 
-
-
 #if defined(__GNUC__) || defined(__clang__)
 #define HD_OPT_MAYBE_UNUSED __attribute__((unused))
 #else
@@ -380,7 +378,7 @@ get_index_splitting_zero_mask_1x(const theta_point_2x51_t *A)
     get_index_splitting_candidates_1x(&C0, &C1, A);
 
     // Candidate packing is not the reference order. Build the 10-bit scalar
-    // mask consumed by the debug uniqueness check and first-zero selector.
+    // mask for the first-zero selector.
     const uint32_t c0 = (uint32_t)(fp8_zero_mod_p_mask_8x1x1w(&C0.re) &
                                    fp8_zero_mod_p_mask_8x1x1w(&C0.im));
     const uint32_t c1 = (uint32_t)(fp8_zero_mod_p_mask_8x1x1w(&C1.re) &

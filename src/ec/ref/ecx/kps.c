@@ -5,8 +5,6 @@
 /* Cursed global constant */
 ec_point_t K[83]; // Finite subsets of the kernel
 
-// -----------------------------------------------------------
-// -----------------------------------------------------------
 // Traditional Kernel Point computation (KPs)
 
 // Differential doubling in Twisted Edwards model

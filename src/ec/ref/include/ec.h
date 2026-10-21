@@ -141,8 +141,6 @@ typedef struct ec_isom_t
 } ec_isom_t;
 
 // end ec_t
-/** @}
- */
 
 /** @defgroup ec_curve_t Curves and isomorphisms
  * @{
@@ -183,8 +181,6 @@ void ec_iso_inv(ec_isom_t *isom);
  */
 void ec_iso_eval(ec_point_t *P, ec_isom_t *isom);
 
-/** @}
- */
 /** @defgroup ec_point_t Point operations
  * @{
  */
@@ -330,8 +326,6 @@ int ec_biscalar_mul_bounded(ec_point_t *res,
                              const digit_t *scalarQ,
                              const ec_basis_t *PQ,
                              int f);
-/** @}
- */
 
 /** @defgroup ec_dlog_t Discrete logs and bases
  * @{
@@ -513,9 +507,6 @@ void ec_dlog_235(digit_t *scalarP,
                const ec_point_t *R,
                const ec_curve_t *E);
 
-/** @}
- */
-
 /** @defgroup ec_isog_t Isogenies
  * @{
  */
@@ -584,7 +575,6 @@ void ec_eval_five(ec_curve_t *image,
                    const ec_isog_odd_t *phi,
                    ec_point_t *points,
                    unsigned short length);
-
 
 /**
  * @brief Evaluate isogeny of odd degree on list of torsion bases
@@ -733,11 +723,6 @@ A24_to_AC(ec_curve_t *E, ec_point_t const *A24)
 
 void xDBL_A24_normalized(ec_point_t *Q, ec_point_t const *P, ec_point_t const *A24);
 
-/** @}
- */
-
 // end ec
-/** @}
- */
 
 #endif

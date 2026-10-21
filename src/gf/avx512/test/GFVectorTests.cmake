@@ -1,41 +1,20 @@
-function(poke_add_r51_gf_test TEST_NAME TEST_SOURCE)
-    set(GF_R51_TEST_DIR ${CMAKE_CURRENT_FUNCTION_LIST_DIR})
-    add_executable(poke_test_gf_${SVARIANT_LOWER}_${TEST_NAME}
-        ${GF_R51_TEST_DIR}/${TEST_SOURCE})
-    target_link_libraries(poke_test_gf_${SVARIANT_LOWER}_${TEST_NAME}
-        ${LIB_GF_${SVARIANT_UPPER}})
-    target_include_directories(poke_test_gf_${SVARIANT_LOWER}_${TEST_NAME} PRIVATE
-        ${INC_GF}
-        ${INC_GF_${SVARIANT_UPPER}}
-        ${INC_GF_R51_OPT}
-        ${GF_R51_TEST_DIR}
-        ${INC_COMMON}
-        ${INC_PRECOMP_${SVARIANT_UPPER}}
-        ${INC_PUBLIC}
-    )
-    add_test(NAME poke_test_gf_${SVARIANT_LOWER}_${TEST_NAME}
-        COMMAND poke_test_gf_${SVARIANT_LOWER}_${TEST_NAME} ${ARGN})
-    set_tests_properties(poke_test_gf_${SVARIANT_LOWER}_${TEST_NAME} PROPERTIES
-        LABELS "gf;${SVARIANT_LOWER};vector;correctness;range;opt")
-endfunction()
-
-function(poke_add_r51_gf_tests)
-    set(GF_R51_TEST_DIR ${CMAKE_CURRENT_FUNCTION_LIST_DIR})
-    poke_add_r51_gf_test(fp8_51_vec_scalar test_fp8_51_vec_scalar.c 32)
-    poke_add_r51_gf_test(fp2_51_vec_scalar test_fp2_51_vec_scalar.c 32)
-    poke_add_r51_gf_test(fp2_sparse test_fp2_sparse.c)
-
-    add_executable(poke_bench_gf_${SVARIANT_LOWER}_fp2_51_vec
-        ${GF_R51_TEST_DIR}/bench_fp2_51_vec.c)
-    target_link_libraries(poke_bench_gf_${SVARIANT_LOWER}_fp2_51_vec
-        ${LIB_GF_${SVARIANT_UPPER}})
-    target_include_directories(poke_bench_gf_${SVARIANT_LOWER}_fp2_51_vec PRIVATE
-        ${INC_GF}
-        ${INC_GF_${SVARIANT_UPPER}}
-        ${INC_GF_R51_OPT}
-        ${GF_R51_TEST_DIR}
-        ${INC_COMMON}
-        ${INC_PRECOMP_${SVARIANT_UPPER}}
-        ${INC_PUBLIC}
-    )
-endfunction()
+set(GF_TEST_DIR ${PROJECT_SOURCE_DIR}/src/gf/avx512/test)
+set(GF_CHECK gf-correctness_${SVARIANT_LOWER})
+set(GF_BENCH gf-bench_${SVARIANT_LOWER})
+add_executable(${GF_CHECK} ${GF_TEST_DIR}/gf-correctness.c)
+set(GF_ORACLE gf-oracle_${SVARIANT_LOWER})
+add_library(${GF_ORACLE} OBJECT ${GF_TEST_DIR}/gf-correctness.c)
+target_compile_definitions(${GF_ORACLE} PRIVATE GF_BENCH_CHECK=1)
+add_executable(${GF_BENCH} ${GF_TEST_DIR}/gf-bench.c $<TARGET_OBJECTS:${GF_ORACLE}>)
+foreach(TARGET ${GF_CHECK} ${GF_BENCH} ${GF_ORACLE})
+    target_include_directories(${TARGET} PRIVATE
+        ${GF_TEST_DIR} ${INC_GF} ${INC_GF_${SVARIANT_UPPER}} ${INC_GF_R51_OPT}
+        ${INC_GF_OPT} ${INC_GF_VEC_POKE_LVL1} ${INC_COMMON}
+        ${INC_PRECOMP_${SVARIANT_UPPER}} ${INC_PUBLIC}
+        ${PROJECT_SOURCE_DIR}/src/ec/ref/include)
+    target_link_libraries(${TARGET} ${LIB_GF_${SVARIANT_UPPER}} ${GMP})
+endforeach()
+add_test(NAME ${GF_CHECK} COMMAND ${GF_CHECK})
+add_test(NAME ${GF_BENCH} COMMAND ${GF_BENCH} 1000)
+set_tests_properties(${GF_CHECK} PROPERTIES LABELS "gf;${SVARIANT_LOWER};vector;correctness;range;opt")
+set_tests_properties(${GF_BENCH} PROPERTIES LABELS "gf;${SVARIANT_LOWER};vector;benchmark;opt")

@@ -48,7 +48,7 @@ defs = {
         'TORSION_2POWER_BYTES': (int(tors2part).bit_length() + 7) // 8,
         'TORSION_3POWER_BYTES': (int(tors3part).bit_length() + 7) // 8,
         'TORSION_23POWER_BYTES': (int(tors23part).bit_length() + 7) // 8,
-    } 
+    }
 
 from cformat import Ibz, Object, ObjectFormatter
 
@@ -57,11 +57,11 @@ if use_twist == 1:
         Object('uint64_t', 'TORSION_PLUS_EVEN_POWER', int(POWER_OF_2)),
         Object('uint64_t[]', 'TORSION_ODD_PRIMES', Lpls + Lmin[:-1]),
         Object('uint64_t[]', 'TORSION_ODD_POWERS', Epls + Emin[:-1]),
-        Object('uint64_t[]', 'TORSION_PLUS_ODD_PRIMES', Lpls),      # TODO deduplicate?
-        Object('size_t[]', 'TORSION_PLUS_ODD_POWERS', Epls),        # TODO deduplicate?
-        Object('uint64_t[]', 'TORSION_MINUS_ODD_PRIMES', Lmin[:-1]),     # TODO deduplicate?
-        Object('size_t[]', 'TORSION_MINUS_ODD_POWERS', Emin[:-1]),       # TODO deduplicate?
-        Object('size_t[]', 'DEGREE_COMMITMENT_POWERS', [Dcom.valuation(l) for l in Lpls+Lmin]), #FIXME should be ec_degree_odd_t
+        Object('uint64_t[]', 'TORSION_PLUS_ODD_PRIMES', Lpls),
+        Object('size_t[]', 'TORSION_PLUS_ODD_POWERS', Epls),
+        Object('uint64_t[]', 'TORSION_MINUS_ODD_PRIMES', Lmin[:-1]),
+        Object('size_t[]', 'TORSION_MINUS_ODD_POWERS', Emin[:-1]),
+        Object('size_t[]', 'DEGREE_COMMITMENT_POWERS', [Dcom.valuation(l) for l in Lpls+Lmin]),
         Object('ibz_t', 'CHARACTERISTIC', Ibz(p)),
         Object('ibz_t', 'TORSION_ODD', Ibz(Tpls * Tmin)),
         Object('ibz_t[]', 'TORSION_ODD_PRIMEPOWERS', [Ibz(l^e) for l,e in list(zip(Lpls,Epls))+list(zip(Lmin,Emin))]),
@@ -84,11 +84,11 @@ elif use_cfactor == 1:
         Object('uint64_t', 'TORSION_PLUS_EVEN_POWER', int(POWER_OF_2)),
         Object('uint64_t[]', 'TORSION_ODD_PRIMES', Lpls + Lmin),
         Object('uint64_t[]', 'TORSION_ODD_POWERS', Epls + Emin),
-        Object('uint64_t[]', 'TORSION_PLUS_ODD_PRIMES', Lpls),      # TODO deduplicate?
-        Object('size_t[]', 'TORSION_PLUS_ODD_POWERS', Epls),        # TODO deduplicate?
-        # Object('uint64_t[]', 'TORSION_MINUS_ODD_PRIMES', Lmin),     # TODO deduplicate?
-        # Object('size_t[]', 'TORSION_MINUS_ODD_POWERS', Emin),       # TODO deduplicate?
-        Object('size_t[]', 'DEGREE_COMMITMENT_POWERS', [Dcom.valuation(l) for l in Lpls+Lmin]), #FIXME should be ec_degree_odd_t
+        Object('uint64_t[]', 'TORSION_PLUS_ODD_PRIMES', Lpls),
+        Object('size_t[]', 'TORSION_PLUS_ODD_POWERS', Epls),
+
+
+        Object('size_t[]', 'DEGREE_COMMITMENT_POWERS', [Dcom.valuation(l) for l in Lpls+Lmin]),
         Object('ibz_t', 'CHARACTERISTIC', Ibz(p)),
         Object('ibz_t', 'TORSION_ODD', Ibz(Tpls * Tmin)),
         Object('ibz_t[]', 'TORSION_ODD_PRIMEPOWERS', [Ibz(l^e) for l,e in Tpls.factor()]),
@@ -106,16 +106,16 @@ elif use_cfactor == 1:
         Object('ibz_t', 'DEGREE_COMMITMENT_MINUS', Ibz(gcd(Dcom, Tmin))),
         Object('ibz_t', 'DEGREE_CHALLENGE', Ibz(Dchall)),
     ])
-else : 
+else :
     objs = ObjectFormatter([
         Object('uint64_t', 'TORSION_PLUS_EVEN_POWER', int(POWER_OF_2)),
         Object('uint64_t[]', 'TORSION_ODD_PRIMES', Lpls + Lmin),
         Object('uint64_t[]', 'TORSION_ODD_POWERS', Epls + Emin),
-        Object('uint64_t[]', 'TORSION_PLUS_ODD_PRIMES', Lpls),      # TODO deduplicate?
-        Object('size_t[]', 'TORSION_PLUS_ODD_POWERS', Epls),        # TODO deduplicate?
-        # Object('uint64_t[]', 'TORSION_MINUS_ODD_PRIMES', Lmin),     # TODO deduplicate?
-        # Object('size_t[]', 'TORSION_MINUS_ODD_POWERS', Emin),       # TODO deduplicate?
-        Object('size_t[]', 'DEGREE_COMMITMENT_POWERS', [Dcom.valuation(l) for l in Lpls+Lmin]), #FIXME should be ec_degree_odd_t
+        Object('uint64_t[]', 'TORSION_PLUS_ODD_PRIMES', Lpls),
+        Object('size_t[]', 'TORSION_PLUS_ODD_POWERS', Epls),
+
+
+        Object('size_t[]', 'DEGREE_COMMITMENT_POWERS', [Dcom.valuation(l) for l in Lpls+Lmin]),
         Object('ibz_t', 'CHARACTERISTIC', Ibz(p)),
         Object('ibz_t', 'TORSION_ODD', Ibz(Tpls * Tmin)),
         Object('ibz_t[]', 'TORSION_ODD_PRIMEPOWERS', [Ibz(l^e) for l,e in Tpls.factor()]),

@@ -8,9 +8,6 @@
 void poke_fp_exp3div4(fp_t *out, const fp_t *a);
 #endif
 
-/* Linker wrappers count actual C-level field calls, without changing the
- * production implementation. Wrong chains fail the independent GMP oracle;
- * reverting to full-width binary powering fails the arithmetic budget. */
 static unsigned long squares, multiplications;
 void __real_fp_sqr(fp_t *out, const fp_t *a);
 void __real_fp_mul(fp_t *out, const fp_t *a, const fp_t *b);

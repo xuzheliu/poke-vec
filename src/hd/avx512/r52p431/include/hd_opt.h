@@ -38,15 +38,6 @@ enum {
     THETA_COORDS = 4
 };
 
-/* ProductToTheta 4x product point: left/right factors split by xy and zt. */
-enum {
-    THETA_PRODUCT_4X_LEFT_XY = 0,
-    THETA_PRODUCT_4X_RIGHT_XY = 1,
-    THETA_PRODUCT_4X_LEFT_ZT = 2,
-    THETA_PRODUCT_4X_RIGHT_ZT = 3,
-    THETA_PRODUCT_4X_WORDS = 4
-};
-
 /* ProductToTheta change matrix: rows are split into xy and zt blocks. */
 enum {
     THETA_MATRIX_XY = 0,
@@ -104,15 +95,6 @@ typedef struct theta_point_2x52_t {
  * Theta point 8x temporary view: vfp2_t P[THETA_COORDS]
  *   P[THETA_COORD_X/Y/Z/T] stores one coordinate for eight points.
  *   Each vfp2_t uses channels 7..0 = point0..point7.
- *
- * ProductToTheta 4x product point: vfp2_t P[THETA_PRODUCT_4X_WORDS]
- *   P[THETA_PRODUCT_4X_LEFT_XY] channels 7..0 =
- *     p0.x1, p0.x1, p1.x1, p1.x1, p2.x1, p2.x1, p3.x1, p3.x1
- *   P[THETA_PRODUCT_4X_RIGHT_XY] channels 7..0 =
- *     p0.x2, p0.z2, p1.x2, p1.z2, p2.x2, p2.z2, p3.x2, p3.z2
- *   P[THETA_PRODUCT_4X_LEFT_ZT] channels 7..0 =
- *     p0.z1, p0.z1, p1.z1, p1.z1, p2.z1, p2.z1, p3.z1, p3.z1
- *   P[THETA_PRODUCT_4X_RIGHT_ZT] has the same layout as RIGHT_XY.
  *
  * ProductToTheta 4x change matrix: vfp2_t N[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS]
  *   N[THETA_MATRIX_XY][j] channels 7..0 = M0j, M1j repeated for points 0..3
@@ -183,12 +165,6 @@ void gluing_eval_2x(theta_point_2x52_t *out,
                     const fp8_52 *A,
                     const vfp2_t *yyxx,
                     const vfp2_t N[THETA_MATRIX_COLUMNS]);
-void gluing_product_to_theta_4x(vfp2_t out[THETA_POINT_4X_WORDS],
-                                const vfp2_t P[THETA_PRODUCT_4X_WORDS],
-                                const vfp2_t N[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS]);
-void gluing_product_to_theta_4x_lazy(vfp2_t out[THETA_POINT_4X_WORDS],
-                                     const vfp2_t P[THETA_PRODUCT_4X_WORDS],
-                                     const vfp2_t N[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS]);
 void changeofbasis_1x8x1x1w(vfp2_t out[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS],
                                           const fp8_52 *K8X,
                                           const fp8_52 *K8Z,

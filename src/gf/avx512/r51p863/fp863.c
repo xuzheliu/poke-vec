@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-/* Generated from the P431 RADIX-51 schedule shape for this modulus. */
+/* RADIX-51 field arithmetic for this modulus. */
 
 
 void

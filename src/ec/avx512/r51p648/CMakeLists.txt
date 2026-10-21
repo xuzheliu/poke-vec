@@ -14,7 +14,6 @@ set(INC_EC_${SVARIANT_UPPER} ${EC_REF_DIR}/${SVARIANT}/include CACHE INTERNAL "I
 set(SOURCE_FILES_EC_${SVARIANT_UPPER}_OPT
     ${POKE_ECX_DIR}/ec.c
     ${EC_VEC_ECX_DIR}/curve.c
-    ${PROJECT_SOURCE_DIR}/src/ec/avx512/vec_ecx/xdbladd4.c
     ${EC_VEC_ECX_DIR}/cubical_ladder_vec.c
     ${EC_VEC_ECX_DIR}/vec3isog.c
     ${EC_VEC_ECX_DIR}/biextension_vec.c

@@ -108,6 +108,8 @@ void xADD_4x1x2x1w(fp8_t *RX, fp8_t *RZ,
                    const fp8_t *PX, const fp8_t *PZ,
                    const fp8_t *QX, const fp8_t *QZ,
                    const fp8_t *XD, const fp8_t *ZD);
+// Recode k,l and pack the first M0 state from affine P,Q,P+Q,P-Q and A/C.
+// This stage performs no inversion; the point inputs have Z=1.
 int xDBLMUL_1x4x2x1w_package(xdbmul_1x4x2x1w_package_t *pack,
                              const ec_point_51t *P_norm,
                              const digit_t k[7],
@@ -117,6 +119,8 @@ int xDBLMUL_1x4x2x1w_package(xdbmul_1x4x2x1w_package_t *pack,
                              const ec_point_51t *PmQ_norm,
                              unsigned kbits,
                              const fp2_vec_t *A_affine);
+// Compute P+Q, batch-invert five denominators, normalize the points and A/C,
+// then call the package stage for one instance.
 int xDBLMUL_1x4x2x1w_prepare(xdbmul_1x4x2x1w_package_t *pack,
                              const ec_point_51t *P,
                              const digit_t k[7],
@@ -159,7 +163,7 @@ int xDBLMUL_4x1x2x1w(ec_point_51t S[4],
                       unsigned kbits,
                       const fp2_vec_t A24plus[4],
                       const fp2_vec_t C24[4]);
-// -----------------------------------------------------------------------------
+
 void xADD_8x1x1x1w(vpoint_proj_t *P,const vpoint_proj_t *Q,const vfp2_t *XPQ, const vfp2_t *ZPQ);
 /* A=0, carried coordinates <2p in/out; P and Q may alias. */
 void xDBL_E0_8x1x1x1w(const vpoint_proj_t *P, vpoint_proj_t *Q);
@@ -193,13 +197,10 @@ void vec_biscalar_8x1w(ec_point_51t *S, const ec_point_51t *P, const ec_point_51
                                         const fp2_vec_t *_A24plus, const fp2_vec_t *_C24);
 void eval_3_isog_8x1x1x1w(vpoint_proj_t *Q, const vfp2_t *coeff);
 
-
-// -----------------------------------------------------------------------------
 // (1x4x2x1)-way curve/isogeny arithmetic.
 
 void xDBLADD_1x4x2x1w(fp8_t *x3z3x2z2, const fp8_t *z1x1_A);
 
-// -----------------------------------------------------------------------------
 // (4x2x1x1)-way curve arithmetic (based on (8x1x1)-way Fp2 arithmetic).
 // Lanes 7..0: X0,Z0,X1,Z1,X2,Z2,X3,Z3, separately for re/im.
 // All input/output components are carried and <2p in RADIX-51 Montgomery form.
@@ -223,7 +224,6 @@ void xDBLMUL_4x2x1x1w(vfp2_t *S,
                        unsigned kbits,
                        const vfp2_t *A24plus_C24);
 
-// -----------------------------------------------------------------------------
 // (2x4x1x1)-way curve/isogeny arithmetic.
 
 void xDBLADD_2x4x1x1w(vfp2_t *x3z3x2z2, const vfp2_t *z1x1_A);
@@ -353,18 +353,16 @@ bool ec_dlog_tate_35_51(digit_t *scalarP1,
                         ec_point_51t *curve,
                         tate_ladder_layout_t layout,
                         tate_dlog_profile_t *profile);
-// -----------------------------------------------------------------------------
+
 // (1x2x2x2)-way curve/isogeny arithmetic.
 void xTPL_1x2x2x2w(const fp4_t *P, fp4_t *Q, const fp4_t *C24_A24plus);
 void get_3_isog_1x2x2x2w(const fp4_t *P, fp4_t *C24_A24plus, fp4_t *coeff1_0);
 void eval_3_isog_1x2x2x2w(fp4_t *Q, const fp4_t *coeff0_1);
 void xTPLe(fp4_t *vP,ec_point_51t *Q,const fp4_t *C24_A24plus,const int e);
 
-// -----------------------------------------------------------------------------
 // (4x2x1x1)-way curve/isogeny arithmetic.
 void eval_3_isog_4x2x1x1w(vfp2_t *Q, const vfp2_t *coeff0_1);
 
-// -----------------------------------------------------------------------------
 // (2x2x2x1)-way curve/isogeny arithmetic.
 void eval_3_isog_2x2x2x1w(fp8_t *Q, const fp8_t *coeff0_1);
 void vec_3isog(ec_point_51t *R,ec_point_51t *A24,ec_point_51t *pts , uint8_t e);

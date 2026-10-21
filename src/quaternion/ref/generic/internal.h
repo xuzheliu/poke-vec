@@ -123,8 +123,6 @@ void quat_alg_elem_mul_by_scalar(quat_alg_elem_t *res,
  * @param alg The algebra
  */
 void quat_alg_rightmul_mat(ibz_mat_4x4_t *mulmat, const quat_alg_elem_t *a, const quat_alg_t *alg);
-/** @}
- */
 
 /**  @internal
  * @defgroup quat_int_helpers Helper functions for integer functions
@@ -152,8 +150,6 @@ ibz_cmp_si(ibz_t *x, int64_t y)
     ibz_finalize(&Y);
     return res;
 }
-/** @}
- */
 
 /**  @internal
  * @defgroup quat_cornacchia_helpers Helper functions for the cornacchia function
@@ -209,10 +205,6 @@ void ibz_complex_mul_by_complex_power(ibz_t *re_res,
  * otherwise
  */
 int ibz_cornacchia_extended_prime_loop(ibz_t *re_res, ibz_t *im_res, int64_t prime, int64_t val);
-/** @}
- */
-/** @}
- */
 
 /**  @internal
  * @defgroup quat_dim4_helpers Helper functions for functions for matrices or vectors in dimension 4
@@ -283,8 +275,6 @@ int ibz_mat_4x4_inv_with_det_as_denom(ibz_mat_4x4_t *inv, ibz_t *det, const ibz_
  * @param b
  */
 void ibz_mat_4x4_mul(ibz_mat_4x4_t *res, const ibz_mat_4x4_t *a, const ibz_mat_4x4_t *b);
-/** @}
- */
 
 /**  @internal
  * @defgroup quat_lll_verify_helpers Helper functions for lll verification in dimension 4
@@ -319,8 +309,6 @@ void quat_dim4_gram_schmidt_transposed_with_ibq(ibq_t (*orthogonalised_transpose
  * For the bilinear form vec00*vec10+vec01*vec11+q*vec02*vec12+q*vec03*vec13
  */
 int quat_dim4_lll_verify(const ibz_mat_4x4_t *mat, const ibq_t *coeff, const ibz_t *q);
-/** @}
- */
 
 /**  @internal
  * @defgroup quat_dim4_lat_helpers Helper functions on vectors and matrices used mainly for lattices
@@ -534,11 +522,6 @@ void ibz_mat_4x8_hnf_core(ibz_mat_4x4_t *hnf, const ibz_mat_4x8_t *generators);
  */
 void ibz_mat_4x4_hnf_mod(ibz_mat_4x4_t *hnf, const ibz_mat_4x4_t *mat, const ibz_t *mod);
 
-/** @}
- */
-/** @}
- */
-
 /**  @internal
  * @defgroup quat_dim2_helpers Helper functions for dimension 2
  * @{
@@ -571,8 +554,6 @@ void ibz_mat_2x2_det_from_ibz(ibz_t *det,
                               const ibz_t *a12,
                               const ibz_t *a21,
                               const ibz_t *a22);
-/** @}
- */
 
 /**  @internal
  * @defgroup quat_cvp_helpers Helper functions for 2x2 cvp
@@ -811,10 +792,6 @@ int quat_dim2_lattice_qf_enumerate_short_vec(quat_alg_elem_t *res,
                                              const ibz_t *norm_q,
                                              const ibz_t *norm_bound,
                                              const int max_tries);
-/** @}
- */
-/** @}
- */
 
 /**  @internal
  * @defgroup quat_lattice_helper Helper functions for the lattice library (dimension 4)
@@ -896,12 +873,5 @@ void quat_lattice_right_transporter(quat_lattice_t *trans,
                                     const quat_lattice_t *lat1,
                                     const quat_lattice_t *lat2,
                                     const quat_alg_t *alg);
-
-/** @}
- */
-/** @}
- */
-/** @}
- */
 
 #endif

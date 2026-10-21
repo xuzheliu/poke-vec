@@ -10,7 +10,6 @@
 //     ibz_set(&bp, p);
 //     quat_alg_init_set(alg, &bp);
 //     ibz_finalize(&bp);
-// }
 
 void
 quat_alg_coord_add(quat_alg_coord_t *res, const quat_alg_coord_t *a, const quat_alg_coord_t *b)
@@ -56,8 +55,6 @@ quat_alg_equal_denom(quat_alg_elem_t *res_a,
     ibz_finalize(&gcd);
     ibz_finalize(&r);
 }
-
-// Public Functions
 
 void
 quat_alg_add(quat_alg_elem_t *res, const quat_alg_elem_t *a, const quat_alg_elem_t *b)
@@ -232,7 +229,7 @@ quat_alg_conj(quat_alg_elem_t *conj, const quat_alg_elem_t *x)
 //   quat_alg_coord_t *coord;
 //   quat_alg_coord_init(coord);
 //   int ok = quat_lattice_contains(coord, order, x);
-// assert(ok);
+
 // unused(ok);
 //  ibz_t *cnt;
 //  ibz_init(cnt);
@@ -240,19 +237,15 @@ quat_alg_conj(quat_alg_elem_t *conj, const quat_alg_elem_t *x)
 //  ok = ibz_is_one(cnt);
 //  ibz_finalize(cnt);
 //  quat_alg_coord_finalize(coord);
-//  return ok;
-//}
-//
+
 // static inline void quat_alg_make_primitive(quat_alg_coord_t *primitive_x, ibz_t *content, const
 // quat_alg_elem_t *x, const quat_order_t *order, const quat_alg_t *alg){
 //  int ok = quat_lattice_contains(primitive_x, order, x);
-// assert(ok);
+
 // unused(ok);
 //  ibz_content(content, primitive_x);
 //  for(int i = 0; i <4; i++){
 //    ibz_div(primitive_x[i], NULL, primitive_x[i], content);
-//  }
-//}
 
 void
 quat_alg_normalize(quat_alg_elem_t *x)
@@ -338,7 +331,6 @@ quat_alg_elem_mul_by_scalar(quat_alg_elem_t *res, const ibz_t *scalar, const qua
     ibz_copy(&(res->denom), &(elem->denom));
 }
 
-// FIXME : only works when p=3 mod 4
 //  transpose the 1,i,j,k basis of an element of O0 the special maximal order, to coefficients in
 //  the basis of O0
 void

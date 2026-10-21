@@ -33,7 +33,7 @@ void mp_mul_pow5(digit_t *c, const int e, const digit_t *a, const unsigned int n
 /********************** Constant-time unsigned comparisons ***********************/
 
 // The following functions return 1 (TRUE) if condition is true, 0 (FALSE) otherwise
-// TODO: these should match the API of fp and use 0xFF..FF and 0 as uint32_t
+
 static inline unsigned int
 is_digit_nonzero_ct(digit_t x)
 { // Is x != 0?

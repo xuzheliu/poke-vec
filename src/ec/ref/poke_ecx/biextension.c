@@ -195,7 +195,7 @@ biext_ladder_impl(const digit_t *n,
             t >>= 1;
         };
     };
-    
+
 }
 
 void
@@ -324,12 +324,11 @@ monodromy_i(ec_point_t *r,
 //           ec_point_t const *Q,
 //           ec_point_t const *P,
 //           ec_point_t const *A24)
-// {
+
 //     fp2_t ixP;
 //     fp2_copy(&ixP, &P->x);
 //     fp2_inv(&ixP);
 //     monodromy_i(r, e, PQ, Q, P, &ixP, A24);
-// }
 
 // This version computes the monodromy with respect to the biextension
 // associated to 2(0_E), so the square of the monodromy above
@@ -384,7 +383,6 @@ monodromy(fp2_t *r,
     monodromy_impl(r, n, n_bitlen, PQ, Q, P, ixP, ixQ, ixPQ, A24, 0);
 }
 
-// TODO: use only one inversion
 // And normalize A24 at the same time (if needed), to save another inversion
 void
 to_cubical(ec_point_t *Q, ec_point_t *P)
@@ -481,7 +479,7 @@ non_reduced_tate(fp2_t *r,
 {
     // to_cubical(Q, P);
     fp2_t ixP, ixQ;
-    to_cubical_i(P, Q, &ixP, &ixQ); // TODO: ixQ not used
+    to_cubical_i(P, Q, &ixP, &ixQ);
     non_reduced_tate_n(r, e, PQ, Q, P, &ixP, A24);
 }
 
@@ -543,7 +541,6 @@ void tate_odd(fp2_t *r, const digit_t* n, const int n_bitlen, ec_point_t *P, ec_
     ibz_finalize(&remainder);
 }
 
-
 // Weil pairing, PQ should be P+Q in (X:Z) coordinates
 // We assume the points are normalised correctly
 // Do we need a weil_c version?
@@ -560,7 +557,7 @@ weil_n(fp2_t *r,
     ec_point_t R0, R1;
     monodromy_i(&R0, e, PQ, Q, P, ixP, A24);
     monodromy_i(&R1, e, PQ, P, Q, ixQ, A24);
-    // TODO: check if that's the Weil pairing or its inverse
+
     fp2_mul(r, &R0.x, &R1.z);
     fp2_inv(r);
     fp2_mul(r, r, &R0.z);
@@ -708,7 +705,7 @@ fp2_dlog_5e_rec(digit_t *a, long len, fp2_t *pows_f, fp2_t *pows_g, long stackle
                         fp2_set_one(&t2);
                         for (int k = 0; k < i; k++) fp2_mul(&t2, &t2, &pows_g[j]);
                         fp2_mul(&pows_f[j], &pows_f[j], &t2); // new_f = f*(g^i)
-                        fp2_pow5(&pows_g[j], &pows_g[j]); // new_g = g^5      
+                        fp2_pow5(&pows_g[j], &pows_g[j]); // new_g = g^5
                     }
                     return true;
                 }
@@ -742,7 +739,6 @@ fp2_dlog_5e_rec(digit_t *a, long len, fp2_t *pows_f, fp2_t *pows_g, long stackle
         return true;
     }
 }
-
 
 // compute DLP of order 5^e
 bool fp2_dlog_5e(digit_t *scal, const fp2_t *f, const fp2_t *g, int e)
@@ -811,7 +807,7 @@ fp2_dlog_3e_rec(digit_t *a, long len, fp2_t *pows_f, fp2_t *pows_g, long stackle
                         fp2_set_one(&t2);
                         for (int k = 0; k < i; k++) fp2_mul(&t2, &t2, &pows_g[j]);
                         fp2_mul(&pows_f[j], &pows_f[j], &t2); // new_f = f*(g^i)
-                        fp2_pow3(&pows_g[j], &pows_g[j]); // new_g = g^3      
+                        fp2_pow3(&pows_g[j], &pows_g[j]); // new_g = g^3
                     }
                     return true;
                 }
@@ -846,7 +842,6 @@ fp2_dlog_3e_rec(digit_t *a, long len, fp2_t *pows_f, fp2_t *pows_g, long stackle
     }
 }
 
-
 // compute DLP of order 3^e
 // find x such that f = g^x
 bool fp2_dlog_3e(digit_t *scal, const fp2_t *f, const fp2_t *g, int e)
@@ -876,7 +871,7 @@ bool fp2_dlog_35(digit_t *scal, const fp2_t *f, const fp2_t *g) {
     fp2_t f3, g3, f5, g5, t;
     digit_t a3[NWORDS_ORDER] = {0}, a5[NWORDS_ORDER] = {0};
     ibz_t a3_ibz, a5_ibz, scal_ibz;
-    
+
     fp2_copy(&f3, f);
     for(int i = 0; i < POWER_OF_5; i++) fp2_pow5(&f3, &f3);
     fp2_copy(&g5, g);
@@ -893,7 +888,6 @@ bool fp2_dlog_35(digit_t *scal, const fp2_t *f, const fp2_t *g) {
     fp2_mul(&f5, f, &t);
 
     fp2_dlog_5e(a5, &f5, &g5, POWER_OF_5);
-    
 
     ibz_init(&a3_ibz); ibz_init(&a5_ibz);
     ibz_init(&scal_ibz);
@@ -904,7 +898,7 @@ bool fp2_dlog_35(digit_t *scal, const fp2_t *f, const fp2_t *g) {
     ibz_add(&scal_ibz, &a5_ibz, &a3_ibz);
     ibz_mod(&scal_ibz, &scal_ibz, &TORSION_PLUS_3CPOWER);
     ibz_to_digits(scal, &scal_ibz);
-    
+
     ibz_finalize(&a3_ibz);
     ibz_finalize(&a5_ibz);
     ibz_finalize(&scal_ibz);
@@ -971,7 +965,7 @@ void ec_dlog_weil_3_single(digit_t *scalarP1,
     ec_biscalar_mul(&test_comput, curve, scalarP1, scalarQ1, PQ3);
     assert(ec_is_equal(&test_comput, targetP));
     // ec_biscalar_mul(&test_comput, curve, scalarP2, scalarQ2, PQ3);
-    // assert(ec_is_equal(&test_comput, &basis->Q));
+
 #endif
 }
 
@@ -1530,8 +1524,6 @@ weil_dlog(digit_t *scalarP1,
     translate(&nQ, &nQ);
     translate(&nP1, &nP1);
     translate(&nP2, &nP2);
-
-    // TODO: we could batch these 5 inversions
 
     // computation of the reference weil pairing
     // weil(&w0,e,&PQ->P,&PQ->Q,&PQ->PmQ,&A24);

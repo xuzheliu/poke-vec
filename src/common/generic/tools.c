@@ -40,8 +40,7 @@ TOC(const clock_t t, const char *str)
     float ms = (1000. * (float)(clock() - t) / CLOCKS_PER_SEC);
     printf("%s [%d ms]\n", str, (int)ms);
     return ms;
-    // printf("%s [%ld]\n",str,clock()-t);
-    // return (float) (clock()-t);
+
 }
 
 float
@@ -63,8 +62,7 @@ clock_to_time(const clock_t t, const char *str)
     float ms = (1000. * (float)(t) / CLOCKS_PER_SEC);
     printf("%s [%d ms]\n", str, (int)ms);
     return ms;
-    // printf("%s [%ld]\n",str,t);
-    // return (float) (t);
+
 }
 
 float

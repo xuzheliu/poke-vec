@@ -119,18 +119,15 @@ void diff_add(theta_point_t *R,
               const theta_point_t *Q,
               const theta_point_t *PQ);
 
-//// TODO: see if this is needed (maybe not if we only handle powers of 2)
-// /**
 //  * @brief Compute the scalar multiplication of a point in the theta struc A
-//  *
+
 //  * @param R Output: the theta_point
 //  * @param A a theta structure
 //  * @param P a theta point in the theta structure A
 //  * @param k a scalar
 //  * R = [k] P
 //  * /!\ assumes that no coordinates is zero and that the precomputation of A has been done
-//  *
-//    */
+
 // void mul(theta_point_t* R, theta_structure_t const* A, digit_t const* k, theta_point_t const* P);
 
 #endif

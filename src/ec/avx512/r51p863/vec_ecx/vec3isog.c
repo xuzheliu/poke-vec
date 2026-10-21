@@ -34,7 +34,6 @@ static void mp2_hadamard_8x1x1w(vfp2_t *r, const vfp2_t *a, const uint64_t bias[
   mp_hadamard_8x1w(&r->im, &a->im, bias);
 }
 
-// -----------------------------------------------------------------------------
 // (1x2x2x2)-way curve/isogeny arithmetic (based on (2x2x2)-way Fp2 arithmetic).
 // NOTE: (1x2x2x2)-way means each function performs 1 curve/isogeny operation,
 // where each curve/isogeny operation performs 2 Fp2 operations, and each Fp2
@@ -64,8 +63,6 @@ static void fp4_carry_4x2w(fp4_t *r)
   r->zmm[FP51_PACKED_WORDS - 1] = VAND(r->zmm[FP51_PACKED_WORDS - 1], fp51_mask);
   r->zmm[0] = VMADD(r->zmm[0], 0xAA, r->zmm[0], VSHUF(c, 0x4E));
 }
-
-
 
 static void mp2_hadamard_2x2x2w(fp4_t *r, const fp4_t *a)
 {
@@ -203,7 +200,6 @@ static void mp_sub_p2_4x2w(__m512i *r, const __m512i *a, const __m512i *b)
   r[0] = VMADD(r[0], 0xAA, r[0], VSHUF(c, 0x4E));
 }
 
-
 // INPUT  a = < B1' | B1 | B0' | B0 | A1' | A1 | A0' | A0 >
 // OUTPUT r = < A1' | A1 | A0' | A0 | B1' | B1 | B0' | B0 >
 static void vec_alignr4_4x2w(fp4_t *r, const fp4_t *a)
@@ -226,75 +222,6 @@ static void fp2mix8_2x2x2w(fp4_t *r, fp4_t *s, const fp4_t *a, const fp4_t *b, c
     r->zmm[i] = VMBLEND(0x0F, b->zmm[i], a->zmm[i]);
     s->zmm[i] = VMBLEND(0x0F, ci, ai);
   }
-}
-static void
-fp4_cond_sub_4p_local(fp4_t *r, const fp4_t *a)
-{
-  fp4_t four_p, diff;
-  __mmask8 borrow_pair, sub_mask;
-
-  four_p.zmm[0] = VSET(P51_X4[9], P51_X4[0], P51_X4[9], P51_X4[0],
-                       P51_X4[9], P51_X4[0], P51_X4[9], P51_X4[0]);
-  four_p.zmm[1] = VSET(P51_X4[10], P51_X4[1], P51_X4[10], P51_X4[1],
-                       P51_X4[10], P51_X4[1], P51_X4[10], P51_X4[1]);
-  four_p.zmm[2] = VSET(P51_X4[11], P51_X4[2], P51_X4[11], P51_X4[2],
-                       P51_X4[11], P51_X4[2], P51_X4[11], P51_X4[2]);
-  four_p.zmm[3] = VSET(P51_X4[12], P51_X4[3], P51_X4[12], P51_X4[3],
-                       P51_X4[12], P51_X4[3], P51_X4[12], P51_X4[3]);
-  four_p.zmm[4] = VSET(P51_X4[13], P51_X4[4], P51_X4[13], P51_X4[4],
-                       P51_X4[13], P51_X4[4], P51_X4[13], P51_X4[4]);
-  four_p.zmm[5] = VSET(P51_X4[14], P51_X4[5], P51_X4[14], P51_X4[5],
-                       P51_X4[14], P51_X4[5], P51_X4[14], P51_X4[5]);
-  four_p.zmm[6] = VSET(P51_X4[15], P51_X4[6], P51_X4[15], P51_X4[6],
-                       P51_X4[15], P51_X4[6], P51_X4[15], P51_X4[6]);
-  four_p.zmm[7] = VSET(P51_X4[16], P51_X4[7], P51_X4[16], P51_X4[7],
-                       P51_X4[16], P51_X4[7], P51_X4[16], P51_X4[7]);
-  four_p.zmm[8] = VSET(0, P51_X4[8], 0, P51_X4[8],
-                       0, P51_X4[8], 0, P51_X4[8]);
-  borrow_pair = mp_sub4x2w(&diff, a, &four_p);
-  sub_mask = (uint8_t)(~borrow_pair);
-  for (int i = 0; i < FP51_PACKED_WORDS; i++) {
-    r->zmm[i] = VMBLEND(sub_mask, a->zmm[i], diff.zmm[i]);
-  }
-  if (2 * FP51_PACKED_WORDS != FP51_LIMBS) {
-    r->zmm[FP51_PACKED_WORDS - 1] =
-        VZMOV(MASK_LO, r->zmm[FP51_PACKED_WORDS - 1]);
-  }
-}
-
-static void
-fp4_add_lazy4p_local(fp4_t *r, const fp4_t *a, const fp4_t *b)
-{
-  fp4_t a_copy, b_copy;
-  const fp4_t *a_ptr = a;
-  const fp4_t *b_ptr = b;
-
-  if (r == a) {
-    a_copy = *a;
-    a_ptr = &a_copy;
-  }
-  if (r == b) {
-    b_copy = *b;
-    b_ptr = &b_copy;
-  }
-
-  mp_add4x2w(r, a_ptr, b_ptr);      // inputs [4p], raw sum [8p]
-  fp4_cond_sub_4p_local(r, r);       // output [4p]
-}
-
-
-
-static void
-fp2addsub_2x2x2w_lazy4(fp4_t *r, const fp4_t *a, const fp4_t *b)
-{
-  for (int i = 0; i < FP51_PACKED_WORDS; i++) {
-    __m512i t = VMBLEND(0x0F, b->zmm[i], fp4_const_4x2w(P51_X4, i));
-
-    r->zmm[i] = VADD(a->zmm[i], t);
-    r->zmm[i] = VMSUB(r->zmm[i], 0x0F, r->zmm[i], b->zmm[i]);
-  }
-  fp4_carry_4x2w(r);
-  fp4_cond_sub_4p_local(r, r);       // output [4p]
 }
 
 // INPUT
@@ -389,39 +316,6 @@ void get3isog_trace_tail(const fp4_t *P,
   fp_condsub_4x2w(curve_out, curve_out, P51_X2);
 }
 
-void vec3isog_lazy_contract_trace(fp4_t *add_out,
-                                  fp4_t *addsub_out,
-                                  fp4_t *mul_out,
-                                  fp4_t *sqr_out)
-{
-  fp4_t near_2p;
-
-  near_2p.zmm[0] = VSET(P51_X2[9], P51_X2[0], P51_X2[9], P51_X2[0],
-                        P51_X2[9], P51_X2[0], P51_X2[9], P51_X2[0]);
-  near_2p.zmm[1] = VSET(P51_X2[10], P51_X2[1], P51_X2[10], P51_X2[1],
-                        P51_X2[10], P51_X2[1], P51_X2[10], P51_X2[1]);
-  near_2p.zmm[2] = VSET(P51_X2[11], P51_X2[2], P51_X2[11], P51_X2[2],
-                        P51_X2[11], P51_X2[2], P51_X2[11], P51_X2[2]);
-  near_2p.zmm[3] = VSET(P51_X2[12], P51_X2[3], P51_X2[12], P51_X2[3],
-                        P51_X2[12], P51_X2[3], P51_X2[12], P51_X2[3]);
-  near_2p.zmm[4] = VSET(P51_X2[13], P51_X2[4], P51_X2[13], P51_X2[4],
-                        P51_X2[13], P51_X2[4], P51_X2[13], P51_X2[4]);
-  near_2p.zmm[5] = VSET(P51_X2[14], P51_X2[5], P51_X2[14], P51_X2[5],
-                        P51_X2[14], P51_X2[5], P51_X2[14], P51_X2[5]);
-  near_2p.zmm[6] = VSET(P51_X2[15], P51_X2[6], P51_X2[15], P51_X2[6],
-                        P51_X2[15], P51_X2[6], P51_X2[15], P51_X2[6]);
-  near_2p.zmm[7] = VSET(P51_X2[16], P51_X2[7], P51_X2[16], P51_X2[7],
-                        P51_X2[16], P51_X2[7], P51_X2[16], P51_X2[7]);
-  near_2p.zmm[8] = VSET(0, P51_X2[8], 0, P51_X2[8],
-                        0, P51_X2[8], 0, P51_X2[8]);
-  near_2p.zmm[0] = VSUB(near_2p.zmm[0], VSET1(1));
-
-  fp4_add_lazy4p_local(add_out, &near_2p, &near_2p);
-  fp2addsub_2x2x2w_lazy4(addsub_out, &near_2p, &near_2p);
-  fp2_mul_2x2x2w(mul_out, &near_2p, &near_2p);
-
-  fp2_sqr_2x2x2w(sqr_out, &near_2p);
-}
 #endif
 // C24 = 4C and A24plus = A+2C.  The projective scale differs from scalar
 // formulas, so the comments below write C for this stored C24 representative.
@@ -969,7 +863,6 @@ eval_3isog_parallel_poke(ec_point_51t *stack,
   use1 = remaining == 1;
   use4_coeff = use4 || use2 || use1;
 
-
   // Broadcast coefficients once in each layout needed by the selected batches.
   eval_3isog_unpack_coeff_words_poke(&coeff_words, coeff1_0);
   if (batch8_count > 0) {
@@ -1028,7 +921,6 @@ eval_3isog_parallel_poke_highpar(ec_point_51t *stack,
   remaining = total - 8 * batch8_count;
   use8_tail = remaining > 4;
   use4_tail = remaining > 0 && remaining <= 4;
-
 
   eval_3isog_unpack_coeff_words_poke(&coeff_words, coeff1_0);
   if (batch8_count > 0 || use8_tail) {

@@ -409,7 +409,6 @@ matrix_application_five_basis(ec_basis_t *bas, ec_curve_t *E, ibz_mat_2x2_t *mat
 
     jac_point_t P, Q, R;
 
-
     // first basis element
     ibz_to_digit_array(scalars[0], &(*mat)[0][0]);
     // ibz_set(&mat[0][1],0);
@@ -808,17 +807,17 @@ id2iso_ideal_to_kernel_dlogs_odd(ibz_vec_2_t *vec,
 
     // now CRT them together
     {
-        // TODO use a product tree instead
+
         ibz_t mod;
         ibz_init(&mod);
         ibz_set(&mod, 1);
         ibz_set(&(*vec)[0], 0);
         ibz_set(&(*vec)[1], 0);
         for (size_t i = 0; i < numpp; ++i) {
-            // TODO use vector CRT
+
             ibz_crt(&(*vec)[0], &(*vec)[0], &vs[i][0], &mod, &pps[i]);
             ibz_crt(&(*vec)[1], &(*vec)[1], &vs[i][1], &mod, &pps[i]);
-            // TODO optionally return lcm from CRT and use it
+
             ibz_mul(&mod, &mod, &pps[i]);
             ibz_finalize(&pps[i]);
         }
@@ -898,7 +897,7 @@ id2iso_ideal_to_isogeny_odd(ec_isog_odd_t *isog,
     ec_biscalar_mul(&isog->ker_plus, domain, scalars_plus[0], scalars_plus[1], basis_plus);
 
     ec_biscalar_mul(&isog->ker_minus, domain, scalars_minus[0], scalars_minus[1], basis_minus);
-    // TODO: the case scalars_minus = (0,0) seems to bug
+
 }
 
 void
@@ -1222,7 +1221,7 @@ id2iso_kernel_dlogs_to_ideal_three(quat_left_ideal_t *lideal, const ibz_vec_2_t 
 void
 change_of_basis_matrix_two(ibz_mat_2x2_t *mat, ec_basis_t *B1, ec_basis_t *B2, ec_curve_t *E, int f)
 {
-    // TODO
+
     digit_t x1[NWORDS_ORDER] = { 0 }, x2[NWORDS_ORDER] = { 0 }, x3[NWORDS_ORDER] = { 0 },
             x4[NWORDS_ORDER] = { 0 };
     digit_t x5[NWORDS_ORDER] = { 0 }, x6[NWORDS_ORDER] = { 0 };
@@ -1303,7 +1302,7 @@ change_of_basis_matrix_three(ibz_mat_2x2_t *mat,
                              const ec_basis_t *B2,
                              const ec_curve_t *E)
 {
-    // TODO
+
     digit_t x1[NWORDS_ORDER] = { 0 }, x2[NWORDS_ORDER] = { 0 }, x3[NWORDS_ORDER] = { 0 },
             x4[NWORDS_ORDER] = { 0 };
     digit_t x5[NWORDS_ORDER] = { 0 }, x6[NWORDS_ORDER] = { 0 };
@@ -1392,7 +1391,6 @@ heuristic_sampling_random_ideal_O0(quat_left_ideal_t *lideal, ibz_t *norm)
     ibz_init(&n_temp);
     quat_alg_elem_init(&gen);
 
-    // TODO make a cleaner provable version of this
     generate_random_prime(&n_temp, 1, ibz_bitsize(&QUATALG_PINFTY.p));
     ibz_mul(&n_temp, norm, &n_temp);
     found = found && represent_integer(&gen, &n_temp, &QUATALG_PINFTY);

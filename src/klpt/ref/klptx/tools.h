@@ -64,13 +64,6 @@ typedef struct eichler_norm_param
 
 } eichler_norm_param_t;
 
-/**
- * @}
- */
-
-/** @}
- */
-
 /** @internal
  * @ingroup klpt_tools
  * @{
@@ -178,8 +171,5 @@ int norm_list_computation(ibz_t *list,
                           int log_bound,
                           const ibz_t *n,
                           int target_reduosity);
-
-/** @}
- */
 
 #endif

@@ -966,4 +966,3 @@ quat_qf_eval(ibz_t *res, const ibz_mat_4x4_t *qf, const quat_alg_coord_t *coord)
 //   ibz_gcd(content, v[0], v[1]);
 //   ibz_gcd(content, v[2], content);
 //   ibz_gcd(content, v[3], content);
-// }

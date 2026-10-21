@@ -8,7 +8,7 @@ if not require_version(9, 8, print_message=True):
 ################################################################
 
 from parameters import p
-num = 7  #TODO how many extra maximal orders to precompute?
+num = 7
 
 ################################################################
 

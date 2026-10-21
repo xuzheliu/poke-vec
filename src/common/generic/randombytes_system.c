@@ -218,12 +218,12 @@ randombytes_linux_wait_for_entropy(int device)
 
     /* If the device has enough entropy already, we will want to return early */
     retcode = randombytes_linux_read_entropy_ioctl(device, &entropy);
-    // printf("errno: %d (%s)\n", errno, strerror(errno));
+
     if (retcode != 0 && (errno == ENOTTY || errno == ENOSYS)) {
         // The ioctl call on /dev/urandom has failed due to a
         //   - ENOTTY (unsupported action), or
         //   - ENOSYS (invalid ioctl; this happens on MIPS, see #22).
-        //
+
         // We will fall back to reading from
         // `/proc/sys/kernel/random/entropy_avail`.  This less ideal,
         // because it allocates a file descriptor, and it may not work

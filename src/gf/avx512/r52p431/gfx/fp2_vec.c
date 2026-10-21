@@ -5,7 +5,6 @@
 #include <stdint.h>
 #include <string.h>
 
-// 8x1x1 way fp2 add/sub/mul/sqr
 void mp2_add_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b) {
     mp_add8x1w(&r->re, &a->re, &b->re);
     mp_add8x1w(&r->im, &a->im, &b->im);
@@ -331,7 +330,6 @@ void fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a)
 }
 //4x1x2 way fp2 add/sub/mul/sqr
 
-// 4x2x1 way fp2 add/sub/mul/sqr
 // |a1|a0|b1|b0|...| 4 elements packed in 2 lanes using fp8_52
 // a1|a0 -> a0|a1
 static void fp8_swap_pair_halves_4x2x1w(fp8_52 *r, const fp8_52 *a)
@@ -372,8 +370,6 @@ static void fp8_broadcast_high_half_4x2x1w(fp8_52 *r, const fp8_52 *a)
     r->limb[7] = VSHUF(a->limb[7], 0xEE);
     r->limb[8] = VSHUF(a->limb[8], 0xEE);
 }
-
-
 
 void
 fp2_add_4x2x1w_raw(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
@@ -925,7 +921,6 @@ void fp2_sqr_4x2x1w(fp8_52 *r, const fp8_52 *a)
     fpmul_mont_8x1w(r, &sum_mix, &diff_mix);
 }
 
-// 2x4x1 way fp2 add/sub/mul/sqr
 // Layout per limb: lane0=re0, lane2=im0, lane4=re1, lane6=im1; odd lanes are zero.
 #define FP2_2X4X1W_IM_MASK 0x44
 
@@ -991,8 +986,6 @@ mp_mixaddsub_8x1w(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
     for (int i = 0; i < FP52_LIMBS; i++) r->limb[i] = t[i];
 }
 
-
-
 void
 fp2_add_2x4x1w_raw(fp8_52 *r, const fp8_52 *a, const fp8_52 *b)
 {
@@ -1036,7 +1029,6 @@ fp2_sqr_2x4x1w(fp8_52 *r, const fp8_52 *a)
 
 #undef FP2_2X4X1W_IM_MASK
 
-// 2x2x2 way fp2 mul/sqr
 // helper functions for 2x2x2 way fp2 mul/sqr
 // a = a3 | a2 | a1 | a0 -> a1 | a0 | a1 | a0
 static void fp4_repeat_low_pair_2x2x2w(fp4_52 *r, const fp4_52 *a)

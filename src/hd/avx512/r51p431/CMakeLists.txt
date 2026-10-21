@@ -18,14 +18,11 @@ endforeach()
 if(DEFINED LIB_HD_POKE_LVL1)
     target_sources(${LIB_HD_POKE_LVL1} PRIVATE
         ${HDX_OPT_DIR}/chain.c
-        ${PROJECT_SOURCE_DIR}/src/hd/avx512/hdx/gluing_dbl.c
-        ${PROJECT_SOURCE_DIR}/src/hd/avx512/hdx/gluing_ladder.c
         ${HDX_OPT_DIR}/generic_step.c
         ${HDX_OPT_DIR}/gluing_step.c
         ${HDX_OPT_DIR}/spiliting_step.c
     )
     target_include_directories(${LIB_HD_POKE_LVL1} PRIVATE
-        ${PROJECT_SOURCE_DIR}/src/hd/avx512/hdx
         ${INC_HD_OPT}
         ${INC_EC_VEC}
         ${INC_GF_R51_OPT}

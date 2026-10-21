@@ -231,7 +231,6 @@ static void cubical_postmix_8x1w(vfp2_t *state_l_next, vfp2_t *state_r_next,
   }
 }
 
-
 void cubical_ladder2x4x1x1w(ec_point_51t *QnP,
                                 ec_point_51t *nP,
                                 ec_point_51t *PnQ,
@@ -352,9 +351,7 @@ void cubical_ladder2x4x1x1w(ec_point_51t *QnP,
   get_channel_8x1w(nQ->Z.im, &state_l.im, 2);
 }
 
-//==============================================================================
 // Mixed implementation and helpers: for testing and benchmark comparison only.
-//==============================================================================
 
 // Each X/Z pair has X<4p, Z<6p at the loop boundary.
 // +8p gives X+Z<10p and X-Z+8p<12p; fresh-product pairs use +2p.

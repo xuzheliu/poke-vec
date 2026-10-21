@@ -158,7 +158,7 @@ cdbl_8x1x1x1w(vpoint_proj_t *Q, const vpoint_proj_t *P, const vfp2_t *A24)
     /* d=u-v+4p correlates v with the final factor. With A24<2p,
      * -25.023p^2<T.re<28.023p^2 and T.im<52.941p^2.
      * Thus T.re>-pR and both REDC outputs <3p. X is naturally <2p.
-     * See ladder-range-proof.py for exact rational inequalities. */
+     * See ladder-range-proof.c for exact rational inequalities. */
     fp2_mul_8x1x1w(&Q->Z, &t0, &t2);
 }
 

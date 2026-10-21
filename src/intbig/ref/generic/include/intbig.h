@@ -43,11 +43,6 @@ typedef mpq_t ibq_t;
  */
 typedef ibz_t ibz_vec_2_t[2];
 
-/** @}
- */
-
-/********************************************************************/
-
 /** @defgroup ibz_c Constants
  * @{
  */
@@ -77,9 +72,6 @@ extern const ibz_t ibz_const_three;
  */
 extern const ibz_t ibz_const_five;
 
-/** @}
- */
-
 /* constructors/destructors (possibly no-ops) */
 
 /** @defgroup ibz_c Constructors and Destructors
@@ -105,9 +97,6 @@ void ibq_secure_finalize(ibq_t *x);
 /** @brief overwrites memory before freeing it
  */
 void ibz_vec_2_secure_finalize(ibz_vec_2_t *vec);
-
-/** @}
- */
 
 /** @defgroup ibz_za Basic integer arithmetic
  * @{
@@ -295,9 +284,6 @@ int ibz_bitsize(const ibz_t *a);
 
 /* etc....*/
 
-/** @}
- */
-
 /** @defgroup ibz_qa Basic fraction arithmetic
  * @{
  */
@@ -399,9 +385,6 @@ int ibq_is_ibz(const ibq_t *q);
  * @returns 1 if z is an integer, 0 if not
  */
 int ibq_to_ibz(ibz_t *z, const ibq_t *q);
-
-/** @}
- */
 
 /** @defgroup ibz_n Number theory functions
  * @{
@@ -552,12 +535,8 @@ int ibz_sqrt_mod_p(ibz_t *sqrt, const ibz_t *a, const ibz_t *p);
  */
 int ibz_sqrt_mod_2p(ibz_t *sqrt, const ibz_t *a, const ibz_t *p);
 
-/** @}
- */
-
 void ibz_vec_2_set(ibz_vec_2_t *vec, int a0, int a1);
 
 // end of ibz_all
-/** @}
- */
+
 #endif

@@ -219,7 +219,7 @@ ibz_mat_howell(int rows,
             gen_elem(rows, rows + 1, howell, j, i + 1, 0, i, &U, mod);
             ibz_set(&howell[i][j], 0);
             ibz_copy(&howell[i][i + 1], &gcd);
-            //
+
             if (trans) {
                 gen_elem(rows + 1, rows + 1, trans, j, i + 1, 0, rows + 1, &U, mod);
                 assert(howell_check_matrices(rows, cols, howell, trans, mat, mod));
@@ -236,7 +236,7 @@ ibz_mat_howell(int rows,
                 ibz_mod(&howell[k][i + 1], &howell[k][i + 1], mod);
             }
             ibz_copy(&howell[i][i + 1], &gcd);
-            //
+
             if (trans) {
                 for (int k = 0; k < rows + 1; k++) {
                     ibz_mul(&trans[k][i + 1], &trans[k][i + 1], &u);
@@ -315,7 +315,7 @@ ibz_mat_howell(int rows,
                     gen_elem(rows, rows + 1, howell, 0, i2 + 1, 0, i2, &U, mod);
                     ibz_set(&howell[i2][0], 0);
                     ibz_copy(&howell[i2][i2 + 1], &gcd);
-                    //
+
                     if (trans) {
                         gen_elem(rows, rows + 1, trans, 0, i2 + 1, 0, rows + 1, &U, mod);
                         assert(howell_check_matrices(rows, cols, howell, trans, mat, mod));
@@ -396,7 +396,7 @@ ibz_mat_right_ker_mod(int rows,
                 ibz_add(&preker[j][j2], &preker[j][j2], &tmp);
             }
             ibz_mod(&preker[j][j2], &preker[j][j2], mod);
-            //
+
             ibz_div(&preker[j][j2], &tmp, &preker[j][j2], pivot);
             assert(ibz_is_zero(&tmp));
             if (!ibz_is_zero(&preker[j][j2]))

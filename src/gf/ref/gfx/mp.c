@@ -1,4 +1,3 @@
-// TODO this should be its own module
 #include "mp.h"
 #include "fp_constants.h"
 #include <assert.h>
@@ -70,7 +69,6 @@ void mp_mul_pow5(digit_t *c, const int e, const digit_t *a, const unsigned int n
         mp_mul5(c, c, nwords);
     }
 }
-
 
 void
 mp_add(digit_t *c, const digit_t *a, const digit_t *b, const unsigned int nwords)

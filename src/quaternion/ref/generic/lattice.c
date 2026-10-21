@@ -2,7 +2,6 @@
 #include <rng.h>
 #include "internal.h"
 
-// helper functions
 int
 quat_lattice_equal(const quat_lattice_t *lat1, const quat_lattice_t *lat2)
 {
@@ -476,9 +475,9 @@ quat_lattice_right_transporter(quat_lattice_t *trans,
 
     // WARNING: hard-cording right multiplication table of "standard" basis
     // Prone to breakage if the basis changes
-    //
+
     // M = d₂/(d₁ det₂) · table
-    //
+
     // Λ₂* Id Λ₁
     ibz_mat_4x4_mul(&tmpmat, &lat2_inv, &lat1->basis);
     mat_to_col_16x4(&work, 0, &tmpmat);

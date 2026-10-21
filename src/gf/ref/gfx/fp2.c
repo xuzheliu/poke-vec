@@ -213,7 +213,7 @@ fp2_sqrt(fp2_t *x)
 // Thus: x^(p+1) = (x0 + i*x1)*(x0 - i*x1) = x0^2 + x1^2, which
 // is an element of GF(p). All elements of GF(p) are squares in
 // GF(p^2), but x0^2 + x1^2 is not necessarily a square in GF(p).
-//
+
 // Let conj(p) = x^p = x0 - i*x1. Note that conj() is analogous to
 // the conjugate in complex numbers. In particular:
 //    conj(a + b) = conj(a) + conj(b)
@@ -266,9 +266,8 @@ fp2_sqrt(fp2_t *x)
     // x0 was not a square, we must swap y0 and y1
     fp_cswap(&y0, &y1, nqr & x1_is_zero);
 
-    //
     // Sign management
-    //
+
     // To ensure deterministic square-root we conditionally negate the output
 
     // Check if y0 is zero

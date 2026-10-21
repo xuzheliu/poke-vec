@@ -63,7 +63,6 @@ ec_curve_init(ec_curve_t *E)
     E->is_A24_computed_and_normalized = 0;
 }
 
-// TODO: this is simply ec_point_init, we don't need both?
 void
 ec_set_zero(ec_point_t *P)
 {
@@ -1139,8 +1138,6 @@ ec_dlog_2_step(digit_t *x,
     *x = 0;
     *y = 0;
 
-    // printf(" ec_dlog_2_step on size %d \n", f);
-
     copy_jac_point(&P, &Pe2[f - 1]);
     copy_jac_point(&Q, &Qe2[f - 1]);
     copy_jac_point(&Re[f - 1], R);
@@ -1258,8 +1255,6 @@ ec_dlog_2(digit_t *scalarP,
           const ec_curve_t *curve)
 { // Optimized implementation based on Montgomery formulas using Jacobian coordinates
 
-    // printf(" ec_dlog_2 %d %d %d\n", POWER_OF_2, NWORDS_ORDER, RADIX);
-
     int i;
     digit_t w0 = 0, z0 = 0, x0 = 0, y0 = 0, x1 = 0, y1 = 0, w1 = 0, z1 = 0, e, ediv2, e1, f, f1, f2,
             f2div2, f22, w, z;
@@ -1286,7 +1281,6 @@ ec_dlog_2(digit_t *scalarP,
     memset(scalarP, 0, NWORDS_ORDER * RADIX / 8);
     memset(scalarQ, 0, NWORDS_ORDER * RADIX / 8);
 
-    // printf("POWER_OF_2 : %d\n", POWER_OF_2);
     multiple_mp_shiftl(fp2, POWER_OF_2 - 1, NWORDS_ORDER);
 
     // Normalize R,PQ2,curve
@@ -1330,7 +1324,7 @@ ec_dlog_2(digit_t *scalarP,
     recover_y(&P.y, &PQ2norm.P.x, &curvenorm);
     fp2_copy(&P.x, &PQ2norm.P.x);
     fp2_copy(&P.z, &PQ2norm.P.z);
-    recover_y(&Q.y, &PQ2norm.Q.x, &curvenorm); // TODO: THIS SECOND SQRT CAN BE ELIMINATED
+    recover_y(&Q.y, &PQ2norm.Q.x, &curvenorm);
     fp2_copy(&Q.x, &PQ2norm.Q.x);
     fp2_copy(&Q.z, &PQ2norm.Q.z);
     recover_y(&RR.y, &Rnorm.x, &curvenorm);
@@ -1374,7 +1368,7 @@ ec_dlog_2(digit_t *scalarP,
         memset(zz, 0, NWORDS_ORDER * RADIX / 8);
         ww[0] = w0;
         zz[0] = z0;
-        // printf("w0, z0 : %lx %lx\n", w0, z0);
+
         for (int i = 0; i < e; i++) {
             multiple_mp_shiftl(&ww[0], TWOe, NWORDS_ORDER);
             multiple_mp_shiftl(&zz[0], TWOe, NWORDS_ORDER);
@@ -1382,17 +1376,11 @@ ec_dlog_2(digit_t *scalarP,
 
         mp_add(scalarP, scalarP, &ww[0], NWORDS_ORDER);
         mp_add(scalarQ, scalarQ, &zz[0], NWORDS_ORDER);
-        // printf("scalarP : ");
-        // for (int i = 0; i < NWORDS_ORDER; i ++) {
-        //     printf("%08lx ", scalarP[NWORDS_ORDER - i - 1]);
-        // }
-        // printf("\n");
 
-        // printf("scalarQ : ");
         // for (int i = 0; i < NWORDS_ORDER; i ++) {
-        //     printf("%08lx ", scalarQ[NWORDS_ORDER - i - 1]);
-        // }
-        // printf("\n");
+
+        // for (int i = 0; i < NWORDS_ORDER; i ++) {
+
         e ++;
     }
 
@@ -1411,7 +1399,7 @@ ec_dlog_2(digit_t *scalarP,
     memset(zz, 0, NWORDS_ORDER * RADIX / 8);
     ww[0] = w0;
     zz[0] = z0;
-    // printf("w0, z0 : %lx %lx\n", w0, z0);
+
     for (int i = 0; i < e; i++) {
         multiple_mp_shiftl(&ww[0], TWOe, NWORDS_ORDER);
         multiple_mp_shiftl(&zz[0], TWOe, NWORDS_ORDER);
@@ -1420,23 +1408,11 @@ ec_dlog_2(digit_t *scalarP,
     mp_add(scalarP, scalarP, &ww[0], NWORDS_ORDER);
     mp_add(scalarQ, scalarQ, &zz[0], NWORDS_ORDER);
 
-    // printf("scalarP : ");
     // for (int i = 0; i < NWORDS_ORDER; i ++) {
-    //     printf("%08lx ", scalarP[NWORDS_ORDER - i - 1]);
-    // }
-    // printf("\n");
 
-    // printf("scalarQ : ");
     // for (int i = 0; i < NWORDS_ORDER; i ++) {
-    //     printf("%08lx ", scalarQ[NWORDS_ORDER - i - 1]);
-    // }
-    // printf("\n");
 
-    // printf("fp2 : ");
     // for (int i = 0; i < NWORDS_ORDER; i ++) {
-    //     printf("%08lx ", fp2[NWORDS_ORDER - i - 1]);
-    // }
-    // printf("\n");
 
     // If scalarP > 2^(f-1) or (scalarQ > 2^(f-1) and (scalarP = 0 or scalarP = 2^(f-1))) then
     // output -scalarP mod 2^f, -scalarQ mod 2^f
@@ -1862,7 +1838,7 @@ ec_dlog_3(digit_t *scalarP,
     recover_y(&P.y, &PQ3norm.P.x, &curvenorm);
     fp2_copy(&P.x, &PQ3norm.P.x);
     fp2_copy(&P.z, &PQ3norm.P.z);
-    recover_y(&Q.y, &PQ3norm.Q.x, &curvenorm); // TODO: THIS SECOND SQRT CAN BE ELIMINATED
+    recover_y(&Q.y, &PQ3norm.Q.x, &curvenorm);
     fp2_copy(&Q.x, &PQ3norm.Q.x);
     fp2_copy(&Q.z, &PQ3norm.Q.z);
     recover_y(&RR.y, &Rnorm.x, &curvenorm);
@@ -1957,7 +1933,7 @@ ec_dlog_3(digit_t *scalarP,
     memset(zz, 0, NWORDS_ORDER * RADIX / 8);
     ww[0] = w0;
     zz[0] = z0;
-    // printf("w0, z0 : %08lx, %08lx\n", w0, z0);
+
     for(i = 0; i < e; i++) {
         mp_mul_generic(&ww[0], &ww[0], THREEpE[0], NWORDS_ORDER);
         mp_mul_generic(&zz[0], &zz[0], THREEpE[0], NWORDS_ORDER);
@@ -1965,21 +1941,11 @@ ec_dlog_3(digit_t *scalarP,
     mp_add(scalarP, scalarP, &ww[0], NWORDS_ORDER);
     mp_add(scalarQ, scalarQ, &zz[0], NWORDS_ORDER);
 
-    // printf("THREEpF :" );
     // for(int i = 0; i < NWORDS_ORDER; i++) {
-    //     printf("%08lx ", THREEpF[NWORDS_ORDER - i - 1]);
-    // }
-    // printf("\n");
-    // printf("scalarP :" );
+
     // for(int i = 0; i < NWORDS_ORDER; i++) {
-    //     printf("%08lx ", scalarP[NWORDS_ORDER - i - 1]);
-    // }
-    // printf("\n");
-    // printf("scalarQ :" );
+
     // for(int i = 0; i < NWORDS_ORDER; i++) {
-    //     printf("%08lx ", scalarQ[NWORDS_ORDER - i - 1]);
-    // }
-    // printf("\n");
 
     // If scalarP > Floor(3^f/2) or (scalarQ > Floor(3^f/2) and scalarP = 0) then output -scalarP
     // mod 3^f, -scalarQ mod 3^f
@@ -2056,7 +2022,6 @@ ec_dlog_5_step(digit_t *x,
             }
         }
     }
-
 
     bool chk = false;
     for (i = 0; i < 5; i++) {
@@ -2272,7 +2237,7 @@ void ec_dlog_5(digit_t *scalarP,
 
         memset(ww, 0, NWORDS_ORDER * RADIX / 8);
         memset(zz, 0, NWORDS_ORDER * RADIX / 8);
-        // printf("w0, z0 : %llx, %llx\n", w0, z0);
+
         ww[0] = w0;
         zz[0] = z0;
         for(int i = 0; i < e; i++) {
@@ -2301,7 +2266,7 @@ void ec_dlog_5(digit_t *scalarP,
 
     memset(ww, 0, NWORDS_ORDER * RADIX / 8);
     memset(zz, 0, NWORDS_ORDER * RADIX / 8);
-    // printf("w0, z0 : %llx, %llx\n", w0, z0);
+
     ww[0] = w0;
     zz[0] = z0;
     for(int i = 0; i < e; i++) {
@@ -2451,7 +2416,6 @@ void ec_dlog_6(digit_t *scalarP, digit_t *scalarQ, const ec_basis_t *base, const
 
     return;
 }
-
 
 void ec_dlog_35(digit_t *scalarP, digit_t *scalarQ, const ec_basis_t *base, const ec_point_t *R, const ec_curve_t *E) {
     ec_basis_t three_base, five_base;
@@ -2688,7 +2652,6 @@ void ec_dlog_235(digit_t *scalarP, digit_t *scalarQ, const ec_basis_t *base, con
         printf("Error: x*P + y*Q != R (235)\n");
         return;
     }
-    // assert(ec_is_equal(&test_point, R));
 
     ibz_finalize(&t1);
     ibz_finalize(&t2);
@@ -2846,7 +2809,6 @@ ec_dbl_iter(ec_point_t *res, int n, ec_curve_t *curve, const ec_point_t *P)
             }
         } else {
 
-            // TODO might still be worth it to compute the A24 and use xDBLv2
             ec_dbl(res, curve, P);
             for (int i = 0; i < n - 1; i++) {
                 ec_dbl(res, curve, res);

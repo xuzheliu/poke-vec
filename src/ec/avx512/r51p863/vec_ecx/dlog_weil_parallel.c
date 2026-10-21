@@ -11,83 +11,7 @@
 
 void recover_y(fp2_t *y, fp2_t const *Px, ec_curve_t const *curve);
 
-enum {
-    DLOG_POINT_P = 0,
-    DLOG_POINT_Q,
-    DLOG_POINT_P1,
-    DLOG_POINT_P2,
-    DLOG_POINT_PMQ,
-    DLOG_POINT_PMP1,
-    DLOG_POINT_P1MQ,
-    DLOG_POINT_PMP2,
-    DLOG_POINT_P2MQ,
-    DLOG_POINT_COUNT
-};
-
-typedef struct dlog_pairing_job_t
-{
-    int p_idx;
-    int q_idx;
-    int pmq_idx;
-} dlog_pairing_job_t;
-
-typedef struct dlog_pairing_input_t
-{
-    ec_point_t *point[DLOG_POINT_COUNT];
-    ec_point_51t point51[DLOG_POINT_COUNT];
-    fp2_vec_t ix51[DLOG_POINT_COUNT];
-    fp2_vec_t A51;
-    fp2_vec_t A2451;
-    ec_point_t PmP1;
-    ec_point_t P1mQ;
-    ec_point_t PmP2;
-    ec_point_t P2mQ;
-} dlog_pairing_input_t;
-
-
-static const dlog_pairing_job_t dlog_jobs[10] = {
-    // Five Weil ratios are evaluated as ten directed cubical ladder jobs:
-    //   (P,Q), (P,P1), (P1,Q), (P,P2), (P2,Q),
-    // with both directions present so each ratio gets numerator and denominator.
-    { DLOG_POINT_P, DLOG_POINT_Q, DLOG_POINT_PMQ },
-    { DLOG_POINT_Q, DLOG_POINT_P, DLOG_POINT_PMQ },
-    { DLOG_POINT_P, DLOG_POINT_P1, DLOG_POINT_PMP1 },
-    { DLOG_POINT_P1, DLOG_POINT_P, DLOG_POINT_PMP1 },
-    { DLOG_POINT_P1, DLOG_POINT_Q, DLOG_POINT_P1MQ },
-    { DLOG_POINT_Q, DLOG_POINT_P1, DLOG_POINT_P1MQ },
-    { DLOG_POINT_P, DLOG_POINT_P2, DLOG_POINT_PMP2 },
-    { DLOG_POINT_P2, DLOG_POINT_P, DLOG_POINT_PMP2 },
-    { DLOG_POINT_P2, DLOG_POINT_Q, DLOG_POINT_P2MQ },
-    { DLOG_POINT_Q, DLOG_POINT_P2, DLOG_POINT_P2MQ },
-};
-
-static const int dlog_pair_p[5] = {
-    DLOG_POINT_P,
-    DLOG_POINT_P,
-    DLOG_POINT_P1,
-    DLOG_POINT_P,
-    DLOG_POINT_P2,
-};
-
-static const int dlog_pair_q[5] = {
-    DLOG_POINT_Q,
-    DLOG_POINT_P1,
-    DLOG_POINT_Q,
-    DLOG_POINT_P2,
-    DLOG_POINT_Q,
-};
-
-static void
-fp2_64to51_local(fp2_vec_t *dst, const fp2_t *src)
-{
-    mp_64to51(&dst->re, &src->re);
-    mp_64to51(&dst->im, &src->im);
-}
-
-typedef struct mp4_64_t
-{
-    __m512i limb[NWORDS_ORDER];
-} mp4_64_t;
+// Point arrays [0..8]: P,Q,P1,P2,P-Q,P-P1,P1-Q,P-P2,P2-Q.
 
 /*
  * fp2 dlog uses the existing fp8_t / fp2_*_4x2x1w layout.
@@ -98,110 +22,22 @@ typedef struct mp4_64_t
  *
  * A logical lane mask is expanded to both physical lanes before blends.
  */
-enum {
-    DLOG_FP2_LANE0_MASK = 0xc0,
-    DLOG_FP2_LANE1_MASK = 0x30,
-    DLOG_FP2_LANE2_MASK = 0x0c,
-    DLOG_FP2_LANE3_MASK = 0x03,
-    DLOG_FP2_LOGICAL_ALL = 0x0f,
-    DLOG_MP4_LOGICAL_ALL = 0x0f
-};
-
 static unsigned
-dlog_ct_eq_u8(uint8_t a, unsigned b)
-{
-    unsigned x = (unsigned)a ^ b;
-
-    x |= 0u - x;
-    return 1u ^ (x >> 31);
-}
-
-static uint8_t
-dlog_select_u8(uint8_t a, uint8_t b, unsigned bit)
-{
-    uint8_t mask = (uint8_t)(0u - (bit & 1u));
-
-    return (uint8_t)((a & (uint8_t)~mask) | (b & mask));
-}
-
-static __mmask8
-dlog_fp2_lane_mask(unsigned mask4)
-{
-    unsigned mask8 = 0;
-
-    mask8 |= (0u - ((mask4 >> 0) & 1u)) & DLOG_FP2_LANE0_MASK;
-    mask8 |= (0u - ((mask4 >> 1) & 1u)) & DLOG_FP2_LANE1_MASK;
-    mask8 |= (0u - ((mask4 >> 2) & 1u)) & DLOG_FP2_LANE2_MASK;
-    mask8 |= (0u - ((mask4 >> 3) & 1u)) & DLOG_FP2_LANE3_MASK;
-
-    return (__mmask8)mask8;
-}
-
-static unsigned
-dlog_fp2_lane_mask_from_eq(__mmask8 eq)
-{
-    unsigned mask4 = 0;
-
-    mask4 |= dlog_ct_eq_u8((uint8_t)(eq & DLOG_FP2_LANE0_MASK), DLOG_FP2_LANE0_MASK) << 0;
-    mask4 |= dlog_ct_eq_u8((uint8_t)(eq & DLOG_FP2_LANE1_MASK), DLOG_FP2_LANE1_MASK) << 1;
-    mask4 |= dlog_ct_eq_u8((uint8_t)(eq & DLOG_FP2_LANE2_MASK), DLOG_FP2_LANE2_MASK) << 2;
-    mask4 |= dlog_ct_eq_u8((uint8_t)(eq & DLOG_FP2_LANE3_MASK), DLOG_FP2_LANE3_MASK) << 3;
-
-    return mask4;
-}
-
-static unsigned
-dlog_digit_mask_4x(const uint8_t digit[4], unsigned value)
+dlog_mask4(const uint8_t digit[4], unsigned value)
 {
     unsigned mask = 0;
 
     for (int i = 0; i < 4; i++) {
-        mask |= dlog_ct_eq_u8(digit[i], value) << i;
+        unsigned equal = (unsigned)digit[i] ^ value;
+        equal |= 0u - equal;
+        mask |= (1u ^ (equal >> 31)) << i;
     }
 
     return mask;
 }
 
 static void
-fp2_set_one_4x2x1w(fp8_t *r)
-{
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        r->limb[i] = _SET(0, R51[i], 0, R51[i], 0, R51[i], 0, R51[i]); // r = 1 in all four fp2 lanes
-    }
-}
-
-static void
-fp2_pack_4x2x1w_51(fp8_t *r, const fp2_vec_t a[4])
-{
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        r->limb[i] = _SET(a[0].im[i],
-                          a[0].re[i],
-                          a[1].im[i],
-                          a[1].re[i],
-                          a[2].im[i],
-                          a[2].re[i],
-                          a[3].im[i],
-                          a[3].re[i]); // r = im0|re0|im1|re1|im2|re2|im3|re3
-    }
-}
-
-static void
-fp2_broadcast_4x2x1w_51(fp8_t *r, const fp2_vec_t *a)
-{
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        r->limb[i] = _SET(a->im[i],
-                          a->re[i],
-                          a->im[i],
-                          a->re[i],
-                          a->im[i],
-                          a->re[i],
-                          a->im[i],
-                          a->re[i]); // r = a|a|a|a in 4x2x1w fp2 layout
-    }
-}
-
-static void
-fp2_conj_4x2x1w(fp8_t *r, const fp8_t *a)
+fp2_conj_4x(fp8_t *r, const fp8_t *a)
 {
     fp8_t zero;
     fp8_t neg;
@@ -214,16 +50,6 @@ fp2_conj_4x2x1w(fp8_t *r, const fp8_t *a)
     }
 }
 
-static void
-fp2_select_4x2x1w(fp8_t *r, const fp8_t *a, const fp8_t *b, unsigned mask4)
-{
-    __mmask8 mask8 = dlog_fp2_lane_mask(mask4);
-
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        r->limb[i] = VMBLEND(mask8, a->limb[i], b->limb[i]); // r = mask ? b : a, per logical fp2 lane
-    }
-}
-
 unsigned
 fp2_is_one_mask_4x_packed(const fp8_t *a)
 {
@@ -232,12 +58,15 @@ fp2_is_one_mask_4x_packed(const fp8_t *a)
     __mmask8 eq = 0xff;
 
     fp_condsub_8x1w(&reduced, &reduced, P51);
-    fp2_set_one_4x2x1w(&one);
+    for (int limb = 0; limb < FP51_LIMBS; limb++) {
+        one.limb[limb] = VSET(0, R51[limb], 0, R51[limb], 0, R51[limb], 0, R51[limb]);
+    }
     for (int i = 0; i < FP51_LIMBS; i++) {
         eq &= VCMPEQM(reduced.limb[i], one.limb[i]); // both re and im lanes must match
     }
 
-    return dlog_fp2_lane_mask_from_eq(eq);
+    const unsigned pairs = eq & (eq >> 1);
+    return ((pairs >> 6) & 1u) | ((pairs >> 3) & 2u) | (pairs & 4u) | ((pairs << 3) & 8u);
 }
 
 // INPUT  a : 4x2x1w fp2 lanes, each physical field lane in [0, 2p).
@@ -248,14 +77,8 @@ fp2_is_one_mask_4x_packed_2p(const fp8_t *a)
     return fp2_is_one_mask_4x_packed(a);
 }
 
-static unsigned
-fp2_is_one_mask_4x2x1w(const fp8_t *a)
-{
-    return fp2_is_one_mask_4x_packed_2p(a);
-}
-
 static void
-fp2_pow3_4x2x1w(fp8_t *r, const fp8_t *a)
+fp2_pow3_4x(fp8_t *r, const fp8_t *a)
 {
     fp8_t t1;
 
@@ -264,7 +87,7 @@ fp2_pow3_4x2x1w(fp8_t *r, const fp8_t *a)
 }
 
 static void
-fp2_pow5_4x2x1w(fp8_t *r, const fp8_t *a)
+fp2_pow5_4x(fp8_t *r, const fp8_t *a)
 {
     fp8_t t1;
 
@@ -273,91 +96,74 @@ fp2_pow5_4x2x1w(fp8_t *r, const fp8_t *a)
     fp2_mul_4x2x1w(r, &t1, a);        // r  = a^5 [2p]
 }
 
-static void
-fp2_pow_radix_4x2x1w(fp8_t *r, const fp8_t *a, int radix)
-{
-    if (radix == 3) {
-        fp2_pow3_4x2x1w(r, a);
-    } else {
-        fp2_pow5_4x2x1w(r, a);
-    }
-}
-
-static void
-fp2_power_by_digit_4x2x1w(fp8_t *r, const fp8_t *base, const uint8_t digit[4], int radix)
-{
-    fp8_t pow;
-
-    fp2_set_one_4x2x1w(r); // r = base^0
-    pow = *base;           // pow = base^1
-
-    for (int i = 1; i < radix; i++) {
-        fp8_t next;
-        unsigned mask = dlog_digit_mask_4x(digit, (unsigned)i);
-
-        fp2_select_4x2x1w(r, r, &pow, mask); // r[lane] = base^digit[lane] when digit == i
-        if (i + 1 < radix) {
-            fp2_mul_4x2x1w(&next, &pow, base); // next = base^(i+1) [2p]
-            pow = next;
-        }
-    }
-}
-
 // INPUT  base   : 4x2x1w fp2 lanes in the current dlog stack frame.
 // INPUT  digit  : four secret digits, each in [0, radix).
 // OUTPUT factor : base^digit in each logical fp2 lane.
 // OUTPUT next   : base^radix in each logical fp2 lane.
 static void
-fp2_factor_and_pow_radix_4x2x1w(fp8_t *factor,
-                                fp8_t *next,
-                                const fp8_t *base,
-                                const uint8_t digit[4],
-                                int radix)
+fp2_digitpow_4x(fp8_t *factor,
+                fp8_t *next,
+                const fp8_t *base,
+                const uint8_t digit[4],
+                int radix)
 {
     fp8_t t1, t2, t3, t4;
+    __mmask8 masks[4];
 
-    fp2_set_one_4x2x1w(factor); // factor = base^0
-    fp2_sqr2p_4x2x1w(&t1, base);  // t1 = base^2 [2p]
-    fp2_select_4x2x1w(factor, factor, base, dlog_digit_mask_4x(digit, 1));
-    fp2_select_4x2x1w(factor, factor, &t1, dlog_digit_mask_4x(digit, 2));
+    for (int limb = 0; limb < FP51_LIMBS; limb++) {
+        factor->limb[limb] = VSET(0, R51[limb], 0, R51[limb], 0, R51[limb], 0, R51[limb]);
+    }
+    fp2_sqr_4x2x1w(&t1, base); // base^2
 
+    // Each secret digit selects one power; both physical lanes use the same bit.
+    for (int value = 1; value < radix; value++) {
+        const unsigned select = dlog_mask4(digit, (unsigned)value);
+        masks[value - 1] = ((select & 1u) * 0xc0u) | ((select & 2u) * 0x18u) |
+                           ((select & 4u) * 3u) | (((select >> 3) & 1u) * 3u);
+    }
+    for (int limb = 0; limb < FP51_LIMBS; limb++) {
+        factor->limb[limb] = VMBLEND(masks[0], factor->limb[limb], base->limb[limb]);
+        factor->limb[limb] = VMBLEND(masks[1], factor->limb[limb], t1.limb[limb]);
+    }
     if (radix == 3) {
-        fp2_mul_4x2x1w(next, &t1, base); // next = base^3 [2p]
+        fp2_mul_4x2x1w(next, &t1, base); // base^3
         return;
     }
 
-    fp2_mul_4x2x1w(&t2, &t1, base); // t2 = base^3 [2p]
-    fp2_sqr2p_4x2x1w(&t3, &t1);       // t3 = base^4 [2p]
-    fp2_mul_4x2x1w(&t4, &t3, base); // t4 = base^5 [2p]
-
-    fp2_select_4x2x1w(factor, factor, &t2, dlog_digit_mask_4x(digit, 3));
-    fp2_select_4x2x1w(factor, factor, &t3, dlog_digit_mask_4x(digit, 4));
+    fp2_mul_4x2x1w(&t2, &t1, base); // base^3
+    fp2_sqr_4x2x1w(&t3, &t1);      // base^4
+    fp2_mul_4x2x1w(&t4, &t3, base); // base^5
+    for (int limb = 0; limb < FP51_LIMBS; limb++) {
+        factor->limb[limb] = VMBLEND(masks[2], factor->limb[limb], t2.limb[limb]);
+        factor->limb[limb] = VMBLEND(masks[3], factor->limb[limb], t3.limb[limb]);
+    }
     *next = t4;
 }
 
 static bool
-fp2_dlog_pe_rec_4x2x1w(uint8_t digits[][4],
-                       long offset,
-                       long len,
-                       fp8_t *pows_f,
-                       fp8_t *pows_g,
-                       long stacklen,
-                       int radix)
+fp2_dlog_rec4x(uint8_t digits[][4],
+               long offset,
+               long len,
+               fp8_t *pows_f,
+               fp8_t *pows_g,
+               long stacklen,
+               int radix)
 {
     if (len == 0) {
         return true;
     } else if (len == 1) {
         fp8_t cur = pows_f[stacklen - 1]; // cur = f * g^(-digit), advanced below
-        unsigned found = fp2_is_one_mask_4x2x1w(&cur);
+        unsigned found = fp2_is_one_mask_4x_packed_2p(&cur);
         uint8_t digit[4] = { 0 };
 
         for (int i = 1; i < radix; i++) {
             unsigned mask;
 
             fp2_mul_4x2x1w(&cur, &cur, &pows_g[stacklen - 1]); // cur = f * g^(-i) [2p]
-            mask = fp2_is_one_mask_4x2x1w(&cur) & ~found;
+            mask = fp2_is_one_mask_4x_packed_2p(&cur) & ~found;
             for (int lane = 0; lane < 4; lane++) {
-                digit[lane] = dlog_select_u8(digit[lane], (uint8_t)i, (mask >> lane) & 1u);
+                const uint8_t select = (uint8_t)(0u - ((mask >> lane) & 1u));
+                digit[lane] = (uint8_t)((digit[lane] & (uint8_t)~select) | ((uint8_t)i & select));
             }
             found |= mask;
         }
@@ -366,7 +172,7 @@ fp2_dlog_pe_rec_4x2x1w(uint8_t digits[][4],
             fp8_t factor;
             fp8_t next_g;
 
-            fp2_factor_and_pow_radix_4x2x1w(&factor, &next_g, &pows_g[j], digit, radix);
+            fp2_digitpow_4x(&factor, &next_g, &pows_g[j], digit, radix);
             fp2_mul_4x2x1w(&pows_f[j], &pows_f[j], &factor);   // pows_f[j] *= pows_g[j]^digit [2p]
             pows_g[j] = next_g;                                  // pows_g[j] ^= radix
         }
@@ -375,7 +181,7 @@ fp2_dlog_pe_rec_4x2x1w(uint8_t digits[][4],
             digits[offset][lane] = digit[lane];
         }
 
-        return (found & DLOG_FP2_LOGICAL_ALL) == DLOG_FP2_LOGICAL_ALL;
+        return (found & 0x0f) == 0x0f;
     } else {
         long right = len / 2;
         long left = len - right;
@@ -384,63 +190,60 @@ fp2_dlog_pe_rec_4x2x1w(uint8_t digits[][4],
         pows_f[stacklen] = pows_f[stacklen - 1];
         pows_g[stacklen] = pows_g[stacklen - 1];
         for (int i = 0; i < left; i++) {
-            fp2_pow_radix_4x2x1w(&pows_f[stacklen], &pows_f[stacklen], radix); // f^(radix^left)
-            fp2_pow_radix_4x2x1w(&pows_g[stacklen], &pows_g[stacklen], radix); // g^(radix^left)
+            if (radix == 3) {
+                fp2_pow3_4x(&pows_f[stacklen], &pows_f[stacklen]);
+                fp2_pow3_4x(&pows_g[stacklen], &pows_g[stacklen]);
+            } else {
+                fp2_pow5_4x(&pows_f[stacklen], &pows_f[stacklen]);
+                fp2_pow5_4x(&pows_g[stacklen], &pows_g[stacklen]);
+            }
         }
 
-        ok = fp2_dlog_pe_rec_4x2x1w(digits, offset, right, pows_f, pows_g, stacklen + 1, radix);
-        ok &= fp2_dlog_pe_rec_4x2x1w(digits, offset + right, left, pows_f, pows_g, stacklen, radix);
+        ok = fp2_dlog_rec4x(digits, offset, right, pows_f, pows_g, stacklen + 1, radix);
+        ok &= fp2_dlog_rec4x(digits, offset + right, left, pows_f, pows_g, stacklen, radix);
         return ok;
     }
 }
 
 static bool
-fp2_dlog_pe_digits_4x2x1w(uint8_t digits[][4], const fp8_t *f, const fp8_t *g, int e, int radix)
+fp2_dlog_digits4x(uint8_t digits[][4], const fp8_t *f, const fp8_t *g, int e, int radix)
 {
     fp8_t pows_f[16];
     fp8_t pows_g[16];
 
     memset(digits, 0, (size_t)e * 4 * sizeof(uint8_t));
     pows_f[0] = *f;
-    fp2_conj_4x2x1w(&pows_g[0], g); // pows_g[0] = g^-1 for root-of-unity dlogs
+    fp2_conj_4x(&pows_g[0], g); // pows_g[0] = g^-1 for root-of-unity dlogs
 
-    return fp2_dlog_pe_rec_4x2x1w(digits, 0, e, pows_f, pows_g, 1, radix);
+    return fp2_dlog_rec4x(digits, 0, e, pows_f, pows_g, 1, radix);
 }
 
 static void
-mp4_zero(mp4_64_t *r)
-{
-    for (int i = 0; i < NWORDS_ORDER; i++) {
-        r->limb[i] = VZERO;
-    }
-}
-
-static void
-mp4_add(mp4_64_t *r, const mp4_64_t *a, const mp4_64_t *b)
+mp4_add(__m512i r[NWORDS_ORDER], const __m512i a[NWORDS_ORDER], const __m512i b[NWORDS_ORDER])
 {
     const __m512i one = VSET1(1);
     __m512i carry = VZERO;
 
     for (int i = 0; i < NWORDS_ORDER; i++) {
-        __m512i sum_ab = VADD(a->limb[i], b->limb[i]);
-        __mmask8 carry_ab = VCMPLTUM(sum_ab, a->limb[i]);
+        __m512i sum_ab = VADD(a[i], b[i]);
+        __mmask8 carry_ab = VCMPLTUM(sum_ab, a[i]);
         __m512i sum = VADD(sum_ab, carry);
         __mmask8 carry_c = VCMPLTUM(sum, sum_ab);
         __mmask8 carry_mask = (carry_ab | carry_c) & 0x0f;
 
-        r->limb[i] = sum; // lanes 0..3 are four reconstructed scalar accumulators
+        r[i] = sum; // lanes 0..3 are four reconstructed scalar accumulators
         carry = VZMOV(carry_mask, one);
     }
 }
 
 static void
-mp4_term_from_digit_multiples(mp4_64_t *term,
-                              const digit_t multiples[5][NWORDS_ORDER],
-                              const uint8_t digit[4],
-                              int radix)
+mp4_digit(__m512i term[NWORDS_ORDER],
+          const digit_t multiples[5][NWORDS_ORDER],
+          const uint8_t digit[4],
+          int radix)
 {
     for (int i = 0; i < NWORDS_ORDER; i++) {
-        term->limb[i] = VZERO;
+        term[i] = VZERO;
         for (int d = 0; d < radix; d++) {
             const __m512i candidate = VSET(0,
                                            0,
@@ -450,39 +253,35 @@ mp4_term_from_digit_multiples(mp4_64_t *term,
                                            multiples[d][i],
                                            multiples[d][i],
                                            multiples[d][i]);
-            const __mmask8 mask = (__mmask8)(dlog_digit_mask_4x(digit, (unsigned)d) & DLOG_MP4_LOGICAL_ALL);
+            const __mmask8 mask = (__mmask8)(dlog_mask4(digit, (unsigned)d) & 0x0f);
 
-            term->limb[i] = VMBLEND(mask, term->limb[i], candidate);
+            term[i] = VMBLEND(mask, term[i], candidate);
         }
     }
 }
 
 static void
-mp_multiples_for_weight(digit_t multiples[5][NWORDS_ORDER], const digit_t weight[NWORDS_ORDER], int radix)
-{
-    memset(multiples, 0, 5 * NWORDS_ORDER * sizeof(digit_t));
-    for (int i = 1; i < radix; i++) {
-        mp_add(multiples[i], multiples[i - 1], weight, NWORDS_ORDER);
-    }
-}
-
-static void
-mp4_add_weighted_digits(mp4_64_t *acc,
-                        uint8_t digits[][4],
-                        int len,
-                        int radix,
-                        const digit_t start_weight[NWORDS_ORDER])
+mp4_add_digits(__m512i acc[NWORDS_ORDER],
+               uint8_t digits[][4],
+               int len,
+               int radix,
+               const digit_t start_weight[NWORDS_ORDER])
 {
     digit_t weight[NWORDS_ORDER];
 
     memcpy(weight, start_weight, NWORDS_ORDER * sizeof(digit_t));
     for (int i = 0; i < len; i++) {
         digit_t multiples[5][NWORDS_ORDER];
-        mp4_64_t term;
+        __m512i term[NWORDS_ORDER];
 
-        mp_multiples_for_weight(multiples, weight, radix);
-        mp4_term_from_digit_multiples(&term, multiples, digits[i], radix);
-        mp4_add(acc, acc, &term);
+        {
+            memset(multiples, 0, 5 * NWORDS_ORDER * sizeof(digit_t));
+            for (int multiple = 1; multiple < radix; multiple++) {
+                mp_add(multiples[multiple], multiples[multiple - 1], weight, NWORDS_ORDER);
+            }
+        }
+        mp4_digit(term, multiples, digits[i], radix);
+        mp4_add(acc, acc, term);
 
         if (i + 1 < len) {
             if (radix == 3) {
@@ -495,58 +294,67 @@ mp4_add_weighted_digits(mp4_64_t *acc,
 }
 
 static void
-mp4_store(digit_t *out[4], const mp4_64_t *a)
-{
-    for (int i = 0; i < NWORDS_ORDER; i++) {
-        digit_t lane[8];
-
-        VSTOREU((__m512i *)lane, a->limb[i]);
-        for (int j = 0; j < 4; j++) {
-            out[j][i] = lane[j];
-        }
-    }
-}
-
-static void
-mp4_write_radix_digits(digit_t *out[4], uint8_t digits[][4], int len, int radix)
-{
-    static const digit_t one[NWORDS_ORDER] = { 1 };
-    mp4_64_t acc;
-
-    mp4_zero(&acc);
-    mp4_add_weighted_digits(&acc, digits, len, radix, one);
-    mp4_store(out, &acc);
-}
-
-static void
-mp4_accumulate_base3_digits_and_pow_4x2x1w(mp4_64_t *acc,
-                                           fp8_t *pow_out,
-                                           const fp8_t *base_g,
-                                           uint8_t base3_digits[][4])
+mp4_base3pow(__m512i acc[NWORDS_ORDER],
+             fp8_t *pow_out,
+             const fp8_t *base_g,
+             uint8_t base3_digits[][4])
 {
     static const digit_t one[NWORDS_ORDER] = { 1 };
     digit_t weight[NWORDS_ORDER];
     fp8_t base;
 
     memcpy(weight, one, NWORDS_ORDER * sizeof(digit_t));
-    fp2_set_one_4x2x1w(pow_out);
+    for (int limb = 0; limb < FP51_LIMBS; limb++) {
+        pow_out->limb[limb] = VSET(0, R51[limb], 0, R51[limb], 0, R51[limb], 0, R51[limb]);
+    }
     base = *base_g;
 
     for (int i = 0; i < POWER_OF_3; i++) {
         digit_t multiples[5][NWORDS_ORDER];
-        mp4_64_t term;
+        __m512i term[NWORDS_ORDER];
         fp8_t factor;
 
-        mp_multiples_for_weight(multiples, weight, 3);
-        mp4_term_from_digit_multiples(&term, multiples, base3_digits[i], 3);
-        mp4_add(acc, acc, &term);
+        {
+            memset(multiples, 0, 5 * NWORDS_ORDER * sizeof(digit_t));
+            for (int multiple = 1; multiple < 3; multiple++) {
+                mp_add(multiples[multiple], multiples[multiple - 1], weight, NWORDS_ORDER);
+            }
+        }
+        mp4_digit(term, multiples, base3_digits[i], 3);
+        mp4_add(acc, acc, term);
 
-        fp2_power_by_digit_4x2x1w(&factor, &base, base3_digits[i], 3); // factor = base^base3_digits[i]
+        {
+            fp8_t pow;
+
+            for (int limb = 0; limb < FP51_LIMBS; limb++) {
+                factor.limb[limb] = VSET(0, R51[limb], 0, R51[limb], 0, R51[limb], 0, R51[limb]);
+            }
+            pow = base;           // pow = base^1
+
+            for (int digit_index = 1; digit_index < 3; digit_index++) {
+                fp8_t next;
+                unsigned mask = dlog_mask4(base3_digits[i], (unsigned)digit_index);
+
+                {
+                    // Expand each logical bit to its two physical Fp2 lanes.
+                    const unsigned select = mask;
+                    const __mmask8 lanes = ((select & 1u) * 0xc0u) | ((select & 2u) * 0x18u) |
+                                           ((select & 4u) * 3u) | (((select >> 3) & 1u) * 3u);
+                    for (int limb = 0; limb < FP51_LIMBS; limb++) {
+                        factor.limb[limb] = VMBLEND(lanes, factor.limb[limb], pow.limb[limb]);
+                    }
+                }
+                if (digit_index + 1 < 3) {
+                    fp2_mul_4x2x1w(&next, &pow, &base); // next = base^(digit_index+1) [2p]
+                    pow = next;
+                }
+            }
+        }
         fp2_mul_4x2x1w(pow_out, pow_out, &factor);                     // pow_out *= factor [2p]
 
         if (i + 1 < POWER_OF_3) {
             mp_mul3(weight, weight, NWORDS_ORDER);
-            fp2_pow3_4x2x1w(&base, &base); // base = g^(3^(i+1))
+            fp2_pow3_4x(&base, &base); // base = g^(3^(i+1))
         }
     }
 }
@@ -560,11 +368,33 @@ fp2_dlog_5e_4x51(digit_t *scal[4], const fp2_vec_t f[4], const fp2_vec_t *g, int
     bool ok;
 
     assert(e <= POWER_OF_5);
-    fp2_pack_4x2x1w_51(&f4, f);     // f4 = f0|f1|f2|f3
-    fp2_broadcast_4x2x1w_51(&g4, g); // g4 = g|g|g|g
+    // Lanes 7..0 = im0,re0,im1,re1,im2,re2,im3,re3.
+    for (int limb = 0; limb < FP51_LIMBS; limb++) {
+        f4.limb[limb] = VSET(f[0].im[limb], f[0].re[limb], f[1].im[limb], f[1].re[limb],
+                                      f[2].im[limb], f[2].re[limb], f[3].im[limb], f[3].re[limb]);
+    }
+    // Broadcast one Fp2 value as four im|re pairs.
+    for (int limb = 0; limb < FP51_LIMBS; limb++) {
+        g4.limb[limb] = VSET(g->im[limb], g->re[limb], g->im[limb], g->re[limb],
+                                      g->im[limb], g->re[limb], g->im[limb], g->re[limb]);
+    }
 
-    ok = fp2_dlog_pe_digits_4x2x1w(digits, &f4, &g4, e, 5); // digits[lane] in base 5
-    mp4_write_radix_digits(scal, digits, e, 5);
+    ok = fp2_dlog_digits4x(digits, &f4, &g4, e, 5); // digits[lane] in base 5
+    {
+        static const digit_t one[NWORDS_ORDER] = { 1 };
+        __m512i acc[NWORDS_ORDER];
+        for (int word = 0; word < NWORDS_ORDER; word++) {
+            acc[word] = VZERO;
+        }
+        mp4_add_digits(acc, digits, e, 5, one);
+        for (int word = 0; word < NWORDS_ORDER; word++) {
+            digit_t lane[8];
+            VSTOREU((__m512i *)lane, acc[word]);
+            for (int j = 0; j < 4; j++) {
+                scal[j][word] = lane[j];
+            }
+        }
+    }
     return ok;
 }
 
@@ -575,9 +405,9 @@ fp2_dlog_5e_4x(digit_t *scal[4], const fp2_t f[4], const fp2_t *g, int e)
     fp2_vec_t g51;
 
     for (int i = 0; i < 4; i++) {
-        fp2_64to51_local(&f51[i], &f[i]);
+        fp2_64to51(&f51[i], &f[i]);
     }
-    fp2_64to51_local(&g51, g);
+    fp2_64to51(&g51, g);
     return fp2_dlog_5e_4x51(scal, f51, &g51, e);
 }
 
@@ -594,37 +424,53 @@ fp2_dlog_35_4x51(digit_t *scal[4], const fp2_vec_t f[4], const fp2_vec_t *g)
     fp8_t g_to_minus_a3;
     uint8_t base3_digits[POWER_OF_3][4];
     uint8_t base5_digits[POWER_OF_5][4];
-    mp4_64_t acc;
+    __m512i acc[NWORDS_ORDER];
     bool ok3;
     bool ok5;
 
-    fp2_pack_4x2x1w_51(&f4, f);     // f4 = f0|f1|f2|f3
-    fp2_broadcast_4x2x1w_51(&g4, g); // g4 = g|g|g|g
+    // Lanes 7..0 = im0,re0,im1,re1,im2,re2,im3,re3.
+    for (int limb = 0; limb < FP51_LIMBS; limb++) {
+        f4.limb[limb] = VSET(f[0].im[limb], f[0].re[limb], f[1].im[limb], f[1].re[limb],
+                                      f[2].im[limb], f[2].re[limb], f[3].im[limb], f[3].re[limb]);
+    }
+    // Broadcast one Fp2 value as four im|re pairs.
+    for (int limb = 0; limb < FP51_LIMBS; limb++) {
+        g4.limb[limb] = VSET(g->im[limb], g->re[limb], g->im[limb], g->re[limb],
+                                      g->im[limb], g->re[limb], g->im[limb], g->re[limb]);
+    }
 
     f3 = f4;
     for (int i = 0; i < POWER_OF_5; i++) {
-        fp2_pow5_4x2x1w(&f3, &f3); // f3 = f^(5^POWER_OF_5)
+        fp2_pow5_4x(&f3, &f3); // f3 = f^(5^POWER_OF_5)
     }
 
     g3 = g4;
     for (int i = 0; i < POWER_OF_5; i++) {
-        fp2_pow5_4x2x1w(&g3, &g3); // g3 = g^(5^POWER_OF_5)
+        fp2_pow5_4x(&g3, &g3); // g3 = g^(5^POWER_OF_5)
     }
 
     g5 = g4;
     for (int i = 0; i < POWER_OF_3; i++) {
-        fp2_pow3_4x2x1w(&g5, &g5); // g5 = g^(3^POWER_OF_3)
+        fp2_pow3_4x(&g5, &g5); // g5 = g^(3^POWER_OF_3)
     }
 
-    ok3 = fp2_dlog_pe_digits_4x2x1w(base3_digits, &f3, &g3, POWER_OF_3, 3);
-    mp4_zero(&acc);
-    mp4_accumulate_base3_digits_and_pow_4x2x1w(&acc, &g_to_a3, &g4, base3_digits); // acc += a3, g_to_a3 = g^a3
-    fp2_conj_4x2x1w(&g_to_minus_a3, &g_to_a3);                                  // g_to_minus_a3 = g^-a3
+    ok3 = fp2_dlog_digits4x(base3_digits, &f3, &g3, POWER_OF_3, 3);
+    for (int word = 0; word < NWORDS_ORDER; word++) {
+        acc[word] = VZERO;
+    }
+    mp4_base3pow(acc, &g_to_a3, &g4, base3_digits); // acc += a3, g_to_a3 = g^a3
+    fp2_conj_4x(&g_to_minus_a3, &g_to_a3);                                  // g_to_minus_a3 = g^-a3
     fp2_mul_4x2x1w(&f5, &f4, &g_to_minus_a3);                                    // f5 = f * g^-a3 [2p]
 
-    ok5 = fp2_dlog_pe_digits_4x2x1w(base5_digits, &f5, &g5, POWER_OF_5, 5);
-    mp4_add_weighted_digits(&acc, base5_digits, POWER_OF_5, 5, THREEpF);
-    mp4_store(scal, &acc);
+    ok5 = fp2_dlog_digits4x(base5_digits, &f5, &g5, POWER_OF_5, 5);
+    mp4_add_digits(acc, base5_digits, POWER_OF_5, 5, THREEpF);
+    for (int word = 0; word < NWORDS_ORDER; word++) {
+        digit_t lane[8];
+        VSTOREU((__m512i *)lane, acc[word]);
+        for (int j = 0; j < 4; j++) {
+            scal[j][word] = lane[j];
+        }
+    }
 
     return ok3 & ok5;
 }
@@ -636,14 +482,14 @@ fp2_dlog_35_4x(digit_t *scal[4], const fp2_t f[4], const fp2_t *g)
     fp2_vec_t g51;
 
     for (int i = 0; i < 4; i++) {
-        fp2_64to51_local(&f51[i], &f[i]);
+        fp2_64to51(&f51[i], &f[i]);
     }
-    fp2_64to51_local(&g51, g);
+    fp2_64to51(&g51, g);
     return fp2_dlog_35_4x51(scal, f51, &g51);
 }
 
 static void
-normalize_points_i(ec_point_t **points, fp2_t *ix, int len)
+points_normalize(ec_point_t **points, fp2_t *ix, int len)
 {
     fp2_t t[2 * len];
 
@@ -661,26 +507,13 @@ normalize_points_i(ec_point_t **points, fp2_t *ix, int len)
 }
 
 static void
-normalize_curve_A(fp2_t *A, const ec_curve_t *curve)
-{
-    fp2_copy(A, &curve->A);
-    if (!fp2_is_one(&curve->C)) {
-        fp2_t C_inv;
-
-        fp2_copy(&C_inv, &curve->C);
-        fp2_inv(&C_inv);
-        fp2_mul(A, A, &C_inv);
-    }
-}
-
-static void
-lift_two_bases(jac_point_t *P,
-               jac_point_t *Q,
-               jac_point_t *P1,
-               jac_point_t *P2,
-               ec_basis_t *PQ,
-               ec_basis_t *basis,
-               ec_curve_t *curve)
+basis_lift(jac_point_t *P,
+           jac_point_t *Q,
+           jac_point_t *P1,
+           jac_point_t *P2,
+           ec_basis_t *PQ,
+           ec_basis_t *basis,
+           ec_curve_t *curve)
 {
     fp2_t inverses[3];
     fp2_t v1, v2, v3, v4;
@@ -761,7 +594,7 @@ lift_two_bases(jac_point_t *P,
 }
 
 static void
-normalize_points_i_51(ec_point_51t *points, fp2_vec_t *ix, int len)
+points_normalize51(ec_point_51t *points, fp2_vec_t *ix, int len)
 {
     fp2_t t[2 * len], x, z, inverse_x;
 
@@ -784,7 +617,7 @@ normalize_points_i_51(ec_point_51t *points, fp2_vec_t *ix, int len)
 }
 
 static void
-recover_y64(fp2_t *y, const fp2_t *x, const fp2_t *A)
+fp2_recover_y(fp2_t *y, const fp2_t *x, const fp2_t *A)
 {
     fp2_t t0;
 
@@ -797,7 +630,7 @@ recover_y64(fp2_t *y, const fp2_t *x, const fp2_t *A)
 }
 
 static void
-jac_to_xz_51(ec_point_51t *P, const jac_point_t *xyP)
+jac_to_ec51(ec_point_51t *P, const jac_point_t *xyP)
 {
     fp2_t z;
 
@@ -807,10 +640,10 @@ jac_to_xz_51(ec_point_51t *P, const jac_point_t *xyP)
 }
 
 static void
-lift_second_point_51(jac_point_t *Q,
-                     const jac_point_t *P,
-                     const ec_point_51t *PmQ,
-                     const fp2_t *A)
+jac_lift51(jac_point_t *Q,
+           const jac_point_t *P,
+           const ec_point_51t *PmQ,
+           const fp2_t *A)
 {
     fp2_t v1, v2, v3, v4, dx, dz;
 
@@ -844,15 +677,15 @@ lift_second_point_51(jac_point_t *Q,
 }
 
 static void
-lift_two_bases_51(jac_point_t *P,
-                  jac_point_t *Q,
-                  jac_point_t *P1,
-                  jac_point_t *P2,
-                  ec_basis_51t *PQ,
-                  ec_basis_51t *basis,
-                  const ec_point_51t *curve,
-                  fp2_vec_t *A,
-                  fp2_vec_t *A24)
+basis_lift51(jac_point_t *P,
+             jac_point_t *Q,
+             jac_point_t *P1,
+             jac_point_t *P2,
+             ec_basis_51t *PQ,
+             ec_basis_51t *basis,
+             const ec_point_51t *curve,
+             fp2_vec_t *A,
+             fp2_vec_t *A24)
 {
     fp2_t inverses[4], twoC, a, a24;
 
@@ -883,20 +716,23 @@ lift_two_bases_51(jac_point_t *P,
     fp2_51to64(&Q->x, &PQ->Q.X);
     fp2_51to64(&Q->z, &PQ->Q.Z);
     fp2_set_one(&P->z);
-    recover_y64(&P->y, &P->x, &a);
-    lift_second_point_51(Q, P, &PQ->PmQ, &a);
+    fp2_recover_y(&P->y, &P->x, &a);
+    jac_lift51(Q, P, &PQ->PmQ, &a);
     fp2_51to64(&P2->x, &basis->Q.X);
     fp2_51to64(&P2->z, &basis->Q.Z);
     fp2_set_one(&P1->z);
-    recover_y64(&P1->y, &P1->x, &a);
-    lift_second_point_51(P2, P1, &basis->PmQ, &a);
+    fp2_recover_y(&P1->y, &P1->x, &a);
+    jac_lift51(P2, P1, &basis->PmQ, &a);
 }
 
 static void
-prepare_pairing_input_51(dlog_pairing_input_t *in,
-                         ec_basis_51t *PQ,
-                         ec_basis_51t *basis,
-                         ec_point_51t *curve)
+pairing_prepare51(ec_point_51t point51[9],
+                  fp2_vec_t ix51[9],
+                  fp2_vec_t *A51,
+                  fp2_vec_t *A2451,
+                  ec_basis_51t *PQ,
+                  ec_basis_51t *basis,
+                  ec_point_51t *curve)
 {
     jac_point_t xyP;
     jac_point_t xyQ;
@@ -905,43 +741,48 @@ prepare_pairing_input_51(dlog_pairing_input_t *in,
     jac_point_t temp;
     ec_curve_t curve64 = {0};
 
-    lift_two_bases_51(&xyP, &xyQ, &xyP1, &xyP2, PQ, basis, curve, &in->A51, &in->A2451);
+    basis_lift51(&xyP, &xyQ, &xyP1, &xyP2, PQ, basis, curve, A51, A2451);
 
-    fp2_51to64(&curve64.A, &in->A51);
+    fp2_51to64(&curve64.A, A51);
     fp2_set_one(&curve64.C);
 
-    // Build the nine x-only points consumed by dlog_jobs:
+    // Build the nine x-only points consumed by the pairing ladders:
     // P,Q,P1,P2, P-Q, P-P1, P1-Q, P-P2, P2-Q.
     jac_neg(&temp, &xyP1);
     ADD(&temp, &temp, &xyP, &curve64);
-    jac_to_xz_51(&in->point51[DLOG_POINT_PMP1], &temp);
+    jac_to_ec51(&point51[5], &temp);
     jac_neg(&temp, &xyP2);
     ADD(&temp, &temp, &xyP, &curve64);
-    jac_to_xz_51(&in->point51[DLOG_POINT_PMP2], &temp);
+    jac_to_ec51(&point51[7], &temp);
     jac_neg(&temp, &xyQ);
     ADD(&temp, &temp, &xyP1, &curve64);
-    jac_to_xz_51(&in->point51[DLOG_POINT_P1MQ], &temp);
+    jac_to_ec51(&point51[6], &temp);
     jac_neg(&temp, &xyQ);
     ADD(&temp, &temp, &xyP2, &curve64);
-    jac_to_xz_51(&in->point51[DLOG_POINT_P2MQ], &temp);
+    jac_to_ec51(&point51[8], &temp);
 
-    in->point51[DLOG_POINT_P] = PQ->P;
-    in->point51[DLOG_POINT_Q] = PQ->Q;
-    in->point51[DLOG_POINT_P1] = basis->P;
-    in->point51[DLOG_POINT_P2] = basis->Q;
-    in->point51[DLOG_POINT_PMQ] = PQ->PmQ;
+    point51[0] = PQ->P;
+    point51[1] = PQ->Q;
+    point51[2] = basis->P;
+    point51[3] = basis->Q;
+    point51[4] = PQ->PmQ;
 
     // Normalize all x-only inputs and store ix = Z/X for cubical_ladder*_m0.
-    normalize_points_i_51(in->point51, in->ix51, DLOG_POINT_COUNT);
+    points_normalize51(point51, ix51, 9);
 }
 
 static void
-prepare_pairing_input(dlog_pairing_input_t *in,
-                      ec_basis_t *PQ,
-                      ec_basis_t *basis,
-                      ec_curve_t *curve)
+pairing_prepare(ec_point_t *points[9],
+                ec_point_t differences[4],
+                ec_point_51t point51[9],
+                fp2_vec_t ix51[9],
+                fp2_vec_t *A51,
+                fp2_vec_t *A2451,
+                ec_basis_t *PQ,
+                ec_basis_t *basis,
+                ec_curve_t *curve)
 {
-    fp2_t ix[DLOG_POINT_COUNT];
+    fp2_t ix[9];
     fp2_t A;
     ec_point_t AC;
     ec_point_t A24;
@@ -951,79 +792,98 @@ prepare_pairing_input(dlog_pairing_input_t *in,
     jac_point_t xyP2;
     jac_point_t temp;
 
-    normalize_curve_A(&A, curve);
-    fp2_64to51_local(&in->A51, &A);
+    fp2_copy(&A, &curve->A);
+    if (!fp2_is_one(&curve->C)) {
+        fp2_t C_inv = curve->C;
+        fp2_inv(&C_inv);
+        fp2_mul(&A, &A, &C_inv);
+    }
+    fp2_64to51(A51, &A);
 
     fp2_copy(&AC.x, &curve->A);
     fp2_copy(&AC.z, &curve->C);
     A24_from_AC(&A24, &AC);
-    fp2_64to51_local(&in->A2451, &A24.x);
+    fp2_64to51(A2451, &A24.x);
 
-    lift_two_bases(&xyP, &xyQ, &xyP1, &xyP2, PQ, basis, curve);
+    basis_lift(&xyP, &xyQ, &xyP1, &xyP2, PQ, basis, curve);
 
-    // Build the nine x-only points consumed by dlog_jobs:
+    // Build the nine x-only points consumed by the pairing ladders:
     // P,Q,P1,P2, P-Q, P-P1, P1-Q, P-P2, P2-Q.
     jac_neg(&temp, &xyP1);
     ADD(&temp, &temp, &xyP, curve);
-    jac_to_xz(&in->PmP1, &temp);
+    jac_to_xz(&differences[0], &temp);
     jac_neg(&temp, &xyP2);
     ADD(&temp, &temp, &xyP, curve);
-    jac_to_xz(&in->PmP2, &temp);
+    jac_to_xz(&differences[2], &temp);
     jac_neg(&temp, &xyQ);
     ADD(&temp, &temp, &xyP1, curve);
-    jac_to_xz(&in->P1mQ, &temp);
+    jac_to_xz(&differences[1], &temp);
     jac_neg(&temp, &xyQ);
     ADD(&temp, &temp, &xyP2, curve);
-    jac_to_xz(&in->P2mQ, &temp);
+    jac_to_xz(&differences[3], &temp);
 
-    in->point[DLOG_POINT_P] = &PQ->P;
-    in->point[DLOG_POINT_Q] = &PQ->Q;
-    in->point[DLOG_POINT_P1] = &basis->P;
-    in->point[DLOG_POINT_P2] = &basis->Q;
-    in->point[DLOG_POINT_PMQ] = &PQ->PmQ;
-    in->point[DLOG_POINT_PMP1] = &in->PmP1;
-    in->point[DLOG_POINT_P1MQ] = &in->P1mQ;
-    in->point[DLOG_POINT_PMP2] = &in->PmP2;
-    in->point[DLOG_POINT_P2MQ] = &in->P2mQ;
+    points[0] = &PQ->P;
+    points[1] = &PQ->Q;
+    points[2] = &basis->P;
+    points[3] = &basis->Q;
+    points[4] = &PQ->PmQ;
+    points[5] = &differences[0];
+    points[6] = &differences[1];
+    points[7] = &differences[2];
+    points[8] = &differences[3];
 
-    normalize_points_i(in->point, ix, DLOG_POINT_COUNT);
+    points_normalize(points, ix, 9);
 
     // Convert normalized scalar RADIX-64 points and ix values to RADIX-51.
-    for (int i = 0; i < DLOG_POINT_COUNT; i++) {
-        ec64to51(&in->point51[i], in->point[i]);
-        fp2_64to51_local(&in->ix51[i], &ix[i]);
+    for (int i = 0; i < 9; i++) {
+        ec64to51(&point51[i], points[i]);
+        fp2_64to51(&ix51[i], &ix[i]);
     }
 }
 
 static void
-run_vector_ladders(ec_point_51t QnP[5],
-                   ec_point_51t nP[5],
-                   ec_point_51t PnQ[5],
-                   ec_point_51t nQ[5],
-                   const dlog_pairing_input_t *in,
-                   const digit_t *n,
-                   int n_bitlen)
+weil_ladders(ec_point_51t QnP[5],
+             ec_point_51t nP[5],
+             ec_point_51t PnQ[5],
+             ec_point_51t nQ[5],
+             const ec_point_51t point51[9],
+             const fp2_vec_t ix51[9],
+             const fp2_vec_t *A51,
+             const fp2_vec_t *A2451,
+             const digit_t *n,
+             int n_bitlen)
 {
-    ec_point_51t P8[8];
-    ec_point_51t Q8[8];
-    ec_point_51t PQ8[8];
+    // (P,Q), (Q,P), (P,P1), (P1,P), (P1,Q), (Q,P1), (P,P2), (P2,P).
+    ec_point_51t P8[8] = {
+        point51[0], point51[1], point51[0], point51[2],
+        point51[2], point51[1], point51[0], point51[3]
+    };
+    ec_point_51t Q8[8] = {
+        point51[1], point51[0], point51[2], point51[0],
+        point51[1], point51[2], point51[3], point51[0]
+    };
+    ec_point_51t PQ8[8] = {
+        point51[4], point51[4], point51[5], point51[5],
+        point51[6], point51[6], point51[7], point51[7]
+    };
     ec_point_51t QnP8[8];
     ec_point_51t nP8[8];
-    fp2_vec_t ixP8[8];
-    fp2_vec_t ixQ8[8];
-    fp2_vec_t ixPQ8[8];
+    fp2_vec_t ixP8[8] = {
+        ix51[0], ix51[1], ix51[0], ix51[2],
+        ix51[2], ix51[1], ix51[0], ix51[3]
+    };
+    fp2_vec_t ixQ8[8] = {
+        ix51[1], ix51[0], ix51[2], ix51[0],
+        ix51[1], ix51[2], ix51[3], ix51[0]
+    };
+    fp2_vec_t ixPQ8[8] = {
+        ix51[4], ix51[4], ix51[5], ix51[5],
+        ix51[6], ix51[6], ix51[7], ix51[7]
+    };
     fp2_vec_t A248[8];
 
-    // Jobs 0..7 fill the 8x cubical ladder; each adjacent pair in the output
-    // corresponds to one Weil ratio numerator/denominator direction.
     for (int i = 0; i < 8; i++) {
-        P8[i] = in->point51[dlog_jobs[i].p_idx];
-        Q8[i] = in->point51[dlog_jobs[i].q_idx];
-        PQ8[i] = in->point51[dlog_jobs[i].pmq_idx];
-        ixP8[i] = in->ix51[dlog_jobs[i].p_idx];
-        ixQ8[i] = in->ix51[dlog_jobs[i].q_idx];
-        ixPQ8[i] = in->ix51[dlog_jobs[i].pmq_idx];
-        A248[i] = in->A2451;
+        A248[i] = *A2451;
     }
 
     ladder_8x1x1x1w(QnP8, nP8, P8, Q8, PQ8, ixP8, ixQ8, ixPQ8, A248, n, n_bitlen);
@@ -1035,32 +895,36 @@ run_vector_ladders(ec_point_51t QnP[5],
         nQ[i] = nP8[2 * i + 1];
     }
 
-    // Jobs 8 and 9 form the fifth ratio and run through the production 2x M0 path.
+    // The fifth ratio uses the two-direction cubical ladder.
     cubical_ladder2x4x1x1w(&QnP[4],
                                   &nP[4],
                                   &PnQ[4],
                                   &nQ[4],
-                                  &in->point51[dlog_jobs[8].p_idx],
-                                  &in->point51[dlog_jobs[8].q_idx],
-                                  &in->point51[dlog_jobs[8].pmq_idx],
-                                  &in->ix51[dlog_jobs[8].p_idx],
-                                  &in->ix51[dlog_jobs[8].q_idx],
-                                  &in->ix51[dlog_jobs[8].pmq_idx],
-                                  &in->A51,
+                                  &point51[3],
+                                  &point51[1],
+                                  &point51[8],
+                                  &ix51[3],
+                                  &ix51[1],
+                                  &ix51[8],
+                                  A51,
                                   n,
                                   n_bitlen);
 }
 
 static void
-assemble_pairings(fp2_t w[5],
-                  const ec_point_51t QnP51[5],
-                  const ec_point_51t nP51[5],
-                  const ec_point_51t PnQ51[5],
-                  const ec_point_51t nQ51[5],
-                  const dlog_pairing_input_t *in)
+weil_finish(fp2_t w[5],
+            const ec_point_51t QnP51[5],
+            const ec_point_51t nP51[5],
+            const ec_point_51t PnQ51[5],
+            const ec_point_51t nQ51[5],
+            ec_point_t *const points[9])
 {
     fp2_t num[5];
     fp2_t den[5];
+
+    // Denominator coordinates for (P,Q), (P,P1), (P1,Q), (P,P2), (P2,Q).
+    const fp2_t *const ZP[5] = { &points[0]->z, &points[0]->z, &points[2]->z, &points[0]->z, &points[3]->z };
+    const fp2_t *const ZQ[5] = { &points[1]->z, &points[2]->z, &points[1]->z, &points[3]->z, &points[1]->z };
 
     for (int i = 0; i < 5; i++) {
         ec_point_t QnP;
@@ -1075,8 +939,8 @@ assemble_pairings(fp2_t w[5],
         ec51to64(&PnQ, &PnQ51[i]);
         ec51to64(&nQ, &nQ51[i]);
 
-        fp2_mul(&den0, &nP.x, &in->point[dlog_pair_q[i]]->z);
-        fp2_mul(&den1, &nQ.x, &in->point[dlog_pair_p[i]]->z);
+        fp2_mul(&den0, &nP.x, ZQ[i]);
+        fp2_mul(&den1, &nQ.x, ZP[i]);
         fp2_mul(&num[i], &QnP.z, &den1); // N = num0 * den1
         fp2_mul(&den[i], &den0, &PnQ.z); // D = den0 * num1
     }
@@ -1089,21 +953,25 @@ assemble_pairings(fp2_t w[5],
 }
 
 static void
-assemble_pairings_51(fp2_vec_t w[5],
-                     const ec_point_51t QnP[5],
-                     const ec_point_51t nP[5],
-                     const ec_point_51t PnQ[5],
-                     const ec_point_51t nQ[5],
-                     const dlog_pairing_input_t *in)
+weil_finish51(fp2_vec_t w[5],
+              const ec_point_51t QnP[5],
+              const ec_point_51t nP[5],
+              const ec_point_51t PnQ[5],
+              const ec_point_51t nQ[5],
+              const ec_point_51t point51[9])
 {
     fp2_t num[5], den[5], x, z, den0, den1;
 
+    // Denominator coordinates for (P,Q), (P,P1), (P1,Q), (P,P2), (P2,Q).
+    const fp2_vec_t *const ZP[5] = { &point51[0].Z, &point51[0].Z, &point51[2].Z, &point51[0].Z, &point51[3].Z };
+    const fp2_vec_t *const ZQ[5] = { &point51[1].Z, &point51[2].Z, &point51[1].Z, &point51[3].Z, &point51[1].Z };
+
     for (int i = 0; i < 5; i++) {
         fp2_51to64(&x, &nP[i].X);
-        fp2_51to64(&z, &in->point51[dlog_pair_q[i]].Z);
+        fp2_51to64(&z, ZQ[i]);
         fp2_mul(&den0, &x, &z);
         fp2_51to64(&x, &nQ[i].X);
-        fp2_51to64(&z, &in->point51[dlog_pair_p[i]].Z);
+        fp2_51to64(&z, ZP[i]);
         fp2_mul(&den1, &x, &z);
         fp2_51to64(&z, &QnP[i].Z);
         fp2_mul(&num[i], &z, &den1);
@@ -1118,41 +986,44 @@ assemble_pairings_51(fp2_vec_t w[5],
 }
 
 static void
-dlog_pairing_parallel(fp2_t w[5],
-                      ec_basis_t *PQ,
-                      ec_basis_t *basis,
-                      ec_curve_t *curve,
-                      const digit_t *n,
-                      int n_bitlen)
+weil_pairings(fp2_t w[5],
+              ec_basis_t *PQ,
+              ec_basis_t *basis,
+              ec_curve_t *curve,
+              const digit_t *n,
+              int n_bitlen)
 {
-    dlog_pairing_input_t input;
+    ec_point_t differences[4], *points[9];
+    ec_point_51t point51[9];
+    fp2_vec_t ix51[9], A51, A2451;
     ec_point_51t QnP[5];
     ec_point_51t nP[5];
     ec_point_51t PnQ[5];
     ec_point_51t nQ[5];
 
-    prepare_pairing_input(&input, PQ, basis, curve);
-    run_vector_ladders(QnP, nP, PnQ, nQ, &input, n, n_bitlen);
-    assemble_pairings(w, QnP, nP, PnQ, nQ, &input);
+    pairing_prepare(points, differences, point51, ix51, &A51, &A2451, PQ, basis, curve);
+    weil_ladders(QnP, nP, PnQ, nQ, point51, ix51, &A51, &A2451, n, n_bitlen);
+    weil_finish(w, QnP, nP, PnQ, nQ, points);
 }
 
 static void
-dlog_pairing_parallel_51(fp2_vec_t w[5],
-                         ec_basis_51t *PQ,
-                         ec_basis_51t *basis,
-                         ec_point_51t *curve,
-                         const digit_t *n,
-                         int n_bitlen)
+weil_pairings51(fp2_vec_t w[5],
+                ec_basis_51t *PQ,
+                ec_basis_51t *basis,
+                ec_point_51t *curve,
+                const digit_t *n,
+                int n_bitlen)
 {
-    dlog_pairing_input_t input;
+    ec_point_51t point51[9];
+    fp2_vec_t ix51[9], A51, A2451;
     ec_point_51t QnP[5];
     ec_point_51t nP[5];
     ec_point_51t PnQ[5];
     ec_point_51t nQ[5];
 
-    prepare_pairing_input_51(&input, PQ, basis, curve);
-    run_vector_ladders(QnP, nP, PnQ, nQ, &input, n, n_bitlen);
-    assemble_pairings_51(w, QnP, nP, PnQ, nQ, &input);
+    pairing_prepare51(point51, ix51, &A51, &A2451, PQ, basis, curve);
+    weil_ladders(QnP, nP, PnQ, nQ, point51, ix51, &A51, &A2451, n, n_bitlen);
+    weil_finish51(w, QnP, nP, PnQ, nQ, point51);
 }
 
 void
@@ -1169,7 +1040,7 @@ ec_dlog_weil_5_pairing_parallel(digit_t *scalarP1,
     digit_t *scalars[4] = { scalarQ1, scalarP1, scalarQ2, scalarP2 };
     bool ok;
 
-    dlog_pairing_parallel(w, PQ5, basis, curve, FIVEpF, FIVEpF_bitlen);
+    weil_pairings(w, PQ5, basis, curve, FIVEpF, FIVEpF_bitlen);
     targets[0] = w[1];
     targets[1] = w[2];
     targets[2] = w[3];
@@ -1201,7 +1072,7 @@ ec_dlog_weil_35_pairing_parallel(digit_t *scalarP1,
     digit_t *scalars[4] = { scalarQ1, scalarP1, scalarQ2, scalarP2 };
     bool ok;
 
-    dlog_pairing_parallel(w, PQ35, basis, curve, THREE_FIVE_pF, THREE_FIVE_bitlen);
+    weil_pairings(w, PQ35, basis, curve, THREE_FIVE_pF, THREE_FIVE_bitlen);
     targets[0] = w[1];
     targets[1] = w[2];
     targets[2] = w[3];
@@ -1233,7 +1104,7 @@ ec_dlog_weil_5_pairing_parallel_51(digit_t *scalarP1,
     digit_t *scalars[4] = { scalarQ1, scalarP1, scalarQ2, scalarP2 };
     bool ok;
 
-    dlog_pairing_parallel_51(w, PQ5, basis, curve, FIVEpF, FIVEpF_bitlen);
+    weil_pairings51(w, PQ5, basis, curve, FIVEpF, FIVEpF_bitlen);
     targets[0] = w[1];
     targets[1] = w[2];
     targets[2] = w[3];
@@ -1257,7 +1128,7 @@ ec_dlog_weil_35_pairing_parallel_51(digit_t *scalarP1,
     digit_t *scalars[4] = { scalarQ1, scalarP1, scalarQ2, scalarP2 };
     bool ok;
 
-    dlog_pairing_parallel_51(w, PQ35, basis, curve, THREE_FIVE_pF, THREE_FIVE_bitlen);
+    weil_pairings51(w, PQ35, basis, curve, THREE_FIVE_pF, THREE_FIVE_bitlen);
     targets[0] = w[1];
     targets[1] = w[2];
     targets[2] = w[3];

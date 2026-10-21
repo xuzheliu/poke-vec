@@ -31,16 +31,6 @@ gluing_broadcast_product_coord_2x(vfp2_t *out, const vfp2_t *product, int coord)
     }
 }
 
-
-static void
-gluing_vfp2_reduce_lt8p_to_lt2p(vfp2_t *r)
-{
-    fp_condsub4p_8x1w(&r->re, &r->re);
-    fp_condsub2p_8x1w(&r->re, &r->re);
-    fp_condsub4p_8x1w(&r->im, &r->im);
-    fp_condsub2p_8x1w(&r->im, &r->im);
-}
-
 // INPUT  P*, Q*, A : four Jacobian ADDComponents lanes in fp8_52 4x2x1w form.
 //                  Each coordinate stores < P0.im | P0.re | ... | P3.im | P3.re >.
 // OUTPUT U,V,W    : lane-wise add_components_t fields for the four scalar calls.
@@ -870,7 +860,11 @@ gluing_product_to_theta_2x(theta_point_2x52_t *out,
                            const vfp2_t N[THETA_MATRIX_COLUMNS])
 {
     gluing_product_to_theta_2x_lazy(out, P, N);
-    gluing_vfp2_reduce_lt8p_to_lt2p(&out->c); // Public ProductToTheta output [2p]
+    // ProductToTheta output: carried components <8p -> <4p -> <2p.
+    fp_condsub4p_8x1w(&out->c.re, &out->c.re);
+    fp_condsub2p_8x1w(&out->c.re, &out->c.re);
+    fp_condsub4p_8x1w(&out->c.im, &out->c.im);
+    fp_condsub2p_8x1w(&out->c.im, &out->c.im);
 }
 
 // INPUT  P              : ProductToTheta 2x operands, indexed by THETA_PRODUCT_*.
@@ -1157,69 +1151,4 @@ gluing_eval_special_2x(theta_point_2x52_t *out,
     }
 
     // The following theta square consumes this carried <8p image directly.
-}
-
-// INPUT  P : four product points split into THETA_PRODUCT_4X_* registers.
-//   LEFT_XY  | RIGHT_XY -> x0 | y0 | x1 | y1 | x2 | y2 | x3 | y3
-//   LEFT_ZT  | RIGHT_ZT -> z0 | t0 | z1 | t1 | z2 | t2 | z3 | t3
-// INPUT  N[THETA_MATRIX_XY][j] : M0j | M1j repeated for points 0..3.
-// INPUT  N[THETA_MATRIX_ZT][j] : M2j | M3j repeated for points 0..3.
-// OUTPUT out[THETA_4X_XY]      : X0 | Y0 | X1 | Y1 | X2 | Y2 | X3 | Y3
-// OUTPUT out[THETA_4X_ZT]      : Z0 | T0 | Z1 | T1 | Z2 | T2 | Z3 | T3
-void
-gluing_product_to_theta_4x_lazy(vfp2_t out[THETA_POINT_4X_WORDS],
-                                const vfp2_t P[THETA_PRODUCT_4X_WORDS],
-                                const vfp2_t N[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS])
-{
-    vfp2_t xy, zt;
-    vfp2_t t1, t2, t3, t4;
-    const __m512i even_coord = VSET(7, 7, 5, 5, 3, 3, 1, 1);
-    const __m512i odd_coord = VSET(6, 6, 4, 4, 2, 2, 0, 0);
-
-    fp2_mul_8x1x1w(&xy, &P[THETA_PRODUCT_4X_LEFT_XY], &P[THETA_PRODUCT_4X_RIGHT_XY]);
-    fp2_mul_8x1x1w(&zt, &P[THETA_PRODUCT_4X_LEFT_ZT], &P[THETA_PRODUCT_4X_RIGHT_ZT]);
-
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        t1.re.limb[i] = VPERMV(even_coord, xy.re.limb[i]);
-        t1.im.limb[i] = VPERMV(even_coord, xy.im.limb[i]);
-    }
-    fp2_mul_8x1x1w(&t2, &t1, &N[THETA_MATRIX_XY][0]);
-    fp2_mul_8x1x1w(&t3, &t1, &N[THETA_MATRIX_ZT][0]);
-
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        t1.re.limb[i] = VPERMV(odd_coord, xy.re.limb[i]);
-        t1.im.limb[i] = VPERMV(odd_coord, xy.im.limb[i]);
-    }
-    fp2_mul_8x1x1w(&t4, &t1, &N[THETA_MATRIX_XY][1]);
-    mp2_add_8x1x1w(&t2, &t2, &t4);               // t2 [4p]
-    fp2_mul_8x1x1w(&t4, &t1, &N[THETA_MATRIX_ZT][1]);
-    mp2_add_8x1x1w(&t3, &t3, &t4);               // t3 [4p]
-
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        t1.re.limb[i] = VPERMV(even_coord, zt.re.limb[i]);
-        t1.im.limb[i] = VPERMV(even_coord, zt.im.limb[i]);
-    }
-    fp2_mul_8x1x1w(&t4, &t1, &N[THETA_MATRIX_XY][2]);
-    mp2_add_8x1x1w(&t2, &t2, &t4);               // t2 [6p]
-    fp2_mul_8x1x1w(&t4, &t1, &N[THETA_MATRIX_ZT][2]);
-    mp2_add_8x1x1w(&t3, &t3, &t4);               // t3 [6p]
-
-    for (int i = 0; i < FP52_LIMBS; i++) {
-        t1.re.limb[i] = VPERMV(odd_coord, zt.re.limb[i]);
-        t1.im.limb[i] = VPERMV(odd_coord, zt.im.limb[i]);
-    }
-    fp2_mul_8x1x1w(&t4, &t1, &N[THETA_MATRIX_XY][3]);
-    mp2_add_8x1x1w(&out[THETA_4X_XY], &t2, &t4); // out xy [8p]
-    fp2_mul_8x1x1w(&t4, &t1, &N[THETA_MATRIX_ZT][3]);
-    mp2_add_8x1x1w(&out[THETA_4X_ZT], &t3, &t4); // out zt [8p]
-}
-
-void
-gluing_product_to_theta_4x(vfp2_t out[THETA_POINT_4X_WORDS],
-                           const vfp2_t P[THETA_PRODUCT_4X_WORDS],
-                           const vfp2_t N[THETA_MATRIX_4X_ROWS][THETA_MATRIX_COLUMNS])
-{
-    gluing_product_to_theta_4x_lazy(out, P, N);
-    gluing_vfp2_reduce_lt8p_to_lt2p(&out[THETA_4X_XY]);
-    gluing_vfp2_reduce_lt8p_to_lt2p(&out[THETA_4X_ZT]);
 }

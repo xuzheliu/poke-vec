@@ -2,8 +2,9 @@
 function(poke_configure_benchmarks DIRECTORY)
     get_property(TARGETS DIRECTORY "${DIRECTORY}" PROPERTY BUILDSYSTEM_TARGETS)
     foreach(TARGET IN LISTS TARGETS)
-        if(POKE_BENCH_ASM_BUILD_DIR AND
-           "${TARGET}" MATCHES "^(curve-bench|hd-bench|poke_bench_gf)_?(poke_lvl[135]).*")
+        get_target_property(TARGET_TYPE ${TARGET} TYPE)
+        if(POKE_BENCH_ASM_BUILD_DIR AND TARGET_TYPE STREQUAL "EXECUTABLE" AND
+           "${TARGET}" MATCHES "^(gf|curve|hd)-bench_(poke_lvl[135])$")
             set(VARIANT "${CMAKE_MATCH_2}")
             set(ASM_LIBRARIES)
             foreach(PART ec hd gf)

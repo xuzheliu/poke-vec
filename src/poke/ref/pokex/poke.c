@@ -104,7 +104,7 @@ int eval_dimtwo_isog(theta_chain_t *phi, ibz_t *q, ec_basis_t *evalPQ, ec_basis_
     imRS_basis.P = imR;
     imRS_basis.Q = imS;
     imRS_basis.PmQ = imRS;
-    
+
     imPQ_basis.P = imP;
     imPQ_basis.Q = imQ;
     imPQ_basis.PmQ = imPQ;
@@ -143,7 +143,7 @@ int eval_dimtwo_isog(theta_chain_t *phi, ibz_t *q, ec_basis_t *evalPQ, ec_basis_
         ec_biscalar_mul_bounded(&evalPQ->Q, &E01->E2, x3, x4, &RS, TORSION_3CPOWER_BYTES * 8);
         mp_add(x5, x1, THREE_FIVE_pF, nwords);
         mp_sub(t, x5, x3, nwords);
-        
+
         if (mp_compare(t, THREE_FIVE_pF, nwords) != -1) {
             mp_sub(x5, t, THREE_FIVE_pF, nwords);
         } else {
@@ -308,7 +308,7 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     jac_to_xz(&eval_points.P, &P23x);
     jac_to_xz(&eval_points.Q, &Q23x);
     jac_to_xz(&eval_points.PmQ, &PmQ23x);
-    
+
     eval_dimtwo_isog(&hd_isog, &deg, &imPQ23x, &eval_points, &E01, false);
 
     ibz_t cofactor;
@@ -354,7 +354,7 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     ibz_finalize(&deg);
     ibz_finalize(&A);
     ibz_finalize(&q_bound);
-    return 1; 
+    return 1;
 }
 
 int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const size_t m_len, const unsigned char *seed, const size_t seed_len) {
@@ -417,7 +417,6 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     copy_point(&EA_xy.Q, &pk->PQxy.Q);
     copy_point(&EA_xy.PmQ, &pk->PQxy.PmQ);
 
-
     // Compute the isogeny E0 -> EB
     isogB.curve = CURVE_E0;
     isogB.degree[0] = POWER_OF_3;
@@ -427,7 +426,7 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     ec_set_zero(&isogB.ker_minus);
     // kernel = P + beta * Q
     ec_biscalar_mul_bounded(&isogB.ker_plus, &isogB.curve, one_scalar, beta_scalar, &BASIS_THREE, TORSION_3POWER_BYTES * 8);
-    
+
     eval_basis[0] = E0_two;
     eval_basis[1] = E0_xy;
     ec_eval_three(&EB, &isogB, (ec_point_t*)eval_basis, 6);
@@ -474,7 +473,7 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     ec_biscalar_mul_bounded(&EAB_xy.Q, &EAB, mask_xy_scalar[2], mask_xy_scalar[3], &EA_xy, TORSION_CPOWER_BYTES * 8);
     ec_biscalar_mul_bounded(&EAB_xy.PmQ, &EAB, mask_xy_scalar[4], mask_xy_scalar[5], &EA_xy, TORSION_CPOWER_BYTES * 8);
 
-    // TODO : ct <- SHA256(EAB_xy.P || EAB_xy.Q) xor m
+    // ct <- SHA256(EAB_xy.P || EAB_xy.Q) xor m
     unsigned char hash_input[4 * NWORDS_FIELD * RADIX / 8] = {0};
     unsigned char hash_output[32] = {0};
 
@@ -643,7 +642,7 @@ int check_ct(const poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *seed
     ec_set_zero(&isogB.ker_minus);
     // kernel = P + beta * Q
     xDBLMUL_bounded(&isogB.ker_plus, &BASIS_THREE.P, one_scalar, &BASIS_THREE.Q, beta_scalar, &BASIS_THREE.PmQ, &isogB.curve, TORSION_3POWER_BYTES * 8);
-    
+
     copy_point(&eval_basis[0].P, &BASIS_EVEN.P);
     copy_point(&eval_basis[0].Q, &BASIS_EVEN.Q);
     copy_point(&eval_basis[0].PmQ, &BASIS_EVEN.PmQ);
@@ -666,7 +665,7 @@ int check_ct(const poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *seed
     fp2_t j1, j2;
     ec_j_inv(&j1, &EB);
     ec_j_inv(&j2, &ct->EB);
-    
+
     ibz_mat_2x2_finalize(&mask_xy);
     ibz_finalize(&A);
     ibz_finalize(&TT);
@@ -676,10 +675,7 @@ int check_ct(const poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *seed
     return (fp2_is_equal(&j1, &j2) != 0) & validation_check;
 }
 
-
-////
 //// Key Encapsulation Mechanism using Fujisaki-Okamoto transform
-////
 
 const unsigned char G_hash_str[9] = "encrypt_";
 const size_t G_hash_str_len = 8;

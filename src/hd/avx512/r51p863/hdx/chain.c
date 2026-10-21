@@ -1,42 +1,11 @@
 #include <curve.h>
 #include "hd_opt.h"
 #include "fpx.h"
-#include "gluing_dbl.h"
 
 #include <assert.h>
 #ifndef NDEBUG
 #include <stdio.h>
 #endif
-
-static void
-theta_chain_product_point_from_4x2x1w(vfp2_t out[THETA_PRODUCT_2X_WORDS],
-                                      const fp8_t *X,
-                                      const fp8_t *Z)
-{
-    const __m512i x1_re = VSET(6, 6, 6, 6, 2, 2, 2, 2);
-    const __m512i x1_im = VSET(7, 7, 7, 7, 3, 3, 3, 3);
-    const __m512i x2_re = VSET(4, 4, 4, 4, 0, 0, 0, 0);
-    const __m512i x2_im = VSET(5, 5, 5, 5, 1, 1, 1, 1);
-
-    // Convert four 4x2x1w Montgomery product coordinates into the 2x
-    // ProductToTheta input layout:
-    // LEFT = x1|x1|z1|z1 per point, RIGHT = x2|z2|x2|z2 per point.
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        const __m512i left_x_re = VPERMV(x1_re, X->limb[i]);
-        const __m512i left_x_im = VPERMV(x1_im, X->limb[i]);
-        const __m512i left_z_re = VPERMV(x1_re, Z->limb[i]);
-        const __m512i left_z_im = VPERMV(x1_im, Z->limb[i]);
-        const __m512i right_x_re = VPERMV(x2_re, X->limb[i]);
-        const __m512i right_x_im = VPERMV(x2_im, X->limb[i]);
-        const __m512i right_z_re = VPERMV(x2_re, Z->limb[i]);
-        const __m512i right_z_im = VPERMV(x2_im, Z->limb[i]);
-
-        out[THETA_PRODUCT_LEFT].re.limb[i] = VMBLEND(0x33, left_x_re, left_z_re);
-        out[THETA_PRODUCT_LEFT].im.limb[i] = VMBLEND(0x33, left_x_im, left_z_im);
-        out[THETA_PRODUCT_RIGHT].re.limb[i] = VMBLEND(0x55, right_x_re, right_z_re);
-        out[THETA_PRODUCT_RIGHT].im.limb[i] = VMBLEND(0x55, right_x_im, right_z_im);
-    }
-}
 
 /* Each 16-bit plane marks +1, -1, +i, -i in the sixteen coefficients.
  * Bits 4*r+3 .. 4*r hold columns 0..3, matching VSET's lane order.
@@ -119,27 +88,6 @@ theta_chain_apply_splitting_slot_2x51(theta_point_2x51_t *out,
             out->c.re.limb[i] = VMBLEND(row_mask[row], out->c.re.limb[i], row_sum.re.limb[i]);
             out->c.im.limb[i] = VMBLEND(row_mask[row], out->c.im.limb[i], row_sum.im.limb[i]);
         }
-    }
-}
-
-static void
-theta_chain_high_half_to_1x4x2x1w(fp8_t *out, const theta_point_2x51_t *in)
-{
-    const __m512i high_dup = VSET(7, 7, 6, 6, 5, 5, 4, 4);
-
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        const __m512i re = VPERMV(high_dup, in->c.re.limb[i]);
-        const __m512i im = VPERMV(high_dup, in->c.im.limb[i]);
-        out->limb[i] = VMBLEND(0xaa, re, im);
-    }
-}
-
-static void
-theta_chain_keep_high_half_2x51(theta_point_2x51_t *out, const theta_point_2x51_t *in)
-{
-    for (int i = 0; i < FP51_LIMBS; i++) {
-        out->c.re.limb[i] = VMBLEND(0x0f, in->c.re.limb[i], VZERO);
-        out->c.im.limb[i] = VMBLEND(0x0f, in->c.im.limb[i], VZERO);
     }
 }
 
@@ -315,9 +263,31 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
         }
     }
 
-    theta_chain_product_point_from_4x2x1w(kernel_product,
-                                          &top_X,
-                                          &top_Z);
+    {
+        const __m512i x1_re = VSET(6, 6, 6, 6, 2, 2, 2, 2);
+        const __m512i x1_im = VSET(7, 7, 7, 7, 3, 3, 3, 3);
+        const __m512i x2_re = VSET(4, 4, 4, 4, 0, 0, 0, 0);
+        const __m512i x2_im = VSET(5, 5, 5, 5, 1, 1, 1, 1);
+
+        // Convert four 4x2x1w Montgomery product coordinates into the 2x
+        // ProductToTheta input layout:
+        // LEFT = x1|x1|z1|z1 per point, RIGHT = x2|z2|x2|z2 per point.
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            const __m512i left_x_re = VPERMV(x1_re, top_X.limb[i]);
+            const __m512i left_x_im = VPERMV(x1_im, top_X.limb[i]);
+            const __m512i left_z_re = VPERMV(x1_re, top_Z.limb[i]);
+            const __m512i left_z_im = VPERMV(x1_im, top_Z.limb[i]);
+            const __m512i right_x_re = VPERMV(x2_re, top_X.limb[i]);
+            const __m512i right_x_im = VPERMV(x2_im, top_X.limb[i]);
+            const __m512i right_z_re = VPERMV(x2_re, top_Z.limb[i]);
+            const __m512i right_z_im = VPERMV(x2_im, top_Z.limb[i]);
+
+            kernel_product[THETA_PRODUCT_LEFT].re.limb[i] = VMBLEND(0x33, left_x_re, left_z_re);
+            kernel_product[THETA_PRODUCT_LEFT].im.limb[i] = VMBLEND(0x33, left_x_im, left_z_im);
+            kernel_product[THETA_PRODUCT_RIGHT].re.limb[i] = VMBLEND(0x55, right_x_re, right_z_re);
+            kernel_product[THETA_PRODUCT_RIGHT].im.limb[i] = VMBLEND(0x55, right_x_im, right_z_im);
+        }
+    }
     {
         const int ch[2][4] = { { 7, 6, 5, 4 }, { 3, 2, 1, 0 } };
         fp2_vec_t T[2][4];
@@ -382,13 +352,26 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
         /* Precomputation accepts <4p; merge both H4 layers before reducing. */
         fp_condsub_8x1w(&current_null.c.re, &current_null.c.re, P51_X4);
         fp_condsub_8x1w(&current_null.c.im, &current_null.c.im, P51_X4);
-        theta_chain_keep_high_half_2x51(&current_null, &current_null);
+        // Keep lanes 7..4 and clear lanes 3..0.
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            current_null.c.re.limb[i] = VMBLEND(0x0f, current_null.c.re.limb[i], VZERO);
+            current_null.c.im.limb[i] = VMBLEND(0x0f, current_null.c.im.limb[i], VZERO);
+        }
         {
             fp8_t A4, null4, dual4;
             const __m512i re_idx = VSET(6, 4, 2, 0, 6, 4, 2, 0);
             const __m512i im_idx = VSET(7, 5, 3, 1, 7, 5, 3, 1);
 
-            theta_chain_high_half_to_1x4x2x1w(&A4, &current_null);
+            {
+                // Pack high lanes X,Y,Z,T as im|re pairs for 4x2x1w.
+                const __m512i high_dup = VSET(7, 7, 6, 6, 5, 5, 4, 4);
+
+                for (int i = 0; i < FP51_LIMBS; i++) {
+                    const __m512i re = VPERMV(high_dup, current_null.c.re.limb[i]);
+                    const __m512i im = VPERMV(high_dup, current_null.c.im.limb[i]);
+                    A4.limb[i] = VMBLEND(0xaa, re, im);
+                }
+            }
             theta_precomp_1x4x2x1w_3m1s(&null4, &dual4, &A4);
             for (int i = 0; i < FP51_LIMBS; i++) {
                 current_null_products.re.limb[i] = VPERMV(re_idx, null4.limb[i]);
@@ -682,7 +665,11 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
                 current_dual_products_work.im.limb[i] = VPERMV(im_idx, dual4.limb[i]);
             }
         } else {
-            theta_chain_keep_high_half_2x51(&current_null_work, &BI);
+            // Keep lanes 7..4 and clear lanes 3..0.
+            for (int i = 0; i < FP51_LIMBS; i++) {
+                current_null_work.c.re.limb[i] = VMBLEND(0x0f, BI.c.re.limb[i], VZERO);
+                current_null_work.c.im.limb[i] = VMBLEND(0x0f, BI.c.im.limb[i], VZERO);
+            }
         }
     }
 
@@ -706,7 +693,16 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
     theta_chain_apply_splitting_slot_2x51(&B0, &current_null_work, splitting_matrix);
     // Four raw products sum to <8p. Narrow only the shared frame; each
     // evaluated point remains <8p until its multiplication by this <2p frame.
-    theta_chain_high_half_to_1x4x2x1w(&B0_4x, &B0);
+    {
+        // Pack high lanes X,Y,Z,T as im|re pairs for 4x2x1w.
+        const __m512i high_dup = VSET(7, 7, 6, 6, 5, 5, 4, 4);
+
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            const __m512i re = VPERMV(high_dup, B0.c.re.limb[i]);
+            const __m512i im = VPERMV(high_dup, B0.c.im.limb[i]);
+            B0_4x.limb[i] = VMBLEND(0xaa, re, im);
+        }
+    }
     fp_condsub_8x1w(&B0_4x, &B0_4x, P51_X4);
     fp_condsub_8x1w(&B0_4x, &B0_4x, P51_X2);
     {

@@ -5,8 +5,6 @@
 #include <stdarg.h>
 #include <assert.h>
 
-// #define DEBUG_VERBOSE
-
 #ifdef DEBUG_VERBOSE
 #define DEBUG_STR_PRINTF(x) printf("%s\n", (x));
 #define DEBUG_STR_FUN_INT_MP(op, arg1, arg2) gmp_printf("%s,%lx,%Zx\n", (op), (arg1), (arg2));
@@ -142,9 +140,6 @@ ibz_vec_2_secure_finalize(ibz_vec_2_t *vec)
     ibz_secure_finalize(&((*vec)[0]));
     ibz_secure_finalize(&((*vec)[1]));
 }
-
-/** @}
- */
 
 /** @defgroup ibz_za Basic integer arithmetic
  * @{
@@ -439,7 +434,7 @@ int ibz_rand_interval_with_state(ibz_t *rand, const ibz_t *a, const ibz_t *b, sh
     mpz_t tmp, bmina;
     mpz_init(bmina);
     mpz_sub(bmina, *b, *a);
-    
+
     size_t len_bits = mpz_sizeinbase(bmina, 2);
     size_t len_bytes = (len_bits + 7) / 8;
     size_t sizeof_limb = sizeof(mp_limb_t);
@@ -450,7 +445,7 @@ int ibz_rand_interval_with_state(ibz_t *rand, const ibz_t *a, const ibz_t *b, sh
     size_t nblocks = len_bytes / SHAKE256_RATE;
     mp_limb_t r[len_limbs];
     uint8_t t[SHAKE256_RATE];
-    
+
     do {
         shake256_squeezeblocks((unsigned char*)r, nblocks, state);
         if (len_bytes % SHAKE256_RATE) {
@@ -477,7 +472,7 @@ int ibz_rand_interval_with_state(ibz_t *rand, const ibz_t *a, const ibz_t *b, sh
 int
 ibz_rand_interval(ibz_t *rand, const ibz_t *a, const ibz_t *b)
 {
-    // TODO: do it with a hash stream?
+
     int randret;
     int ret = 1;
     mpz_t tmp;
@@ -553,9 +548,6 @@ ibz_bitsize(const ibz_t *a)
 }
 
 /* etc....*/
-
-/** @}
- */
 
 /** @defgroup ibz_qa Basic fraction arithmetic
  * @{
@@ -832,9 +824,6 @@ err:
     return ret;
 }
 
-/** @}
- */
-
 /** @defgroup ibz_n Number theory functions
  * @{
  */
@@ -1058,7 +1047,6 @@ ibz_sqrt_floor(ibz_t *sqrt, const ibz_t *a)
 int
 ibz_sqrt_mod_p(ibz_t *sqrt, const ibz_t *a, const ibz_t *p)
 {
-    // TODO: handle special cases, a = 0?
 
 #ifndef NDEBUG
     assert(ibz_probab_prime(p, 100));

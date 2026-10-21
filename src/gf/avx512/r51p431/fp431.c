@@ -2,10 +2,6 @@
 
 #include <stdint.h>
 
-/* ============================================================================
- * 8-way and 4-way vectorized finite field arithmetic for GF(p431)
- * ============================================================================ */
-
 void
 fp8_mul_product(__m512i z[19], const fp8_t *a, const fp8_t *b)
 {

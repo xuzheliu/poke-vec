@@ -818,7 +818,6 @@ int keygen(poke_sk_t *sk, poke_pk_t *pk) {
     T2.P2 = E0_two.Q;
     T1m2.P2 = E0_two.PmQ;
 
-
     // Point evaluation via vectorized 2-dim isogeny chain.
     jac_point_t R, S, X, Y, T;
     ec_basis_t tmp_basis;
@@ -1129,7 +1128,7 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     ibz_sub(&TT, &mask_xy[0][1], &mask_xy[1][1]);
     ibz_mod(&TT, &TT, &TORSION_PLUS_CPOWER);
     ibz_to_digits(mask_xy_scalar[5], &TT);
-//--------------------------------------------------------------------------------------------------------------------------
+
 // init paramas for parallel computation
     ec_basis_52t E0_two, E0_xy, E0_three, EA_two, EA_xy, EA_three;
     ec_curve_t E0_64;
@@ -1167,8 +1166,6 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     ec64to52(&EA_three.Q, &pk->PQ3.Q);
     ec64to52(&EA_three.PmQ, &pk->PQ3.PmQ);
 
-
-//--------------------------------------------------------------------------------------------------------------------------
 // parallel computation of encryption key
     ec_point_52t K1,K2;
     // compute K1=P0+beta*Q0 and K2=PA+beta*QA beta scalar uses the 3^POWER_OF_3 bit length
@@ -1224,12 +1221,10 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     }
     printf("]\n");
 #endif
-    //换成两个2x4x1x1的xmuls，是否可以节省一些时间
     xMUL_4x1x2x1w(&pts[0], &pts[1], &pts1[0], &pts1[1],
         (const digit_t *const[]){omega_scalar, omega_inv_scalar, omega_scalar, omega_inv_scalar}, POWER_OF_2 - 2,
         (const fp2_52t *const[]){&EB_A24.X, &EB_A24.X, &EAB_A24.X, &EAB_A24.X},
         (const fp2_52t *const[]){&EB_A24.Z, &EB_A24.Z, &EAB_A24.Z, &EAB_A24.Z});
-    // 取相反的差分点
     ec_point_52t PaQ1,PaQ2;
     vxadd_2x4x1x1w(&PaQ1,&PaQ2,&E0_two.P,&E0_two.Q,&E0_two.PmQ,&EA_two.P,&EA_two.Q,&EA_two.PmQ);
     // 5-torsion mask.
@@ -1256,8 +1251,7 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
         memcpy(l[5 + i], mask_xy_scalar[2 * i + 1], sizeof(l[5 + i]));
     }
     vec_biscalar_8x1w(R,X,Y,XmY,(const uint64_t*)k,(const uint64_t*)l,&EB_A24.X,&EB_A24.Z,POWER_OF_2 - 2,&EAB_A24.X,&EAB_A24.Z);
-//--------------------------------------------------------------------------------------------------------------------------
-// 将点转回RADIX-64
+
     ec_basis_t EAB_xy;
     ec52to64(&ct->PQ2_B.P,&pts[0]); ec52to64(&ct->PQ2_B.Q,&pts[1]);
     ec52to64(&ct->PQ2_AB.P,&pts1[0]); ec52to64(&ct->PQ2_AB.Q,&pts1[1]);
@@ -1275,7 +1269,7 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     ec52to64(&ct->EAB.A24,&EAB_A24);
     A24_to_AC(&ct->EAB,&ct->EAB.A24);
     ct->EAB.is_A24_computed_and_normalized = false;
-    // TODO : ct <- SHA256(EAB_xy.P || EAB_xy.Q) xor m
+    // ct <- SHA256(EAB_xy.P || EAB_xy.Q) xor m
     unsigned char hash_input[4 * NWORDS_FIELD * RADIX / 8] = {0};
     unsigned char hash_output[32] = {0};
 
@@ -1286,7 +1280,6 @@ int encrypt(poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *m, const si
     memcpy(hash_input + NWORDS_FIELD * RADIX / 8, &EAB_xy.P.x.im[0], NWORDS_FIELD * RADIX / 8);
     memcpy(hash_input + 2 * NWORDS_FIELD * RADIX / 8, &EAB_xy.Q.x.re[0], NWORDS_FIELD * RADIX / 8);
     memcpy(hash_input + 3 * NWORDS_FIELD * RADIX / 8, &EAB_xy.Q.x.im[0], NWORDS_FIELD * RADIX / 8);
-
 
     SHAKE256(hash_output, sizeof(hash_output), hash_input, sizeof(hash_input));
 
@@ -1667,10 +1660,7 @@ int check_ct(const poke_ct_t *ct, const poke_pk_t *pk, const unsigned char *seed
     return (fp2_is_equal(&j1, &j2) != 0) & validation_check;
 }
 
-
-////
 //// Key Encapsulation Mechanism using Fujisaki-Okamoto transform
-////
 
 const unsigned char G_hash_str[9] = "encrypt_";
 const size_t G_hash_str_len = 8;

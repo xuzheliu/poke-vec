@@ -11,7 +11,7 @@
 
 /* Loop invariant: X<2p, Z<3p. Use M8,S6,S6,M8 with carried limbs.
  * The only intermediate contraction is sq0.re; addition Z slots stay <3p.
- * Exact bounds, including correlated products, are in ladder-range-proof.py. */
+ * Exact bounds, including correlated products, are in ladder-range-proof.c. */
 static void CDBL2CADD_2x4x1x1w(vfp2_t *sq1, vfp2_t *F,
                                const vfp2_t *left_raw,
                                const vfp2_t *right_raw,

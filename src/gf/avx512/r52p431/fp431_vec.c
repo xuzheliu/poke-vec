@@ -2,12 +2,6 @@
 
 #include <stdint.h>
 
-/* ============================================================================
- * 8-way and 4-way vectorized finite field arithmetic for GF(p431)
- * ============================================================================ */
-
-
-
 void
 fp8_pack_8elements(fp8_52 *r, const fp52_t arr[8])
 {
@@ -546,8 +540,6 @@ fp8_sqr_product(__m512i z[19], const fp8_52 *a)
 
     z[16] = VMACLO(z[16], ad[8], ad[8]);  z[17] = VMACHI(z[17], ad[8], ad[8]);
 }
-
-
 
 void
 fp8_rdc(fp8_52 *r, const __m512i in[19])

@@ -45,16 +45,14 @@ ec_point_52_normalize_boundary(ec_point_52t *P)
     fp2_52_normalize_boundary(&P->Z);
 }
 
-// -----------------------------------------------------------------------------
 // 7x64-bit scalar bit accessor (little-endian words)
 static inline digit_t scalar_getbit_7x64(const digit_t k[7], unsigned i)
 {
     return (k[i >> 6] >> (i & 63)) & 1;
 }
 
-// -----------------------------------------------------------------------------
 // xDBL_4x2x1x1w: 4-way projective point doubling over fp8_52.
-//
+
 // Each projective coordinate is one fp8_52 holding four fp2 values, matching
 // pack_fp2_4x2x1_local: lanes 7..0 = < P0.im | P0.re | P1.im | P1.re | P2.im | P2.re | P3.im | P3.re >.
 // This path intentionally uses the fp2_*_4x2x1w primitive family, whose fp8_52
@@ -77,9 +75,8 @@ void xDBL_4x2x1x1w(fp8_52 *QX, fp8_52 *QZ,
     fp2_mul_4x2x1w(QZ, &t3, &t2);        // QZ = (A24*t2+C24*(X-Z)^2)*t2 [2p]
 }
 
-// -----------------------------------------------------------------------------
 // xDBLADD_4x1x2x1w: 4-way combined double-and-add over fp8_52.
-//
+
 // Each projective coordinate is one fp8_52 holding four fp2 values, matching
 // pack_fp2_4x2x1_local: lanes 7..0 = < P0.im | P0.re | P1.im | P1.re | P2.im | P2.re | P3.im | P3.re >.
 // This path intentionally uses the fp2_*_4x2x1w primitive family, whose fp8_52
@@ -113,9 +110,8 @@ void xDBLADD_4x1x2x1w(fp8_52 *R0X, fp8_52 *R0Z,
     fp2_mul_4x2x1w(R1X, R1X, ZPQ);        // R1X = ZPQ*(u+v)^2 [2p]
 }
 
-// -----------------------------------------------------------------------------
 // xADD_4x2x1x1w: 4-way differential addition over fp8_52.
-//
+
 // INPUT  P,Q,D : four projective x-only points in 4x2x1w fp2 layout.
 // OUTPUT R     : R = P + Q, using D = P - Q.
 //   lanes 7..0 = < P0.im | P0.re | P1.im | P1.re | P2.im | P2.re | P3.im | P3.re >.
@@ -848,7 +844,7 @@ xDBLMUL_4x1x2x1w(ec_point_52t S[XDBLMUL4_LANES],
 }
 
 // xMUL_4x1x2x1w: independent 4-way scalar multiplication over fp8_52.
-//
+
 // Four independent scalars and projective curve constants. Each scalar points
 // to NWORDS_ORDER words. The public kbits bounds all four ladders.
 // Each instance occupies one real/imaginary lane pair; swaps select both lanes.
@@ -953,7 +949,7 @@ void xMUL_4x1x2x1w(ec_point_52t *P1, ec_point_52t *P2,
 }
 
 // xMULv3_4x1x2x1w: compute 4 x-only ladder outputs and their successors.
-//
+
 // Slots 0/1 use (A24,C24), slots 2/3 use (_A24,_C24); slots 0/2 use w1,
 // slots 1/3 use w2.  R0 holds x([s]P), and R1 holds x([s+1]P).
 // Coordinates use the fp8_52 4x2x1w layout:
@@ -1083,7 +1079,7 @@ void xMULv3_4x1x2x1w(ec_point_52t *Q1, ec_point_52t *Q2,
 }
 
 // lift_point_from_y_and_next_4x2x1w: Okeya-Sakurai y-recovery for four lanes.
-//
+
 // INPUT  xP/yP/xS/zS/xSp/zSp/A:
 //   lanes 7..0 = < P0.im | P0.re | P1.im | P1.re | P2.im | P2.re | P3.im | P3.re >.
 //   xS/zS is x([s]P), xSp/zSp is x([s+1]P), and A is the affine Montgomery A
@@ -1133,7 +1129,7 @@ lift_point_from_y_and_next_4x2x1w(fp8_52 *SX,
 }
 
 // recover_y_from_p_and_pmQ_2x4x1w: Okeya-Sakurai basis y-recovery for two lanes.
-//
+
 // INPUT xP/inv_2yP/xQ/xPmQ/A:
 //   2x4x1w active lanes are lane0=re0, lane2=im0, lane4=re1, lane6=im1.
 //   xP/yP is affine P, xQ is affine Q, xPmQ is affine x(P-Q), A is affine
@@ -1173,7 +1169,6 @@ recover_y_from_p_and_pmQ_2x4x1w(fp8_52 *yQ,
     fp_condsub2p_8x1w(yQ, yQ);
 }
 
-// -----------------------------------------------------------------------------
 // 8x1x1x1-way curve/isogeny arithmetic.
 // NOTE: 8x1x1x1-way means each function performs 8 point/isogeny operations
 // 8x1x1x1-way 3-isogeny
@@ -1188,7 +1183,7 @@ void xADD_8x1x1x1w(vpoint_proj_t *P,const vpoint_proj_t *Q,const vfp2_t *XPQ, co
   mp2_add_8x1x1w(&P->X,&t0,&t1);        // X(P+Q) pre-square [4p]
   mp2_subadd2p_8x1x1w(&P->Z,&t0,&t1);      // Z(P+Q) pre-square [4p]
   fp2_sqr_8x1x1w(&P->X,&P->X);              // X(P+Q) = [ (XP + ZP)*(XQ - ZQ) + (XP - ZP)*(XQ + ZQ) ]^2
-  fp2_sqr_8x1x1w(&P->Z,&P->Z);              // Z(P+Q) = [ (XP + ZP)*(XQ - ZQ) - (XP - ZP)*(XQ + ZQ) ]^2 
+  fp2_sqr_8x1x1w(&P->Z,&P->Z);              // Z(P+Q) = [ (XP + ZP)*(XQ - ZQ) - (XP - ZP)*(XQ + ZQ) ]^2
   fp2_mul_8x1x1w(&P->X,&P->X, ZPQ);     // X(P+Q) = [ ... ]^2 * ZPQ
   fp2_mul_8x1x1w(&P->Z,&P->Z, XPQ);     // Z(P+Q) = [ ... ]^2 * XPQ
 }
@@ -1197,18 +1192,17 @@ void xDBL_8x1x1x1w(const vpoint_proj_t *P, vpoint_proj_t *Q, const vfp2_t *A24pl
   vfp2_t t0, t1;
   mp2_subadd2p_8x1x1w(&t0, &P->X, &P->Z); // t0 = X1-Z1 [4p], consumed by sqr
   mp2_add_8x1x1w(&t1, &P->X, &P->Z);   // t1 = X1+Z1 [4p], consumed by sqr
-  fp2_sqr_8x1x1w(&t0, &t0);                  // t0 = (X1-Z1)^2      
-  fp2_sqr_8x1x1w(&t1, &t1);                  // t1 = (X1+Z1)^2     
-  fp2_mul_8x1x1w(&Q->Z, C24, &t0);           // Z2 = C24*(X1-Z1)^2  
-  fp2_mul_8x1x1w(&Q->X, &t1, &Q->Z);          // X2 = C24*(X1-Z1)^2*(X1+Z1)^2 
+  fp2_sqr_8x1x1w(&t0, &t0);                  // t0 = (X1-Z1)^2
+  fp2_sqr_8x1x1w(&t1, &t1);                  // t1 = (X1+Z1)^2
+  fp2_mul_8x1x1w(&Q->Z, C24, &t0);           // Z2 = C24*(X1-Z1)^2
+  fp2_mul_8x1x1w(&Q->X, &t1, &Q->Z);          // X2 = C24*(X1-Z1)^2*(X1+Z1)^2
   mp2_subadd2p_8x1x1w(&t1, &t1, &t0);     // t1 = (X1+Z1)^2-(X1-Z1)^2 [4p], consumed by mul
-  fp2_mul_8x1x1w(&t0, A24plus, &t1);         // t0 = A24plus*[(X1+Z1)^2-(X1-Z1)^2]   
+  fp2_mul_8x1x1w(&t0, A24plus, &t1);         // t0 = A24plus*[(X1+Z1)^2-(X1-Z1)^2]
   mp2_add_8x1x1w(&Q->Z, &Q->Z, &t0);    // Z2 pre-mul [4p]
   fp2_mul_8x1x1w(&Q->Z, &Q->Z, &t1);          // Z2 = [A24plus*[(X1+Z1)^2-(X1-Z1)^2] + C24*(X1-Z1)^2]*[(X1+Z1)^2-(X1-Z1)^2]
 }
-// -----------------------------------------------------------------------------
+
 // Vectorized Helpers for xDBLMUL
-// -----------------------------------------------------------------------------
 
 static void vec_select_point_8x1x1x1w(vpoint_proj_t *out, const vpoint_proj_t *in1, const vpoint_proj_t *in2, __mmask8 mask)
 {
@@ -1267,7 +1261,6 @@ xmul8_scalar_swap_mask(const digit_t k[8][7], unsigned bit_index, const digit_t 
 
     return mask;
 }
-
 
 static void
 xdbmul2_normalize_point(ec_point_52t *R, const ec_point_52t *P, const fp2_52t *inv_z)
@@ -2094,13 +2087,12 @@ xMUL_8x1x1x1w(ec_point_52t Q[8],
     }
 }
 
-// -----------------------------------------------------------------------------
 // Double Scalar Multiplication k*P + l*Q
 // Using 8x1x1x1-way parallelism (8 independent instances)
 // k and l are arrays of 8 scalars (flattened, stride NWORDS_ORDER).
 // This optimized path is only used for the current lvl1 encrypt tail, where all
 // scalars are publicly bounded by POWER_OF_2 bits.
-// -----------------------------------------------------------------------------
+
 enum {
     VEC_BISCALAR_SCALAR_BITS = POWER_OF_2
 };
@@ -2138,9 +2130,8 @@ void xDBLMUL_8x1x1x1w(vpoint_proj_t *S,
     uint8_t  sigma[8][2];          // per lane (sigma0,sigma1) updated by recoding
     uint8_t  m0_lane[8], n0_lane[8]; // original parity bits (for final selection)
 
-    // -------------------------------------------------------------------------
     // 1) Scalar recoding stage (per-lane serial)
-    // -------------------------------------------------------------------------
+
     for (int lane = 0; lane < 8; lane++) {
        const uint64_t *k_ptr = k + lane * SCALAR_WORDS;
        const uint64_t *l_ptr = l + lane * SCALAR_WORDS;
@@ -2241,9 +2232,8 @@ void xDBLMUL_8x1x1x1w(vpoint_proj_t *S,
           }
     }
 
-    // -------------------------------------------------------------------------
     // 2) Vectorized evaluation stage (8 lanes in parallel)
-    // -------------------------------------------------------------------------
+
     vpoint_proj_t R[3], T[3];
     vpoint_proj_t D1, D2;   // "edge differences" encoded as points
     vpoint_proj_t F1, F2;   // "diagonal differences": F1 and F2 are swapped depending on h mod 2
@@ -2256,7 +2246,7 @@ void xDBLMUL_8x1x1x1w(vpoint_proj_t *S,
 
     // R0 <- (1:0) : point at infinity in Montgomery x-only projective coords
     // Use Montgomery representation of 1: R52[]
-   
+
     for (int i = 0; i < FP52_LIMBS; i++) {
         R[0].X.re.limb[i] = VSET1(R52[i]);
         R[0].X.im.limb[i] = VSET1(0);
@@ -2377,11 +2367,11 @@ void vec_biscalar_8x1w(ec_point_52t *S, const ec_point_52t *P, const ec_point_52
     get_channel_8x1w(S[i].Z.im,&R.Z.im,i);
     }
 }
-// -----------------------------------------------------------------------------
+
 // (2x4x1x1)-way curve/isogeny arithmetic (based on (8x1x1)-way Fp2 arithmetic).
-// NOTE: (2x4x1x1)-way means each function performs 2 curve/isogeny operation, 
-// where each curve/isogeny operation performs 4 Fp2 operations, and each Fp2 
-// operation performs 1 Fp operations and each Fp operation uses 1 lane. 
+// NOTE: (2x4x1x1)-way means each function performs 2 curve/isogeny operation,
+// where each curve/isogeny operation performs 4 Fp2 operations, and each Fp2
+// operation performs 1 Fp operations and each Fp operation uses 1 lane.
 
 // INPUT  a = < H | G | F | E | D | C | B | A >                              all in [0, 2p)
 // OUTPUT r = < H+G | H-G+2p | F+E | F-E+2p | D+C | D-C+2p | B+A | B-A+2p >  all in [0, 4p)
@@ -2395,21 +2385,21 @@ static void mp_hadamard_8x1w(fp8_52 *r, const fp8_52 *a)
   const __m512i vp0 = VSET1(P52_X2[0]), vp1 = VSET1(P52_X2[1]), vp2 = VSET1(P52_X2[2]);
   const __m512i vp3 = VSET1(P52_X2[3]), vp4 = VSET1(P52_X2[4]), vp5 = VSET1(P52_X2[5]);
   const __m512i vp6 = VSET1(P52_X2[6]), vp7 = VSET1(P52_X2[7]), vp8 = VSET1(P52_X2[8]);
-  const __m512i fp52_mask = VSET1(FP52_MASK); 
+  const __m512i fp52_mask = VSET1(FP52_MASK);
 
   // t = < Z | X | Z | X | Z | X | Z | X >
   t0 = VSHUF(a0, 0x4E); t1 = VSHUF(a1, 0x4E);
   t2 = VSHUF(a2, 0x4E); t3 = VSHUF(a3, 0x4E);
   t4 = VSHUF(a4, 0x4E); t5 = VSHUF(a5, 0x4E);
   t6 = VSHUF(a6, 0x4E); t7 = VSHUF(a7, 0x4E);
-  t8 = VSHUF(a8, 0x4E); 
+  t8 = VSHUF(a8, 0x4E);
 
   // r = < X | 2p | X | 2p | X | 2p | X | 2p >
   r0 = VMBLEND(0x55, a0, vp0); r1 = VMBLEND(0x55, a1, vp1);
   r2 = VMBLEND(0x55, a2, vp2); r3 = VMBLEND(0x55, a3, vp3);
   r4 = VMBLEND(0x55, a4, vp4); r5 = VMBLEND(0x55, a5, vp5);
   r6 = VMBLEND(0x55, a6, vp6); r7 = VMBLEND(0x55, a7, vp7);
-  r8 = VMBLEND(0x55, a8, vp8); 
+  r8 = VMBLEND(0x55, a8, vp8);
 
   // r = < X+Z | X+2p | X+Z | X+2p | X+Z | X+2p | X+Z | X+2p >
   r0 = VADD(r0, t0); r1 = VADD(r1, t1);
@@ -2425,7 +2415,7 @@ static void mp_hadamard_8x1w(fp8_52 *r, const fp8_52 *a)
   r6 = VMSUB(r6, 0x55, r6, a6); r7 = VMSUB(r7, 0x55, r7, a7);
   r8 = VMSUB(r8, 0x55, r8, a8);
 
-  // carry propagation 
+  // carry propagation
   r1 = VADD(r1, VSRA(r0, FP52_RADIX)); r0 = VAND(r0, fp52_mask);
   r2 = VADD(r2, VSRA(r1, FP52_RADIX)); r1 = VAND(r1, fp52_mask);
   r3 = VADD(r3, VSRA(r2, FP52_RADIX)); r2 = VAND(r2, fp52_mask);
@@ -2435,8 +2425,8 @@ static void mp_hadamard_8x1w(fp8_52 *r, const fp8_52 *a)
   r7 = VADD(r7, VSRA(r6, FP52_RADIX)); r6 = VAND(r6, fp52_mask);
   r8 = VADD(r8, VSRA(r7, FP52_RADIX)); r7 = VAND(r7, fp52_mask);
 
-  r->limb[0] = r0; r->limb[1] = r1; r->limb[2] = r2; r->limb[3] = r3; r->limb[4] = r4; 
-  r->limb[5] = r5; r->limb[6] = r6; r->limb[7] = r7; r->limb[8] = r8; 
+  r->limb[0] = r0; r->limb[1] = r1; r->limb[2] = r2; r->limb[3] = r3; r->limb[4] = r4;
+  r->limb[5] = r5; r->limb[6] = r6; r->limb[7] = r7; r->limb[8] = r8;
 }
 
 static void mp2_hadamard_8x1x1w(vfp2_t *r, const vfp2_t *a)
@@ -2445,7 +2435,7 @@ static void mp2_hadamard_8x1x1w(vfp2_t *r, const vfp2_t *a)
   mp_hadamard_8x1w(&r->im, &a->im);
 }
 
-// INPUT  a = < H | G | F | E | D | C | B | A > 
+// INPUT  a = < H | G | F | E | D | C | B | A >
 // OUTPUT r = < D | E | E | D | A | B | B | A >
 static void fpalign2_8x1w(fp8_52 *r, const fp8_52 *a)
 {
@@ -2457,9 +2447,9 @@ static void fpalign2_8x1w(fp8_52 *r, const fp8_52 *a)
   r2 = VPERM(a2, 0x14); r3 = VPERM(a3, 0x14);
   r4 = VPERM(a4, 0x14); r5 = VPERM(a5, 0x14);
   r6 = VPERM(a6, 0x14); r7 = VPERM(a7, 0x14);
-  r8 = VPERM(a8, 0x14); 
+  r8 = VPERM(a8, 0x14);
 
-  r->limb[0] = r0; r->limb[1] = r1; r->limb[2] = r2; r->limb[3] = r3; r->limb[4] = r4; 
+  r->limb[0] = r0; r->limb[1] = r1; r->limb[2] = r2; r->limb[3] = r3; r->limb[4] = r4;
   r->limb[5] = r5; r->limb[6] = r6; r->limb[7] = r7; r->limb[8] = r8;
 }
 
@@ -2490,33 +2480,33 @@ static void fppremix_8x1w(fp8_52 *r, fp8_52 *s, const fp8_52 *a, const fp8_52 *b
   r2 = VMBLEND(0x22, a2, b2); r3 = VMBLEND(0x22, a3, b3);
   r4 = VMBLEND(0x22, a4, b4); r5 = VMBLEND(0x22, a5, b5);
   r6 = VMBLEND(0x22, a6, b6); r7 = VMBLEND(0x22, a7, b7);
-  r8 = VMBLEND(0x22, a8, b8); 
+  r8 = VMBLEND(0x22, a8, b8);
 
   // b = < G | H | E | F >
   b0 = VSHUF(b0, 0x4E); b1 = VSHUF(b1, 0x4E);
   b2 = VSHUF(b2, 0x4E); b3 = VSHUF(b3, 0x4E);
   b4 = VSHUF(b4, 0x4E); b5 = VSHUF(b5, 0x4E);
   b6 = VSHUF(b6, 0x4E); b7 = VSHUF(b7, 0x4E);
-  b8 = VSHUF(b8, 0x4E); 
+  b8 = VSHUF(b8, 0x4E);
 
   // s = < L | K | E | I >
   s0 = VMBLEND(0x22, c0, b0); s1 = VMBLEND(0x22, c1, b1);
   s2 = VMBLEND(0x22, c2, b2); s3 = VMBLEND(0x22, c3, b3);
   s4 = VMBLEND(0x22, c4, b4); s5 = VMBLEND(0x22, c5, b5);
   s6 = VMBLEND(0x22, c6, b6); s7 = VMBLEND(0x22, c7, b7);
-  s8 = VMBLEND(0x22, c8, b8); 
+  s8 = VMBLEND(0x22, c8, b8);
 
-  r->limb[0] = r0; r->limb[1] = r1; r->limb[2] = r2; r->limb[3] = r3; r->limb[4] = r4; 
-  r->limb[5] = r5; r->limb[6] = r6; r->limb[7] = r7; r->limb[8] = r8; 
+  r->limb[0] = r0; r->limb[1] = r1; r->limb[2] = r2; r->limb[3] = r3; r->limb[4] = r4;
+  r->limb[5] = r5; r->limb[6] = r6; r->limb[7] = r7; r->limb[8] = r8;
 
-  s->limb[0] = s0; s->limb[1] = s1; s->limb[2] = s2; s->limb[3] = s3; s->limb[4] = s4; 
-  s->limb[5] = s5; s->limb[6] = s6; s->limb[7] = s7; s->limb[8] = s8; 
+  s->limb[0] = s0; s->limb[1] = s1; s->limb[2] = s2; s->limb[3] = s3; s->limb[4] = s4;
+  s->limb[5] = s5; s->limb[6] = s6; s->limb[7] = s7; s->limb[8] = s8;
 }
 
 static void fp2premix_8x1x1w(vfp2_t *r, vfp2_t *s, const vfp2_t *a, const vfp2_t *b, const vfp2_t *c)
 {
   fppremix_8x1w(&r->re, &s->re, &a->re, &b->re, &c->re);
-  fppremix_8x1w(&r->im, &s->im, &a->im, &b->im, &c->im);  
+  fppremix_8x1w(&r->im, &s->im, &a->im, &b->im, &c->im);
 }
 
 // INPUT  a = < D | C | B | A >               all in [0, 2p)
@@ -2672,8 +2662,8 @@ static void fp2postmix_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
   fppostmix_8x1w(&r->im, &a->im, &b->im, 0);
 }
 
-// Here we use the algorithm presented in [HEY20] and try to keep our implementation 
-// as same as [HEY20] implementation. 
+// Here we use the algorithm presented in [HEY20] and try to keep our implementation
+// as same as [HEY20] implementation.
 void xDBLADD_2x4x1x1w(vfp2_t *x3z3x2z2, const vfp2_t *z1x1_A)
 {
   vfp2_t z2x2x2z2, x5z5x4z4, z1x1x2A, x5z5z2z4, x7z7x6z6;
@@ -2690,7 +2680,7 @@ void xDBLADD_2x4x1x1w(vfp2_t *x3z3x2z2, const vfp2_t *z1x1_A)
 
 // xMUL_2x4x1x1w: two independent Montgomery ladders over the HEY20
 // xDBLADD_2x4x1x1w schedule.
-//
+
 // INPUT  state x3z3x2z2 lanes 7..0 after packing:
 //   < R1_0.X | R1_0.Z | R0_0.X | R0_0.Z | R1_1.X | R1_1.Z | R0_1.X | R0_1.Z >
 // INPUT  diff z1x1_A lanes 7..0:
@@ -2805,7 +2795,7 @@ void xADD_2x4x1x1w(vfp2_t *xQzQxPzP, const vfp2_t *zPQxPQ)
 {
     vfp2_t a;
 
-    // t = [XQ+ZQ, XQ-ZQ, XP+ZP, XP-ZP] 
+    // t = [XQ+ZQ, XQ-ZQ, XP+ZP, XP-ZP]
     // reuse xQzQxPzP as t
     mp2_hadamard_8x1x1w(xQzQxPzP, xQzQxPzP);
 
@@ -2827,7 +2817,7 @@ void xADD_2x4x1x1w(vfp2_t *xQzQxPzP, const vfp2_t *zPQxPQ)
     //   Z(P+Q) = XPQ*(u-v)^2
     fp2_mul_8x1x1w(xQzQxPzP, xQzQxPzP, zPQxPQ);
 }
-void vxadd_2x4x1x1w(ec_point_52t *R, ec_point_52t *_R, const ec_point_52t *P, const ec_point_52t *Q, const ec_point_52t *PQ, 
+void vxadd_2x4x1x1w(ec_point_52t *R, ec_point_52t *_R, const ec_point_52t *P, const ec_point_52t *Q, const ec_point_52t *PQ,
                                          const ec_point_52t *_P, const ec_point_52t *_Q,const ec_point_52t *_PQ)
 {
     vfp2_t xQzQxPzP, zPQxPQ;
@@ -2853,7 +2843,7 @@ void vxadd_2x4x1x1w(ec_point_52t *R, ec_point_52t *_R, const ec_point_52t *P, co
     get_channel_8x1w(R->Z.im, &xQzQxPzP.im, 6);
     get_channel_8x1w(_R->X.re, &xQzQxPzP.re, 3);
     get_channel_8x1w(_R->X.im, &xQzQxPzP.im, 3);
-    get_channel_8x1w(_R->Z.re, &xQzQxPzP.re, 2); 
+    get_channel_8x1w(_R->Z.re, &xQzQxPzP.re, 2);
     get_channel_8x1w(_R->Z.im, &xQzQxPzP.im, 2);
 }
 
@@ -2884,7 +2874,7 @@ void swap_points_2x4x1x1w(vfp2_t *x3z3x2z2, vfp2_t *z1x1_A ,int swap)
 //   < X3 | Z3 | X2 | Z2 | X3' | Z3' | X2' | Z2' >
 // INPUT z1x1_A lanes 7..0 =
 //   < Z1 | X1 | 0 | A | Z1' | X1' | 0 | A' >
-void ladder3pt_2x4x1x1w(ec_point_52t *R, ec_point_52t *_R, const ec_point_52t *P, const ec_point_52t *Q, const ec_point_52t *PQ, 
+void ladder3pt_2x4x1x1w(ec_point_52t *R, ec_point_52t *_R, const ec_point_52t *P, const ec_point_52t *Q, const ec_point_52t *PQ,
                                          const ec_point_52t *_P, const ec_point_52t *_Q,const ec_point_52t *_PQ,
                                          fp2_52t *A,fp2_52t *_A,
                         const digit_t *m, size_t mbitlen)

@@ -433,7 +433,7 @@ represent_integer(quat_alg_elem_t *gamma, ibz_t *n_gamma, const quat_alg_t *Bpoo
     quat_alg_elem_t quat_temp;
     int prime_list_length;
     short prime_list[1];
-    ibz_t prod_bad_primes; // TODO adapt
+    ibz_t prod_bad_primes;
     prime_list[0] = 5;
     prime_list_length = 1;
     ibz_init(&prod_bad_primes);
@@ -548,9 +548,9 @@ represent_integer_non_diag(quat_alg_elem_t *gamma, ibz_t *n_gamma, const quat_al
     ibz_t bound, sq_bound, temp;
     quat_alg_coord_t coeffs; // coeffs = [x,y,z,t]
     quat_alg_elem_t quat_temp;
-    // TODO this could be much simpler (use ibz_set_str for a start)
+
     int prime_list_length;
-    ibz_t prod_bad_primes; // TODO make this a precomputation
+    ibz_t prod_bad_primes;
     short prime_list[12] = { 2, 5, 13, 17, 29, 37, 41, 53, 61, 73, 89, 97 };
     prime_list_length = 12;
     ibz_init(&prod_bad_primes);

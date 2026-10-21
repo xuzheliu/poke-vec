@@ -10,7 +10,7 @@
 #include <tutil.h>
 #include <fp_constants.h>
 
-#include "mp.h" // TODO this should be its own import rather than hiding in here...
+#include "mp.h"
 
 #ifdef POKE_GF_BACKEND_RADIX52
 #define FP_LIMBS 9

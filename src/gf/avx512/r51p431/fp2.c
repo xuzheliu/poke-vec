@@ -1,7 +1,6 @@
 #include <string.h>
 #include "fpx.h"
 
-// 8x1x1 way fp2 add/sub/mul/sqr
 void
 mp2_add_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
 {
@@ -37,12 +36,7 @@ fp8_rdcaddp(fp8_t *r, __m512i z[19])
     const __m512i pc5 = VSET1(P51[7]);
     const __m512i pc6 = VSET1(P51[8]);
 
-    /*
-     * Signed product-domain REDC without the old full pre-carry scan.
-     * Only the low Montgomery half is normalized before its u_i limbs are
-     * consumed.  One unconditional pR add makes signed differences positive
-     * modulo pR; the final cond_subp removes the resulting +p residue shift.
-     */
+    /* Normalize the low Montgomery half before consuming u_i. Add pR to make signed differences nonnegative; cond_subp removes the resulting +p residue shift. */
     z[1] = VADD(z[1], VSRA(z[0], FP51_RADIX));  z[0] = VAND(z[0], FP51_VEC_MASK);
     z[2] = VADD(z[2], VSRA(z[1], FP51_RADIX));  z[1] = VAND(z[1], FP51_VEC_MASK);
     z[3] = VADD(z[3], VSRA(z[2], FP51_RADIX));  z[2] = VAND(z[2], FP51_VEC_MASK);
@@ -563,16 +557,12 @@ void fp2_sqr_8x1x1w(vfp2_t *r, const vfp2_t *a)
 }
 //4x1x2 way fp2 add/sub/mul/sqr
 
-// 4x2x1 way fp2 add/sub/mul/sqr
 // |a1|a0|b1|b0|...| 4 elements packed in 2 lanes using fp8_t
 // a1|a0 -> a0|a1
 
 // a1|a0 -> a0|a0
 
 // a1|a0 -> a1|a1
-
-
-
 
 // a = a1|a0|a3|a2....., b = b1|b0|....
 void
@@ -934,11 +924,8 @@ fp2_sqr_4x2x1w(fp8_t *r, const fp8_t *x)
     fpmul_mont_8x1w(r, &t0, &t1);
 }
 
-// 2x4x1 way fp2 add/sub/mul/sqr
 // Layout per limb: lane0=re0, lane2=im0, lane4=re1, lane6=im1; odd lanes are zero.
 #define FP2_2X4X1W_IM_MASK 0x44
-
-
 
 // Inputs are lane-packed as lane0=re0, lane2=im0, lane4=re1, lane6=im1.
 /* Component REDCs are <2p. Active real lanes return a-b+2p; imaginary
@@ -1070,9 +1057,6 @@ fp2_sqr_2x4x1w(fp8_t *r, const fp8_t *x)
 }
 
 #undef FP2_2X4X1W_IM_MASK
-
-// 2x2x2 way fp2 mul/sqr
-
 
 void
 fp2_mul_2x2x2w(fp4_t *r, const fp4_t *x, const fp4_t *y)
@@ -1330,10 +1314,8 @@ fp2_vec_is_zero(const fp2_vec_t *x)
     return fp2_is_zero(&a);
 }
 
-// ============================================================================
 // Alternative multiplication paths: no production callers; just used for comparison.
 // These implementations and their private helpers are exercised by benchmarks/tests.
-// ============================================================================
 
 __attribute__((always_inline)) static inline void
 fp8_mp_dblsubfast_8x1w(__m512i r[19], const __m512i a[19], const __m512i b[19])

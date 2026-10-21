@@ -213,7 +213,6 @@ gluing_comput(theta_gluing_t *out,
     couple_jac_to_xz(&K2_8, xyK2_8);
     couple_jac_to_xz(&out->K1_4, &out->xyK1_4);
     couple_jac_to_xz(&out->K2_4, &out->xyK2_4);
-    // assert(test_point_order_twof(&K1_8.P1,&E12->E1,8));
 
     // computing the base change matrix
     ec_point_t P11, P12, P21, P22;
@@ -1149,7 +1148,7 @@ splitting_comput(theta_splitting_t *out, const theta_structure_t *A)
     }
 
     // temp = sqrt{-1}
-    // TODO precompute this?
+
     fp2_sett(&temp, -1);
     fp2_sqrt(&temp);
 
@@ -1397,7 +1396,7 @@ theta_product_structure_to_elliptic_product(theta_couple_curve_t *E12, theta_str
     fp2_sqr(&temp1, &temp1);
     fp2_sqr(&temp2, &temp2);
     fp2_add(&temp1, &temp1, &temp2);
-    // TODO fix this!
+
     fp2_sett(&E12->E1.A, 1);
     fp2_mul(&E12->E1.A, &E12->E1.A, &temp1);
     fp2_neg(&E12->E1.A, &E12->E1.A);
@@ -1492,7 +1491,6 @@ theta_chain_comput_naive(theta_chain_t *out,
     assert(fp2_is_zero(&test2.z));
 #endif
 
-    // TODO : lift T1,T2,T1m2 to xy coordinates
     theta_couple_jac_point_t xyT1, xyT2;
     assert(0);
 
@@ -1890,7 +1888,7 @@ theta_chain_comput_strategy(theta_chain_t *out,
         // computing the kernel of the next step
         // double_iter(&R1,&codomain,&Q1,n-i-2);
         // double_iter(&R2,&codomain,&Q2,n-i-2);
-        // TODO : proper copying here ?
+
         R1 = Q1[len_list - 1];
         R2 = Q2[len_list - 1];
 
@@ -2085,7 +2083,7 @@ theta_chain_comput_strategy_faster_no_eval(theta_chain_t *out,
         // computing the kernel of the next step
         // double_iter(&R1,&codomain,&Q1,n-i-2);
         // double_iter(&R2,&codomain,&Q2,n-i-2);
-        // TODO : proper copying here ?
+
         R1 = Q1[len_list - 1];
         R2 = Q2[len_list - 1];
 

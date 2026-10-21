@@ -10,7 +10,7 @@
 #define FP52_RADIX   52
 #define FP52_MASK    ((uint64_t)((1ULL << FP52_RADIX) - 1))
 #define FP52_VEC_MASK _mm512_set1_epi64((long long)FP52_MASK)
-#define FP52_4Wlimbs 4  /* 每个512bit寄存器能装4个52bit limb */
+#define FP52_4Wlimbs 4
 
 typedef struct {
     __m512i limb[FP52_LIMBS];
@@ -46,7 +46,6 @@ typedef struct fp2_52t
     fp52_t re, im;
 } fp2_52t;
 
-/* LSB 小端序 */
 /* p = 2^129*3^164*5^18-1 */
 static const uint64_t P52[9] = {
     0x000fffffffffffffULL,  /* p[0] */
@@ -108,8 +107,6 @@ static const uint64_t ONE_52[9] = {
     0x0000000000000b36ULL
 };
 
-// 暂时作为P的别名使用 别名移植自sike参数 实际参数为当前P431对应的P
-// 实际应该为P431的2P
 static const uint64_t vp434x2[9] = {
     0x000fffffffffffffULL,  /* p[0] */
     0x000fffffffffffffULL,  /* p[1] */

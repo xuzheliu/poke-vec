@@ -46,9 +46,6 @@ typedef struct id2iso_compressed_long_two_isog
     unsigned char bit_first_step; ///< the bit for the first step
 } id2iso_compressed_long_two_isog_t;
 
-/** @}
- */
-
 /*************************** Functions *****************************/
 
 /** @defgroup id2iso Constructors and Destructors
@@ -60,9 +57,6 @@ void id2iso_long_two_isog_finalize(id2iso_long_two_isog_t *isog);
 void id2iso_compressed_long_two_isog_init(id2iso_compressed_long_two_isog_t *zip,
                                           const size_t length);
 void id2iso_compressed_long_two_isog_finalize(id2iso_compressed_long_two_isog_t *zip);
-
-/** @}
- */
 
 /** @defgroup id2iso_others Other functions needed for id2iso
  * @{
@@ -166,11 +160,6 @@ void id2iso_kernel_dlogs_to_ideal(quat_left_ideal_t *lideal,
                                   const ibz_vec_2_t *vec3);
 void id2iso_kernel_dlogs_to_ideal_two(quat_left_ideal_t *lideal, const ibz_vec_2_t *vec2, int f);
 void id2iso_kernel_dlogs_to_ideal_three(quat_left_ideal_t *lideal, const ibz_vec_2_t *vec3);
-
-/** @}
- */
-/** @}
- */
 
 void matrix_of_endomorphism_even(ibz_mat_2x2_t *mat, const quat_alg_elem_t *alpha);
 

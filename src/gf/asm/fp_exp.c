@@ -17,10 +17,8 @@ square_n(fp_t *a, unsigned int count)
         fp_sqr(a, a);
 }
 
-/* Private to POKE_GF_EXP_CHAIN builds. The schedule, loop lengths and table
- * indices depend only on the compile-time prime. Input/output may alias;
- * every intermediate remains in the backend's canonical Montgomery domain.
- * No zero shortcut: the same positive exponent is computed for every input. */
+/* Intermediates are canonical Montgomery representatives in [0,p).
+ * Copy input before writing output; schedule and table indices depend on p. */
 void
 poke_fp_exp3div4(fp_t *out, const fp_t *a)
 {

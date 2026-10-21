@@ -14,7 +14,7 @@ else()
     if(ENABLE_STRICT)
         add_compile_options("$<$<COMPILE_LANGUAGE:C>:-Werror;-Wextra;-Wno-unused-parameter;-fno-strict-aliasing>")
     endif()
-    # Disable compiler-generated vectorization in both scalar and vector builds.
+    # Disable automatic loop and SLP vectorization in scalar and vector builds.
     if(CMAKE_C_COMPILER_ID MATCHES "Clang")
         add_compile_options("$<$<COMPILE_LANGUAGE:C>:-fno-vectorize;-fno-slp-vectorize>")
     elseif(CMAKE_C_COMPILER_ID STREQUAL "GNU")

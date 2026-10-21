@@ -1,353 +1,320 @@
-# POKÉ
+# Vectorizing POKÉ with AVX-512
 
-C99 implementation of POKÉ and INKE, with scalar C, scalar BMI2/ADX assembly,
-and AVX-512 implementations. This guide covers compilation, correctness tests,
-protocol and component benchmarks, and the source layout.
-
-Jump to [build instructions](#build), [correctness tests](#correctness-tests),
-[benchmarks](#benchmarks), or [source layout](#source-layout).
+This directory contains the Public, Modified C, ASM, and AVX-512
+implementations used in the paper, for security levels I, III, and V.
+The AVX-512 implementation uses RADIX-51 at all three levels, with an optional
+RADIX-52 backend for level I.
 
 ## Requirements
 
-- CMake 3.21 or newer, Clang, and GMP development headers and library
-- Python 3 for build helpers and AVX-512 test generation
-- Linux x86-64 with BMI2/ADX to run the assembly implementation
-- AVX-512 F/DQ/BW/VL/IFMA support to run the vector implementation
-- Linux `taskset` for benchmarks pinned to a CPU
+- CMake 3.21 or newer and Clang with C99 support
+- GMP development headers and library
+- Linux x86-64 with BMI2 and ADX for ASM
+- AVX-512F/DQ/BW/VL/IFMA for AVX-512
+- Linux `taskset` for CPU affinity during benchmarks
 
-On Debian/Ubuntu, install the build dependencies with:
+On Debian/Ubuntu:
 
-```bash
-sudo apt install build-essential clang cmake libgmp-dev python3
+```sh
+sudo apt install build-essential clang cmake libgmp-dev
 ```
 
-Ordinary builds use committed precomputation sources. SageMath is needed only
-when regenerating them.
+Assembly kernels, exponentiation schedules, and precomputation constants are
+included. Ordinary builds use these supplied files. Regenerating the protocol
+precomputations requires SageMath 9.8 or newer, as required by the supplied
+generators. Check the installation with `sage --version`.
 
 ## Build
 
-Run commands from the repository root. The presets use Clang in Release mode
-and build POKÉ at security levels I, III, and V:
+Run these commands from this directory. Each configuration builds all three
+POKÉ levels. Use separate build directories to retain each implementation.
 
-| Preset | Build directory | Implementation |
-| --- | --- | --- |
-| `ref` | `build-ref/` | Portable scalar C |
-| `asm` | `build-asm/` | Scalar BMI2/ADX field arithmetic with C upper layers |
-| `opt` | `build-opt/` | AVX-512 routines with scalar arithmetic at their boundaries |
+```sh
+# Public: original scalar protocol with portable C field arithmetic.
+cmake -S . -B build-public -DCMAKE_C_COMPILER=clang \
+  -DCMAKE_BUILD_TYPE=Release -DPOKE_BUILD_TYPE=ref \
+  -DPOKE_MATCHED_BASELINE=OFF
+cmake --build build-public -j 4
 
-```bash
-cmake --preset ref
-cmake --build --preset ref -j
+# Modified C: revised scalar protocol with portable C field arithmetic.
+cmake -S . -B build-modified -DCMAKE_C_COMPILER=clang \
+  -DCMAKE_BUILD_TYPE=Release -DPOKE_BUILD_TYPE=ref \
+  -DPOKE_MATCHED_BASELINE=ON
+cmake --build build-modified -j 4
 
-cmake --preset asm -DPOKE_MATCHED_BASELINE=ON
-cmake --build --preset asm -j
+# ASM: revised scalar protocol with BMI2/ADX field arithmetic.
+cmake -S . -B build-asm -DCMAKE_C_COMPILER=clang \
+  -DCMAKE_BUILD_TYPE=Release -DPOKE_BUILD_TYPE=asm \
+  -DPOKE_MATCHED_BASELINE=ON
+cmake --build build-asm -j 4
 
-cmake --preset opt
-cmake --build --preset opt -j
+# AVX-512: RADIX-51 vector implementation.
+cmake -S . -B build-opt -DCMAKE_C_COMPILER=clang \
+  -DCMAKE_BUILD_TYPE=Release -DPOKE_BUILD_TYPE=opt \
+  -DPOKE_OPT_LVL1_BACKEND=r51p431
+cmake --build build-opt -j 4
 ```
 
-The paper's implementation names correspond to these configurations:
+To select a single level, add `-DPOKE_ACTIVE_VARIANTS=poke_lvl3` to the configure
+command. For several levels, quote a semicolon-separated list, for example
+`-DPOKE_ACTIVE_VARIANTS='poke_lvl1;poke_lvl5'`.
 
-| Paper name | Preset | `POKE_MATCHED_BASELINE` | Protocol and arithmetic |
-| --- | --- | --- | --- |
-| Public | `ref` | `OFF` | Original scalar protocol and portable C field arithmetic |
-| Modified C | `ref` | `ON` | Revised scalar protocol and portable C field arithmetic |
-| ASM | `asm` | `ON` | Revised scalar protocol and BMI2/ADX field arithmetic |
-| AVX-512 | `opt` | — | Vector protocol and arithmetic |
+The AVX-512 implementation directories are `r51p431` (I), `r51p648` (III), and
+`r51p863` (V). To use the restored level-I RADIX-52 backend (`r52p431`), configure
+a separate build directory with `-DPOKE_OPT_LVL1_BACKEND=r52p431`. Its tests
+are under `src/<module>/avx512/test/r52/`.
+The paper's ASM configuration uses
+`POKE_MATCHED_BASELINE=ON`. The build configurations above keep component
+profiling disabled; the profiling commands below use separate directories.
 
-`POKE_MATCHED_BASELINE=ON` selects `poke_modified.c`, which removes redundant
-protocol operations and uses the required scalar lengths. The commands above
-build Public, ASM, and AVX-512. To build Modified C, configure
-`cmake --preset ref -DPOKE_MATCHED_BASELINE=ON` and rebuild. The `asm` preset
-alone defaults to the original scalar protocol; the explicit option above
-selects the paper's ASM configuration. Running a preset again restores its
-default levels and profiling options, including `POKE_MATCHED_BASELINE=OFF`.
+Level-V ASM Fp2 multiplication reuses a two-round body over seven iterations
+for each component. This keeps the code smaller than full unrolling at the
+cost of loop control and accumulator remapping between iterations.
 
-The AVX-512 implementations use these directories throughout `gf`, `ec`, `hd`,
-and `poke`:
+## Correctness checks
 
-| Security level | Prime bits | Radix | Directory |
-| --- | ---: | ---: | --- |
-| I | 431 | 51 | `r51p431` (default) |
-| I | 431 | 52 | `r52p431` |
-| III | 648 | 51 | `r51p648` |
-| V | 863 | 51 | `r51p863` |
+All tests and benchmarks use C executables. The Level-V ladder range proof
+uses GMP exact rational arithmetic to check 45 inequalities. HD benchmarks
+include the C kernels for the prepared basis and splitting boundaries.
 
-Select a single level or the Level-I RADIX-52 implementation with:
+GF, curve, and HD each have two executable purposes: `gf-correctness` /
+`gf-bench`, `curve-correctness` / `curve-bench`, and `hd-correctness` /
+`hd-bench`. Names end in `_poke_lvl1`, `_poke_lvl3`, or `_poke_lvl5`.
+Their C implementations are shared under `src/<module>/avx512/test/`;
+backend test directories contain CMake registration.
 
-```bash
-cmake --preset opt -DPOKE_ACTIVE_VARIANTS=poke_lvl3
-cmake --build --preset opt -j
+POKÉ uses these separate entries, shared with the scalar configurations:
 
-cmake --preset opt -DPOKE_ACTIVE_VARIANTS=poke_lvl1 -DPOKE_OPT_LVL1_BACKEND=r52p431
-cmake --build --preset opt -j
+| Entry | Purpose |
+| --- | --- |
+| `poke-test` | Simple KeyGen/Encrypt/Decrypt round trip and average timings, with no warm-up |
+| `poke-warmup` | Complete protocol timings after warm-up, with means, medians, and optional raw samples |
+| `poke-vecbenefit` | Complete-operation and excluded scalar-work timings used to study vector benefit |
+| `poke-other` | Scalar comparisons on production double-scalar, cubical, and batching inputs |
+| `poke-profile` | Protocol component timings; built with `POKE_COMPONENT_PROFILE=ON` |
+
+The frozen-vector KAT harness remains independent under `src/kat/`.
+
+```sh
+ctest --test-dir build-opt -N
+ctest --test-dir build-opt --output-on-failure -L correctness
+ctest --test-dir build-opt --output-on-failure -R '^poke-pke-kat_poke_lvl[135]$'
 ```
 
-Use a quoted semicolon-separated list for several levels, for example
-`-DPOKE_ACTIVE_VARIANTS='poke_lvl1;poke_lvl5'`. The `ref` preset also supports
-`inke_lvl1`, `inke_lvl3`, and `inke_lvl5`. Reconfigure and rebuild after changing
-these options; use a fresh build directory when changing compilers.
+| Suite | Correctness cases |
+| --- | --- |
+| GF | `fp`, `fp2`, `sparse` |
+| Curve | `vec`, `ladder3pt`, `cubical`, `dlog`, `xdbmul`, `biscalar`, `packed-carry`, `xmul4`, `packed`, `dbladd`, `xmul8`, `tripling`; V also `range`, `proof` |
+| HD | `generic`, `gluing`, `hadamard`, `schedule`; V also `boundary`; `dispatch` aliases the generic production-chain check |
+| POKÉ other | `xdbmul`, `cubical`, `batch` |
 
-The RADIX-51 implementations reuse the scalar assembly field kernels.
-See [the assembly notes](src/gf/asm/README.md) for representation and arithmetic
-contracts. ISA flags are explicit, and automatic loop and SLP vectorization are
-disabled. For reproducing paper timings, also supply its compiler flags and
-measurement settings.
+The suites check scalar/GMP agreement, raw Montgomery representatives, ranges,
+lane mappings, exact aliases, consumer contracts, and complete protocol outputs.
+CTest uses short sample counts. HD uses `--all 1`, which runs every case with
+one complete-chain fixture; direct HD invocation without arguments retains
+eight chain fixtures at I/III and 128 at V. Select cases for focused checks:
 
-## Correctness tests
-
-List registered tests or run the full suite for a configured build:
-
-```bash
-ctest --preset opt -N
-ctest --preset opt
+```sh
+./build-opt/src/ec/avx512/r51p431/test/curve-correctness_poke_lvl1 --case xmul4 --loops 1
+./build-opt/src/ec/avx512/r51p863/test/curve-correctness_poke_lvl5 --case proof
+./build-opt/src/hd/avx512/r51p863/test/hd-correctness_poke_lvl5 --all 1
+./build-opt/src/poke/avx512/r51p431/test/poke-test_poke_lvl1 1
 ```
 
-Use `--preset ref` or `--preset asm` for the scalar suites. Protocol and KEM
-tests perform repeated operations, so a full scalar suite can take longer than
-the focused arithmetic checks below. The test presets enable failure output.
+GF owns the Level-V 13-by-13 square and 11^4 multiplication boundary
+combinations. `gf-correctness --case fp2 N` always checks those combinations;
+N controls its random tail, with `POKE_TEST_SEED` selecting the seed. Benchmarks
+check their actual inputs before timing. Even sample counts use the average
+of the two middle observations; raw output records the actual warmup count.
+HD benchmark `--all` includes the production DBLW schedule comparison.
 
-These commands select the main AVX-512 tests across all enabled POKÉ levels:
+The curve `--loops N` option controls repeated fixtures. Level-V range and HD
+boundary checks remain active. POKÉ regressions share one entry point and compare captured production inputs
+with the scalar routines. KAT and id2iso keep independent registrations.
 
-```bash
-# Finite-field arithmetic, including scalar/vector comparisons.
-ctest --preset opt -R '^poke_test_gf'
+Use `build-public`, `build-modified`, or `build-asm` for scalar suites. Focused ASM and frozen-vector checks are:
 
-# Elliptic-curve routines, including ladders and scalar multiplication.
-ctest --preset opt -R '^curve-correctness\.test_poke_lvl[135]$'
-
-# Theta arithmetic and (2,2)-isogeny routines.
-ctest --preset opt -R '^hd-correctness\.test_poke_lvl[135]$'
-
-# Protocol known-answer tests against committed reference vectors.
-ctest --preset opt -R '^poke-pke-kat_poke_lvl[135]$'
-
-# POKÉ encrypt/decrypt and KEM integration tests.
-ctest --preset opt -R '^poke-(test|kem-test)_poke_lvl[135]$'
+```sh
+ctest --test-dir build-asm --output-on-failure -R '^poke_test_(gf_.*_asm|fp_exp_poke_lvl[135])$'
+ctest --test-dir build-asm --output-on-failure -R '^poke-pke-kat_poke_lvl[135]$'
 ```
-
-For a single level, replace `[135]` with `1`, `3`, or `5`. Add `-N` to inspect
-which tests a filter selects. The RADIX-51 builds also register SQIsign schedule
-comparisons and checks for gluing, generic steps, splitting, and change of basis:
-
-```bash
-ctest --preset opt -R '^hd-sqisign-schedule\.test_poke_lvl[135]$'
-ctest --preset opt -R '^hd-(fair-gluing|fair-generic|splitting-isogeny|changeofbasis)\.test_poke_lvl[135]$'
-```
-
-The scalar ASM field tests include GMP arithmetic checks, ABI checks, and
-fixed-exponentiation checks. Its PKE tests use the same frozen vectors:
-
-```bash
-ctest --preset asm -R '^poke_test_(gf_.*_asm|fp_exp_poke_lvl[135])$'
-ctest --preset asm -R '^poke-pke-kat_poke_lvl[135]$'
-```
-
-The KAT harness is [src/kat/poke_pke_kat.c](src/kat/poke_pke_kat.c), and frozen
-vectors live in `src/kat/vectors/`. The reference build supplies generators for
-intentional vector updates, for example:
-
-```bash
-./build-ref/src/kat/poke-pke-kat-generate_poke_lvl1 > src/kat/vectors/poke_lvl1_pke_kat.h
-git diff -- src/kat/vectors
-```
-
-Use the corresponding `poke_lvl3` or `poke_lvl5` generator for the other levels.
 
 ## Benchmarks
 
-The examples below use the default RADIX-51 `opt` build. On x86-64, the timing
-counter measures serialized TSC ticks; interpret rows labelled cycles in that
-unit. Record the source revision, configuration, compiler flags, CPU, pin,
-sample counts, and timing boundary when comparing results.
+On x86-64, the counter reports `tsc_ticks`; legacy fields named cycles
+use the same serialized TSC counter. Choose a CPU
+from the current affinity mask and use the same CPU for scalar/vector runs:
+
+```sh
+taskset -pc $$
+PIN=0  # Replace with a CPU listed in the affinity mask.
+```
+
+Record the compiler/options, CPU, pin, warm-up, sample counts, timing unit,
+and measured boundary. Use the paper's platform and measurement settings
+when reproducing its reported numbers.
 
 ### Complete protocol
 
-`poke-test` checks encrypt/decrypt and reports separate KeyGen, Encrypt, and
-Decrypt means and medians after warm-up. Its argument is the sample count.
-ASM and AVX-512 use the same [harness](src/poke/ref/pokex/test/poke-test.c).
+`poke-test N` runs the simple complete protocol test. `poke-warmup N` accepts
+a measured sample count and reports means and medians after warm-up for
+KeyGen, Encrypt, and Decrypt. Set `POKE_BENCH_RAW=1` to print individual samples.
+Use the same entry and sample count for scalar and vector measurements.
 
-Pick a CPU from the current affinity mask, then run matched Release builds:
+```sh
+taskset -c "$PIN" ./build-asm/src/poke/ref/poke_lvl1/test/poke-warmup_poke_lvl1 100
+taskset -c "$PIN" ./build-opt/src/poke/avx512/r51p431/test/poke-warmup_poke_lvl1 100
 
-```bash
-taskset -pc $$
-PIN=0  # Set this to a CPU listed in the affinity mask.
+taskset -c "$PIN" ./build-asm/src/poke/ref/poke_lvl3/test/poke-warmup_poke_lvl3 50
+taskset -c "$PIN" ./build-opt/src/poke/avx512/r51p648/test/poke-warmup_poke_lvl3 50
 
-taskset -c "$PIN" ./build-asm/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 100
-taskset -c "$PIN" ./build-opt/src/poke/avx512/r51p431/test/poke-test_poke_lvl1 100
-
-taskset -c "$PIN" ./build-asm/src/poke/ref/poke_lvl3/test/poke-test_poke_lvl3 50
-taskset -c "$PIN" ./build-opt/src/poke/avx512/r51p648/test/poke-test_poke_lvl3 50
-
-taskset -c "$PIN" ./build-asm/src/poke/ref/poke_lvl5/test/poke-test_poke_lvl5 20
-taskset -c "$PIN" ./build-opt/src/poke/avx512/r51p863/test/poke-test_poke_lvl5 20
+taskset -c "$PIN" ./build-asm/src/poke/ref/poke_lvl5/test/poke-warmup_poke_lvl5 20
+taskset -c "$PIN" ./build-opt/src/poke/avx512/r51p863/test/poke-warmup_poke_lvl5 20
 ```
 
-If `build-opt` selects `r52p431`, use
-`build-opt/src/poke/avx512/r52p431/test/poke-test_poke_lvl1` for Level I.
-For Public or Modified C, replace `build-asm` with the appropriately configured
-`build-ref`. Set `POKE_BENCH_RAW=1` to print individual protocol samples.
+`poke-vecbenefit N` records the full operations and the measured work excluded
+from the vector-benefit comparison. It uses the same paths and suffixes as
+`poke-warmup` above.
 
-### Finite-field arithmetic (GF)
+For Public and Modified C, replace `build-asm` with `build-public` and
+`build-modified`, respectively.
 
-The ASM executable covers scalar field operations; the RADIX-51 executable
-covers vector Fp2 layouts. The argument sets the number of dependent calls:
+### Finite-field arithmetic
 
-```bash
+The argument sets the number of dependent calls:
+
+```sh
 taskset -c "$PIN" ./build-asm/src/gf/asm/poke_lvl1/poke_bench_gf_poke_lvl1_asm 100000
-taskset -c "$PIN" ./build-opt/src/gf/avx512/r51p431/test/poke_bench_gf_poke_lvl1_fp2_51_vec 100000
-taskset -c "$PIN" ./build-opt/src/gf/avx512/r51p648/test/poke_bench_gf_poke_lvl3_fp2_51_vec 100000
-taskset -c "$PIN" ./build-opt/src/gf/avx512/r51p863/test/poke_bench_gf_poke_lvl5_fp2_51_vec 100000
+taskset -c "$PIN" ./build-opt/src/gf/avx512/r51p431/test/gf-bench_poke_lvl1 100000
+taskset -c "$PIN" ./build-opt/src/gf/avx512/r51p648/test/gf-bench_poke_lvl3 100000
+taskset -c "$PIN" ./build-opt/src/gf/avx512/r51p863/test/gf-bench_poke_lvl5 100000
 ```
 
-For an `r52p431` Level-I build, the Fp2 benchmark is
-`build-opt/src/gf/avx512/r52p431/test/poke_bench_gf_poke_lvl1_fp2_interfaces`,
-which accepts `[inner [outer]]`.
-
-### Elliptic-curve routines (EC)
+### Elliptic-curve routines
 
 `curve-bench` accepts `--case NAME [outer [inner]]`. Cases include the cubical
 ladder, discrete logarithms, scalar multiplication, the three-point ladder,
-and double-scalar multiplication. Use `--all` to run every case:
+and double-scalar multiplication. `--all` runs every case.
 
-```bash
-taskset -c "$PIN" \
-  ./build-opt/src/ec/avx512/r51p431/test/curve-bench_poke_lvl1 --case cubical 30 50
-taskset -c "$PIN" \
-  ./build-opt/src/ec/avx512/r51p431/test/curve-bench_poke_lvl1 --case dlog 20 30
-taskset -c "$PIN" \
-  ./build-opt/src/ec/avx512/r51p431/test/curve-bench_poke_lvl1 --case xmul 20 10
-taskset -c "$PIN" \
-  ./build-opt/src/ec/avx512/r51p431/test/curve-bench_poke_lvl1 --case ladder3pt 20 10
-taskset -c "$PIN" \
-  ./build-opt/src/ec/avx512/r51p431/test/curve-bench_poke_lvl1 --case xdbmul 20 10
+```sh
+taskset -c "$PIN" ./build-opt/src/ec/avx512/r51p431/test/curve-bench_poke_lvl1 --case cubical 30 50
+taskset -c "$PIN" ./build-opt/src/ec/avx512/r51p431/test/curve-bench_poke_lvl1 --case dlog 20 30
+taskset -c "$PIN" ./build-opt/src/ec/avx512/r51p431/test/curve-bench_poke_lvl1 --case xmul 20 10
+taskset -c "$PIN" ./build-opt/src/ec/avx512/r51p431/test/curve-bench_poke_lvl1 --case ladder3pt 20 10
+taskset -c "$PIN" ./build-opt/src/ec/avx512/r51p431/test/curve-bench_poke_lvl1 --case xdbmul 20 10
 ```
 
 For levels III/V, replace `r51p431` and `poke_lvl1` with
 `r51p648`/`poke_lvl3` or `r51p863`/`poke_lvl5`.
-A Level-I RADIX-52 build uses `r52p431` in the executable path.
 
-### Theta and (2,2)-isogeny routines (HD)
+### Theta and (2,2)-isogeny routines
 
-`hd-bench` includes complete-chain comparisons and individual isogeny routines:
-
-```bash
-taskset -c "$PIN" ./build-opt/src/hd/avx512/r51p431/test/hd-bench_poke_lvl1 --case theta-chain-core 400 100
-taskset -c "$PIN" ./build-opt/src/hd/avx512/r51p431/test/hd-bench_poke_lvl1 --case theta-chain-same-input 400 100
+```sh
+taskset -c "$PIN" ./build-opt/src/hd/avx512/r51p431/test/hd-bench_poke_lvl1 --case theta-chain-same-input 100
 taskset -c "$PIN" ./build-opt/src/hd/avx512/r51p431/test/hd-bench_poke_lvl1 --case fair-gluing 16 31 8
 taskset -c "$PIN" ./build-opt/src/hd/avx512/r51p431/test/hd-bench_poke_lvl1 --case fair-generic 16 31 8
+taskset -c "$PIN" ./build-opt/src/hd/avx512/r51p431/test/hd-bench_poke_lvl1 --case splitting-isogeny 16 31 8
+taskset -c "$PIN" ./build-opt/src/hd/avx512/r51p431/test/hd-bench_poke_lvl1 --case changeofbasis 16 31 8
 ```
 
-Chain cases accept `[reps [chain-reps]]`; the RADIX-51 `fair-gluing`,
-`fair-generic`, `splitting-isogeny`, and `changeofbasis` cases accept
-`[reps [samples [warmup]]]`. For levels III/V, replace `r51p431` and
-`poke_lvl1` with `r51p648`/`poke_lvl3` or `r51p863`/`poke_lvl5`.
-A Level-I RADIX-52 build uses `r52p431` in the executable path.
+The chain case accepts `[reps]`; the other cases above accept
+`[reps [samples [warmup]]]`. Replace the level/directory names for levels III/V
+as in the curve examples.
 
-### Scalar baseline and profiling
+To compare vector component routines against scalar archives from the matched
+ASM protocol build, first build `build-asm`, then configure:
 
-To compare RADIX-51 component routines with scalar libraries from the ASM
-protocol build, first build matched ASM, then import its archives:
-
-```bash
-cmake --preset asm -DPOKE_MATCHED_BASELINE=ON
-cmake --build --preset asm -j
-cmake --preset opt -DPOKE_BENCH_ASM_BUILD_DIR="$PWD/build-asm"
-cmake --build --preset opt -j
+```sh
+cmake -S . -B build-opt-asm -DCMAKE_C_COMPILER=clang \
+  -DCMAKE_BUILD_TYPE=Release -DPOKE_BUILD_TYPE=opt \
+  -DPOKE_OPT_LVL1_BACKEND=r51p431 \
+  -DPOKE_BENCH_ASM_BUILD_DIR="$PWD/build-asm"
+cmake --build build-opt-asm -j 4
 ```
 
-This option links the ASM GF, EC, and HD archives into the field, curve, and HD
-benchmark executables and writes linker maps in `build-opt/`. Rebuild ASM before
-the component benchmarks after source changes. Use the same source revision,
-compiler, and optimization settings for both builds. An empty
-`POKE_BENCH_ASM_BUILD_DIR` uses the local scalar objects from `opt`; clear this
-option explicitly when returning to that configuration.
+Use the corresponding component benchmark executables under `build-opt-asm`.
+This configuration imports ASM GF, EC, and HD archives into the component
+benchmarks. Rebuild both configurations after changing sources.
 
-`POKE_COMPONENT_PROFILE=ON` builds `poke-component-profile_poke_lvl*`; scalar
-configurations require `POKE_MATCHED_BASELINE=ON`. `POKE_REF_PROFILE=ON` builds
-the standalone `poke-profile_poke_lvl1` in a `ref` build. Keep instrumented
-measurements in separate build directories when retaining ordinary binaries.
+### Protocol component profiling
 
-## Development tools
+```sh
+cmake -S . -B build-asm-profile -DCMAKE_C_COMPILER=clang \
+  -DCMAKE_BUILD_TYPE=Release -DPOKE_BUILD_TYPE=asm \
+  -DPOKE_MATCHED_BASELINE=ON -DPOKE_COMPONENT_PROFILE=ON
+cmake --build build-asm-profile -j 4
 
-CMake exports a compilation database in each build directory. After configuring
-the three presets, refresh the project-wide clangd database with:
+cmake -S . -B build-opt-profile -DCMAKE_C_COMPILER=clang \
+  -DCMAKE_BUILD_TYPE=Release -DPOKE_BUILD_TYPE=opt \
+  -DPOKE_OPT_LVL1_BACKEND=r51p431 -DPOKE_COMPONENT_PROFILE=ON
+cmake --build build-opt-profile -j 4
 
-```bash
-python3 .cmake/update_compile_commands.py --all-backends
+./build-asm-profile/src/poke/ref/poke_lvl1/test/poke-profile_poke_lvl1 100
+./build-opt-profile/src/poke/avx512/r51p431/test/poke-profile_poke_lvl1 100
 ```
 
-The repository `.clangd` uses the resulting root `compile_commands.json`.
-The helper also configures metadata for RADIX-52, INKE, and profiling sources
-under `.cache/clangd/`. Re-run it after adding sources or changing build options.
-Build-selection checks run with `python3 .cmake/test_build_config.py`.
+The same profiler is available for levels III/V. Modified C can also be
+profiled using `POKE_BUILD_TYPE=ref`, `POKE_MATCHED_BASELINE=ON`, and
+`POKE_COMPONENT_PROFILE=ON`.
 
-Regenerate precomputation sources with
-`cmake --build build-ref --target precomp` after installing SageMath.
-Public-basis validation is described in
-[tests/validation/README.md](tests/validation/README.md).
+## Regenerate precomputation
+
+`scripts/` contains the precomputation generators and their Python dependencies.
+The inputs are `src/precomp/ref/poke_lvl{1,3,5}/poke_parameters.txt`. Each
+per-level CMake target sets the working directory, runs the generators in
+order, and writes C constants and headers into that level's precomputation
+source directory. Make `sage` available on PATH before configuring this build.
+
+To check regeneration, use a copy of this code directory so that the supplied
+constants and frozen vectors remain available for comparison:
+
+```sh
+cp -a . ../code-precomp-check
+cd ../code-precomp-check
+
+cmake -S . -B build-regenerated-ref -DCMAKE_C_COMPILER=clang \
+  -DCMAKE_BUILD_TYPE=Release -DPOKE_BUILD_TYPE=ref \
+  -DPOKE_MATCHED_BASELINE=OFF
+
+# Generate one level, or use target precomp for all enabled levels.
+cmake --build build-regenerated-ref --target precomp_poke_lvl1
+cmake --build build-regenerated-ref --target precomp_poke_lvl3
+cmake --build build-regenerated-ref --target precomp_poke_lvl5
+
+# Compile the regenerated constants and run short protocol checks.
+cmake --build build-regenerated-ref -j 4
+./build-regenerated-ref/src/poke/ref/poke_lvl1/test/poke-test_poke_lvl1 1
+./build-regenerated-ref/src/poke/ref/poke_lvl3/test/poke-test_poke_lvl3 1
+./build-regenerated-ref/src/poke/ref/poke_lvl5/test/poke-test_poke_lvl5 1
+```
+
+The endomorphism-action generator samples torsion points and checks the
+resulting basis and actions. A regenerated basis can differ from the supplied
+basis. Frozen PKE vectors correspond to the supplied precomputations; when
+checking a regenerated basis, generate matching vectors with the regenerated
+reference implementation before testing ASM or AVX-512:
+
+```sh
+for LEVEL in 1 3 5; do
+  ./build-regenerated-ref/src/kat/poke-pke-kat-generate_poke_lvl${LEVEL} \
+    > src/kat/vectors/poke_lvl${LEVEL}_pke_kat.h
+done
+```
+
+Then build ASM and AVX-512 in this regenerated copy using the commands above
+and run their `poke-pke-kat` tests. The supplied copy retains its original
+constants and vectors for testing the paper's implementation.
 
 ## Source layout
 
-Sources are organized by mathematical module, then implementation. In the tree
-below, `<implementation>` is `r51p431`, `r52p431`, `r51p648`, or `r51p863`.
+- `.cmake/`: required build configuration modules.
+- `scripts/`: SageMath precomputation generators and their dependencies.
+- `include/`: public interfaces.
+- `src/common`, `intbig`, `quaternion`, `precomp`, `klpt`, `id2iso`: shared
+  runtime and mathematical dependencies, including precomputed constants.
+- `src/gf/ref`, `ec/ref`, `hd/ref`, `poke/ref`: scalar implementations.
+- `src/gf/asm`: scalar BMI2/ADX field kernels and arithmetic checks.
+- `src/{gf,ec,hd,poke}/avx512`: vector implementations, tests, and benchmarks.
+- `src/kat`: PKE known-answer harness and frozen vectors.
 
-```text
-src/
-  gf/
-    ref/                     scalar field sources and reference tests
-    asm/                     scalar BMI2/ADX assembly kernels and C tests
-    avx512/
-      include/               shared vector intrinsics
-      test/                  shared vector field tests and benchmarks
-      r51p431/               level I, radix 2^51
-        test/CMakeLists.txt  implementation test registration
-      r52p431/               level I, radix 2^52
-        test/CMakeLists.txt  implementation test registration
-      r51p648/               level III, radix 2^51
-        test/CMakeLists.txt  implementation test registration
-      r51p863/               level V, radix 2^51
-        test/CMakeLists.txt  implementation test registration
-  ec/
-    ref/                     scalar curve sources and tests
-    avx512/
-      vec_ecx/               shared vector curve kernels
-      test/                  shared vector curve tests
-      <implementation>/
-        vec_ecx/             curve kernels
-        include/             interfaces
-        test/                implementation tests and registration
-  hd/
-    ref/                     scalar theta sources and tests
-    avx512/
-      hdx/                   shared vector theta kernels
-      test/                  shared vector HD harnesses and benchmarks
-      <implementation>/
-        hdx/                 theta kernels
-        include/             interfaces
-        test/                implementation tests and registration
-  poke/
-    ref/                     scalar protocol sources and tests
-    avx512/
-      test/                  shared vector protocol tests and benchmarks
-      <implementation>/
-        pokex/               protocol implementation
-        test/                implementation tests and registration
-  kat/                       KAT harness, generators, and frozen vectors
-  precomp/ref/               committed generated constants
-  common/generic/            shared runtime support
-scripts/                     precomputation scripts and dependencies
-.cmake/                      build configuration and clangd tools
-tests/validation/            public-basis validation tools
-```
-
-The `opt` build selects an AVX-512 implementation in each of `gf`, `ec`, `hd`,
-and `poke`. The `asm` build combines `gf/asm` with scalar C in the upper modules.
-The remaining mathematical modules use their `ref/` implementations.
-
-Tests are registered in each implementation's `test/CMakeLists.txt`, included
-from its `CMakeLists.txt`. Shared vector harnesses live in `avx512/test/`;
-implementation-specific fixtures and contracts live in its own `test/`
-directory. Local scalar field generators and their Python tests live in the
-ignored `asm-generators/` directory when installed; see the assembly notes for
-their generation workflow.
+Third-party copyright and attribution notices are retained in source files.

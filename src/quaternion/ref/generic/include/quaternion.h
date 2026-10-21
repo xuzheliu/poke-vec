@@ -8,7 +8,6 @@
 #ifndef QUATERNION_H
 #define QUATERNION_H
 
-// #include <rng.h>
 #include <intbig.h>
 #include <assert.h>
 
@@ -69,9 +68,6 @@ typedef ibz_t ibz_mat_4x5_t[4][5];
  * Consists in and 4 by 8 matrix of ibz_t (big integers)
  */
 typedef ibz_t ibz_mat_4x8_t[4][8];
-/**
- * @}
- */
 
 /** @defgroup quat_quat_t Types for quaternion algebras
  * @{
@@ -167,8 +163,6 @@ typedef struct quat_left_ideal
     ibz_t norm;                       ///< norm of the lattice
     const quat_order_t *parent_order; ///< should be a maximal ideal
 } quat_left_ideal_t;
-/** @}
- */
 
 /** @brief Type for extremal maximal orders
  *
@@ -235,8 +229,6 @@ void quat_order_finalize(quat_order_t *order);
 
 void quat_left_ideal_init(quat_left_ideal_t *lideal);
 void quat_left_ideal_finalize(quat_left_ideal_t *lideal);
-/** @}
- */
 
 /** @defgroup quat_printers Print functions for types from the quaternion module
  * @{
@@ -256,9 +248,6 @@ void quat_alg_elem_print(const quat_alg_elem_t *elem);
 void quat_alg_coord_print(const quat_alg_coord_t *coord);
 void quat_order_print(const quat_order_t *order);
 void quat_left_ideal_print(const quat_left_ideal_t *lideal);
-
-/** @}
- */
 
 /** @defgroup quat_int Integer functions for quaternion algebra
  * @{
@@ -395,9 +384,6 @@ ibz_content(ibz_t *content, const ibz_vec_4_t *v)
     ibz_gcd(content, &((*v)[3]), content);
 }
 
-/** @}
- */
-
 /** @defgroup quat_integer Integer functions for quaternion algebra
  * @{
  */
@@ -465,9 +451,6 @@ int ibz_cornacchia_extended(ibz_t *x,
                             short primality_test_iterations,
                             const ibz_t *bad_primes_prod);
 
-/** @}
- */
-
 /** @defgroup quat_qf Quadratic form functions
  * @{
  */
@@ -482,8 +465,6 @@ int ibz_cornacchia_extended(ibz_t *x,
  * @param coord Integer vector (coordinate vector)
  */
 void quat_qf_eval(ibz_t *res, const ibz_mat_4x4_t *qf, const quat_alg_coord_t *coord);
-/** @}
- */
 
 /** @defgroup quat_lat_2x2 Functions for lattices in dimension 2
  * @{
@@ -541,11 +522,6 @@ int quat_2x2_lattice_enumerate_cvp_filter(quat_alg_elem_t *res,
                                           const void *params,
                                           unsigned int max_tries);
 
-/** @}
- */
-/** @}
- */
-
 int quat_lattice_random_elem(quat_alg_elem_t *elem, const quat_lattice_t *lattice, unsigned char n);
 
 /** @defgroup quat_quat_f Quaternion algebra functions
@@ -600,8 +576,6 @@ int quat_alg_elem_is_zero(const quat_alg_elem_t *x);
 int quat_alg_coord_is_zero(const quat_alg_coord_t *x);
 
 // end quat_quat_f
-/** @}
- */
 
 /** @defgroup quat_lat_f Lattice functions
  * @{
@@ -725,8 +699,6 @@ quat_alg_is_primitive(const quat_alg_elem_t *x, const quat_order_t *order, const
 }
 
 // end quat_quat_f
-/** @}
- */
 
 /** @defgroup quat_lideal_f Functions for left ideals
  * @{
@@ -805,9 +777,6 @@ int quat_lideal_random_2e(quat_left_ideal_t *lideal,
                           int64_t e,
                           unsigned char n);
 
-/** @}
- */
-
 /** @defgroup quat_lideal_gen Generators of left ideals
  * @{
  */
@@ -855,9 +824,6 @@ int quat_lideal_generator_coprime(quat_alg_elem_t *gen,
                                   const ibz_t *n,
                                   const quat_alg_t *alg,
                                   int bound);
-
-/** @}
- */
 
 /** @defgroup quat_lideal_op Operations on left ideals
  * @{
@@ -975,12 +941,7 @@ void quat_lideal_reduce_basis(ibz_mat_4x4_t *reduced,
                               const quat_left_ideal_t *lideal,
                               const quat_alg_t *alg); // replaces lideal_lll
 
-/** @}
- */
-
 // end quat_lideal_f
-/** @}
- */
 
 /***************************** Functions from quaternion_tools.c
  * ***************************************/
@@ -1015,11 +976,6 @@ int quat_lattice_lll(ibz_mat_4x4_t *red,
 
 void from_1ijk_to_O0basis(ibz_vec_4_t *vec, const quat_alg_elem_t *el);
 
-/** @}
- */
-
 // end quat_quat
-/** @}
- */
 
 #endif

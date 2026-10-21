@@ -30,7 +30,7 @@ from cformat import Object, ObjectFormatter
 def field2limbs(el):
     l = 1 + floor(log(p, 2**64))
     el = Fp2(el)
-    el = [2**(64*ceil(log(p,2**64))) * c for c in el]  #FIXME this is such a hack! assumes Montgomery
+    el = [2**(64*ceil(log(p,2**64))) * c for c in el]
     vs = [[(int(c) >> 64*i) % 2**64 for i in range(l)] for c in el]
     return vs
 

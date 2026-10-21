@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0 and Unknown
-//
+
 /*
 NIST-developed software is provided by NIST as a public service. You may use, copy, and distribute
 copies of the software in any medium, provided that you keep intact this entire notice. You may

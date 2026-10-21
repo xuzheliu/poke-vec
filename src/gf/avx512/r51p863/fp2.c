@@ -1,7 +1,5 @@
 #include "fpx.h"
 
-
-
 void
 mp2_add_8x1x1w(vfp2_t *r, const vfp2_t *a, const vfp2_t *b)
 {
@@ -1166,8 +1164,6 @@ fp2_sqr2p_8x1x1w(vfp2_t *r, const vfp2_t *a)
     fpmul_mont_8x1w(&r->re, &sum, &diff);
 }
 
-
-
 void
 fp2_mul_4x2x1w(fp8_t *r, const fp8_t *x, const fp8_t *y)
 {
@@ -2142,8 +2138,6 @@ fp2_sqr2p_4x2x1w(fp8_t *r, const fp8_t *x)
 
 #define FP2_2X4X1W_IM_MASK 0x44
 
-
-
 /* Component REDCs are <2p. Active real lanes return a-b+2p; imaginary
  * lanes return a+b. Outputs are carried and <4p; odd lanes stay zero. */
 static void
@@ -2656,10 +2650,8 @@ fp2_vec_is_zero(const fp2_vec_t *x)
     return fp2_is_zero(&a);
 }
 
-// ============================================================================
 // Alternative multiplication paths: no production callers; just used for comparison.
 // These implementations and their private helpers are exercised by benchmarks/tests.
-// ============================================================================
 
 __attribute__((always_inline)) static inline void
 fp8_mp_dblsubfast_8x1w(__m512i r[FP51_PRODUCT_LIMBS], const __m512i a[FP51_PRODUCT_LIMBS], const __m512i b[FP51_PRODUCT_LIMBS])

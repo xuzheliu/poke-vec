@@ -1,45 +1,74 @@
 // SPDX-License-Identifier: Apache-2.0
 
+#ifndef POKE_BENCH_H
+#define POKE_BENCH_H
+
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
 #include <inttypes.h>
 #include <stdint.h>
 
+#if defined(TARGET_AMD64) || defined(TARGET_X86)
+#define BENCH_UNITS "tsc_ticks"
+#else
+#define BENCH_UNITS "nsec"
+#endif
+#define print_bench_unit printf("%s\n", BENCH_UNITS);
+
 #define BENCH_WARMUP 8
 
 /* Dump unsorted observations after timing; batch averages retain their divisor. */
 static inline void
-bench_samples(const char *name, const uint64_t *samples, int count, int inner)
+bench_samples_ex(const char *name, const uint64_t *samples, int count, int inner, int warmup)
 {
     static unsigned series;
 
     if (getenv("POKE_BENCH_RAW") == NULL) {
         return;
     }
-    printf("bench_samples name=%s series=%u count=%d inner=%d warmup=%d values=",
-           name, series++, count, inner, BENCH_WARMUP);
+    printf("bench_samples name=%s series=%u count=%d inner=%d warmup=%d units=%s values=",
+           name, series++, count, inner, warmup, BENCH_UNITS);
     for (int i = 0; i < count; i++) {
         printf("%s%" PRIu64, i ? "," : "", samples[i]);
     }
     printf("\n");
 }
 
+static inline void
+bench_samples(const char *name, const uint64_t *samples, int count, int inner)
+{
+    bench_samples_ex(name, samples, count, inner, BENCH_WARMUP);
+}
+
+static inline int
+bench_cmp(const void *a, const void *b)
+{
+    const uint64_t x = *(const uint64_t *)a;
+    const uint64_t y = *(const uint64_t *)b;
+    return (x > y) - (x < y);
+}
+
+static inline double
+bench_median(uint64_t *samples, int count)
+{
+    qsort(samples, count, sizeof(*samples), bench_cmp);
+    if (count & 1) return (double)samples[count / 2];
+    return ((double)samples[count / 2 - 1] + (double)samples[count / 2]) / 2.0;
+}
+
+static inline double
+bench_mean(const uint64_t *samples, int count)
+{
+    double sum = 0;
+    for (int i = 0; i < count; i++) sum += (double)samples[i];
+    return sum / count;
+}
+
 #if (defined(TARGET_OS_UNIX) &&                                                                    \
      (defined(TARGET_ARM) || defined(TARGET_ARM64) || defined(TARGET_OTHER))) ||                   \
     defined(TARGET_OTHER)
 #include <time.h>
-#endif
-#if (defined(TARGET_ARM) || defined(TARGET_ARM64) || defined(TARGET_S390X) || defined(TARGET_OTHER))
-#define print_bench_unit printf("nsec\n");
-#else
-#define print_bench_unit printf("cycles\n");
-#endif
-
-#if (defined(TARGET_ARM) || defined(TARGET_ARM64) || defined(TARGET_S390X))
-#define BENCH_UNITS "nsec"
-#else
-#define BENCH_UNITS "cycles"
 #endif
 
 static inline int64_t
@@ -68,7 +97,7 @@ cpucycles(void)
 static inline int
 cmpfunc(const void *a, const void *b)
 {
-    return (*(uint64_t *)a - *(uint64_t *)b);
+    return bench_cmp(a, b);
 }
 
 #define BENCH_CODE_1(r)                                                                            \
@@ -92,3 +121,5 @@ cmpfunc(const void *a, const void *b)
                (cycles / runs));                                                                   \
         printf("%s\n", BENCH_UNITS);                                                               \
     }
+
+#endif

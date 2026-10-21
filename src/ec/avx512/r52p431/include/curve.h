@@ -146,7 +146,7 @@ int xDBLMUL_4x1x2x1w(ec_point_52t S[4],
                       unsigned kbits,
                       const fp2_52t A24plus[4],
                       const fp2_52t C24[4]);
-// -----------------------------------------------------------------------------
+
 void xADD_8x1x1x1w(vpoint_proj_t *P,const vpoint_proj_t *Q,const vfp2_t *XPQ, const vfp2_t *ZPQ);
 void xDBL_8x1x1x1w(const vpoint_proj_t *P, vpoint_proj_t *Q, const vfp2_t *A24plus, const vfp2_t *C24);
 void xMUL_8x1x1x1w(ec_point_52t Q[8],
@@ -166,13 +166,10 @@ void vec_biscalar_8x1w(ec_point_52t *S, const ec_point_52t *P, const ec_point_52
                                         const fp2_52t *_A24plus, const fp2_52t *_C24);
 void eval_3_isog_8x1x1x1w(vpoint_proj_t *Q, const vfp2_t *coeff);
 
-
-// -----------------------------------------------------------------------------
 // (1x4x2x1)-way curve/isogeny arithmetic.
 
 void xDBLADD_1x4x2x1w(fp8_52 *x3z3x2z2, const fp8_52 *z1x1_A);
 
-// -----------------------------------------------------------------------------
 // (2x4x1x1)-way curve/isogeny arithmetic.
 
 void xDBLADD_2x4x1x1w(vfp2_t *x3z3x2z2, const vfp2_t *z1x1_A);
@@ -182,9 +179,9 @@ void xMUL_2x4x1x1w(ec_point_52t *Q0, ec_point_52t *Q1,
                    unsigned kbits,
                    const fp2_52t *A0, const fp2_52t *A1);
 void xADD_2x4x1x1w(vfp2_t *xQzQxPzP, const vfp2_t *zPQxPQ);
-void vxadd_2x4x1x1w(ec_point_52t *R, ec_point_52t *_R, const ec_point_52t *P, const ec_point_52t *Q, const ec_point_52t *PQ, 
+void vxadd_2x4x1x1w(ec_point_52t *R, ec_point_52t *_R, const ec_point_52t *P, const ec_point_52t *Q, const ec_point_52t *PQ,
                                          const ec_point_52t *_P, const ec_point_52t *_Q,const ec_point_52t *_PQ);
-void ladder3pt_2x4x1x1w(ec_point_52t *R, ec_point_52t *_R, const ec_point_52t *P, const ec_point_52t *Q, const ec_point_52t *PQ, 
+void ladder3pt_2x4x1x1w(ec_point_52t *R, ec_point_52t *_R, const ec_point_52t *P, const ec_point_52t *Q, const ec_point_52t *PQ,
                                          const ec_point_52t *_P, const ec_point_52t *_Q,const ec_point_52t *_PQ,
                                          fp2_52t *A,fp2_52t *_A,
                         const digit_t *m, size_t mbitlen);
@@ -266,24 +263,22 @@ void ec_dlog_weil_35_pairing_parallel_52(digit_t *scalarP1,
                                          ec_basis_52t *PQ,
                                          ec_basis_52t *basis,
                                          ec_point_52t *curve);
-// -----------------------------------------------------------------------------
+
 // (1x2x2x2)-way curve/isogeny arithmetic.
 void xTPL_1x2x2x2w(const fp4_52 *P, fp4_52 *Q, const fp4_52 *C24_A24plus);
 void get_3_isog_1x2x2x2w(const fp4_52 *P, fp4_52 *C24_A24plus, fp4_52 *coeff1_0);
 void eval_3_isog_1x2x2x2w(fp4_52 *Q, const fp4_52 *coeff0_1);
 void xTPLe(fp4_52 *vP,ec_point_52t *Q,const fp4_52 *C24_A24plus,const int e);
 
-// -----------------------------------------------------------------------------
 // (4x2x1x1)-way curve/isogeny arithmetic.
 void eval_3_isog_4x2x1x1w(vfp2_t *Q, const vfp2_t *coeff0_1);
 
-// -----------------------------------------------------------------------------
 // (2x2x2x1)-way curve/isogeny arithmetic.
 void eval_3_isog_2x2x2x1w(fp8_52 *Q, const fp8_52 *coeff0_1);
 void vec_3isog(ec_point_52t *R,ec_point_52t *A24,ec_point_52t *pts , uint8_t e);
 void vec_3isog_strategy(ec_point_52t *R, ec_point_52t *A24, ec_point_52t *pts, unsigned short eval_npts, uint8_t e);
 
-static void get_channel_8x1w(fp52_t r, const fp8_52 *a, const int ch) 
+static void get_channel_8x1w(fp52_t r, const fp8_52 *a, const int ch)
 {
   int i;
 
@@ -291,7 +286,7 @@ static void get_channel_8x1w(fp52_t r, const fp8_52 *a, const int ch)
     memcpy(&r[i], (const unsigned char *)&a->limb[i] + ch * sizeof(r[i]), sizeof(r[i]));
   }
 }
-static void get_channel_4x2w(fp52_t r, const fp4_52 *a, const int ch) 
+static void get_channel_4x2w(fp52_t r, const fp4_52 *a, const int ch)
 {
   int i;
 
@@ -311,7 +306,7 @@ static void mp_52to64(fp_t *b, const fp52_t *a)
 
     // Consume 9 RADIX-52 limbs and stream little-endian 64-bit words.
     for (unsigned i = 0; i < 9; i++) {
-        acc |= ((__uint128_t)(*a)[i]) << acc_bits; 
+        acc |= ((__uint128_t)(*a)[i]) << acc_bits;
         acc_bits += 52;
 
         // Emit every complete RADIX-64 limb.
@@ -347,7 +342,7 @@ static void mp_64to52(fp52_t *a, const fp_t *b)
             acc_bits -= 52;
         }
     }
-    
+
     // Fill all 9 RADIX-52 limbs; any remaining high limbs are zero.
     while (out < 9) {
         (*a)[out++] = (uint64_t)acc & FP52_MASK;
@@ -415,6 +410,5 @@ static void ec52to64(ec_point_t *Q, const ec_point_52t *P)
     mp_52to64(&Q->z.re, &z_re);
     mp_52to64(&Q->z.im, &z_im);
 }
-
 
 #endif // CURVE_H

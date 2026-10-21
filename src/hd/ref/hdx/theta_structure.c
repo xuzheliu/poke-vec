@@ -195,20 +195,17 @@ diff_add(theta_point_t *R,
     // fp2_mul(&R->t,&R->t,&PQ->z);
 }
 
-/// TODO : see if this needed, and if yes, finish to implement correctly
-// /**
 //  * @brief Compute the scalar multiplication of a point in the theta struc A
-//  *
+
 //  * @param R Output: the theta_point
 //  * @param A a theta structure
 //  * @param P a theta point in the theta structure A
 //  * @param k a scalar
 //  * R = [k] P
 //  * /!\ assumes that no coordinates is zero and that the precomputation of A has been done
-//  *
-//    */
+
 // void mul(theta_point_t* R, theta_structure_t const* A, digit_t const* k, theta_point_t const* P)
-// {
+
 //     theta_point_t R0, R1, R2;
 //     digit_t mask;
 //     unsigned int bit = 0, prevbit = 0, swap;
@@ -234,11 +231,10 @@ diff_add(theta_point_t *R,
 
 //         swap_points(&R0, &R1, mask);
 //         xDBLADD(&R0, &R1, &R0, &R1, P, &A24);
-//     }
+
 //     swap = 0 ^ prevbit;
 //     mask = 0 - (digit_t)swap;
 //     swap_points(&R0, &R1, mask);
 
 //     fp2_copy(&Q->x, &R0.x);
 //     fp2_copy(&Q->z, &R0.z);
-// }

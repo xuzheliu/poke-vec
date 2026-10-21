@@ -4,7 +4,7 @@
 #include "fpx.h"
 
 static void
-test_fp8_pack_8elements(fp8_t *r, const fp_vec_t arr[8])
+fp_pack8(fp8_t *r, const fp_vec_t arr[8])
 {
     for (int i = 0; i < FP51_LIMBS; i++) {
         r->limb[i] = VSET(
@@ -19,20 +19,15 @@ test_fp8_pack_8elements(fp8_t *r, const fp_vec_t arr[8])
     }
 }
 
-/* Preserve lvl1 raw extraction and lvl3/lvl5 masked extraction. */
 static void
-test_fp8_unpack_8elements(fp_vec_t arr[8], const fp8_t *a)
+fp_unpack8(fp_vec_t arr[8], const fp8_t *a)
 {
     uint64_t temp[8];
 
     for (int i = 0; i < FP51_LIMBS; i++) {
         _mm512_storeu_si512((__m512i *)temp, a->limb[i]);
         for (int j = 0; j < 8; j++) {
-#if FP51_LIMBS == 9
             arr[j][i] = temp[j];
-#else
-            arr[j][i] = temp[j] & FP51_MASK;
-#endif
         }
     }
 }
