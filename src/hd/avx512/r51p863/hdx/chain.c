@@ -515,6 +515,9 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
                       const int *strategy)
 {
     theta_chain_handoff_51t handoff;
+    vfp2_t points[(HD_OPT_CHAIN_MAX_STACK + HD_OPT_CHAIN_FIXED_SLOTS + 3) / 4][THETA_COORDS];
+    vfp2_t P4[THETA_POINT_4X_WORDS];
+    size_t packed_slots = 0;
     theta_point_2x51_t current_null_work;
     vfp2_t current_dual_products_work, current_null_products_work;
     size_t stack;
@@ -643,11 +646,224 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
 
         stack--;
         const size_t active_slots = HD_OPT_CHAIN_FIXED_SLOTS + stack;
-        // Evaluate fixed slots plus remaining stack slots under the new frame.
-        if (output_has_hadamard) {
-            generic_eval_hp_2p(handoff.slots, 2 * active_slots, &I2);
+        // Full blocks stay in X/Y/Z/T; retain the incomplete block as four/two points.
+        const size_t old_full = packed_slots & ~(size_t)3;
+        const size_t full = active_slots & ~(size_t)3;
+        const size_t top = active_slots - 1;
+        const unsigned old_tail = packed_slots & 3;
+        const unsigned tail = active_slots & 3;
+
+        // A pop can expose a two-point tail that was inside the preceding full block.
+        // Otherwise the previous top and all newly pushed slots are already current.
+        if (active_slots < packed_slots && (tail & 1)) {
+            if (old_tail == 0) {
+                const int h = 7 - 2 * (top & 3), l = h - 1;
+                const __m512i pair = VSET(h, h + 8, l, l + 8, h, h + 8, l, l + 8);
+                const __m512i join = VSET(7, 6, 15, 14, 5, 4, 13, 12);
+                for (int i = 0; i < FP51_LIMBS; i++) {
+                    __m512i xy_re = _mm512_permutex2var_epi64(
+                        points[top / 4][0].re.limb[i], pair, points[top / 4][1].re.limb[i]);
+                    __m512i zt_re = _mm512_permutex2var_epi64(
+                        points[top / 4][2].re.limb[i], pair, points[top / 4][3].re.limb[i]);
+                    handoff.slots[top].c.re.limb[i] = _mm512_permutex2var_epi64(xy_re, join, zt_re);
+                    __m512i xy_im = _mm512_permutex2var_epi64(
+                        points[top / 4][0].im.limb[i], pair, points[top / 4][1].im.limb[i]);
+                    __m512i zt_im = _mm512_permutex2var_epi64(
+                        points[top / 4][2].im.limb[i], pair, points[top / 4][3].im.limb[i]);
+                    handoff.slots[top].c.im.limb[i] = _mm512_permutex2var_epi64(xy_im, join, zt_im);
+                }
+            } else {
+                const __m512i ix = VSET(7, 6, 15, 14, 5, 4, 13, 12);
+                for (int i = 0; i < FP51_LIMBS; i++) {
+                    handoff.slots[top].c.re.limb[i] = _mm512_permutex2var_epi64(P4[0].re.limb[i], ix, P4[1].re.limb[i]);
+                    handoff.slots[top].c.im.limb[i] = _mm512_permutex2var_epi64(P4[0].im.limb[i], ix, P4[1].im.limb[i]);
+                }
+            }
+        }
+
+        size_t slot = old_full;
+        if (full > old_full && old_tail >= 2) {
+            // Promote the retained four-point tail only when it joins a full eight-point block.
+            const __m512i odd = VSET(7, 5, 3, 1, 7, 5, 3, 1);
+            const __m512i even = VSET(6, 4, 2, 0, 6, 4, 2, 0);
+            for (int i = 0; i < FP51_LIMBS; i++) {
+                points[slot / 4][0].re.limb[i] = VPERMV(odd, P4[0].re.limb[i]);
+                points[slot / 4][0].im.limb[i] = VPERMV(odd, P4[0].im.limb[i]);
+                points[slot / 4][1].re.limb[i] = VPERMV(even, P4[0].re.limb[i]);
+                points[slot / 4][1].im.limb[i] = VPERMV(even, P4[0].im.limb[i]);
+                points[slot / 4][2].re.limb[i] = VPERMV(odd, P4[1].re.limb[i]);
+                points[slot / 4][2].im.limb[i] = VPERMV(odd, P4[1].im.limb[i]);
+                points[slot / 4][3].re.limb[i] = VPERMV(even, P4[1].re.limb[i]);
+                points[slot / 4][3].im.limb[i] = VPERMV(even, P4[1].im.limb[i]);
+            }
+            slot += 2;
+        }
+        for (; slot + 1 < full; slot += 2) {
+            for (int c = 0; c < THETA_COORDS; c++) {
+                const __m512i ix = VSET(7 - c, 3 - c, 15 - c, 11 - c, 7 - c, 3 - c, 15 - c, 11 - c);
+                for (int i = 0; i < FP51_LIMBS; i++) {
+                    __m512i re = _mm512_permutex2var_epi64(
+                        handoff.slots[slot].c.re.limb[i], ix, handoff.slots[slot + 1].c.re.limb[i]);
+                    __m512i im = _mm512_permutex2var_epi64(
+                        handoff.slots[slot].c.im.limb[i], ix, handoff.slots[slot + 1].c.im.limb[i]);
+                    if ((slot & 3) == 0) {
+                        points[slot / 4][c].re.limb[i] = re;
+                        points[slot / 4][c].im.limb[i] = im;
+                    } else {
+                        points[slot / 4][c].re.limb[i] = VMBLEND(0x0f, points[slot / 4][c].re.limb[i], re);
+                        points[slot / 4][c].im.limb[i] = VMBLEND(0x0f, points[slot / 4][c].im.limb[i], im);
+                    }
+                }
+            }
+        }
+        if (tail >= 2 && !(full == old_full && old_tail >= 2)) {
+            if (full < old_full) {
+                const __m512i high = VSET(7, 15, 6, 14, 5, 13, 4, 12);
+                for (int i = 0; i < FP51_LIMBS; i++) {
+                    P4[0].re.limb[i] = _mm512_permutex2var_epi64(
+                        points[full / 4][0].re.limb[i], high, points[full / 4][1].re.limb[i]);
+                    P4[0].im.limb[i] = _mm512_permutex2var_epi64(
+                        points[full / 4][0].im.limb[i], high, points[full / 4][1].im.limb[i]);
+                    P4[1].re.limb[i] = _mm512_permutex2var_epi64(
+                        points[full / 4][2].re.limb[i], high, points[full / 4][3].re.limb[i]);
+                    P4[1].im.limb[i] = _mm512_permutex2var_epi64(
+                        points[full / 4][2].im.limb[i], high, points[full / 4][3].im.limb[i]);
+                }
+            } else {
+                const __m512i xy = VSET(7, 6, 3, 2, 15, 14, 11, 10);
+                const __m512i zt = VSET(5, 4, 1, 0, 13, 12, 9, 8);
+                for (int i = 0; i < FP51_LIMBS; i++) {
+                    P4[0].re.limb[i] = _mm512_permutex2var_epi64(
+                        handoff.slots[full].c.re.limb[i], xy, handoff.slots[full + 1].c.re.limb[i]);
+                    P4[0].im.limb[i] = _mm512_permutex2var_epi64(
+                        handoff.slots[full].c.im.limb[i], xy, handoff.slots[full + 1].c.im.limb[i]);
+                    P4[1].re.limb[i] = _mm512_permutex2var_epi64(
+                        handoff.slots[full].c.re.limb[i], zt, handoff.slots[full + 1].c.re.limb[i]);
+                    P4[1].im.limb[i] = _mm512_permutex2var_epi64(
+                        handoff.slots[full].c.im.limb[i], zt, handoff.slots[full + 1].c.im.limb[i]);
+                }
+            }
+        }
+
+        // I2 repeats the same evaluation frame in both point halves.
+        vfp2_t I8[THETA_COORDS], I4[THETA_POINT_4X_WORDS];
+        for (int c = 0; c < THETA_COORDS; c++) {
+            const __m512i ix = VSET1(7 - c);
+            for (int i = 0; i < FP51_LIMBS; i++) {
+                I8[c].re.limb[i] = VPERMV(ix, I2.c.re.limb[i]);
+                I8[c].im.limb[i] = VPERMV(ix, I2.c.im.limb[i]);
+            }
+        }
+        for (size_t block = 0; block < full / 4; block++) {
+            // P <8p; contract S(P) to <2p before H. The frame I is <2p.
+            fp2_sqr_8x1x1w(&points[block][THETA_COORD_X], &points[block][THETA_COORD_X]);
+            fp_condsub_8x1w(&points[block][THETA_COORD_X].re, &points[block][THETA_COORD_X].re, P51_X4);
+            fp_condsub_8x1w(&points[block][THETA_COORD_X].im, &points[block][THETA_COORD_X].im, P51_X4);
+            fp_condsub_8x1w(&points[block][THETA_COORD_X].re, &points[block][THETA_COORD_X].re, P51_X2);
+            fp_condsub_8x1w(&points[block][THETA_COORD_X].im, &points[block][THETA_COORD_X].im, P51_X2);
+            fp2_sqr_8x1x1w(&points[block][THETA_COORD_Y], &points[block][THETA_COORD_Y]);
+            fp_condsub_8x1w(&points[block][THETA_COORD_Y].re, &points[block][THETA_COORD_Y].re, P51_X4);
+            fp_condsub_8x1w(&points[block][THETA_COORD_Y].im, &points[block][THETA_COORD_Y].im, P51_X4);
+            fp_condsub_8x1w(&points[block][THETA_COORD_Y].re, &points[block][THETA_COORD_Y].re, P51_X2);
+            fp_condsub_8x1w(&points[block][THETA_COORD_Y].im, &points[block][THETA_COORD_Y].im, P51_X2);
+            fp2_sqr_8x1x1w(&points[block][THETA_COORD_Z], &points[block][THETA_COORD_Z]);
+            fp_condsub_8x1w(&points[block][THETA_COORD_Z].re, &points[block][THETA_COORD_Z].re, P51_X4);
+            fp_condsub_8x1w(&points[block][THETA_COORD_Z].im, &points[block][THETA_COORD_Z].im, P51_X4);
+            fp_condsub_8x1w(&points[block][THETA_COORD_Z].re, &points[block][THETA_COORD_Z].re, P51_X2);
+            fp_condsub_8x1w(&points[block][THETA_COORD_Z].im, &points[block][THETA_COORD_Z].im, P51_X2);
+            fp2_sqr_8x1x1w(&points[block][THETA_COORD_T], &points[block][THETA_COORD_T]);
+            fp_condsub_8x1w(&points[block][THETA_COORD_T].re, &points[block][THETA_COORD_T].re, P51_X4);
+            fp_condsub_8x1w(&points[block][THETA_COORD_T].im, &points[block][THETA_COORD_T].im, P51_X4);
+            fp_condsub_8x1w(&points[block][THETA_COORD_T].re, &points[block][THETA_COORD_T].re, P51_X2);
+            fp_condsub_8x1w(&points[block][THETA_COORD_T].im, &points[block][THETA_COORD_T].im, P51_X2);
+            theta_lazy_hadamard_8x(points[block], points[block]);
+            fp2_mul_8x1x1w(&points[block][THETA_COORD_X], &points[block][THETA_COORD_X], &I8[THETA_COORD_X]);
+            fp_condsub_8x1w(&points[block][THETA_COORD_X].im, &points[block][THETA_COORD_X].im, P51_X2);
+            fp2_mul_8x1x1w(&points[block][THETA_COORD_Y], &points[block][THETA_COORD_Y], &I8[THETA_COORD_Y]);
+            fp_condsub_8x1w(&points[block][THETA_COORD_Y].im, &points[block][THETA_COORD_Y].im, P51_X2);
+            fp2_mul_8x1x1w(&points[block][THETA_COORD_Z], &points[block][THETA_COORD_Z], &I8[THETA_COORD_Z]);
+            fp_condsub_8x1w(&points[block][THETA_COORD_Z].im, &points[block][THETA_COORD_Z].im, P51_X2);
+            fp2_mul_8x1x1w(&points[block][THETA_COORD_T], &points[block][THETA_COORD_T], &I8[THETA_COORD_T]);
+            fp_condsub_8x1w(&points[block][THETA_COORD_T].im, &points[block][THETA_COORD_T].im, P51_X2);
+            theta_lazy_hadamard_8x(points[block], points[block]);
+        }
+        if (tail >= 2) {
+            const __m512i xy = VSET(7, 6, 3, 2, 7, 6, 3, 2);
+            const __m512i zt = VSET(5, 4, 1, 0, 5, 4, 1, 0);
+            for (int i = 0; i < FP51_LIMBS; i++) {
+                I4[0].re.limb[i] = VPERMV(xy, I2.c.re.limb[i]);
+                I4[0].im.limb[i] = VPERMV(xy, I2.c.im.limb[i]);
+                I4[1].re.limb[i] = VPERMV(zt, I2.c.re.limb[i]);
+                I4[1].im.limb[i] = VPERMV(zt, I2.c.im.limb[i]);
+            }
+            // P <8p; contract S(P) to <2p before H. The frame I is <2p.
+            fp2_sqr_8x1x1w(&P4[THETA_4X_XY], &P4[THETA_4X_XY]);
+            fp_condsub_8x1w(&P4[THETA_4X_XY].re, &P4[THETA_4X_XY].re, P51_X4);
+            fp_condsub_8x1w(&P4[THETA_4X_XY].im, &P4[THETA_4X_XY].im, P51_X4);
+            fp_condsub_8x1w(&P4[THETA_4X_XY].re, &P4[THETA_4X_XY].re, P51_X2);
+            fp_condsub_8x1w(&P4[THETA_4X_XY].im, &P4[THETA_4X_XY].im, P51_X2);
+            fp2_sqr_8x1x1w(&P4[THETA_4X_ZT], &P4[THETA_4X_ZT]);
+            fp_condsub_8x1w(&P4[THETA_4X_ZT].re, &P4[THETA_4X_ZT].re, P51_X4);
+            fp_condsub_8x1w(&P4[THETA_4X_ZT].im, &P4[THETA_4X_ZT].im, P51_X4);
+            fp_condsub_8x1w(&P4[THETA_4X_ZT].re, &P4[THETA_4X_ZT].re, P51_X2);
+            fp_condsub_8x1w(&P4[THETA_4X_ZT].im, &P4[THETA_4X_ZT].im, P51_X2);
+            theta_lazy_hadamard_4x(P4, P4);
+            fp2_mul_8x1x1w(&P4[THETA_4X_XY], &P4[THETA_4X_XY], &I4[THETA_4X_XY]);
+            fp_condsub_8x1w(&P4[THETA_4X_XY].im, &P4[THETA_4X_XY].im, P51_X2);
+            fp2_mul_8x1x1w(&P4[THETA_4X_ZT], &P4[THETA_4X_ZT], &I4[THETA_4X_ZT]);
+            fp_condsub_8x1w(&P4[THETA_4X_ZT].im, &P4[THETA_4X_ZT].im, P51_X2);
+            if (output_has_hadamard) {
+                theta_lazy_hadamard_4x(P4, P4);
+            }
+        }
+        if (tail == 0) {
+            const int h = 7 - 2 * (top & 3), l = h - 1;
+            const __m512i pair = VSET(h, h + 8, l, l + 8, h, h + 8, l, l + 8);
+            const __m512i join = VSET(7, 6, 15, 14, 5, 4, 13, 12);
+            for (int i = 0; i < FP51_LIMBS; i++) {
+                __m512i xy_re = _mm512_permutex2var_epi64(
+                    points[top / 4][0].re.limb[i], pair, points[top / 4][1].re.limb[i]);
+                __m512i zt_re = _mm512_permutex2var_epi64(
+                    points[top / 4][2].re.limb[i], pair, points[top / 4][3].re.limb[i]);
+                handoff.slots[top].c.re.limb[i] = _mm512_permutex2var_epi64(xy_re, join, zt_re);
+                __m512i xy_im = _mm512_permutex2var_epi64(
+                    points[top / 4][0].im.limb[i], pair, points[top / 4][1].im.limb[i]);
+                __m512i zt_im = _mm512_permutex2var_epi64(
+                    points[top / 4][2].im.limb[i], pair, points[top / 4][3].im.limb[i]);
+                handoff.slots[top].c.im.limb[i] = _mm512_permutex2var_epi64(xy_im, join, zt_im);
+            }
+        } else if (tail == 2) {
+            const __m512i ix = VSET(3, 2, 11, 10, 1, 0, 9, 8);
+            for (int i = 0; i < FP51_LIMBS; i++) {
+                handoff.slots[top].c.re.limb[i] = _mm512_permutex2var_epi64(P4[0].re.limb[i], ix, P4[1].re.limb[i]);
+                handoff.slots[top].c.im.limb[i] = _mm512_permutex2var_epi64(P4[0].im.limb[i], ix, P4[1].im.limb[i]);
+            }
         } else {
-            generic_eval_hp_no_h_2p(handoff.slots, 2 * active_slots, &I2);
+            vfp2_t *P = &handoff.slots[top].c;
+            fp2_sqr_8x1x1w(P, P);
+            fp_condsub_8x1w(&P->re, &P->re, P51_X4);
+            fp_condsub_8x1w(&P->im, &P->im, P51_X4);
+            fp_condsub_8x1w(&P->re, &P->re, P51_X2);
+            fp_condsub_8x1w(&P->im, &P->im, P51_X2);
+            theta_hadamard_2x(P, P);
+            fp2_mul_8x1x1w(P, P, &I2.c);
+            fp_condsub_8x1w(&P->im, &P->im, P51_X2);
+            if (output_has_hadamard) {
+                theta_hadamard_2x(P, P);
+            }
+        }
+        packed_slots = active_slots;
+        if (!output_has_hadamard) {
+            const __m512i ix = VSET(7, 6, 15, 14, 5, 4, 13, 12);
+            for (int i = 0; i < FP51_LIMBS; i++) {
+                handoff.slots[0].c.re.limb[i] = _mm512_permutex2var_epi64(P4[0].re.limb[i], ix, P4[1].re.limb[i]);
+                handoff.slots[0].c.im.limb[i] = _mm512_permutex2var_epi64(P4[0].im.limb[i], ix, P4[1].im.limb[i]);
+            }
+            const __m512i ix1 = VSET(3, 2, 11, 10, 1, 0, 9, 8);
+            for (int i = 0; i < FP51_LIMBS; i++) {
+                handoff.slots[1].c.re.limb[i] = _mm512_permutex2var_epi64(P4[0].re.limb[i], ix1, P4[1].re.limb[i]);
+                handoff.slots[1].c.im.limb[i] = _mm512_permutex2var_epi64(P4[0].im.limb[i], ix1, P4[1].im.limb[i]);
+            }
         }
 
         if (round + 1 < e - 1) {

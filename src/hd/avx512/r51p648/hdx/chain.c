@@ -491,6 +491,8 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
                       const int *strategy)
 {
     theta_chain_handoff_51t handoff;
+    vfp2_t points[(HD_OPT_CHAIN_MAX_STACK + HD_OPT_CHAIN_FIXED_SLOTS + 1) / 2][THETA_POINT_4X_WORDS];
+    size_t packed_slots = 0;
     theta_point_2x51_t current_null_work;
     vfp2_t current_dual_products_work, current_null_products_work;
     size_t stack;
@@ -618,11 +620,80 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
 
         stack--;
         const size_t active_slots = HD_OPT_CHAIN_FIXED_SLOTS + stack;
-        // Evaluate fixed slots plus remaining stack slots under the new frame.
-        if (output_has_hadamard) {
-            generic_eval_hp(handoff.slots, 2 * active_slots, &I2);
+        // Full four-point blocks remain resident; a two-point tail stays in slots.
+        const size_t full = active_slots & ~(size_t)1;
+        const size_t old_full = packed_slots & ~(size_t)1;
+        const size_t top = active_slots - 1;
+        // A pop exposes the high pair of a previously complete block.
+        if (active_slots < packed_slots && (active_slots & 1)) {
+            const __m512i ix = VSET(7, 6, 15, 14, 5, 4, 13, 12);
+            for (int i = 0; i < FP51_LIMBS; i++) {
+                handoff.slots[top].c.re.limb[i] = _mm512_permutex2var_epi64(
+                    points[top / 2][THETA_4X_XY].re.limb[i], ix, points[top / 2][THETA_4X_ZT].re.limb[i]);
+                handoff.slots[top].c.im.limb[i] = _mm512_permutex2var_epi64(
+                    points[top / 2][THETA_4X_XY].im.limb[i], ix, points[top / 2][THETA_4X_ZT].im.limb[i]);
+            }
+        }
+        const __m512i xy = VSET(7, 6, 3, 2, 7, 6, 3, 2);
+        const __m512i zt = VSET(5, 4, 1, 0, 5, 4, 1, 0);
+        const __m512i pair_xy = VSET(7, 6, 3, 2, 15, 14, 11, 10);
+        const __m512i pair_zt = VSET(5, 4, 1, 0, 13, 12, 9, 8);
+        for (size_t slot = old_full; slot + 1 < full; slot += 2) {
+            for (int i = 0; i < FP51_LIMBS; i++) {
+                points[slot / 2][THETA_4X_XY].re.limb[i] = _mm512_permutex2var_epi64(
+                    handoff.slots[slot].c.re.limb[i], pair_xy, handoff.slots[slot + 1].c.re.limb[i]);
+                points[slot / 2][THETA_4X_XY].im.limb[i] = _mm512_permutex2var_epi64(
+                    handoff.slots[slot].c.im.limb[i], pair_xy, handoff.slots[slot + 1].c.im.limb[i]);
+                points[slot / 2][THETA_4X_ZT].re.limb[i] = _mm512_permutex2var_epi64(
+                    handoff.slots[slot].c.re.limb[i], pair_zt, handoff.slots[slot + 1].c.re.limb[i]);
+                points[slot / 2][THETA_4X_ZT].im.limb[i] = _mm512_permutex2var_epi64(
+                    handoff.slots[slot].c.im.limb[i], pair_zt, handoff.slots[slot + 1].c.im.limb[i]);
+            }
+        }
+        vfp2_t I4[THETA_POINT_4X_WORDS];
+        for (int i = 0; i < FP51_LIMBS; i++) {
+            I4[THETA_4X_XY].re.limb[i] = VPERMV(xy, I2.c.re.limb[i]);
+            I4[THETA_4X_XY].im.limb[i] = VPERMV(xy, I2.c.im.limb[i]);
+            I4[THETA_4X_ZT].re.limb[i] = VPERMV(zt, I2.c.re.limb[i]);
+            I4[THETA_4X_ZT].im.limb[i] = VPERMV(zt, I2.c.im.limb[i]);
+        }
+        size_t block = 0;
+        for (; block < active_slots / 2; block++) {
+            if (output_has_hadamard) {
+                generic_eval_4x(points[block], points[block], I4);
+            } else {
+                generic_eval_4x_no_h(points[block], points[block], I4);
+            }
+        }
+
+        if (!(active_slots & 1)) {
+            const __m512i ix = VSET(3, 2, 11, 10, 1, 0, 9, 8);
+            for (int i = 0; i < FP51_LIMBS; i++) {
+                handoff.slots[top].c.re.limb[i] = _mm512_permutex2var_epi64(
+                    points[top / 2][THETA_4X_XY].re.limb[i], ix, points[top / 2][THETA_4X_ZT].re.limb[i]);
+                handoff.slots[top].c.im.limb[i] = _mm512_permutex2var_epi64(
+                    points[top / 2][THETA_4X_XY].im.limb[i], ix, points[top / 2][THETA_4X_ZT].im.limb[i]);
+            }
         } else {
-            generic_eval_hp_no_h(handoff.slots, 2 * active_slots, &I2);
+            if (output_has_hadamard) {
+                generic_eval_2x(&handoff.slots[top], &handoff.slots[top], &I2);
+            } else {
+                generic_eval_2x_no_h(&handoff.slots[top], &handoff.slots[top], &I2);
+            }
+        }
+        packed_slots = active_slots;
+        if (!output_has_hadamard) {
+            // The two-point tail is already current; restore the other fixed points.
+            for (size_t slot = 0; slot + 1 < HD_OPT_CHAIN_FIXED_SLOTS; slot++) {
+                const __m512i ix = (slot & 1) ? VSET(3, 2, 11, 10, 1, 0, 9, 8)
+                                           : VSET(7, 6, 15, 14, 5, 4, 13, 12);
+                for (int i = 0; i < FP51_LIMBS; i++) {
+                    handoff.slots[slot].c.re.limb[i] = _mm512_permutex2var_epi64(
+                        points[slot / 2][THETA_4X_XY].re.limb[i], ix, points[slot / 2][THETA_4X_ZT].re.limb[i]);
+                    handoff.slots[slot].c.im.limb[i] = _mm512_permutex2var_epi64(
+                        points[slot / 2][THETA_4X_XY].im.limb[i], ix, points[slot / 2][THETA_4X_ZT].im.limb[i]);
+                }
+            }
         }
 
         if (round + 1 < e - 1) {

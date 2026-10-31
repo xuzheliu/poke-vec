@@ -34,7 +34,7 @@ theta_reduce_8x1x1w_lt8p_to_lt4p(vfp2_t *r)
     fp_condsub_8x1w(&r->im, &r->im, P51_X4);
 }
 
-static void
+void
 theta_lazy_hadamard_4x(vfp2_t r[THETA_POINT_4X_WORDS],
                        const vfp2_t a[THETA_POINT_4X_WORDS])
 {
@@ -75,7 +75,7 @@ theta_lazy_hadamard_4x(vfp2_t r[THETA_POINT_4X_WORDS],
     }
 }
 
-static void
+void
 theta_lazy_hadamard_8x(vfp2_t r[THETA_COORDS], const vfp2_t a[THETA_COORDS])
 {
     const __m512i mask = FP51_VEC_MASK;
