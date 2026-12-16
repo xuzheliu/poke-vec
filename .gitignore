@@ -34,6 +34,8 @@ design/
 /.codex/
 /asm-generators/
 
+/src/hd/avx512/test/comparesqisignonarm.c
+
 # Local downloaded references
 src/ec/avx512/**/*.pdf
 src/hd/*.pdf

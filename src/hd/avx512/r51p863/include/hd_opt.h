@@ -317,7 +317,6 @@ void theta_chain_select_splitting_matrix_2x51(vfp2_t matrix[4],
 int splittingdection(const theta_point_2x51_t *HS);
 int get_index_splitting_is_unique_1x(const theta_point_2x51_t *A);
 #endif
-// In-place H4: components <2p in, <8p out; used by generic evaluation and the chain.
 void theta_lazy_hadamard_4x(vfp2_t out[THETA_POINT_4X_WORDS],
                             const vfp2_t P[THETA_POINT_4X_WORDS]);
 void theta_lazy_hadamard_8x(vfp2_t out[THETA_COORDS], const vfp2_t P[THETA_COORDS]);

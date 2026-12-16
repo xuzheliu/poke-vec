@@ -139,8 +139,13 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
     for (int i = 0; i < FP51_LIMBS; i++) {
         stack_xy[0].re.limb[i] = _mm512_permutex2var_epi64(xP->limb[i], xy_re, yP->limb[i]);
         stack_xy[0].im.limb[i] = _mm512_permutex2var_epi64(xP->limb[i], xy_im, yP->limb[i]);
+#ifdef POKE_COMPARE_SQISIGN
+        stack_tz[0].re.limb[i] = VZMOV(0x55, kernel_Z->limb[i]);
+        stack_tz[0].im.limb[i] = VZPERM(0x55, kernel_Z->limb[i], 0xf5);
+#else
         stack_tz[0].re.limb[i] = VSET(0, ONE_51[i], 0, ONE_51[i], 0, ONE_51[i], 0, ONE_51[i]);
         stack_tz[0].im.limb[i] = VZERO;
+#endif
         curve_A.re.limb[i] = VPERMV(a_re, A_lift->limb[i]);
         curve_A.im.limb[i] = VPERMV(a_im, A_lift->limb[i]);
         inv3.limb[i] = VSET1(third[i]);
@@ -179,6 +184,11 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
         K8JZ.limb[i] = _mm512_permutex2var_epi64(top_tz->re.limb[i], jac_yz, top_tz->im.limb[i]);
     }
     /* Montgomery x-only coordinates of a Jacobian point are (X : Z^2). */
+#ifdef POKE_COMPARE_SQISIGN
+    if (!sqisign_gluing_frame(N, &current_null, &gluing_I, &yyxx,
+                              &K8JX, &K8JY, &K8JZ, A_lift)) return 0;
+    chain_precomp51(&handoff->current_dual_products, &handoff->current_null_products, &current_null);
+#else
     top_X = K8JX;
     fp2_sqr_4x2x1w(&top_Z, &K8JZ);
 
@@ -369,6 +379,7 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
     }
 #endif
 
+#endif
     // Fixed six eval points enter through gluing_eval_special_2x in three 2x batches.
     for (int batch = 0; batch < HD_OPT_CHAIN_FIXED_SLOTS; batch++) {
         fp2_vec_t X1[2], Z1[2], X2[2], Z2[2];
@@ -428,6 +439,7 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
         K1JY.limb[i] = VPERMV(k1_to_both, K8JY.limb[i]);
         K1JZ.limb[i] = VPERMV(k1_to_both, K8JZ.limb[i]);
     }
+#ifndef POKE_COMPARE_SQISIGN
     {
 
         // J = (gamma,gamma,y,y); feed the duplicated y|y|gamma|gamma order directly.
@@ -437,6 +449,7 @@ gluingisogeny(theta_chain_handoff_51t *handoff,
             yyxx.im.limb[i] = VPERMV(yyxx_idx, L.im.limb[i]);
         }
     }
+#endif
     for (size_t slot = 0; slot < generic_stack_len; slot++) {
         fp8_t PX, PY, PZ;
 
@@ -480,8 +493,10 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
                       const int *strategy)
 {
     theta_chain_handoff_51t handoff;
+#ifndef POKE_COMPARE_SQISIGN
     vfp2_t points[(HD_OPT_CHAIN_MAX_STACK + HD_OPT_CHAIN_FIXED_SLOTS + 1) / 2][THETA_POINT_4X_WORDS];
     size_t packed_slots = 0;
+#endif
     theta_point_2x51_t current_null_work;
     size_t stack;
     int strategy_pos;
@@ -613,11 +628,12 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
 
         stack--;
         const size_t active_slots = HD_OPT_CHAIN_FIXED_SLOTS + stack;
-        // Full four-point blocks remain resident; a two-point tail stays in slots.
+#ifdef POKE_COMPARE_SQISIGN
+        sqisign_eval(handoff.slots, active_slots, &I2, output_has_hadamard);
+#else
         const size_t full = active_slots & ~(size_t)1;
         const size_t old_full = packed_slots & ~(size_t)1;
         const size_t top = active_slots - 1;
-        // A pop exposes the high pair of a previously complete block.
         if (active_slots < packed_slots && (active_slots & 1)) {
             const __m512i ix = VSET(7, 6, 15, 14, 5, 4, 13, 12);
             for (int i = 0; i < FP51_LIMBS; i++) {
@@ -676,7 +692,6 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
         }
         packed_slots = active_slots;
         if (!output_has_hadamard) {
-            // The two-point tail is already current; restore the other fixed points.
             for (size_t slot = 0; slot + 1 < HD_OPT_CHAIN_FIXED_SLOTS; slot++) {
                 const __m512i ix = (slot & 1) ? VSET(3, 2, 11, 10, 1, 0, 9, 8)
                                            : VSET(7, 6, 15, 14, 5, 4, 13, 12);
@@ -688,6 +703,7 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
                 }
             }
         }
+#endif
 
         if (round + 1 < e - 1) {
             // Refresh null/dual products from the new high-half null point.
@@ -726,7 +742,11 @@ theta_chain_compute1x(vfp2_t out[HD_OPT_CHAIN_FIXED_SLOTS],
     vfp2_t splitting_matrix[4];
     fp8_t B0_4x;
 
+#ifdef POKE_COMPARE_SQISIGN
+    sqisign_select_matrix(splitting_matrix, splitting_selector);
+#else
     theta_chain_select_splitting_matrix_2x51(splitting_matrix, splitting_selector);
+#endif
 
     // B0 = M * current_null. Only the high half of current_null is live here.
     theta_chain_apply_splitting_slot_2x51(&B0, &current_null_work, splitting_matrix);
