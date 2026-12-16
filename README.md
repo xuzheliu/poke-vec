@@ -317,4 +317,20 @@ constants and vectors for testing the paper's implementation.
 - `src/{gf,ec,hd,poke}/avx512`: vector implementations, tests, and benchmarks.
 - `src/kat`: PKE known-answer harness and frozen vectors.
 
-Third-party copyright and attribution notices are retained in source files.
+## License and Acknowledgments
+
+This repository is licensed under the Apache License,
+Version 2.0. See [LICENSE](LICENSE) for details.
+
+The scalar reference implementation of POKÉ is based on the
+[POKÉ and INKE C implementation](https://github.com/gusgkr0117/poke)
+by Hyeonhak Kim, which in turn builds on
+[SQIsign](https://github.com/SQISign/sqisign2d-west-ac24).
+
+We use the scalar reference implementation as the baseline
+for evaluating our modified C, assembly, and AVX-512
+implementations.
+
+The original copyright and attribution notices are preserved
+in [NOTICE](NOTICE). Third-party components retain their
+respective license and copyright notices.
