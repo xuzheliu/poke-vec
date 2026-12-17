@@ -2,8 +2,7 @@
 
 This repository contains the Public, Modified C, ASM, and AVX-512
 implementations of POKÉ evaluated in the paper at security levels I, III,
-and V. The AVX-512 benchmarks use RADIX-51 at all three levels.
-
+and V. 
 ## Requirements
 
 - CMake 3.21 or newer and Clang with C99 support
